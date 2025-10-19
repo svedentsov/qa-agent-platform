@@ -25,14 +25,14 @@ interface AppProps {
  */
 export const App: React.FC<AppProps> = ({ sessionId }) => {
   const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
-  const { 
-    handleSendMessage, 
-    handleRegenerate, 
-    handleStopGenerating, 
+  const {
+    handleSendMessage,
+    handleRegenerate,
+    handleStopGenerating,
     handleUploadAndAttach,
-    stopStream, 
+    stopStream,
     isStreaming,
-    isUploading 
+    isUploading
   } = useChatInteraction(sessionId);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 
@@ -55,7 +55,7 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
 
   return (
     <div className={styles.chatContainer}>
-      <div className={styles.chatMessageContainer} ref={containerRef}>
+      <div className={`${styles.chatMessageContainer} customScrollbar`} ref={containerRef}>
         <div className={styles.messagesWrapper}>
           {isLoadingHistory && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка истории"></div></div>}
           {historyError && <div className={styles.errorAlert}>Не удалось загрузить историю: {(historyError as Error).message}</div>}

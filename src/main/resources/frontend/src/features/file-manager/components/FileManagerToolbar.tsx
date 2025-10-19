@@ -29,7 +29,7 @@ export const FileManagerToolbar: FC<FileManagerToolbarProps> = ({
   return (
     <header className={styles.header}>
       <div className={styles.leftActions}>
-        <h1>Файлы</h1>
+        <h1>Файловый менеджер</h1>
       </div>
       <div className={styles.rightActions}>
         <SearchInput

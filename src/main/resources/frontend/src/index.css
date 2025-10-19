@@ -74,3 +74,30 @@ main {
 .layoutSpacer {
     display: none;
 }
+
+.customScrollbar {
+    scrollbar-color: hsl(var(--border)) transparent;
+}
+
+.customScrollbar::-webkit-scrollbar {
+    width: 12px;
+}
+
+.customScrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.customScrollbar::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background-clip: content-box;
+}
+
+.customScrollbar:hover::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground));
+}
+
+.customScrollbar::-webkit-scrollbar-button {
+    display: none;
+}

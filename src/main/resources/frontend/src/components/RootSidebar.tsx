@@ -61,7 +61,7 @@ export const RootSidebar: React.FC = () => {
                 />
                 <NavItem
                     href="/files"
-                    label="Файлы"
+                    label="Файловый менеджер"
                     icon={<Files size={20} />}
                     isActive={pathname.startsWith('/files')}
                 />
