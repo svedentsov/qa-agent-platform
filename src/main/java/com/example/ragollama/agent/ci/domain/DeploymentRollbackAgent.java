@@ -1,9 +1,6 @@
 package com.example.ragollama.agent.ci.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
-import com.example.ragollama.agent.Toolbox;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.ci.tool.CiApiClient;
 import com.example.ragollama.agent.config.CiProperties;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +23,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @Toolbox(name = "DeploymentTools", description = "Инструменты для управления развертываниями (откат, продвижение).")
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class DeploymentRollbackAgent implements ToolAgent {
 

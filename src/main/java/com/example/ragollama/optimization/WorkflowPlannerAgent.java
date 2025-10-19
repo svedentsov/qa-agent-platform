@@ -1,5 +1,7 @@
 package com.example.ragollama.optimization;
 
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.registry.ToolRegistryService;
 import com.example.ragollama.optimization.model.WorkflowNode;
 import com.example.ragollama.shared.exception.ProcessingException;
@@ -25,6 +27,7 @@ import java.util.Map;
  */
 @Slf4j
 @Service
+@AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
 public class WorkflowPlannerAgent {
 

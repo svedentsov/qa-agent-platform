@@ -1,0 +1,84 @@
+.agentInfo {
+    margin-bottom: 1.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.agentDescription {
+    margin: 0 0 0.75rem 0;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+.agentClass {
+    font-family: var(--font-family-mono);
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    background-color: hsl(var(--muted));
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    max-width: 100%;
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.label {
+    font-weight: 500;
+    font-size: var(--font-size-sm);
+}
+
+.textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--secondary));
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    resize: vertical;
+    box-sizing: border-box;
+    color: hsl(var(--foreground));
+}
+
+.textarea:focus {
+    outline: none;
+    border-color: hsl(var(--ring));
+}
+
+.submitButton {
+    align-self: flex-end;
+    padding: 0.6rem 1.25rem;
+    border: none;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.submitButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.resultContainer {
+    margin-top: 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 1.5rem;
+}

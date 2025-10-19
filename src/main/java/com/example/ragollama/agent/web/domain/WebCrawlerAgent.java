@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.web.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -10,19 +8,22 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.io.IOException;
-import java.net.MalformedURLException;
-import java.net.URL;
 import java.util.Map;
 
 /**
- * Агент-инструмент для скрапинга (веб-кроулинга) веб-страниц.
+ * AI-агент (L2-инструмент) для извлечения текстового контента с веб-страниц.
  * <p>
- * Использует библиотеку Jsoup для извлечения чистого текста со страницы по URL.
- * Является простым, но мощным инструментом для сбора внешних данных.
+ * Этот агент является эталонным примером интеграции блокирующей I/O библиотеки (Jsoup)
+ * в полностью реактивное приложение на Spring WebFlux. Для предотвращения блокировки
+ * основного пула потоков (event loop), вся блокирующая работа инкапсулируется в
+ * {@code Mono.fromCallable} и выполняется на выделенном планировщике {@code Schedulers.boundedElastic()}.
+ *
+ * @see AgentMetadata
+ * @see ToolAgent
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class WebCrawlerAgent implements ToolAgent {
 
@@ -56,36 +57,45 @@ public class WebCrawlerAgent implements ToolAgent {
     }
 
     /**
-     * {@inheritDoc}
+     * Асинхронно выполняет извлечение контента с веб-страницы.
+     * <p>
+     * Вся блокирующая работа выполняется на отдельном пуле потоков, чтобы не
+     * влиять на производительность основного event loop. Обработка ошибок
+     * инкапсулирована внутри реактивной цепочки.
+     *
+     * @param context Контекст, содержащий URL в поле {@code competitorUrl}.
+     * @return {@link Mono} с результатом операции.
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
+        String urlString = (String) context.payload().get(URL_KEY);
+
+        if (urlString == null || urlString.isBlank()) {
+            return Mono.just(new AgentResult(getName(), AgentResult.Status.FAILURE, "URL для скрапинга не предоставлен.", Map.of()));
+        }
+
         return Mono.fromCallable(() -> {
-                    String urlString = (String) context.payload().get(URL_KEY);
+                    log.info("WebCrawlerAgent: запуск скрапинга для URL: {}", urlString);
 
-                    if (urlString == null || urlString.isBlank()) {
-                        return new AgentResult(getName(), AgentResult.Status.FAILURE, "URL для скрапинга не предоставлен.", Map.of());
-                    }
+                    // ВАЖНО: Jsoup.connect().get() - это блокирующая I/O операция.
+                    // Она должна выполняться внутри fromCallable и на отдельном планировщике.
+                    String textContent = Jsoup.connect(urlString).get().text();
 
-                    try {
-                        new URL(urlString);
-                        log.info("WebCrawlerAgent: запуск скрапинга для URL: {}", urlString);
-                        String textContent = Jsoup.connect(urlString).get().text();
-                        String summary = "Скрапинг успешно завершен. Извлечено символов: " + textContent.length();
-                        return new AgentResult(
-                                getName(),
-                                AgentResult.Status.SUCCESS,
-                                summary,
-                                Map.of("scrapedText", textContent)
-                        );
-                    } catch (MalformedURLException e) {
-                        log.error("Предоставлен невалидный URL для скрапинга: {}", urlString, e);
-                        return new AgentResult(getName(), AgentResult.Status.FAILURE, "Невалидный формат URL: " + urlString, Map.of());
-                    } catch (IOException e) {
-                        log.error("Ошибка при скрапинге URL: {}", urlString, e);
-                        return new AgentResult(getName(), AgentResult.Status.FAILURE, "Не удалось извлечь контент: " + e.getMessage(), Map.of());
-                    }
+                    String summary = "Скрапинг успешно завершен. Извлечено символов: " + textContent.length();
+                    return new AgentResult(
+                            getName(),
+                            AgentResult.Status.SUCCESS,
+                            summary,
+                            Map.of("scrapedText", textContent)
+                    );
                 })
-                .subscribeOn(Schedulers.boundedElastic());
+                // Переключаем выполнение блокирующей операции на управляемый пул потоков
+                .subscribeOn(Schedulers.boundedElastic())
+                // Идиоматичная обработка ошибок в реактивном стиле
+                .onErrorResume(e -> {
+                    log.error("Ошибка при скрапинге URL: {}", urlString, e);
+                    String errorMessage = "Не удалось извлечь контент: " + e.getMessage();
+                    return Mono.just(new AgentResult(getName(), AgentResult.Status.FAILURE, errorMessage, Map.of()));
+                });
     }
 }

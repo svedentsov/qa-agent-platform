@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.executive.domain.fetchers;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -15,6 +13,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class CiCdMetricsFetcherAgent implements ToolAgent {
     @Override

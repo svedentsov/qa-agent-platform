@@ -1,5 +1,7 @@
 package com.example.ragollama.agent.copilot;
 
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.copilot.api.dto.CopilotRequest;
 import com.example.ragollama.agent.copilot.api.dto.CopilotResponse;
@@ -34,6 +36,7 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
+@AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
 public class QaCopilotService {
 

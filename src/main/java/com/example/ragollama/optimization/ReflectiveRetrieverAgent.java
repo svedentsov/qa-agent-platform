@@ -1,5 +1,7 @@
 package com.example.ragollama.optimization;
 
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.rag.agent.ProcessedQueries;
 import com.example.ragollama.rag.retrieval.HybridRetrievalStrategy;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -26,8 +28,9 @@ import java.util.Map;
  * Оценивает найденные документы и, при необходимости, переформулирует запрос для повторного поиска,
  * повышая надежность и качество извлечения информации.
  */
-@Service
 @Slf4j
+@Service
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class ReflectiveRetrieverAgent {
 

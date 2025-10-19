@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.jira.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.jira.tool.JiraApiClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +14,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class JiraTicketCreatorAgent implements ToolAgent {
 

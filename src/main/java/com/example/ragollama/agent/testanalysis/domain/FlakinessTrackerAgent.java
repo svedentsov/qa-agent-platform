@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.testanalysis.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.config.FlakinessProperties;
 import com.example.ragollama.agent.metrics.domain.TestCaseRunResultRepository;
 import com.example.ragollama.agent.testanalysis.model.FlakinessReport;
@@ -19,6 +17,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class FlakinessTrackerAgent implements ToolAgent {
 

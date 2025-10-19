@@ -1,5 +1,7 @@
 package com.example.ragollama.agent.registry;
 
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.ToolAgent;
 import com.example.ragollama.agent.registry.model.AgentDefinition;
@@ -38,10 +40,14 @@ public class ToolRegistryService {
      * @param agentBean Бин агента.
      */
     public void register(ToolAgent agentBean) {
+        AgentMetadata metadata = agentBean.getClass().getAnnotation(AgentMetadata.class);
+        AgentLevel level = (metadata != null) ? metadata.level() : AgentLevel.L2; // L2 по умолчанию
+
         AgentDefinition definition = new AgentDefinition(
                 agentBean.getName(),
                 agentBean.getDescription(),
-                agentBean.getClass().getName()
+                agentBean.getClass().getName(),
+                level
         );
         register(definition, agentBean);
     }
@@ -59,7 +65,7 @@ public class ToolRegistryService {
     private void register(AgentDefinition definition, ToolAgent agentInstance) {
         agentMap.put(definition.name(), agentInstance);
         definitionMap.put(definition.name(), definition);
-        log.info("Агент '{}' успешно зарегистрирован.", definition.name());
+        log.info("Агент '{}' (Уровень: {}) успешно зарегистрирован.", definition.name(), definition.level());
     }
 
     /**

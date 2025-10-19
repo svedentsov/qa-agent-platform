@@ -46,5 +46,7 @@
             }
         </style>
     </div>
+    <!-- === КОРНЕВОЙ ЭЛЕМЕНТ ДЛЯ ПОРТАЛОВ === -->
+    <div id="tooltip-root"></div>
 </body>
 </html>

@@ -1,8 +1,6 @@
 package com.example.ragollama.optimization;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
 import com.example.ragollama.agent.dynamic.PlanStep;
 import com.example.ragollama.agent.registry.ToolRegistryService;
@@ -33,6 +31,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
 public class TestDataOpsOrchestratorAgent implements ToolAgent {
 

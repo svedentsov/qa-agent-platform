@@ -1,0 +1,102 @@
+.agentsContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden; /* Родитель не должен скроллиться */
+}
+
+.header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    flex-shrink: 0;
+    background-color: hsl(var(--background));
+    z-index: 10;
+}
+
+.headerContent {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 2rem;
+}
+
+.title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.searchWrapper {
+    max-width: 400px;
+    width: 100%;
+}
+
+.content {
+    flex-grow: 1;
+    padding: 1.5rem;
+    overflow: hidden; /* Контейнер для списка не скроллится */
+    display: flex;
+    flex-direction: column;
+}
+
+.agentListContainer {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    overflow-y: auto; /* Скролл теперь здесь */
+    flex-grow: 1; /* Занимает все доступное место */
+    display: flex;
+    flex-direction: column;
+}
+
+.listHeader {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 1.5rem;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    text-transform: none; /* Убираем uppercase */
+    font-size: var(--font-size-sm); /* Увеличиваем шрифт для читаемости */
+    background-color: hsl(var(--secondary));
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    position: sticky; /* Закрепляем заголовок списка */
+    top: 0;
+    z-index: 1;
+}
+
+.agentList {
+    display: flex;
+    flex-direction: column;
+}
+
+.centered {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+}
+
+.spinner {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0.3em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spinner-border .75s linear infinite;
+    color: hsl(var(--primary));
+}
+
+@keyframes spinner-border { to { transform: rotate(360deg); } }
+
+.errorAlert {
+    padding: 1.5rem;
+    border: 1px solid hsl(var(--destructive));
+    background-color: hsla(var(--destructive), 0.1);
+    color: hsl(var(--destructive));
+    border-radius: var(--radius);
+    max-width: 600px;
+    text-align: center;
+}

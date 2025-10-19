@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.knowledgegraph.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.git.tools.GitApiClient;
 import com.example.ragollama.agent.knowledgegraph.model.CodeAnalysisResult;
 import com.example.ragollama.agent.knowledgegraph.model.LastCommitInfo;
@@ -34,6 +32,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class CodeParserAgent implements ToolAgent {
 

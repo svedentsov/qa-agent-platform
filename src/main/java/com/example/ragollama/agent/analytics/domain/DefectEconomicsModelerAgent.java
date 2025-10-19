@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.analytics.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.analytics.model.DefectEconomicReport;
 import com.example.ragollama.agent.analytics.model.EconomicImpactAssessment;
 import com.example.ragollama.agent.git.tools.GitApiClient;
@@ -29,6 +27,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
 public class DefectEconomicsModelerAgent implements ToolAgent {
 

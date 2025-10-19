@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.security.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.security.model.UnifiedSecurityReport;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -29,6 +27,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
 public class SecurityReportAggregatorAgent implements ToolAgent {
 

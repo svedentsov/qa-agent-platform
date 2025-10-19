@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -167,6 +167,11 @@ export const api = {
     body: JSON.stringify(fileIds)
   })),
   getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
+  
+  getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
+  addAgent: (definition: AgentDefinition) => handleApi(() => apiClientVoid('/registry/agents', { method: 'POST', body: JSON.stringify(definition) })),
+  deleteAgent: (agentName: string) => handleApi(() => apiClientVoid(`/registry/agents/${agentName}`, { method: 'DELETE' })),
+  testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
 };
 
 /**

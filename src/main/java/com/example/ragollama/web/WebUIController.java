@@ -10,12 +10,6 @@ import java.util.Arrays;
 
 /**
  * Контроллер для отображения и маршрутизации Single Page Application (SPA).
- * <p>
- * Эта версия реализует механизм "SPA Fallback". Она перехватывает все
- * известные клиентские маршруты (такие как /chat, /files) и для любого
- * из них отдает единую точку входа — шаблон index_spa.ftl. Это позволяет
- * клиентскому роутеру (React Router) корректно обрабатывать "глубокие" ссылки
- * и обновление страниц.
  */
 @Controller
 public class WebUIController {
@@ -41,15 +35,11 @@ public class WebUIController {
 
     /**
      * Отображает главную страницу-обертку для SPA-приложения.
-     * <p>
-     * Этот метод обрабатывает все известные клиентские маршруты (`/`, `/chat/**`, `/files/**`),
-     * возвращая для них единую HTML-страницу. Реальная маршрутизация
-     * (отображение нужного компонента) происходит на клиенте.
      *
      * @param model Объект модели для передачи данных в шаблон FreeMarker.
      * @return {@link Mono}, содержащий имя шаблона для рендеринга ("index_spa").
      */
-    @GetMapping({"/", "/chat/**", "/files/**"})
+    @GetMapping({"/", "/chat/**", "/files/**", "/agents/**"})
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

@@ -7,6 +7,7 @@ import { Toaster } from 'react-hot-toast';
 // Pages
 import { WelcomePage } from './pages/WelcomePage';
 import { FileManagerPage } from './features/file-manager/FileManagerPage';
+import { AgentsPage } from './features/agents/AgentsPage';
 
 // Features
 import { App as ChatApp } from './features/chat/App';
@@ -32,6 +33,10 @@ const MainContent = () => {
 
     if (pathname.startsWith('/files')) {
         return <FileManagerPage />;
+    }
+    
+    if (pathname.startsWith('/agents')) {
+        return <AgentsPage />;
     }
 
     if (pathname.startsWith('/chat') || pathname === '/') {

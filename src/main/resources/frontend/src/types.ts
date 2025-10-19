@@ -154,3 +154,20 @@ export type UniversalStreamResponse =
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
+
+/**
+ * @typedef AgentLevel
+ * @description Определяет возможные уровни иерархии агентов.
+ */
+export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5';
+
+/**
+ * @interface AgentDefinition
+ * @description DTO, описывающее один зарегистрированный AI-агент (инструмент).
+ */
+export interface AgentDefinition {
+  name: string;
+  description: string;
+  implementationClass: string;
+  level: AgentLevel;
+}

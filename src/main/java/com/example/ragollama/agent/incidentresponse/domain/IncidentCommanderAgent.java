@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.incidentresponse.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.incidentresponse.model.IncidentReport;
 import com.example.ragollama.optimization.WorkflowExecutionService;
 import com.example.ragollama.optimization.WorkflowPlannerAgent;
@@ -29,6 +27,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
 public class IncidentCommanderAgent implements ToolAgent {
 

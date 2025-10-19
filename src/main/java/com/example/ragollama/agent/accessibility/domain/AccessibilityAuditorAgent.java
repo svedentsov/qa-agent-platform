@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.accessibility.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.QaAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
 import com.example.ragollama.agent.accessibility.tools.ExternalAccessibilityScannerClient;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +28,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
 public class AccessibilityAuditorAgent implements QaAgent {
 

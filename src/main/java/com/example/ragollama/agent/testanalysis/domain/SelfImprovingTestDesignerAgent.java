@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.testanalysis.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.testanalysis.model.GeneratedTestFile;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -27,6 +25,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
 public class SelfImprovingTestDesignerAgent implements ToolAgent {
 
