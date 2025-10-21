@@ -1,0 +1,47 @@
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 1.5rem;
+    height: 60px;
+    border-bottom: 1px solid hsl(var(--border));
+    flex-shrink: 0;
+    background-color: hsl(var(--background));
+    z-index: 10;
+    box-sizing: border-box;
+    gap: 1rem;
+}
+
+.headerContent {
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    min-width: 0; /* Важно для корректной работы flexbox с дочерними элементами */
+}
+
+.title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.userNav {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0; /* Предотвращаем сжатие аватара */
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--secondary-foreground));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.875rem;
+    cursor: pointer;
+    border: 1px solid hsl(var(--border));
+}

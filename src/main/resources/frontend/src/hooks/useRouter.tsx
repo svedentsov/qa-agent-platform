@@ -27,8 +27,10 @@ const RouterContext = createContext<RouterContextType | null>(null);
 const useLocationState = () => {
     const [state, setState] = useState(() => {
         const params = new URLSearchParams(window.location.search);
+        // По умолчанию перенаправляем на /chat
+        const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
         return {
-            pathname: window.location.pathname,
+            pathname,
             sessionId: params.get('sessionId')
         };
     });
@@ -36,8 +38,9 @@ const useLocationState = () => {
     useEffect(() => {
         const handlePopState = () => {
             const params = new URLSearchParams(window.location.search);
+            const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
             setState({
-                pathname: window.location.pathname,
+                pathname,
                 sessionId: params.get('sessionId')
             });
         };
@@ -71,7 +74,7 @@ export const RouterProvider = ({ children }: { children: ReactNode }) => {
 
   const navigate = useCallback((path: string | null) => {
     if (path === null) {
-        setLocation('/', null);
+        setLocation('/chat', null);
         return;
     }
     const url = new URL(path, window.location.origin);

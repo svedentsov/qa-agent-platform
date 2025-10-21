@@ -1,22 +1,24 @@
-import React, { FC, useState, useMemo } from 'react';
+import React, { FC, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
-import { AgentDefinition, AgentLevel } from '../../types';
+import { AgentDefinition } from '../../types';
+import { useAgentsPageStore } from './useAgentsPageStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
-import { AgentsToolbar } from './components/AgentsToolbar';
+import { AgentsPageToolbar } from './components/AgentsPageToolbar';
 import styles from './AgentsPage.module.css';
 
 /**
  * Компонент-страница для раздела "Управление Агентами".
- * Отвечает за загрузку данных о зарегистрированных агентах и их отображение.
  * @returns {React.ReactElement}
  */
 export const AgentsPage: FC = () => {
   const queryClient = useQueryClient();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [levelFilter, setLevelFilter] = useState<AgentLevel | 'ALL'>('ALL');
+  const { searchTerm, levelFilter } = useAgentsPageStore(state => ({
+    searchTerm: state.searchTerm,
+    levelFilter: state.levelFilter,
+  }));
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
 
   const { data, isLoading, error } = useQuery({
@@ -37,20 +39,16 @@ export const AgentsPage: FC = () => {
 
   const filteredAgents = useMemo(() => {
     if (!data) return [];
-
     let filtered = [...data];
-
     if (levelFilter !== 'ALL') {
       filtered = filtered.filter(agent => agent.level === levelFilter);
     }
-
     if (searchTerm) {
       filtered = filtered.filter(agent =>
         agent.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         agent.description.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
-
     return filtered.sort((a, b) => a.name.localeCompare(b.name));
   }, [data, searchTerm, levelFilter]);
 
@@ -59,6 +57,22 @@ export const AgentsPage: FC = () => {
       deleteMutation.mutate(agent.name);
     }
   };
+
+  // --- НОВАЯ ЛОГИКА ДЛЯ ФОРМИРОВАНИЯ ЗАГОЛОВКА ---
+  const totalAgents = data?.length ?? 0;
+  const shownAgents = filteredAgents.length;
+  const isFiltered = searchTerm || levelFilter !== 'ALL';
+
+  const titleCount = useMemo(() => {
+    if (isLoading || totalAgents === 0) {
+      return ''; // Не показываем счетчик во время загрузки или если агентов нет
+    }
+    if (isFiltered) {
+      return `(${shownAgents}/${totalAgents})`;
+    }
+    return `(${totalAgents})`;
+  }, [totalAgents, shownAgents, isFiltered, isLoading]);
+  // --- КОНЕЦ НОВОЙ ЛОГИКИ ---
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
@@ -85,36 +99,18 @@ export const AgentsPage: FC = () => {
     );
   };
 
-  const totalAgents = data?.length || 0;
-  const shownAgents = filteredAgents.length;
-  const isFiltered = searchTerm || levelFilter !== 'ALL';
-  const titleCount = isFiltered ? `(${shownAgents}/${totalAgents})` : `(${totalAgents})`;
-
   return (
-    <>
-      <div className={styles.agentsContainer}>
-        <header className={styles.header}>
-            <div className={styles.headerContent}>
-                <h1 className={styles.title}>
-                    Каталог агентов {totalAgents > 0 ? titleCount : ''}
-                </h1>
-                <AgentsToolbar
-                    searchTerm={searchTerm}
-                    onSearchChange={setSearchTerm}
-                    levelFilter={levelFilter}
-                    onLevelChange={setLevelFilter}
-                />
-            </div>
-        </header>
-        <main className={styles.content}>
-            {renderContent()}
-        </main>
-      </div>
+    <div className={styles.agentsContainer}>
+        <div className={styles.pageHeader}>
+            <h1 className={styles.pageTitle}>Каталог агентов {titleCount}</h1>
+            <AgentsPageToolbar />
+        </div>
+      {renderContent()}
       <AgentTestModal
         isOpen={!!testingAgent}
         onClose={() => setTestingAgent(null)}
         agent={testingAgent}
       />
-    </>
+    </div>
   );
 };

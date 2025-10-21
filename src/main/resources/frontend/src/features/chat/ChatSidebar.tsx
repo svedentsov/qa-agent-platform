@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
+import { useChatSidebarStore } from '../../state/useChatSidebarStore'; // <-- Импортируем новый стор
 import { ChatListItem } from './components/ChatListItem';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
@@ -17,7 +18,6 @@ interface ChatSidebarProps {
 
 /**
  * Компонент боковой панели, отображающий список чатов и управляющий навигацией.
- * Является "умным" компонентом, который получает данные и функции для мутаций из хука `useChatSessions`.
  * @param {ChatSidebarProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -25,8 +25,18 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { sessions, isLoading, createChat, deleteChat, renameChat } = useChatSessions();
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
+  const searchTerm = useChatSidebarStore((state) => state.searchTerm); // <-- Получаем состояние поиска
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  // Мемоизируем отфильтрованный список сессий
+  const filteredSessions = useMemo(() => {
+    if (!sessions) return [];
+    if (!searchTerm) return sessions;
+    return sessions.filter(session =>
+      session.chatName.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [sessions, searchTerm]);
 
   useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
@@ -37,11 +47,10 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     };
 
     scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
-    // Проверяем состояние скролла при монтировании
     handleScroll();
 
     return () => scrollContainer.removeEventListener('scroll', handleScroll);
-  }, [isLoading]); // Перезапускаем эффект, когда список появляется после загрузки
+  }, [isLoading]);
 
   const handleNavigation = (sessionId: string) => {
     if (notifications.has(sessionId)) {
@@ -62,15 +71,15 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       <div ref={scrollContainerRef} className={`${styles.sidebarContent} customScrollbar`}>
         {isLoading && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка чатов"></div></div>}
 
-        {!isLoading && sessions.length === 0 && (
+        {!isLoading && filteredSessions.length === 0 && (
             <div className={styles.emptyState}>
-                <small>История чатов пуста.</small>
+                <small>{searchTerm ? 'Чаты не найдены.' : 'История чатов пуста.'}</small>
             </div>
         )}
 
-        {!isLoading && sessions.length > 0 && (
+        {!isLoading && filteredSessions.length > 0 && (
           <ul className={styles.navList}>
-            {sessions.map(session => (
+            {filteredSessions.map(session => (
               <li key={session.sessionId}>
                 <ChatListItem
                   session={session}

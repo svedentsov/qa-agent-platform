@@ -1,14 +1,8 @@
 .toolbar {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1.5rem;
-}
-
-.leftSection {
-    display: flex;
     align-items: center;
     gap: 0.75rem;
+    flex-shrink: 0;
 }
 
 .infoButton {
@@ -27,11 +21,6 @@
 .infoButton:hover {
     background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
-}
-
-.searchWrapper {
-    max-width: 320px;
-    width: 100%;
 }
 
 .filterGroup {
@@ -63,6 +52,26 @@
 
 .filterButton:hover:not(.active) {
     color: hsl(var(--foreground));
+}
+
+.addButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: center;
+    padding: 0.5rem 1rem;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    border-radius: var(--radius);
+    border: none;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.addButton:hover {
+    background-color: hsl(var(--primary) / 0.9);
 }
 
 .tooltipContent {

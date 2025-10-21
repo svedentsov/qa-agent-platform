@@ -1,4 +1,3 @@
-// src/features/chat/App.tsx
 import React, { useState, useCallback } from 'react';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useScrollManager } from '../../hooks/useScrollManager';
@@ -19,7 +18,9 @@ interface AppProps {
 }
 
 /**
- * Главный компонент-контейнер для чата.
+ * Главный компонент-контейнер для интерфейса чата.
+ * Оркестрирует получение истории сообщений, управление состоянием потоковой генерации,
+ * обработку действий пользователя (отправка, регенерация, редактирование) и управление прокруткой.
  * @param {AppProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент чата.
  */

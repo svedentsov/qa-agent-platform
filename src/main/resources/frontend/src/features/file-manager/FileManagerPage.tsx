@@ -2,8 +2,9 @@ import React, { FC, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
+import { useFileManagerStore } from './useFileManagerStore';
 import { FileList } from './components/FileList';
-import { FileManagerToolbar } from './components/FileManagerToolbar';
+import { FileManagerPageToolbar } from './components/FileManagerPageToolbar';
 import { FileUploadProgress } from './components/FileUploadProgress';
 import { PaginationControls } from './components/PaginationControls';
 import { Modal } from '../../components/Modal';
@@ -21,8 +22,8 @@ import styles from './FileManager.module.css';
  */
 export const FileManagerPage: FC = () => {
   const [pagination, setPagination] = useState({ page: 0, size: 20 });
-  const [sorting, setSorting] = useState({ id: 'fileName', desc: false }); // Изменена сортировка по умолчанию
-  const [searchTerm, setSearchTerm] = useState('');
+  const [sorting, setSorting] = useState({ id: 'createdAt', desc: true });
+  const { searchTerm } = useFileManagerStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
 
@@ -47,7 +48,7 @@ export const FileManagerPage: FC = () => {
   const handleSort = useCallback((columnId: string) => {
     setSorting(current => ({
       id: columnId,
-      desc: current.id === columnId ? !current.desc : false, // Инвертируем направление при повторном клике
+      desc: current.id === columnId ? !current.desc : false,
     }));
   }, []);
 
@@ -76,22 +77,23 @@ export const FileManagerPage: FC = () => {
 
   return (
     <div className={styles.fileManagerContainer}>
-      <FileManagerToolbar
-        onUpload={(files: File[]) => uploadFilesAsync(files).then(() => {
-            setPagination(prev => ({ ...prev, page: 0 }));
-        })}
-        isUploading={isUploading}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-      />
+        <div className={styles.pageHeader}>
+            <h1 className={styles.pageTitle}>Файлы</h1>
+            <FileManagerPageToolbar
+                onUpload={(files: File[]) => uploadFilesAsync(files).then(() => {
+                    setPagination(prev => ({ ...prev, page: 0 }));
+                })}
+                isUploading={isUploading}
+            />
+        </div>
+      {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
       <div className={styles.fileListContainer}>
-        {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
         {renderContent()}
       </div>
       <Modal isOpen={!!viewingFile} onClose={() => setViewingFile(null)} title={viewingFile?.fileName || ''}>
         {isContentLoading
           ? <div className={styles.centered}><div className={styles.spinner}/></div>
-          : <CodeBlock language="text">{fileContent || ""}</CodeBlock>
+          : <CodeBlock language={viewingFile?.mimeType.includes('java') ? 'java' : 'text'}>{fileContent || ""}</CodeBlock>
         }
       </Modal>
     </div>

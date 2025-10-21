@@ -15,6 +15,7 @@ import { ChatSidebar } from './features/chat/ChatSidebar';
 
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
+import { Header } from './components/Header';
 
 // App Logic
 import { RouterProvider, useRouter } from './hooks/useRouter';
@@ -28,36 +29,59 @@ const queryClient = new QueryClient({
   },
 });
 
-const MainContent = () => {
+/**
+ * @description Компонент-маршрутизатор, отвечающий за выбор и рендеринг
+ * содержимого основной области <main> в зависимости от текущего URL.
+ * @returns {React.ReactElement}
+ */
+const PageRouter = () => {
     const { pathname, sessionId } = useRouter();
+
+    // Маршрутизатор теперь отвечает за внутреннюю структуру страниц.
+    // Для чата он создает двуколоночный макет.
+    if (pathname.startsWith('/chat') || pathname === '/') {
+        return (
+            <div className="chat-page-layout">
+                <ChatSidebar currentSessionId={sessionId} />
+                {sessionId ? <ChatApp sessionId={sessionId} /> : <WelcomePage />}
+            </div>
+        );
+    }
 
     if (pathname.startsWith('/files')) {
         return <FileManagerPage />;
     }
-    
+
     if (pathname.startsWith('/agents')) {
         return <AgentsPage />;
     }
 
-    if (pathname.startsWith('/chat') || pathname === '/') {
-        return (
-            <>
-                <ChatSidebar currentSessionId={sessionId} />
-                <main>
-                    {sessionId ? <ChatApp sessionId={sessionId} /> : <WelcomePage />}
-                </main>
-            </>
-        );
-    }
-
+    // Fallback на страницу приветствия
     return <WelcomePage />;
 };
 
-const RootLayout = () => {
+
+/**
+ * @description Корневой компонент макета приложения.
+ * Определяет единую и неизменную структуру: глобальная боковая панель и основная область,
+ * содержащая заголовок и контент страницы.
+ * @returns {React.ReactElement}
+ */
+const AppLayout = () => {
+    const { pathname } = useRouter();
+    const isChatPage = pathname.startsWith('/chat') || pathname === '/';
+
+    const mainContentClass = `page-content ${isChatPage ? 'page-content--full-bleed' : 'customScrollbar'}`;
+
     return (
         <div id="root-layout">
             <RootSidebar />
-            <MainContent />
+            <div className="main-content-area">
+                <Header />
+                <main className={mainContentClass}>
+                    <PageRouter />
+                </main>
+            </div>
         </div>
     );
 };
@@ -67,7 +91,7 @@ const AppRoot = () => {
         <QueryClientProvider client={queryClient}>
             <Toaster position="bottom-center" />
             <RouterProvider>
-                <RootLayout />
+                <AppLayout />
             </RouterProvider>
         </QueryClientProvider>
     );

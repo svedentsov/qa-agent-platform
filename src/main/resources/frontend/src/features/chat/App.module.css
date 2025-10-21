@@ -3,6 +3,9 @@
     flex-direction: column;
     height: 100%;
     background-color: hsl(var(--background));
+    flex-grow: 1;
+    width: 100%;
+    min-width: 0;
 }
 
 .chatHeader {
