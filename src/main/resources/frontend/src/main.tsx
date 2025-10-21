@@ -16,6 +16,7 @@ import { ChatSidebar } from './features/chat/ChatSidebar';
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
 import { Header } from './components/Header';
+import { ThemeApplier } from './components/ThemeApplier'; // <-- Импортируем ThemeApplier
 
 // App Logic
 import { RouterProvider, useRouter } from './hooks/useRouter';
@@ -37,8 +38,6 @@ const queryClient = new QueryClient({
 const PageRouter = () => {
     const { pathname, sessionId } = useRouter();
 
-    // Маршрутизатор теперь отвечает за внутреннюю структуру страниц.
-    // Для чата он создает двуколоночный макет.
     if (pathname.startsWith('/chat') || pathname === '/') {
         return (
             <div className="chat-page-layout">
@@ -47,15 +46,15 @@ const PageRouter = () => {
             </div>
         );
     }
-
+    
     if (pathname.startsWith('/files')) {
         return <FileManagerPage />;
     }
-
+    
     if (pathname.startsWith('/agents')) {
         return <AgentsPage />;
     }
-
+    
     // Fallback на страницу приветствия
     return <WelcomePage />;
 };
@@ -89,6 +88,7 @@ const AppLayout = () => {
 const AppRoot = () => {
     return (
         <QueryClientProvider client={queryClient}>
+            <ThemeApplier /> {/* <-- Добавляем ThemeApplier на верхний уровень */}
             <Toaster position="bottom-center" />
             <RouterProvider>
                 <AppLayout />

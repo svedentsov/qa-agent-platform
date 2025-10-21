@@ -1,0 +1,197 @@
+.triggerButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.triggerButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.menuContent {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    height: 100%;
+}
+
+.scrollableContent {
+    flex-grow: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1rem;
+    margin: -1rem;
+    padding-bottom: 1rem;
+}
+
+.menuFooter {
+    flex-shrink: 0;
+    margin-top: auto;
+    /* Свойства border-top и padding-top удалены */
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+}
+
+.label {
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: hsl(var(--foreground));
+}
+
+.themeDropdown {
+    position: relative;
+}
+
+.dropdownTrigger {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    height: 36px;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    background-color: transparent;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-sm);
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+.dropdownTrigger:hover {
+    background-color: hsl(var(--accent));
+}
+
+.themeList {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 110;
+    background-color: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    padding: 0.25rem;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.themeOption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.5rem;
+    border: none;
+    background: none;
+    border-radius: 0.25rem;
+    text-align: left;
+    cursor: pointer;
+    font-size: var(--font-size-sm);
+    color: hsl(var(--popover-foreground));
+}
+
+.themeOption:hover {
+    background-color: hsl(var(--accent));
+}
+
+.themeOption.activeOption {
+    color: hsl(var(--primary-foreground));
+    background-color: hsl(var(--primary));
+}
+
+.optionContent {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    overflow: hidden;
+}
+
+.optionColorDot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.buttonGroup {
+    display: flex;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.buttonGroup button {
+    flex: 1;
+    height: 36px;
+    padding: 0.5rem;
+    background-color: transparent;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.buttonGroup button:not(:last-child) {
+    border-right: 1px solid hsl(var(--border));
+}
+
+.buttonGroup button.active {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-weight: 500;
+}
+
+.buttonGroup button:hover:not(.active) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.resetButton {
+    width: 100%;
+    height: 36px;
+    padding: 0.5rem;
+    border: 1px solid hsl(var(--destructive));
+    background-color: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.resetButton:hover {
+    background-color: hsl(var(--destructive) / 0.9);
+}
+
+.truncatedText {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

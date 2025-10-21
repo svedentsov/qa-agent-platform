@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
 import { useFileManagerStore } from './useFileManagerStore';
+import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор
 import { FileList } from './components/FileList';
 import { FileManagerPageToolbar } from './components/FileManagerPageToolbar';
 import { FileUploadProgress } from './components/FileUploadProgress';
@@ -16,9 +17,7 @@ import styles from './FileManager.module.css';
 
 /**
  * Компонент-страница для "Файлового менеджера", выступающий в роли оркестратора.
- * Он использует специализированные хуки для получения данных и управления состоянием,
- * а затем передает их в "глупые" презентационные компоненты.
- * @returns {React.ReactElement} Отрендеренный компонент страницы.
+ * @returns {React.ReactElement}
  */
 export const FileManagerPage: FC = () => {
   const [pagination, setPagination] = useState({ page: 0, size: 20 });
@@ -26,6 +25,9 @@ export const FileManagerPage: FC = () => {
   const { searchTerm } = useFileManagerStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
+
+  // Подписываемся на изменение режима макета
+  const contentLayout = useThemeStore(state => state.contentLayout);
 
   const {
     pageData, isLoading, error, deleteFiles
@@ -74,9 +76,13 @@ export const FileManagerPage: FC = () => {
         </>
     );
   };
+  
+  // Динамически применяем класс для центрирования
+  const containerClass = `${styles.fileManagerContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
+
 
   return (
-    <div className={styles.fileManagerContainer}>
+    <div className={containerClass}>
         <div className={styles.pageHeader}>
             <h1 className={styles.pageTitle}>Файлы</h1>
             <FileManagerPageToolbar

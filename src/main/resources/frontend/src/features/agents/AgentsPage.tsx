@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { AgentDefinition } from '../../types';
-import { useAgentsPageStore } from './useAgentsPageStore';
+import { useAgentsPageStore } from './useAgentsPageStore'; 
+import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import { AgentsPageToolbar } from './components/AgentsPageToolbar';
@@ -15,11 +16,11 @@ import styles from './AgentsPage.module.css';
  */
 export const AgentsPage: FC = () => {
   const queryClient = useQueryClient();
-  const { searchTerm, levelFilter } = useAgentsPageStore(state => ({
-    searchTerm: state.searchTerm,
-    levelFilter: state.levelFilter,
-  }));
+  const { searchTerm, levelFilter } = useAgentsPageStore();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
+
+  // Подписываемся на изменение режима макета
+  const contentLayout = useThemeStore(state => state.contentLayout);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['agents'],
@@ -57,30 +58,22 @@ export const AgentsPage: FC = () => {
       deleteMutation.mutate(agent.name);
     }
   };
-
-  // --- НОВАЯ ЛОГИКА ДЛЯ ФОРМИРОВАНИЯ ЗАГОЛОВКА ---
+  
   const totalAgents = data?.length ?? 0;
   const shownAgents = filteredAgents.length;
   const isFiltered = searchTerm || levelFilter !== 'ALL';
-
   const titleCount = useMemo(() => {
-    if (isLoading || totalAgents === 0) {
-      return ''; // Не показываем счетчик во время загрузки или если агентов нет
-    }
-    if (isFiltered) {
-      return `(${shownAgents}/${totalAgents})`;
-    }
+    if (isLoading || totalAgents === 0) return '';
+    if (isFiltered) return `(${shownAgents}/${totalAgents})`;
     return `(${totalAgents})`;
   }, [totalAgents, shownAgents, isFiltered, isLoading]);
-  // --- КОНЕЦ НОВОЙ ЛОГИКИ ---
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
     if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
     if (filteredAgents.length === 0) return <div className={styles.centered}><p>{searchTerm || levelFilter !== 'ALL' ? 'Агенты не найдены.' : 'Нет зарегистрированных агентов.'}</p></div>;
-
     return (
-      <div className={`${styles.agentListContainer} customScrollbar`}>
+      <div className={styles.agentListContainer}>
         <div className={styles.listHeader}>
           <div>Агент</div>
           <div>Класс реализации</div>
@@ -98,9 +91,12 @@ export const AgentsPage: FC = () => {
       </div>
     );
   };
+  
+  // Динамически применяем класс для центрирования
+  const containerClass = `${styles.agentsContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
 
   return (
-    <div className={styles.agentsContainer}>
+    <div className={containerClass}>
         <div className={styles.pageHeader}>
             <h1 className={styles.pageTitle}>Каталог агентов {titleCount}</h1>
             <AgentsPageToolbar />

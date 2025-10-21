@@ -16,7 +16,7 @@
     flex-grow: 1;
     display: flex;
     align-items: center;
-    min-width: 0; /* Важно для корректной работы flexbox с дочерними элементами */
+    min-width: 0;
 }
 
 .title {
@@ -25,10 +25,17 @@
     font-weight: 600;
 }
 
+.rightActions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
 .userNav {
     display: flex;
     align-items: center;
-    flex-shrink: 0; /* Предотвращаем сжатие аватара */
+    flex-shrink: 0;
 }
 
 .avatar {

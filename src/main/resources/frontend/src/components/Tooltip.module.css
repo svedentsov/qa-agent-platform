@@ -24,45 +24,10 @@
   pointer-events: none; /* Игнорируем события мыши, чтобы не мешать */
   
   /* Анимация появления */
-  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+  transition: opacity 0.2s ease-out;
   opacity: 0;
 }
 
 .tooltipContent.visible {
   opacity: 1;
-  transform: translateX(-50%) translateY(0); /* Финальное положение для анимации */
-}
-
-/* --- Позиционирование --- */
-.positionTop {
-    transform: translateX(-50%) translateY(-100%);
-    bottom: calc(100% + 8px);
-}
-.positionBottom {
-    transform: translateX(-50%) translateY(100%);
-    top: calc(100% + 8px);
-}
-
-/* --- Стрелка --- */
-.tooltipArrow {
-  position: absolute;
-  left: 50%;
-  width: 10px;
-  height: 10px;
-  background-color: hsl(var(--popover));
-  border-right: 1px solid hsl(var(--border));
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-.arrowTop {
-    transform: translateX(-50%) rotate(45deg);
-    bottom: -5px;
-}
-.arrowBottom {
-    transform: translateX(-50%) rotate(225deg);
-    top: -5px;
-    border-right-color: transparent; /* Скрываем ненужные границы */
-    border-bottom-color: transparent;
-    border-left: 1px solid hsl(var(--border));
-    border-top: 1px solid hsl(var(--border));
 }

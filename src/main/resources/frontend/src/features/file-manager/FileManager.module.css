@@ -6,6 +6,11 @@
     background-color: hsl(var(--background));
 }
 
+.centeredLayout {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
 .pageHeader {
     display: flex;
     justify-content: space-between;

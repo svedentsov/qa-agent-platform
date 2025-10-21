@@ -7,12 +7,9 @@ import styles from './Tooltip.module.css';
  * @description Пропсы для компонента Tooltip.
  */
 interface TooltipProps {
-  /** @param {ReactNode} children - Элемент-триггер, при наведении на который появится тултип. */
   children: ReactNode;
-  /** @param {ReactNode} content - Содержимое, которое будет отображаться внутри тултипа. */
   content: ReactNode;
-  /** @param {'top' | 'bottom'} [position='top'] - Позиция тултипа относительно триггера. */
-  position?: 'top' | 'bottom';
+  position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
 /**
@@ -30,10 +27,22 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
     const handleMouseEnter = () => {
         if (triggerRef.current) {
             const rect = triggerRef.current.getBoundingClientRect();
-            const newPos = {
-                top: position === 'top' ? rect.top - 8 : rect.bottom + 8,
-                left: rect.left + rect.width / 2,
-            };
+            let newPos = { top: 0, left: 0 };
+            switch(position) {
+                case 'bottom':
+                    newPos = { top: rect.bottom + 8, left: rect.left + rect.width / 2 };
+                    break;
+                case 'left':
+                    newPos = { top: rect.top + rect.height / 2, left: rect.left - 8 };
+                    break;
+                case 'right':
+                    newPos = { top: rect.top + rect.height / 2, left: rect.right + 8 };
+                    break;
+                case 'top':
+                default:
+                    newPos = { top: rect.top - 8, left: rect.left + rect.width / 2 };
+                    break;
+            }
             setPos(newPos);
             setIsVisible(true);
         }
@@ -43,17 +52,20 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
         setIsVisible(false);
     };
 
+    let transform = 'translateX(-50%)';
+    if (position === 'top') transform = 'translateX(-50%) translateY(-100%)';
+    if (position === 'bottom') transform = 'translateX(-50%)';
+    if (position === 'left') transform = 'translateX(-100%) translateY(-50%)';
+    if (position === 'right') transform = 'translateY(-50%)';
+    
     const tooltipStyle: React.CSSProperties = {
         top: `${pos.top}px`,
         left: `${pos.left}px`,
-        transform: position === 'top' 
-            ? 'translateX(-50%) translateY(-100%)' 
-            : 'translateX(-50%)',
+        transform: transform,
     };
 
     const contentClass = `${styles.tooltipContent} ${isVisible ? styles.visible : ''}`;
-    const arrowClass = position === 'top' ? styles.arrowTop : styles.arrowBottom;
-
+    
     if (!tooltipRoot) return <>{children}</>;
 
     return (
@@ -65,13 +77,8 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
         >
             {children}
             {isVisible && createPortal(
-                <div
-                    className={contentClass}
-                    style={tooltipStyle}
-                    role="tooltip"
-                >
+                <div className={contentClass} style={tooltipStyle} role="tooltip">
                     {content}
-                    <div className={`${styles.tooltipArrow} ${arrowClass}`} />
                 </div>,
                 tooltipRoot
             )}

@@ -20,25 +20,51 @@
 	--ring: 240 10% 3.9%;
 	--radius: 0.5rem;
 
-    /* 1. Семейства шрифтов */
+    /* Переменная для ширины сайдбара */
+    --sidebar-width: 240px;
+
+    /* Статические переменные */
     --font-family-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
     --font-family-mono: "Fira Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-
-    /* 2. Типографическая шкала (размеры) */
-    --font-size-xs: 0.75rem;  /* 12px */
-    --font-size-sm: 0.875rem; /* 14px */
-    --font-size-base: 1rem;   /* 16px (базовый) */
-
-    /* 3. Насыщенность шрифта (толщина) */
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
     --font-weight-bold: 700;
-
-    /* 4. Межстрочные интервалы */
     --line-height-normal: 1.6;
     --line-height-snug: 1.375;
 }
+
+/* Изменение переменной для свернутого сайдбара */
+html.sidebar-collapsed {
+    --sidebar-width: 80px;
+}
+
+.dark {
+    /* Палитра для темного режима (пример) */
+	--background: 240 10% 3.9%;
+	--foreground: 0 0% 98%;
+	--card: 240 10% 3.9%;
+	--card-foreground: 0 0% 98%;
+	--popover: 240 10% 3.9%;
+	--popover-foreground: 0 0% 98%;
+	--primary: 0 0% 98%;
+	--primary-foreground: 240 5.9% 10%;
+	--secondary: 240 3.7% 15.9%;
+	--secondary-foreground: 0 0% 98%;
+	--muted: 240 3.7% 15.9%;
+	--muted-foreground: 240 5% 64.9%;
+	--accent: 240 3.7% 15.9%;
+	--accent-foreground: 0 0% 98%;
+	--destructive: 0 62.8% 30.6%;
+	--destructive-foreground: 0 0% 98%;
+	--border: 240 3.7% 15.9%;
+	--input: 240 3.7% 15.9%;
+	--ring: 240 4.9% 83.9%;
+}
+
 
 body {
     font-family: var(--font-family-sans);
@@ -71,7 +97,6 @@ body {
     overflow: hidden;
 }
 
-/* Область контента для стандартных страниц (не чата) */
 main.page-content {
     flex-grow: 1;
     overflow-y: auto;
@@ -81,19 +106,17 @@ main.page-content {
     box-sizing: border-box;
 }
 
-/* Модификатор для полноэкранных страниц, убирающий padding */
 main.page-content--full-bleed {
     padding: 0;
+    overflow: hidden;
 }
 
-/* Контейнер-обертка для страницы чата */
 .chat-page-layout {
     display: flex;
     flex-grow: 1;
     overflow: hidden;
     height: 100%;
 }
-
 
 .layoutSpacer {
     display: none;

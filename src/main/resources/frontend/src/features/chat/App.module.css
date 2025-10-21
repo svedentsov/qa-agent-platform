@@ -40,10 +40,16 @@
 }
 
 .messagesWrapper {
-    max-width: 960px;
+    max-width: 100%; /* --- ИЗМЕНЕНО --- */
     width: 100%;
     margin: 0 auto;
 }
+
+/* --- НОВЫЙ КЛАСС --- */
+.messagesWrapperCentered {
+    max-width: 960px;
+}
+
 
 .thinkingIndicator {
     display: flex;

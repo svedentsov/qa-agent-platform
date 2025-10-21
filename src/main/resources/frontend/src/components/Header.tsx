@@ -3,6 +3,7 @@ import { useRouter } from '../hooks/useRouter';
 import { AgentsHeaderToolbar } from '../features/agents/components/AgentsHeaderToolbar';
 import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
 import { ChatToolbar } from '../features/chat/components/ChatToolbar';
+import { ThemeToggle } from './ThemeToggle'; // <-- Импортируем новый компонент
 import styles from './Header.module.css';
 
 /**
@@ -48,8 +49,7 @@ const getHeaderContent = (pathname: string): HeaderContent => {
 /**
  * Глобальный компонент заголовка приложения.
  * Адаптивно отображает либо заголовок, либо соответствующую панель инструментов
- * в зависимости от текущего раздела, получаемого из `useRouter`.
- * Этот компонент теперь рендерится всегда, обеспечивая консистентность UI.
+ * в зависимости от текущего раздела.
  * @returns {React.ReactElement}
  */
 export const Header: FC = () => {
@@ -61,7 +61,10 @@ export const Header: FC = () => {
             <div className={styles.headerContent}>
                 {Toolbar ? <Toolbar /> : <h1 className={styles.title}>{title}</h1>}
             </div>
-            <UserNav />
+            <div className={styles.rightActions}>
+                <ThemeToggle />
+                <UserNav />
+            </div>
         </header>
     );
 };

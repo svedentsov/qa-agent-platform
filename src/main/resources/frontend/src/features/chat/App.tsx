@@ -4,6 +4,7 @@ import { useScrollManager } from '../../hooks/useScrollManager';
 import { useVisibleMessages } from '../../hooks/useVisibleMessages';
 import { useChatInteraction } from '../../hooks/useChatInteraction';
 import { useFileSelectionStore } from '../../state/useFileSelectionStore';
+import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор темы
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
 import styles from './App.module.css';
@@ -19,8 +20,6 @@ interface AppProps {
 
 /**
  * Главный компонент-контейнер для интерфейса чата.
- * Оркестрирует получение истории сообщений, управление состоянием потоковой генерации,
- * обработку действий пользователя (отправка, регенерация, редактирование) и управление прокруткой.
  * @param {AppProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент чата.
  */
@@ -40,6 +39,9 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
   const { getSelectedIds, clearSelection } = useFileSelectionStore();
   const selectedFileIds = getSelectedIds(sessionId);
 
+  // Подписываемся на изменение режима макета
+  const contentLayout = useThemeStore(state => state.contentLayout);
+
   const { visibleMessages, messageBranchInfo } = useVisibleMessages(sessionId, messages);
   const { containerRef, messagesEndRef, showScrollButton, scrollToBottom } = useScrollManager([visibleMessages]);
 
@@ -54,10 +56,13 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
 
   const isLastMessage = (msgId: string) => visibleMessages.length > 0 && visibleMessages[visibleMessages.length - 1].id === msgId;
 
+  // Динамически применяем класс для центрирования
+  const messagesWrapperClass = `${styles.messagesWrapper} ${contentLayout === 'centered' ? styles.messagesWrapperCentered : ''}`;
+
   return (
     <div className={styles.chatContainer}>
       <div className={`${styles.chatMessageContainer} customScrollbar`} ref={containerRef}>
-        <div className={styles.messagesWrapper}>
+        <div className={messagesWrapperClass}>
           {isLoadingHistory && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка истории"></div></div>}
           {historyError && <div className={styles.errorAlert}>Не удалось загрузить историю: {(historyError as Error).message}</div>}
 
