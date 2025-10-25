@@ -159,7 +159,7 @@ export type UniversalStreamResponse =
  * @typedef AgentLevel
  * @description Определяет возможные уровни иерархии агентов.
  */
-export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5';
+export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5' | 'L6';
 
 /**
  * @interface AgentDefinition

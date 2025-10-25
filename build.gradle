@@ -1,3 +1,4 @@
+// build.gradle
 plugins {
     id 'java'
     id 'org.springframework.boot' version '3.3.1'
@@ -32,6 +33,7 @@ ext {
     djlVersion = '0.27.0'
     guavaVersion = '33.2.1-jre'
     jsoupVersion = '1.17.2'
+    javaDiffUtilsVersion = '4.12'
 }
 
 repositories {
@@ -102,6 +104,7 @@ dependencies {
     implementation "io.swagger.parser.v3:swagger-parser:${swaggerParserVersion}"
     implementation "com.microsoft.playwright:playwright:${playwrightVersion}"
     implementation "org.apache.commons:commons-math3:${commonsMathVersion}"
+    implementation "io.github.java-diff-utils:java-diff-utils:${javaDiffUtilsVersion}"
 
     // JAXB API for Java 11+ compatibility with swagger-parser and other libraries
     implementation 'jakarta.xml.bind:jakarta.xml.bind-api:4.0.0'

@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useThemeStore } from '../state/useThemeStore';
-import { themes } from './themes';
 
 /**
- * "Невидимый" компонент, который применяет выбранную тему к DOM.
- * Он подписывается на `useThemeStore` и при каждом изменении обновляет
- * CSS-переменные и классы на корневом элементе `<html>`.
+ * "Невидимый" компонент, который декларативно применяет выбранную тему к DOM
+ * путем установки data-атрибутов на корневом элементе `<html>`.
+ * Вся логика стилизации инкапсулирована в CSS.
  * @returns {null} Этот компонент ничего не рендерит.
  */
 export const ThemeApplier = () => {
@@ -14,33 +13,16 @@ export const ThemeApplier = () => {
     useEffect(() => {
         const root = document.documentElement;
 
-        // Применяем цветовой режим (light/dark)
-        root.classList.remove('light', 'dark');
-        root.classList.add(colorMode);
+        // Устанавливаем атрибуты, а не стили
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-color-mode', colorMode);
+        root.setAttribute('data-radius', radius.toString());
+        root.setAttribute('data-scale', scale.toString());
 
-        // Применяем палитру
-        const basePalette = themes.default[colorMode];
-        const themePalette = themes[theme]?.[colorMode] ?? {};
-
-        const finalPalette = { ...basePalette, ...themePalette };
-
-        for (const [key, value] of Object.entries(finalPalette)) {
-            root.style.setProperty(key, value);
-        }
-
-        // Применяем радиус скругления
-        root.style.setProperty('--radius', `${radius}rem`);
-
-        // Применяем масштабирование
-        root.style.fontSize = `${scale * 16}px`;
-
-        // Применяем режим боковой панели
+        // Используем классы для состояний макета
         root.classList.toggle('sidebar-collapsed', sidebarMode === 'icon');
-
-        // Применяем режим макета контента
         root.classList.toggle('layout-centered', contentLayout === 'centered');
-        root.classList.toggle('layout-full', contentLayout === 'full');
-
+        root.classList.toggle('layout-full', contentLayout !== 'centered');
 
     }, [theme, radius, colorMode, scale, sidebarMode, contentLayout]);
 

@@ -1,10 +1,12 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
-import { useChatSidebarStore } from '../../state/useChatSidebarStore'; // <-- Импортируем новый стор
+import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { ChatListItem } from './components/ChatListItem';
 import { Plus } from 'lucide-react';
+import { api } from '../../api';
 import styles from './ChatSidebar.module.css';
 
 /**
@@ -25,11 +27,11 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { sessions, isLoading, createChat, deleteChat, renameChat } = useChatSessions();
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
-  const searchTerm = useChatSidebarStore((state) => state.searchTerm); // <-- Получаем состояние поиска
+  const searchTerm = useChatSidebarStore((state) => state.searchTerm);
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
 
-  // Мемоизируем отфильтрованный список сессий
   const filteredSessions = useMemo(() => {
     if (!sessions) return [];
     if (!searchTerm) return sessions;
@@ -52,12 +54,26 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [isLoading]);
 
-  const handleNavigation = (sessionId: string) => {
+  const handleNavigation = useCallback((sessionId: string) => {
     if (notifications.has(sessionId)) {
       clearNotification(sessionId);
     }
+    queryClient.prefetchQuery({
+      queryKey: ['messages', sessionId],
+      queryFn: () => api.fetchMessages(sessionId),
+    });
     navigate(`/chat?sessionId=${sessionId}`);
-  };
+  }, [navigate, notifications, clearNotification, queryClient]);
+
+  const handleRename = useCallback((sessionId: string, newName: string) => {
+    renameChat({ sessionId, newName });
+  }, [renameChat]);
+
+  const handleDelete = useCallback((sessionId: string) => {
+    if (window.confirm(`Вы уверены, что хотите удалить этот чат?`)) {
+        deleteChat(sessionId);
+    }
+  }, [deleteChat]);
 
   return (
     <nav className={styles.sidebar}>
@@ -86,12 +102,8 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
                   isActive={session.sessionId === currentSessionId}
                   hasNotification={notifications.has(session.sessionId)}
                   onNavigate={handleNavigation}
-                  onRename={(newName) => renameChat({ sessionId: session.sessionId, newName })}
-                  onDelete={() => {
-                    if (window.confirm(`Вы уверены, что хотите удалить чат "${session.chatName}"?`)) {
-                      deleteChat(session.sessionId);
-                    }
-                  }}
+                  onRename={(newName) => handleRename(session.sessionId, newName)}
+                  onDelete={() => handleDelete(session.sessionId)}
                 />
               </li>
             ))}

@@ -27,6 +27,7 @@ import java.util.List;
 @Repository
 @RequiredArgsConstructor
 public class GoldenRecordRepository {
+
     private static final String GOLDEN_DATASET_PATH = "classpath:evaluation/golden-dataset.json";
     private final ResourceLoader resourceLoader;
     private final ObjectMapper objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);

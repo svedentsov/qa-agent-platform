@@ -55,6 +55,9 @@ public class LlmAccessibilityAnalyzer {
             log.info(summary);
             return Mono.just(new AccessibilityReport(summary, Collections.emptyList(), Collections.emptyList()));
         }
+
+        // Оборачиваем потенциально блокирующую операцию сериализации в Mono.fromCallable
+        // и выполняем ее на эластичном планировщике, чтобы не блокировать event loop.
         return Mono.fromCallable(() -> {
                     try {
                         return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(violations);

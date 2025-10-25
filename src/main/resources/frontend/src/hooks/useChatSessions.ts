@@ -3,7 +3,6 @@ import toast from 'react-hot-toast';
 import { api } from '../api';
 import { ChatSession } from '../types';
 import { useRouter } from './useRouter';
-import { useSessionStore } from '../state/sessionStore';
 
 const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 
@@ -15,14 +14,10 @@ const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 export function useChatSessions() {
     const queryClient = useQueryClient();
     const { navigate, sessionId: currentSessionId } = useRouter();
-    const { setSessions, setActiveBranch: setActiveBranchInStore, deleteSessionState } = useSessionStore();
 
     const { data: sessions = [], ...queryInfo } = useQuery<ChatSession[]>({
         queryKey: CHAT_SESSIONS_QUERY_KEY,
         queryFn: api.getChatSessions,
-        onSuccess: (data) => {
-            setSessions(data);
-        },
     });
 
     const createChatMutation = useMutation({
@@ -40,7 +35,6 @@ export function useChatSessions() {
     const deleteChatMutation = useMutation({
         mutationFn: api.deleteChatSession,
         onSuccess: (_, sessionIdToDelete) => {
-            deleteSessionState(sessionIdToDelete);
             toast.success('Чат удален!');
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
             if (currentSessionId === sessionIdToDelete) {
@@ -66,7 +60,6 @@ export function useChatSessions() {
             toast.success('Чат успешно переименован.');
         },
         onError: (err: Error, variables, context) => {
-            console.error("Ошибка переименования чата:", err);
             if (context?.previousSessions) {
                 queryClient.setQueryData(CHAT_SESSIONS_QUERY_KEY, context.previousSessions);
             }
@@ -83,7 +76,6 @@ export function useChatSessions() {
             await queryClient.cancelQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
             const previousSessions = queryClient.getQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY) ?? [];
 
-            setActiveBranchInStore(sessionId, parentId, childId);
             queryClient.setQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY, old =>
                 old?.map(session => {
                     if (session.sessionId === sessionId) {
@@ -97,12 +89,12 @@ export function useChatSessions() {
         onError: (err: Error, variables, context) => {
             if (context?.previousSessions) {
                 queryClient.setQueryData(CHAT_SESSIONS_QUERY_KEY, context.previousSessions);
-                setSessions(context.previousSessions);
             }
             toast.error(`Ошибка при выборе ветки: ${err.message}`);
         },
-        onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+        onSettled: (data, error, variables) => {
+            // Инвалидируем сообщения, чтобы UI перерисовался с учетом новой активной ветки
+            queryClient.invalidateQueries({ queryKey: ['messages', variables.sessionId] });
         },
     });
 

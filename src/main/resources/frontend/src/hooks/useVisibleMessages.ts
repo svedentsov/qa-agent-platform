@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Message } from '../types';
-import { useSessionStore } from '../state/sessionStore';
 
 /**
  * @interface UseVisibleMessagesReturn
@@ -14,19 +13,15 @@ interface UseVisibleMessagesReturn {
 }
 
 /**
- * @description Хук для инкапсуляции сложной логики определения видимых сообщений
- * с учетом ветвления ответов ассистента. Он является "селектором", который
- * зависит только от полного списка сообщений и глобального состояния UI (`useSessionStore`).
+ * @description "Чистый" хук-селектор для инкапсуляции сложной логики определения видимых сообщений
+ * с учетом ветвления ответов ассистента. Он зависит только от переданных ему данных.
  *
- * @param {string} sessionId - ID текущей сессии.
  * @param {Message[]} messages - Полный массив всех сообщений в сессии.
+ * @param {Record<string, string>} [activeBranches={}] - Карта активных веток для данной сессии, полученная из кэша React Query.
  * @returns {UseVisibleMessagesReturn} Объект с отфильтрованными сообщениями и информацией о ветках.
  */
-export const useVisibleMessages = (sessionId: string, messages: Message[]): UseVisibleMessagesReturn => {
-  // Хук теперь зависит от глобального стора, а не от другого хука.
-  const activeBranches = useSessionStore((state) => state.sessionBranches.get(sessionId) || {});
-
-  const { visibleMessages, messageBranchInfo } = useMemo(() => {
+export const useVisibleMessages = (messages: Message[], activeBranches: Record<string, string> = {}): UseVisibleMessagesReturn => {
+  return useMemo(() => {
     if (!messages.length) {
       return { visibleMessages: [], messageBranchInfo: new Map() };
     }
@@ -75,6 +70,4 @@ export const useVisibleMessages = (sessionId: string, messages: Message[]): UseV
     const visible = messages.filter(m => !hiddenIds.has(m.id));
     return { visibleMessages: visible, messageBranchInfo: branchInfo };
   }, [messages, activeBranches]);
-
-  return { visibleMessages, messageBranchInfo };
 };

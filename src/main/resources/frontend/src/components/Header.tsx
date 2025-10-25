@@ -3,7 +3,7 @@ import { useRouter } from '../hooks/useRouter';
 import { AgentsHeaderToolbar } from '../features/agents/components/AgentsHeaderToolbar';
 import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
 import { ChatToolbar } from '../features/chat/components/ChatToolbar';
-import { ThemeToggle } from './ThemeToggle'; // <-- Импортируем новый компонент
+import { ThemeToggle } from './ThemeToggle';
 import styles from './Header.module.css';
 
 /**

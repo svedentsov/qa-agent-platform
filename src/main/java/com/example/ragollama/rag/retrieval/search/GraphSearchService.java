@@ -13,6 +13,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -36,7 +37,7 @@ public class GraphSearchService {
     public Mono<List<Document>> search(String query) {
         return cypherQueryGeneratorAgent.execute(new AgentContext(Map.of("question", query)))
                 .map(agentResult -> (String) agentResult.details().get("cypherQuery"))
-                .flatMap(cypherQuery -> Mono.fromCallable(() -> graphQueryService.executeQuery(cypherQuery)))
+                .flatMap(cypherQuery -> graphQueryService.executeQuery(cypherQuery).collectList())
                 .map(this::convertGraphResultsToDocuments);
     }
 
@@ -56,7 +57,7 @@ public class GraphSearchService {
                         return null;
                     }
                 })
-                .filter(doc -> doc != null)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
     }
 }

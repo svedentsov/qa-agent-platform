@@ -3,51 +3,80 @@ package com.example.ragollama.agent.knowledgegraph.domain;
 import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.neo4j.driver.Driver;
-import org.neo4j.driver.Session;
+import org.neo4j.driver.Value;
+import org.neo4j.driver.Values;
+import org.springframework.data.neo4j.core.ReactiveNeo4jClient;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
-
 /**
- * Низкоуровневый сервис для взаимодействия с графовой базой данных Neo4j.
- * Инкапсулирует всю логику работы с драйвером Neo4j и языком запросов Cypher.
+ * Сервис для взаимодействия с хранилищем графа знаний (Neo4j).
+ * <p>
+ * Эта версия автоматически добавляет базовую метку `:Entity` ко всем
+ * узлам, не являющимся концептами, для улучшения индексации.
+ * Использует MERGE для идемпотентного создания узлов и связей.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class GraphStorageService {
 
-    private final Driver driver;
+    private final ReactiveNeo4jClient neo4jClient;
 
     /**
-     * Идемпотентно создает узел в графе.
+     * Создает или обновляет узел в графе, используя MERGE.
+     *
+     * @param node Узел для создания/обновления.
      */
     public void createNode(GraphNode node) {
-        try (Session session = driver.session()) {
-            session.executeWrite(tx -> {
-                String cypher = String.format("MERGE (n:%s {entityId: $entityId}) SET n += $properties", node.type());
-                tx.run(cypher, Map.of("entityId", node.entityId(), "properties", node.properties()));
-                return null;
-            });
-            log.debug("Узел типа '{}' с ID '{}' успешно создан или обновлен.", node.type(), node.entityId());
-        }
+        String labels = buildLabels(node.type());
+        String primaryKey = "Concept".equals(node.type()) ? "name" : "entityId";
+
+        // MERGE ищет узел по ID, если находит - обновляет свойства, если нет - создает.
+        String cypher = String.format("MERGE (n%s {%s: $primaryKey}) SET n += $props", labels, primaryKey);
+
+        neo4jClient.query(cypher)
+                .bind(node.properties().get(primaryKey)).to("primaryKey")
+                .bind(node.properties()).to("props")
+                .run()
+                .subscribe();
     }
 
     /**
-     * Создает направленную связь между двумя существующими узлами.
+     * Создает или обновляет отношение между двумя узлами.
+     *
+     * @param source           Исходный узел.
+     * @param target           Целевой узел.
+     * @param relationshipType Тип отношения.
      */
-    public void createRelationship(GraphNode fromNode, GraphNode toNode, String relationshipType) {
-        try (Session session = driver.session()) {
-            session.executeWrite(tx -> {
-                String cypher = String.format(
-                        "MATCH (a:%s {entityId: $fromId}), (b:%s {entityId: $toId}) " +
-                                "MERGE (a)-[r:%s]->(b)",
-                        fromNode.type(), toNode.type(), relationshipType);
-                tx.run(cypher, Map.of("fromId", fromNode.entityId(), "toId", toNode.entityId()));
-                return null;
-            });
-            log.debug("Связь '[{}]' от '{}' к '{}' успешно создана.", relationshipType, fromNode.entityId(), toNode.entityId());
+    public void createRelationship(GraphNode source, GraphNode target, String relationshipType) {
+        String sourceLabels = buildLabels(source.type());
+        String targetLabels = buildLabels(target.type());
+        String sourceKey = "Concept".equals(source.type()) ? "name" : "entityId";
+        String targetKey = "Concept".equals(target.type()) ? "name" : "entityId";
+
+
+        String cypher = String.format(
+                "MATCH (a%s {%s: $sourceId}), (b%s {%s: $targetId}) " +
+                        "MERGE (a)-[r:%s]->(b) " +
+                        "SET r.updatedAt = datetime()",
+                sourceLabels, sourceKey, targetLabels, targetKey, relationshipType
+        );
+
+        neo4jClient.query(cypher)
+                .bind(source.properties().get(sourceKey)).to("sourceId")
+                .bind(target.properties().get(targetKey)).to("targetId")
+                .run()
+                .subscribe();
+    }
+
+    private String buildLabels(String primaryType) {
+        if ("Concept".equalsIgnoreCase(primaryType)) {
+            return ":" + primaryType;
         }
+        return ":Entity:" + primaryType;
+    }
+
+    private Value toCypherValue(Object value) {
+        return Values.value(value);
     }
 }

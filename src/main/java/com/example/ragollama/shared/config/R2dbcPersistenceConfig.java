@@ -53,7 +53,8 @@ import java.util.Optional;
         "com.example.ragollama.agent.finops.domain",
         "com.example.ragollama.evaluation.domain",
         "com.example.ragollama.shared.task",
-        "com.example.ragollama.web"})
+        "com.example.ragollama.web",
+        "com.example.ragollama.consciousness"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor

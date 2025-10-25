@@ -1,8 +1,8 @@
 package com.example.ragollama.agent.events.security;
 
+import com.example.ragollama.shared.config.properties.GitHubProperties;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -15,17 +15,12 @@ import java.util.Formatter;
 
 /**
  * Сервис для проверки подписей входящих веб-хуков от GitHub.
- * <p>
- * Реализует криптографическую проверку HMAC-SHA256, что является
- * стандартным и безопасным способом убедиться, что веб-хук был отправлен
- * именно из GitHub, а не подделан злоумышленником.
  */
 @Service
 @RequiredArgsConstructor
 public class WebhookSecurityService {
 
-    @Value("${app.integrations.github.webhook-secret}")
-    private String secret;
+    private final GitHubProperties gitHubProperties;
 
     private static final String HMAC_SHA256 = "HmacSHA256";
 
@@ -52,7 +47,8 @@ public class WebhookSecurityService {
      */
     private String calculateHmac(@NotNull String data) {
         try {
-            SecretKeySpec secretKeySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
+            // Используем секрет из конфигурации
+            SecretKeySpec secretKeySpec = new SecretKeySpec(gitHubProperties.webhookSecret().getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
             Mac mac = Mac.getInstance(HMAC_SHA256);
             mac.init(secretKeySpec);
             byte[] hmac = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));

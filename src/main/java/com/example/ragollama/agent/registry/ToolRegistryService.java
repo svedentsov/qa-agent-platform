@@ -11,17 +11,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
- * Динамический реестр для агентов-инструментов.
+ * Динамический реестр для агентов-инструментов (L2/L3).
  * <p>
  * Хранит в памяти карту зарегистрированных агентов и их определений,
- * предоставляя методы для их добавления, удаления и поиска.
+ * предоставляя их динамическому планировщику.
  */
 @Slf4j
 @Service
@@ -33,6 +31,7 @@ public class ToolRegistryService {
 
     private final Map<String, QaAgent> agentMap = new ConcurrentHashMap<>();
     private final Map<String, AgentDefinition> definitionMap = new ConcurrentHashMap<>();
+    private static final Set<AgentLevel> TOOL_LEVELS = Set.of(AgentLevel.L2, AgentLevel.L3);
 
     /**
      * Регистрирует новый агент на основе его бина.
@@ -49,7 +48,13 @@ public class ToolRegistryService {
                 agentBean.getClass().getName(),
                 level
         );
-        register(definition, agentBean);
+        // Регистрируем только агентов уровня L2 и L3 как "инструменты"
+        if (TOOL_LEVELS.contains(level)) {
+            register(definition, agentBean);
+        } else {
+            log.debug("Агент '{}' уровня {} не является инструментом и не будет зарегистрирован в ToolRegistry.",
+                    definition.name(), definition.level());
+        }
     }
 
     /**
@@ -58,14 +63,19 @@ public class ToolRegistryService {
      * @param definition DTO с описанием агента.
      */
     public void register(AgentDefinition definition) {
-        ToolAgent agentInstance = agentLoaderService.loadAgent(definition);
-        register(definition, agentInstance);
+        if (TOOL_LEVELS.contains(definition.level())) {
+            ToolAgent agentInstance = agentLoaderService.loadAgent(definition);
+            register(definition, agentInstance);
+        } else {
+            log.warn("Попытка зарегистрировать агент '{}' уровня {}, который не является инструментом (L2/L3). Регистрация отклонена.",
+                    definition.name(), definition.level());
+        }
     }
 
     private void register(AgentDefinition definition, ToolAgent agentInstance) {
         agentMap.put(definition.name(), agentInstance);
         definitionMap.put(definition.name(), definition);
-        log.info("Агент '{}' (Уровень: {}) успешно зарегистрирован.", definition.name(), definition.level());
+        log.info("Инструмент '{}' (Уровень: {}) успешно зарегистрирован.", definition.name(), definition.level());
     }
 
     /**
@@ -76,7 +86,7 @@ public class ToolRegistryService {
     public void unregister(String agentName) {
         agentMap.remove(agentName);
         definitionMap.remove(agentName);
-        log.info("Агент '{}' успешно удален из реестра.", agentName);
+        log.info("Инструмент '{}' успешно удален из реестра.", agentName);
     }
 
     /**
@@ -90,19 +100,19 @@ public class ToolRegistryService {
     }
 
     /**
-     * Возвращает список определений всех зарегистрированных агентов.
+     * Возвращает список определений всех зарегистрированных агентов-инструментов.
      */
     public Collection<AgentDefinition> getAllAgents() {
         return definitionMap.values();
     }
 
     /**
-     * Форматирует описания всех зарегистрированных агентов в JSON.
+     * Форматирует описания всех зарегистрированных агентов-инструментов в JSON.
      */
     public String getToolDescriptionsAsJson() {
         List<Map<String, String>> toolDescriptions = definitionMap.values().stream()
                 .map(def -> Map.of("name", def.name(), "description", def.description()))
-                .toList();
+                .collect(Collectors.toList());
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(toolDescriptions);
         } catch (JsonProcessingException e) {

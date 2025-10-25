@@ -1,6 +1,7 @@
 package com.example.ragollama.agent.accessibility.tools;
 
 import com.example.ragollama.agent.accessibility.model.AccessibilityViolation;
+import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
@@ -11,7 +12,6 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiter;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -43,20 +43,22 @@ public class ExternalAccessibilityScannerClient {
 
     /**
      * Конструктор для внедрения зависимостей.
+     * Использует типобезопасный класс {@link AccessibilityScannerProperties}
+     * для получения настроек, что является лучшей практикой по сравнению с @Value.
      *
      * @param webClientBuilder       Глобальный строитель WebClient.
-     * @param scannerBaseUrl         URL внешнего сервиса из application.yml.
+     * @param properties             Типобезопасная конфигурация для сканера.
      * @param circuitBreakerRegistry Реестр Circuit Breaker'ов.
      * @param retryRegistry          Реестр Retry.
      * @param timeLimiterRegistry    Реестр Time Limiter'ов.
      */
     public ExternalAccessibilityScannerClient(
             WebClient.Builder webClientBuilder,
-            @Value("${app.integrations.accessibility-scanner.base-url:http://localhost:8081}") String scannerBaseUrl,
+            AccessibilityScannerProperties properties,
             CircuitBreakerRegistry circuitBreakerRegistry,
             RetryRegistry retryRegistry,
             TimeLimiterRegistry timeLimiterRegistry) {
-        this.webClient = webClientBuilder.baseUrl(scannerBaseUrl).build();
+        this.webClient = webClientBuilder.baseUrl(properties.baseUrl()).build();
         this.circuitBreaker = circuitBreakerRegistry.circuitBreaker(RESILIENCE_CONFIG_NAME);
         this.retry = retryRegistry.retry(RESILIENCE_CONFIG_NAME);
         this.timeLimiter = timeLimiterRegistry.timeLimiter(RESILIENCE_CONFIG_NAME);
@@ -82,7 +84,7 @@ public class ExternalAccessibilityScannerClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("htmlContent", htmlContent))
                 .retrieve()
-                .bodyToMono(new ParameterizedTypeReference<List<AccessibilityViolation>>() {
+                .bodyToMono(new ParameterizedTypeReference<>() {
                 });
 
         return requestMono

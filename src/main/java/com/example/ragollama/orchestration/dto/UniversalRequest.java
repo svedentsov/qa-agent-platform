@@ -25,8 +25,7 @@ import java.util.UUID;
  * @param history       Опциональная история сообщений для сохранения контекста при регенерации.
  * @param ragOptions    Опциональные, но валидируемые параметры для RAG-поиска.
  * @param openApiSource Опциональный источник OpenAPI спецификации для анализа.
- * @param fileIds       // <-- НОВОЕ ПОЛЕ
- *                      Опциональный список ID файлов из файлового менеджера для использования в качестве контекста.
+ * @param fileIds       Опциональный список ID файлов из файлового менеджера для использования в качестве контекста.
  */
 @Schema(description = "Универсальный DTO для запросов к AI-оркестратору")
 @ValidRequestPayload
@@ -94,7 +93,7 @@ public record UniversalRequest(
     public RagQueryRequest toRagQueryRequest() {
         Integer topK = (this.ragOptions != null) ? this.ragOptions.topK() : null;
         Double similarityThreshold = (this.ragOptions != null) ? this.ragOptions.similarityThreshold() : null;
-        return new RagQueryRequest(this.query, this.sessionId, topK, similarityThreshold, this.fileIds); // <-- Добавляем fileIds
+        return new RagQueryRequest(this.query, this.sessionId, topK, similarityThreshold, this.fileIds);
     }
 
     public ChatRequest toChatRequest() {

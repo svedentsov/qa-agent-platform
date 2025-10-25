@@ -26,6 +26,7 @@ const getLevelColorClass = (level: AgentLevel): string => {
         case 'L3': return styles.l3;
         case 'L4': return styles.l4;
         case 'L5': return styles.l5;
+        case 'L6': return styles.l6;
         default: return '';
     }
 };

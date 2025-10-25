@@ -1,6 +1,6 @@
 package com.example.ragollama.orchestration.api;
 
-import com.example.ragollama.orchestration.OrchestrationService;
+import com.example.ragollama.orchestration.UniversalFacade;
 import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.shared.task.TaskSubmissionResponse;
@@ -22,6 +22,9 @@ import reactor.core.publisher.Flux;
 /**
  * Универсальный контроллер, являющийся единой точкой входа для всех
  * интерактивных запросов к AI-системе.
+ * <p>
+ * Эта версия делегирует всю работу новому {@link UniversalFacade},
+ * оставаясь максимально "тонким" и чистым.
  */
 @Slf4j
 @RestController
@@ -30,7 +33,7 @@ import reactor.core.publisher.Flux;
 @Tag(name = "Universal AI Orchestrator", description = "Единый API для взаимодействия с системой (RAG, Chat, Agents)")
 public class UniversalController {
 
-    private final OrchestrationService orchestrationService;
+    private final UniversalFacade universalFacade;
 
     /**
      * Асинхронно запускает выполнение задачи и немедленно возвращает ее ID.
@@ -43,7 +46,7 @@ public class UniversalController {
             description = "Немедленно принимает задачу в обработку и возвращает ее ID для отслеживания.")
     @ApiResponse(responseCode = "202", description = "Задача принята в обработку")
     public ResponseEntity<TaskSubmissionResponse> ask(@Valid @RequestBody UniversalRequest request) {
-        TaskSubmissionResponse response = orchestrationService.processAsync(request);
+        TaskSubmissionResponse response = universalFacade.processAsync(request);
         return new ResponseEntity<>(response, HttpStatus.ACCEPTED);
     }
 
@@ -52,11 +55,11 @@ public class UniversalController {
      *
      * @param request Унифицированный DTO с запросом от пользователя.
      * @return Реактивный поток UniversalResponse. Spring автоматически преобразует каждый
-     *         элемент в строку "data: {...}\n\n".
+     * элемент в строку "data: {...}\n\n".
      */
     @PostMapping(value = "/ask-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Универсальный потоковый эндпоинт (SSE)")
     public Flux<UniversalResponse> askStream(@Valid @RequestBody UniversalRequest request) {
-        return orchestrationService.processStream(request);
+        return universalFacade.processStream(request);
     }
 }

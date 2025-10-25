@@ -1,6 +1,6 @@
 import React, { FC, useRef, ChangeEvent, useState, DragEvent } from 'react';
 import { Upload } from 'lucide-react';
-import styles from './FileManagerPageToolbar.module.css'; // <-- ИСПРАВЛЕННЫЙ ИМПОРТ
+import styles from './FileManagerPageToolbar.module.css';
 
 /**
  * @interface FileUploadProps

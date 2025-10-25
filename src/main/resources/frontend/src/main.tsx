@@ -16,7 +16,7 @@ import { ChatSidebar } from './features/chat/ChatSidebar';
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
 import { Header } from './components/Header';
-import { ThemeApplier } from './components/ThemeApplier'; // <-- Импортируем ThemeApplier
+import { ThemeApplier } from './components/ThemeApplier';
 
 // App Logic
 import { RouterProvider, useRouter } from './hooks/useRouter';

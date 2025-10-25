@@ -15,6 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Сервис для расширения контекста поиска с использованием Графа Знаний.
+ * <p>
+ * Находит связанные сущности для документов, найденных на этапе поиска,
+ * и добавляет их в контекст, обогащая информацию для LLM.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -68,9 +74,8 @@ public class GraphContextExpanderService {
                         "OPTIONAL MATCH (f)<-[:CONTAINS]-(m:Method)<-[:MODIFIES]-(c:Commit)-[:IMPLEMENTS]->(r:Requirement) " +
                         "RETURN f.path as sourceFile, r.ticketId as requirementId", testCasePath.replace("'", "''"));
 
-        return Mono.fromCallable(() -> graphQueryService.executeQuery(cypher))
-                .flatMapMany(Flux::fromIterable)
-                .map(this::convertGraphResultToDocument);
+        return graphQueryService.executeQuery(cypher)
+                .mapNotNull(this::convertGraphResultToDocument);
     }
 
     private Document convertGraphResultToDocument(Map<String, Object> graphRow) {

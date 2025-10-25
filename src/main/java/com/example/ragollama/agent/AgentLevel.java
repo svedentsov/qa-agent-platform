@@ -6,6 +6,10 @@ package com.example.ragollama.agent;
  */
 public enum AgentLevel {
     /**
+     * L6 (Core Consciousness / Ядро Сознания): Мета-когнитивный слой, отвечающий за саморефлексию и управление состоянием.
+     */
+    L6,
+    /**
      * L5 (Executive Governors / Губернаторы): Стратегические мета-агенты.
      */
     L5,

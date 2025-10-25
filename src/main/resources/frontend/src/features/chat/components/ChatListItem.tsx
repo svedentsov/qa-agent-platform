@@ -1,4 +1,4 @@
-import React, { useRef, useState, FC, useEffect } from 'react';
+import React, { useRef, useState, FC, useEffect, memo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { NotificationDot } from '../../../components/NotificationDot';
@@ -14,7 +14,11 @@ interface ChatListItemProps {
   onDelete: () => void;
 }
 
-export const ChatListItem: FC<ChatListItemProps> = ({
+/**
+ * Презентационный, мемоизированный компонент для отображения одного чата в списке.
+ * Перерисовывается только при изменении его собственных пропсов.
+ */
+export const ChatListItem: FC<ChatListItemProps> = memo(({
   session,
   isActive,
   hasNotification,
@@ -115,4 +119,4 @@ export const ChatListItem: FC<ChatListItemProps> = ({
       )}
     </>
   );
-};
+});

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
 import { useFileManagerStore } from './useFileManagerStore';
-import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор
+import { useThemeStore } from '../../state/useThemeStore';
 import { FileList } from './components/FileList';
 import { FileManagerPageToolbar } from './components/FileManagerPageToolbar';
 import { FileUploadProgress } from './components/FileUploadProgress';

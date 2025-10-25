@@ -39,6 +39,11 @@ public class RagEvaluationService {
 
     private static final String GOLDEN_DATASET_PATH = "classpath:evaluation/golden-dataset.json";
 
+    /**
+     * Запускает полный прогон оценки по "золотому датасету".
+     *
+     * @return {@link Mono} с агрегированными результатами оценки.
+     */
     public Mono<EvaluationResult> evaluate() {
         try {
             List<GoldenRecord> dataset = loadGoldenDataset();

@@ -82,7 +82,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics, rageval
+        include: health, info, metrics, prometheus, rageval, docs
   endpoint:
     health:
       show-details: always
@@ -152,6 +152,11 @@ resilience4j:
         record-exceptions:
           - java.util.concurrent.TimeoutException
           - org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable
+      accessibilityScanner:
+        register-health-indicator: true
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60s
   retry:
     instances:
       ollama:
@@ -180,6 +185,9 @@ resilience4j:
           - org.springframework.web.reactive.function.client.WebClientRequestException
           - java.util.concurrent.TimeoutException
           - org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable
+      accessibilityScanner:
+        max-attempts: 2
+        wait-duration: 1s
   timelimiter:
     instances:
       ollama:
@@ -193,6 +201,9 @@ resilience4j:
         cancel-running-future: true
       confluence:
         timeout-duration: 20s
+        cancel-running-future: true
+      accessibilityScanner:
+        timeout-duration: 30s
         cancel-running-future: true
 
 # ===================================================================
@@ -239,6 +250,17 @@ app:
       - endpoint: "/api/v1/orchestrator/ask-stream"
         capacity: 20
         refill-period-minutes: 1
+      - endpoint: "/api/v1/rag/query/stream"
+        capacity: 20
+        refill-period-minutes: 1
+
+  prometheus:
+    relation-agent:
+      enabled: true
+      cron: "0 */15 * * * *" # Запускать каждые 15 минут
+    goal-synthesizer:
+      enabled: true
+      cron: "0 0 * * * *" # Запускать каждый час
 
   tokenization:
     encoding-model: "o200k_base"
@@ -353,6 +375,8 @@ app:
     github:
       webhook-secret: "your_super_secret_string_here"
       api-token: "ghp_YourGitHubPersonalAccessToken"
+    accessibility-scanner:
+      base-url: "http://localhost:8081"
     jira:
       webhook-secret-token: "your_jira_secret_token"
       base-url: "https://your-domain.atlassian.net"
@@ -412,6 +436,19 @@ app:
       - id: "payment-gateway"
         name: "Платежный Шлюз"
         gitUrl: "https://github.com/svedentsov/payment-gateway.git"
+
+  consciousness:
+    personality-id: "default"
+    emotional-decay-rate: 0.05
+    impact-factors:
+      agent-success: 0.02
+      agent-failure: -0.05
+      positive-feedback: 0.1
+      negative-feedback: -0.15
+      knowledge-gap: 0.03
+    scheduler:
+      enabled: true
+      cron: "0 */5 * * * *"
 
   finops:
     quotas:

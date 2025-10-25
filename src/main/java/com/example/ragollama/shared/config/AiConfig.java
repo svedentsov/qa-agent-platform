@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.config;
 
+import com.example.ragollama.consciousness.SystemPromptAdvisor;
 import com.example.ragollama.rag.embedding.NormalizingEmbeddingModel;
 import com.example.ragollama.shared.config.properties.AppProperties;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -91,21 +92,24 @@ public class AiConfig {
     /**
      * Создает и предоставляет наш кастомный фасад {@link LlmClient}.
      *
-     * @param llmGateway        Низкоуровневый шлюз.
-     * @param llmRouterService  Сервис-роутер.
-     * @param resilientExecutor Декоратор отказоустойчивости.
+     * @param llmGateway          Низкоуровневый шлюз.
+     * @param llmRouterService    Сервис-роутер.
+     * @param resilientExecutor   Декоратор отказоустойчивости.
+     * @param systemPromptAdvisor Сервис для внедрения "личности".
      * @return Полностью сконфигурированный {@link LlmClient}.
      */
     @Bean
     public LlmClient llmClient(
             LlmGateway llmGateway,
             LlmRouterService llmRouterService,
-            ResilientLlmExecutor resilientExecutor
+            ResilientLlmExecutor resilientExecutor,
+            SystemPromptAdvisor systemPromptAdvisor
     ) {
         return new LlmClient(
                 llmGateway,
                 llmRouterService,
-                resilientExecutor
+                resilientExecutor,
+                systemPromptAdvisor
         );
     }
 }

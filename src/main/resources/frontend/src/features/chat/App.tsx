@@ -1,12 +1,14 @@
 import React, { useState, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useScrollManager } from '../../hooks/useScrollManager';
 import { useVisibleMessages } from '../../hooks/useVisibleMessages';
 import { useChatInteraction } from '../../hooks/useChatInteraction';
 import { useFileSelectionStore } from '../../state/useFileSelectionStore';
-import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор темы
+import { useThemeStore } from '../../state/useThemeStore';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
+import { ChatSession } from '../../types';
 import styles from './App.module.css';
 
 /**
@@ -24,6 +26,7 @@ interface AppProps {
  * @returns {React.ReactElement} Отрендеренный компонент чата.
  */
 export const App: React.FC<AppProps> = ({ sessionId }) => {
+  const queryClient = useQueryClient();
   const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
   const {
     handleSendMessage,
@@ -38,11 +41,13 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
 
   const { getSelectedIds, clearSelection } = useFileSelectionStore();
   const selectedFileIds = getSelectedIds(sessionId);
-
-  // Подписываемся на изменение режима макета
   const contentLayout = useThemeStore(state => state.contentLayout);
 
-  const { visibleMessages, messageBranchInfo } = useVisibleMessages(sessionId, messages);
+  // Получаем данные о текущей сессии из кэша React Query, который теперь является единственным источником правды.
+  const currentSessionData = queryClient.getQueryData<ChatSession[]>(['chatSessions'])?.find(s => s.sessionId === sessionId);
+  const activeBranches = currentSessionData?.activeBranches || {};
+
+  const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
   const { containerRef, messagesEndRef, showScrollButton, scrollToBottom } = useScrollManager([visibleMessages]);
 
   const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
@@ -56,7 +61,6 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
 
   const isLastMessage = (msgId: string) => visibleMessages.length > 0 && visibleMessages[visibleMessages.length - 1].id === msgId;
 
-  // Динамически применяем класс для центрирования
   const messagesWrapperClass = `${styles.messagesWrapper} ${contentLayout === 'centered' ? styles.messagesWrapperCentered : ''}`;
 
   return (

@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { AgentDefinition } from '../../types';
 import { useAgentsPageStore } from './useAgentsPageStore'; 
-import { useThemeStore } from '../../state/useThemeStore'; // <-- Импортируем стор
+import { useThemeStore } from '../../state/useThemeStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import { AgentsPageToolbar } from './components/AgentsPageToolbar';

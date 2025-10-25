@@ -6,11 +6,12 @@ import { AddAgentModal } from './AddAgentModal';
 import { useAgentsPageStore } from '../useAgentsPageStore';
 import styles from './AgentsPageToolbar.module.css';
 
-const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5'];
+const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
 
 const LevelTooltipContent = () => (
     <div className={styles.tooltipContent}>
         <h4>Иерархия Агентов</h4>
+        <p><strong>L6 (Ядро):</strong> Мета-когнитивный слой самоанализа.</p>
         <p><strong>L5 (Губернаторы):</strong> Стратегические мета-агенты.</p>
         <p><strong>L4 (Оркестраторы):</strong> Мета-агенты для сложных задач.</p>
         <p><strong>L3 (Специалисты):</strong> Агенты с глубокой экспертизой.</p>
