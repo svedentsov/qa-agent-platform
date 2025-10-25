@@ -11,20 +11,26 @@ import java.util.List;
 /**
  * L4 Конвейер-Оркестратор "Дедал".
  * Управляет полным циклом каркасной генерации full-stack фичи.
- * Добавлен промежуточный агент-агрегатор для подготовки данных для
- * финального шага.
+ * Финальные шаги теперь включают создание Pull Request и его описание.
  */
 @Component
 @RequiredArgsConstructor
 public class DaedalusScaffoldingPipeline implements AgentPipeline {
 
+    // L3 Агенты-генераторы
     private final ApiContractAgent apiContractAgent;
     private final DataModelAgent dataModelAgent;
     private final ServiceLayerAgent serviceLayerAgent;
     private final AutoTestGeneratorAgent autoTestGeneratorAgent;
     private final ComponentScaffoldAgent componentScaffoldAgent;
-    private final AutonomousDeveloperAgent autonomousDeveloperAgent;
     private final GeneratedCodeAggregatorAgent generatedCodeAggregatorAgent;
+
+    // L4 Агент-реализатор
+    private final AutonomousDeveloperAgent autonomousDeveloperAgent;
+
+    // L2/L3 Агенты Вектора "Гермес"
+    private final PullRequestReporterAgent pullRequestReporterAgent;
+    private final PullRequestCreatorAgent pullRequestCreatorAgent;
 
     /**
      * {@inheritDoc}
@@ -46,8 +52,12 @@ public class DaedalusScaffoldingPipeline implements AgentPipeline {
                 List.of(serviceLayerAgent, componentScaffoldAgent, autoTestGeneratorAgent),
                 // Стадия 3: Агрегация всех сгенерированных файлов в единый список
                 List.of(generatedCodeAggregatorAgent),
-                // Стадия 4: Финальная реализация - запись, сборка и коммит
-                List.of(autonomousDeveloperAgent)
+                // Стадия 4: Физическая реализация - запись, сборка и коммит
+                List.of(autonomousDeveloperAgent),
+                // Стадия 5: Генерация описания для PR
+                List.of(pullRequestReporterAgent),
+                // Стадия 6: Создание самого Pull Request
+                List.of(pullRequestCreatorAgent)
         );
     }
 }

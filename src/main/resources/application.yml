@@ -243,6 +243,9 @@ app:
       diversity:
         enabled: true
         lambda: 0.5
+      value-boost:
+        enabled: true
+        boost-factor: 0.2 # Даем ценности больший вес, чем ключевым словам
 
   rate-limiting:
     enabled: true
