@@ -1,5 +1,7 @@
 package com.example.ragollama.agent.pipelines;
 
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.daedalus.*;
@@ -14,6 +16,7 @@ import java.util.List;
  * Финальные шаги теперь включают создание Pull Request и его описание.
  */
 @Component
+@AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
 public class DaedalusScaffoldingPipeline implements AgentPipeline {
 
@@ -24,10 +27,8 @@ public class DaedalusScaffoldingPipeline implements AgentPipeline {
     private final AutoTestGeneratorAgent autoTestGeneratorAgent;
     private final ComponentScaffoldAgent componentScaffoldAgent;
     private final GeneratedCodeAggregatorAgent generatedCodeAggregatorAgent;
-
     // L4 Агент-реализатор
     private final AutonomousDeveloperAgent autonomousDeveloperAgent;
-
     // L2/L3 Агенты Вектора "Гермес"
     private final PullRequestReporterAgent pullRequestReporterAgent;
     private final PullRequestCreatorAgent pullRequestCreatorAgent;
