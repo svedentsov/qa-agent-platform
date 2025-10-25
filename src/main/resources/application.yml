@@ -258,7 +258,7 @@ app:
     relation-agent:
       enabled: true
       cron: "0 */15 * * * *" # Запускать каждые 15 минут
-    goal-synthesizer:
+    delphi:
       enabled: true
       cron: "0 0 * * * *" # Запускать каждый час
 
