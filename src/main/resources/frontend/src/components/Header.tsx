@@ -1,9 +1,11 @@
 import React, { FC } from 'react';
 import { useRouter } from '../hooks/useRouter';
-import { AgentsHeaderToolbar } from '../features/agents/components/AgentsHeaderToolbar';
+import { AgentsPageToolbar } from '../features/agents/components/AgentsPageToolbar';
 import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
+import { L6MonitorPageToolbar } from '../features/monitor/components/L6MonitorPageToolbar';
 import { ChatToolbar } from '../features/chat/components/ChatToolbar';
 import { ThemeToggle } from './ThemeToggle';
+import { useFilteredAgents } from '../features/agents/useAgentsPageStore'; // Импортируем новый хук-селектор
 import styles from './Header.module.css';
 
 /**
@@ -11,8 +13,8 @@ import styles from './Header.module.css';
  * @description Определяет, какой заголовок и тулбар отображать.
  */
 interface HeaderContent {
-    title: string | null;
-    Toolbar: FC | null;
+  title: string | null;
+  Toolbar: FC | null;
 }
 
 /**
@@ -28,40 +30,42 @@ const UserNav: FC = () => (
 );
 
 /**
- * Определяет, какой контент должен быть в заголовке на основе текущего пути.
- * @param {string} pathname - Текущий путь из роутера.
- * @returns {HeaderContent} Объект с заголовком и/или компонентом тулбара.
- */
-const getHeaderContent = (pathname: string): HeaderContent => {
-    if (pathname.startsWith('/files')) {
-        return { title: null, Toolbar: FileManagerHeaderToolbar };
-    }
-    if (pathname.startsWith('/agents')) {
-        return { title: null, Toolbar: AgentsHeaderToolbar };
-    }
-    if (pathname.startsWith('/chat') || pathname === '/') {
-        return { title: null, Toolbar: ChatToolbar };
-    }
-    return { title: 'Платформа AI Агентов', Toolbar: null };
-};
-
-
-/**
  * Глобальный компонент заголовка приложения.
- * Адаптивно отображает либо заголовок, либо соответствующую панель инструментов
- * в зависимости от текущего раздела.
  * @returns {React.ReactElement}
  */
 export const Header: FC = () => {
     const { pathname } = useRouter();
+    // Подписываемся на уже отфильтрованные данные из стора
+    const { filteredCount, totalCount } = useFilteredAgents();
+
+    const getHeaderContent = (pathname: string): HeaderContent => {
+        if (pathname.startsWith('/files')) {
+            return { title: 'Файловый менеджер', Toolbar: FileManagerHeaderToolbar };
+        }
+        if (pathname.startsWith('/agents')) {
+            // Формируем заголовок на основе данных из селектора
+            const isFiltered = filteredCount !== totalCount;
+            const count = isFiltered ? `(${filteredCount}/${totalCount})` : `(${totalCount})`;
+            return { title: `Каталог агентов ${totalCount > 0 ? count : ''}`, Toolbar: AgentsPageToolbar };
+        }
+        if (pathname.startsWith('/chat') || pathname === '/') {
+            return { title: 'AI Чат', Toolbar: ChatToolbar };
+        }
+        if (pathname.startsWith('/monitor')) {
+            return { title: 'L6: Монитор Ядра Сознания', Toolbar: L6MonitorPageToolbar };
+        }
+        return { title: 'Платформа AI Агентов', Toolbar: null };
+    };
+
     const { title, Toolbar } = getHeaderContent(pathname);
 
     return (
         <header className={styles.header}>
             <div className={styles.headerContent}>
-                {Toolbar ? <Toolbar /> : <h1 className={styles.title}>{title}</h1>}
+                {title && <h1 className={styles.title}>{title}</h1>}
             </div>
             <div className={styles.rightActions}>
+                {Toolbar && <Toolbar />}
                 <ThemeToggle />
                 <UserNav />
             </div>

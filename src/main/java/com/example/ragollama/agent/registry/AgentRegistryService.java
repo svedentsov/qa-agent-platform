@@ -3,25 +3,23 @@ package com.example.ragollama.agent.registry;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.agent.ToolAgent;
 import com.example.ragollama.agent.registry.model.AgentDefinition;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
-import java.util.List;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Динамический реестр для агентов-инструментов.
+ * Динамический реестр для ВСЕХ агентов в системе (L2-L6).
  * <p>
- * Хранит в памяти карту зарегистрированных агентов и их определений,
- * предоставляя методы для их добавления, удаления и поиска.
+ * Является единым источником правды о всех зарегистрированных агентах,
+ * предоставляя унифицированный доступ для UI и оркестратора.
  */
 @Slf4j
 @Service
@@ -39,7 +37,7 @@ public class AgentRegistryService {
      *
      * @param agentBean Бин агента.
      */
-    public void register(ToolAgent agentBean) {
+    public void register(QaAgent agentBean) {
         AgentMetadata metadata = agentBean.getClass().getAnnotation(AgentMetadata.class);
         AgentLevel level = (metadata != null) ? metadata.level() : AgentLevel.L2; // L2 по умолчанию
 
@@ -58,14 +56,18 @@ public class AgentRegistryService {
      * @param definition DTO с описанием агента.
      */
     public void register(AgentDefinition definition) {
-        ToolAgent agentInstance = agentLoaderService.loadAgent(definition);
+        QaAgent agentInstance = agentLoaderService.loadAgent(definition);
         register(definition, agentInstance);
     }
 
-    private void register(AgentDefinition definition, ToolAgent agentInstance) {
+    private void register(AgentDefinition definition, QaAgent agentInstance) {
+        if (agentMap.containsKey(definition.name())) {
+            log.warn("Перерегистрация агента с именем '{}'. Старая реализация: {}, новая: {}",
+                    definition.name(), agentMap.get(definition.name()).getClass().getName(), agentInstance.getClass().getName());
+        }
         agentMap.put(definition.name(), agentInstance);
         definitionMap.put(definition.name(), definition);
-        log.info("Агент '{}' успешно зарегистрирован.", definition.name());
+        log.info("Агент '{}' (Уровень: {}) успешно зарегистрирован.", definition.name(), definition.level());
     }
 
     /**
@@ -92,26 +94,18 @@ public class AgentRegistryService {
     /**
      * Возвращает список определений всех зарегистрированных агентов.
      *
-     * @return
+     * @return Коллекция определений агентов.
      */
     public Collection<AgentDefinition> getAllAgents() {
         return definitionMap.values();
     }
 
     /**
-     * Форматирует описания всех зарегистрированных агентов в JSON.
+     * Возвращает все определения агентов.
      *
-     * @return
+     * @return Карта определений агентов.
      */
-    public String getToolDescriptionsAsJson() {
-        List<Map<String, String>> toolDescriptions = definitionMap.values().stream()
-                .map(def -> Map.of("name", def.name(), "description", def.description()))
-                .toList();
-        try {
-            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(toolDescriptions);
-        } catch (JsonProcessingException e) {
-            log.error("Не удалось сериализовать описания инструментов в JSON", e);
-            return "[]";
-        }
+    public Map<String, AgentDefinition> getDefinitionMap() {
+        return Collections.unmodifiableMap(definitionMap);
     }
 }

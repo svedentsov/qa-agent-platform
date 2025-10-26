@@ -171,3 +171,41 @@ export interface AgentDefinition {
   implementationClass: string;
   level: AgentLevel;
 }
+
+export interface AiEmotionState {
+    personalityId: string;
+    confidence: number;
+    curiosity: number;
+    fatigue: number;
+    satisfaction: number;
+    boredom: number;
+    growth: number;
+    updatedAt: string;
+}
+
+export interface AiConsciousnessLogDto {
+    id: string;
+    logEntry: string;
+    triggeringEvent: string;
+    createdAt: string;
+}
+
+export type ExecutionStatus = 'RUNNING' | 'PENDING_APPROVAL' | 'COMPLETED' | 'FAILED';
+
+export interface AutonomousGoalDto {
+    executionId: string;
+    goal: string;
+    status: ExecutionStatus;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface EmotionStateHistoryDto {
+    confidence: number;
+    curiosity: number;
+    fatigue: number;
+    satisfaction: number;
+    boredom: number;
+    growth: number;
+    timestamp: string;
+}

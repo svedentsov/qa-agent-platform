@@ -6,6 +6,7 @@ import com.example.ragollama.agent.buganalysis.model.BugReportSummary;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,7 +29,13 @@ public class BugAnalysisMapper {
     @SuppressWarnings("unchecked")
     public BugAnalysisReport toReport(List<AgentResult> results) {
         if (results == null || results.isEmpty()) {
-            throw new IllegalStateException("Конвейер анализа багов не вернул результат.");
+            // Защитная проверка: если конвейер ничего не вернул, возвращаем пустой отчет.
+            log.warn("BugAnalysisMapper получил пустой список результатов. Возвращается пустой отчет.");
+            return new BugAnalysisReport(
+                    new BugReportSummary("Анализ не выполнен", Collections.emptyList(), "", ""),
+                    false,
+                    Collections.emptyList()
+            );
         }
 
         // Берем результат последнего агента в цепочке, который содержит агрегированные данные

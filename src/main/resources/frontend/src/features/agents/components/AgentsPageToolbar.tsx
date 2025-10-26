@@ -1,7 +1,8 @@
-import React, { FC, useState } from 'react';
+import React, { FC, useState, useMemo } from 'react';
 import { Info, Plus } from 'lucide-react';
 import { AgentLevel } from '../../../types';
 import { Tooltip } from '../../../components/Tooltip';
+import { SearchInput } from '../../../components/SearchInput';
 import { AddAgentModal } from './AddAgentModal';
 import { useAgentsPageStore } from '../useAgentsPageStore';
 import styles from './AgentsPageToolbar.module.css';
@@ -20,20 +21,24 @@ const LevelTooltipContent = () => (
 );
 
 /**
- * Панель инструментов, отображаемая на странице "Каталог Агентов".
- * Содержит локальные действия: фильтрацию по уровням и добавление нового агента.
+ * Единая панель инструментов для страницы "Каталог Агентов".
+ * Содержит все локальные действия: поиск, фильтрацию и добавление нового агента.
  * @returns {React.ReactElement}
  */
 export const AgentsPageToolbar: FC = () => {
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const { levelFilter, setLevelFilter } = useAgentsPageStore(state => ({
-        levelFilter: state.levelFilter,
-        setLevelFilter: state.setLevelFilter,
-    }));
+    const { searchTerm, setSearchTerm, levelFilter, setLevelFilter } = useAgentsPageStore();
 
     return (
     <>
       <div className={styles.toolbar}>
+          <div className={styles.searchWrapper}>
+              <SearchInput
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                  placeholder="Найти агента..."
+              />
+          </div>
           <Tooltip content={<LevelTooltipContent />} position="bottom">
               <button className={styles.infoButton} aria-label="Информация об уровнях агентов">
                   <Info size={18} />

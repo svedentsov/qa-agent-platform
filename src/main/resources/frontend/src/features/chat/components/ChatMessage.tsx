@@ -12,20 +12,43 @@ import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { InspectorToolbar } from './InspectorToolbar';
 import styles from './ChatMessage.module.css';
 
+/**
+ * @interface ChatMessageProps
+ * @description Пропсы для компонента ChatMessage.
+ */
 export interface ChatMessageProps {
+  /** @param {string} sessionId - ID текущей сессии чата. */
   sessionId: string;
+  /** @param {Message} message - Объект сообщения для отображения. */
   message: Message;
+  /** @param {boolean} isLastInTurn - Является ли это сообщение последним в текущем "ходе" диалога. */
   isLastInTurn: boolean;
+  /** @param {object} [branchInfo] - Информация о ветвлении, если применимо. */
   branchInfo?: { total: number; current: number; siblings: Message[] };
+  /** @param {boolean} isEditing - Находится ли сообщение в режиме редактирования. */
   isEditing: boolean;
+  /** @param {() => void} onStartEdit - Колбэк для начала редактирования. */
   onStartEdit: () => void;
+  /** @param {() => void} onCancelEdit - Колбэк для отмены редактирования. */
   onCancelEdit: () => void;
+  /** @param {() => void} onRegenerate - Колбэк для повторной генерации ответа. */
   onRegenerate: () => void;
+  /** @param {(messageId: string, newContent: string) => void} onUpdateContent - Колбэк для обновления содержимого. */
   onUpdateContent: (messageId: string, newContent: string) => void;
+  /** @param {() => void} onDelete - Колбэк для удаления сообщения. */
   onDelete: () => void;
+  /** @param {() => void} onStop - Колбэк для остановки генерации. */
   onStop: () => void;
 }
 
+/**
+ * Компонент-презентация одного сообщения в чате.
+ * Он отображает контент, метаданные (источники, оценка доверия) и элементы управления (редактирование, удаление).
+ * Логика стриминга и управления состоянием делегирована хукам.
+ *
+ * @param {ChatMessageProps} props - Пропсы компонента.
+ * @returns {React.ReactElement} Отрендеренный компонент сообщения.
+ */
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   sessionId, message, isLastInTurn, branchInfo, isEditing,
   onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop,
@@ -41,6 +64,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     }
   };
 
+  // Если сообщение стримится, но еще не имеет текста, показываем индикатор "мышления".
   if (message.isStreaming && !message.text) {
     return (
         <div className={`${styles.messageWrapper} ${styles.assistant}`}>

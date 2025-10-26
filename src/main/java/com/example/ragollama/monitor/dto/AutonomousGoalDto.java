@@ -1,7 +1,6 @@
 package com.example.ragollama.monitor.dto;
 
 import com.example.ragollama.agent.dynamic.ExecutionState;
-import com.example.ragollama.agent.dynamic.PlanStep;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
@@ -12,7 +11,7 @@ import java.util.UUID;
  * DTO для представления информации об автономно поставленной и выполненной цели.
  *
  * @param executionId ID выполнения.
- * @param goal        Текст цели, извлеченный из первого шага плана.
+ * @param goal        Текст цели, извлеченный из контекста.
  * @param status      Текущий статус выполнения.
  * @param createdAt   Время создания.
  * @param updatedAt   Время последнего обновления.
@@ -32,14 +31,16 @@ public record AutonomousGoalDto(
      * @return Новый экземпляр DTO.
      */
     public static AutonomousGoalDto fromEntity(ExecutionState entity) {
-        // Эвристика: извлекаем цель из аргументов первого шага плана
-        String goal = Optional.ofNullable(entity.getPlanSteps())
-                .filter(steps -> !steps.isEmpty())
-                .map(steps -> steps.get(0))
-                .map(PlanStep::arguments)
-                .map(args -> args.get("goal"))
-                .map(Object::toString)
-                .orElse("Цель не определена");
+        // Надежная эвристика: ищем цель по нескольким возможным ключам в контексте.
+        String goal = Optional.ofNullable(entity.getAccumulatedContext())
+                .map(ctx ->
+                        Optional.ofNullable(ctx.get("goal"))
+                                .or(() -> Optional.ofNullable(ctx.get("business_goal")))
+                                .or(() -> Optional.ofNullable(ctx.get("user_story")))
+                                .map(Object::toString)
+                                .orElse("Цель не определена в контексте")
+                )
+                .orElse("Контекст отсутствует");
 
         return new AutonomousGoalDto(
                 entity.getId(),

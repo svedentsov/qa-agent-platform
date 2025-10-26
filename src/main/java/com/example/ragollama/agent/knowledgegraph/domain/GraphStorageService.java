@@ -30,12 +30,18 @@ public class GraphStorageService {
     public void createNode(GraphNode node) {
         String labels = buildLabels(node.type());
         String primaryKey = "Concept".equals(node.type()) ? "name" : "entityId";
+        String primaryKeyValue = (String) node.properties().get(primaryKey);
+
+        if (primaryKeyValue == null || primaryKeyValue.isBlank()) {
+            log.warn("Попытка создать узел типа '{}' без первичного ключа. Операция пропущена.", node.type());
+            return;
+        }
 
         // MERGE ищет узел по ID, если находит - обновляет свойства, если нет - создает.
-        String cypher = String.format("MERGE (n%s {%s: $primaryKey}) SET n += $props", labels, primaryKey);
+        String cypher = String.format("MERGE (n%s {%s: $primaryKeyValue}) SET n += $props", labels, primaryKey);
 
         neo4jClient.query(cypher)
-                .bind(node.properties().get(primaryKey)).to("primaryKey")
+                .bind(primaryKeyValue).to("primaryKeyValue")
                 .bind(node.properties()).to("props")
                 .run()
                 .subscribe();
@@ -53,18 +59,25 @@ public class GraphStorageService {
         String targetLabels = buildLabels(target.type());
         String sourceKey = "Concept".equals(source.type()) ? "name" : "entityId";
         String targetKey = "Concept".equals(target.type()) ? "name" : "entityId";
+        String sourceId = (String) source.properties().get(sourceKey);
+        String targetId = (String) target.properties().get(targetKey);
 
+        if (sourceId == null || sourceId.isBlank() || targetId == null || targetId.isBlank()) {
+            log.warn("Попытка создать связь '{}' с узлом без ID. SourceID: '{}', TargetID: '{}'. Операция пропущена.",
+                    relationshipType, sourceId, targetId);
+            return;
+        }
 
         String cypher = String.format(
                 "MATCH (a%s {%s: $sourceId}), (b%s {%s: $targetId}) " +
                         "MERGE (a)-[r:%s]->(b) " +
                         "SET r.updatedAt = datetime()",
-                sourceLabels, sourceKey, targetLabels, targetKey, relationshipType
+                sourceLabels, sourceKey, targetLabels, targetKey, relationshipType.toUpperCase().replace('-', '_')
         );
 
         neo4jClient.query(cypher)
-                .bind(source.properties().get(sourceKey)).to("sourceId")
-                .bind(target.properties().get(targetKey)).to("targetId")
+                .bind(sourceId).to("sourceId")
+                .bind(targetId).to("targetId")
                 .run()
                 .subscribe();
     }

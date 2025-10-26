@@ -1,9 +1,11 @@
 package com.example.ragollama.chat.domain;
 
 import com.example.ragollama.chat.api.dto.ChatMessageDto;
+import com.example.ragollama.chat.domain.model.ChatMessage;
 import com.example.ragollama.chat.domain.model.ChatSession;
 import com.example.ragollama.chat.domain.model.MessageRole;
 import com.example.ragollama.monitoring.domain.RagAuditLogRepository;
+import com.example.ragollama.monitoring.model.RagAuditLog;
 import com.example.ragollama.shared.config.properties.AppProperties;
 import com.example.ragollama.shared.exception.AccessDeniedException;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
@@ -17,7 +19,9 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Доменный сервис для управления жизненным циклом сессий чата, адаптированный для R2DBC.
@@ -136,7 +140,11 @@ public class ChatSessionService {
     }
 
     /**
-     * Получает историю сообщений для указанной сессии, обогащая RAG-ответами.
+     * Получает историю сообщений для указанной сессии, эффективно обогащая RAG-ответами.
+     * <p>
+     * Эта реализация решает проблему N+1 запросов: сначала загружаются все
+     * сообщения, затем одним запросом — все связанные логи аудита, после чего
+     * данные объединяются в памяти приложения.
      *
      * @param sessionId ID сессии.
      * @return {@link Flux} обогащенных DTO сообщений.
@@ -146,22 +154,29 @@ public class ChatSessionService {
         return findAndVerifyOwnership(sessionId)
                 .thenMany(Flux.defer(() -> {
                     int historySize = appProperties.chat().history().maxMessages();
-                    return chatMessageRepository.findRecentMessages(sessionId, historySize)
-                            .collectList()
-                            .flatMapMany(list -> {
-                                java.util.Collections.reverse(list); // findRecentMessages возвращает в DESC порядке
-                                return Flux.fromIterable(list);
-                            });
+                    return chatMessageRepository.findRecentMessages(sessionId, historySize).collectList();
                 }))
-                .flatMap(message -> {
-                    // Если это сообщение ассистента и у него есть taskId, пытаемся обогатить его
-                    if (message.getRole() == MessageRole.ASSISTANT && message.getTaskId() != null) {
-                        return ragAuditLogRepository.findByTaskId(message.getTaskId())
-                                .map(auditLog -> ChatMessageDto.fromEntityWithAudit(message, auditLog))
-                                .defaultIfEmpty(ChatMessageDto.fromEntity(message)); // Fallback, если аудит не найден
+                .flatMap(messages -> {
+                    List<UUID> taskIdsToFetch = messages.stream()
+                            .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getTaskId() != null)
+                            .map(ChatMessage::getTaskId)
+                            .distinct()
+                            .toList();
+
+                    if (taskIdsToFetch.isEmpty()) {
+                        return Flux.fromIterable(messages).map(ChatMessageDto::fromEntity);
                     }
-                    // Для пользовательских сообщений просто преобразуем в DTO
-                    return Mono.just(ChatMessageDto.fromEntity(message));
+
+                    return ragAuditLogRepository.findByTaskIdIn(taskIdsToFetch)
+                            .collectMap(RagAuditLog::getTaskId, Function.identity())
+                            .flatMapMany(auditLogsMap -> Flux.fromIterable(messages)
+                                    .map(message -> {
+                                        if (message.getTaskId() != null && auditLogsMap.containsKey(message.getTaskId())) {
+                                            return ChatMessageDto.fromEntityWithAudit(message, auditLogsMap.get(message.getTaskId()));
+                                        }
+                                        return ChatMessageDto.fromEntity(message);
+                                    })
+                            );
                 });
     }
 

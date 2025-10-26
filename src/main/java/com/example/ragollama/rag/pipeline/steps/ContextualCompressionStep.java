@@ -20,7 +20,11 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Шаг RAG-конвейера, отвечающий за интеллектуальное сжатие контекста, адаптированный для R2DBC.
+ * Шаг RAG-конвейера, отвечающий за интеллектуальное сжатие контекста.
+ * <p>
+ * Использует быструю LLM для извлечения только самых релевантных фактов
+ * из полного, расширенного контекста, чтобы уменьшить "шум" для финальной
+ * модели-генератора.
  */
 @Slf4j
 @Component
@@ -32,6 +36,9 @@ public class ContextualCompressionStep implements RagPipelineStep {
     private final PromptService promptService;
     private final TaskLifecycleService taskLifecycleService;
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         List<Document> documents = context.rerankedDocuments();

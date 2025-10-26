@@ -3,7 +3,7 @@ package com.example.ragollama.agent.registry.api;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.registry.ToolRegistryService;
+import com.example.ragollama.agent.registry.AgentRegistryService;
 import com.example.ragollama.agent.registry.model.AgentDefinition;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,7 +17,7 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * Контроллер для динамического управления реестром агентов-инструментов.
+ * Контроллер для динамического управления реестром агентов.
  */
 @RestController
 @RequestMapping("/api/v1/registry/agents")
@@ -25,19 +25,19 @@ import java.util.Map;
 @Tag(name = "Agent Marketplace & Registry", description = "API для динамического управления агентами")
 public class AgentRegistryController {
 
-    private final ToolRegistryService toolRegistryService;
+    private final AgentRegistryService agentRegistryService;
     private final AgentOrchestratorService orchestratorService;
 
     /**
-     * Регистрирует новый агент-инструмент в системе "на лету".
+     * Регистрирует новый агент в системе "на лету".
      *
      * @param definition DTO с описанием агента.
      * @return {@link ResponseEntity} со статусом 200 OK.
      */
     @PostMapping
-    @Operation(summary = "Зарегистрировать новый агент-инструмент")
+    @Operation(summary = "Зарегистрировать новый агент")
     public ResponseEntity<Void> registerAgent(@Valid @RequestBody AgentDefinition definition) {
-        toolRegistryService.register(definition);
+        agentRegistryService.register(definition);
         return ResponseEntity.ok().build();
     }
 
@@ -49,7 +49,7 @@ public class AgentRegistryController {
     @GetMapping
     @Operation(summary = "Получить список всех зарегистрированных агентов")
     public Collection<AgentDefinition> listAgents() {
-        return toolRegistryService.getAllAgents();
+        return agentRegistryService.getAllAgents();
     }
 
     /**
@@ -61,7 +61,7 @@ public class AgentRegistryController {
     @DeleteMapping("/{agentName}")
     @Operation(summary = "Удалить агент из реестра")
     public ResponseEntity<Void> unregisterAgent(@PathVariable String agentName) {
-        toolRegistryService.unregister(agentName);
+        agentRegistryService.unregister(agentName);
         return ResponseEntity.noContent().build();
     }
 

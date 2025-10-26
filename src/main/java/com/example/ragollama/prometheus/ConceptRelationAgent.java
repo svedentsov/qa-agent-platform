@@ -53,7 +53,7 @@ public class ConceptRelationAgent {
                 MATCH (c1:Concept), (c2:Concept)
                 WHERE id(c1) < id(c2) AND NOT (c1)-[:RELATED_TO]-(c2)
                 RETURN c1.name AS name1, c2.name AS name2
-                ORDER BY random()
+                ORDER BY rand()
                 LIMIT 1
                 """;
         graphQueryService.executeQuery(cypher, Map.of())

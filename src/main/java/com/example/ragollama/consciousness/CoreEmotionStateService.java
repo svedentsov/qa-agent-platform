@@ -10,7 +10,7 @@ import reactor.core.publisher.Mono;
 /**
  * Сервис для управления "эмоциональным состоянием" AI.
  * Является центральной точкой для всех компонентов системы, которые влияют
- * на состояние AI или зависят от него.
+ * на состояние AI или зависят от него, реализуя паттерн "Фасад" для мета-когнитивного ядра.
  */
 @Slf4j
 @Service
@@ -31,12 +31,23 @@ public class CoreEmotionStateService {
 
     /**
      * Асинхронно получает текущее эмоциональное состояние.
+     * Если состояние для текущей личности не найдено, оно будет создано с параметрами по умолчанию.
      *
      * @return {@link Mono} с объектом состояния.
      */
     @Transactional(readOnly = true)
     public Mono<AiEmotionState> getCurrentState() {
-        return repository.findById(personalityId);
+        return repository.findById(personalityId)
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn("Эмоциональное состояние для личности '{}' не найдено. Создание нового.", personalityId);
+                    AiEmotionState newState = AiEmotionState.builder()
+                            .personalityId(personalityId)
+                            .confidence(0.5).curiosity(0.5).fatigue(0.1)
+                            .satisfaction(0.5).boredom(0.2).growth(0.0)
+                            .updatedAt(java.time.OffsetDateTime.now())
+                            .build();
+                    return repository.save(newState);
+                }));
     }
 
     /**
@@ -69,6 +80,9 @@ public class CoreEmotionStateService {
 
     /**
      * Ограничивает значение в диапазоне [0.0, 1.0].
+     *
+     * @param value Исходное значение.
+     * @return Нормализованное значение.
      */
     private double clamp(double value) {
         return Math.max(0.0, Math.min(1.0, value));

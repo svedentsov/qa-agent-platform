@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -37,6 +38,14 @@ public interface RagAuditLogRepository extends ReactiveCrudRepository<RagAuditLo
      * @return Mono с записью.
      */
     Mono<RagAuditLog> findByTaskId(UUID taskId);
+
+    /**
+     * Находит все записи аудита для предоставленного списка ID задач.
+     *
+     * @param taskIds Список идентификаторов задач.
+     * @return {@link Flux} с найденными записями аудита.
+     */
+    Flux<RagAuditLog> findByTaskIdIn(List<UUID> taskIds);
 
     /**
      * Находит 5 последних записей в журнале аудита.

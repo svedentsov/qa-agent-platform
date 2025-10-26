@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.registry;
 
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.QaAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,20 +19,20 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AgentRegistryInitializer {
 
-    private final ObjectProvider<List<ToolAgent>> toolAgentsProvider;
-    private final ToolRegistryService registryService;
+    private final ObjectProvider<List<QaAgent>> allAgentsProvider;
+    private final AgentRegistryService registryService; // Используем новый универсальный реестр
 
     /**
      * Выполняется после полного запуска приложения. Сканирует все бины
-     * типа {@link ToolAgent} и регистрирует их в динамическом реестре.
+     * типа {@link QaAgent} и регистрирует их в динамическом реестре.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void initializeRegistry() {
-        log.info("Запуск первоначальной регистрации агентов-инструментов...");
-        List<ToolAgent> toolAgents = toolAgentsProvider.getIfAvailable(List::of);
-        for (ToolAgent agent : toolAgents) {
+        log.info("Запуск первоначальной регистрации всех агентов...");
+        List<QaAgent> allAgents = allAgentsProvider.getIfAvailable(List::of);
+        for (QaAgent agent : allAgents) {
             registryService.register(agent);
         }
-        log.info("Первоначальная регистрация {} агентов завершена.", toolAgents.size());
+        log.info("Первоначальная регистрация {} агентов завершена.", allAgents.size());
     }
 }

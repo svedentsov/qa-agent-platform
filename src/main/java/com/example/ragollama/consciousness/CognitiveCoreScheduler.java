@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * Планировщик для периодического запуска агента саморефлексии.
+ * Планировщик для периодического запуска L6 Когнитивного Ядра.
  * <p>
  * Активируется свойством {@code app.consciousness.scheduler.enabled=true}.
  */
@@ -18,19 +18,19 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.consciousness.scheduler.enabled", havingValue = "true")
-public class ReflectionScheduler {
+public class CognitiveCoreScheduler {
 
-    private final ReflectionAgent reflectionAgent;
+    private final CognitiveCoreAgent cognitiveCoreAgent;
 
     /**
-     * Запускает цикл саморефлексии по расписанию.
+     * Запускает полный когнитивный цикл по расписанию.
      */
     @Scheduled(cron = "${app.consciousness.scheduler.cron}")
-    public void runScheduledReflection() {
-        reflectionAgent.execute(new AgentContext(Map.of()))
+    public void runCognitiveCycle() {
+        cognitiveCoreAgent.execute(new AgentContext(Map.of()))
                 .subscribe(
-                        result -> log.debug("Плановый цикл рефлексии успешно завершен."),
-                        error -> log.error("Ошибка во время планового цикла рефлексии.", error)
+                        result -> log.debug("Плановый когнитивный цикл успешно завершен."),
+                        error -> log.error("Ошибка во время выполнения когнитивного цикла.", error)
                 );
     }
 }

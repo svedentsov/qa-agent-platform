@@ -9,10 +9,6 @@ import java.util.UUID;
 /**
  * Базовый запечатанный (sealed) интерфейс для всех событий на "Классной доске".
  * Определяет общий контракт для всех сообщений в системе меж-агентной коммуникации.
- *
- * @param eventId     Уникальный ID события.
- * @param timestamp   Временная метка создания.
- * @param sourceAgent Имя агента-источника.
  */
 public sealed interface BlackboardEvent {
     UUID eventId();
@@ -81,5 +77,32 @@ public sealed interface BlackboardEvent {
      */
     record HelpNeededEvent(UUID eventId, Instant timestamp, String sourceAgent,
                            String requiredCapability) implements BlackboardEvent {
+    }
+
+    /**
+     * Событие, публикуемое вектором "Дельфи", когда сгенерирован новый исследовательский вопрос.
+     *
+     * @param eventId     Уникальный ID события.
+     * @param timestamp   Временная метка.
+     * @param sourceAgent Имя агента-источника.
+     * @param question    Провокационный вопрос для исследования.
+     */
+    record NewDiscoveryQuestionEvent(UUID eventId, Instant timestamp, String sourceAgent,
+                                     String question) implements BlackboardEvent {
+    }
+
+    /**
+     * Событие, публикуемое "Исследователем" после успешного сбора сырой информации.
+     *
+     * @param eventId          Уникальный ID события.
+     * @param timestamp        Временная метка.
+     * @param sourceAgent      Имя агента-источника.
+     * @param originalQuestion Исходный вопрос.
+     * @param rawTextContent   Собранный текстовый контент.
+     * @param sourceUrl        URL источника информации.
+     */
+    record ResearchCompletedEvent(UUID eventId, Instant timestamp, String sourceAgent,
+                                  String originalQuestion, String rawTextContent,
+                                  String sourceUrl) implements BlackboardEvent {
     }
 }

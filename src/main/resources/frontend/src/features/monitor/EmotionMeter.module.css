@@ -1,0 +1,43 @@
+.meter {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background-color: hsl(var(--secondary));
+    padding: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+}
+
+.meterHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.meterLabel {
+    font-weight: 600;
+    font-size: 1rem;
+    color: hsl(var(--foreground));
+}
+
+.meterValue {
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--foreground));
+}
+
+.progressBar {
+    width: 100%;
+    height: 8px;
+    background-color: hsl(var(--background));
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border));
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.5s ease-out;
+}

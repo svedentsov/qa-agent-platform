@@ -3,9 +3,11 @@ package com.example.ragollama.monitor;
 import com.example.ragollama.agent.dynamic.ExecutionStateRepository;
 import com.example.ragollama.consciousness.AiConsciousnessLogRepository;
 import com.example.ragollama.consciousness.AiEmotionState;
+import com.example.ragollama.consciousness.AiEmotionStateHistoryRepository;
 import com.example.ragollama.consciousness.CoreEmotionStateService;
 import com.example.ragollama.monitor.dto.AiConsciousnessLogDto;
 import com.example.ragollama.monitor.dto.AutonomousGoalDto;
+import com.example.ragollama.monitor.dto.EmotionStateHistoryDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,7 @@ public class MonitorController {
     private final CoreEmotionStateService emotionStateService;
     private final AiConsciousnessLogRepository consciousnessLogRepository;
     private final ExecutionStateRepository executionStateRepository;
+    private final AiEmotionStateHistoryRepository emotionStateHistoryRepository;
 
     /**
      * Получает текущее эмоциональное состояние AI.
@@ -50,7 +53,7 @@ public class MonitorController {
     @Operation(summary = "Получить последние записи из журнала сознания")
     public Flux<AiConsciousnessLogDto> getConsciousnessLog() {
         return consciousnessLogRepository
-                .findAllBy(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "created_at")))
+                .findAllByOrderByCreatedAtDesc(PageRequest.of(0, 10))
                 .map(AiConsciousnessLogDto::fromEntity);
     }
 
@@ -66,5 +69,18 @@ public class MonitorController {
                 .findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .take(20)
                 .map(AutonomousGoalDto::fromEntity);
+    }
+
+    /**
+     * Получает историю изменений эмоционального состояния AI.
+     *
+     * @return {@link Flux} с DTO исторических записей.
+     */
+    @GetMapping("/emotion-state-history")
+    @Operation(summary = "Получить историю изменений эмоционального состояния AI")
+    public Flux<EmotionStateHistoryDto> getEmotionStateHistory() {
+        return emotionStateHistoryRepository
+                .findAllBy(PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "updated_at")))
+                .map(EmotionStateHistoryDto::fromEntity);
     }
 }

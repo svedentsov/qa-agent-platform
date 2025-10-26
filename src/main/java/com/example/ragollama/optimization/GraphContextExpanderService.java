@@ -46,6 +46,7 @@ public class GraphContextExpanderService {
                 .map(relatedDocs -> {
                     List<Document> combined = new ArrayList<>(initialDocs);
                     combined.addAll(relatedDocs);
+                    // Дедупликация по chunkId, чтобы избежать дублирования контекста
                     List<Document> distinct = combined.stream()
                             .filter(doc -> doc.getMetadata().get("chunkId") != null)
                             .collect(Collectors.toMap(
@@ -59,22 +60,14 @@ public class GraphContextExpanderService {
     }
 
     private Flux<Document> findRelatedNodes(Document doc) {
-        String docType = (String) doc.getMetadata().get("doc_type");
-        if (!"test_case".equals(docType)) {
-            return Flux.empty(); // Пока расширяем контекст только для тест-кейсов
-        }
-
-        String testCasePath = (String) doc.getMetadata().get("documentId");
-        if (testCasePath == null) {
+        String entityId = (String) doc.getMetadata().get("documentId");
+        if (entityId == null) {
             return Flux.empty();
         }
 
-        String cypher = String.format(
-                "MATCH (t:TestCase {entityId: '%s'})-[:TESTS]->(f:CodeFile) " +
-                        "OPTIONAL MATCH (f)<-[:CONTAINS]-(m:Method)<-[:MODIFIES]-(c:Commit)-[:IMPLEMENTS]->(r:Requirement) " +
-                        "RETURN f.path as sourceFile, r.ticketId as requirementId", testCasePath.replace("'", "''"));
-
-        return graphQueryService.executeQuery(cypher)
+        // Универсальный запрос для поиска всех прямых соседей
+        String cypher = "MATCH (n {entityId: $entityId})-[r]-(m) RETURN m.name as relatedNode, type(r) as relationType";
+        return graphQueryService.executeQuery(cypher, Map.of("entityId", entityId))
                 .mapNotNull(this::convertGraphResultToDocument);
     }
 

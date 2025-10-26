@@ -3,14 +3,9 @@ package com.example.ragollama.agent.buganalysis.domain;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
-import com.example.ragollama.agent.buganalysis.model.BugReportSummary;
-import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
-import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -25,9 +20,8 @@ import java.util.Map;
  * <p>
  * Этот агент является первым шагом в конвейере анализа багов, подготавливая
  * качественные данные для последующих агентов, таких как детектор дубликатов.
- * <p>
- * В этой версии агент передает в контекст строго типизированный объект
- * {@link BugReportSummary}, а не "сырую" строку.
+ * Вся логика парсинга делегирована специализированному компоненту
+ * {@link BugReportSummaryParser} для соблюдения SRP.
  */
 @Slf4j
 @Component
@@ -36,8 +30,7 @@ public class BugReportSummarizerAgent implements ToolAgent {
 
     private final LlmClient llmClient;
     private final PromptService promptService;
-    private final ObjectMapper objectMapper;
-    private final JsonExtractorUtil jsonExtractorUtil;
+    private final BugReportSummaryParser summaryParser; // Внедряем новый парсер
 
     /**
      * {@inheritDoc}
@@ -68,7 +61,7 @@ public class BugReportSummarizerAgent implements ToolAgent {
      *
      * @param context Контекст, содержащий 'rawReportText'.
      * @return {@link Mono} с результатом, обогащающим контекст
-     *         структурированным отчетом для следующего агента.
+     * структурированным отчетом для следующего агента.
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
@@ -78,29 +71,12 @@ public class BugReportSummarizerAgent implements ToolAgent {
         String promptString = promptService.render("bugReportSummarizerPrompt", Map.of("rawReport", rawReportText));
 
         return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                .map(tuple -> summaryParser.parse(tuple.getT1())) // Делегируем парсинг
                 .map(summary -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
                         "Баг-репорт успешно проанализирован и структурирован.",
-                        Map.of("bugReportSummary", summary) // Передаем строго типизированный объект
+                        Map.of("bugReportSummary", summary)
                 ));
-    }
-
-    /**
-     * Безопасно парсит JSON-ответ от LLM в {@link BugReportSummary}.
-     *
-     * @param jsonResponse Ответ от LLM.
-     * @return Десериализованный объект {@link BugReportSummary}.
-     * @throws ProcessingException если парсинг не удался.
-     */
-    private BugReportSummary parseLlmResponse(String jsonResponse) {
-        try {
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, BugReportSummary.class);
-        } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от LLM для BugReportSummary: {}", jsonResponse, e);
-            throw new ProcessingException("LLM вернула невалидный JSON для BugReportSummary.", e);
-        }
     }
 }

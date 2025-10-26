@@ -18,7 +18,8 @@ interface FileListProps {
 
 /**
  * Презентационный компонент для отображения списка файлов.
- * Теперь использует CSS Grid вместо таблицы для большей гибкости и семантической корректности.
+ * Теперь использует CSS Grid вместе с ARIA-ролями для создания
+ * полностью доступной (a11y) таблицы данных.
  * @param {FileListProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -36,12 +37,16 @@ export const FileList: React.FC<FileListProps> = ({ files, sort, onSort, onDelet
   }
 
   return (
-    <div className={styles.fileGrid}>
-      <div className={styles.gridHeader}><SortableHeader columnId="fileName">Имя файла</SortableHeader></div>
-      <div className={styles.gridHeader}><SortableHeader columnId="fileSize">Размер</SortableHeader></div>
-      <div className={styles.gridHeader}><SortableHeader columnId="createdAt">Дата загрузки</SortableHeader></div>
-      <div className={`${styles.gridHeader} ${styles.actionsColumn}`}>Действия</div>
-      
+    <div role="grid" aria-label="Список файлов" className={styles.fileGrid}>
+      {/* Заголовок таблицы с ARIA-ролями */}
+      <div role="row" style={{ display: 'contents' }}>
+          <div role="columnheader" className={styles.gridHeader}><SortableHeader columnId="fileName">Имя файла</SortableHeader></div>
+          <div role="columnheader" className={styles.gridHeader}><SortableHeader columnId="fileSize">Размер</SortableHeader></div>
+          <div role="columnheader" className={styles.gridHeader}><SortableHeader columnId="createdAt">Дата загрузки</SortableHeader></div>
+          <div role="columnheader" className={`${styles.gridHeader} ${styles.actionsColumn}`}>Действия</div>
+      </div>
+
+      {/* Строки таблицы */}
       {files.map(file => (
         <FileCard
           key={file.id}

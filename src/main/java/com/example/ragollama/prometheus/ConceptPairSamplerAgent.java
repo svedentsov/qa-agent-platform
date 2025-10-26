@@ -59,7 +59,7 @@ public class ConceptPairSamplerAgent implements ToolAgent {
                 MATCH (c1:Concept), (c2:Concept)
                 WHERE id(c1) < id(c2) AND NOT (c1)-[:RELATED_TO]-(c2)
                 RETURN c1.name AS conceptA, c2.name AS conceptB
-                ORDER BY random()
+                ORDER BY rand()
                 LIMIT 1
                 """;
 

@@ -1,0 +1,80 @@
+.widgetContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    background-color: hsl(var(--card));
+    padding: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+}
+
+.widgetTitle {
+    margin: 0 0 1rem 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.logList {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    overflow-y: auto;
+    flex-grow: 1;
+}
+
+.logItem {
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px dashed hsl(var(--border));
+}
+
+.logItem:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.logHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.logTime {
+    font-size: var(--font-size-xs);
+    color: hsl(var(--muted-foreground));
+    font-family: var(--font-family-mono);
+}
+
+.logEventTrigger {
+    font-size: var(--font-size-xs);
+    font-style: italic;
+    color: hsl(var(--muted-foreground));
+    background-color: hsl(var(--secondary));
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--radius);
+}
+
+.logEntry {
+    margin: 0.25rem 0;
+    line-height: 1.6;
+    color: hsl(var(--foreground));
+}
+
+.justification {
+    font-size: var(--font-size-xs);
+    color: hsl(var(--muted-foreground));
+    margin-top: 0.25rem;
+}
+
+.rejected {
+    color: hsl(var(--destructive));
+    font-weight: 600;
+}
+
+.accepted {
+    color: hsl(142.1 70.6% 45.3%);
+    font-weight: 600;
+}

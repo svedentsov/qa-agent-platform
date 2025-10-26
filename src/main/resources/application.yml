@@ -82,7 +82,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics, prometheus, rageval, docs
+        include: health, info, metrics, rageval, docs
   endpoint:
     health:
       show-details: always
@@ -203,7 +203,7 @@ resilience4j:
         timeout-duration: 20s
         cancel-running-future: true
       accessibilityScanner:
-        timeout-duration: 30s
+        timeout-duration: 45s
         cancel-running-future: true
 
 # ===================================================================
@@ -212,6 +212,7 @@ resilience4j:
 app:
   file-storage:
     upload-dir: "uploads"
+    project-root-dir: "."
     max-file-size-mb: 10
     allowed-mime-types:
       - "text/plain"
@@ -245,7 +246,7 @@ app:
         lambda: 0.5
       value-boost:
         enabled: true
-        boost-factor: 0.2 # Даем ценности больший вес, чем ключевым словам
+        boost-factor: 0.2
 
   rate-limiting:
     enabled: true
@@ -260,10 +261,21 @@ app:
   prometheus:
     relation-agent:
       enabled: true
-      cron: "0 */15 * * * *" # Запускать каждые 15 минут
+      # Запускается на 1-й минуте каждого 15-минутного интервала
+      cron: "0 1/15 * * * *"
     delphi:
       enabled: true
-      cron: "0 0 * * * *" # Запускать каждый час
+      # Запускается в начале каждого часа
+      cron: "0 0 * * * *"
+    goal-synthesizer:
+      enabled: true
+      # Запускается на 2-й минуте каждого 30-минутного интервала
+      cron: "0 2/30 * * * *"
+
+  tasks:
+    stale-cleanup:
+      # Запускается на 3-й минуте каждого 15-минутного интервала
+      cron: "0 3/15 * * * *"
 
   tokenization:
     encoding-model: "o200k_base"
@@ -442,6 +454,10 @@ app:
 
   consciousness:
     personality-id: "default"
+    snapshotter:
+      enabled: true
+      cron: "0 */5 * * * *"
+      cleanup-cron: "0 0 1 * * *"
     emotional-decay-rate: 0.05
     impact-factors:
       agent-success: 0.02
@@ -449,9 +465,6 @@ app:
       positive-feedback: 0.1
       negative-feedback: -0.15
       knowledge-gap: 0.03
-    scheduler:
-      enabled: true
-      cron: "0 */5 * * * *"
 
   finops:
     quotas:

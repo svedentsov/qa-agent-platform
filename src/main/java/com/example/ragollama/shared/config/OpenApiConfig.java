@@ -8,8 +8,6 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Конфигурация для OpenAPI (Swagger) документации.
- * *
- * <p>Эта версия была упрощена путем удаления конфигурации безопасности.
  */
 @Configuration
 public class OpenApiConfig {

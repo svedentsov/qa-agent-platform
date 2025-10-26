@@ -3,6 +3,12 @@
     align-items: center;
     gap: 0.75rem;
     flex-shrink: 0;
+    width: 100%; /* Занимает доступное пространство в rightActions */
+}
+
+.searchWrapper {
+    flex-grow: 1; /* Поле поиска занимает все оставшееся место */
+    max-width: 400px;
 }
 
 .infoButton {

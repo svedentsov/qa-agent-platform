@@ -2,6 +2,15 @@
 	/* -- Base Variables -- */
     --font-family-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
     --font-family-mono: "Fira Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --line-height-normal: 1.6;
+    --line-height-snug: 1.375;
 
     /* -- Sizing -- */
     --sidebar-width: 240px;
@@ -26,6 +35,11 @@
 	--border: 240 5.9% 90%;
 	--input: 240 5.9% 90%;
 	--ring: 240 10% 3.9%;
+}
+
+/* Изменение переменной для свернутого сайдбара */
+.sidebar-collapsed {
+    --sidebar-width: 80px;
 }
 
 :root[data-color-mode="dark"] {
@@ -69,11 +83,6 @@ html[data-scale="0.875"] { font-size: 14px; }
 html[data-scale="1"] { font-size: 16px; }
 html[data-scale="1.125"] { font-size: 18px; }
 
-/* --- Sidebar State --- */
-.sidebar-collapsed {
-    --sidebar-width: 80px;
-}
-
 body {
     font-family: var(--font-family-sans);
     line-height: var(--line-height-normal);
@@ -84,16 +93,11 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
-#app-root {
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden;
-}
-
-#root-layout {
+#app-root, #root-layout {
     display: flex;
-    height: 100%;
-    width: 100%;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
     background-color: hsl(var(--background));
 }
 
@@ -106,16 +110,15 @@ body {
 
 main.page-content {
     flex-grow: 1;
-    overflow-y: auto;
+    overflow: hidden; /* Прокруткой управляет дочерний элемент */
     display: flex;
     flex-direction: column;
-    padding: 1.5rem;
     box-sizing: border-box;
 }
 
+/* Модификатор для страниц без отступов */
 main.page-content--full-bleed {
     padding: 0;
-    overflow: hidden;
 }
 
 .chat-page-layout {

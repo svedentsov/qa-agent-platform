@@ -76,6 +76,7 @@ export const useStreamingStore = create<StreamingState>((set) => ({
       if (!currentStream) return state;
 
       const newStreams = new Map(state.activeStreams);
+      // Гарантируем, что новые шаги добавляются к существующим, а не заменяют их
       const newThinkingSteps = updates.thinkingSteps
         ? new Map([...currentStream.thinkingSteps, ...updates.thinkingSteps])
         : currentStream.thinkingSteps;

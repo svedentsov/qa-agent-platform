@@ -4,6 +4,9 @@
     height: 100%;
     width: 100%;
     background-color: hsl(var(--background));
+    overflow: hidden;
+    padding: 1.5rem;
+    box-sizing: border-box;
 }
 
 .centeredLayout {

@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -172,6 +172,13 @@ export const api = {
   addAgent: (definition: AgentDefinition) => handleApi(() => apiClientVoid('/registry/agents', { method: 'POST', body: JSON.stringify(definition) })),
   deleteAgent: (agentName: string) => handleApi(() => apiClientVoid(`/registry/agents/${agentName}`, { method: 'DELETE' })),
   testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
+
+  // --- L6 Monitor API ---
+  getEmotionState: () => handleApi(() => apiClient<AiEmotionState>('/monitor/emotion-state')),
+  getEmotionStateHistory: () => handleApi(() => apiClient<EmotionStateHistoryDto[]>('/monitor/emotion-state-history')),
+  getConsciousnessLog: () => handleApi(() => apiClient<AiConsciousnessLogDto[]>('/monitor/consciousness-log')),
+  getAutonomousGoals: () => handleApi(() => apiClient<AutonomousGoalDto[]>('/monitor/autonomous-goals')),
+  seedMonitorData: () => handleApi(() => apiClientVoid('/debug/seed-monitor-data', { method: 'POST' })),
 };
 
 /**

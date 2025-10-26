@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.registry;
 
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.registry.model.AgentDefinition;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,17 +25,17 @@ public class AgentLoaderService {
      * Загружает (создает) экземпляр агента на основе его определения.
      *
      * @param definition Описание агента.
-     * @return Экземпляр {@link ToolAgent}.
+     * @return Экземпляр {@link QaAgent}.
      * @throws IllegalArgumentException если класс не найден или не является бином.
      */
-    public ToolAgent loadAgent(AgentDefinition definition) {
+    public QaAgent loadAgent(AgentDefinition definition) {
         try {
             Class<?> agentClass = Class.forName(definition.implementationClass());
             Object bean = applicationContext.getBean(agentClass);
-            if (bean instanceof ToolAgent toolAgent) {
-                return toolAgent;
+            if (bean instanceof QaAgent qaAgent) {
+                return qaAgent;
             } else {
-                throw new IllegalArgumentException("Класс " + definition.implementationClass() + " не реализует интерфейс ToolAgent.");
+                throw new IllegalArgumentException("Класс " + definition.implementationClass() + " не реализует интерфейс QaAgent.");
             }
         } catch (ClassNotFoundException e) {
             log.error("Класс агента не найден: {}", definition.implementationClass(), e);

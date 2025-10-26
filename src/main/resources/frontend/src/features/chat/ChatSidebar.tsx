@@ -1,12 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { ChatListItem } from './components/ChatListItem';
 import { Plus } from 'lucide-react';
-import { api } from '../../api';
 import styles from './ChatSidebar.module.css';
 
 /**
@@ -24,13 +22,12 @@ interface ChatSidebarProps {
  * @returns {React.ReactElement}
  */
 export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
-  const { sessions, isLoading, createChat, deleteChat, renameChat } = useChatSessions();
+  const { sessions, isLoading, createChat, deleteChat } = useChatSessions();
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
   const searchTerm = useChatSidebarStore((state) => state.searchTerm);
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const queryClient = useQueryClient();
 
   const filteredSessions = useMemo(() => {
     if (!sessions) return [];
@@ -54,31 +51,46 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [isLoading]);
 
+  /**
+   * Обрабатывает создание нового чата и навигацию к нему.
+   */
+  const handleCreateChat = useCallback(() => {
+      createChat().then((newChat) => {
+          navigate(`/chat?sessionId=${newChat.sessionId}`);
+      });
+  }, [createChat, navigate]);
+
+  /**
+   * Обрабатывает навигацию к выбранному чату.
+   * @param {string} sessionId - ID сессии, к которой нужно перейти.
+   */
   const handleNavigation = useCallback((sessionId: string) => {
     if (notifications.has(sessionId)) {
       clearNotification(sessionId);
     }
-    queryClient.prefetchQuery({
-      queryKey: ['messages', sessionId],
-      queryFn: () => api.fetchMessages(sessionId),
-    });
     navigate(`/chat?sessionId=${sessionId}`);
-  }, [navigate, notifications, clearNotification, queryClient]);
+  }, [navigate, notifications, clearNotification]);
 
-  const handleRename = useCallback((sessionId: string, newName: string) => {
-    renameChat({ sessionId, newName });
-  }, [renameChat]);
 
+  /**
+   * Обрабатывает удаление чата и выполняет навигацию, если удаляется активный чат.
+   */
   const handleDelete = useCallback((sessionId: string) => {
     if (window.confirm(`Вы уверены, что хотите удалить этот чат?`)) {
-        deleteChat(sessionId);
+        deleteChat(sessionId, {
+            onSuccess: () => {
+                if (currentSessionId === sessionId) {
+                    navigate('/chat');
+                }
+            }
+        });
     }
-  }, [deleteChat]);
+  }, [deleteChat, currentSessionId, navigate]);
 
   return (
     <nav className={styles.sidebar}>
       <div className={`${styles.sidebarHeader} ${isScrolled ? styles.scrolled : ''}`}>
-        <button className={styles.newChatButton} onClick={() => createChat()}>
+        <button className={styles.newChatButton} onClick={handleCreateChat}>
           <Plus size={16} aria-hidden="true" />
           <span className={styles.chatTitle}>Новый чат</span>
         </button>
@@ -102,7 +114,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
                   isActive={session.sessionId === currentSessionId}
                   hasNotification={notifications.has(session.sessionId)}
                   onNavigate={handleNavigation}
-                  onRename={(newName) => handleRename(session.sessionId, newName)}
                   onDelete={() => handleDelete(session.sessionId)}
                 />
               </li>

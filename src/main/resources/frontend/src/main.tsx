@@ -8,6 +8,7 @@ import { Toaster } from 'react-hot-toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
+import { L6MonitorPage } from './pages/L6MonitorPage';
 
 // Features
 import { App as ChatApp } from './features/chat/App';
@@ -54,6 +55,10 @@ const PageRouter = () => {
     if (pathname.startsWith('/agents')) {
         return <AgentsPage />;
     }
+
+    if (pathname.startsWith('/monitor')) {
+        return <L6MonitorPage />;
+    }
     
     // Fallback на страницу приветствия
     return <WelcomePage />;
@@ -68,9 +73,9 @@ const PageRouter = () => {
  */
 const AppLayout = () => {
     const { pathname } = useRouter();
-    const isChatPage = pathname.startsWith('/chat') || pathname === '/';
-
-    const mainContentClass = `page-content ${isChatPage ? 'page-content--full-bleed' : 'customScrollbar'}`;
+    
+    const isFullBleed = ['/chat', '/'].some(p => pathname.startsWith(p));
+    const mainContentClass = `page-content ${isFullBleed ? 'page-content--full-bleed' : ''}`;
 
     return (
         <div id="root-layout">
@@ -88,7 +93,7 @@ const AppLayout = () => {
 const AppRoot = () => {
     return (
         <QueryClientProvider client={queryClient}>
-            <ThemeApplier /> {/* <-- Добавляем ThemeApplier на верхний уровень */}
+            <ThemeApplier />
             <Toaster position="bottom-center" />
             <RouterProvider>
                 <AppLayout />

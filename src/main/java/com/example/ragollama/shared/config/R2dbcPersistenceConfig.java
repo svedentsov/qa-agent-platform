@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.config;
 
+import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.rag.domain.model.QueryFormationStep;
 import com.example.ragollama.rag.domain.model.SourceCitation;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -40,7 +41,7 @@ import java.util.Optional;
  * Эта конфигурация явно указывает Spring, где искать R2DBC-репозитории,
  * что предотвращает конфликты с другими модулями Spring Data (например, Neo4j).
  * Также регистрирует кастомные конвертеры для корректной работы с типами данных,
- * специфичными для PostgreSQL (JSONB) и Java (OffsetDateTime, Map).
+ * специфичными для PostgreSQL (JSONB) и Java (OffsetDateTime, Map, List).
  */
 @Slf4j
 @Configuration
@@ -99,6 +100,8 @@ public class R2dbcPersistenceConfig {
                 new JsonToListSourceCitationConverter(objectMapper),
                 new ListQueryFormationStepToJsonConverter(objectMapper),
                 new JsonToListQueryFormationStepConverter(objectMapper),
+                new ListAgentResultToJsonConverter(objectMapper), // --- НОВЫЙ КОНВЕРТЕР ---
+                new JsonToListAgentResultConverter(objectMapper), // --- НОВЫЙ КОНВЕРТЕР ---
                 new OffsetDateTimeReadConverter(),
                 new OffsetDateTimeWriteConverter()
         );
@@ -192,6 +195,7 @@ public class R2dbcPersistenceConfig {
         }
     }
 
+    // --- Converters for List<QueryFormationStep> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListQueryFormationStepToJsonConverter implements Converter<List<QueryFormationStep>, Json> {
@@ -218,6 +222,43 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(source.asString(), new TypeReference<>() {
                 });
             } catch (IOException e) {
+                return Collections.emptyList();
+            }
+        }
+    }
+
+    // --- НОВЫЕ КОНВЕРТЕРЫ для List<AgentResult> <-> JSONB ---
+    @WritingConverter
+    @RequiredArgsConstructor
+    private static class ListAgentResultToJsonConverter implements Converter<List<AgentResult>, Json> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Json convert(@NonNull List<AgentResult> source) {
+            try {
+                return Json.of(objectMapper.writeValueAsBytes(source));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Ошибка сериализации List<AgentResult> в JSONB", e);
+            }
+        }
+    }
+
+    @ReadingConverter
+    @RequiredArgsConstructor
+    private static class JsonToListAgentResultConverter implements Converter<Json, List<AgentResult>> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public List<AgentResult> convert(@NonNull Json source) {
+            try {
+                String jsonString = source.asString();
+                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim())) {
+                    return Collections.emptyList();
+                }
+                return objectMapper.readValue(jsonString, new TypeReference<>() {
+                });
+            } catch (IOException e) {
+                log.error("Не удалось десериализовать JSONB в List<AgentResult>", e);
                 return Collections.emptyList();
             }
         }

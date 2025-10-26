@@ -5,6 +5,8 @@ import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.domain.Persistable;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -16,7 +18,8 @@ import java.util.UUID;
 
 /**
  * Сущность, представляющая полное состояние выполнения одного динамического конвейера.
- * Адаптирована для работы со Spring Data R2DBC с использованием кастомных конвертеров.
+ * Адаптирована для работы со Spring Data R2DBC с использованием кастомных конвертеров
+ * и реализует Persistable для явного управления состоянием.
  */
 @Table("pipeline_executions")
 @Getter
@@ -24,7 +27,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ExecutionState {
+public class ExecutionState implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -59,6 +62,16 @@ public class ExecutionState {
     @LastModifiedDate
     @Column("updated_at")
     private OffsetDateTime updatedAt;
+
+    @Transient
+    @Builder.Default
+    private boolean isNew = false;
+
+    @Override
+    public boolean isNew() {
+        return this.isNew;
+    }
+
 
     /**
      * Перечисление возможных статусов выполнения конвейера.

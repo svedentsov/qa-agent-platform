@@ -13,7 +13,7 @@ const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
  */
 export function useChatSessions() {
     const queryClient = useQueryClient();
-    const { navigate, sessionId: currentSessionId } = useRouter();
+    const { sessionId: currentSessionId } = useRouter();
 
     const { data: sessions = [], ...queryInfo } = useQuery<ChatSession[]>({
         queryKey: CHAT_SESSIONS_QUERY_KEY,
@@ -23,8 +23,8 @@ export function useChatSessions() {
     const createChatMutation = useMutation({
         mutationFn: api.createNewChat,
         onSuccess: (newChat) => {
+            // Убираем навигацию, просто инвалидируем квери
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
-            navigate(`/chat?sessionId=${newChat.sessionId}`);
             toast.success('Чат успешно создан!');
         },
         onError: (error: Error) => {
@@ -37,9 +37,7 @@ export function useChatSessions() {
         onSuccess: (_, sessionIdToDelete) => {
             toast.success('Чат удален!');
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
-            if (currentSessionId === sessionIdToDelete) {
-                navigate(null);
-            }
+            // Логика навигации теперь находится в компоненте
         },
         onError: (error: Error) => {
             toast.error(`Ошибка при удалении чата: ${error.message}`);
@@ -101,7 +99,7 @@ export function useChatSessions() {
     return {
         sessions,
         ...queryInfo,
-        createChat: createChatMutation.mutate,
+        createChat: createChatMutation.mutateAsync, // Возвращаем mutateAsync для использования .then()
         deleteChat: deleteChatMutation.mutate,
         renameChat: renameChatMutation.mutate,
         setActiveBranch: setActiveBranchMutation.mutate,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Files, Shapes } from 'lucide-react';
+import { MessageSquare, Files, Shapes, BrainCircuit } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
 import { Tooltip } from './Tooltip';
@@ -89,6 +89,13 @@ export const RootSidebar: React.FC = () => {
                     label="Каталог агентов"
                     icon={<Shapes size={20} />}
                     isActive={pathname.startsWith('/agents')}
+                    isCollapsed={isCollapsed}
+                />
+                <NavItem
+                    href="/monitor"
+                    label="L6 Монитор"
+                    icon={<BrainCircuit size={20} />}
+                    isActive={pathname.startsWith('/monitor')}
                     isCollapsed={isCollapsed}
                 />
             </nav>

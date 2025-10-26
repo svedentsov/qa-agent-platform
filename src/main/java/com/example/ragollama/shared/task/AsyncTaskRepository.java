@@ -1,6 +1,7 @@
 package com.example.ragollama.shared.task;
 
 import com.example.ragollama.shared.task.model.AsyncTask;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import org.springframework.stereotype.Repository;
@@ -31,4 +32,13 @@ public interface AsyncTaskRepository extends ReactiveCrudRepository<AsyncTask, U
      */
     @Query("SELECT * FROM async_tasks WHERE status = 'RUNNING'")
     Flux<AsyncTask> findStuckTasks();
+
+    /**
+     * Находит все задачи, отсортированные по указанному правилу.
+     * Этот метод необходим для `MonitorController`, чтобы получать последние выполненные цели.
+     *
+     * @param sort Правило сортировки.
+     * @return Поток задач.
+     */
+    Flux<AsyncTask> findAll(Sort sort);
 }

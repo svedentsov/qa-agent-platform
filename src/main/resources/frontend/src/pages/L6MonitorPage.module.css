@@ -1,0 +1,25 @@
+.mainGrid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    grid-auto-rows: min-content;
+    gap: 1.5rem;
+    padding: 1.5rem; /* Добавляем отступы здесь для консистентности */
+    box-sizing: border-box;
+    overflow-y: auto; /* Прокрутка теперь внутри mainGrid */
+}
+
+.widgetLarge {
+    grid-column: span 12;
+}
+
+.widgetMedium {
+    grid-column: span 6;
+}
+
+@media (max-width: 1280px) {
+    .widgetMedium {
+        grid-column: span 12;
+    }
+}

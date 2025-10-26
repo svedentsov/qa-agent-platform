@@ -1,31 +1,40 @@
 import React, { useRef, useState, FC, useEffect, memo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
+import { useChatSessions } from '../../../hooks/useChatSessions'; // Импортируем хук
 import { NotificationDot } from '../../../components/NotificationDot';
 import { Trash, Edit, MoreHorizontal } from 'lucide-react';
 import styles from '../ChatSidebar.module.css';
 
+/**
+ * @interface ChatListItemProps
+ * @description Пропсы для компонента ChatListItem.
+ */
 interface ChatListItemProps {
+  /** @param {ChatSession} session - Объект сессии для отображения. */
   session: ChatSession;
+  /** @param {boolean} isActive - Является ли этот чат активным. */
   isActive: boolean;
+  /** @param {boolean} hasNotification - Есть ли в этом чате новые сообщения. */
   hasNotification: boolean;
+  /** @param {(sessionId: string) => void} onNavigate - Колбэк для навигации. */
   onNavigate: (sessionId: string) => void;
-  onRename: (newName: string) => void;
-  onDelete: () => void;
 }
 
 /**
  * Презентационный, мемоизированный компонент для отображения одного чата в списке.
- * Перерисовывается только при изменении его собственных пропсов.
+ * Теперь он автономен и сам управляет своими мутациями (переименование, удаление).
+ * @param {ChatListItemProps} props - Пропсы компонента.
+ * @returns {React.ReactElement}
  */
 export const ChatListItem: FC<ChatListItemProps> = memo(({
   session,
   isActive,
   hasNotification,
   onNavigate,
-  onRename,
-  onDelete,
 }) => {
+  // Хуки для управления состоянием и мутациями вызываются прямо здесь
+  const { renameChat, deleteChat } = useChatSessions();
   const [isEditing, setIsEditing] = useState(false);
   const [editingName, setEditingName] = useState(session.chatName);
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -49,7 +58,8 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     e.preventDefault();
     setIsEditing(false);
     if (editingName.trim() && editingName !== session.chatName) {
-      onRename(editingName.trim());
+      // Вызываем мутацию напрямую
+      renameChat({ sessionId: session.sessionId, newName: editingName.trim() });
     }
   };
 
@@ -60,7 +70,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   };
 
   const handleDelete = () => {
-    onDelete();
+    onDelete(); // onDelete теперь приходит из ChatSidebar и содержит логику навигации
     closeMenu();
   };
 
