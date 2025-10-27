@@ -1,0 +1,41 @@
+.indicatorContainer {
+    display: flex;
+    align-items: center;
+    gap: 2px; /* --- ИЗМЕНЕНИЕ: Уменьшаем отступ --- */
+    height: 24px;
+    cursor: help;
+}
+
+.segment {
+    width: 8px;
+    height: 14px; /* --- ИЗМЕНЕНИЕ: Уменьшаем высоту для соответствия тексту --- */
+    border-radius: 2px; /* --- ИЗМЕНЕНИЕ: Корректируем скругление --- */
+    background-color: hsl(var(--muted));
+    transition: background-color 0.3s ease;
+    transform-origin: bottom;
+    opacity: 0.5;
+}
+
+.segment.active {
+    background-color: hsl( calc(220 + (var(--level-index) * 18)), 80%, 60% );
+    transform: scaleY(1);
+    opacity: 1;
+}
+
+/* Стили для контента всплывающей подсказки */
+.tooltipContent {
+    max-width: 350px;
+    text-align: left;
+}
+
+.tooltipContent h4 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1rem;
+    color: hsl(var(--popover-foreground));
+}
+
+.tooltipContent p {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}

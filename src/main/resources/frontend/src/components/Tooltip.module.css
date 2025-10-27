@@ -4,7 +4,7 @@
 }
 
 .tooltipContent {
-  position: fixed; /* Используем fixed для позиционирования относительно viewport */
+  position: fixed;
   z-index: 100;
   
   width: max-content;
@@ -21,13 +21,14 @@
   line-height: 1.5;
   text-align: left;
   
-  pointer-events: none; /* Игнорируем события мыши, чтобы не мешать */
+  pointer-events: none;
   
-  /* Анимация появления */
   transition: opacity 0.2s ease-out;
   opacity: 0;
+  visibility: hidden;
 }
 
 .tooltipContent.visible {
   opacity: 1;
+  visibility: visible;
 }

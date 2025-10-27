@@ -9,7 +9,7 @@
     padding: 1rem 0;
     box-sizing: border-box;
     transition: width 0.3s ease-in-out;
-    overflow-x: hidden; /* Скрываем текст, выходящий за пределы */
+    overflow-x: hidden;
 }
 
 .nav {
@@ -31,14 +31,13 @@
     text-decoration: none;
     font-size: var(--font-size-sm);
     font-weight: 500;
-    height: 40px; /* Фиксированная высота для выравнивания */
+    height: 40px;
     box-sizing: border-box;
 }
 
-/* Центрирование иконки в свернутом режиме */
 :global(.sidebar-collapsed) .navItem {
     justify-content: center;
-    padding: 0.6rem; /* Уменьшаем боковые отступы */
+    padding: 0.6rem;
 }
 
 .navItem:hover {
@@ -62,13 +61,52 @@
     overflow: hidden;
     text-overflow: ellipsis;
     transition: opacity 0.2s ease-in-out;
-    margin-left: 0.25rem; /* Небольшой отступ между иконкой и текстом */
+    margin-left: 0.25rem;
 }
 
-/* Скрытие текста в свернутом режиме */
 :global(.sidebar-collapsed) .navLabel {
     opacity: 0;
     pointer-events: none;
     width: 0;
     margin-left: 0;
+}
+
+.sidebarFooter {
+    margin-top: auto; /* Прижимает блок к низу */
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: center; /* Центрируем иконки в свернутом режиме */
+}
+
+.userNav {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    width: 100%;
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--secondary-foreground));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.875rem;
+    border: 1px solid hsl(var(--border));
+}
+
+/* В свернутом режиме футер не меняет отступы */
+:global(.sidebar-collapsed) .sidebarFooter {
+    padding: 0;
+}
+
+:global(.sidebar-collapsed) .userNav {
+    justify-content: center;
+    padding: 0.5rem 0;
 }

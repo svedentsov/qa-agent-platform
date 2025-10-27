@@ -12,12 +12,14 @@ interface AgentsPageState {
   allAgents: AgentDefinition[];
   isLoading: boolean;
   error: Error | null;
-
+  
   // Actions
   setSearchTerm: (term: string) => void;
   setLevelFilter: (level: AgentLevel | 'ALL') => void;
   /** Асинхронное действие для загрузки агентов с сервера. */
   fetchAgents: () => Promise<void>;
+  /** Действие для сброса состояния фильтров. */
+  resetFilters: () => void;
 }
 
 /**
@@ -33,7 +35,7 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
 
   setSearchTerm: (term) => set({ searchTerm: term }),
   setLevelFilter: (level) => set({ levelFilter: level }),
-
+  
   fetchAgents: async () => {
     // Предотвращаем повторную загрузку, если данные уже есть
     if (get().allAgents.length > 0) return;
@@ -46,6 +48,8 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
       set({ error: error as Error, isLoading: false });
     }
   },
+
+  resetFilters: () => set({ searchTerm: '', levelFilter: 'ALL' }),
 }));
 
 /**
@@ -56,7 +60,9 @@ export const useFilteredAgents = () => {
     return useAgentsPageStore(state => {
         let filtered = state.allAgents;
 
-        if (state.levelFilter !== 'ALL') {
+        const isLevelFilterActive = state.levelFilter !== 'ALL';
+
+        if (isLevelFilterActive) {
             filtered = filtered.filter(agent => agent.level === state.levelFilter);
         }
 
@@ -69,13 +75,14 @@ export const useFilteredAgents = () => {
         }
 
         const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
-
+        
         return {
             filteredAgents: sorted,
             totalCount: state.allAgents.length,
             filteredCount: sorted.length,
             isLoading: state.isLoading,
             error: state.error,
+            isLevelFilterActive: isLevelFilterActive,
         };
     });
 };

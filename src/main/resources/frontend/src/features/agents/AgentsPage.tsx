@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { AgentDefinition } from '../../types';
-import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
+import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore'; 
 import { useThemeStore } from '../../state/useThemeStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
@@ -16,22 +16,27 @@ import styles from './AgentsPage.module.css';
 export const AgentsPage: FC = () => {
   const queryClient = useQueryClient();
   const fetchAgents = useAgentsPageStore(state => state.fetchAgents);
-  const { filteredAgents, isLoading, error } = useFilteredAgents(); // Используем новый селектор
+  const resetFilters = useAgentsPageStore(state => state.resetFilters);
+  const { filteredAgents, isLoading, error } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
-
+  
   // Запускаем загрузку данных при первом монтировании компонента
   useEffect(() => {
     fetchAgents();
-  }, [fetchAgents]);
+    // Возвращаем cleanup-функцию, которая сбросит фильтры при размонтировании
+    return () => {
+      resetFilters();
+    };
+  }, [fetchAgents, resetFilters]);
 
   const deleteMutation = useMutation({
     mutationFn: api.deleteAgent,
     onSuccess: (_, agentName) => {
       toast.success(`Агент "${agentName}" удален.`);
-      // Вместо инвалидации квери, просто перезапрашиваем данные
-      useAgentsPageStore.setState({ allAgents: [] }); // Сбрасываем для повторной загрузки
+      // Сбрасываем состояние, чтобы инициировать перезагрузку
+      useAgentsPageStore.setState({ allAgents: [] });
       fetchAgents();
     },
     onError: (err: Error, agentName) => {
@@ -48,7 +53,7 @@ export const AgentsPage: FC = () => {
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
     if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
-
+    
     const { searchTerm, levelFilter } = useAgentsPageStore.getState();
     const isFiltered = searchTerm || levelFilter !== 'ALL';
 
@@ -59,8 +64,9 @@ export const AgentsPage: FC = () => {
     return (
       <div className={styles.agentListContainer}>
         <div className={styles.listHeader}>
-          <div>Агент</div>
-          <div>Класс реализации</div>
+          <div>Название</div>
+          <div>Описание</div>
+          <div>Слой</div>
         </div>
         <div className={styles.agentList}>
           {filteredAgents.map(agent => (
@@ -68,14 +74,13 @@ export const AgentsPage: FC = () => {
               key={agent.name}
               agent={agent}
               onTest={() => setTestingAgent(agent)}
-              onDelete={() => handleDelete(agent)}
             />
           ))}
         </div>
       </div>
     );
   };
-
+  
   const containerClass = `${styles.agentsContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
 
   return (

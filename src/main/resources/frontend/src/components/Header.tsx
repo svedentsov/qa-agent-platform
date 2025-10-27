@@ -4,8 +4,7 @@ import { AgentsPageToolbar } from '../features/agents/components/AgentsPageToolb
 import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
 import { L6MonitorPageToolbar } from '../features/monitor/components/L6MonitorPageToolbar';
 import { ChatToolbar } from '../features/chat/components/ChatToolbar';
-import { ThemeToggle } from './ThemeToggle';
-import { useFilteredAgents } from '../features/agents/useAgentsPageStore'; // Импортируем новый хук-селектор
+import { useFilteredAgents } from '../features/agents/useAgentsPageStore';
 import styles from './Header.module.css';
 
 /**
@@ -18,35 +17,21 @@ interface HeaderContent {
 }
 
 /**
- * Компонент-заглушка для аватара и меню пользователя.
- * @returns {React.ReactElement}
- */
-const UserNav: FC = () => (
-  <div className={styles.userNav}>
-    <div className={styles.avatar}>
-      <span>PA</span>
-    </div>
-  </div>
-);
-
-/**
  * Глобальный компонент заголовка приложения.
+ * Отображает заголовок и панель инструментов, специфичную для текущей страницы.
  * @returns {React.ReactElement}
  */
 export const Header: FC = () => {
     const { pathname } = useRouter();
-    // Подписываемся на уже отфильтрованные данные из стора
-    const { filteredCount, totalCount } = useFilteredAgents();
+    const { filteredCount, totalCount, isLevelFilterActive } = useFilteredAgents();
 
     const getHeaderContent = (pathname: string): HeaderContent => {
         if (pathname.startsWith('/files')) {
             return { title: 'Файловый менеджер', Toolbar: FileManagerHeaderToolbar };
         }
         if (pathname.startsWith('/agents')) {
-            // Формируем заголовок на основе данных из селектора
-            const isFiltered = filteredCount !== totalCount;
-            const count = isFiltered ? `(${filteredCount}/${totalCount})` : `(${totalCount})`;
-            return { title: `Каталог агентов ${totalCount > 0 ? count : ''}`, Toolbar: AgentsPageToolbar };
+            const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : '';
+            return { title: `Каталог агентов${countSuffix}`, Toolbar: AgentsPageToolbar };
         }
         if (pathname.startsWith('/chat') || pathname === '/') {
             return { title: 'AI Чат', Toolbar: ChatToolbar };
@@ -66,8 +51,6 @@ export const Header: FC = () => {
             </div>
             <div className={styles.rightActions}>
                 {Toolbar && <Toolbar />}
-                <ThemeToggle />
-                <UserNav />
             </div>
         </header>
     );

@@ -1,8 +1,9 @@
 import React from 'react';
-import { MessageSquare, Files, Shapes, BrainCircuit } from 'lucide-react';
+import { MessageSquare, Files, Shapes, BrainCircuit, Settings } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
 import { Tooltip } from './Tooltip';
+import { ThemeToggle } from './ThemeToggle';
 import styles from './RootSidebar.module.css';
 
 /**
@@ -24,7 +25,7 @@ interface NavItemProps {
 
 /**
  * Презентационный компонент для одного элемента в боковой панели.
- * Теперь включает Tooltip, который активируется в свернутом режиме.
+ * Включает Tooltip, который активируется в свернутом режиме.
  * @param {NavItemProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -47,7 +48,6 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
     </a>
   );
   
-  // Показываем Tooltip только в свернутом режиме
   if (isCollapsed) {
       return (
           <Tooltip content={label} position="right">
@@ -60,7 +60,25 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
 };
 
 /**
- * Корневая боковая панель для навигации между основными разделами приложения.
+ * Компонент-заглушка для аватара и меню пользователя.
+ */
+const UserNav: React.FC<{ isCollapsed: boolean }> = ({ isCollapsed }) => {
+    const userNavContent = (
+        <div className={styles.userNav}>
+            <div className={styles.avatar}>
+                <span>PA</span>
+            </div>
+        </div>
+    );
+    if (isCollapsed) {
+        return <Tooltip content="Профиль пользователя" position="right">{userNavContent}</Tooltip>;
+    }
+    return userNavContent;
+};
+
+
+/**
+ * Корневая боковая панель для навигации и глобальных действий.
  * @returns {React.ReactElement}
  */
 export const RootSidebar: React.FC = () => {
@@ -99,6 +117,10 @@ export const RootSidebar: React.FC = () => {
                     isCollapsed={isCollapsed}
                 />
             </nav>
+            <div className={styles.sidebarFooter}>
+                <ThemeToggle isCollapsed={isCollapsed} />
+                <UserNav isCollapsed={isCollapsed} />
+            </div>
         </aside>
     );
 };

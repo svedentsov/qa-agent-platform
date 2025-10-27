@@ -1,9 +1,10 @@
 import React, { FC, useState, useRef } from 'react';
-import { Settings, Sun, Moon, Check, CircleSlash, PanelLeft, PanelLeftClose, PanelRight, AlignCenter } from 'lucide-react';
+import { Settings, Check } from 'lucide-react';
 import { useThemeStore, Theme, Radius, Scale } from '../state/useThemeStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { themes } from './themes';
 import { Popover } from './Popover';
+import { Tooltip } from './Tooltip'; // Импортируем Tooltip
 import styles from './ThemeToggle.module.css';
 
 const RADII: { name: string; value: Radius }[] = [
@@ -17,11 +18,15 @@ const SCALES: { label: string; value: Scale }[] = [
     { label: '125%', value: 1.125 },
 ];
 
+interface ThemeToggleProps {
+    isCollapsed: boolean;
+}
+
 /**
  * Компонент с иконкой "Шестеренка", открывающий Popover с настройками темы.
  * @returns {React.ReactElement}
  */
-export const ThemeToggle: FC = () => {
+export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     const {
         theme, radius, colorMode, scale, sidebarMode, contentLayout,
         setTheme, setRadius, setColorMode, setScale, setSidebarMode, setContentLayout, reset
@@ -41,12 +46,18 @@ export const ThemeToggle: FC = () => {
 
     const currentThemeDef = themes[theme] || themes.default;
 
+    const triggerButton = (
+        <button className={styles.triggerButton} aria-label="Открыть настройки темы">
+            <Settings size={20} />
+        </button>
+    );
+
+    const trigger = isCollapsed
+        ? <Tooltip content="Настройки темы" position="right">{triggerButton}</Tooltip>
+        : triggerButton;
+
     return (
-        <Popover trigger={
-            <button className={styles.triggerButton} aria-label="Открыть настройки темы">
-                <Settings size={20} />
-            </button>
-        }>
+        <Popover trigger={trigger}>
             <div className={styles.menuContent}>
                 <div className={`${styles.scrollableContent} customScrollbar`}>
                     <div className={styles.section}>

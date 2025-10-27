@@ -50,7 +50,6 @@ async function baseApiClient(endpoint: string, options?: RequestInit): Promise<R
  */
 async function apiClient<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const response = await baseApiClient(endpoint, options);
-  // Если статус No Content, возвращаем undefined, так как тела нет
   if (response.status === 204) {
     return undefined as T;
   }
@@ -62,7 +61,6 @@ async function apiClient<T>(endpoint: string, options?: RequestInit): Promise<T>
  */
 async function apiClientVoid(endpoint: string, options?: RequestInit): Promise<void> {
   await baseApiClient(endpoint, options);
-  // Ничего не возвращаем, так как тело ответа не ожидается
 }
 
 /**
@@ -168,9 +166,8 @@ export const api = {
   })),
   getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
   
+  // --- Agent Registry API (Read-only) ---
   getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
-  addAgent: (definition: AgentDefinition) => handleApi(() => apiClientVoid('/registry/agents', { method: 'POST', body: JSON.stringify(definition) })),
-  deleteAgent: (agentName: string) => handleApi(() => apiClientVoid(`/registry/agents/${agentName}`, { method: 'DELETE' })),
   testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
 
   // --- L6 Monitor API ---
