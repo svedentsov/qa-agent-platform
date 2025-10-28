@@ -1,0 +1,55 @@
+.button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    background-color: transparent;
+    transition: background-color 0.2s, color 0.2s;
+    text-decoration: none;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    height: 40px;
+    box-sizing: border-box;
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+}
+
+:global(.sidebar-collapsed) .button {
+    justify-content: center;
+    padding: 0.6rem;
+}
+
+.button:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.button.active {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+}
+
+.label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 0.2s ease-in-out;
+    margin-left: 0.25rem;
+}
+
+:global(.sidebar-collapsed) .label {
+    opacity: 0;
+    pointer-events: none;
+    width: 0;
+    margin-left: 0;
+}

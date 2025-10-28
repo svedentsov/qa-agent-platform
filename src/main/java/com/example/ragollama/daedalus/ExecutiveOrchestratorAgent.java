@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * L5 Мета-Агент ("Губернатор Зевс"), являющийся высшей точкой принятия
+ * L5 Мета-Агент ("Исполнительный Оркестратор"), являющийся высшей точкой принятия
  * стратегических решений в системе.
  * <p>
  * Его задача — декомпозировать высокоуровневую бизнес-цель в вызов
@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @Component
 @AgentMetadata(level = AgentLevel.L5)
 @RequiredArgsConstructor
-public class ZeusGovernorAgent implements ToolAgent {
+public class ExecutiveOrchestratorAgent implements ToolAgent {
 
     private final ObjectProvider<List<AgentPipeline>> pipelinesProvider;
     private final ObjectProvider<AgentOrchestratorService> orchestratorProvider;
@@ -84,7 +84,7 @@ public class ZeusGovernorAgent implements ToolAgent {
                 .map(tuple -> tuple.getT1())
                 .map(this::parseLlmResponse)
                 .flatMap(choice -> {
-                    log.info("Зевс выбрал конвейер '{}' для цели: '{}'", choice.pipelineName(), goal);
+                    log.info("Исполнительный Оркестратор выбрал конвейер '{}' для цели: '{}'", choice.pipelineName(), goal);
                     AgentContext pipelineContext = new AgentContext(choice.arguments());
                     // Лениво получаем оркестратор, чтобы избежать циклов
                     return orchestratorProvider.getObject().invoke(choice.pipelineName(), pipelineContext);
@@ -104,7 +104,7 @@ public class ZeusGovernorAgent implements ToolAgent {
             return objectMapper.readValue(cleanedJson, new TypeReference<>() {
             });
         } catch (JsonProcessingException e) {
-            throw new ProcessingException("ZeusGovernorAgent LLM вернул невалидный JSON.", e);
+            throw new ProcessingException("ExecutiveOrchestratorAgent LLM вернул невалидный JSON.", e);
         }
     }
 

@@ -18,12 +18,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Конвейер "Открытий Дельфи", который генерирует провокационный вопрос
+ * Конвейер "Цикл Открытий", который генерирует провокационный вопрос
  * и публикует его на "Классную доску" для дальнейшего исследования.
  */
 @Component("delphi-provocation-pipeline") // Сохраняем старое имя для обратной совместимости
 @RequiredArgsConstructor
-public class DelphiDiscoveryPipeline implements AgentPipeline {
+public class DiscoveryCyclePipeline implements AgentPipeline {
 
     private final ConceptPairSamplerAgent conceptPairSamplerAgent;
     private final AnalogyEngineAgent analogyEngineAgent;
@@ -69,7 +69,7 @@ public class DelphiDiscoveryPipeline implements AgentPipeline {
                 String question = (String) context.payload().get("solution");
                 if (question != null && !question.isBlank() && question.contains("Что если")) {
                     blackboard.postEvent(new BlackboardEvent.NewDiscoveryQuestionEvent(
-                            UUID.randomUUID(), Instant.now(), "DelphiDiscoveryPipeline", question
+                            UUID.randomUUID(), Instant.now(), "DiscoveryCyclePipeline", question
                     ));
                     return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Исследовательский вопрос успешно опубликован.", Map.of()));
                 }

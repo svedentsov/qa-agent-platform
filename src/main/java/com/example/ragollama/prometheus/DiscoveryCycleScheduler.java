@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * Планировщик для периодического запуска Вектора "Дельфи".
+ * Планировщик для периодического запуска "Цикла Открытий".
  * <p>
  * Этот компонент отвечает за инициацию проактивного цикла "Интеллектуального Хаоса",
  * запуская конвейер `delphi-provocation-pipeline` по расписанию.
@@ -21,7 +21,7 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.prometheus.delphi.enabled", havingValue = "true")
-public class DelphiScheduler {
+public class DiscoveryCycleScheduler {
 
     private final AgentOrchestratorService orchestratorService;
 
@@ -32,17 +32,17 @@ public class DelphiScheduler {
      */
     @Scheduled(cron = "${app.prometheus.delphi.cron}")
     public void runProvocationCycle() {
-        log.info("DelphiScheduler: Запуск цикла генерации провокационного вопроса...");
+        log.info("DiscoveryCycleScheduler: Запуск цикла генерации провокационного вопроса...");
         orchestratorService.invoke("delphi-provocation-pipeline", new AgentContext(Map.of()))
                 .subscribe(
                         results -> {
                             if (!results.isEmpty()) {
-                                log.warn("ВЕКТОР 'ДЕЛЬФИ' СГЕНЕРИРОВАЛ НОВЫЙ ВОПРОС. Результат последнего шага: {}", results.getLast().summary());
+                                log.warn("ЦИКЛ ОТКРЫТИЙ СГЕНЕРИРОВАЛ НОВЫЙ ВОПРОС. Результат последнего шага: {}", results.getLast().summary());
                             } else {
-                                log.info("Цикл 'Дельфи' завершен. Новых вопросов не сгенерировано.");
+                                log.info("Цикл 'Открытий' завершен. Новых вопросов не сгенерировано.");
                             }
                         },
-                        error -> log.error("Ошибка во время выполнения цикла 'Дельфи'.", error)
+                        error -> log.error("Ошибка во время выполнения 'Цикла Открытий'.", error)
                 );
     }
 }

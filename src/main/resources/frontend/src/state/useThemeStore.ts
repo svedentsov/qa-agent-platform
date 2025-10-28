@@ -16,11 +16,6 @@ export type ColorMode = 'light' | 'dark';
  * @description Определяет радиус скругления элементов как числовое значение в rem.
  */
 export type Radius = number;
-/**
- * @typedef Scale
- * @description Определяет коэффициент масштабирования интерфейса.
- */
-export type Scale = number;
 
 /**
  * @typedef SidebarMode
@@ -42,13 +37,11 @@ interface ThemeState {
   theme: Theme;
   radius: Radius;
   colorMode: ColorMode;
-  scale: Scale;
   sidebarMode: SidebarMode;
   contentLayout: ContentLayout;
   setTheme: (theme: Theme) => void;
   setRadius: (radius: Radius) => void;
   setColorMode: (mode: ColorMode) => void;
-  setScale: (scale: Scale) => void;
   setSidebarMode: (mode: SidebarMode) => void;
   setContentLayout: (layout: ContentLayout) => void;
   reset: () => void;
@@ -58,7 +51,6 @@ const initialState = {
     theme: 'default' as Theme,
     radius: 0.5 as Radius,
     colorMode: 'light' as ColorMode,
-    scale: 1.0 as Scale,
     sidebarMode: 'default' as SidebarMode,
     contentLayout: 'full' as ContentLayout,
 };
@@ -74,7 +66,6 @@ export const useThemeStore = create<ThemeState>()(
       setTheme: (theme) => set({ theme }),
       setRadius: (radius) => set({ radius }),
       setColorMode: (mode) => set({ colorMode: mode }),
-      setScale: (scale) => set({ scale }),
       setSidebarMode: (mode) => set({ sidebarMode: mode }),
       setContentLayout: (layout) => set({ contentLayout: layout }),
       reset: () => set(initialState),

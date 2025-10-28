@@ -11,6 +11,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -86,7 +87,7 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
                     // Этап 2: Извлечение концептов из саммари
                     return orchestrator.invokeSingle("concept-extractor-agent",
                                     new AgentContext(Map.of("text_content", summary, "entity_id", documentId, "entity_type", "ExternalResearch")))
-                            .map(conceptResult -> Map.entry(summary, (List<String>) conceptResult.details().get("extracted_concepts")));
+                            .map(conceptResult -> Map.entry(summary, extractConcepts(conceptResult)));
                 })
                 .flatMap(summaryAndConcepts -> {
                     String summary = summaryAndConcepts.getKey();
@@ -128,5 +129,34 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
                                     Map.of("newDocumentId", documentId, "extractedConcepts", concepts)
                             ));
                 });
+    }
+
+    /**
+     * Безопасно извлекает и типизирует список концептов из результата работы агента.
+     * <p>
+     * Этот метод является "антикоррупционным слоем", который защищает от
+     * ClassCastException во время выполнения, если контракт `concept-extractor-agent` изменится.
+     *
+     * @param conceptResult Результат работы `concept-extractor-agent`.
+     * @return Типобезопасный список строк с именами концептов или пустой список.
+     */
+    @SuppressWarnings("unchecked")
+    private List<String> extractConcepts(AgentResult conceptResult) {
+        Object conceptsObject = conceptResult.details().get("extracted_concepts");
+        if (conceptsObject instanceof List) {
+            try {
+                // Пытаемся безопасно привести каждый элемент к строке
+                return ((List<?>) conceptsObject).stream()
+                        .map(String::valueOf)
+                        .toList();
+            } catch (Exception e) {
+                log.warn("Не удалось привести элементы списка 'extracted_concepts' к строкам. Агент: {}, Результат: {}",
+                        conceptResult.agentName(), conceptsObject, e);
+                return Collections.emptyList();
+            }
+        }
+        log.warn("Нарушение контракта: агент '{}' вернул 'extracted_concepts' с типом '{}', ожидался List<String>.",
+                conceptResult.agentName(), conceptsObject != null ? conceptsObject.getClass().getName() : "null");
+        return Collections.emptyList();
     }
 }

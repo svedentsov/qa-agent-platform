@@ -16,13 +16,13 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 /**
- * API-контроллер для доступа к возможностям Вектора "Дедал".
+ * API-контроллер для доступа к возможностям генерации каркасного кода.
  */
 @RestController
-@RequestMapping("/api/v1/daedalus")
+@RequestMapping("/api/v1/scaffolding")
 @RequiredArgsConstructor
-@Tag(name = "Daedalus Vector API", description = "API для автоматической генерации кода (Scaffolding)")
-public class DaedalusController {
+@Tag(name = "Feature Scaffolding API", description = "API для автоматической генерации кода (Scaffolding)")
+public class FeatureScaffoldingController {
 
     private final AgentOrchestratorService orchestratorService;
 
@@ -33,7 +33,7 @@ public class DaedalusController {
      * @return {@link Mono} со списком результатов от всех задействованных агентов,
      * содержащим сгенерированные фрагменты кода.
      */
-    @PostMapping("/scaffold-feature")
+    @PostMapping("/feature")
     @Operation(summary = "Сгенерировать полный full-stack каркас для новой фичи")
     public Mono<List<AgentResult>> scaffoldFeature(@Valid @RequestBody ScaffoldFeatureRequest request) {
         return orchestratorService.invoke("daedalus-scaffolding-pipeline", request.toAgentContext());

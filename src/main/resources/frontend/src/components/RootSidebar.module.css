@@ -12,6 +12,9 @@
     overflow-x: hidden;
 }
 
+/**
+ * Контейнер для основной навигации.
+ */
 .nav {
     display: flex;
     flex-direction: column;
@@ -19,94 +22,28 @@
     padding: 0 1rem;
 }
 
-.navItem {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: var(--radius);
-    color: hsl(var(--muted-foreground));
-    background-color: transparent;
-    transition: background-color 0.2s, color 0.2s;
-    text-decoration: none;
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    height: 40px;
-    box-sizing: border-box;
-}
-
-:global(.sidebar-collapsed) .navItem {
-    justify-content: center;
-    padding: 0.6rem;
-}
-
-.navItem:hover {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-}
-
-.navItem.active {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-}
-
-.navIcon {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-}
-
-.navLabel {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: opacity 0.2s ease-in-out;
-    margin-left: 0.25rem;
-}
-
-:global(.sidebar-collapsed) .navLabel {
-    opacity: 0;
-    pointer-events: none;
-    width: 0;
-    margin-left: 0;
-}
-
+/**
+ * Футер боковой панели, содержащий вспомогательные действия.
+ * `margin-top: auto` — ключевое правило, которое "прижимает"
+ * этот блок к нижней части родительского flex-контейнера.
+ * `align-items: stretch` заставляет дочерние элементы растягиваться
+ * на всю ширину футера в развернутом состоянии.
+ */
 .sidebarFooter {
-    margin-top: auto; /* Прижимает блок к низу */
+    margin-top: auto;
     padding: 0 1rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    align-items: center; /* Центрируем иконки в свернутом режиме */
+    align-items: stretch; /* Восстановлено: растягиваем элементы по ширине */
 }
 
-.userNav {
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    width: 100%;
-}
-
-.avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--secondary-foreground));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 600;
-    font-size: 0.875rem;
-    border: 1px solid hsl(var(--border));
-}
-
-/* В свернутом режиме футер не меняет отступы */
+/**
+ * В свернутом режиме центрируем содержимое футера (иконку).
+ * Убираем горизонтальные отступы, так как они задаются
+ * на уровне дочерних элементов.
+ */
 :global(.sidebar-collapsed) .sidebarFooter {
     padding: 0;
-}
-
-:global(.sidebar-collapsed) .userNav {
-    justify-content: center;
-    padding: 0.5rem 0;
+    align-items: center; /* Восстановлено: центрируем иконку */
 }

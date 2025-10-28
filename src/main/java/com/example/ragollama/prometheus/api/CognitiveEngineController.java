@@ -16,13 +16,13 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 /**
- * API-контроллер для доступа к возможностям Проекта "Прометей".
+ * API-контроллер для доступа к продвинутым когнитивным функциям.
  */
 @RestController
-@RequestMapping("/api/v1/prometheus")
+@RequestMapping("/api/v1/cognitive-engine")
 @RequiredArgsConstructor
-@Tag(name = "Project Prometheus API", description = "API для доступа к продвинутым когнитивным функциям (Аналогии, Синтез)")
-public class PrometheusController {
+@Tag(name = "Cognitive Engine API", description = "API для доступа к продвинутым когнитивным функциям (Аналогии, Синтез)")
+public class CognitiveEngineController {
 
     private final AgentOrchestratorService orchestratorService;
 

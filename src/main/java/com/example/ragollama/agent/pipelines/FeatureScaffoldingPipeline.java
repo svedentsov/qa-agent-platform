@@ -11,14 +11,14 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * L4 Конвейер-Оркестратор "Дедал".
+ * L4 Конвейер-Оркестратор для генерации кода.
  * Управляет полным циклом каркасной генерации full-stack фичи.
- * Финальные шаги теперь включают создание Pull Request и его описание.
+ * Финальные шаги включают создание Pull Request и его описание.
  */
 @Component
 @AgentMetadata(level = AgentLevel.L4)
 @RequiredArgsConstructor
-public class DaedalusScaffoldingPipeline implements AgentPipeline {
+public class FeatureScaffoldingPipeline implements AgentPipeline {
 
     // L3 Агенты-генераторы
     private final ApiContractAgent apiContractAgent;
@@ -29,7 +29,7 @@ public class DaedalusScaffoldingPipeline implements AgentPipeline {
     private final GeneratedCodeAggregatorAgent generatedCodeAggregatorAgent;
     // L4 Агент-реализатор
     private final AutonomousDeveloperAgent autonomousDeveloperAgent;
-    // L2/L3 Агенты Вектора "Гермес"
+    // L2/L3 Агенты для CI/CD интеграции
     private final PullRequestReporterAgent pullRequestReporterAgent;
     private final PullRequestCreatorAgent pullRequestCreatorAgent;
 
