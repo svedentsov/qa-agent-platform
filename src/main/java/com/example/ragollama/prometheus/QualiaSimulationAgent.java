@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import reactor.util.function.Tuple2;
 
 import java.util.Collections;
 import java.util.Map;
@@ -22,7 +23,8 @@ import java.util.Optional;
 
 /**
  * L6 Агент-Симулятор ("Призрак"), отвечающий за моделирование будущего.
- * Он не действует в реальном мире, а проводит "мысленные эксперименты".
+ * Он не действует в реальном мире, а проводит "мысленные эксперименты",
+ * прогнозируя исходы гипотетических целей.
  */
 @Slf4j
 @Component
@@ -76,7 +78,8 @@ public class QualiaSimulationAgent implements QaAgent {
                                 "hypothetical_goal", goal
                         ));
                         return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                                .map(tuple -> parseLlmResponse(tuple.getT1())); // ИСПРАВЛЕНО
+                                .map(Tuple2::getT1) // Извлекаем String из Tuple2<String, Prompt>
+                                .map(this::parseLlmResponse);
                     } catch (JsonProcessingException e) {
                         return Mono.error(new LlmJsonResponseParseException("Ошибка сериализации состояния для симуляции", e, ""));
                     }
@@ -91,10 +94,6 @@ public class QualiaSimulationAgent implements QaAgent {
 
     /**
      * Безопасно парсит JSON-ответ от LLM в {@link SimulationResult}.
-     * <p>
-     * Эта версия является отказоустойчивой: если LLM возвращает неполный JSON,
-     * недостающие поля будут инициализированы безопасными значениями по умолчанию,
-     * предотвращая NullPointerException на последующих этапах.
      *
      * @param jsonResponse Сырой ответ от LLM.
      * @return Валидный объект {@link SimulationResult}.

@@ -170,7 +170,6 @@ public class CognitiveCoreAgent implements QaAgent {
         }
         AiConsciousnessLog log = AiConsciousnessLog.builder()
                 .id(UUID.randomUUID())
-                .isNew(true)
                 .personalityId(personalityId)
                 .logEntry(monologue)
                 .triggeringEvent(event)

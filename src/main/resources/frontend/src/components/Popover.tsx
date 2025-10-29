@@ -1,4 +1,4 @@
-import React, { FC, ReactNode, useState, useRef, useLayoutEffect } from 'react';
+import React, { FC, ReactNode, useState, useRef, useLayoutEffect, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useClickOutside } from '../hooks/useClickOutside';
 import styles from './Popover.module.css';
@@ -12,79 +12,108 @@ interface PopoverProps {
   trigger: ReactNode;
   /** @param {ReactNode} children - Содержимое, которое будет отображаться внутри Popover. */
   children: ReactNode;
-  /** @param {'top' | 'bottom'} [position='bottom'] - Желаемая позиция Popover относительно триггера. */
-  position?: 'top' | 'bottom';
+  /** @param {boolean} isOpen - Флаг, управляющий видимостью Popover. */
+  isOpen: boolean;
+  /** @param {() => void} onClose - Колбэк, вызываемый при запросе на закрытие. */
+  onClose: () => void;
+  /** @param {React.RefObject<HTMLDivElement>} triggerRef - Ref-объект триггера для позиционирования. */
+  triggerRef: React.RefObject<HTMLDivElement>;
+  /** @param {'top' | 'bottom' | 'left' | 'right'} [position='bottom'] - Желаемая позиция Popover относительно триггера. */
+  position?: 'top' | 'bottom' | 'left' | 'right';
 }
 
 /**
- * Переиспользуемый, доступный (a11y) компонент для отображения выпадающего контента.
- * Управляет своим состоянием, позиционируется относительно триггера и закрывается
- * по клику вне области или по нажатию 'Escape'.
+ * Переиспользуемый, управляемый извне компонент для отображения выпадающего контента.
+ * Динамически отслеживает положение триггера для корректного позиционирования.
  * @param {PopoverProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
+ * @returns {React.ReactElement | null}
  */
-export const Popover: FC<PopoverProps> = ({ trigger, children, position = 'bottom' }) => {
-    const [isOpen, setIsOpen] = useState(false);
+export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, triggerRef, position = 'bottom' }) => {
     const [pos, setPos] = useState({ top: 0, left: 0 });
-    const triggerRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
+    const tooltipRoot = document.getElementById('tooltip-root');
 
     useClickOutside(contentRef, () => {
-        if (isOpen) setIsOpen(false);
+        if (isOpen) onClose();
     });
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsOpen(false);
+            if (e.key === 'Escape') onClose();
         };
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, []);
+    }, [onClose]);
+
+    const recalculatePosition = useCallback(() => {
+        if (!triggerRef.current || !contentRef.current) return;
+
+        const triggerRect = triggerRef.current.getBoundingClientRect();
+        const contentRect = contentRef.current.getBoundingClientRect();
+        const space = 8;
+        let newPos = { top: 0, left: 0 };
+
+        switch (position) {
+            case 'top':
+                newPos.top = triggerRect.top - contentRect.height - space;
+                newPos.left = triggerRect.left + triggerRect.width / 2 - contentRect.width / 2;
+                break;
+            case 'right':
+                newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
+                newPos.left = triggerRect.right + space;
+                break;
+            case 'left':
+                 newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
+                 newPos.left = triggerRect.left - contentRect.width - space;
+                 break;
+            default: // bottom
+                newPos.top = triggerRect.bottom + space;
+                newPos.left = triggerRect.left + triggerRect.width / 2 - contentRect.width / 2;
+                break;
+        }
+
+        if (newPos.left < space) newPos.left = space;
+        if (newPos.left + contentRect.width > window.innerWidth - space) {
+            newPos.left = window.innerWidth - contentRect.width - space;
+        }
+        if (newPos.top < space) newPos.top = triggerRect.bottom + space;
+        if (newPos.top + contentRect.height > window.innerHeight - space) {
+            newPos.top = triggerRect.top - contentRect.height - space;
+        }
+
+        setPos(newPos);
+    }, [position, triggerRef]);
 
     useLayoutEffect(() => {
-        if (isOpen && triggerRef.current && contentRef.current) {
-            const triggerRect = triggerRef.current.getBoundingClientRect();
-            const contentRect = contentRef.current.getBoundingClientRect();
-            const space = 8;
-            
-            let newPos = { top: 0, left: 0 };
+        if (isOpen) {
+            recalculatePosition(); // Первоначальный расчет
 
-            if (position === 'top') {
-                newPos.top = triggerRect.top - contentRect.height - space;
-            } else { // 'bottom'
-                newPos.top = triggerRect.bottom + space;
-            }
-            
-            // Выравниваем по левому краю триггера
-            newPos.left = triggerRect.left;
+            const triggerEl = triggerRef.current;
+            const observer = new ResizeObserver(recalculatePosition);
+            if (triggerEl) observer.observe(triggerEl);
 
-            // Коррекция, чтобы не выходить за левый/правый край экрана
-            if (newPos.left < space) {
-                newPos.left = space;
-            }
-            if (newPos.left + contentRect.width > window.innerWidth - space) {
-                newPos.left = window.innerWidth - contentRect.width - space;
-            }
-            
-            setPos(newPos);
+            window.addEventListener('resize', recalculatePosition);
+            window.addEventListener('scroll', recalculatePosition, true);
+
+            return () => {
+                if (triggerEl) observer.unobserve(triggerEl);
+                window.removeEventListener('resize', recalculatePosition);
+                window.removeEventListener('scroll', recalculatePosition, true);
+            };
         }
-    }, [isOpen, position]);
+    }, [isOpen, recalculatePosition, triggerRef]);
 
-    const togglePopover = () => {
-        setIsOpen(prev => !prev);
-    };
+    if (!tooltipRoot) return <>{trigger}</>;
 
     return (
-        <div className={styles.popoverContainer}>
-            <div ref={triggerRef} onClick={togglePopover}>
-                {trigger}
-            </div>
+        <>
+            {trigger}
             {isOpen && createPortal(
                 <div ref={contentRef} className={styles.popoverContent} style={{ top: `${pos.top}px`, left: `${pos.left}px` }} role="dialog" aria-modal="true">
                     {children}
                 </div>,
-                document.body
+                tooltipRoot
             )}
-        </div>
+        </>
     );
 };

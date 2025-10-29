@@ -23,7 +23,7 @@ spring:
       max-size: 20
       max-idle-time: 30m
 
-  # --- JDBC for non-R2DBC components (Flyway, PgVectorStore, JdbcTemplate) ---
+  # --- JDBC for non-R2DBC components (Flyway, PgVectorStore) ---
   datasource:
     url: jdbc:postgresql://localhost:5432/ragdb
     username: user
@@ -47,10 +47,10 @@ spring:
     type: simple
     cache-names:
       - vector_search_results
+      - fts_search_results
       - token_counts
       - ollama_available_models
       - copilot_sessions
-      - analytics_cache
     caffeine:
       spec: "maximumSize=500,expireAfterAccess=30m"
 
@@ -82,7 +82,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info, metrics, rageval, docs
+        include: health, info, metrics, prometheus, rageval, docs
   endpoint:
     health:
       show-details: always
@@ -123,8 +123,9 @@ resilience4j:
         failure-rate-threshold: 60
         wait-duration-in-open-state: 15s
         record-exceptions:
-          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - org.springframework.web.client.ResourceAccessException
           - java.util.concurrent.TimeoutException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
       database:
         register-health-indicator: true
         sliding-window-size: 20
@@ -161,10 +162,13 @@ resilience4j:
     instances:
       ollama:
         max-attempts: 2
-        wait-duration: 5s
+        wait-duration: 2s
         retry-on-exception:
-          - org.springframework.web.reactive.function.client.WebClientRequestException
+          - org.springframework.web.reactive.function.client.WebClientResponseException$ServiceUnavailable
+        ignore-exceptions:
+          - org.springframework.web.client.ResourceAccessException
           - java.util.concurrent.TimeoutException
+          - org.springframework.web.reactive.function.client.WebClientRequestException
       database:
         max-attempts: 3
         wait-duration: 200ms

@@ -1,5 +1,6 @@
 import React, { FC, useState, useRef, useEffect } from 'react';
 import { Settings, Check, RotateCcw } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useThemeStore, Theme, Radius, ColorMode, SidebarMode, ContentLayout } from '../state/useThemeStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { themes } from './themes';
@@ -29,11 +30,10 @@ interface ThemeToggleProps {
  * @interface PreviewState
  * @description Определяет структуру локального состояния для предпросмотра.
  */
-type PreviewState = Partial<ReturnType<typeof useThemeStore.getState>>;
+type PreviewState = Partial<Omit<ReturnType<typeof useThemeStore.getState>, 'reset'>>;
 
 /**
  * Компонент-триггер, открывающий Popover с настройками темы.
- * Реализует UX-паттерн: Tooltip по наведению, Popover по клику, предпросмотр темы по наведению в списке.
  * @param {ThemeToggleProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -43,35 +43,29 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
 
     const [isThemeListOpen, setIsThemeListOpen] = useState(false);
     const [previews, setPreviews] = useState<PreviewState>({});
-    
-    const [isPinnedOpen, setIsPinnedOpen] = useState(false);
-    const [isHoverOpen, setIsHoverOpen] = useState(false);
-    
+    const [isPopoverOpen, setIsPopoverOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLDivElement>(null);
-    const hoverTimeoutRef = useRef<number | null>(null);
-    
-    const isOpen = isPinnedOpen || isHoverOpen;
 
     useClickOutside(dropdownRef, () => {
-        if(isThemeListOpen) setIsThemeListOpen(false);
+        if (isThemeListOpen) setIsThemeListOpen(false);
     });
 
     useEffect(() => {
         const root = document.documentElement;
-        
+
         const applyThemeValue = <K extends keyof PreviewState>(key: K, value: NonNullable<PreviewState[K]>) => {
-            return previews[key] !== undefined ? previews[key] : value;
+            const previewValue = previews[key];
+            return previewValue !== undefined ? previewValue : value;
         };
 
         root.setAttribute('data-theme', applyThemeValue('theme', themeState.theme));
         root.setAttribute('data-color-mode', applyThemeValue('colorMode', themeState.colorMode));
         root.setAttribute('data-radius', String(applyThemeValue('radius', themeState.radius)));
-        
+
         root.classList.toggle('sidebar-collapsed', applyThemeValue('sidebarMode', themeState.sidebarMode) === 'icon');
         root.classList.toggle('layout-centered', applyThemeValue('contentLayout', themeState.contentLayout) === 'centered');
         root.classList.toggle('layout-full', applyThemeValue('contentLayout', themeState.contentLayout) !== 'centered');
-
     }, [previews, themeState]);
 
     const handleThemeSelect = (themeKey: Theme) => {
@@ -80,25 +74,12 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
         setIsThemeListOpen(false);
     };
 
-    const handleMouseEnter = () => {
-        if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-        hoverTimeoutRef.current = window.setTimeout(() => setIsHoverOpen(true), 150);
-    };
-
-    const handleMouseLeave = () => {
-        if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-        hoverTimeoutRef.current = window.setTimeout(() => setIsHoverOpen(false), 200);
-    };
-
     const handleReset = () => {
         resetTheme();
         setPreviews({});
         toast.success('Настройки сброшены по умолчанию.');
     };
 
-    const currentThemeDef = themes[themeState.theme] || themes.default;
-
-    // Декларативная конфигурация для рендеринга групп настроек
     const settingsConfig = {
         radius: { label: 'Скругление', options: RADII, setter: themeState.setRadius, hasPreview: true },
         colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode, hasPreview: false },
@@ -107,26 +88,20 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     };
 
     const triggerContent = (
-        <div ref={triggerRef} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} onClick={() => setIsPinnedOpen(p => !p)}>
+        <div ref={triggerRef}>
             <SidebarButton
                 icon={<Settings size={20} />}
                 label="Настройки"
                 isCollapsed={isCollapsed}
                 aria-label="Настройки темы"
+                onClick={() => setIsPopoverOpen(p => !p)}
             />
         </div>
     );
 
-    const trigger = (
-        <Tooltip content="Настройки" position={isCollapsed ? 'right' : 'top'}>
-            {triggerContent}
-        </Tooltip>
-    );
-
     const popoverContent = (
-        <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+        <div className={styles.menuContent}>
             <div className={`${styles.scrollableContent} customScrollbar`} onMouseLeave={() => setPreviews({})}>
-                {/* Цветовая схема */}
                 <div className={styles.section}>
                     <div className={styles.labelGroup}>
                         <label className={styles.label}>Цветовая схема</label>
@@ -161,7 +136,6 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                         )}
                     </div>
                 </div>
-                {/* Остальные группы настроек рендерятся в цикле */}
                 {Object.entries(settingsConfig).map(([key, config]) => (
                     <div className={styles.section} key={key}>
                         <label className={styles.label}>{config.label}</label>
@@ -187,8 +161,16 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     );
 
     return (
-        <Popover trigger={triggerContent} isOpen={isOpen} onClose={() => { setIsHoverOpen(false); setIsPinnedOpen(false); }} triggerRef={triggerRef} position="top">
-            {popoverContent}
+      <Tooltip content="Настройки" position={isCollapsed ? 'right' : 'top'}>
+        <Popover
+          trigger={triggerContent}
+          isOpen={isPopoverOpen}
+          onClose={() => setIsPopoverOpen(false)}
+          triggerRef={triggerRef}
+          position="top"
+        >
+          {popoverContent}
         </Popover>
+      </Tooltip>
     );
 };

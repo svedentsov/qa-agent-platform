@@ -11,11 +11,6 @@ import java.util.Optional;
 
 /**
  * Компонент-маппер, отвечающий за преобразование DTO в доменные сущности.
- * <p>
- * Эта версия создает новую сущность {@link DocumentJob} с `id`, равным `null`.
- * Это является сигналом для Spring Data R2DBC о том, что необходимо выполнить
- * операцию `INSERT`, а генерацию UUID делегировать базе данных через
- * механизм `DEFAULT gen_random_uuid()`, определенный в SQL-миграции.
  */
 @Component
 public class DocumentMapper {

@@ -37,11 +37,6 @@ import java.util.Optional;
 
 /**
  * Централизованная и единственная конфигурация для персистентности R2DBC.
- * <p>
- * Эта конфигурация явно указывает Spring, где искать R2DBC-репозитории,
- * что предотвращает конфликты с другими модулями Spring Data (например, Neo4j).
- * Также регистрирует кастомные конвертеры для корректной работы с типами данных,
- * специфичными для PostgreSQL (JSONB) и Java (OffsetDateTime, Map, List).
  */
 @Slf4j
 @Configuration
@@ -100,8 +95,8 @@ public class R2dbcPersistenceConfig {
                 new JsonToListSourceCitationConverter(objectMapper),
                 new ListQueryFormationStepToJsonConverter(objectMapper),
                 new JsonToListQueryFormationStepConverter(objectMapper),
-                new ListAgentResultToJsonConverter(objectMapper), // --- НОВЫЙ КОНВЕРТЕР ---
-                new JsonToListAgentResultConverter(objectMapper), // --- НОВЫЙ КОНВЕРТЕР ---
+                new ListAgentResultToJsonConverter(objectMapper),
+                new JsonToListAgentResultConverter(objectMapper),
                 new OffsetDateTimeReadConverter(),
                 new OffsetDateTimeWriteConverter()
         );
@@ -227,7 +222,7 @@ public class R2dbcPersistenceConfig {
         }
     }
 
-    // --- НОВЫЕ КОНВЕРТЕРЫ для List<AgentResult> <-> JSONB ---
+    // --- Converters for List<AgentResult> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListAgentResultToJsonConverter implements Converter<List<AgentResult>, Json> {

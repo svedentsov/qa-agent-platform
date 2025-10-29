@@ -17,9 +17,6 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Обработчик для намерения "BUG_ANALYSIS".
- * <p>
- * Эта версия корректно использует `AgentOrchestratorService` для запуска
- * конвейера и `BugAnalysisMapper` для преобразования результата в публичный DTO.
  */
 @Service
 @RequiredArgsConstructor

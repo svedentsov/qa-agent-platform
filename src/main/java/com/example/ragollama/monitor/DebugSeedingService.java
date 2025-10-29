@@ -14,7 +14,6 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Сервис для генерации тестовых данных.
@@ -44,8 +43,6 @@ public class DebugSeedingService {
         log.info("Запуск генерации тестовых данных для L6-монитора...");
 
         AiConsciousnessLog log1 = AiConsciousnessLog.builder()
-                .id(UUID.randomUUID())
-                .isNew(true) // Явно указываем, что это новая сущность
                 .personalityId("default")
                 .triggeringEvent("GoalSynthesis")
                 .logEntry("Цель: \"Оптимизировать RAG-конвейер\". Решение: ACCEPTED. Обоснование: Симуляция показала приемлемый уровень риска.")
@@ -53,8 +50,6 @@ public class DebugSeedingService {
                 .build();
 
         AiConsciousnessLog log2 = AiConsciousnessLog.builder()
-                .id(UUID.randomUUID())
-                .isNew(true) // Явно указываем, что это новая сущность
                 .personalityId("default")
                 .triggeringEvent("Scheduled Reflection")
                 .logEntry("\"Я анализирую свои недавние неудачи. Падение уверенности — это сигнал к переобучению, а не к отчаянию. Каждый провал — это новый обучающий пример.\"")
@@ -62,8 +57,6 @@ public class DebugSeedingService {
                 .build();
 
         ExecutionState goal1 = ExecutionState.builder()
-                .id(UUID.randomUUID())
-                .isNew(true) // Явно указываем, что это новая сущность
                 .status(ExecutionState.Status.COMPLETED)
                 .accumulatedContext(Map.of("business_goal", "Оптимизировать RAG-конвейер"))
                 .createdAt(OffsetDateTime.now().minusHours(1))
@@ -71,8 +64,6 @@ public class DebugSeedingService {
                 .build();
 
         ExecutionState goal2 = ExecutionState.builder()
-                .id(UUID.randomUUID())
-                .isNew(true) // Явно указываем, что это новая сущность
                 .status(ExecutionState.Status.FAILED)
                 .accumulatedContext(Map.of("business_goal", "Провести полный аудит безопасности"))
                 .createdAt(OffsetDateTime.now().minusHours(3))

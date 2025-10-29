@@ -9,9 +9,6 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Постпроцессор, отвечающий за асинхронную верификацию цитирования источников в ответе.
- * <p>
- * Эта версия напрямую вызывает асинхронный {@link SourceCiteVerifierService}
- * и возвращает его {@link CompletableFuture}.
  */
 @Component
 @Order(20)

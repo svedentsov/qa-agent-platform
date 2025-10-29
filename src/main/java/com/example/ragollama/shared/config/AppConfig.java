@@ -38,8 +38,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * Основной конфигурационный класс приложения.
  * <p>
- * В эту версию добавлена настройка `MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS`,
- * чтобы сделать десериализацию Enum более устойчивой к регистру.
+ * В этой версии восстановлена конфигурация для блокирующего JDBC,
+ * так как она является обязательной зависимостью для автоконфигурации
+ * Spring AI PgVectorStore.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -110,6 +111,10 @@ public class AppConfig {
 
     /**
      * Явно создает бин {@link DataSource} для JDBC-компонентов.
+     * <p>
+     * <b>ВАЖНО:</b> Этот бин необходим для работы `PgVectorStore` из Spring AI
+     * и для Flyway. Он не должен использоваться напрямую в бизнес-логике
+     * приложения, чтобы не нарушать реактивную модель.
      *
      * @return Сконфигурированный {@link DataSource}.
      */
@@ -124,15 +129,21 @@ public class AppConfig {
     }
 
     /**
-     * Создает бин {@link JdbcTemplate}, используя явно созданный DataSource.
+     * Создает бин {@link JdbcTemplate}.
+     * <p>
+     * <b>ВАЖНО:</b> Этот бин является обязательной зависимостью для
+     * `PgVectorStoreAutoConfiguration` в Spring AI. Его использование
+     * в других частях приложения (контроллерах, сервисах) **строго не рекомендуется**,
+     * так как это блокирующая операция, нарушающая принципы WebFlux.
      *
-     * @param dataSource Бин DataSource, созданный методом выше.
+     * @param dataSource Бин DataSource.
      * @return Готовый к использованию JdbcTemplate.
      */
     @Bean
     public JdbcTemplate jdbcTemplate(DataSource dataSource) {
         return new JdbcTemplate(dataSource);
     }
+
 
     /**
      * Создает основной пул потоков для общих асинхронных задач.

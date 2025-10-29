@@ -18,10 +18,6 @@ import java.util.List;
 
 /**
  * Контроллер для управления AI-агентами, анализирующими OpenAPI спецификации.
- * <p>
- * Эта версия была упрощена. Эндпоинт `/query` удален, так как его
- * функциональность теперь унифицирована и доступна через
- * {@link com.example.ragollama.orchestration.api.UniversalController}.
  */
 @RestController
 @RequestMapping("/api/v1/agents/openapi")

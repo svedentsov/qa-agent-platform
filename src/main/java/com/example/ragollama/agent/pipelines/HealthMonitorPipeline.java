@@ -10,10 +10,6 @@ import java.util.List;
 
 /**
  * Конвейер для проактивного агента-монитора здоровья.
- * <p>
- * Эта версия была упрощена. Теперь конвейер состоит из одного шага,
- * так как `AutonomousMaintenanceAgent` сам инкапсулирует логику сбора
- * необходимых ему данных через `ProjectHealthAggregatorService`.
  */
 @Component
 @RequiredArgsConstructor

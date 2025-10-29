@@ -20,8 +20,7 @@ import java.util.Optional;
  * <p>
  * Использует библиотеку {@code swagger-parser} для надежного разбора
  * спецификаций из различных источников (URL, текст) в структурированный
- * Java-объект {@link OpenAPI}. Эта версия адаптирована для работы с
- * полиморфным DTO {@link OpenApiSourceRequest} и включает Javadoc.
+ * Java-объект {@link OpenAPI}.
  */
 @Slf4j
 @Service

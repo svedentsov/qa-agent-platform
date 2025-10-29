@@ -101,17 +101,21 @@ public class TestDebtAnalyzerAgent implements ToolAgent {
                 });
     }
 
+    /**
+     * Асинхронно получает список медленных тестов и преобразует его в список
+     * элементов технического долга. Использует реактивные операторы для обработки Flux.
+     *
+     * @return {@code Mono<List<TestDebtItem>>} с результатами.
+     */
     private Mono<List<TestDebtItem>> findSlowTests() {
-        return Mono.fromCallable(() ->
-                analyticsService.findSlowestTests(5).stream()
-                        .map(st -> new TestDebtItem(
-                                DebtType.SLOW_TEST,
-                                Severity.MEDIUM,
-                                st.className() + "#" + st.testName(),
-                                String.format("Среднее время выполнения: %.2f мс.", st.averageDurationMs()),
-                                Map.of("avgDurationMs", st.averageDurationMs())
-                        ))
-                        .toList()
-        );
+        return analyticsService.findSlowestTests(5)
+                .map(st -> new TestDebtItem(
+                        DebtType.SLOW_TEST,
+                        Severity.MEDIUM,
+                        st.className() + "#" + st.testName(),
+                        String.format("Среднее время выполнения: %.2f мс.", st.averageDurationMs()),
+                        Map.of("avgDurationMs", st.averageDurationMs())
+                ))
+                .collectList();
     }
 }

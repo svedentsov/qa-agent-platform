@@ -10,7 +10,6 @@ import java.util.List;
 /**
  * Репозиторий для выполнения низкоуровневых операций с таблицей `vector_store`,
  * которые не покрываются стандартным интерфейсом {@link org.springframework.ai.vectorstore.VectorStore}.
- * Эта версия использует неблокирующий {@link DatabaseClient}.
  */
 @Repository
 @RequiredArgsConstructor

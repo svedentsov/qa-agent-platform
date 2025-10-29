@@ -15,7 +15,6 @@ import java.util.stream.Collectors;
 /**
  * Декоратор над стандартным {@link EmbeddingModel}, который добавляет
  * шаг L2-нормализации ко всем сгенерированным векторам.
- * Эта версия соответствует API Spring AI 1.0.x, использующему float[].
  */
 @Slf4j
 @RequiredArgsConstructor

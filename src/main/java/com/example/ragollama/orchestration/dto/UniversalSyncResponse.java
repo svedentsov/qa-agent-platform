@@ -16,9 +16,6 @@ import java.util.stream.Collectors;
 
 /**
  * DTO для полного, синхронного (не-потокового) ответа от оркестратора.
- * <p>
- * Эта версия включает новый фабричный метод `from(List<UniversalResponse>, ...)`
- * для корректной сборки финального ответа из потоковых частей.
  */
 @Schema(description = "Универсальный DTO для полного (не-потокового) ответа")
 @JsonInclude(JsonInclude.Include.NON_NULL)

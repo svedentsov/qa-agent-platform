@@ -37,7 +37,7 @@ public class DynamicPipelineExecutionService {
      *
      * @param plan           План для выполнения.
      * @param initialContext Начальный контекст.
-     * @param sessionId      ID сессии.
+     * @param sessionId      ID сессии, может быть null.
      * @return {@link Mono} с финальным списком результатов.
      */
     public Mono<List<AgentResult>> executePlan(List<PlanStep> plan, AgentContext initialContext, UUID sessionId) {
@@ -105,7 +105,7 @@ public class DynamicPipelineExecutionService {
             state.setStatus(ExecutionState.Status.PENDING_APPROVAL);
             return executionStateRepository.save(state).map(savedState -> {
                 AgentResult approvalResult = new AgentResult(
-                        "human-in-the-loop-gate",
+                        "human-in-the-loop-gate-agent",
                         AgentResult.Status.SUCCESS,
                         "Требуется утверждение для шага: " + agent.getName(),
                         Map.of("executionId", savedState.getId())
@@ -168,20 +168,30 @@ public class DynamicPipelineExecutionService {
         log.debug("Выполнение шага: агент '{}' с контекстом: {}", step.agentName(), stepPayload);
         QaAgent agent = toolRegistry.getAgent(step.agentName())
                 .orElseThrow(() -> new IllegalArgumentException("Агент '" + step.agentName() + "' не найден."));
+
         // Эмитируем событие о начале выполнения шага
-        taskLifecycleService.getActiveTaskForSession(sessionId)
-                .doOnNext(task -> taskLifecycleService.emitEvent(
-                        task.getId(),
-                        new UniversalResponse.ThinkingThought(step.agentName(), UniversalResponse.ThoughtStatus.RUNNING))
-                ).subscribe();
+        emitThinkingThought(sessionId, step.agentName(), UniversalResponse.ThoughtStatus.RUNNING);
+
         return agent.execute(stepContext)
                 .doOnSuccess(result -> {
                     // Эмитируем событие об успешном завершении шага
-                    taskLifecycleService.getActiveTaskForSession(sessionId)
-                            .doOnNext(task -> taskLifecycleService.emitEvent(
-                                    task.getId(),
-                                    new UniversalResponse.ThinkingThought(step.agentName(), UniversalResponse.ThoughtStatus.COMPLETED))
-                            ).subscribe();
+                    emitThinkingThought(sessionId, step.agentName(), UniversalResponse.ThoughtStatus.COMPLETED);
                 });
+    }
+
+    /**
+     * Отправляет событие "мыслительного процесса" клиенту, если сессия активна.
+     *
+     * @param sessionId ID сессии.
+     * @param stepName  Имя выполняемого шага (агента).
+     * @param status    Статус выполнения.
+     */
+    private void emitThinkingThought(UUID sessionId, String stepName, UniversalResponse.ThoughtStatus status) {
+        if (sessionId == null) return;
+        taskLifecycleService.getActiveTaskForSession(sessionId)
+                .doOnNext(task -> taskLifecycleService.emitEvent(
+                        task.getId(),
+                        new UniversalResponse.ThinkingThought(stepName, status))
+                ).subscribe();
     }
 }

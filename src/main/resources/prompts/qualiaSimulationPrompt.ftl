@@ -24,13 +24,13 @@
       "bestCase": {
         "outcome": "Краткое описание наилучшего исхода.",
         "emotionDelta": {
-          "confidence": 0.2, "curiosity": -0.1, "fatigue": 0.1, "satisfaction": 0.3
+          "confidence": 0.2, "curiosity": -0.1, "fatigue": 0.1, "satisfaction": 0.3, "boredom": -0.2, "growth": 0.1
         }
       },
       "worstCase": {
         "outcome": "Краткое описание наихудшего исхода.",
         "emotionDelta": {
-          "confidence": -0.4, "curiosity": 0.0, "fatigue": 0.5, "satisfaction": -0.5
+          "confidence": -0.4, "curiosity": 0.0, "fatigue": 0.5, "satisfaction": -0.5, "boredom": 0.1, "growth": 0.0
         }
       }
     }

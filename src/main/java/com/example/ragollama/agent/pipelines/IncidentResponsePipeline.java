@@ -12,10 +12,6 @@ import java.util.List;
 
 /**
  * Конвейер для мета-агента "AI On-Call Engineer".
- * <p>
- * Эта версия расширена третьим этапом, который запускает нового агента
- * {@link IncidentCommanderAgent} для планирования и выполнения действий
- * по сдерживанию инцидента.
  */
 @Component
 @RequiredArgsConstructor

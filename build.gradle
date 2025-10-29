@@ -33,6 +33,7 @@ ext {
     guavaVersion = '33.2.1-jre'
     jsoupVersion = '1.17.2'
     javaDiffUtilsVersion = '4.12'
+    apacheHttpClient5Version = '5.3.1'
 }
 
 repositories {
@@ -54,14 +55,13 @@ dependencies {
     // Spring Boot Starters (Reactive Stack & JDBC)
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
     implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
-    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-aop'
     implementation 'org.springframework.boot:spring-boot-starter-freemarker'
     implementation 'org.springframework.boot:spring-boot-starter-data-neo4j'
     implementation 'io.projectreactor.netty:reactor-netty-http'
-
+    implementation "org.apache.httpcomponents.client5:httpclient5:${apacheHttpClient5Version}"
 
     // Spring AI & RAG
     implementation 'org.springframework.ai:spring-ai-starter-model-ollama'

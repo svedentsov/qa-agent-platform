@@ -1,32 +1,22 @@
 package com.example.ragollama.agent.analytics.domain;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.util.List;
 
 /**
- * Сервис для выполнения сложных аналитических SQL-запросов и агрегации данных.
- * <p>
- * Этот сервис является "Data Layer" для аналитических агентов, предоставляя им
- * готовые, пред-агрегированные данные для последующей интерпретации с помощью LLM.
- * Использование `JdbcTemplate` для сложных `GROUP BY` запросов часто более
- * производительно и гибко, чем JPQL.
- * <p>
- * Все публичные методы кэшируются с помощью Spring Cache для повышения
- * производительности и снижения нагрузки на базу данных.
+ * Сервис для выполнения сложных аналитических SQL-запросов и агрегации данных
+ * в полностью неблокирующем, реактивном стиле.
  */
 @Service
 @RequiredArgsConstructor
 public class AnalyticsService {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final DatabaseClient databaseClient;
 
     /**
      * DTO для хранения агрегированных метрик за один день.
@@ -57,16 +47,12 @@ public class AnalyticsService {
     }
 
     /**
-     * Извлекает и агрегирует ежедневные метрики тестовых прогонов за указанный период.
-     * <p>
-     * Результаты этого метода кэшируются. При повторном вызове с тем же
-     * значением `days` данные будут возвращены из кэша без обращения к БД.
+     * Асинхронно извлекает и агрегирует ежедневные метрики тестовых прогонов.
      *
      * @param days Количество последних дней для анализа.
-     * @return Список {@link DailyTestMetrics}, отсортированный по дате.
+     * @return {@link Flux} с {@link DailyTestMetrics}, отсортированный по дате.
      */
-    @Cacheable("analytics_cache")
-    public List<DailyTestMetrics> getDailyTestMetrics(int days) {
+    public Flux<DailyTestMetrics> getDailyTestMetrics(int days) {
         OffsetDateTime since = OffsetDateTime.now().minusDays(days);
         String sql = """
                 SELECT
@@ -74,53 +60,51 @@ public class AnalyticsService {
                     COUNT(*) AS total_runs,
                     SUM(total_count) AS total_tests,
                     SUM(failed_count) AS total_failures,
-                    (SUM(passed_count)::decimal / SUM(total_count)::decimal) * 100 AS pass_rate
+                    (SUM(passed_count)::decimal / NULLIF(SUM(total_count), 0)::decimal) * 100 AS pass_rate
                 FROM
                     test_run_metrics
                 WHERE
-                    run_timestamp >= ?
+                    run_timestamp >= :since
                 GROUP BY
                     run_date
                 ORDER BY
                     run_date ASC;
                 """;
 
-        return jdbcTemplate.query(sql, this::mapRowToDailyTestMetrics, since);
+        return databaseClient.sql(sql)
+                .bind("since", since)
+                .map((row, metadata) -> new DailyTestMetrics(
+                        row.get("run_date", LocalDate.class),
+                        row.get("total_runs", Long.class),
+                        row.get("total_tests", Long.class),
+                        row.get("total_failures", Long.class),
+                        row.get("pass_rate", Double.class)
+                ))
+                .all();
     }
 
     /**
-     * Находит N самых медленных тестов по среднему времени выполнения за все время.
-     * <p>
-     * Результаты этого метода кэшируются. При повторном вызове с тем же
-     * значением `limit` данные будут возвращены из кэша без обращения к БД.
+     * Асинхронно находит N самых медленных тестов по среднему времени выполнения.
      *
      * @param limit Количество самых медленных тестов для возврата.
-     * @return Список {@link SlowTestInfo}, отсортированный по убыванию среднего времени.
+     * @return {@link Flux} с {@link SlowTestInfo}, отсортированный по убыванию среднего времени.
      */
-    @Cacheable("analytics_cache")
-    public List<SlowTestInfo> findSlowestTests(int limit) {
+    public Flux<SlowTestInfo> findSlowestTests(int limit) {
         String sql = """
                 SELECT class_name, test_name, AVG(duration_ms) as avg_duration
                 FROM test_case_run_results
                 GROUP BY class_name, test_name
                 HAVING AVG(duration_ms) > 0
                 ORDER BY avg_duration DESC
-                LIMIT ?;
+                LIMIT :limit;
                 """;
-        return jdbcTemplate.query(sql, (rs, rowNum) -> new SlowTestInfo(
-                rs.getString("class_name"),
-                rs.getString("test_name"),
-                rs.getDouble("avg_duration")
-        ), limit);
-    }
-
-    private DailyTestMetrics mapRowToDailyTestMetrics(ResultSet rs, int rowNum) throws SQLException {
-        return new DailyTestMetrics(
-                rs.getDate("run_date").toLocalDate(),
-                rs.getLong("total_runs"),
-                rs.getLong("total_tests"),
-                rs.getLong("total_failures"),
-                rs.getDouble("pass_rate")
-        );
+        return databaseClient.sql(sql)
+                .bind("limit", limit)
+                .map((row, metadata) -> new SlowTestInfo(
+                        row.get("class_name", String.class),
+                        row.get("test_name", String.class),
+                        row.get("avg_duration", Double.class)
+                ))
+                .all();
     }
 }
