@@ -74,14 +74,14 @@ const PageRouter = () => {
 const AppLayout = () => {
     const { pathname } = useRouter();
     
-    const isFullBleed = ['/chat', '/'].some(p => pathname.startsWith(p));
-    const mainContentClass = `page-content ${isFullBleed ? 'page-content--full-bleed' : ''}`;
+    const isChatPage = pathname.startsWith('/chat') || pathname === '/';
+    const mainContentClass = `page-content ${isChatPage ? 'page-content--full-bleed' : ''}`;
 
     return (
         <div id="root-layout">
             <RootSidebar />
             <div className="main-content-area">
-                <Header />
+                {!isChatPage && <Header />}
                 <main className={mainContentClass}>
                     <PageRouter />
                 </main>

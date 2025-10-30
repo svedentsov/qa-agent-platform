@@ -1,9 +1,10 @@
 import React, { FC, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Message } from '../types';
+import { Message } from '../../../types';
 import { CodeBlock } from './CodeBlock';
 import { MessageEditor } from './MessageEditor';
+import { TextHighlighter } from '../../../components/TextHighlighter';
 import styles from './ChatMessage.module.css';
 
 /**
@@ -11,40 +12,37 @@ import styles from './ChatMessage.module.css';
  * @description Пропсы для компонента, отображающего содержимое сообщения.
  */
 interface MessageContentProps {
-  /** @param {Message} message - Объект сообщения для отображения. */
   message: Message;
-  /** @param {boolean} isEditing - Флаг, указывающий, находится ли сообщение в режиме редактирования. */
   isEditing: boolean;
-  /** @param {(newContent: string) => void} onSave - Колбэк для сохранения измененного контента. */
+  highlightTerm: string;
   onSave: (newContent: string) => void;
-  /** @param {() => void} onCancel - Колбэк для отмены редактирования. */
   onCancel: () => void;
 }
 
 /**
- * Презентационный компонент, отвечающий исключительно за отображение
- * содержимого сообщения (текст, отформатированный Markdown) или редактора для его изменения.
- * Является "глупым" компонентом, вся логика передается через пропсы.
- *
+ * Презентационный компонент, отвечающий за рендеринг содержимого сообщения.
  * @param {MessageContentProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
+ * @returns {React.ReactElement}
  */
-export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, onSave, onCancel }) => {
+export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, highlightTerm, onSave, onCancel }) => {
   const isUser = message.type === 'user';
 
-  /**
-   * Мемоизированный объект с кастомными рендерерами для ReactMarkdown.
-   * Предотвращает их пересоздание на каждый рендер, оптимизируя производительность.
-   */
   const markdownComponents = useMemo(() => ({
+      // Теперь мы просто передаем дочерние узлы в наш TextHighlighter
+      p: ({ children }: { children?: React.ReactNode }) => (
+        <p><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></p>
+      ),
+      li: ({ children }: { children?: React.ReactNode }) => (
+        <li><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></li>
+      ),
       code: ({ node, className, children, ...props }: any) => {
         const match = /language-(\w+)/.exec(className || '');
         return match
-            ? <CodeBlock language={match[1]}>{String(children).replace(/\n$/, '')}</CodeBlock>
-            : <code className={styles.inlineCode} {...props}>{children}</code>;
+            ? <CodeBlock language={match[1]} highlightTerm={highlightTerm}>{String(children).replace(/\n$/, '')}</CodeBlock>
+            : <code className={styles.inlineCode} {...props}><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></code>;
       },
       table: ({ node, ...props }: any) => <table className={styles.markdownTable} {...props} />,
-  }), []);
+  }), [highlightTerm]);
 
   if (isEditing) {
     return <MessageEditor initialText={message.text} onSave={onSave} onCancel={onCancel} />;

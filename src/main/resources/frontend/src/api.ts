@@ -118,7 +118,15 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
  * Объект-фасад, предоставляющий все типизированные методы для взаимодействия с API бэкенда.
  */
 export const api = {
-  getChatSessions: () => handleApi(() => apiClient<ChatSession[]>('/chats')),
+  /**
+   * Получает список сессий чата для текущего пользователя.
+   * @param {string} [query] - Опциональный поисковый запрос для фильтрации на стороне сервера.
+   * @returns {Promise<ChatSession[]>} Промис со списком сессий.
+   */
+  getChatSessions: (query?: string) => {
+    const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
+    return handleApi(() => apiClient<ChatSession[]>(endpoint));
+  },
   createNewChat: () => handleApi(() => apiClient<ChatSession>('/chats', { method: 'POST' })),
   updateChatName: (params: { sessionId: string; newName: string }) =>
     handleApi(() => apiClientVoid(`/chats/${params.sessionId}`, {
@@ -165,7 +173,7 @@ export const api = {
     body: JSON.stringify(fileIds)
   })),
   getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
-  
+
   // --- Agent Registry API (Read-only) ---
   getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
   testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),

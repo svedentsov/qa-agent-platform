@@ -1,9 +1,11 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
+import { useDebounce } from '../../hooks/useDebounce';
 import { ChatListItem } from './components/ChatListItem';
+import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
 
@@ -22,48 +24,44 @@ interface ChatSidebarProps {
  * @returns {React.ReactElement}
  */
 export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
-  const { sessions, isLoading, createChat, deleteChat } = useChatSessions();
+  const { searchTerm, setSearchTerm } = useChatSidebarStore();
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const { sessions, isLoading, createChat, deleteChat } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
-  const searchTerm = useChatSidebarStore((state) => state.searchTerm);
   const [isScrolled, setIsScrolled] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-
-  const filteredSessions = useMemo(() => {
-    if (!sessions) return [];
-    if (!searchTerm) return sessions;
-    return sessions.filter(session =>
-      session.chatName.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [sessions, searchTerm]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
-
-    const handleScroll = () => {
-      setIsScrolled(scrollContainer.scrollTop > 0);
-    };
-
+    const handleScroll = () => setIsScrolled(scrollContainer.scrollTop > 0);
     scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
-
     return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [isLoading]);
 
-  /**
-   * Обрабатывает создание нового чата и навигацию к нему.
-   */
+  // Глобальный обработчик для Ctrl+F
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      // Используем event.code ('KeyF'), который не зависит от раскладки клавиатуры
+      if (event.ctrlKey && event.code === 'KeyF') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleGlobalKeyDown);
+    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   const handleCreateChat = useCallback(() => {
       createChat().then((newChat) => {
+          setSearchTerm('');
           navigate(`/chat?sessionId=${newChat.sessionId}`);
       });
-  }, [createChat, navigate]);
+  }, [createChat, navigate, setSearchTerm]);
 
-  /**
-   * Обрабатывает навигацию к выбранному чату.
-   * @param {string} sessionId - ID сессии, к которой нужно перейти.
-   */
   const handleNavigation = useCallback((sessionId: string) => {
     if (notifications.has(sessionId)) {
       clearNotification(sessionId);
@@ -71,10 +69,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     navigate(`/chat?sessionId=${sessionId}`);
   }, [navigate, notifications, clearNotification]);
 
-
-  /**
-   * Обрабатывает удаление чата и выполняет навигацию, если удаляется активный чат.
-   */
   const handleDelete = useCallback((sessionId: string) => {
     if (window.confirm(`Вы уверены, что хотите удалить этот чат?`)) {
         deleteChat(sessionId, {
@@ -90,24 +84,36 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   return (
     <nav className={styles.sidebar}>
       <div className={`${styles.sidebarHeader} ${isScrolled ? styles.scrolled : ''}`}>
+        <h2 className={styles.sidebarTitle}>Чаты</h2>
         <button className={styles.newChatButton} onClick={handleCreateChat}>
           <Plus size={16} aria-hidden="true" />
-          <span className={styles.chatTitle}>Новый чат</span>
+          <span>Новый чат</span>
         </button>
+      </div>
+
+      <div className={styles.searchContainer}>
+        <SearchInput
+            ref={searchInputRef}
+            value={searchTerm}
+            onChange={setSearchTerm}
+            placeholder="Поиск в чатах..."
+            aria-label="Поиск в чатах (Ctrl+F)"
+            isAlwaysHighlighted={true}
+        />
       </div>
 
       <div ref={scrollContainerRef} className={`${styles.sidebarContent} customScrollbar`}>
         {isLoading && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка чатов"></div></div>}
 
-        {!isLoading && filteredSessions.length === 0 && (
+        {!isLoading && sessions.length === 0 && (
             <div className={styles.emptyState}>
                 <small>{searchTerm ? 'Чаты не найдены.' : 'История чатов пуста.'}</small>
             </div>
         )}
 
-        {!isLoading && filteredSessions.length > 0 && (
+        {!isLoading && sessions.length > 0 && (
           <ul className={styles.navList}>
-            {filteredSessions.map(session => (
+            {sessions.map(session => (
               <li key={session.sessionId}>
                 <ChatListItem
                   session={session}

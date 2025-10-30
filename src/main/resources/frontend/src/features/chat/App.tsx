@@ -6,6 +6,7 @@ import { useVisibleMessages } from '../../hooks/useVisibleMessages';
 import { useChatInteraction } from '../../hooks/useChatInteraction';
 import { useFileSelectionStore } from '../../state/useFileSelectionStore';
 import { useThemeStore } from '../../state/useThemeStore';
+import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
 import { ChatSession } from '../../types';
@@ -42,8 +43,8 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
   const { getSelectedIds, clearSelection } = useFileSelectionStore();
   const selectedFileIds = getSelectedIds(sessionId);
   const contentLayout = useThemeStore(state => state.contentLayout);
+  const searchTerm = useChatSidebarStore(state => state.searchTerm); // Подписываемся на состояние поиска
 
-  // Получаем данные о текущей сессии из кэша React Query, который теперь является единственным источником правды.
   const currentSessionData = queryClient.getQueryData<ChatSession[]>(['chatSessions'])?.find(s => s.sessionId === sessionId);
   const activeBranches = currentSessionData?.activeBranches || {};
 
@@ -78,6 +79,7 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
               isLastInTurn={isLastMessage(msg.id)}
               branchInfo={messageBranchInfo.get(msg.id)}
               isEditing={editingMessageId === msg.id}
+              highlightTerm={searchTerm}
               onStartEdit={() => setEditingMessageId(msg.id)}
               onCancelEdit={() => setEditingMessageId(null)}
               onRegenerate={() => handleRegenerate(msg)}

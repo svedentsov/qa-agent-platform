@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 import toast from 'react-hot-toast';
@@ -11,9 +11,10 @@ import { useFileUpload } from '../features/file-manager/useFileUpload';
 /**
  * Хук, инкапсулирующий всю бизнес-логику действий пользователя в чате.
  * @param sessionId - ID текущей сессии чата.
+ * @param searchInputRef - Ref на поле поиска для управления фокусом.
  * @returns Объект с функциями для взаимодействия с чатом и флагами состояния.
  */
-export function useChatInteraction(sessionId: string) {
+export function useChatInteraction(sessionId: string, searchInputRef: React.RefObject<HTMLInputElement>) {
   const queryClient = useQueryClient();
   const { startStream, stopStream } = useStreamManager();
   const { uploadFilesAsync, isUploading } = useFileUpload();
@@ -21,6 +22,19 @@ export function useChatInteraction(sessionId: string) {
 
   const activeStreams = useStreamingStore((state) => state.activeStreams);
   const isStreaming = activeStreams.size > 0;
+
+  // Глобальный обработчик для Ctrl+F (теперь по event.code)
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      // Используем event.code, который не зависит от раскладки клавиатуры
+      if (event.ctrlKey && event.code === 'KeyF') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleGlobalKeyDown);
+    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [searchInputRef]); // Зависимость от ref
 
   const handleSendMessage = useCallback((inputText: string, fileIds?: string[]) => {
     const userMessage: Message = { id: uuidv4(), type: 'user', text: inputText, createdAt: new Date().toISOString(), fileIds };
@@ -51,10 +65,6 @@ export function useChatInteraction(sessionId: string) {
     activeStreams.forEach((_, messageId) => stopStream(messageId));
   }, [activeStreams, stopStream]);
 
-  /**
-   * Обрабатывает загрузку одного файла и его "прикрепление" к текущей сессии.
-   * @param file - Файл для загрузки.
-   */
   const handleUploadAndAttach = useCallback((file: File) => {
     toast.promise(
       uploadFilesAsync([file]).then(({ successful }) => {

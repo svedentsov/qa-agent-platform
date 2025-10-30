@@ -4,6 +4,7 @@ import com.example.ragollama.chat.api.dto.ChatMessageDto;
 import com.example.ragollama.chat.api.dto.ChatSessionDto;
 import com.example.ragollama.chat.domain.ChatSessionService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,9 +18,6 @@ import java.util.UUID;
 
 /**
  * Контроллер для управления жизненным циклом сессий чата, адаптированный для WebFlux.
- * <p>
- * Эталонная реализация, где все методы, выполняющие изменяющие операции,
- * возвращают {@link Mono} для корректной обработки в реактивном стеке.
  */
 @RestController
 @RequestMapping("/api/v1/chats")
@@ -30,14 +28,17 @@ public class ChatSessionController {
     private final ChatSessionService chatSessionService;
 
     /**
-     * Получает список всех сессий чата для текущего пользователя.
+     * Получает список сессий чата для текущего пользователя с возможностью полнотекстового поиска.
      *
+     * @param query Опциональный поисковый запрос для фильтрации чатов по имени и содержимому.
      * @return {@link Flux} с DTO сессий чата.
      */
     @GetMapping
-    @Operation(summary = "Получить список всех чатов пользователя")
-    public Flux<ChatSessionDto> getUserChats() {
-        return chatSessionService.getChatsForCurrentUser()
+    @Operation(summary = "Получить список чатов пользователя с поиском")
+    public Flux<ChatSessionDto> getUserChats(
+            @Parameter(description = "Поисковый запрос для фильтрации по имени и содержимому")
+            @RequestParam(required = false) String query) {
+        return chatSessionService.searchChatsForCurrentUser(query)
                 .map(ChatSessionDto::fromEntity);
     }
 

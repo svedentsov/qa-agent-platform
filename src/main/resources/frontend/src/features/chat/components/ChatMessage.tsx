@@ -27,6 +27,8 @@ export interface ChatMessageProps {
   branchInfo?: { total: number; current: number; siblings: Message[] };
   /** @param {boolean} isEditing - Находится ли сообщение в режиме редактирования. */
   isEditing: boolean;
+  /** @param {string} highlightTerm - Поисковый запрос для подсветки. */
+  highlightTerm: string;
   /** @param {() => void} onStartEdit - Колбэк для начала редактирования. */
   onStartEdit: () => void;
   /** @param {() => void} onCancelEdit - Колбэк для отмены редактирования. */
@@ -43,18 +45,15 @@ export interface ChatMessageProps {
 
 /**
  * Компонент-презентация одного сообщения в чате.
- * Он отображает контент, метаданные (источники, оценка доверия) и элементы управления (редактирование, удаление).
- * Логика стриминга и управления состоянием делегирована хукам.
- *
  * @param {ChatMessageProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент сообщения.
  */
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
-  sessionId, message, isLastInTurn, branchInfo, isEditing,
+  sessionId, message, isLastInTurn, branchInfo, isEditing, highlightTerm,
   onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop,
 }) => {
   const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
-  const { setActiveBranch } = useChatSessions();
+  const { setActiveBranch } = useChatSessions(highlightTerm); // Передаем searchTerm в хук
   const [viewingSource, setViewingSource] = useState<SourceCitation | null>(null);
   const isUser = message.type === 'user';
 
@@ -64,7 +63,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     }
   };
 
-  // Если сообщение стримится, но еще не имеет текста, показываем индикатор "мышления".
   if (message.isStreaming && !message.text) {
     return (
         <div className={`${styles.messageWrapper} ${styles.assistant}`}>
@@ -81,6 +79,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
           <MessageContent
             message={message}
             isEditing={isEditing}
+            highlightTerm={highlightTerm}
             onSave={(newContent) => onUpdateContent(message.id, newContent)}
             onCancel={onCancelEdit}
           />

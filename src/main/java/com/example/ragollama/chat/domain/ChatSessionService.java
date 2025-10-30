@@ -19,15 +19,14 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Доменный сервис для управления жизненным циклом сессий чата, адаптированный для R2DBC.
- * <p>
- * Отвечает за создание, поиск, обновление и удаление сессий, а также за
- * проверку прав доступа текущего пользователя к этим сессиям.
  */
 @Service
 @Transactional
@@ -42,20 +41,36 @@ public class ChatSessionService {
     private final TaskLifecycleService taskLifecycleService;
 
     /**
-     * Получает все сессии чата для текущего пользователя, обогащая их
-     * информацией о последнем сообщении.
+     * Выполняет поиск чатов для текущего пользователя.
+     * Если предоставлен поисковый запрос, выполняется полнотекстовый поиск по имени чата и содержимому сообщений.
+     * В противном случае возвращаются все чаты пользователя.
      *
-     * @return {@link Flux} с DTO сессий чата.
+     * @param searchTerm Опциональный поисковый запрос.
+     * @return {@link Flux} с DTO сессий чата, обогащенных последним сообщением.
      */
     @Transactional(readOnly = true)
-    public Flux<ChatSession> getChatsForCurrentUser() {
-        return chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(getCurrentUsername())
-                .flatMap(session ->
-                        chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
-                                .doOnNext(session::setLastMessage)
-                                .thenReturn(session)
-                                .defaultIfEmpty(session)
-                );
+    public Flux<ChatSession> searchChatsForCurrentUser(String searchTerm) {
+        String username = getCurrentUsername();
+        Flux<ChatSession> sessionsFlux;
+
+        if (searchTerm != null && !searchTerm.isBlank()) {
+            // Преобразуем поисковый запрос в формат to_tsquery ('word1 & word2 & ...')
+            String tsQuery = Arrays.stream(searchTerm.trim().split("\\s+"))
+                    .filter(s -> !s.isEmpty())
+                    .collect(Collectors.joining(" & "));
+            log.debug("Выполнение FTS поиска по чатам для пользователя '{}' с запросом: '{}'", username, tsQuery);
+            sessionsFlux = chatSessionRepository.searchSessions(username, tsQuery);
+        } else {
+            sessionsFlux = chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username);
+        }
+
+        // Обогащаем каждую найденную сессию последним сообщением для отображения в UI
+        return sessionsFlux.flatMap(session ->
+                chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
+                        .doOnNext(session::setLastMessage)
+                        .thenReturn(session)
+                        .defaultIfEmpty(session)
+        );
     }
 
     /**
@@ -141,10 +156,6 @@ public class ChatSessionService {
 
     /**
      * Получает историю сообщений для указанной сессии, эффективно обогащая RAG-ответами.
-     * <p>
-     * Эта реализация решает проблему N+1 запросов: сначала загружаются все
-     * сообщения, затем одним запросом — все связанные логи аудита, после чего
-     * данные объединяются в памяти приложения.
      *
      * @param sessionId ID сессии.
      * @return {@link Flux} обогащенных DTO сообщений.
