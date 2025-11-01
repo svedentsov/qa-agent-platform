@@ -118,10 +118,10 @@ resilience4j:
     instances:
       ollama:
         register-health-indicator: true
-        sliding-window-size: 10
-        minimum-number-of-calls: 3
-        failure-rate-threshold: 60
-        wait-duration-in-open-state: 15s
+        sliding-window-size: 20
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
         record-exceptions:
           - org.springframework.web.client.ResourceAccessException
           - java.util.concurrent.TimeoutException
@@ -268,13 +268,9 @@ app:
       # Запускается на 1-й минуте каждого 15-минутного интервала
       cron: "0 1/15 * * * *"
     delphi:
-      enabled: true
-      # Запускается в начале каждого часа
-      cron: "0 0 * * * *"
+      enabled: false # Отключаем старый механизм
     goal-synthesizer:
-      enabled: true
-      # Запускается на 2-й минуте каждого 30-минутного интервала
-      cron: "0 2/30 * * * *"
+      enabled: false # Отключаем старый механизм
 
   tasks:
     stale-cleanup:
@@ -299,23 +295,22 @@ app:
       response-timeout: 25m
       read-write-timeout: 25m
 
-  task-executor:
-    core-pool-size: 4
-    max-pool-size: 16
-    queue-capacity: 100
-    thread-name-prefix: "app-async-"
-
-  llm-executor:
-    core-pool-size: 8
-    max-pool-size: 32
-    queue-capacity: 200
-    thread-name-prefix: "llm-async-"
-
-  db-executor:
-    core-pool-size: 2
-    max-pool-size: 8
-    queue-capacity: 50
-    thread-name-prefix: "db-async-"
+  executors:
+    application:
+      core-pool-size: 4
+      max-pool-size: 16
+      queue-capacity: 100
+      thread-name-prefix: "app-async-"
+    llm:
+      core-pool-size: 8
+      max-pool-size: 32
+      queue-capacity: 200
+      thread-name-prefix: "llm-async-"
+    database:
+      core-pool-size: 2
+      max-pool-size: 8
+      queue-capacity: 50
+      thread-name-prefix: "db-async-"
 
   vector-store:
     index:
@@ -390,6 +385,10 @@ app:
       enabled: true
       cron: "0 0 8 * * MON"
 
+  introspection:
+    enabled: true
+    cron: "0 5 * * * ?" # Каждый час в 5 минут
+
   integrations:
     github:
       webhook-secret: "your_super_secret_string_here"
@@ -443,6 +442,8 @@ app:
         description: "База знаний по тест-кейсам. Содержит описания тестовых сценариев, шаги воспроизведения и ожидаемые результаты."
       - name: "hr_policy"
         description: "Документы кадровой службы: политика отпусков, больничных, правила внутреннего распорядка."
+      - name: "system_internals"
+        description: "Исходный код самого AI-проекта. Используется для самоанализа и самосовершенствования."
 
   federation:
     projects:
@@ -462,6 +463,9 @@ app:
       enabled: true
       cron: "0 */5 * * * *"
       cleanup-cron: "0 0 1 * * *"
+    scheduler:
+      enabled: false
+      cron: "0 1-59/2 * * * *"
     emotional-decay-rate: 0.05
     impact-factors:
       agent-success: 0.02

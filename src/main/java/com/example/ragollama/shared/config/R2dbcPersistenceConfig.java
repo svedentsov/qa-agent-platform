@@ -50,7 +50,8 @@ import java.util.Optional;
         "com.example.ragollama.evaluation.domain",
         "com.example.ragollama.shared.task",
         "com.example.ragollama.web",
-        "com.example.ragollama.consciousness"})
+        "com.example.ragollama.consciousness",
+        "com.example.ragollama.indexing"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor
@@ -91,6 +92,8 @@ public class R2dbcPersistenceConfig {
         List<Converter<?, ?>> converters = List.of(
                 new MapToJsonConverter(objectMapper),
                 new JsonToMapConverter(objectMapper),
+                new MapStringDoubleToJsonConverter(objectMapper),
+                new JsonToMapStringDoubleConverter(objectMapper),
                 new ListSourceCitationToJsonConverter(objectMapper),
                 new JsonToListSourceCitationConverter(objectMapper),
                 new ListQueryFormationStepToJsonConverter(objectMapper),
@@ -152,11 +155,45 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Не удалось десериализовать JSONB в Map", e);
+                log.error("Не удалось десериализовать JSONB в Map<String, Object>", e);
                 return Collections.emptyMap();
             }
         }
     }
+
+    // --- Converters for Map<String, Double> <-> JSONB ---
+    @WritingConverter
+    @RequiredArgsConstructor
+    private static class MapStringDoubleToJsonConverter implements Converter<Map<String, Double>, Json> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Json convert(@NonNull Map<String, Double> source) {
+            try {
+                return Json.of(objectMapper.writeValueAsBytes(source));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Ошибка сериализации Map<String, Double> в JSONB", e);
+            }
+        }
+    }
+
+    @ReadingConverter
+    @RequiredArgsConstructor
+    private static class JsonToMapStringDoubleConverter implements Converter<Json, Map<String, Double>> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Map<String, Double> convert(@NonNull Json source) {
+            try {
+                return objectMapper.readValue(source.asString(), new TypeReference<>() {
+                });
+            } catch (IOException e) {
+                log.error("Не удалось десериализовать JSONB в Map<String, Double>", e);
+                return Collections.emptyMap();
+            }
+        }
+    }
+
 
     // --- Converters for List<SourceCitation> <-> JSONB ---
     @WritingConverter

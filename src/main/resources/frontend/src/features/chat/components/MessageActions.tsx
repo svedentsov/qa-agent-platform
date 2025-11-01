@@ -1,61 +1,61 @@
-import React, { FC } from 'react';
-import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Square, Copy } from 'lucide-react';
-import toast from 'react-hot-toast';
-import { Message } from '../types';
+import React, { FC, useState } from 'react';
+import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Square, Copy, Check, Timer } from 'lucide-react';
+import { Message } from '../../types';
 import styles from './ChatMessage.module.css';
 
-/**
- * @interface MessageActionsProps
- * @description Пропсы для компонента с кнопками действий над сообщением.
- */
 interface MessageActionsProps {
-  /** @param {Message} message - Объект сообщения, для которого отображаются действия. */
   message: Message;
-  /** @param {boolean} isLastInTurn - Является ли это сообщение последним в текущем "ходе" диалога. */
   isLastInTurn: boolean;
-  /** @param {boolean} isFeedbackSending - Флаг, указывающий на процесс отправки обратной связи. */
   isFeedbackSending: boolean;
-  /** @param {() => void} onRegenerate - Колбэк для запроса повторной генерации ответа. */
   onRegenerate: () => void;
-  /** @param {() => void} onStartEdit - Колбэк для переключения сообщения в режим редактирования. */
   onStartEdit: () => void;
-  /** @param {() => void} onDelete - Колбэк для удаления сообщения. */
   onDelete: () => void;
-  /** @param {() => void} onStop - Колбэк для остановки потоковой генерации. */
   onStop: () => void;
-  /** @param {(isHelpful: boolean) => void} onSendFeedback - Колбэк для отправки обратной связи (оценки). */
   onSendFeedback: (isHelpful: boolean) => void;
 }
 
-/**
- * Презентационный компонент, который отображает набор кнопок действий
- * для конкретного сообщения (регенерация, редактирование, оценка и т.д.).
- * Является "глупым" компонентом, вся логика передается через пропсы.
- *
- * @param {MessageActionsProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
- */
+const GenerationMetadata: FC<{ durationMs?: number }> = ({ durationMs }) => {
+    if (typeof durationMs !== 'number') {
+        return null;
+    }
+
+    const seconds = (durationMs / 1000).toFixed(1);
+
+    return (
+        <span className={styles.generationIndicator} title={`Ответ сгенерирован за ${seconds} секунд`}>
+            <Timer size={14} />
+            {seconds}s
+        </span>
+    );
+};
+
 export const MessageActions: FC<MessageActionsProps> = ({
   message, isLastInTurn, isFeedbackSending, onRegenerate, onStartEdit, onDelete, onStop, onSendFeedback,
 }) => {
   const isUser = message.type === 'user';
+  const [isCopied, setIsCopied] = useState(false);
 
-  /**
-   * Обработчик копирования текста сообщения в буфер обмена.
-   */
   const handleCopy = () => {
     navigator.clipboard.writeText(message.text)
-      .then(() => toast.success('Скопировано в буфер обмена!'))
-      .catch(() => toast.error('Не удалось скопировать.'));
+      .then(() => {
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000); // Сбрасываем состояние через 2 секунды
+      })
+      .catch(() => { /* toast.error можно оставить для ошибок */ });
   };
 
   if (message.isStreaming) {
     return (
-      <button className={styles.actionButton} onClick={onStop} data-tooltip="Остановить генерацию" aria-label="Остановить генерацию">
-        <Square size={18} />
-      </button>
+      <>
+        <button className={styles.actionButton} onClick={onStop} data-tooltip="Остановить генерацию" aria-label="Остановить генерацию">
+          <Square size={18} />
+        </button>
+        <span className={styles.metaIndicator}>Генерация...</span>
+      </>
     );
   }
+
+  const CopyIcon = isCopied ? Check : Copy;
 
   return (
     <>
@@ -74,8 +74,8 @@ export const MessageActions: FC<MessageActionsProps> = ({
           <RefreshCw size={18} />
         </button>
       )}
-      <button className={styles.actionButton} onClick={handleCopy} data-tooltip="Скопировать" aria-label="Скопировать">
-        <Copy size={18} />
+      <button className={styles.actionButton} onClick={handleCopy} data-tooltip={isCopied ? "Скопировано!" : "Скопировать"} aria-label={isCopied ? "Скопировано" : "Скопировать"}>
+        <CopyIcon size={18} />
       </button>
       <button className={styles.actionButton} onClick={onStartEdit} data-tooltip="Редактировать" aria-label="Редактировать">
         <Edit size={18} />

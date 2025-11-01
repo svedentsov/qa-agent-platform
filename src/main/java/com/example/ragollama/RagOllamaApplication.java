@@ -7,10 +7,7 @@ import com.example.ragollama.ingestion.IngestionProperties;
 import com.example.ragollama.optimization.IndexOptimizerProperties;
 import com.example.ragollama.rag.domain.reranking.RerankingProperties;
 import com.example.ragollama.rag.retrieval.RetrievalProperties;
-import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
-import com.example.ragollama.shared.config.properties.AppProperties;
-import com.example.ragollama.shared.config.properties.GitHubProperties;
-import com.example.ragollama.shared.config.properties.RateLimitingProperties;
+import com.example.ragollama.shared.config.properties.*;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import com.example.ragollama.shared.processing.PiiRedactionService;
 import com.example.ragollama.web.FileManagerProperties;
@@ -33,6 +30,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableConfigurationProperties({
         AppProperties.class,
+        ExecutorProperties.class,
         RetrievalProperties.class,
         RerankingProperties.class,
         IngestionProperties.class,

@@ -1,4 +1,5 @@
-import React, { FC, useState, useEffect } from 'react';
+import React, { FC } from 'react';
+import { useOperationTimer } from '../../../hooks/useOperationTimer';
 import styles from './StatusIndicator.module.css';
 
 /**
@@ -12,28 +13,21 @@ interface StatusIndicatorProps {
     startTime: number | null;
 }
 
-const formatTime = (seconds: number): string => `${seconds}s`;
+/**
+ * Форматирует время в секундах с одним знаком после запятой.
+ * @param {number} seconds - Время в секундах.
+ * @returns {string} Отформатированная строка, например "5.2s".
+ */
+const formatTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
 
 /**
- * Отображает информативный статус выполнения асинхронной задачи с таймером.
+ * Отображает информативный статус выполнения асинхронной задачи с таймером,
+ * который обновляется с точностью до десятых долей секунды.
  * @param {StatusIndicatorProps} props - Пропсы компонента.
  * @returns {React.ReactElement | null} Отрендеренный компонент или null.
  */
 export const StatusIndicator: FC<StatusIndicatorProps> = ({ status, startTime }) => {
-    const [elapsedTime, setElapsedTime] = useState(0);
-
-    useEffect(() => {
-        let timer: number | undefined;
-        if (startTime) {
-            setElapsedTime(Math.round((Date.now() - startTime) / 1000));
-            timer = window.setInterval(() => {
-                setElapsedTime(Math.round((Date.now() - startTime) / 1000));
-            }, 1000);
-        } else {
-            setElapsedTime(0);
-        }
-        return () => window.clearInterval(timer);
-    }, [startTime]);
+    const elapsedTime = useOperationTimer(!!status, startTime);
 
     if (!status) {
         return null;
@@ -44,7 +38,7 @@ export const StatusIndicator: FC<StatusIndicatorProps> = ({ status, startTime })
             <div className={styles.spinner} aria-hidden="true"></div>
             <div className={styles.statusText}>
                 <span>{status}</span>
-                {startTime && <span className={styles.timer} aria-label={`Прошло ${elapsedTime} секунд`}>{formatTime(elapsedTime)}</span>}
+                {startTime && <span className={styles.timer} aria-label={`Прошло ${elapsedTime.toFixed(1)} секунд`}>{formatTime(elapsedTime)}</span>}
             </div>
         </div>
     );

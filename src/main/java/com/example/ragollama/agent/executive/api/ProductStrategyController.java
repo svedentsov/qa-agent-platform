@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Контроллер для AI-агента "Product Portfolio Strategist".
@@ -46,6 +47,6 @@ public class ProductStrategyController {
         );
 
         return plannerAgent.createWorkflow(goal, request.toAgentContext().payload())
-                .flatMap(workflow -> executionService.executeWorkflow(workflow, request.toAgentContext()));
+                .flatMap(workflow -> executionService.executeWorkflow(workflow, request.toAgentContext(), UUID.randomUUID()));
     }
 }

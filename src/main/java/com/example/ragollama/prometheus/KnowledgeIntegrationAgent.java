@@ -5,6 +5,7 @@ import com.example.ragollama.agent.knowledgegraph.domain.GraphStorageService;
 import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
 import com.example.ragollama.indexing.IndexingPipelineService;
 import com.example.ragollama.indexing.IndexingRequest;
+import com.example.ragollama.monitoring.domain.KnowledgeGapRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,9 +20,11 @@ import java.util.UUID;
 /**
  * L3 Агент-Специалист ("Интегратор"), который обрабатывает, осмысляет и
  * глубоко интегрирует новые знания в память системы (векторную и графовую).
- *
- * <p>Является финальным шагом в автономном цикле самообучения, замыкая
- * контур "любопытство -> исследование -> усвоение и понимание".
+ * <p>
+ * Является финальным шагом в автономном цикле самообучения, замыкая
+ * контур "любопытство -> исследование -> усвоение и понимание". После
+ * успешной интеграции, он удаляет исходную запись о "пробеле в знаниях",
+ * сигнализируя когнитивному ядру, что проблема решена.
  */
 @Slf4j
 @Component
@@ -32,6 +35,7 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
     private final ObjectProvider<AgentOrchestratorService> orchestratorProvider;
     private final IndexingPipelineService indexingPipelineService;
     private final GraphStorageService graphStorageService;
+    private final KnowledgeGapRepository knowledgeGapRepository;
 
     /**
      * {@inheritDoc}
@@ -54,7 +58,7 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("text_content") && context.payload().containsKey("source_url");
+        return context.payload().containsKey("text_content") && context.payload().containsKey("source_url") && context.payload().containsKey("original_question");
     }
 
     /**
@@ -64,6 +68,7 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
      *     <li>Извлекает из саммари абстрактные концепты.</li>
      *     <li>Создает узлы в графе знаний для нового документа и концептов, а также связи между ними.</li>
      *     <li>Индексирует саммари в векторной базе данных.</li>
+     *     <li>Удаляет запись о "пробеле в знаниях" из таблицы `knowledge_gaps`.</li>
      * </ol>
      *
      * @param context Контекст, содержащий "сырой" текст и URL-источник.
@@ -73,18 +78,16 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String rawText = (String) context.payload().get("text_content");
         String sourceUrl = (String) context.payload().get("source_url");
+        String originalQuery = (String) context.payload().get("original_question");
         String documentId = UUID.randomUUID().toString();
 
         log.info("KnowledgeIntegrationAgent: начинаю интеграцию знаний из источника {}", sourceUrl);
 
-        // Получаем экземпляр оркестратора лениво, чтобы избежать циклической зависимости
         AgentOrchestratorService orchestrator = orchestratorProvider.getObject();
 
-        // Этап 1: Суммаризация
         return orchestrator.invokeSingle("summarizer-agent", new AgentContext(Map.of("textToSummarize", rawText)))
                 .flatMap(summaryResult -> {
                     String summary = (String) summaryResult.details().get("summary");
-                    // Этап 2: Извлечение концептов из саммари
                     return orchestrator.invokeSingle("concept-extractor-agent",
                                     new AgentContext(Map.of("text_content", summary, "entity_id", documentId, "entity_type", "ExternalResearch")))
                             .map(conceptResult -> Map.entry(summary, extractConcepts(conceptResult)));
@@ -93,12 +96,9 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
                     String summary = summaryAndConcepts.getKey();
                     List<String> concepts = summaryAndConcepts.getValue();
 
-                    // Этап 3: Обновление графа знаний (асинхронно)
                     Mono<Void> graphUpdateMono = Mono.fromRunnable(() -> {
-                        GraphNode documentNode = new GraphNode(documentId, "ExternalResearch",
-                                Map.of("entityId", documentId, "sourceUrl", sourceUrl));
+                        GraphNode documentNode = new GraphNode(documentId, "ExternalResearch", Map.of("entityId", documentId, "sourceUrl", sourceUrl));
                         graphStorageService.createNode(documentNode);
-
                         concepts.forEach(conceptName -> {
                             GraphNode conceptNode = new GraphNode(conceptName, "Concept", Map.of("entityId", conceptName, "name", conceptName));
                             graphStorageService.createNode(conceptNode);
@@ -107,21 +107,15 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
                         log.info("Граф знаний обновлен для документа {}. Добавлено {} концептуальных связей.", documentId, concepts.size());
                     });
 
-                    // Этап 4: Индексация в векторном хранилище
-                    IndexingRequest indexingRequest = new IndexingRequest(
-                            documentId,
-                            sourceUrl,
-                            summary,
-                            Map.of(
-                                    "doc_type", "external_research",
-                                    "original_query", context.payload().get("original_question"),
-                                    "concepts", concepts
-                            )
+                    IndexingRequest indexingRequest = new IndexingRequest(documentId, sourceUrl, summary,
+                            Map.of("doc_type", "external_research", "original_query", originalQuery, "concepts", concepts)
                     );
                     Mono<Void> indexingMono = indexingPipelineService.process(indexingRequest);
 
-                    // Выполняем обновление графа и индексацию параллельно
-                    return Mono.when(graphUpdateMono, indexingMono)
+                    Mono<Void> cleanupMono = knowledgeGapRepository.deleteByQueryText(originalQuery)
+                            .doOnSuccess(v -> log.info("Устранен пробел в знаниях для запроса: '{}'", originalQuery));
+
+                    return Mono.when(graphUpdateMono, indexingMono, cleanupMono)
                             .thenReturn(new AgentResult(
                                     getName(),
                                     AgentResult.Status.SUCCESS,
@@ -133,25 +127,15 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
 
     /**
      * Безопасно извлекает и типизирует список концептов из результата работы агента.
-     * <p>
-     * Этот метод является "антикоррупционным слоем", который защищает от
-     * ClassCastException во время выполнения, если контракт `concept-extractor-agent` изменится.
-     *
-     * @param conceptResult Результат работы `concept-extractor-agent`.
-     * @return Типобезопасный список строк с именами концептов или пустой список.
      */
     @SuppressWarnings("unchecked")
     private List<String> extractConcepts(AgentResult conceptResult) {
         Object conceptsObject = conceptResult.details().get("extracted_concepts");
         if (conceptsObject instanceof List) {
             try {
-                // Пытаемся безопасно привести каждый элемент к строке
-                return ((List<?>) conceptsObject).stream()
-                        .map(String::valueOf)
-                        .toList();
+                return ((List<?>) conceptsObject).stream().map(String::valueOf).toList();
             } catch (Exception e) {
-                log.warn("Не удалось привести элементы списка 'extracted_concepts' к строкам. Агент: {}, Результат: {}",
-                        conceptResult.agentName(), conceptsObject, e);
+                log.warn("Не удалось привести элементы списка 'extracted_concepts' к строкам.", e);
                 return Collections.emptyList();
             }
         }

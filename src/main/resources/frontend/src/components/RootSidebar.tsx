@@ -1,10 +1,10 @@
 import React from 'react';
-import { MessageSquare, Files, Shapes, BrainCircuit } from 'lucide-react';
+import { MessageSquare, Files, Shapes } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
 import { Tooltip } from './Tooltip';
 import { ThemeToggle } from './ThemeToggle';
-import { SidebarButton } from './SidebarButton'; // Импортируем новый компонент
+import { SidebarButton } from './SidebarButton';
 import styles from './RootSidebar.module.css';
 
 /**
@@ -12,24 +12,13 @@ import styles from './RootSidebar.module.css';
  * @description Пропсы для одного элемента навигации.
  */
 interface NavItemProps {
-  /** @param {string} href - Целевой URL для навигации. */
   href: string;
-  /** @param {string} label - Текстовая метка. */
   label: string;
-  /** @param {React.ReactNode} icon - Иконка элемента. */
   icon: React.ReactNode;
-  /** @param {boolean} isActive - Флаг, является ли этот элемент активным. */
   isActive: boolean;
-  /** @param {boolean} isCollapsed - Флаг, свернута ли боковая панель. */
   isCollapsed: boolean;
 }
 
-/**
- * Компонент-обертка для одного элемента навигации.
- * Использует универсальный SidebarButton для отображения и добавляет логику навигации.
- * @param {NavItemProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollapsed }) => {
   const { navigate } = useRouter();
 
@@ -45,7 +34,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
       }}
     />
   );
-  
+
   if (isCollapsed) {
       return <Tooltip content={label} position="right">{button}</Tooltip>;
   }
@@ -84,13 +73,6 @@ export const RootSidebar: React.FC = () => {
                     label="Каталог агентов"
                     icon={<Shapes size={20} />}
                     isActive={pathname.startsWith('/agents')}
-                    isCollapsed={isCollapsed}
-                />
-                <NavItem
-                    href="/monitor"
-                    label="L6 Монитор"
-                    icon={<BrainCircuit size={20} />}
-                    isActive={pathname.startsWith('/monitor')}
                     isCollapsed={isCollapsed}
                 />
             </nav>

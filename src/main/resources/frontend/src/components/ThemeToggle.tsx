@@ -1,6 +1,5 @@
 import React, { FC, useState, useRef, useEffect } from 'react';
 import { Settings, Check, RotateCcw } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { useThemeStore, Theme, Radius, ColorMode, SidebarMode, ContentLayout } from '../state/useThemeStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { themes } from './themes';
@@ -17,19 +16,10 @@ const COLOR_MODES: { label: string; value: ColorMode }[] = [{ label: 'Светл
 const SIDEBAR_MODES: { label: string; value: SidebarMode }[] = [{ label: 'Текст', value: 'default' }, { label: 'Иконки', value: 'icon' }];
 const CONTENT_LAYOUTS: { label: string; value: ContentLayout }[] = [{ label: 'Полный', value: 'full' }, { label: 'Центр', value: 'centered' }];
 
-/**
- * @interface ThemeToggleProps
- * @description Пропсы для компонента ThemeToggle.
- */
 interface ThemeToggleProps {
-  /** @param {boolean} isCollapsed - Флаг, свернута ли боковая панель. */
   isCollapsed: boolean;
 }
 
-/**
- * @interface PreviewState
- * @description Определяет структуру локального состояния для предпросмотра.
- */
 type PreviewState = Partial<Omit<ReturnType<typeof useThemeStore.getState>, 'reset'>>;
 
 /**
@@ -77,7 +67,7 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     const handleReset = () => {
         resetTheme();
         setPreviews({});
-        toast.success('Настройки сброшены по умолчанию.');
+        // toast.success('Настройки сброшены по умолчанию.'); // УДАЛЕНО
     };
 
     const settingsConfig = {
@@ -100,7 +90,7 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     );
 
     const popoverContent = (
-        <div className={styles.menuContent}>
+      <div className={styles.menuContent}>
             <div className={`${styles.scrollableContent} customScrollbar`} onMouseLeave={() => setPreviews({})}>
                 <div className={styles.section}>
                     <div className={styles.labelGroup}>

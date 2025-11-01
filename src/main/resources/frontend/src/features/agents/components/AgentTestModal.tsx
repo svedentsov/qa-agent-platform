@@ -2,20 +2,55 @@ import React, { FC, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../../api';
-import { AgentDefinition } from '../../../types';
+import { AgentDefinition, AgentResult } from '../../../types';
 import { Modal } from '../../../components/Modal';
 import { CodeBlock } from '../../chat/components/CodeBlock';
 import styles from './AgentTestModal.module.css';
 
-/**
- * @interface AgentTestModalProps
- * @description Пропсы для модального окна тестирования агента.
- */
 interface AgentTestModalProps {
   isOpen: boolean;
   onClose: () => void;
   agent: AgentDefinition | null;
 }
+
+/**
+ * Проверяет, является ли значение объектом с полями fileName и content.
+ */
+const isGeneratedFile = (value: any): value is { fileName: string; content: string } => {
+    return value && typeof value === 'object' && 'fileName' in value && 'content' in value;
+}
+
+/**
+ * Рендерит результаты работы агента, распознавая сгенерированный код.
+ */
+const ResultRenderer: FC<{ result: AgentResult | { error: string } }> = ({ result }) => {
+    if ('error' in result) {
+        return <CodeBlock language="text">{result.error}</CodeBlock>;
+    }
+
+    const { details } = result;
+    const generatedFile = details?.generatedTestFile || details?.codePatch;
+    const generatedFilesMap = details?.generated_files;
+
+    if (isGeneratedFile(generatedFile)) {
+        return <CodeBlock language="java" filePath={generatedFile.fileName}>{generatedFile.content}</CodeBlock>;
+    }
+
+    if (generatedFilesMap && typeof generatedFilesMap === 'object') {
+        return (
+            <>
+                {Object.entries(generatedFilesMap).map(([fileName, content]) => (
+                    <CodeBlock key={fileName} language={fileName.split('.').pop() || 'text'} filePath={fileName}>
+                        {content as string}
+                    </CodeBlock>
+                ))}
+            </>
+        );
+    }
+
+    return <CodeBlock language="json">{JSON.stringify(result, null, 2)}</CodeBlock>;
+}
+
 
 /**
  * Модальное окно для интерактивного тестирования одного агента.
@@ -24,11 +59,10 @@ interface AgentTestModalProps {
  */
 export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent }) => {
   const [args, setArgs] = useState('{}');
-  const [result, setResult] = useState<any | null>(null);
+  const [result, setResult] = useState<AgentResult | { error: string } | null>(null);
 
-  const testMutation = useMutation({
-    mutationFn: (variables: { agentName: string; args: Record<string, any> }) =>
-      api.testAgent(variables.agentName, variables.args),
+  const testMutation = useMutation<AgentResult, Error, { agentName: string; args: Record<string, any> }>({
+    mutationFn: (variables) => api.testAgent(variables.agentName, variables.args),
     onSuccess: (data) => {
       setResult(data);
       toast.success(`Агент ${agent?.name} успешно выполнен.`);
@@ -78,7 +112,7 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
       {(result || testMutation.isPending) && (
         <div className={styles.resultContainer}>
             {testMutation.isPending && <p>Ожидание результата...</p>}
-            {result && <CodeBlock language="json">{JSON.stringify(result, null, 2)}</CodeBlock>}
+            {result && <ResultRenderer result={result} />}
         </div>
       )}
     </Modal>

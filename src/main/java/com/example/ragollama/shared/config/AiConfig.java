@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.config;
 
+import com.example.ragollama.agent.finops.domain.LlmUsageTracker;
 import com.example.ragollama.consciousness.SystemPromptAdvisor;
 import com.example.ragollama.rag.embedding.NormalizingEmbeddingModel;
 import com.example.ragollama.shared.config.properties.AppProperties;
@@ -33,17 +34,9 @@ import org.springframework.web.client.RestClient;
 public class AiConfig {
     private final AppProperties appProperties;
 
-    /**
-     * Переопределяет стандартный бин OllamaApi, чтобы внедрить `RestClient` с
-     * настроенными под долгие LLM-запросы таймаутами.
-     *
-     * @param ollamaBaseUrl URL-адрес Ollama из конфигурации.
-     * @return Сконфигурированный {@link OllamaApi}.
-     */
     @Bean
     @Primary
     public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
-        // Настраиваем таймауты. 30 минут - более чем достаточно для большинства моделей.
         var ollamaHttpClientProps = appProperties.httpClient().ollama();
         var requestConfig = RequestConfig.custom()
                 .setConnectionRequestTimeout(Timeout.of(appProperties.httpClient().connectTimeout()))
@@ -61,37 +54,22 @@ public class AiConfig {
 
         var requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);
 
-        // Создаем строитель RestClient, который будет передан в OllamaApi.Builder
         var restClientBuilder = RestClient.builder()
                 .baseUrl(ollamaBaseUrl)
                 .requestFactory(requestFactory)
                 .defaultStatusHandler(new DefaultResponseErrorHandler());
 
-        // Используем официальный Builder для OllamaApi и передаем ему наш кастомный строитель
         return OllamaApi.builder()
                 .restClientBuilder(restClientBuilder)
                 .build();
     }
 
-    /**
-     * Создает бин EmbeddingModel-декоратора, который добавляет L2-нормализацию
-     * ко всем сгенерированным векторам для улучшения качества косинусного сходства.
-     *
-     * @param ollamaEmbeddingModel Стандартный бин, предоставляемый Spring AI.
-     * @return Декоратор, который будет использоваться в приложении как основная EmbeddingModel.
-     */
     @Bean
     @Primary
     public EmbeddingModel normalizingEmbeddingModel(OllamaEmbeddingModel ollamaEmbeddingModel) {
         return new NormalizingEmbeddingModel(ollamaEmbeddingModel);
     }
 
-    /**
-     * Предоставляет основной бин {@link ChatClient} для использования в приложении.
-     *
-     * @param ollamaChatModel Модель чата, автоматически сконфигурированная Spring AI.
-     * @return Готовый к использованию {@link ChatClient}.
-     */
     @Bean
     @Primary
     public ChatClient chatClient(OllamaChatModel ollamaChatModel) {
@@ -106,6 +84,7 @@ public class AiConfig {
      * @param llmRouterService    Сервис-роутер для выбора оптимальной модели.
      * @param resilientExecutor   Декоратор для обеспечения отказоустойчивости.
      * @param systemPromptAdvisor Сервис для динамического внедрения "личности" в промпты.
+     * @param usageTracker        Сервис для асинхронной записи использования токенов.
      * @return Полностью сконфигурированный и готовый к использованию {@link LlmClient}.
      */
     @Bean
@@ -113,13 +92,15 @@ public class AiConfig {
             LlmGateway llmGateway,
             LlmRouterService llmRouterService,
             ResilientLlmExecutor resilientExecutor,
-            SystemPromptAdvisor systemPromptAdvisor
+            SystemPromptAdvisor systemPromptAdvisor,
+            LlmUsageTracker usageTracker
     ) {
         return new LlmClient(
                 llmGateway,
                 llmRouterService,
                 resilientExecutor,
-                systemPromptAdvisor
+                systemPromptAdvisor,
+                usageTracker
         );
     }
 }

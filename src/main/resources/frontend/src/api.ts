@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, SimulationResult } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -176,7 +176,7 @@ export const api = {
 
   // --- Agent Registry API (Read-only) ---
   getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
-  testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
+  testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
 
   // --- L6 Monitor API ---
   getEmotionState: () => handleApi(() => apiClient<AiEmotionState>('/monitor/emotion-state')),
@@ -184,6 +184,13 @@ export const api = {
   getConsciousnessLog: () => handleApi(() => apiClient<AiConsciousnessLogDto[]>('/monitor/consciousness-log')),
   getAutonomousGoals: () => handleApi(() => apiClient<AutonomousGoalDto[]>('/monitor/autonomous-goals')),
   seedMonitorData: () => handleApi(() => apiClientVoid('/debug/seed-monitor-data', { method: 'POST' })),
+
+  // --- L6/L7 Cognitive Engine API ---
+  runSimulation: (hypotheticalGoal: string) =>
+    handleApi(() => apiClient<AgentResult>(`/cognitive-engine/simulate`, {
+      method: 'POST',
+      body: JSON.stringify({ hypotheticalGoal })
+    })),
 };
 
 /**

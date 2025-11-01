@@ -1,7 +1,7 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { v4 as uuidv4 } from 'uuid';
 import toast from 'react-hot-toast';
+import { v4 as uuidv4 } from 'uuid';
 import { useStreamManager } from './useStreamManager';
 import { Message } from '../types';
 import { useStreamingStore } from '../state/streamingStore';
@@ -10,9 +10,6 @@ import { useFileUpload } from '../features/file-manager/useFileUpload';
 
 /**
  * Хук, инкапсулирующий всю бизнес-логику действий пользователя в чате.
- * @param sessionId - ID текущей сессии чата.
- * @param searchInputRef - Ref на поле поиска для управления фокусом.
- * @returns Объект с функциями для взаимодействия с чатом и флагами состояния.
  */
 export function useChatInteraction(sessionId: string, searchInputRef: React.RefObject<HTMLInputElement>) {
   const queryClient = useQueryClient();
@@ -74,7 +71,6 @@ export function useChatInteraction(sessionId: string, searchInputRef: React.RefO
       }),
       {
         loading: 'Загрузка файла...',
-        success: 'Файл загружен и прикреплен!',
         error: 'Ошибка при загрузке файла.',
       }
     );

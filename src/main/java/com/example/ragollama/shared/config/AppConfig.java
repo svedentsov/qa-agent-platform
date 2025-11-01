@@ -1,6 +1,7 @@
 package com.example.ragollama.shared.config;
 
 import com.example.ragollama.shared.config.properties.AppProperties;
+import com.example.ragollama.shared.config.properties.ExecutorProperties;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,16 +38,13 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Основной конфигурационный класс приложения.
- * <p>
- * В этой версии восстановлена конфигурация для блокирующего JDBC,
- * так как она является обязательной зависимостью для автоконфигурации
- * Spring AI PgVectorStore.
  */
 @Configuration
 @RequiredArgsConstructor
 public class AppConfig {
 
     private final AppProperties appProperties;
+    private final ExecutorProperties executorProperties; // Новая зависимость
     private final DataSourceProperties dataSourceProperties;
 
     @PostConstruct
@@ -54,11 +52,6 @@ public class AppConfig {
         Hooks.enableAutomaticContextPropagation();
     }
 
-    /**
-     * Создает и настраивает основной, строгий бин ObjectMapper.
-     *
-     * @return Сконфигурированный экземпляр ObjectMapper.
-     */
     @Bean
     @Primary
     public ObjectMapper objectMapper() {
@@ -68,13 +61,6 @@ public class AppConfig {
                 .findAndRegisterModules();
     }
 
-    /**
-     * Создает отдельный, "снисходительный" бин ObjectMapper для парсинга
-     * потенциально "грязных" JSON-ответов от LLM.
-     *
-     * @param primaryObjectMapper Основной, строго настроенный ObjectMapper.
-     * @return Новый экземпляр ObjectMapper с включенными флагами для гибкого парсинга.
-     */
     @Bean
     @Qualifier("permissiveObjectMapper")
     public ObjectMapper permissiveObjectMapper(ObjectMapper primaryObjectMapper) {
@@ -85,12 +71,6 @@ public class AppConfig {
                 .enable(JsonParser.Feature.ALLOW_TRAILING_COMMA);
     }
 
-    /**
-     * Создает и настраивает глобальный WebClient.Builder с таймаутами.
-     *
-     * @param objectMapper Сконфигурированный ObjectMapper.
-     * @return Преднастроенный WebClient.Builder.
-     */
     @Bean
     @Primary
     public WebClient.Builder webClientBuilder(ObjectMapper objectMapper) {
@@ -109,15 +89,6 @@ public class AppConfig {
                 });
     }
 
-    /**
-     * Явно создает бин {@link DataSource} для JDBC-компонентов.
-     * <p>
-     * <b>ВАЖНО:</b> Этот бин необходим для работы `PgVectorStore` из Spring AI
-     * и для Flyway. Он не должен использоваться напрямую в бизнес-логике
-     * приложения, чтобы не нарушать реактивную модель.
-     *
-     * @return Сконфигурированный {@link DataSource}.
-     */
     @Bean
     public DataSource dataSource() {
         return DataSourceBuilder.create()
@@ -128,68 +99,38 @@ public class AppConfig {
                 .build();
     }
 
-    /**
-     * Создает бин {@link JdbcTemplate}.
-     * <p>
-     * <b>ВАЖНО:</b> Этот бин является обязательной зависимостью для
-     * `PgVectorStoreAutoConfiguration` в Spring AI. Его использование
-     * в других частях приложения (контроллерах, сервисах) **строго не рекомендуется**,
-     * так как это блокирующая операция, нарушающая принципы WebFlux.
-     *
-     * @param dataSource Бин DataSource.
-     * @return Готовый к использованию JdbcTemplate.
-     */
     @Bean
     public JdbcTemplate jdbcTemplate(DataSource dataSource) {
         return new JdbcTemplate(dataSource);
     }
 
-
-    /**
-     * Создает основной пул потоков для общих асинхронных задач.
-     *
-     * @return Сконфигурированный AsyncTaskExecutor.
-     */
     @Bean
     @Primary
     public AsyncTaskExecutor applicationTaskExecutor() {
-        return createExecutor(appProperties.taskExecutor(), "app-async-");
+        return createExecutor(executorProperties.getApplication());
     }
 
-    /**
-     * Создает выделенный пул потоков для долгих вызовов к LLM.
-     *
-     * @return Сконфигурированный AsyncTaskExecutor.
-     */
     @Bean
     public AsyncTaskExecutor llmTaskExecutor() {
-        return createExecutor(appProperties.llmExecutor(), "llm-async-");
+        return createExecutor(executorProperties.getLlm());
     }
 
-    /**
-     * Создает выделенный пул потоков для блокирующих операций с БД (через JdbcTemplate).
-     *
-     * @return Сконфигурированный AsyncTaskExecutor.
-     */
     @Bean
     public AsyncTaskExecutor databaseTaskExecutor() {
-        return createExecutor(appProperties.dbExecutor(), "db-async-");
+        return createExecutor(executorProperties.getDatabase());
     }
 
-    private AsyncTaskExecutor createExecutor(AppProperties.TaskExecutor props, String prefix) {
+    private AsyncTaskExecutor createExecutor(ExecutorProperties.TaskExecutor props) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(props.corePoolSize());
-        executor.setMaxPoolSize(props.maxPoolSize());
-        executor.setQueueCapacity(props.queueCapacity());
-        executor.setThreadNamePrefix(prefix);
+        executor.setCorePoolSize(props.getCorePoolSize());
+        executor.setMaxPoolSize(props.getMaxPoolSize());
+        executor.setQueueCapacity(props.getQueueCapacity());
+        executor.setThreadNamePrefix(props.getThreadNamePrefix());
         executor.setTaskDecorator(new ContextAwareTaskDecorator());
         executor.initialize();
         return executor;
     }
 
-    /**
-     * Декоратор задач, обеспечивающий проброс контекста MDC в асинхронные потоки.
-     */
     static class ContextAwareTaskDecorator implements TaskDecorator {
         @Override
         @NonNull
@@ -208,11 +149,6 @@ public class AppConfig {
         }
     }
 
-    /**
-     * Создает планировщик для библиотеки Resilience4j.
-     *
-     * @return ScheduledExecutorService.
-     */
     @Bean(name = "resilience4jScheduler", destroyMethod = "shutdown")
     public ScheduledExecutorService resilience4jScheduler() {
         return Executors.newSingleThreadScheduledExecutor(r -> {

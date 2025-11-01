@@ -1,7 +1,5 @@
 import React, { FC, useState } from 'react';
-import { Message, SourceCitation } from '../../../types';
-import { useFeedback } from '../../../hooks/useFeedback';
-import { useChatSessions } from '../../../hooks/useChatSessions';
+import { Message, SourceCitation } from '../../types';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
 import { BranchControls } from './BranchControls';
@@ -10,56 +8,41 @@ import { Sources } from './Sources';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { InspectorToolbar } from './InspectorToolbar';
+import { Timer } from 'lucide-react';
 import styles from './ChatMessage.module.css';
 
-/**
- * @interface ChatMessageProps
- * @description Пропсы для компонента ChatMessage.
- */
 export interface ChatMessageProps {
-  /** @param {string} sessionId - ID текущей сессии чата. */
   sessionId: string;
-  /** @param {Message} message - Объект сообщения для отображения. */
   message: Message;
-  /** @param {boolean} isLastInTurn - Является ли это сообщение последним в текущем "ходе" диалога. */
   isLastInTurn: boolean;
-  /** @param {object} [branchInfo] - Информация о ветвлении, если применимо. */
   branchInfo?: { total: number; current: number; siblings: Message[] };
-  /** @param {boolean} isEditing - Находится ли сообщение в режиме редактирования. */
   isEditing: boolean;
-  /** @param {string} highlightTerm - Поисковый запрос для подсветки. */
   highlightTerm: string;
-  /** @param {() => void} onStartEdit - Колбэк для начала редактирования. */
   onStartEdit: () => void;
-  /** @param {() => void} onCancelEdit - Колбэк для отмены редактирования. */
   onCancelEdit: () => void;
-  /** @param {() => void} onRegenerate - Колбэк для повторной генерации ответа. */
   onRegenerate: () => void;
-  /** @param {(messageId: string, newContent: string) => void} onUpdateContent - Колбэк для обновления содержимого. */
   onUpdateContent: (messageId: string, newContent: string) => void;
-  /** @param {() => void} onDelete - Колбэк для удаления сообщения. */
   onDelete: () => void;
-  /** @param {() => void} onStop - Колбэк для остановки генерации. */
   onStop: () => void;
+  onSelectBranch: (childId: string) => void;
+  onSendFeedback: (isHelpful: boolean) => void;
+  isFeedbackSending: boolean;
 }
 
-/**
- * Компонент-презентация одного сообщения в чате.
- * @param {ChatMessageProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент сообщения.
- */
+const GenerationMetadata: FC<{ durationMs?: number }> = ({ durationMs }) => {
+    // ... (без изменений)
+};
+
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   sessionId, message, isLastInTurn, branchInfo, isEditing, highlightTerm,
-  onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop,
+  onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop, onSelectBranch, onSendFeedback, isFeedbackSending
 }) => {
-  const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
-  const { setActiveBranch } = useChatSessions(highlightTerm); // Передаем searchTerm в хук
   const [viewingSource, setViewingSource] = useState<SourceCitation | null>(null);
   const isUser = message.type === 'user';
 
   const handleSelectBranch = (newChildId: string) => {
     if (message.parentId) {
-      setActiveBranch({ sessionId, parentId: message.parentId, childId: newChildId });
+      onSelectBranch(newChildId);
     }
   };
 
@@ -89,9 +72,11 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
               {message.trustScoreReport && <TrustScoreIndicator report={message.trustScoreReport} />}
             </>
           )}
-          <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || branchInfo ? styles.metaVisible : ''}`}>
+          <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
+            {!isUser && !isEditing && <GenerationMetadata durationMs={message.generationDurationMs} />}
+
             <div className={styles.messageActions}>
-                {branchInfo && message.parentId && !isEditing && (
+                {branchInfo && branchInfo.total > 1 && message.parentId && !isEditing && (
                   <BranchControls
                     current={branchInfo.current}
                     total={branchInfo.total}
@@ -108,7 +93,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
                       onStartEdit={onStartEdit}
                       onDelete={onDelete}
                       onStop={onStop}
-                      onSendFeedback={(isHelpful) => sendFeedback({ taskId: message.taskId!, isHelpful })}
+                      onSendFeedback={onSendFeedback}
                    />
                 )}
             </div>

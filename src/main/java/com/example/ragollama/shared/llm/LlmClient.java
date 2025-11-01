@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.llm;
 
+import com.example.ragollama.agent.finops.domain.LlmUsageTracker;
 import com.example.ragollama.consciousness.SystemPromptAdvisor;
 import com.example.ragollama.shared.llm.model.LlmResponse;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -11,11 +12,11 @@ import reactor.core.publisher.Mono;
 import reactor.util.function.Tuple2;
 import reactor.util.function.Tuples;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /**
  * Клиент-оркестратор для взаимодействия с LLM, адаптированный для Project Reactor.
- * <p>
- * В эту версию добавлена интеграция с {@link SystemPromptAdvisor} для
- * динамического внедрения "личностных" инструкций в промпт.
+ * Включает корректную логику трекинга использования токенов для потоковых ответов.
  */
 @Component
 public class LlmClient {
@@ -24,6 +25,7 @@ public class LlmClient {
     private final LlmRouterService llmRouterService;
     private final ResilientLlmExecutor resilientExecutor;
     private final SystemPromptAdvisor systemPromptAdvisor;
+    private final LlmUsageTracker usageTracker;
 
     /**
      * Конструктор для внедрения зависимостей.
@@ -32,12 +34,14 @@ public class LlmClient {
             LlmGateway llmGateway,
             LlmRouterService llmRouterService,
             ResilientLlmExecutor resilientExecutor,
-            SystemPromptAdvisor systemPromptAdvisor
+            SystemPromptAdvisor systemPromptAdvisor,
+            LlmUsageTracker usageTracker
     ) {
         this.llmGateway = llmGateway;
         this.llmRouterService = llmRouterService;
         this.resilientExecutor = resilientExecutor;
         this.systemPromptAdvisor = systemPromptAdvisor;
+        this.usageTracker = usageTracker;
     }
 
 
@@ -54,8 +58,6 @@ public class LlmClient {
 
     /**
      * Выполняет асинхронный, не-потоковый вызов к LLM с возможностью запросить JSON-ответ.
-     * <p>
-     * Перед выполнением запроса, метод обогащает промпт динамической "личностной" инструкцией.
      *
      * @param prompt     Промпт для LLM.
      * @param capability Требуемый уровень возможностей модели.
@@ -82,7 +84,10 @@ public class LlmClient {
     }
 
     /**
-     * Выполняет потоковый вызов к LLM, обогащая промпт "личностью".
+     * Выполняет потоковый вызов к LLM и обеспечивает трекинг использования токенов.
+     * <p>
+     * Использует оператор {@code doFinally} для перехвата завершения потока и
+     * {@link AtomicReference} для хранения последнего чанка, который содержит метаданные.
      *
      * @param prompt     Промпт для LLM.
      * @param capability Требуемый уровень возможностей модели.
@@ -99,27 +104,29 @@ public class LlmClient {
                     Prompt finalPrompt = injectPersonality(prompt, personalityInjection);
                     OllamaOptions options = buildOptions(modelName, false);
 
+                    // AtomicReference для хранения последнего элемента с метаданными
+                    final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
+
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options))
-                            .map(chatResponse -> chatResponse.getResult().getOutput().getText());
+                            .doOnNext(lastResponseRef::set) // Обновляем ссылку на каждый новый элемент
+                            .map(chatResponse -> chatResponse.getResult().getOutput().getText())
+                            .doFinally(signalType -> { // Выполняется при любом завершении потока
+                                ChatResponse lastResponse = lastResponseRef.get();
+                                if (lastResponse != null && lastResponse.getMetadata() != null && lastResponse.getMetadata().getUsage() != null) {
+                                    usageTracker.trackUsage(modelName, toLlmResponse(lastResponse)).subscribe();
+                                }
+                            });
                 });
     }
 
-    /**
-     * Внедряет поведенческую инструкцию в начало промпта.
-     */
     private Prompt injectPersonality(Prompt originalPrompt, String injection) {
         if (injection == null || injection.isBlank()) {
             return originalPrompt;
         }
-        // Создаем новый промпт, добавляя инструкцию в начало.
-        // Это более надежно, чем модификация существующих инструкций.
         String newContent = injection + "\n\n---\n\n" + originalPrompt.getContents();
         return new Prompt(newContent, originalPrompt.getOptions());
     }
 
-    /**
-     * Собирает объект {@link OllamaOptions} для вызова API.
-     */
     private OllamaOptions buildOptions(String modelName, boolean isJson) {
         OllamaOptions options = new OllamaOptions();
         options.setModel(modelName);
@@ -129,9 +136,6 @@ public class LlmClient {
         return options;
     }
 
-    /**
-     * Преобразует низкоуровневый {@link ChatResponse} в наш унифицированный доменный объект.
-     */
     private LlmResponse toLlmResponse(ChatResponse chatResponse) {
         return new LlmResponse(
                 chatResponse.getResult().getOutput().getText(),

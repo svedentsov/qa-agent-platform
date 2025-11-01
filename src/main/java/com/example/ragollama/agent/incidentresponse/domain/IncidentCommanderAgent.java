@@ -13,17 +13,10 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Мета-агент L4-уровня, выступающий в роли "AI Incident Commander".
- * <p>
- * Получив сводный отчет об инциденте, этот агент не выполняет действия
- * напрямую, а использует {@link WorkflowPlannerAgent} для построения
- * динамического плана реагирования (DAG). Затем он делегирует выполнение
- * этого плана {@link WorkflowExecutionService}.
- * <p>
- * Такой подход обеспечивает максимальную гибкость и расширяемость системы
- * реагирования на инциденты.
  */
 @Slf4j
 @Component
@@ -35,33 +28,21 @@ public class IncidentCommanderAgent implements ToolAgent {
     private final WorkflowExecutionService executionService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "incident-commander-agent";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Планирует и запускает рабочий процесс реагирования на инцидент.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("incidentReport") instanceof IncidentReport;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         IncidentReport report = (IncidentReport) context.payload().get("incidentReport");
@@ -73,7 +54,7 @@ public class IncidentCommanderAgent implements ToolAgent {
             return plannerAgent.createWorkflow(goal, Map.of("incidentReport", reportJson))
                     .flatMap(workflow -> {
                         log.info("IncidentCommander: план из {} шагов получен. Запуск исполнителя...", workflow.size());
-                        return executionService.executeWorkflow(workflow, context);
+                        return executionService.executeWorkflow(workflow, context, UUID.randomUUID());
                     })
                     .map(results -> new AgentResult(
                             getName(),

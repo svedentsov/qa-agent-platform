@@ -4,6 +4,7 @@ import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditRequest;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditResponse;
+import com.example.ragollama.agent.accessibility.domain.AccessibilityAuditorAgent;
 import com.example.ragollama.agent.accessibility.mappers.AccessibilityMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -30,7 +31,7 @@ import java.util.List;
  *     <li>Делегирование всей бизнес-логики сервисному слою через вызов именованного конвейера.</li>
  *     <li>Преобразование финального результата конвейера в публичный DTO ответа.</li>
  * </ul>
- * Использование `invoke()` вместо `invokeSingle()` обеспечивает слабую связанность
+ * Использование `invoke()` обеспечивает слабую связанность
  * и позволяет изменять состав конвейера без модификации контроллера.
  */
 @RestController
@@ -64,22 +65,32 @@ public class AccessibilityAgentController {
     @ApiResponse(responseCode = "400", description = "Некорректный запрос (например, пустой HTML)")
     public Mono<AccessibilityAuditResponse> auditAccessibility(@Valid @RequestBody AccessibilityAuditRequest request) {
         return orchestratorService.invoke("accessibility-audit-pipeline", request.toAgentContext())
-                .map(this::extractFinalResult)
+                .map(this::findAuditorResult)
                 .map(accessibilityMapper::toResponseDto);
     }
 
     /**
-     * Извлекает результат последнего агента из списка результатов конвейера.
+     * Извлекает из результатов работы конвейера результат, произведенный
+     * целевым агентом-аудитором, по его имени.
+     * <p>
+     * Этот подход делает контракт между контроллером и конвейером явным и
+     * устойчивым к изменениям в структуре конвейера, в отличие от хрупкого
+     * `results.getLast()`.
      *
      * @param results Список результатов от всех агентов в конвейере.
-     * @return Финальный {@link AgentResult}.
-     * @throws IllegalStateException если конвейер не вернул ни одного результата.
+     * @return Финальный {@link AgentResult} от агента {@link AccessibilityAuditorAgent}.
+     * @throws IllegalStateException если конвейер не вернул ожидаемого результата.
      */
-    private AgentResult extractFinalResult(List<AgentResult> results) {
+    private AgentResult findAuditorResult(List<AgentResult> results) {
         if (results == null || results.isEmpty()) {
             throw new IllegalStateException("Внутренняя ошибка: конвейер не вернул результат.");
         }
-        // В последовательном конвейере нас интересует результат последнего шага.
-        return results.getLast();
+        // Ищем результат по имени агента, чтобы разорвать зависимость от порядка выполнения.
+        return results.stream()
+                .filter(result -> "accessibility-auditor".equals(result.agentName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Нарушение контракта: конвейер не вернул результат от агента 'accessibility-auditor'."
+                ));
     }
 }

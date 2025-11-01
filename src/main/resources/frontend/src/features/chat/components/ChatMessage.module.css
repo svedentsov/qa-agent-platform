@@ -347,3 +347,20 @@
     opacity: 0.4;
     cursor: not-allowed;
 }
+
+.metaIndicator {
+    font-size: var(--font-size-xs);
+    font-style: italic;
+    color: hsl(var(--muted-foreground));
+    margin-left: 0.5rem;
+    animation: fadeIn 0.5s;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}

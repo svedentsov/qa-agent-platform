@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Сервис-фасад, предоставляющий единую точку входа для запуска
@@ -32,9 +33,11 @@ public class AutonomousGoalExecutor {
      */
     public Mono<List<AgentResult>> executeGoal(String goal, AgentContext initialContext) {
         log.info("Автономный исполнитель получил новую цель: '{}'", goal);
+        final UUID executionId = UUID.randomUUID(); // Генерируем ID для этого выполнения
+
         return plannerAgent.createWorkflow(goal, initialContext.payload())
-                .flatMap(workflow -> executionService.executeWorkflow(workflow, initialContext))
-                .doOnSuccess(results -> log.info("Автономная цель '{}' успешно выполнена. Результатов: {}", goal, results.size()))
+                .flatMap(workflow -> executionService.executeWorkflow(workflow, initialContext, executionId))
+                .doOnSuccess((List<AgentResult> results) -> log.info("Автономная цель '{}' успешно выполнена. Результатов: {}", goal, results.size()))
                 .doOnError(error -> log.error("Ошибка при выполнении автономной цели '{}'", goal, error));
     }
 }

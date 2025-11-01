@@ -13,10 +13,6 @@ import java.util.UUID;
 
 /**
  * Сущность, представляющая одно сообщение в диалоге, адаптированная для R2DBC.
- * <p>
- * В эту версию добавлено поле `version` с аннотацией {@link Version} для реализации
- * механизма оптимистичной блокировки, что предотвращает потерянные обновления
- * при одновременном редактировании.
  */
 @Getter
 @Setter
@@ -48,16 +44,14 @@ public class ChatMessage {
     @Column("content")
     private String content;
 
+    @Column("generation_duration_ms")
+    private Long generationDurationMs;
+
     @NotNull
     @CreatedDate
     @Column("created_at")
     private OffsetDateTime createdAt;
 
-    /**
-     * Поле для реализации оптимистичной блокировки.
-     * Spring Data R2DBC автоматически управляет этим полем:
-     * инкрементирует при каждом UPDATE и проверяет при сохранении.
-     */
     @Version
     private Long version;
 }

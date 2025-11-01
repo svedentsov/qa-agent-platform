@@ -8,25 +8,24 @@ const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 
 /**
  * Хук для управления сессиями чата с поддержкой поиска на стороне сервера.
- * @param {string} searchTerm - Поисковый запрос для фильтрации.
+ * @param {string} [searchTerm] - Поисковый запрос для фильтрации.
  * @returns Объект с данными о сессиях и отказоустойчивыми функциями-мутациями.
  */
-export function useChatSessions(searchTerm: string) {
+export function useChatSessions(searchTerm?: string) {
     const queryClient = useQueryClient();
     const { sessionId: currentSessionId } = useRouter();
-    const queryKey = [CHAT_SESSIONS_QUERY_KEY, searchTerm]; // Ключ теперь зависит от поискового запроса
+    const queryKey = searchTerm ? [CHAT_SESSIONS_QUERY_KEY, searchTerm] : [CHAT_SESSIONS_QUERY_KEY];
+    const baseQueryKey = [CHAT_SESSIONS_QUERY_KEY];
 
-    const { data: sessions = [], ...queryInfo } = useQuery<ChatSession[]>({
+    const { data, ...queryInfo } = useQuery<ChatSession[]>({
         queryKey,
         queryFn: () => api.getChatSessions(searchTerm),
-        // staleTime: 0, // Уменьшаем время кеширования для поисковых запросов
     });
 
     const createChatMutation = useMutation({
         mutationFn: api.createNewChat,
         onSuccess: (newChat) => {
-            queryClient.invalidateQueries({ queryKey: [CHAT_SESSIONS_QUERY_KEY] });
-            toast.success('Чат успешно создан!');
+            queryClient.invalidateQueries({ queryKey: baseQueryKey });
         },
         onError: (error: Error) => {
             toast.error(`Ошибка при создании чата: ${error.message}`);
@@ -36,8 +35,7 @@ export function useChatSessions(searchTerm: string) {
     const deleteChatMutation = useMutation({
         mutationFn: api.deleteChatSession,
         onSuccess: (_, sessionIdToDelete) => {
-            toast.success('Чат удален!');
-            queryClient.invalidateQueries({ queryKey: [CHAT_SESSIONS_QUERY_KEY] });
+            queryClient.invalidateQueries({ queryKey: baseQueryKey });
         },
         onError: (error: Error) => {
             toast.error(`Ошибка при удалении чата: ${error.message}`);
@@ -47,34 +45,31 @@ export function useChatSessions(searchTerm: string) {
     const renameChatMutation = useMutation({
         mutationFn: api.updateChatName,
         onMutate: async ({ sessionId, newName }) => {
-            await queryClient.cancelQueries({ queryKey: [CHAT_SESSIONS_QUERY_KEY] });
-            const previousSessions = queryClient.getQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY) ?? [];
-            queryClient.setQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY, old =>
+            await queryClient.cancelQueries({ queryKey: baseQueryKey });
+            const previousSessions = queryClient.getQueryData<ChatSession[]>(queryKey) ?? [];
+            queryClient.setQueryData<ChatSession[]>(queryKey, old =>
                 old?.map(session => session.sessionId === sessionId ? { ...session, chatName: newName } : session)
             );
             return { previousSessions };
         },
-        onSuccess: () => {
-            toast.success('Чат успешно переименован.');
-        },
         onError: (err: Error, variables, context) => {
             if (context?.previousSessions) {
-                queryClient.setQueryData(CHAT_SESSIONS_QUERY_KEY, context.previousSessions);
+                queryClient.setQueryData(queryKey, context.previousSessions);
             }
             toast.error(`Не удалось переименовать чат: ${err.message}`);
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: [CHAT_SESSIONS_QUERY_KEY] });
+            queryClient.invalidateQueries({ queryKey: baseQueryKey });
         },
     });
 
     const setActiveBranchMutation = useMutation({
         mutationFn: api.setActiveBranch,
         onMutate: async ({ sessionId, parentId, childId }) => {
-            await queryClient.cancelQueries({ queryKey: [CHAT_SESSIONS_QUERY_KEY] });
-            const previousSessions = queryClient.getQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY) ?? [];
+            await queryClient.cancelQueries({ queryKey: baseQueryKey });
+            const previousSessions = queryClient.getQueryData<ChatSession[]>(queryKey) ?? [];
 
-            queryClient.setQueryData<ChatSession[]>(CHAT_SESSIONS_QUERY_KEY, old =>
+            queryClient.setQueryData<ChatSession[]>(queryKey, old =>
                 old?.map(session => {
                     if (session.sessionId === sessionId) {
                         return { ...session, activeBranches: { ...(session.activeBranches || {}), [parentId]: childId } };
@@ -86,7 +81,7 @@ export function useChatSessions(searchTerm: string) {
         },
         onError: (err: Error, variables, context) => {
             if (context?.previousSessions) {
-                queryClient.setQueryData(CHAT_SESSIONS_QUERY_KEY, context.previousSessions);
+                queryClient.setQueryData(queryKey, context.previousSessions);
             }
             toast.error(`Ошибка при выборе ветки: ${err.message}`);
         },
@@ -96,7 +91,7 @@ export function useChatSessions(searchTerm: string) {
     });
 
     return {
-        sessions,
+        sessions: data ?? [], // <-- КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: Гарантируем, что всегда возвращается массив.
         ...queryInfo,
         createChat: createChatMutation.mutateAsync,
         deleteChat: deleteChatMutation.mutate,

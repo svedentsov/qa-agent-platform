@@ -9,9 +9,11 @@ import org.aspectj.lang.annotation.Aspect;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
+
 /**
  * Аспект для перехвата выполнения всех QaAgent-ов и регистрации
- * событий успеха/неудачи в CoreEmotionStateService.
+ * событий успеха/неудачи в CoreEmotionStateService с полным контекстом.
  */
 @Aspect
 @Component
@@ -38,15 +40,20 @@ public class AutonomousAgentAspect {
             Mono<AgentResult> resultMono = (Mono<AgentResult>) returnValue;
 
             return resultMono.doOnSuccess(result -> {
-                if (result.status() == AgentResult.Status.SUCCESS) {
-                    emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.AGENT_SUCCESS).subscribe();
-                } else {
-                    emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.AGENT_FAILURE).subscribe();
-                }
-                log.trace("Aspekt: Зарегистрировано событие для агента {}", agentName);
+                CoreEmotionStateService.EmotionEvent event = (result.status() == AgentResult.Status.SUCCESS)
+                        ? CoreEmotionStateService.EmotionEvent.AGENT_SUCCESS
+                        : CoreEmotionStateService.EmotionEvent.AGENT_FAILURE;
+
+                emotionStateService.recordEvent(event, agentName, result.details()).subscribe();
+                log.trace("Аспект: Зарегистрировано событие {} для агента {}", event, agentName);
+
             }).doOnError(error -> {
-                emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.AGENT_FAILURE).subscribe();
-                log.trace("Aspekt: Зарегистрировано событие FAILURE для агента {} из-за ошибки", agentName);
+                emotionStateService.recordEvent(
+                        CoreEmotionStateService.EmotionEvent.AGENT_FAILURE,
+                        agentName,
+                        Map.of("error", error.getMessage())
+                ).subscribe();
+                log.trace("Аспект: Зарегистрировано событие FAILURE для агента {} из-за ошибки", agentName);
             });
         }
         return returnValue;

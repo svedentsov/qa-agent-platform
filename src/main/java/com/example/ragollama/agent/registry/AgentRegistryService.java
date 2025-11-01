@@ -51,7 +51,7 @@ public class AgentRegistryService {
         }
         agentMap.put(definition.name(), agentBean);
         definitionMap.put(definition.name(), definition);
-        log.info("Агент '{}' (Уровень: {}) успешно зарегистрирован.", definition.name(), definition.level());
+        log.info("Агент зарегистрирован '{}'.", definition.name());
     }
 
     /**

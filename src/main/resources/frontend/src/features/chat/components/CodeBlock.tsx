@@ -1,8 +1,8 @@
-import React, { useState, FC, memo } from 'react';
+import React, { useState, FC, memo, ReactNode } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { darcula } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, FileCode2 } from 'lucide-react';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import styles from './CodeBlock.module.css';
 
@@ -11,20 +11,18 @@ import styles from './CodeBlock.module.css';
  * @description Пропсы для компонента CodeBlock.
  */
 interface CodeBlockProps {
-  /** @param {string} language - Язык программирования для подсветки синтаксиса. */
   language: string;
-  /** @param {string} children - Код для отображения. */
   children: string;
-  /** @param {string} [highlightTerm] - Опциональный поисковый запрос для подсветки. */
+  filePath?: string;
   highlightTerm?: string;
 }
 
 /**
- * Компонент для отображения блоков кода с подсветкой синтаксиса, кнопкой копирования и подсветкой поиска.
+ * Компонент для отображения блоков кода с подсветкой синтаксиса, путем к файлу и кнопкой копирования.
  * @param {CodeBlockProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
-export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, highlightTerm = '' }) => {
+export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePath, highlightTerm = '' }) => {
   const [isCopied, setIsCopied] = useState(false);
 
   const handleCopy = () => {
@@ -39,11 +37,6 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, highlig
 
   const Icon = isCopied ? Check : Copy;
 
-  /**
-   * Кастомный рендерер для тега <code>. Он оборачивает результат работы
-   * SyntaxHighlighter в наш рекурсивный TextHighlighter, чтобы добавить
-   * подсветку поиска поверх подсветки синтаксиса.
-   */
   const CodeTag = ({ children: codeContent, ...props }: React.HTMLAttributes<HTMLElement>) => (
     <code {...props}>
       <TextHighlighter highlight={highlightTerm}>
@@ -55,7 +48,15 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, highlig
   return (
     <div className={styles.codeBlockWrapper}>
       <div className={styles.codeHeader}>
-        <span>{language}</span>
+        <div className={styles.headerLeft}>
+          {filePath && (
+            <div className={styles.filePath} title={filePath}>
+                <FileCode2 size={14} />
+                <span>{filePath.split('/').pop()}</span>
+            </div>
+          )}
+          <span>{language}</span>
+        </div>
         <button
           className={styles.btnCopy}
           onClick={handleCopy}

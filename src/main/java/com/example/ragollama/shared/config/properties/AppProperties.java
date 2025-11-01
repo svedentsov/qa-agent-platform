@@ -11,9 +11,8 @@ import java.time.Duration;
 
 /**
  * Главный класс для кастомных настроек приложения, загружаемых из application.yml с префиксом "app".
- * Этот record-класс является "корневым" для общей конфигурации приложения, в то время как
- * более специфичные модули (retrieval, ingestion, reranking) имеют свои собственные
- * классы @ConfigurationProperties для лучшей инкапсуляции.
+ * Этот record-класс является "корневым" для общей конфигурации приложения.
+ * Специфичные модули (retrieval, ingestion, executors) имеют свои классы @ConfigurationProperties.
  */
 @Validated
 @ConfigurationProperties(prefix = "app")
@@ -23,9 +22,6 @@ public record AppProperties(
         @NotNull Context context,
         @NotNull Chat chat,
         @NotNull HttpClient httpClient,
-        @NotNull TaskExecutor taskExecutor,
-        @NotNull TaskExecutor llmExecutor,
-        @NotNull TaskExecutor dbExecutor,
         @NotNull VectorStoreProperties vectorStore,
         @NotNull Expansion expansion,
         @NotNull Rag rag
@@ -86,18 +82,6 @@ public record AppProperties(
     }
 
     /**
-     * Настройки для пула асинхронных задач.
-     */
-    @Validated
-    public record TaskExecutor(
-            @Min(1) int corePoolSize,
-            @Min(1) int maxPoolSize,
-            @Min(0) int queueCapacity,
-            @NotBlank String threadNamePrefix
-    ) {
-    }
-
-    /**
      * Настройки, специфичные для векторного хранилища.
      */
     @Validated
@@ -122,7 +106,6 @@ public record AppProperties(
 
     /**
      * Общие настройки для RAG-конвейера.
-     * Специфичные настройки (retrieval, reranking) вынесены в отдельные классы.
      */
     @Validated
     public record Rag(

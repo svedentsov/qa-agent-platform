@@ -2,7 +2,6 @@ import React, { FC } from 'react';
 import { useRouter } from '../hooks/useRouter';
 import { AgentsPageToolbar } from '../features/agents/components/AgentsPageToolbar';
 import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
-import { L6MonitorPageToolbar } from '../features/monitor/components/L6MonitorPageToolbar';
 import { useFilteredAgents } from '../features/agents/useAgentsPageStore';
 import styles from './Header.module.css';
 
@@ -32,10 +31,6 @@ export const Header: FC = () => {
             const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : '';
             return { title: `Каталог агентов${countSuffix}`, Toolbar: AgentsPageToolbar };
         }
-        if (pathname.startsWith('/monitor')) {
-            return { title: 'L6: Монитор Ядра Сознания', Toolbar: L6MonitorPageToolbar };
-        }
-        // Условие для чата удалено, так как компонент не будет рендериться на этой странице.
         return { title: 'Платформа AI Агентов', Toolbar: null };
     };
 

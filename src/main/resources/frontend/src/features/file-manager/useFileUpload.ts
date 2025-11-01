@@ -2,20 +2,14 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { api } from '../../api';
-import { FileDto, UploadProgress } from '../../types';
+import { api } from '@/api'; // <-- ИСПРАВЛЕННЫЙ ИМПОРТ
+import { FileDto, UploadProgress } from '@/types'; // <-- ИСПРАВЛЕННЫЙ ИМПОРТ
 
 const CONCURRENT_UPLOADS = 3;
 const FILES_QUERY_KEY = 'files';
 
 type SingleUploadVariables = { file: File; uploadId: string };
 
-/**
- * @typedef UploadResult
- * @description Результат выполнения пакетной загрузки.
- * @property {FileDto[]} successful - Список успешно загруженных файлов.
- * @property {File[]} failed - Список файлов, которые не удалось загрузить.
- */
 type UploadResult = {
     successful: FileDto[];
     failed: File[];
@@ -75,7 +69,7 @@ export function useFileUpload() {
         await Promise.all(workers);
 
         if (successful.length > 0) {
-            toast.success(`${successful.length} из ${filesToUpload.length} файлов успешно загружено!`);
+            toast.success(`Загружено файлов: ${successful.length}`);
             await queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] });
         }
 

@@ -8,6 +8,7 @@ import com.example.ragollama.chat.domain.model.ChatSession;
 import com.example.ragollama.chat.domain.model.MessageRole;
 import com.example.ragollama.orchestration.dto.MessageDto;
 import com.example.ragollama.shared.config.properties.AppProperties;
+import com.example.ragollama.shared.task.AsyncTaskRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -15,6 +16,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,12 +30,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class DialogManager {
 
-    public record TurnContext(UUID sessionId, UUID userMessageId, List<Message> history) {
-    }
+    public record TurnContext(UUID sessionId, UUID userMessageId, List<Message> history) {}
 
     private final ChatHistoryService chatHistoryService;
     private final ChatSessionService chatSessionService;
     private final ChatMessageRepository chatMessageRepository;
+    private final AsyncTaskRepository asyncTaskRepository; // НОВАЯ ЗАВИСИМОСТЬ
     private final AppProperties appProperties;
 
     public Mono<TurnContext> startTurn(UUID sessionId, String userMessage, MessageRole role) {
@@ -58,9 +60,6 @@ public class DialogManager {
         });
     }
 
-    /**
-     * Перегруженный метод для начала хода с уже существующей историей.
-     */
     public Mono<TurnContext> startTurnWithHistory(UUID sessionId, String userMessage, List<MessageDto> historyDto) {
         Mono<ChatSession> sessionMono = chatSessionService.findOrCreateSession(sessionId);
         List<Message> history = historyDto.stream()
@@ -76,18 +75,43 @@ public class DialogManager {
         });
     }
 
+    /**
+     * Завершает "ход" в диалоге, сохраняя ответ ассистента с метаданными о времени генерации.
+     *
+     * @param sessionId       ID сессии.
+     * @param parentMessageId ID родительского сообщения (запроса пользователя).
+     * @param content         Сгенерированный текст ответа.
+     * @param role            Роль (ASSISTANT).
+     * @param taskId          ID асинхронной задачи, которая сгенерировала ответ.
+     * @return {@link Mono<Void>}, завершающийся после сохранения.
+     */
     public Mono<Void> endTurn(UUID sessionId, UUID parentMessageId, String content, MessageRole role, UUID taskId) {
         return chatSessionService.findAndVerifyOwnership(sessionId)
-                .flatMap(session -> saveMessage(session, role, content, parentMessageId, taskId))
-                .then();
+                .flatMap(session ->
+                        // 1. Находим задачу, чтобы получить время выполнения
+                        asyncTaskRepository.findById(taskId)
+                                .flatMap(task -> {
+                                    // 2. Вычисляем длительность
+                                    long durationMs = Duration.between(task.getCreatedAt(), task.getUpdatedAt()).toMillis();
+                                    // 3. Сохраняем сообщение с длительностью
+                                    return saveMessageWithDuration(session, role, content, parentMessageId, taskId, durationMs);
+                                })
+                                // Fallback: если задача по какой-то причине не найдена, сохраняем без длительности
+                                .switchIfEmpty(saveMessage(session, role, content, parentMessageId, taskId).then())
+                );
     }
 
     private Mono<ChatMessage> saveMessage(ChatSession session, MessageRole role, String content, UUID parentId, UUID taskId) {
+        return chatHistoryService.saveMessage(session, role, content, parentId, taskId);
+    }
+
+    private Mono<Void> saveMessageWithDuration(ChatSession session, MessageRole role, String content, UUID parentId, UUID taskId, long durationMs) {
         return chatHistoryService.saveMessage(session, role, content, parentId, taskId)
-                .onErrorMap(ex -> {
-                    log.error("Не удалось сохранить сообщение для сессии {}. Роль: {}", session.getSessionId(), role, ex);
-                    return new RuntimeException("Ошибка сохранения сообщения", ex);
-                });
+                .flatMap(savedMessage -> {
+                    savedMessage.setGenerationDurationMs(durationMs);
+                    return chatMessageRepository.save(savedMessage);
+                })
+                .then();
     }
 
     private Mono<List<Message>> getHistory(UUID sessionId) {

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, FC, FormEvent, KeyboardEvent, Chang
 import toast from 'react-hot-toast';
 import { Send, Square, Plus, X, FileText } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
-
+import { ContentLayout } from '../../../state/useThemeStore';
 import styles from './ChatInput.module.css';
 
 /**
@@ -10,36 +10,27 @@ import styles from './ChatInput.module.css';
  * @description Пропсы для компонента ChatInput.
  */
 interface ChatInputProps {
-  /** @param onSendMessage - Колбэк для отправки сообщения. */
   onSendMessage: (text: string, fileIds?: string[]) => void;
-  /** @param onStopGenerating - Колбэк для остановки генерации. */
   onStopGenerating: () => void;
-  /** @param onUpload - Колбэк для загрузки файла. */
   onUpload: (file: File) => void;
-  /** @param isLoading - Флаг, указывающий на процесс генерации ответа. */
   isLoading: boolean;
-  /** @param isUploading - Флаг, указывающий на процесс загрузки файла. */
   isUploading: boolean;
-  /** @param showScrollButton - Флаг, управляющий видимостью кнопки прокрутки. */
   showScrollButton: boolean;
-  /** @param onScrollToBottom - Колбэк для прокрутки к последнему сообщению. */
   onScrollToBottom: () => void;
-  /** @param selectedFileIds - Множество ID прикрепленных файлов. */
   selectedFileIds: Set<string>;
-  /** @param onClearSelection - Колбэк для очистки выбора файлов. */
   onClearSelection: () => void;
+  layoutMode: ContentLayout;
 }
 
 const MAX_FILE_SIZE_MB = 10;
 
 /**
  * Презентационный компонент ввода для чата.
- * Делегирует всю сложную логику родительским компонентам через колбэки.
  * @param {ChatInputProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
 export const ChatInput: FC<ChatInputProps> = ({
-  onSendMessage, onStopGenerating, onUpload, isLoading, isUploading, showScrollButton, onScrollToBottom, selectedFileIds, onClearSelection
+  onSendMessage, onStopGenerating, onUpload, isLoading, isUploading, showScrollButton, onScrollToBottom, selectedFileIds, onClearSelection, layoutMode
 }) => {
   const [inputText, setInputText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -85,10 +76,12 @@ export const ChatInput: FC<ChatInputProps> = ({
     }
   };
 
+  const formClassName = `${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`;
+
   return (
     <div className={styles.chatInputContainer}>
       {showScrollButton && <ScrollToBottomButton onClick={() => onScrollToBottom()} />}
-      <form onSubmit={handleSubmit} className={styles.chatInputForm}>
+      <form onSubmit={handleSubmit} className={formClassName}>
         {selectedFileIds.size > 0 && (
             <div className={styles.attachmentPill}>
                 <FileText size={16} />

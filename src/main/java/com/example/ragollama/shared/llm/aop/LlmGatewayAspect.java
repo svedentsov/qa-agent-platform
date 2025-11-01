@@ -31,13 +31,6 @@ public class LlmGatewayAspect {
     private final LlmUsageTracker usageTracker;
     private final TokenizationService tokenizationService;
 
-    /**
-     * Advice, выполняющий проверку квот перед вызовом LLM.
-     *
-     * @param joinPoint Точка соединения, представляющая вызов метода.
-     * @return Результат выполнения метода (Mono или Flux).
-     * @throws Throwable если выполнение завершилось исключением.
-     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmQuotaCheck)")
     public Object checkQuota(ProceedingJoinPoint joinPoint) throws Throwable {
         String username = "anonymous_user";
@@ -72,39 +65,29 @@ public class LlmGatewayAspect {
         }
     }
 
-    /**
-     * Advice, выполняющий логирование использования токенов после успешного вызова LLM.
-     *
-     * @param joinPoint Точка соединения, представляющая вызов метода.
-     * @return Результат выполнения метода (Mono или Flux) с добавленной логикой логирования.
-     * @throws Throwable если выполнение завершилось исключением.
-     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmUsageTracking)")
     public Object trackUsage(ProceedingJoinPoint joinPoint) throws Throwable {
         OllamaOptions options = (OllamaOptions) joinPoint.getArgs()[1];
         String modelName = options.getModel();
         Object returnValue = joinPoint.proceed();
+
         if (returnValue instanceof Mono<?> mono) {
+            // Логика для Mono остается без изменений
             return mono.doOnSuccess(response -> {
                 if (response instanceof ChatResponse chatResponse) {
                     track(modelName, new LlmResponse(null, chatResponse.getMetadata().getUsage(), null));
                 }
             });
         }
-        if (returnValue instanceof Flux<?> flux) {
-            return flux.doOnNext(response -> {
-                if (response instanceof ChatResponse chatResponse && chatResponse.getMetadata().getUsage() != null) {
-                    track(modelName, new LlmResponse(null, chatResponse.getMetadata().getUsage(), null));
-                }
-            });
-        }
+
+        // Логика для Flux удалена отсюда
         return returnValue;
     }
 
     private void track(String modelName, LlmResponse response) {
         if (response != null && response.usage() != null) {
             usageTracker.trackUsage(modelName, response).subscribe(
-                    null, // onNext не нужен
+                    null,
                     error -> log.error("Аспект: не удалось асинхронно записать использование LLM.", error)
             );
         }
