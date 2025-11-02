@@ -75,7 +75,8 @@ public class AccessibilityAgentController {
      * <p>
      * Этот подход делает контракт между контроллером и конвейером явным и
      * устойчивым к изменениям в структуре конвейера, в отличие от хрупкого
-     * `results.getLast()`.
+     * `results.getLast()`. Использование константы {@link AccessibilityAuditorAgent#AGENT_NAME}
+     * обеспечивает типобезопасность.
      *
      * @param results Список результатов от всех агентов в конвейере.
      * @return Финальный {@link AgentResult} от агента {@link AccessibilityAuditorAgent}.
@@ -85,12 +86,12 @@ public class AccessibilityAgentController {
         if (results == null || results.isEmpty()) {
             throw new IllegalStateException("Внутренняя ошибка: конвейер не вернул результат.");
         }
-        // Ищем результат по имени агента, чтобы разорвать зависимость от порядка выполнения.
+        // Ищем результат по имени агента из константы, чтобы разорвать зависимость от порядка выполнения и "магических строк".
         return results.stream()
-                .filter(result -> "accessibility-auditor".equals(result.agentName()))
+                .filter(result -> AccessibilityAuditorAgent.AGENT_NAME.equals(result.agentName()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
-                        "Нарушение контракта: конвейер не вернул результат от агента 'accessibility-auditor'."
+                        "Нарушение контракта: конвейер не вернул результат от агента '" + AccessibilityAuditorAgent.AGENT_NAME + "'."
                 ));
     }
 }

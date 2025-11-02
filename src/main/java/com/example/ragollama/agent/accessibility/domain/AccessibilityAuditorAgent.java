@@ -11,7 +11,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 /**
- * AI-агент, который проводит аудит доступности (a11y) веб-страницы.
+ * AI-агент (L3), который проводит аудит доступности (a11y) веб-страницы.
  * <p>
  * Эталонная реализация агента, следующего принципам Clean Architecture
  * и полностью адаптированного под реактивный стек. Он определяет высокоуровневый
@@ -33,6 +33,13 @@ import java.util.Map;
 public class AccessibilityAuditorAgent implements QaAgent {
 
     /**
+     * Публичная константа, определяющая уникальное имя этого агента.
+     * Используется для его идентификации в системе и для создания надежных
+     * контрактов между компонентами, например, между конвейером и контроллером.
+     */
+    public static final String AGENT_NAME = "accessibility-auditor";
+
+    /**
      * Публичная константа, определяющая ключ для доступа к отчету о доступности
      * в деталях {@link AgentResult}. Делает контракт между агентом и потребителями
      * его результата (например, {@link com.example.ragollama.agent.accessibility.mappers.AccessibilityMapper})
@@ -48,7 +55,7 @@ public class AccessibilityAuditorAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "accessibility-auditor";
+        return AGENT_NAME;
     }
 
     /**

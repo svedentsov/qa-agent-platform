@@ -1,5 +1,7 @@
-import React, { forwardRef, InputHTMLAttributes } from 'react';
+import React, { forwardRef, InputHTMLAttributes, useRef } from 'react';
 import { Search, X } from 'lucide-react';
+import { useSuperellipse } from '../hooks/useSuperellipse';
+import containerStyles from './SuperellipseContainer.module.css';
 import styles from './SearchInput.module.css';
 
 /**
@@ -18,6 +20,7 @@ interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, '
 /**
  * Переиспользуемый компонент поля поиска с иконками и кнопкой очистки.
  * Поддерживает очистку по нажатию Escape и постоянную подсветку.
+ * Форма скругления управляется хуком `useSuperellipse`.
  * @param {SearchInputProps} props - Пропсы компонента.
  * @param {React.Ref<HTMLInputElement>} ref - Ref, который будет перенаправлен на нативный input-элемент.
  * @returns {React.ReactElement} Отрендеренный компонент.
@@ -29,6 +32,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
   isAlwaysHighlighted = false,
   ...props
 }, ref) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  useSuperellipse(wrapperRef);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -38,11 +44,12 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
 
   const wrapperClasses = [
       styles.searchWrapper,
+      containerStyles.container,
       isAlwaysHighlighted && value ? styles.wrapperHighlighted : ''
   ].join(' ');
 
   return (
-    <div className={wrapperClasses}>
+    <div ref={wrapperRef} className={wrapperClasses}>
       <Search className={styles.searchIcon} size={16} aria-hidden="true" />
       <input
         ref={ref}

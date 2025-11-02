@@ -1,46 +1,23 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-/**
- * @typedef Theme
- * @description Определяет программные ключи для тем.
- */
 export type Theme = 'default' | 'roseGarden' | 'lakeView' | 'sunsetGlow' | 'forestWhisper' | 'oceanBreeze';
-/**
- * @typedef ColorMode
- * @description Определяет цветовой режим.
- */
 export type ColorMode = 'light' | 'dark';
-/**
- * @typedef Radius
- * @description Определяет радиус скругления элементов как числовое значение в rem.
- */
 export type Radius = number;
-
-/**
- * @typedef SidebarMode
- * @description Определяет режим отображения боковой панели.
- */
+export type CornerRadiusShape = 'default' | 'superellipse'; // Форма угла
 export type SidebarMode = 'default' | 'icon';
-
-/**
- * @typedef ContentLayout
- * @description Определяет режим макета основного контента.
- */
 export type ContentLayout = 'full' | 'centered';
 
-/**
- * @interface ThemeState
- * @description Определяет состояние и действия для управления темой UI.
- */
 interface ThemeState {
   theme: Theme;
-  radius: Radius;
+  radius: Radius; // Отвечает за ВЕЛИЧИНУ скругления
+  cornerRadiusShape: CornerRadiusShape; // Отвечает за ФОРМУ скругления
   colorMode: ColorMode;
   sidebarMode: SidebarMode;
   contentLayout: ContentLayout;
   setTheme: (theme: Theme) => void;
   setRadius: (radius: Radius) => void;
+  setCornerRadiusShape: (shape: CornerRadiusShape) => void;
   setColorMode: (mode: ColorMode) => void;
   setSidebarMode: (mode: SidebarMode) => void;
   setContentLayout: (layout: ContentLayout) => void;
@@ -50,28 +27,26 @@ interface ThemeState {
 const initialState = {
     theme: 'default' as Theme,
     radius: 0.5 as Radius,
+    cornerRadiusShape: 'default' as CornerRadiusShape,
     colorMode: 'light' as ColorMode,
     sidebarMode: 'default' as SidebarMode,
     contentLayout: 'full' as ContentLayout,
 };
 
-/**
- * Глобальный стор Zustand для управления состоянием темы UI.
- * Сохраняет настройки в localStorage для персистентности.
- */
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
       ...initialState,
       setTheme: (theme) => set({ theme }),
       setRadius: (radius) => set({ radius }),
+      setCornerRadiusShape: (shape) => set({ cornerRadiusShape: shape }),
       setColorMode: (mode) => set({ colorMode: mode }),
       setSidebarMode: (mode) => set({ sidebarMode: mode }),
       setContentLayout: (layout) => set({ contentLayout: layout }),
       reset: () => set(initialState),
     }),
     {
-      name: 'ui-theme-storage', // Имя ключа в localStorage
+      name: 'ui-theme-storage',
     }
   )
 );

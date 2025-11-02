@@ -130,7 +130,7 @@
     padding: 0.2em 0.4em;
     margin: 0;
     border-radius: 0.25rem;
-    border: 1px solid hsl(var(--border));
+    border: none; /* Управляется через .container */
     font-size: var(--font-size-sm);
     font-family: var(--font-family-mono);
 }
@@ -233,14 +233,13 @@
 }
 
 .bubbleContent {
-    border-radius: var(--radius);
+    border-radius: 0;
     padding: 0.75rem 1rem;
-    border: 1px solid hsl(var(--border));
+    border: none;
 }
 .user .bubbleContent {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border-color: hsl(var(--primary));
 }
 .assistant .bubbleContent {
     background-color: hsl(var(--secondary));
@@ -248,7 +247,6 @@
 }
 
 .bubbleContent:focus-within {
-    border-color: hsl(var(--ring));
     box-shadow: 0 0 0 1px hsl(var(--ring));
 }
 
@@ -284,8 +282,7 @@
 
 .saveButton, .cancelButton {
     padding: 0.25rem 0.75rem;
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    border: none;
     cursor: pointer;
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-medium);
@@ -326,8 +323,8 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    border-radius: 0;
+    border: none;
     background-color: hsl(var(--background));
     color: hsl(var(--muted-foreground));
     cursor: pointer;

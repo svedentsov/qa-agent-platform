@@ -311,6 +311,11 @@ app:
       max-pool-size: 8
       queue-capacity: 50
       thread-name-prefix: "db-async-"
+    indexing:
+      core-pool-size: 2
+      max-pool-size: 4
+      queue-capacity: 1000
+      thread-name-prefix: "indexing-"
 
   vector-store:
     index:

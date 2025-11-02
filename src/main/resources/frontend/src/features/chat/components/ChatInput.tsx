@@ -3,6 +3,8 @@ import toast from 'react-hot-toast';
 import { Send, Square, Plus, X, FileText } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { ContentLayout } from '../../../state/useThemeStore';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatInput.module.css';
 
 /**
@@ -26,6 +28,7 @@ const MAX_FILE_SIZE_MB = 10;
 
 /**
  * Презентационный компонент ввода для чата.
+ * Форма скругления всех элементов управляется хуком `useSuperellipse`.
  * @param {ChatInputProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -35,6 +38,14 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [inputText, setInputText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const stopButtonRef = useRef<HTMLButtonElement>(null);
+  const attachButtonRef = useRef<HTMLButtonElement>(null);
+
+  useSuperellipse(textareaRef);
+  useSuperellipse(sendButtonRef);
+  useSuperellipse(stopButtonRef);
+  useSuperellipse(attachButtonRef);
 
   const isSendDisabled = (!inputText.trim() && selectedFileIds.size === 0) || isLoading || isUploading;
 
@@ -100,7 +111,8 @@ export const ChatInput: FC<ChatInputProps> = ({
             disabled={isLoading || isUploading}
           />
           <button
-            type="button" className={styles.iconButton}
+            ref={attachButtonRef}
+            type="button" className={`${styles.iconButton} ${containerStyles.container}`}
             onClick={() => fileInputRef.current?.click()} disabled={isLoading || isUploading}
             aria-label="Прикрепить файл"
           >
@@ -109,19 +121,21 @@ export const ChatInput: FC<ChatInputProps> = ({
           <textarea
             ref={textareaRef} value={inputText} onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown} placeholder={selectedFileIds.size > 0 ? "Опишите, что сделать с файлом(ами)..." : "Спросите что-нибудь..."}
-            className={styles.textarea} rows={1} aria-label="Поле для ввода сообщения"
+            className={`${styles.textarea} ${containerStyles.container}`} rows={1} aria-label="Поле для ввода сообщения"
           />
           <div className={styles.buttonContainer}>
             <button
+              ref={sendButtonRef}
               type="submit" disabled={isSendDisabled}
-              className={`${styles.sendButton} ${!isLoading ? styles.visible : styles.hidden}`}
+              className={`${styles.sendButton} ${containerStyles.container} ${!isLoading ? styles.visible : styles.hidden}`}
               aria-label="Отправить сообщение"
             >
               <Send size={20} />
             </button>
             <button
+              ref={stopButtonRef}
               type="button" onClick={onStopGenerating}
-              className={`${styles.stopButton} ${isLoading ? styles.visible : styles.hidden}`}
+              className={`${styles.stopButton} ${containerStyles.container} ${isLoading ? styles.visible : styles.hidden}`}
               aria-label="Остановить генерацию"
             >
               <Square size={20} />

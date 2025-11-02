@@ -13,8 +13,8 @@
 }
 
 .agentListContainer {
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
+    border: none;
+    border-radius: 0;
     overflow-y: auto;
     flex-grow: 1;
     display: flex;
@@ -33,7 +33,6 @@
     text-transform: none;
     font-size: var(--font-size-sm);
     background-color: hsl(var(--secondary));
-    /* --- ИЗМЕНЕНИЕ: Устанавливаем фиксированную высоту и убираем вертикальный padding --- */
     padding: 0 1.5rem;
     height: 64px;
     align-items: center;
@@ -72,7 +71,7 @@
     border: 1px solid hsl(var(--destructive));
     background-color: hsla(var(--destructive), 0.1);
     color: hsl(var(--destructive));
-    border-radius: var(--radius);
+    border-radius: 0;
     max-width: 600px;
     text-align: center;
 }

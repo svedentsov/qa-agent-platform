@@ -1,11 +1,13 @@
 import React, { FC, useState, useRef, useEffect } from 'react';
 import { Settings, Check, RotateCcw } from 'lucide-react';
-import { useThemeStore, Theme, Radius, ColorMode, SidebarMode, ContentLayout } from '../state/useThemeStore';
+import { useThemeStore, Theme, Radius, ColorMode, SidebarMode, ContentLayout, CornerRadiusShape } from '../state/useThemeStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { themes } from './themes';
 import { Popover } from './Popover';
 import { Tooltip } from './Tooltip';
 import { SidebarButton } from './SidebarButton';
+import { useSuperellipse } from '../hooks/useSuperellipse';
+import containerStyles from './SuperellipseContainer.module.css';
 import styles from './ThemeToggle.module.css';
 
 const RADII: { name: string; value: Radius }[] = [
@@ -20,7 +22,14 @@ interface ThemeToggleProps {
   isCollapsed: boolean;
 }
 
-type PreviewState = Partial<Omit<ReturnType<typeof useThemeStore.getState>, 'reset'>>;
+/**
+ * Внутренний компонент для группы кнопок, инкапсулирующий логику суперэллипса.
+ */
+const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useSuperellipse(ref);
+    return <div ref={ref} className={`${styles.buttonGroup} ${containerStyles.container}`}>{children}</div>;
+};
 
 /**
  * Компонент-триггер, открывающий Popover с настройками темы.
@@ -29,52 +38,79 @@ type PreviewState = Partial<Omit<ReturnType<typeof useThemeStore.getState>, 'res
  */
 export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     const themeState = useThemeStore();
-    const { setTheme, reset: resetTheme } = themeState;
+    const { setTheme, reset: resetTheme, cornerRadiusShape, setCornerRadiusShape } = themeState;
 
     const [isThemeListOpen, setIsThemeListOpen] = useState(false);
-    const [previews, setPreviews] = useState<PreviewState>({});
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLDivElement>(null);
+    const themeListRef = useRef<HTMLDivElement>(null);
+    const dropdownTriggerRef = useRef<HTMLButtonElement>(null);
+    const resetButtonRef = useRef<HTMLButtonElement>(null);
+
+    useSuperellipse(themeListRef);
+    useSuperellipse(dropdownTriggerRef);
+    useSuperellipse(resetButtonRef);
 
     useClickOutside(dropdownRef, () => {
         if (isThemeListOpen) setIsThemeListOpen(false);
     });
 
     useEffect(() => {
-        const root = document.documentElement;
-
-        const applyThemeValue = <K extends keyof PreviewState>(key: K, value: NonNullable<PreviewState[K]>) => {
-            const previewValue = previews[key];
-            return previewValue !== undefined ? previewValue : value;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setIsPopoverOpen(false);
         };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, []);
 
-        root.setAttribute('data-theme', applyThemeValue('theme', themeState.theme));
-        root.setAttribute('data-color-mode', applyThemeValue('colorMode', themeState.colorMode));
-        root.setAttribute('data-radius', String(applyThemeValue('radius', themeState.radius)));
-
-        root.classList.toggle('sidebar-collapsed', applyThemeValue('sidebarMode', themeState.sidebarMode) === 'icon');
-        root.classList.toggle('layout-centered', applyThemeValue('contentLayout', themeState.contentLayout) === 'centered');
-        root.classList.toggle('layout-full', applyThemeValue('contentLayout', themeState.contentLayout) !== 'centered');
-    }, [previews, themeState]);
+    useEffect(() => {
+        // Когда основной popover закрывается, сбрасываем состояние дочерних элементов
+        if (!isPopoverOpen) {
+            setIsThemeListOpen(false);
+            // Сбрасываем предпросмотр темы, если он был активен
+            handleThemePreview(null);
+        }
+    }, [isPopoverOpen]);
 
     const handleThemeSelect = (themeKey: Theme) => {
         setTheme(themeKey);
-        setPreviews(p => ({ ...p, theme: undefined }));
         setIsThemeListOpen(false);
     };
 
     const handleReset = () => {
         resetTheme();
-        setPreviews({});
-        // toast.success('Настройки сброшены по умолчанию.'); // УДАЛЕНО
     };
 
+    const handleShapeToggle = () => {
+        const newShape = cornerRadiusShape === 'superellipse' ? 'default' : 'superellipse';
+        setCornerRadiusShape(newShape);
+    };
+
+    const handleRadiusPreview = (radius: Radius | null) => {
+        const root = document.documentElement;
+        if (radius !== null) {
+            root.setAttribute('data-radius', String(radius));
+        } else {
+            root.setAttribute('data-radius', String(themeState.radius));
+        }
+    };
+
+    const handleThemePreview = (theme: Theme | null) => {
+        const root = document.documentElement;
+        if (theme) {
+            root.setAttribute('data-theme', theme);
+        } else {
+            root.setAttribute('data-theme', themeState.theme);
+        }
+    }
+
+    const isSuperellipseActive = cornerRadiusShape === 'superellipse';
+
     const settingsConfig = {
-        radius: { label: 'Скругление', options: RADII, setter: themeState.setRadius, hasPreview: true },
-        colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode, hasPreview: false },
-        contentLayout: { label: 'Макет', options: CONTENT_LAYOUTS, setter: themeState.setContentLayout, hasPreview: false },
-        sidebarMode: { label: 'Сайдбар', options: SIDEBAR_MODES, setter: themeState.setSidebarMode, hasPreview: false },
+        colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode },
+        contentLayout: { label: 'Макет', options: CONTENT_LAYOUTS, setter: themeState.setContentLayout },
+        sidebarMode: { label: 'Сайдбар', options: SIDEBAR_MODES, setter: themeState.setSidebarMode },
     };
 
     const triggerContent = (
@@ -91,29 +127,29 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
 
     const popoverContent = (
       <div className={styles.menuContent}>
-            <div className={`${styles.scrollableContent} customScrollbar`} onMouseLeave={() => setPreviews({})}>
+            <div className={styles.scrollableContent} onMouseLeave={() => handleRadiusPreview(null)}>
                 <div className={styles.section}>
                     <div className={styles.labelGroup}>
                         <label className={styles.label}>Цветовая схема</label>
                         <Tooltip content="Сбросить по умолчанию" position="top">
-                             <button onClick={handleReset} className={styles.resetButton}>
+                             <button ref={resetButtonRef} onClick={handleReset} className={`${styles.resetButton} ${containerStyles.container}`}>
                                 <RotateCcw size={14} />
                              </button>
                         </Tooltip>
                     </div>
                     <div className={styles.themeDropdown} ref={dropdownRef}>
-                        <button className={styles.dropdownTrigger} onClick={() => setIsThemeListOpen(p => !p)}>
-                             <span className={styles.optionColorDot} style={{ backgroundColor: themes[previews.theme || themeState.theme]?.previewColor }} />
-                            <span className={styles.truncatedText}>{themes[previews.theme || themeState.theme]?.name}</span>
+                        <button ref={dropdownTriggerRef} className={`${styles.dropdownTrigger} ${containerStyles.container}`} onClick={() => setIsThemeListOpen(p => !p)}>
+                             <span className={styles.optionColorDot} style={{ backgroundColor: themes[themeState.theme]?.previewColor }} />
+                            <span className={styles.truncatedText}>{themes[themeState.theme]?.name}</span>
                         </button>
                         {isThemeListOpen && (
-                            <div className={styles.themeList} onMouseLeave={() => setPreviews(p => ({ ...p, theme: undefined }))}>
+                            <div ref={themeListRef} className={`${styles.themeList} ${containerStyles.container}`} onMouseLeave={() => handleThemePreview(null)}>
                                 {Object.entries(themes).map(([key, themeDef]) => (
                                     <button
                                         key={key}
                                         className={`${styles.themeOption} ${themeState.theme === key ? styles.activeOption : ''}`}
                                         onClick={() => handleThemeSelect(key as Theme)}
-                                        onMouseEnter={() => setPreviews(p => ({ ...p, theme: key as Theme }))}
+                                        onMouseEnter={() => handleThemePreview(key as Theme)}
                                     >
                                         <div className={styles.optionContent}>
                                             <span className={styles.optionColorDot} style={{ backgroundColor: themeDef.previewColor }}/>
@@ -126,24 +162,45 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                         )}
                     </div>
                 </div>
+
+                <div className={styles.section}>
+                    <div className={styles.controlRow}>
+                        <label className={styles.label}>Скругление</label>
+                        <button
+                            onClick={handleShapeToggle}
+                            className={`${styles.textToggleButton} ${isSuperellipseActive ? styles.active : ''}`}
+                        >
+                            Superellipse
+                        </button>
+                    </div>
+                    <ButtonGroup>
+                        {RADII.map(option => (
+                            <button
+                                key={option.value}
+                                onClick={() => themeState.setRadius(option.value)}
+                                onMouseEnter={() => handleRadiusPreview(option.value)}
+                                className={themeState.radius === option.value ? styles.active : ''}
+                            >
+                                {option.name}
+                            </button>
+                        ))}
+                    </ButtonGroup>
+                </div>
+
                 {Object.entries(settingsConfig).map(([key, config]) => (
                     <div className={styles.section} key={key}>
                         <label className={styles.label}>{config.label}</label>
-                        <div
-                            className={styles.buttonGroup}
-                            onMouseLeave={config.hasPreview ? () => setPreviews(p => ({ ...p, [key]: undefined })) : undefined}
-                        >
+                        <ButtonGroup>
                             {(config.options as any[]).map((option: any) => (
                                 <button
                                     key={option.value}
                                     onClick={() => (config.setter as (v: any) => void)(option.value)}
-                                    onMouseEnter={config.hasPreview ? () => setPreviews(p => ({ ...p, [key]: option.value })) : undefined}
                                     className={(themeState as any)[key] === option.value ? styles.active : ''}
                                 >
                                     {option.name || option.label}
                                 </button>
                             ))}
-                        </div>
+                        </ButtonGroup>
                     </div>
                 ))}
             </div>

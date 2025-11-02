@@ -1,5 +1,7 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { useOperationTimer } from '../../../hooks/useOperationTimer';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './StatusIndicator.module.css';
 
 /**
@@ -28,6 +30,9 @@ const formatTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
  */
 export const StatusIndicator: FC<StatusIndicatorProps> = ({ status, startTime }) => {
     const elapsedTime = useOperationTimer(!!status, startTime);
+    const timerRef = useRef<HTMLSpanElement>(null);
+    useSuperellipse(timerRef);
+
 
     if (!status) {
         return null;
@@ -38,7 +43,11 @@ export const StatusIndicator: FC<StatusIndicatorProps> = ({ status, startTime })
             <div className={styles.spinner} aria-hidden="true"></div>
             <div className={styles.statusText}>
                 <span>{status}</span>
-                {startTime && <span className={styles.timer} aria-label={`Прошло ${elapsedTime.toFixed(1)} секунд`}>{formatTime(elapsedTime)}</span>}
+                {startTime && (
+                    <span ref={timerRef} className={`${styles.timer} ${containerStyles.container}`} aria-label={`Прошло ${elapsedTime.toFixed(1)} секунд`}>
+                        {formatTime(elapsedTime)}
+                    </span>
+                )}
             </div>
         </div>
     );

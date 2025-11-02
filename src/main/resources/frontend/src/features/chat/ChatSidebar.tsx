@@ -6,6 +6,7 @@ import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
+import { SuperellipseContainer } from '../../components/SuperellipseContainer';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
 
@@ -42,10 +43,8 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [isLoading]);
 
-  // Глобальный обработчик для Ctrl+F
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      // Используем event.code ('KeyF'), который не зависит от раскладки клавиатуры
       if (event.ctrlKey && event.code === 'KeyF') {
         event.preventDefault();
         searchInputRef.current?.focus();
@@ -85,10 +84,15 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     <nav className={styles.sidebar}>
       <div className={`${styles.sidebarHeader} ${isScrolled ? styles.scrolled : ''}`}>
         <h2 className={styles.sidebarTitle}>Чаты</h2>
-        <button className={styles.newChatButton} onClick={handleCreateChat}>
+        <SuperellipseContainer
+            onClick={handleCreateChat}
+            className={styles.newChatButton}
+            role="button"
+            tabIndex={0}
+        >
           <Plus size={16} aria-hidden="true" />
           <span>Новый чат</span>
-        </button>
+        </SuperellipseContainer>
       </div>
 
       <div className={styles.searchContainer}>

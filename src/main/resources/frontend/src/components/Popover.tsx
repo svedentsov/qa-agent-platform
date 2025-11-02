@@ -1,6 +1,8 @@
 import React, { FC, ReactNode, useState, useRef, useLayoutEffect, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useClickOutside } from '../hooks/useClickOutside';
+import { useSuperellipse } from '../hooks/useSuperellipse';
+import containerStyles from './SuperellipseContainer.module.css';
 import styles from './Popover.module.css';
 
 /**
@@ -25,12 +27,14 @@ interface PopoverProps {
 /**
  * Переиспользуемый, управляемый извне компонент для отображения выпадающего контента.
  * Динамически отслеживает положение триггера для корректного позиционирования.
+ * Форма скругления управляется хуком `useSuperellipse`.
  * @param {PopoverProps} props - Пропсы компонента.
  * @returns {React.ReactElement | null}
  */
 export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, triggerRef, position = 'bottom' }) => {
     const [pos, setPos] = useState({ top: 0, left: 0 });
     const contentRef = useRef<HTMLDivElement>(null);
+    useSuperellipse(contentRef);
     const tooltipRoot = document.getElementById('tooltip-root');
 
     useClickOutside(contentRef, () => {
@@ -86,8 +90,6 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
 
     useLayoutEffect(() => {
         if (isOpen) {
-            recalculatePosition(); // Первоначальный расчет
-
             const triggerEl = triggerRef.current;
             const observer = new ResizeObserver(recalculatePosition);
             if (triggerEl) observer.observe(triggerEl);
@@ -109,8 +111,10 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
         <>
             {trigger}
             {isOpen && createPortal(
-                <div ref={contentRef} className={styles.popoverContent} style={{ top: `${pos.top}px`, left: `${pos.left}px` }} role="dialog" aria-modal="true">
-                    {children}
+                <div ref={contentRef} className={`${styles.popoverContent} ${containerStyles.container}`} style={{ top: `${pos.top}px`, left: `${pos.left}px` }} role="dialog" aria-modal="true">
+                    <div className={styles.popoverInner}>
+                        {children}
+                    </div>
                 </div>,
                 tooltipRoot
             )}

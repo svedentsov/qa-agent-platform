@@ -1,4 +1,4 @@
-import React, { FC, useState, useCallback } from 'react';
+import React, { FC, useState, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
@@ -13,6 +13,8 @@ import { CodeBlock } from '../chat/components/CodeBlock';
 import { useDebounce } from '../../hooks/useDebounce';
 import { api } from '../../api';
 import { FileDto } from '../../types';
+import { useSuperellipse } from '../../hooks/useSuperellipse';
+import containerStyles from '../../components/SuperellipseContainer.module.css';
 import styles from './FileManager.module.css';
 
 /**
@@ -26,8 +28,9 @@ export const FileManagerPage: FC = () => {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
 
-  // Подписываемся на изменение режима макета
   const contentLayout = useThemeStore(state => state.contentLayout);
+  const listWrapperRef = useRef<HTMLDivElement>(null);
+  useSuperellipse(listWrapperRef);
 
   const {
     pageData, isLoading, error, deleteFiles
@@ -76,8 +79,7 @@ export const FileManagerPage: FC = () => {
         </>
     );
   };
-  
-  // Динамически применяем класс для центрирования
+
   const containerClass = `${styles.fileManagerContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
 
 
@@ -93,7 +95,7 @@ export const FileManagerPage: FC = () => {
             />
         </div>
       {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
-      <div className={styles.fileListContainer}>
+      <div ref={listWrapperRef} className={`${styles.fileListContainer} ${containerStyles.container}`}>
         {renderContent()}
       </div>
       <Modal isOpen={!!viewingFile} onClose={() => setViewingFile(null)} title={viewingFile?.fileName || ''}>

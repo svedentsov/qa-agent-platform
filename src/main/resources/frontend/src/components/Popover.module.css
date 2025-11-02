@@ -6,32 +6,53 @@
 .popoverContent {
     position: fixed;
     z-index: 100;
-    
-    /* Убрали фиксированную ширину */
-    padding: 0; /* Управление отступами теперь внутри контента */
+
+    padding: 0;
     box-sizing: border-box;
 
     max-height: calc(100vh - 80px);
-    overflow-y: auto;
+    overflow: hidden;
 
     color: hsl(var(--popover-foreground));
     background-color: hsl(var(--popover));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+
+    /* --- ИСПРАВЛЕНИЕ: Переменные для теней и условное применение --- */
+    --shadow-color: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --drop-shadow-filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.1)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.1));
 
     animation: fadeIn 0.2s ease-out;
-    display: flex; /* Добавлено для управления внутренним layout */
-    flex-direction: column; /* Добавлено */
+    display: flex;
+    flex-direction: column;
 }
 
-.popoverContent::-webkit-scrollbar {
+:root[data-corner-shape="default"] .popoverContent {
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-color);
+}
+
+:root[data-corner-shape="superellipse"] .popoverContent {
+    border: none;
+    box-shadow: 0 0 0 1px hsl(var(--border)); /* Имитация рамки */
+    filter: var(--drop-shadow-filter); /* Настоящая тень */
+}
+/* --- КОНЕЦ БЛОКА --- */
+
+
+.popoverInner {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.popoverInner::-webkit-scrollbar {
     width: 8px;
 }
-.popoverContent::-webkit-scrollbar-track {
+.popoverInner::-webkit-scrollbar-track {
     background: transparent;
 }
-.popoverContent::-webkit-scrollbar-thumb {
+.popoverInner::-webkit-scrollbar-thumb {
     background-color: hsl(var(--border));
     border-radius: 10px;
 }

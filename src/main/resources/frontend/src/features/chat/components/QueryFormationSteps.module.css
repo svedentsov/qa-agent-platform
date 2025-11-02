@@ -1,6 +1,6 @@
 .details {
-    /* Убираем рамку, так как теперь это часть тулбара */
     border: none;
+    border-radius: 0;
     background-color: transparent;
     padding: 0;
     margin: 0;
@@ -16,7 +16,7 @@
     color: hsl(var(--muted-foreground));
     background-color: hsl(var(--secondary));
     border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
+    border-radius: var(--radius); /* Оставляем радиус для самой кнопки */
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
     list-style: none; /* Убираем стандартный маркер */

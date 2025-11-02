@@ -1,0 +1,17 @@
+.container {
+    /* clip-path будет применен через инлайн-стили из хука */
+    overflow: hidden; /* Важно, чтобы дочерние элементы не "вылезали" */
+    border: none; /* Убираем стандартный border */
+}
+
+/* Когда форма НЕ суперэллипс, мы используем стандартный border-radius */
+:root[data-corner-shape="default"] .container {
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+}
+
+/* Когда форма суперэллипс, мы убираем border-radius, но добавляем имитацию рамки через box-shadow */
+:root[data-corner-shape="superellipse"] .container {
+    border-radius: 0;
+    box-shadow: 0 0 0 1px hsl(var(--border));
+}

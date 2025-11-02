@@ -9,7 +9,7 @@
 .segment {
     width: 8px;
     height: 14px; /* --- ИЗМЕНЕНИЕ: Уменьшаем высоту для соответствия тексту --- */
-    border-radius: 2px; /* --- ИЗМЕНЕНИЕ: Корректируем скругление --- */
+    border-radius: 0; /* --- ИЗМЕНЕНИЕ: Управляется через clip-path --- */
     background-color: hsl(var(--muted));
     transition: background-color 0.3s ease;
     transform-origin: bottom;

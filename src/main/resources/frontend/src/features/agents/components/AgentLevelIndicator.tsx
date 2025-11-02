@@ -1,6 +1,8 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { AgentLevel } from '../../../types';
 import { Tooltip } from '../../../components/Tooltip';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './AgentLevelIndicator.module.css';
 
 /**
@@ -46,6 +48,22 @@ const LEVEL_CONFIG: Record<AgentLevel, { count: number; description: React.React
 };
 
 /**
+ * @description Внутренний компонент для одного сегмента индикатора.
+ */
+const Segment: FC<{ isActive: boolean; levelIndex: number }> = ({ isActive, levelIndex }) => {
+    const ref = useRef<HTMLDivElement>(null);
+    useSuperellipse(ref);
+    return (
+        <div
+            ref={ref}
+            className={`${styles.segment} ${containerStyles.container} ${isActive ? styles.active : ''}`}
+            style={{ '--level-index': levelIndex } as React.CSSProperties}
+        />
+    );
+};
+
+
+/**
  * Атомарный компонент для визуального отображения иерархического уровня агента.
  * Использует шкалу из сегментов с цветовой градацией для интуитивного восприятия.
  *
@@ -60,10 +78,10 @@ export const AgentLevelIndicator: FC<AgentLevelIndicatorProps> = ({ level }) => 
         <Tooltip content={<div className={styles.tooltipContent}>{config.description}</div>} position="top">
             <div className={styles.indicatorContainer} aria-label={`Уровень ${level}`}>
                 {segments.map(index => (
-                    <div
+                    <Segment
                         key={index}
-                        className={`${styles.segment} ${index < config.count ? styles.active : ''}`}
-                        style={{ '--level-index': index } as React.CSSProperties}
+                        isActive={index < config.count}
+                        levelIndex={index}
                     />
                 ))}
             </div>

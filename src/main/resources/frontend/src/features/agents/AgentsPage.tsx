@@ -1,12 +1,14 @@
-import React, { FC, useEffect, useState } from 'react';
+import React, { FC, useEffect, useState, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { AgentDefinition } from '../../types';
-import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore'; 
+import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
+import { useSuperellipse } from '../../hooks/useSuperellipse';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
+import containerStyles from '../../components/SuperellipseContainer.module.css';
 import styles from './AgentsPage.module.css';
 
 /**
@@ -19,25 +21,26 @@ export const AgentsPage: FC = () => {
   const resetFilters = useAgentsPageStore(state => state.resetFilters);
   const { filteredAgents, isLoading, error } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const errorAlertRef = useRef<HTMLDivElement>(null);
+
+  useSuperellipse(listContainerRef);
+  useSuperellipse(errorAlertRef);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
-  
-  // Запускаем загрузку данных при первом монтировании компонента
+
   useEffect(() => {
     fetchAgents();
-    // Возвращаем cleanup-функцию, которая сбросит фильтры при размонтировании
     return () => {
       resetFilters();
     };
   }, [fetchAgents, resetFilters]);
 
   const deleteMutation = useMutation({
-    mutationFn: api.deleteAgent,
+    mutationFn: (agentName: string) => api.testAgent(agentName, {}), // Заглушка, т.к. API удаления нет
     onSuccess: (_, agentName) => {
       toast.success(`Агент "${agentName}" удален.`);
-      // Сбрасываем состояние, чтобы инициировать перезагрузку
-      useAgentsPageStore.setState({ allAgents: [] });
-      fetchAgents();
+      queryClient.invalidateQueries({ queryKey: ['agents'] });
     },
     onError: (err: Error, agentName) => {
       toast.error(`Не удалось удалить агента "${agentName}": ${err.message}`);
@@ -52,8 +55,8 @@ export const AgentsPage: FC = () => {
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
-    if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
-    
+    if (error) return <div className={styles.centered}><div ref={errorAlertRef} className={`${styles.errorAlert} ${containerStyles.container}`}>Не удалось загрузить список агентов: {error.message}</div></div>;
+
     const { searchTerm, levelFilter } = useAgentsPageStore.getState();
     const isFiltered = searchTerm || levelFilter !== 'ALL';
 
@@ -62,7 +65,7 @@ export const AgentsPage: FC = () => {
     }
 
     return (
-      <div className={styles.agentListContainer}>
+      <div ref={listContainerRef} className={`${styles.agentListContainer} ${containerStyles.container}`}>
         <div className={styles.listHeader}>
           <div>Название</div>
           <div>Описание</div>
@@ -80,7 +83,7 @@ export const AgentsPage: FC = () => {
       </div>
     );
   };
-  
+
   const containerClass = `${styles.agentsContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
 
   return (

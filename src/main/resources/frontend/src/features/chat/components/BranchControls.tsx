@@ -1,5 +1,7 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatMessage.module.css';
 
 /**
@@ -18,6 +20,19 @@ interface BranchControlsProps {
 }
 
 /**
+ * @description Внутренний компонент кнопки с применением суперэллипса.
+ */
+const BranchButton: FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ children, ...props }) => {
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    useSuperellipse(buttonRef);
+    return (
+        <button ref={buttonRef} className={`${styles.branchButton} ${containerStyles.container}`} {...props}>
+            {children}
+        </button>
+    );
+};
+
+/**
  * Презентационный компонент для отображения UI управления ветвлением ответов.
  * @param {BranchControlsProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
@@ -25,25 +40,23 @@ interface BranchControlsProps {
 export const BranchControls: FC<BranchControlsProps> = ({ current, total, onPrev, onNext }) => {
   return (
     <div className={styles.branchControls}>
-      <button
+      <BranchButton
         onClick={onPrev}
         disabled={current <= 1}
-        className={styles.branchButton}
         data-tooltip="Предыдущий ответ"
         aria-label="Предыдущий ответ"
       >
         <ChevronLeft size={18} />
-      </button>
+      </BranchButton>
       <span className={styles.branchIndicator}>{current} / {total}</span>
-      <button
+      <BranchButton
         onClick={onNext}
         disabled={current >= total}
-        className={styles.branchButton}
         data-tooltip="Следующий ответ"
         aria-label="Следующий ответ"
       >
         <ChevronRight size={18} />
-      </button>
+      </BranchButton>
     </div>
   );
 };

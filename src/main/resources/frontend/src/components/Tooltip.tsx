@@ -1,5 +1,7 @@
 import React, { FC, ReactNode, useState, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useSuperellipse } from '../hooks/useSuperellipse';
+import containerStyles from './SuperellipseContainer.module.css';
 import styles from './Tooltip.module.css';
 
 /**
@@ -15,6 +17,7 @@ interface TooltipProps {
 /**
  * Переиспользуемый, адаптивный компонент для отображения всплывающих подсказок.
  * Динамически корректирует свою позицию, чтобы не выходить за пределы экрана.
+ * Форма скругления управляется хуком `useSuperellipse`.
  * @param {TooltipProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -23,6 +26,7 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
     const [pos, setPos] = useState({ top: 0, left: 0 });
     const triggerRef = useRef<HTMLDivElement>(null);
     const tooltipRef = useRef<HTMLDivElement>(null);
+    useSuperellipse(tooltipRef);
     const tooltipRoot = document.getElementById('tooltip-root');
 
     const handleMouseEnter = () => {
@@ -68,7 +72,7 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
                     };
                     break;
             }
-            
+
             // Коррекция, чтобы не выходить за левый/правый край экрана
             if (newPos.left < space) newPos.left = space;
             if (newPos.left + tooltipRect.width > window.innerWidth - space) {
@@ -78,7 +82,7 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
             setPos(newPos);
         }
     }, [isVisible, position]);
-    
+
     if (!tooltipRoot) return <>{children}</>;
 
     return (
@@ -92,7 +96,7 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
             {createPortal(
                 <div
                     ref={tooltipRef}
-                    className={`${styles.tooltipContent} ${isVisible ? styles.visible : ''}`}
+                    className={`${styles.tooltipContent} ${containerStyles.container} ${isVisible ? styles.visible : ''}`}
                     style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
                     role="tooltip"
                 >

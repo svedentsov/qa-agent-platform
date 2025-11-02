@@ -38,6 +38,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Основной конфигурационный класс приложения.
+ * <p>Добавлен новый бин `indexingTaskExecutor` для изоляции
+ * фоновых задач индексации.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -118,6 +120,16 @@ public class AppConfig {
     @Bean
     public AsyncTaskExecutor databaseTaskExecutor() {
         return createExecutor(executorProperties.getDatabase());
+    }
+
+    /**
+     * Создает и настраивает выделенный пул потоков для задач индексации и краулинга.
+     *
+     * @return Сконфигурированный {@link AsyncTaskExecutor}.
+     */
+    @Bean
+    public AsyncTaskExecutor indexingTaskExecutor() {
+        return createExecutor(executorProperties.getIndexing());
     }
 
     private AsyncTaskExecutor createExecutor(ExecutorProperties.TaskExecutor props) {

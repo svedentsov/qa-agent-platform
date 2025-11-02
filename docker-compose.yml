@@ -30,6 +30,8 @@ services:
         condition: service_healthy
       neo4j:
         condition: service_healthy
+      ollama-init:
+        condition: service_completed_successfully
     restart: unless-stopped
     networks:
       - rag-net
@@ -84,7 +86,7 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
-    restart: on-failure
+    restart: "no"
     networks:
       - rag-net
 

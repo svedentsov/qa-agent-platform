@@ -33,6 +33,8 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
+    border: none;
+    border-radius: 0;
 }
 
 .centered {

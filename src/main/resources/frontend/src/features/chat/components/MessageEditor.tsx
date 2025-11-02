@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, FC } from 'react';
 import { useClickOutside } from '../../../hooks/useClickOutside';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatMessage.module.css';
 
 /**
@@ -31,6 +33,13 @@ export const MessageEditor: FC<MessageEditorProps> = ({
   const [editText, setEditText] = useState(initialText);
   const editorRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+
+  useSuperellipse(contentRef);
+  useSuperellipse(saveButtonRef);
+  useSuperellipse(cancelButtonRef);
 
   useClickOutside(editorRef, onCancel);
 
@@ -70,7 +79,7 @@ export const MessageEditor: FC<MessageEditorProps> = ({
 
   return (
     <div ref={editorRef} className={styles.editContainer}>
-        <div className={styles.bubbleContent}>
+        <div ref={contentRef} className={`${styles.bubbleContent} ${containerStyles.container}`}>
             <textarea
                 ref={textareaRef}
                 value={editText}
@@ -82,8 +91,8 @@ export const MessageEditor: FC<MessageEditorProps> = ({
             />
         </div>
         <div className={styles.editActions}>
-            <button onClick={handleSave} className={styles.saveButton}>{saveButtonText}</button>
-            <button onClick={onCancel} className={styles.cancelButton}>Отмена</button>
+            <button ref={saveButtonRef} onClick={handleSave} className={`${styles.saveButton} ${containerStyles.container}`}>{saveButtonText}</button>
+            <button ref={cancelButtonRef} onClick={onCancel} className={`${styles.cancelButton} ${containerStyles.container}`}>Отмена</button>
         </div>
     </div>
   );

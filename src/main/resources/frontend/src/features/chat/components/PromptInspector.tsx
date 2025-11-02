@@ -1,6 +1,8 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { FileText } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './QueryFormationSteps.module.css';
 
 /**
@@ -21,9 +23,15 @@ interface PromptInspectorProps {
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const PromptInspector: FC<PromptInspectorProps> = ({ prompt }) => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+  useSuperellipse(detailsRef);
+  useSuperellipse(summaryRef);
+
+
   return (
-    <details className={styles.details}>
-      <summary className={styles.summary}>
+    <details ref={detailsRef} className={`${styles.details} ${containerStyles.container}`}>
+      <summary ref={summaryRef} className={`${styles.summary} ${containerStyles.container}`}>
         <FileText size={16} />
         <span>Показать промпт</span>
       </summary>

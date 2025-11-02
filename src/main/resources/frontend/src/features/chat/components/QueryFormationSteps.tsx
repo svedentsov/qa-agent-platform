@@ -1,6 +1,8 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { QueryFormationStep } from '../types';
 import { Bot, Search, ListPlus, CornerDownLeft } from 'lucide-react';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './QueryFormationSteps.module.css';
 
 /**
@@ -24,14 +26,17 @@ const StepIcons: Record<string, FC<{ size: number }>> = {
 
 /**
  * Компонент для визуализации пошаговой истории трансформации RAG-запроса.
- * Представляет процесс улучшения запроса в виде вертикального таймлайна,
- * что помогает в отладке и понимании работы RAG-конвейера.
+ * Представляет процесс улучшения запроса в виде вертикального таймлайна.
+ * Форма скругления управляется хуком `useSuperellipse`.
  * @param {QueryFormationStepsProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const QueryFormationSteps: FC<QueryFormationStepsProps> = ({ steps }) => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useSuperellipse(detailsRef);
+
   return (
-    <details className={styles.details}>
+    <details ref={detailsRef} className={`${styles.details} ${containerStyles.container}`}>
       <summary className={styles.summary}>
         <Bot size={16} />
         <span>Как был сформирован запрос</span>

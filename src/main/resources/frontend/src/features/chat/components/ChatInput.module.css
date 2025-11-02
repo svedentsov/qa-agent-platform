@@ -27,8 +27,8 @@
 .textarea {
     flex-grow: 1;
     padding: 0.75rem 1rem;
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    border-radius: 0;
+    border: none; /* --- ИЗМЕНЕНИЕ --- */
     background-color: hsl(var(--secondary));
     resize: none;
     box-shadow: none !important;
@@ -40,13 +40,12 @@
     overflow-y: auto;
     box-sizing: border-box;
     color: hsl(var(--foreground));
-    transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+    transition: box-shadow 0.2s ease-in-out;
 }
 
 .textarea:focus {
     outline: none;
-    border-color: hsl(var(--ring));
-    box-shadow: 0 0 0 1px hsl(var(--ring));
+    box-shadow: 0 0 0 1px hsl(var(--ring)) !important; /* --- ИЗМЕНЕНИЕ --- */
 }
 
 .buttonContainer {
@@ -64,7 +63,7 @@
     height: 100%;
     padding: 0;
     border: none;
-    border-radius: var(--radius);
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -102,7 +101,7 @@
 .stopButton {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border));
+    border: none; /* --- ИЗМЕНЕНИЕ --- */
 }
 
 .stopButton:hover:not(:disabled) {
@@ -128,8 +127,8 @@
     justify-content: center;
     width: 48px;
     height: 48px;
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    border-radius: 0;
+    border: none; /* --- ИЗМЕНЕНИЕ --- */
     cursor: pointer;
     background-color: hsl(var(--secondary));
     color: hsl(var(--muted-foreground));

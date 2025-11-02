@@ -1,6 +1,8 @@
-import React, { FC } from 'react';
+import React, { FC, useRef } from 'react';
 import { Shield, TrendingUp, Calendar, CheckCircle } from 'lucide-react';
 import { TrustScoreReport } from '../types';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './TrustScoreIndicator.module.css';
 
 /**
@@ -26,14 +28,17 @@ const getScoreColorClass = (score: number): string => {
 /**
  * Компонент для визуализации "Оценки Доверия" (Trust Score) RAG-ответа.
  * Отображает итоговую оценку и предоставляет раскрывающийся блок с детализацией
- * по ключевым метрикам: уверенность AI, актуальность и авторитетность источников.
+ * по ключевым метрикам. Форма скругления управляется хуком `useSuperellipse`.
  *
  * @param {TrustScoreIndicatorProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const TrustScoreIndicator: FC<TrustScoreIndicatorProps> = ({ report }) => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useSuperellipse(detailsRef);
+
   return (
-    <details className={styles.details}>
+    <details ref={detailsRef} className={`${styles.details} ${containerStyles.container}`}>
       <summary className={styles.summary}>
         <div className={`${styles.scoreBadge} ${getScoreColorClass(report.finalScore)}`}>
           <Shield size={14} />
