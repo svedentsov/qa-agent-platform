@@ -2,6 +2,7 @@ package com.example.ragollama.indexing;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.knowledgegraph.domain.GraphStorageService;
+import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
 import com.example.ragollama.indexing.model.KnowledgeSourceVersion;
 import com.example.ragollama.ingestion.TextSplitterService;
 import com.example.ragollama.ingestion.cleaning.DataCleaningService;
@@ -61,7 +62,6 @@ public class IndexingPipelineService {
         log.info("Запуск версионируемого конвейера индексации для источника: '{}', ID: {}",
                 request.sourceName(), request.documentId());
 
-        // Этап 1: Создаем запись о новой версии
         KnowledgeSourceVersion version = KnowledgeSourceVersion.builder()
                 .documentId(request.documentId())
                 .sourceName(request.sourceName())
@@ -78,7 +78,7 @@ public class IndexingPipelineService {
                     baseMetadata.put("source", request.sourceName());
                     baseMetadata.put("documentId", request.documentId());
                     baseMetadata.put("embedding_model_version", this.embeddingModelVersion);
-                    baseMetadata.put("version_id", savedVersion.getId()); // Связываем чанк с версией
+                    baseMetadata.put("version_id", savedVersion.getId());
 
                     Document documentToSplit = new Document("passage: " + cleanedText, baseMetadata);
                     List<Document> chunks = textSplitterService.split(documentToSplit);
@@ -88,23 +88,29 @@ public class IndexingPipelineService {
                         return Mono.empty();
                     }
 
-                    // Этап 2: Индексация в VectorStore
                     vectorStore.add(chunks);
                     vectorCacheService.evictAll();
                     log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
                             request.sourceName(), savedVersion.getId(), chunks.size());
 
-                    // Этап 3: Параллельное извлечение и сохранение графа знаний для каждого чанка
                     return Flux.fromIterable(chunks)
                             .flatMap(chunk -> knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
                                     .doOnNext(result -> {
                                         KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
-                                        graph.nodes().forEach(node -> graphStorageService.createNode(new com.example.ragollama.agent.knowledgegraph.model.GraphNode(node.id(), node.label(), node.properties())));
-                                        graph.relationships().forEach(rel -> {
-                                            com.example.ragollama.agent.knowledgegraph.model.GraphNode sourceNode = new com.example.ragollama.agent.knowledgegraph.model.GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
-                                            com.example.ragollama.agent.knowledgegraph.model.GraphNode targetNode = new com.example.ragollama.agent.knowledgegraph.model.GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
-                                            graphStorageService.createRelationship(sourceNode, targetNode, rel.type());
-                                        });
+                                        if (graph == null) {
+                                            log.warn("KnowledgeGraphExtractorAgent вернул null-граф для чанка документа '{}'. Пропуск обновления графа.", request.sourceName());
+                                            return;
+                                        }
+                                        if (graph.nodes() != null) {
+                                            graph.nodes().forEach(node -> graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())));
+                                        }
+                                        if (graph.relationships() != null) {
+                                            graph.relationships().forEach(rel -> {
+                                                GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
+                                                GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
+                                                graphStorageService.createRelationship(sourceNode, targetNode, rel.type());
+                                            });
+                                        }
                                     })
                             )
                             .then();
@@ -113,7 +119,6 @@ public class IndexingPipelineService {
 
     /**
      * Асинхронно и идемпотентно удаляет все чанки, связанные с документом, из векторного хранилища.
-     * После успешного удаления инвалидирует кэш результатов поиска.
      *
      * @param request Запрос, содержащий `documentId` для удаления.
      * @return {@link Mono<Void>}, завершающийся после удаления.
@@ -121,8 +126,6 @@ public class IndexingPipelineService {
     @Transactional
     public Mono<Void> delete(IndexingRequest request) {
         log.info("Запуск удаления чанков для документа ID: {}", request.documentId());
-        // В версионируемой системе мы не удаляем физически, а помечаем как удаленные.
-        // Для простоты оставим старую логику, но в реальной системе она бы изменилась.
         return vectorStoreRepository.deleteByDocumentId(request.documentId())
                 .doOnSuccess(deletedCount -> {
                     if (deletedCount > 0) {
@@ -136,9 +139,9 @@ public class IndexingPipelineService {
     }
 
     /**
-     * Перегруженный метод для удаления по списку ID.
+     * Асинхронно удаляет все чанки для списка идентификаторов документов.
      *
-     * @param documentIds Список ID документов для удаления.
+     * @param documentIds Список ID документов.
      * @return Mono с количеством удаленных чанков.
      */
     @Transactional

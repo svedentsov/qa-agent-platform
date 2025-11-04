@@ -26,19 +26,19 @@ public class VectorStoreCurationRepository {
     private final ObjectMapper objectMapper;
 
     /**
-     * Находит ID документов, которые нуждаются в курировании.
+     * Находит ID чанков, которые нуждаются в курировании (у них отсутствует поле `kvi_score`).
      *
      * @param limit Максимальное количество ID для возврата.
-     * @return Поток UUID документов.
+     * @return Поток UUID чанков.
      */
     public Flux<UUID> findDocumentsForCuration(int limit) {
-        final String sql = "SELECT DISTINCT CAST(metadata ->> 'documentId' AS UUID) " +
+        final String sql = "SELECT id " +
                 "FROM vector_store " +
-                "WHERE metadata ->> 'last_curated_at' IS NULL " +
+                "WHERE metadata ->> 'kvi_score' IS NULL " +
                 "LIMIT :limit";
         return databaseClient.sql(sql)
                 .bind("limit", limit)
-                .map((row, metadata) -> row.get(0, UUID.class))
+                .map((row, metadata) -> row.get("id", UUID.class))
                 .all();
     }
 
@@ -64,11 +64,10 @@ public class VectorStoreCurationRepository {
      * @param fieldsToUpdate Карта с новыми полями.
      * @return Mono с количеством обновленных чанков.
      */
-    public Mono<Long> updateMetadataByDocumentId(UUID documentId, Map<String, Object> fieldsToUpdate) {
+    public Mono<Long> updateMetadataByDocumentId(String documentId, Map<String, Object> fieldsToUpdate) {
         if (fieldsToUpdate.isEmpty()) {
             return Mono.just(0L);
         }
-        // Создаем JSONB-объект для слияния
         String mergeObject;
         try {
             mergeObject = objectMapper.writeValueAsString(fieldsToUpdate);
@@ -82,7 +81,36 @@ public class VectorStoreCurationRepository {
 
         return databaseClient.sql(sql)
                 .bind("mergeObject", mergeObject)
-                .bind("docId", documentId.toString())
+                .bind("docId", documentId)
+                .fetch()
+                .rowsUpdated();
+    }
+
+    /**
+     * Атомарно обновляет метаданные для одного конкретного чанка.
+     *
+     * @param chunkId        ID чанка.
+     * @param fieldsToUpdate Карта с новыми полями.
+     * @return Mono с количеством обновленных чанков (0 или 1).
+     */
+    public Mono<Long> updateMetadataByChunkId(UUID chunkId, Map<String, Object> fieldsToUpdate) {
+        if (fieldsToUpdate.isEmpty()) {
+            return Mono.just(0L);
+        }
+        String mergeObject;
+        try {
+            mergeObject = objectMapper.writeValueAsString(fieldsToUpdate);
+        } catch (JsonProcessingException e) {
+            return Mono.error(new IllegalArgumentException("Не удалось сериализовать поля для обновления.", e));
+        }
+
+        final String sql = "UPDATE vector_store " +
+                "SET metadata = metadata || :mergeObject::jsonb " +
+                "WHERE id = :chunkId";
+
+        return databaseClient.sql(sql)
+                .bind("mergeObject", mergeObject)
+                .bind("chunkId", chunkId)
                 .fetch()
                 .rowsUpdated();
     }

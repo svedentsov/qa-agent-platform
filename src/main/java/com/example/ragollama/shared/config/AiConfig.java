@@ -34,6 +34,13 @@ import org.springframework.web.client.RestClient;
 public class AiConfig {
     private final AppProperties appProperties;
 
+    /**
+     * Создает и настраивает централизованный бин OllamaApi с кастомными таймаутами и пулом соединений.
+     * Этот бин является фундаментом для всех взаимодействий с Ollama.
+     *
+     * @param ollamaBaseUrl Базовый URL сервиса Ollama.
+     * @return Сконфигурированный экземпляр OllamaApi.
+     */
     @Bean
     @Primary
     public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
@@ -64,12 +71,24 @@ public class AiConfig {
                 .build();
     }
 
+    /**
+     * Создает бин EmbeddingModel с добавлением L2-нормализации.
+     *
+     * @param ollamaEmbeddingModel Стандартная реализация от Spring AI.
+     * @return Декорированная модель, которая автоматически нормализует все векторы.
+     */
     @Bean
     @Primary
     public EmbeddingModel normalizingEmbeddingModel(OllamaEmbeddingModel ollamaEmbeddingModel) {
         return new NormalizingEmbeddingModel(ollamaEmbeddingModel);
     }
 
+    /**
+     * Предоставляет стандартный ChatClient для компонентов, которые могут его использовать.
+     *
+     * @param ollamaChatModel Основная модель чата.
+     * @return Бин ChatClient.
+     */
     @Bean
     @Primary
     public ChatClient chatClient(OllamaChatModel ollamaChatModel) {

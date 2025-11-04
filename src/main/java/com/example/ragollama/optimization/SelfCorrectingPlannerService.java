@@ -1,8 +1,8 @@
 package com.example.ragollama.optimization;
 
 import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.agent.registry.ToolRegistryService;
-import com.example.ragollama.optimization.model.WorkflowNode;
 import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -52,14 +52,14 @@ public class SelfCorrectingPlannerService {
      *
      * @param goal    Задача на естественном языке.
      * @param context Начальные данные для выполнения.
-     * @return {@link Mono} со списком узлов {@link WorkflowNode}, представляющих валидный граф.
+     * @return {@link Mono} со списком узлов {@link ComputableGraph.Node}, представляющих валидный граф.
      * @throws ProcessingException если не удалось сгенерировать валидный план за установленное число попыток.
      */
-    public Mono<List<WorkflowNode>> createWorkflow(String goal, Map<String, Object> context) {
+    public Mono<List<ComputableGraph.Node>> createWorkflow(String goal, Map<String, Object> context) {
         return generatePlanAttempt(goal, context, null, null, 0);
     }
 
-    private Mono<List<WorkflowNode>> generatePlanAttempt(String goal, Map<String, Object> context, List<WorkflowNode> flawedPlan, List<String> errors, int attempt) {
+    private Mono<List<ComputableGraph.Node>> generatePlanAttempt(String goal, Map<String, Object> context, List<ComputableGraph.Node> flawedPlan, List<String> errors, int attempt) {
         if (attempt >= MAX_CORRECTION_ATTEMPTS) {
             return Mono.error(new ProcessingException("Не удалось сгенерировать валидный план после " + attempt + " попыток."));
         }
@@ -98,7 +98,7 @@ public class SelfCorrectingPlannerService {
         }
     }
 
-    private Mono<String> correctPlan(String goal, List<WorkflowNode> flawedPlan, List<String> errors) {
+    private Mono<String> correctPlan(String goal, List<ComputableGraph.Node> flawedPlan, List<String> errors) {
         try {
             String flawedPlanJson = objectMapper.writeValueAsString(flawedPlan);
             String errorsJson = objectMapper.writeValueAsString(errors);
@@ -115,16 +115,12 @@ public class SelfCorrectingPlannerService {
 
     /**
      * Выполняет антихрупкий парсинг JSON-ответа от LLM.
-     * <p>
-     * Сначала пытается извлечь массив из ключей 'plan' или 'steps', если
-     * корневой элемент является объектом. Если корневой элемент — массив,
-     * парсит его напрямую.
      *
      * @param jsonResponse Сырой ответ от LLM.
      * @return Список узлов workflow.
      * @throws LlmJsonResponseParseException если не удалось извлечь валидный массив.
      */
-    private List<WorkflowNode> parseWorkflow(String jsonResponse) {
+    private List<ComputableGraph.Node> parseWorkflow(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
@@ -134,7 +130,6 @@ public class SelfCorrectingPlannerService {
             JsonNode rootNode = objectMapper.readTree(cleanedJson);
 
             if (rootNode.isObject()) {
-                // Пытаемся найти массив внутри объекта по известным ключам
                 JsonNode planNode = rootNode.has("plan") ? rootNode.get("plan") : rootNode.get("steps");
                 if (planNode != null && planNode.isArray()) {
                     return objectMapper.convertValue(planNode, new TypeReference<>() {
@@ -143,7 +138,6 @@ public class SelfCorrectingPlannerService {
             }
 
             if (rootNode.isArray()) {
-                // Если сам корневой элемент — массив
                 return objectMapper.convertValue(rootNode, new TypeReference<>() {
                 });
             }

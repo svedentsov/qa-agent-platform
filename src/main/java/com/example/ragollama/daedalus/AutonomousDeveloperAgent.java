@@ -53,7 +53,6 @@ public class AutonomousDeveloperAgent implements ToolAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        // Проверяем наличие ключа и что его значение - это список объектов GeneratedFile
         Object files = context.payload().get("generated_files");
         return files instanceof List && !((List<?>) files).isEmpty() &&
                 context.payload().containsKey("user_story");
@@ -77,7 +76,6 @@ public class AutonomousDeveloperAgent implements ToolAgent {
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
-        // Лениво получаем реальный бин AgentOrchestratorService только в момент выполнения
         AgentOrchestratorService orchestratorService = orchestratorServiceProvider.getObject();
 
         List<GeneratedFile> generatedFiles = (List<GeneratedFile>) context.payload().get("generated_files");
@@ -93,7 +91,6 @@ public class AutonomousDeveloperAgent implements ToolAgent {
                             "file_path", file.filePath(),
                             "content", file.content()
                     ));
-                    // Используем полученный экземпляр orchestratorService
                     return orchestratorService.invokeSingle("file-system-agent", writeCtx);
                 })
                 .collectList()

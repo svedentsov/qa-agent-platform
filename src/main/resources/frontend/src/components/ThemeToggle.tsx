@@ -33,6 +33,8 @@ const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
 
 /**
  * Компонент-триггер, открывающий Popover с настройками темы.
+ * Инкапсулирует сложную логику управления состоянием предпросмотра и
+ * применения стилей для всех элементов управления темой.
  * @param {ThemeToggleProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -65,10 +67,8 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     }, []);
 
     useEffect(() => {
-        // Когда основной popover закрывается, сбрасываем состояние дочерних элементов
         if (!isPopoverOpen) {
             setIsThemeListOpen(false);
-            // Сбрасываем предпросмотр темы, если он был активен
             handleThemePreview(null);
         }
     }, [isPopoverOpen]);

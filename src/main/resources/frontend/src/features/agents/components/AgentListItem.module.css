@@ -4,7 +4,6 @@
     gap: 1.5rem;
     width: 100%;
     align-items: center;
-    /* --- ИЗМЕНЕНИЕ: Устанавливаем ту же фиксированную высоту, что и у заголовка --- */
     padding: 0 1.5rem;
     height: 64px;
     box-sizing: border-box;

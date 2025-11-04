@@ -1,11 +1,11 @@
 package com.example.ragollama.agent.analytics.domain;
 
 import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
 import com.example.ragollama.agent.analytics.model.CanaryAnalysisReport;
-import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
-import com.example.ragollama.agent.dynamic.PlanStep;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -23,32 +23,49 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * AI-агент, который принимает отчет о канареечном анализе и политику,
+ * а затем генерирует и выполняет план действий.
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class CanaryDecisionOrchestratorAgent implements ToolAgent {
 
-    private final DynamicPipelineExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getName() {
         return "canary-decision-orchestrator";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getDescription() {
         return "Принимает отчет о канареечном анализе и политику, а затем генерирует и выполняет план действий.";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("canaryReport") && context.payload().containsKey("decisionPolicy");
+        return context.payload().get("canaryReport") instanceof CanaryAnalysisReport &&
+                context.payload().containsKey("decisionPolicy");
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         CanaryAnalysisReport report = (CanaryAnalysisReport) context.payload().get("canaryReport");
@@ -64,8 +81,12 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
             return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
                     .map(tuple -> parsePlan(tuple.getT1()))
                     .flatMap(plan -> {
+                        if (plan.isEmpty()) {
+                            return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Действий не требуется, продолжаем наблюдение.", Map.of()));
+                        }
                         log.info("Запуск сгенерированного Canary-плана с {} шагами.", plan.size());
-                        return executionService.executePlan(plan, new AgentContext(Map.of()), null)
+                        ComputableGraph graph = new ComputableGraph(plan);
+                        return orchestratorService.invokeGraph(graph, new AgentContext(Map.of()))
                                 .map(results -> {
                                     String summary = "Оркестрация решения по canary-развертыванию завершена. План запущен.";
                                     return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("executedPlan", results));
@@ -76,10 +97,10 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
         }
     }
 
-    private List<PlanStep> parsePlan(String jsonResponse) {
+    private List<ComputableGraph.Node> parsePlan(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            return objectMapper.readValue(cleanedJson, new TypeReference<List<ComputableGraph.Node>>() {
             });
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-план от Canary Orchestrator LLM: {}", jsonResponse, e);

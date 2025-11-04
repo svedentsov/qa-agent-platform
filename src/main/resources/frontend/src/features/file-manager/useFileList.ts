@@ -37,7 +37,6 @@ export function useFileList(page: number, size: number, sort: SortOptions, searc
     const deleteMutation = useMutation({
         mutationFn: (fileIds: string[]) => api.deleteFiles(fileIds),
         onSuccess: (_, fileIds) => {
-            toast.success(`Удалено файлов: ${fileIds.length}`);
         },
         onError: () => toast.error('Не удалось удалить файлы.'),
         onSettled: () => queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] }),

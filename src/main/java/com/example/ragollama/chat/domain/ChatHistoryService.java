@@ -16,6 +16,9 @@ import java.util.UUID;
 
 /**
  * Сервис для управления историей сообщений в чате, адаптированный для R2DBC.
+ * <p>
+ * Инкапсулирует логику сохранения и извлечения сообщений из репозитория,
+ * делегируя задачи маппинга специализированному компоненту {@link ChatHistoryMapper}.
  */
 @Service
 @RequiredArgsConstructor
@@ -27,32 +30,33 @@ public class ChatHistoryService {
     private final ChatSessionRepository chatSessionRepository;
 
     /**
-     * Сохраняет сообщение асинхронно.
+     * Асинхронно сохраняет новое сообщение в базу данных в рамках транзакции.
      *
-     * @param session  Сессия.
-     * @param role     Роль.
-     * @param content  Контент.
-     * @param parentId ID родителя.
-     * @param taskId   ID задачи.
-     * @return {@link Mono} с сохраненным сообщением.
+     * @param session     Сущность текущей сессии чата.
+     * @param role        Роль автора сообщения.
+     * @param content     Текст сообщения.
+     * @param parentId    ID родительского сообщения (для ответов ассистента).
+     * @param taskId      ID асинхронной задачи, сгенерировавшей сообщение.
+     * @param finalPrompt Финальный промпт, использованный для генерации ответа.
+     * @return {@link Mono} с сохраненной сущностью {@link ChatMessage}.
      */
     @Transactional
-    public Mono<ChatMessage> saveMessage(ChatSession session, MessageRole role, String content, UUID parentId, UUID taskId) {
+    public Mono<ChatMessage> saveMessage(ChatSession session, MessageRole role, String content, UUID parentId, UUID taskId, String finalPrompt) {
         return chatSessionRepository.findById(session.getSessionId())
                 .switchIfEmpty(Mono.error(new IllegalStateException("Session not found for saving message")))
                 .flatMap(managedSession -> {
-                    ChatMessage message = chatHistoryMapper.toChatMessageEntity(managedSession.getSessionId(), role, content, parentId, taskId);
+                    ChatMessage message = chatHistoryMapper.toChatMessageEntity(managedSession.getSessionId(), role, content, parentId, taskId, finalPrompt);
                     return chatMessageRepository.save(message);
                 })
                 .doOnSuccess(saved -> log.debug("Сохранено сообщение для сессии {}: Role={}, ParentId={}, TaskId={}", session.getSessionId(), role, parentId, taskId));
     }
 
     /**
-     * Получает последние N сообщений.
+     * Асинхронно получает последние N сообщений из указанной сессии чата.
      *
      * @param sessionId ID сессии.
-     * @param lastN     Количество сообщений.
-     * @return {@link Mono} со списком сообщений.
+     * @param lastN     Количество сообщений, которые нужно извлечь.
+     * @return {@link Mono} со списком сообщений в формате {@link Message} Spring AI.
      */
     @Transactional(readOnly = true)
     public Mono<List<Message>> getLastNMessages(UUID sessionId, int lastN) {

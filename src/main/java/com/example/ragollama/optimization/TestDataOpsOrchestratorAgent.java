@@ -1,8 +1,7 @@
 package com.example.ragollama.optimization;
 
 import com.example.ragollama.agent.*;
-import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
-import com.example.ragollama.agent.dynamic.PlanStep;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.agent.registry.ToolRegistryService;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -19,7 +18,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,7 +25,7 @@ import java.util.Map;
  * <p>
  * Анализирует запрос на тестовые данные, с помощью LLM выбирает
  * подходящий инструмент-генератор и запускает его через
- * динамический исполнитель.
+ * унифицированный оркестратор.
  */
 @Slf4j
 @Component
@@ -39,7 +37,7 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final ObjectProvider<ToolRegistryService> toolRegistryProvider;
-    private final DynamicPipelineExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
     private final JsonExtractorUtil jsonExtractorUtil;
 
     /**
@@ -86,9 +84,8 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
 
             return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
                     .flatMap(tuple -> {
-                        PlanStep stepToExecute = parseLlmResponse(tuple.getT1());
-                        return executionService.executePlan(List.of(stepToExecute), context, null)
-                                .map(results -> results.get(0));
+                        ComputableGraph.Node nodeToExecute = parseLlmResponse(tuple.getT1());
+                        return orchestratorService.invokeSingle(nodeToExecute.agentName(), new AgentContext(nodeToExecute.arguments()));
                     });
 
         } catch (JsonProcessingException e) {
@@ -100,7 +97,7 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
         return toolRegistry.getToolDescriptionsAsJson();
     }
 
-    private PlanStep parseLlmResponse(String jsonResponse) {
+    private ComputableGraph.Node parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             return objectMapper.readValue(cleanedJson, new TypeReference<>() {

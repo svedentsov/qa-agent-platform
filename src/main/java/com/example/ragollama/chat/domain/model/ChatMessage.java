@@ -13,13 +13,18 @@ import java.util.UUID;
 
 /**
  * Сущность, представляющая одно сообщение в диалоге, адаптированная для R2DBC.
+ * <p>
+ * В эту версию добавлены поля для хранения полного контекста генерации:
+ * <ul>
+ *     <li>{@code finalPrompt}: для полной воспроизводимости и отладки.</li>
+ * </ul>
  */
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"content"})
+@ToString(exclude = {"content", "finalPrompt"})
 @EqualsAndHashCode(of = "id")
 @Table("chat_messages")
 public class ChatMessage {
@@ -44,8 +49,12 @@ public class ChatMessage {
     @Column("content")
     private String content;
 
-    @Column("generation_duration_ms")
-    private Long generationDurationMs;
+    /**
+     * Финальный промпт, который был отправлен в LLM для генерации этого сообщения.
+     * Сохраняется для обеспечения полной наблюдаемости и возможности отладки.
+     */
+    @Column("final_prompt")
+    private String finalPrompt;
 
     @NotNull
     @CreatedDate

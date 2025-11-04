@@ -27,9 +27,7 @@ import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +35,10 @@ import java.util.Optional;
 
 /**
  * Централизованная и единственная конфигурация для персистентности R2DBC.
+ * <p>
+ * Обеспечивает настройку транзакций, аудита и кастомных конвертеров
+ * для корректной работы с типами данных PostgreSQL, такими как JSONB,
+ * в реактивном стеке.
  */
 @Slf4j
 @Configuration
@@ -99,28 +101,9 @@ public class R2dbcPersistenceConfig {
                 new ListQueryFormationStepToJsonConverter(objectMapper),
                 new JsonToListQueryFormationStepConverter(objectMapper),
                 new ListAgentResultToJsonConverter(objectMapper),
-                new JsonToListAgentResultConverter(objectMapper),
-                new OffsetDateTimeReadConverter(),
-                new OffsetDateTimeWriteConverter()
+                new JsonToListAgentResultConverter(objectMapper)
         );
         return R2dbcCustomConversions.of(PostgresDialect.INSTANCE, converters);
-    }
-
-    // --- Converters for OffsetDateTime ---
-    @ReadingConverter
-    private static class OffsetDateTimeReadConverter implements Converter<LocalDateTime, OffsetDateTime> {
-        @Override
-        public OffsetDateTime convert(@NonNull LocalDateTime source) {
-            return source.atOffset(ZoneOffset.UTC);
-        }
-    }
-
-    @WritingConverter
-    private static class OffsetDateTimeWriteConverter implements Converter<OffsetDateTime, LocalDateTime> {
-        @Override
-        public LocalDateTime convert(@NonNull OffsetDateTime source) {
-            return source.toLocalDateTime();
-        }
     }
 
     // --- Converters for Map<String, Object> <-> JSONB ---

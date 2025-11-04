@@ -1,5 +1,7 @@
 import React, { FC, useRef, ChangeEvent, useState, DragEvent } from 'react';
 import { Upload } from 'lucide-react';
+import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './FileManagerPageToolbar.module.css';
 
 /**
@@ -15,12 +17,16 @@ interface FileUploadProps {
 
 /**
  * Презентационный компонент для загрузки файлов с поддержкой Drag-and-Drop.
+ * Инкапсулирует логику взаимодействия с файловой системой и визуальное состояние кнопки загрузки.
+ *
  * @param {FileUploadProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
+ * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  useSuperellipse(uploadButtonRef);
 
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) {
@@ -70,7 +76,8 @@ export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading }) => {
         className={`${styles.dropzone} ${isDragging ? styles.dragging : ''}`}
       >
         <button
-          className={styles.uploadButton}
+          ref={uploadButtonRef}
+          className={`${styles.uploadButton} ${containerStyles.container}`}
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
         >

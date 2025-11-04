@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.routing;
 
-import com.example.ragollama.shared.exception.ProcessingException;
+import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
@@ -15,12 +15,16 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Сервис, реализующий логику "Router Agent".
- * Его задача — быстро и НАДЕЖНО классифицировать запрос пользователя,
- * определив его намерение (intent). Для этого используется быстрая, но
- * надежная LLM и промпт, требующий JSON-ответа.
+ * <p>
+ * В этой версии внедрен "быстрый путь" (fast path) с использованием эвристик
+ * для мгновенной классификации простых запросов, что кардинально повышает
+ * производительность и снижает нагрузку на LLM.
  */
 @Slf4j
 @Service
@@ -32,33 +36,75 @@ public class RouterAgentService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
+    private static final Set<String> GREETINGS = Set.of("привет", "здравствуй", "hello", "hi", "hey", "добрый день", "доброе утро", "добрый вечер");
+    private static final Pattern RAG_QUERY_PATTERN = Pattern.compile("^(что|где|когда|кто|как|почему|сколько|какой|whose|what|where|when|who|how|why|расскажи|опиши|explain|describe|tell me about)\\b.*|.*\\?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CODE_GEN_PATTERN = Pattern.compile(".*\\b(код|code|пример|example|sample|java|python|javascript|selenide|RestAssured|Playwright|сгенерируй|напиши функцию)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BUG_ANALYSIS_PATTERN = Pattern.compile(".*\\b(баг|ошибка|не работает|сломалось|bug|error|issue|problem|defect)\\b.*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHITCHAT_PATTERN = Pattern.compile("^(как дела|что нового|спасибо|пожалуйста|thank you|thanks)\\b.*", Pattern.CASE_INSENSITIVE);
+
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record IntentResponse(QueryIntent intent) {
+    private record IntentResponse(String intent) {
     }
 
     /**
-     * Асинхронно определяет намерение пользователя на основе его запроса и контекста.
+     * Асинхронно определяет намерение пользователя, используя двухступенчатый подход:
+     * сначала быстрые эвристики, затем, при необходимости, LLM.
      *
      * @param query   Запрос пользователя.
      * @param context Пользовательский контекст (например, содержимое файла).
      * @return {@link Mono}, который по завершении будет содержать определенный {@link QueryIntent}.
      */
     public Mono<QueryIntent> route(String query, String context) {
-        // --- НОВАЯ ЭВРИСТИКА ---
-        if (context != null && !context.isBlank() && (query.isBlank() || query.toLowerCase().matches("^(summarize|explain|review|analyze this|what is this about|сделай саммари|объясни|проанализируй).*"))) {
-            log.info("Эвристика: Обнаружен большой контекст и запрос на саммаризацию. Намерение: SUMMARIZATION.");
-            return Mono.just(QueryIntent.SUMMARIZATION);
+        // --- ЭТАП 1: Быстрый путь через эвристики ---
+        Optional<QueryIntent> heuristicIntent = routeWithHeuristics(query, context);
+        if (heuristicIntent.isPresent()) {
+            log.info("Быстрая маршрутизация: запрос '{}' классифицирован эвристически как {}.", query, heuristicIntent.get());
+            return Mono.just(heuristicIntent.get());
         }
 
+        // --- ЭТАП 2: Fallback на LLM для сложных случаев ---
+        log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
         String promptString = promptService.render("routerAgentPrompt", Map.of("query", query));
         Prompt prompt = new Prompt(promptString);
         return llmClient.callChat(prompt, ModelCapability.FAST_RELIABLE, true)
                 .map(tuple -> parseIntentFromLlmResponse(tuple.getT1()))
-                .doOnSuccess(intent -> log.info("Запрос '{}' классифицирован с намерением: {}", query, intent))
+                .doOnSuccess(intent -> log.info("LLM-маршрутизация: запрос '{}' классифицирован как: {}", query, intent))
                 .onErrorResume(e -> {
-                    log.warn("Ошибка при маршрутизации запроса '{}'. Используется fallback.", query, e);
-                    return Mono.just(fallbackLogic(query));
+                    log.warn("Ошибка при LLM-маршрутизации запроса '{}'. Используется UNKNOWN.", query, e);
+                    return Mono.just(QueryIntent.UNKNOWN);
                 });
+    }
+
+    /**
+     * Выполняет быструю классификацию на основе регулярных выражений и ключевых слов.
+     *
+     * @param query   Запрос пользователя.
+     * @param context Дополнительный контекст.
+     * @return {@link Optional} с определенным намерением или пустой, если требуется LLM.
+     */
+    private Optional<QueryIntent> routeWithHeuristics(String query, String context) {
+        if (query == null || query.isBlank()) {
+            return (context != null && !context.isBlank()) ? Optional.of(QueryIntent.SUMMARIZATION) : Optional.of(QueryIntent.CHITCHAT);
+        }
+
+        String trimmedQuery = query.trim().toLowerCase();
+
+        if (GREETINGS.contains(trimmedQuery)) {
+            return Optional.of(QueryIntent.CHITCHAT);
+        }
+        if (CHITCHAT_PATTERN.matcher(trimmedQuery).matches()) {
+            return Optional.of(QueryIntent.CHITCHAT);
+        }
+        if (BUG_ANALYSIS_PATTERN.matcher(trimmedQuery).matches()) {
+            return Optional.of(QueryIntent.BUG_ANALYSIS);
+        }
+        if (CODE_GEN_PATTERN.matcher(trimmedQuery).matches()) {
+            return Optional.of(QueryIntent.CODE_GENERATION);
+        }
+        if (RAG_QUERY_PATTERN.matcher(trimmedQuery).matches()) {
+            return Optional.of(QueryIntent.RAG_QUERY);
+        }
+        return Optional.empty();
     }
 
     private QueryIntent parseIntentFromLlmResponse(String jsonResponse) {
@@ -66,26 +112,21 @@ public class RouterAgentService {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
                 log.warn("LLM-маршрутизатор вернул пустой JSON. Ответ: {}", jsonResponse);
-                throw new ProcessingException("LLM-маршрутизатор вернул пустой JSON.");
+                return QueryIntent.UNKNOWN;
             }
             IntentResponse response = objectMapper.readValue(cleanedJson, IntentResponse.class);
-            return response.intent != null ? response.intent : QueryIntent.UNKNOWN;
+            if (response.intent == null || response.intent.isBlank()) {
+                return QueryIntent.UNKNOWN;
+            }
+            try {
+                return QueryIntent.valueOf(response.intent().toUpperCase().replace(" ", "_"));
+            } catch (IllegalArgumentException e) {
+                log.warn("LLM-маршрутизатор вернул невалидное значение intent: '{}'. Полный ответ: {}", response.intent(), jsonResponse);
+                return QueryIntent.UNKNOWN;
+            }
         } catch (JsonProcessingException e) {
             log.error("LLM-маршрутизатор вернул невалидный JSON: {}", jsonResponse, e);
-            throw new ProcessingException("LLM-маршрутизатор вернул невалидный JSON.", e);
+            throw new LlmJsonResponseParseException("LLM-маршрутизатор вернул невалидный JSON.", e, jsonResponse);
         }
-    }
-
-    private QueryIntent fallbackLogic(String query) {
-        String lowerCaseQuery = query.toLowerCase();
-        if (lowerCaseQuery.matches(".*\\b(код|code|пример|example|sample|java|python|javascript|selenide)\\b.*")) {
-            log.debug("Fallback: запрос содержит ключевые слова для кода, классифицируем как CODE_GENERATION.");
-            return QueryIntent.CODE_GENERATION;
-        }
-        if (lowerCaseQuery.matches(".*(что|где|когда|кто|как|почему|сколько|какой|whose|what|where|when|who|how|why).*") || lowerCaseQuery.endsWith("?")) {
-            log.debug("Fallback: запрос похож на вопрос, классифицируем как RAG_QUERY.");
-            return QueryIntent.RAG_QUERY;
-        }
-        return QueryIntent.UNKNOWN;
     }
 }

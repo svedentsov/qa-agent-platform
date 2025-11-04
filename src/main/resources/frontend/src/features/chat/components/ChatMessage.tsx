@@ -1,5 +1,5 @@
 import React, { FC, useState } from 'react';
-import { Message, SourceCitation } from '../../types';
+import { Message, SourceCitation } from '../../../types';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
 import { BranchControls } from './BranchControls';
@@ -7,8 +7,6 @@ import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
-import { InspectorToolbar } from './InspectorToolbar';
-import { Timer } from 'lucide-react';
 import styles from './ChatMessage.module.css';
 
 export interface ChatMessageProps {
@@ -29,10 +27,13 @@ export interface ChatMessageProps {
   isFeedbackSending: boolean;
 }
 
-const GenerationMetadata: FC<{ durationMs?: number }> = ({ durationMs }) => {
-    // ... (без изменений)
-};
-
+/**
+ * Компонент-оркестратор для одного сообщения в чате.
+ * Собирает все дочерние компоненты: контент, источники, мета-информацию и действия.
+ *
+ * @param {ChatMessageProps} props - Пропсы компонента.
+ * @returns {React.ReactElement} Отрендеренный компонент сообщения.
+ */
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   sessionId, message, isLastInTurn, branchInfo, isEditing, highlightTerm,
   onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop, onSelectBranch, onSendFeedback, isFeedbackSending
@@ -58,7 +59,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     <>
       <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
         <div className={styles.contentWrapper}>
-          {!isEditing && !isUser && <InspectorToolbar message={message} />}
           <MessageContent
             message={message}
             isEditing={isEditing}
@@ -73,8 +73,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
             </>
           )}
           <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
-            {!isUser && !isEditing && <GenerationMetadata durationMs={message.generationDurationMs} />}
-
             <div className={styles.messageActions}>
                 {branchInfo && branchInfo.total > 1 && message.parentId && !isEditing && (
                   <BranchControls

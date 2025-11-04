@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.review;
 
-import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.dynamic.ExecutionState;
 import com.example.ragollama.agent.dynamic.ExecutionStateRepository;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
@@ -14,6 +14,9 @@ import java.util.UUID;
 
 /**
  * Сервис для обработки решений человека-рецензента, адаптированный для R2DBC.
+ * <p>
+ * Теперь использует унифицированный {@link AgentOrchestratorService} для возобновления
+ * и отклонения выполнения конвейеров.
  */
 @Slf4j
 @Service
@@ -21,7 +24,7 @@ import java.util.UUID;
 public class ReviewService {
 
     private final ExecutionStateRepository executionStateRepository;
-    private final DynamicPipelineExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
 
     /**
      * Обрабатывает утверждение конвейера.
@@ -29,11 +32,9 @@ public class ReviewService {
      * @param executionId ID конвейера.
      * @return {@link Mono}, завершающийся после выполнения операции.
      */
-    @Transactional
     public Mono<Void> approve(UUID executionId) {
-        return findAndValidateState(executionId)
-                .doOnNext(state -> log.info("Выполнение {} утверждено пользователем. Возобновление...", executionId))
-                .flatMap(state -> executionService.resumeExecution(executionId));
+        log.info("Выполнение {} утверждено пользователем. Запуск возобновления...", executionId);
+        return orchestratorService.resumeExecution(executionId);
     }
 
     /**

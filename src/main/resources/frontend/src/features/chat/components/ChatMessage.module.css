@@ -184,7 +184,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    border-radius: var(--radius);
+    border-radius: 0;
     border: none;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
@@ -200,32 +200,6 @@
 .actionButton:focus-visible {
     outline: none;
     box-shadow: 0 0 0 2px hsl(var(--ring));
-}
-
-.actionButton::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%) translateY(-5px);
-    background-color: hsl(var(--foreground));
-    color: hsl(var(--background));
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    z-index: 10;
-    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
-}
-
-.actionButton:hover::after {
-    opacity: 1;
-    visibility: visible;
-    transform: translateX(-50%) translateY(0);
 }
 
 .editContainer {

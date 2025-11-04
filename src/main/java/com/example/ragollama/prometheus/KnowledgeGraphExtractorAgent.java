@@ -6,6 +6,7 @@ import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,31 +35,66 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
+    /**
+     * DTO для представления графа знаний, извлеченного из текста.
+     *
+     * @param nodes         Список узлов (сущностей).
+     * @param relationships Список связей между узлами.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record KnowledgeGraph(List<GraphNode> nodes, List<GraphRelationship> relationships) {
     }
 
+    /**
+     * DTO для одного узла в графе.
+     *
+     * @param id         Уникальный идентификатор узла.
+     * @param label      Тип узла (e.g., "Component").
+     * @param properties Карта свойств узла.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record GraphNode(String id, String label, Map<String, Object> properties) {
     }
 
+    /**
+     * DTO для одной связи в графе.
+     *
+     * @param source ID исходного узла.
+     * @param target ID целевого узла.
+     * @param type   Тип связи (e.g., "USES").
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record GraphRelationship(String source, String target, String type) {
     }
 
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getName() {
         return "knowledge-graph-extractor";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getDescription() {
         return "Извлекает из текста сущности и связи для построения графа знаний.";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("text_content");
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String textContent = (String) context.payload().get("text_content");

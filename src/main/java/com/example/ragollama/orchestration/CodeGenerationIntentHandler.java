@@ -18,6 +18,11 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Обработчик для намерения "Генерация кода", адаптированный для R2DBC и реактивного стека.
+ * <p>
+ * Отвечает за оркестрацию полного цикла генерации кода:
+ * 1. Управление состоянием диалога через {@link DialogManager}.
+ * 2. Вызов специализированного сервиса {@link CodeGenerationService}.
+ * 3. Сохранение результата в историю чата.
  */
 @Service
 @Slf4j
@@ -44,8 +49,14 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                 .flatMap(turnContext ->
                         codeGenerationService.generateCode(request.toCodeGenerationRequest())
                                 .flatMap(response ->
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), response.generatedCode(), MessageRole.ASSISTANT, taskId)
-                                                .thenReturn(UniversalSyncResponse.from(response, canHandle()))
+                                        dialogManager.endTurn(
+                                                turnContext.sessionId(),
+                                                turnContext.userMessageId(),
+                                                response.generatedCode(),
+                                                MessageRole.ASSISTANT,
+                                                taskId,
+                                                response.finalPrompt()
+                                        ).thenReturn(UniversalSyncResponse.from(response, canHandle()))
                                 )
                 ).toFuture();
     }

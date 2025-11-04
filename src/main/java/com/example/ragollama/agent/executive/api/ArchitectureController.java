@@ -29,7 +29,7 @@ public class ArchitectureController {
     /**
      * Запускает "AI Chief Architect" для анализа долгосрочного здоровья архитектуры.
      *
-     * @param request Пустой DTO-заглушка.
+     * @param request DTO с параметрами запроса.
      * @return {@link Mono} с финальным стратегическим отчетом.
      */
     @PostMapping("/analyze-health")

@@ -16,6 +16,9 @@ import java.util.UUID;
 
 /**
  * Сервис-фасад для RAG, адаптированный для реактивного стека.
+ * <p>
+ * Является мостом между универсальным оркестратором и специализированным
+ * RAG-конвейером. Отвечает за управление диалогом в контексте RAG-запроса.
  */
 @Service
 @Slf4j
@@ -26,11 +29,11 @@ public class RagApplicationService {
     private final DialogManager dialogManager;
 
     /**
-     * Асинхронно обрабатывает RAG-запрос.
+     * Асинхронно обрабатывает RAG-запрос в режиме "запрос-ответ".
      *
-     * @param request DTO с запросом.
-     * @param taskId  ID задачи.
-     * @return {@link Mono} с полным ответом.
+     * @param request DTO с запросом от пользователя.
+     * @param taskId  ID асинхронной задачи, связанной с этим запросом.
+     * @return {@link Mono} с полным, обогащенным ответом от RAG-системы.
      */
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
@@ -44,7 +47,7 @@ public class RagApplicationService {
                                         taskId
                                 )
                                 .flatMap(ragAnswer ->
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), ragAnswer.answer(), MessageRole.ASSISTANT, taskId)
+                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), ragAnswer.answer(), MessageRole.ASSISTANT, taskId, ragAnswer.finalPrompt())
                                                 .thenReturn(new RagQueryResponse(
                                                         ragAnswer.answer(),
                                                         ragAnswer.sourceCitations(),
@@ -59,17 +62,17 @@ public class RagApplicationService {
     }
 
     /**
-     * Обрабатывает RAG-запрос в потоковом режиме.
+     * Обрабатывает RAG-запрос в потоковом режиме (Server-Sent Events).
      *
-     * @param request DTO с запросом.
-     * @param taskId  ID задачи.
-     * @return {@link Flux} с частями ответа.
+     * @param request DTO с запросом от пользователя.
+     * @param taskId  ID асинхронной задачи.
+     * @return {@link Flux} со структурированными частями ответа.
      */
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
                 .flatMapMany(turnContext -> {
                     final StringBuilder fullResponseBuilder = new StringBuilder();
-                    return ragPipelineOrchestrator.queryStream(
+                    Flux<StreamingResponsePart> sharedStream = ragPipelineOrchestrator.queryStream(
                                     request.query(),
                                     turnContext.history(),
                                     request.topK(),
@@ -77,21 +80,29 @@ public class RagApplicationService {
                                     turnContext.sessionId(),
                                     taskId
                             )
+                            .share();
+
+                    // Фоновая задача для сохранения полного ответа после завершения стрима
+                    sharedStream
                             .doOnNext(part -> {
                                 if (part instanceof StreamingResponsePart.Content content) {
                                     fullResponseBuilder.append(content.text());
                                 }
                             })
                             .doFinally(signalType -> {
-                                // Гарантированно сохраняем частичный или полный ответ при завершении или отмене
                                 if (signalType == SignalType.ON_COMPLETE || signalType == SignalType.CANCEL) {
                                     String fullResponse = fullResponseBuilder.toString();
                                     if (!fullResponse.isBlank()) {
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId)
+                                        // В потоке finalPrompt приходит внутри события, поэтому мы пока не можем его получить здесь.
+                                        // Для персистентности это решается в RagPipelineOrchestrator.
+                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, null)
                                                 .subscribe(null, error -> log.error("Ошибка при сохранении прерванного RAG-ответа", error));
                                     }
                                 }
-                            });
+                            })
+                            .subscribe(); // Запускаем фоновую задачу
+
+                    return sharedStream; // Возвращаем тот же "горячий" поток клиенту
                 });
     }
 }

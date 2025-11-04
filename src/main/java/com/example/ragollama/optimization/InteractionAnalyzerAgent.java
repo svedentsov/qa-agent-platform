@@ -5,7 +5,7 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
 import com.example.ragollama.agent.dynamic.ExecutionState;
 import com.example.ragollama.agent.dynamic.ExecutionStateRepository;
-import com.example.ragollama.agent.dynamic.PlanStep;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.optimization.model.InteractionAnalysisReport;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,28 +27,40 @@ public class InteractionAnalyzerAgent implements ToolAgent {
 
     private final ExecutionStateRepository executionStateRepository;
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getName() {
         return "interaction-analyzer";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getDescription() {
         return "Анализирует логи выполнения и находит паттерны неэффективности.";
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return executionStateRepository.findAll().collectList()
                 .map(recentExecutions -> {
                     Map<String, Long> frequentPairs = recentExecutions.stream()
                             .flatMap(exec -> findPairs(exec.getPlanSteps()).stream())
-                            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+                            .collect(Collectors.toMap(pair -> pair, pair -> 1L, Long::sum));
 
                     Map<String, Long> frequentFailures = recentExecutions.stream()
                             .filter(exec -> exec.getStatus() == ExecutionState.Status.FAILED)
@@ -66,7 +78,7 @@ public class InteractionAnalyzerAgent implements ToolAgent {
                 });
     }
 
-    private List<String> findPairs(List<PlanStep> steps) {
+    private List<String> findPairs(List<ComputableGraph.Node> steps) {
         if (steps == null || steps.size() < 2) {
             return List.of();
         }

@@ -44,8 +44,11 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
 
 
 /**
- * Корневая боковая панель для навигации и глобальных действий.
- * @returns {React.ReactElement}
+ * Корневая боковая панель (sidebar) для глобальной навигации по приложению.
+ * <p>
+ * Отображает основные разделы: "Чаты", "Файлы", "Агенты", а также
+ * предоставляет доступ к глобальным действиям, таким как смена темы.
+ * Адаптируется к свернутому (icon-only) режиму.
  */
 export const RootSidebar: React.FC = () => {
     const { pathname } = useRouter();
@@ -56,21 +59,21 @@ export const RootSidebar: React.FC = () => {
             <nav className={styles.nav}>
                 <NavItem
                     href="/chat"
-                    label="AI Чат"
+                    label="Чаты"
                     icon={<MessageSquare size={20} />}
                     isActive={pathname.startsWith('/chat') || pathname === '/'}
                     isCollapsed={isCollapsed}
                 />
                 <NavItem
                     href="/files"
-                    label="Файловый менеджер"
+                    label="Файлы"
                     icon={<Files size={20} />}
                     isActive={pathname.startsWith('/files')}
                     isCollapsed={isCollapsed}
                 />
                 <NavItem
                     href="/agents"
-                    label="Каталог агентов"
+                    label="Агенты"
                     icon={<Shapes size={20} />}
                     isActive={pathname.startsWith('/agents')}
                     isCollapsed={isCollapsed}

@@ -37,31 +37,30 @@
 	--ring: 240 10% 3.9%;
 }
 
-/* Изменение переменной для свернутого сайдбара */
 .sidebar-collapsed {
     --sidebar-width: 80px;
 }
 
 :root[data-color-mode="dark"] {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
+    --background: 224 71% 4%; /* Очень темный, почти черный синий */
+    --foreground: 210 20% 98%; /* Мягкий белый */
+    --card: 224 71% 4%;
+    --card-foreground: 210 20% 98%;
+    --popover: 224 71% 4%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 217 91% 60%; /* Яркий синий акцент */
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 28% 17%; /* Чуть более светлый серо-синий для второстепенных элементов */
+    --secondary-foreground: 210 20% 98%;
+    --muted: 215 28% 17%;
+    --muted-foreground: 215 25% 65%; /* Приглушенный текст */
+    --accent: 215 28% 17%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 20% 98%;
+    --border: 215 28% 11%; /* Едва заметная граница, темнее чем secondary */
+    --input: 215 28% 17%;
+    --ring: 217 91% 60%;
 }
 
 /* --- Theme Overrides --- */

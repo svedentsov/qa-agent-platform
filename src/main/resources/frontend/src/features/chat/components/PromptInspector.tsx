@@ -1,9 +1,7 @@
-import React, { FC, useRef } from 'react';
+import React, { FC, useState } from 'react';
 import { FileText } from 'lucide-react';
-import { CodeBlock } from './CodeBlock';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
-import styles from './QueryFormationSteps.module.css';
+import { PromptInspectorModal } from './PromptInspectorModal';
+import { ActionButton } from './ActionButton';
 
 /**
  * @interface PromptInspectorProps
@@ -15,29 +13,29 @@ interface PromptInspectorProps {
 }
 
 /**
- * Компонент, который отображает финальный промпт, отправленный в LLM.
- * Использует стандартный HTML-элемент `<details>` для создания раскрывающегося
- * блока, что является семантичным и доступным решением.
+ * Компонент-кнопка, который открывает модальное окно для просмотра
+ * финального промпта, отправленного в LLM.
  *
  * @param {PromptInspectorProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const PromptInspector: FC<PromptInspectorProps> = ({ prompt }) => {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
-  useSuperellipse(detailsRef);
-  useSuperellipse(summaryRef);
-
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   return (
-    <details ref={detailsRef} className={`${styles.details} ${containerStyles.container}`}>
-      <summary ref={summaryRef} className={`${styles.summary} ${containerStyles.container}`}>
-        <FileText size={16} />
-        <span>Показать промпт</span>
-      </summary>
-      <div className={styles.stepsContainer}>
-        <CodeBlock language="markdown">{prompt}</CodeBlock>
-      </div>
-    </details>
+    <>
+      <ActionButton
+        onClick={() => setIsModalOpen(true)}
+        tooltip="Показать промпт"
+        aria-label="Показать финальный промпт"
+      >
+        <FileText size={18} />
+      </ActionButton>
+      <PromptInspectorModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        prompt={prompt}
+      />
+    </>
   );
 };

@@ -30,18 +30,8 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { sessions, isLoading, createChat, deleteChat } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
-  const [isScrolled, setIsScrolled] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const scrollContainer = scrollContainerRef.current;
-    if (!scrollContainer) return;
-    const handleScroll = () => setIsScrolled(scrollContainer.scrollTop > 0);
-    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-    return () => scrollContainer.removeEventListener('scroll', handleScroll);
-  }, [isLoading]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -82,20 +72,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
 
   return (
     <nav className={styles.sidebar}>
-      <div className={`${styles.sidebarHeader} ${isScrolled ? styles.scrolled : ''}`}>
-        <h2 className={styles.sidebarTitle}>Чаты</h2>
-        <SuperellipseContainer
-            onClick={handleCreateChat}
-            className={styles.newChatButton}
-            role="button"
-            tabIndex={0}
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span>Новый чат</span>
-        </SuperellipseContainer>
-      </div>
-
-      <div className={styles.searchContainer}>
+      <div className={styles.sidebarTop}>
         <SearchInput
             ref={searchInputRef}
             value={searchTerm}
@@ -130,6 +107,18 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             ))}
           </ul>
         )}
+      </div>
+
+      <div className={styles.sidebarFooter}>
+        <SuperellipseContainer
+            onClick={handleCreateChat}
+            className={styles.newChatButton}
+            role="button"
+            tabIndex={0}
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span>Новый чат</span>
+        </SuperellipseContainer>
       </div>
     </nav>
   );

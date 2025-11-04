@@ -3,8 +3,6 @@ package com.example.ragollama.agent.events;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
-import com.example.ragollama.agent.dynamic.PlanningAgentService;
 import com.example.ragollama.agent.events.dto.GitHubPullRequestPayload;
 import com.example.ragollama.agent.events.dto.JiraIssuePayload;
 import com.example.ragollama.agent.git.tool.GitHubApiClient;
@@ -21,7 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -36,8 +33,6 @@ public class EventProcessingService {
     private final GitHubApiClient gitHubApiClient;
     private final JiraApiClient jiraApiClient;
     private final AgentOrchestratorService agentOrchestratorService;
-    private final PlanningAgentService planningAgentService;
-    private final DynamicPipelineExecutionService executionService;
 
     /**
      * Асинхронно обрабатывает любое событие от GitHub.
@@ -114,8 +109,7 @@ public class EventProcessingService {
                     "jobName", "regression-test-suite"
             );
 
-            planningAgentService.createPlan(taskDescription, initialContext)
-                    .flatMap(plan -> executionService.executePlan(plan, new AgentContext(initialContext), null))
+            agentOrchestratorService.invokeWorkflow(taskDescription, new AgentContext(initialContext))
                     .subscribe(
                             results -> log.info("Конвейер планирования тестов для push в '{}' успешно завершен.", ref),
                             error -> log.error("Ошибка в конвейере планирования тестов:", error)

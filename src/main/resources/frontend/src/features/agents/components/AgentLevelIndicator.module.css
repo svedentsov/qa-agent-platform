@@ -1,15 +1,15 @@
 .indicatorContainer {
     display: flex;
     align-items: center;
-    gap: 2px; /* --- ИЗМЕНЕНИЕ: Уменьшаем отступ --- */
+    gap: 2px;
     height: 24px;
     cursor: help;
 }
 
 .segment {
     width: 8px;
-    height: 14px; /* --- ИЗМЕНЕНИЕ: Уменьшаем высоту для соответствия тексту --- */
-    border-radius: 0; /* --- ИЗМЕНЕНИЕ: Управляется через clip-path --- */
+    height: 14px;
+    border-radius: 0;
     background-color: hsl(var(--muted));
     transition: background-color 0.3s ease;
     transform-origin: bottom;

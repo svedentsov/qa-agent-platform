@@ -1,34 +1,41 @@
 import React, { FC, useState } from 'react';
-import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Square, Copy, Check, Timer } from 'lucide-react';
+import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Square, Copy, Check } from 'lucide-react';
 import { Message } from '../../types';
+import { PromptInspector } from './PromptInspector';
+import { ActionButton } from './ActionButton';
+import { QueryFormationSteps } from './QueryFormationSteps';
 import styles from './ChatMessage.module.css';
 
+/**
+ * @interface MessageActionsProps
+ * @description Пропсы для компонента, отображающего действия над сообщением.
+ */
 interface MessageActionsProps {
+  /** @param {Message} message - Объект сообщения. */
   message: Message;
+  /** @param {boolean} isLastInTurn - Является ли это сообщение последним в "ходе" диалога. */
   isLastInTurn: boolean;
+  /** @param {boolean} isFeedbackSending - Флаг, указывающий на процесс отправки фидбэка. */
   isFeedbackSending: boolean;
+  /** @param {() => void} onRegenerate - Колбэк для повторной генерации ответа. */
   onRegenerate: () => void;
+  /** @param {() => void} onStartEdit - Колбэк для начала редактирования. */
   onStartEdit: () => void;
+  /** @param {() => void} onDelete - Колбэк для удаления сообщения. */
   onDelete: () => void;
+  /** @param {() => void} onStop - Колбэк для остановки генерации. */
   onStop: () => void;
+  /** @param {(isHelpful: boolean) => void} onSendFeedback - Колбэк для отправки фидбэка. */
   onSendFeedback: (isHelpful: boolean) => void;
 }
 
-const GenerationMetadata: FC<{ durationMs?: number }> = ({ durationMs }) => {
-    if (typeof durationMs !== 'number') {
-        return null;
-    }
-
-    const seconds = (durationMs / 1000).toFixed(1);
-
-    return (
-        <span className={styles.generationIndicator} title={`Ответ сгенерирован за ${seconds} секунд`}>
-            <Timer size={14} />
-            {seconds}s
-        </span>
-    );
-};
-
+/**
+ * Компонент-контейнер для всех действий, применимых к сообщению.
+ * Использует переиспользуемый компонент ActionButton для консистентного вида.
+ *
+ * @param {MessageActionsProps} props - Пропсы компонента.
+ * @returns {React.ReactElement} Отрендеренный набор кнопок.
+ */
 export const MessageActions: FC<MessageActionsProps> = ({
   message, isLastInTurn, isFeedbackSending, onRegenerate, onStartEdit, onDelete, onStop, onSendFeedback,
 }) => {
@@ -39,50 +46,62 @@ export const MessageActions: FC<MessageActionsProps> = ({
     navigator.clipboard.writeText(message.text)
       .then(() => {
         setIsCopied(true);
-        setTimeout(() => setIsCopied(false), 2000); // Сбрасываем состояние через 2 секунды
-      })
-      .catch(() => { /* toast.error можно оставить для ошибок */ });
+        setTimeout(() => setIsCopied(false), 2000);
+      });
   };
 
   if (message.isStreaming) {
     return (
       <>
-        <button className={styles.actionButton} onClick={onStop} data-tooltip="Остановить генерацию" aria-label="Остановить генерацию">
+        <ActionButton onClick={onStop} tooltip="Остановить генерацию" aria-label="Остановить генерацию">
           <Square size={18} />
-        </button>
+        </ActionButton>
         <span className={styles.metaIndicator}>Генерация...</span>
       </>
     );
   }
 
   const CopyIcon = isCopied ? Check : Copy;
+  const hasHistory = message.queryFormationHistory && message.queryFormationHistory.length > 0;
 
   return (
     <>
+      <ActionButton onClick={handleCopy} tooltip={isCopied ? "Скопировано!" : "Скопировать"} aria-label={isCopied ? "Скопировано" : "Скопировать"}>
+        <CopyIcon size={18} />
+      </ActionButton>
+
       {!isUser && message.taskId && (
         <>
-          <button className={styles.actionButton} onClick={() => onSendFeedback(true)} disabled={isFeedbackSending} data-tooltip="Полезный ответ" aria-label="Полезный ответ">
+          <ActionButton onClick={() => onSendFeedback(true)} disabled={isFeedbackSending} tooltip="Хороший ответ" aria-label="Хороший ответ">
             <ThumbsUp size={18} />
-          </button>
-          <button className={styles.actionButton} onClick={() => onSendFeedback(false)} disabled={isFeedbackSending} data-tooltip="Бесполезный ответ" aria-label="Бесполезный ответ">
+          </ActionButton>
+          <ActionButton onClick={() => onSendFeedback(false)} disabled={isFeedbackSending} tooltip="Плохой ответ" aria-label="Плохой ответ">
             <ThumbsDown size={18} />
-          </button>
+          </ActionButton>
         </>
       )}
-      {!isUser && isLastInTurn && (
-        <button className={styles.actionButton} onClick={onRegenerate} data-tooltip="Повторить генерацию" aria-label="Повторить генерацию">
+
+      {isLastInTurn && (
+        <ActionButton onClick={onRegenerate} tooltip="Повторить" aria-label="Повторить генерацию или запрос">
           <RefreshCw size={18} />
-        </button>
+        </ActionButton>
       )}
-      <button className={styles.actionButton} onClick={handleCopy} data-tooltip={isCopied ? "Скопировано!" : "Скопировать"} aria-label={isCopied ? "Скопировано" : "Скопировать"}>
-        <CopyIcon size={18} />
-      </button>
-      <button className={styles.actionButton} onClick={onStartEdit} data-tooltip="Редактировать" aria-label="Редактировать">
+
+      <ActionButton onClick={onStartEdit} tooltip="Редактировать" aria-label="Редактировать">
         <Edit size={18} />
-      </button>
-      <button className={styles.actionButton} onClick={onDelete} data-tooltip="Удалить" aria-label="Удалить">
+      </ActionButton>
+
+      <ActionButton onClick={onDelete} tooltip="Удалить" aria-label="Удалить">
         <Trash size={18} />
-      </button>
+      </ActionButton>
+
+      {!isUser && message.finalPrompt && (
+        <PromptInspector prompt={message.finalPrompt} />
+      )}
+      {}
+      {!isUser && hasHistory && (
+        <QueryFormationSteps steps={message.queryFormationHistory!} />
+      )}
     </>
   );
 };

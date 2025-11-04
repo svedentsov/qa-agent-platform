@@ -5,25 +5,26 @@
 
 .tooltipContent {
   position: fixed;
-  z-index: 100;
-  
+  z-index: 1000;
+
   width: max-content;
   max-width: 350px;
-  padding: 0.5rem 0.75rem;
-  
-  color: hsl(var(--popover-foreground));
-  background-color: hsl(var(--popover));
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius);
+  padding: 0.25rem 0.5rem;
+
+  color: hsl(var(--background));
+  background-color: hsl(var(--foreground));
+  border: none; /* Управляется через Superellipse */
+  border-radius: var(--radius); /* Fallback для default shape */
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  
-  font-size: var(--font-size-sm);
+
+  font-size: var(--font-size-xs);
+  font-weight: 500;
   line-height: 1.5;
   text-align: left;
-  
+
   pointer-events: none;
-  
-  transition: opacity 0.2s ease-out;
+
+  transition: opacity 0.15s ease-out, transform 0.15s ease-out;
   opacity: 0;
   visibility: hidden;
 }
@@ -31,4 +32,13 @@
 .tooltipContent.visible {
   opacity: 1;
   visibility: visible;
+  transform: translateY(0);
+}
+
+/* Начальное состояние для анимации */
+.tooltipContent[data-position^="top"] {
+    transform: translateY(5px);
+}
+.tooltipContent[data-position^="bottom"] {
+    transform: translateY(-5px);
 }

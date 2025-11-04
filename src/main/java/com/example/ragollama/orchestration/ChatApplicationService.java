@@ -18,6 +18,9 @@ import java.util.UUID;
 
 /**
  * Сервис-фасад для чата, адаптированный для работы с реактивным DialogManager.
+ * <p>
+ * Отвечает за координацию между управлением диалогом и непосредственным
+ * вызовом языковой модели для генерации ответов в режиме чата.
  */
 @Service
 @Slf4j
@@ -41,7 +44,7 @@ public class ChatApplicationService {
                                 .flatMap(tuple -> {
                                     String llmAnswer = tuple.getT1();
                                     String finalPrompt = tuple.getT2().getContents();
-                                    return dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), llmAnswer, MessageRole.ASSISTANT, taskId)
+                                    return dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), llmAnswer, MessageRole.ASSISTANT, taskId, finalPrompt)
                                             .thenReturn(new ChatResponse(llmAnswer, turnContext.sessionId(), finalPrompt));
                                 })
                 );
@@ -60,10 +63,23 @@ public class ChatApplicationService {
                     final StringBuilder fullResponseBuilder = new StringBuilder();
                     final Prompt prompt = new Prompt(turnContext.history());
 
-                    // Передаем Prompt в ChatService
-                    Flux<UniversalResponse> contentStream = chatService.processChatRequestStream(prompt)
+                    Flux<UniversalResponse> sharedStream = chatService.processChatRequestStream(prompt)
                             .doOnNext(fullResponseBuilder::append)
-                            .map(UniversalResponse.Content::new);
+                            .map(text -> (UniversalResponse) new UniversalResponse.Content(text))
+                            .share();
+
+                    // Сохранение результата происходит в фоне, подписываясь на тот же "горячий" поток.
+                    sharedStream
+                            .doFinally(signalType -> {
+                                if (signalType == SignalType.ON_COMPLETE || signalType == SignalType.CANCEL) {
+                                    String fullResponse = fullResponseBuilder.toString();
+                                    if (!fullResponse.isBlank()) {
+                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, prompt.getContents())
+                                                .subscribe(null, error -> log.error("Ошибка при сохранении Chat-ответа", error));
+                                    }
+                                }
+                            })
+                            .subscribe(); // Запускаем фоновую задачу
 
                     // Создаем финальное событие с метаданными, которое будет отправлено после контента
                     Flux<UniversalResponse> tailStream = Flux.just(
@@ -71,17 +87,7 @@ public class ChatApplicationService {
                             new UniversalResponse.Done("Успешно завершено")
                     );
 
-                    return Flux.concat(contentStream, tailStream)
-                            .doFinally(signalType -> {
-                                // Гарантированное сохранение при завершении или отмене
-                                if (signalType == SignalType.ON_COMPLETE || signalType == SignalType.CANCEL) {
-                                    String fullResponse = fullResponseBuilder.toString();
-                                    if (!fullResponse.isBlank()) {
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId)
-                                                .subscribe(null, error -> log.error("Ошибка при сохранении прерванного Chat-ответа", error));
-                                    }
-                                }
-                            });
+                    return Flux.concat(sharedStream, tailStream); // Возвращаем "горячий" поток клиенту
                 });
     }
 }

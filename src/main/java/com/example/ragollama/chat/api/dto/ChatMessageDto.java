@@ -14,6 +14,25 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * DTO для одного сообщения в чате, обогащенного полным контекстом RAG-взаимодействия.
+ * <p>
+ * Этот record является частью публичного API и агрегирует данные как из самого
+ * сообщения, так и из связанной с ним аудиторской записи для предоставления
+ * клиенту исчерпывающей информации.
+ *
+ * @param id                    ID сообщения.
+ * @param parentId              ID родительского сообщения (для ветвления).
+ * @param role                  Роль автора (USER или ASSISTANT).
+ * @param content               Текст сообщения.
+ * @param createdAt             Время создания.
+ * @param taskId                ID асинхронной задачи, сгенерировавшей сообщение.
+ * @param sourceCitations       Список источников, использованных для ответа.
+ * @param queryFormationHistory История трансформации запроса.
+ * @param finalPrompt           Финальный промпт, отправленный в LLM.
+ * @param trustScoreReport      Отчет об оценке доверия к ответу.
+ * @param validationReport      Отчет от AI-критика о качестве ответа.
+ */
 @Schema(description = "DTO для одного сообщения в чате с полным RAG-контекстом")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ChatMessageDto(
@@ -23,13 +42,19 @@ public record ChatMessageDto(
         String content,
         OffsetDateTime createdAt,
         UUID taskId,
-        Long generationDurationMs,
         List<SourceCitation> sourceCitations,
         List<QueryFormationStep> queryFormationHistory,
         String finalPrompt,
         TrustScoreReport trustScoreReport,
         ValidationReport validationReport
 ) {
+    /**
+     * Фабричный метод для создания DTO из базовой сущности сообщения.
+     * Используется для простых сообщений (например, от пользователя).
+     *
+     * @param entity Сущность сообщения из БД.
+     * @return DTO сообщения без RAG-контекста.
+     */
     public static ChatMessageDto fromEntity(ChatMessage entity) {
         return new ChatMessageDto(
                 entity.getId(),
@@ -38,11 +63,17 @@ public record ChatMessageDto(
                 entity.getContent(),
                 entity.getCreatedAt(),
                 entity.getTaskId(),
-                entity.getGenerationDurationMs(),
-                null, null, null, null, null
+                null, null, entity.getFinalPrompt(), null, null
         );
     }
 
+    /**
+     * Фабричный метод для создания обогащенного DTO из сущности сообщения и аудиторской записи.
+     *
+     * @param message  Сущность сообщения.
+     * @param auditLog Аудиторская запись, соответствующая сообщению.
+     * @return DTO сообщения с полным RAG-контекстом.
+     */
     public static ChatMessageDto fromEntityWithAudit(ChatMessage message, RagAuditLog auditLog) {
         return new ChatMessageDto(
                 message.getId(),
@@ -51,7 +82,6 @@ public record ChatMessageDto(
                 message.getContent(),
                 message.getCreatedAt(),
                 message.getTaskId(),
-                message.getGenerationDurationMs(),
                 auditLog.getSourceCitations(),
                 auditLog.getQueryFormationHistory(),
                 auditLog.getFinalPrompt(),

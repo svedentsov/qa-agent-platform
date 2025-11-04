@@ -1,6 +1,7 @@
 package com.example.ragollama.agent.dynamic;
 
 import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
@@ -16,8 +17,9 @@ import java.util.UUID;
 
 /**
  * Сущность, представляющая полное состояние выполнения одного динамического конвейера.
- * В этой версии удалена устаревшая реализация `Persistable`. Spring Data R2DBC
- * будет автоматически определять операцию (INSERT/UPDATE) на основе наличия ID.
+ * <p>
+ * В этой версии тип `planSteps` унифицирован и использует каноническую модель
+ * {@link ComputableGraph.Node} для представления любого плана выполнения.
  */
 @Table("pipeline_executions")
 @Getter
@@ -37,7 +39,7 @@ public class ExecutionState {
     private Status status;
 
     @Column("plan_steps")
-    private List<PlanStep> planSteps;
+    private List<ComputableGraph.Node> planSteps;
 
     @Column("accumulated_context")
     private Map<String, Object> accumulatedContext;

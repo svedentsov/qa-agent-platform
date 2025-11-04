@@ -1,9 +1,8 @@
 package com.example.ragollama.agent.executive.api;
 
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.executive.api.dto.ProductStrategyRequest;
-import com.example.ragollama.optimization.WorkflowExecutionService;
-import com.example.ragollama.optimization.WorkflowPlannerAgent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Контроллер для AI-агента "Product Portfolio Strategist".
@@ -26,8 +24,7 @@ import java.util.UUID;
 @Tag(name = "Strategic Meta-Agents")
 public class ProductStrategyController {
 
-    private final WorkflowPlannerAgent plannerAgent;
-    private final WorkflowExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
 
     /**
      * Запускает "Продуктового Стратега" для анализа рынка и фидбэка.
@@ -46,7 +43,6 @@ public class ProductStrategyController {
                 request.analysisPeriodDays(), String.join(", ", request.competitorUrls())
         );
 
-        return plannerAgent.createWorkflow(goal, request.toAgentContext().payload())
-                .flatMap(workflow -> executionService.executeWorkflow(workflow, request.toAgentContext(), UUID.randomUUID()));
+        return orchestratorService.invokeWorkflow(goal, request.toAgentContext());
     }
 }

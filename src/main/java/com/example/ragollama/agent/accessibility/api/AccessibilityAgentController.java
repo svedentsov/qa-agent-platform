@@ -6,6 +6,7 @@ import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditReque
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditResponse;
 import com.example.ragollama.agent.accessibility.domain.AccessibilityAuditorAgent;
 import com.example.ragollama.agent.accessibility.mappers.AccessibilityMapper;
+import com.example.ragollama.shared.exception.PipelineContractException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -80,17 +81,18 @@ public class AccessibilityAgentController {
      *
      * @param results Список результатов от всех агентов в конвейере.
      * @return Финальный {@link AgentResult} от агента {@link AccessibilityAuditorAgent}.
-     * @throws IllegalStateException если конвейер не вернул ожидаемого результата.
+     * @throws PipelineContractException если конвейер не вернул ожидаемого результата,
+     *                                   что свидетельствует о нарушении внутреннего контракта.
      */
     private AgentResult findAuditorResult(List<AgentResult> results) {
         if (results == null || results.isEmpty()) {
-            throw new IllegalStateException("Внутренняя ошибка: конвейер не вернул результат.");
+            throw new PipelineContractException("Внутренняя ошибка: конвейер не вернул результат.");
         }
         // Ищем результат по имени агента из константы, чтобы разорвать зависимость от порядка выполнения и "магических строк".
         return results.stream()
                 .filter(result -> AccessibilityAuditorAgent.AGENT_NAME.equals(result.agentName()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
+                .orElseThrow(() -> new PipelineContractException(
                         "Нарушение контракта: конвейер не вернул результат от агента '" + AccessibilityAuditorAgent.AGENT_NAME + "'."
                 ));
     }

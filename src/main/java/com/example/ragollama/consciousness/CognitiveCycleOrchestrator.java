@@ -3,10 +3,9 @@ package com.example.ragollama.consciousness;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.consciousness.model.SystemStateEvent;
-import com.example.ragollama.optimization.SelfCorrectingPlannerService;
-import com.example.ragollama.optimization.WorkflowExecutionService;
 import com.example.ragollama.prometheus.QualiaSimulationAgent;
 import com.example.ragollama.prometheus.model.SimulationResult;
 import lombok.RequiredArgsConstructor;
@@ -32,8 +31,7 @@ public class CognitiveCycleOrchestrator {
     private final BeliefStateMonitor beliefMonitor;
     private final GoalFormulatorAgent goalFormulator;
     private final QualiaSimulationAgent simulationAgent;
-    private final SelfCorrectingPlannerService selfCorrectingPlanner;
-    private final WorkflowExecutionService workflowExecutor;
+    private final AgentOrchestratorService orchestratorService;
     private final CoreEmotionStateService emotionStateService;
     private final SystemStateBroadcaster broadcaster;
 
@@ -77,8 +75,7 @@ public class CognitiveCycleOrchestrator {
                                 Map<String, Object> executionContext = new HashMap<>(bestGoal.goal().context());
                                 executionContext.put("goalLifecycleId", goalLifecycleId);
 
-                                return selfCorrectingPlanner.createWorkflow(bestGoal.goal().goal(), executionContext)
-                                        .flatMap(workflow -> workflowExecutor.executeWorkflow(workflow, new AgentContext(executionContext), goalLifecycleId));
+                                return orchestratorService.invokeWorkflow(bestGoal.goal().goal(), new AgentContext(executionContext));
                             });
                 })
                 .subscribe(

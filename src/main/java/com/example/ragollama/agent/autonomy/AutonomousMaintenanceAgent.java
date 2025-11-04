@@ -1,11 +1,11 @@
 package com.example.ragollama.agent.autonomy;
 
 import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.agent.dynamic.DynamicPipelineExecutionService;
-import com.example.ragollama.agent.dynamic.PlanStep;
 import com.example.ragollama.agent.jira.model.JiraTicketRequest;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.optimization.ProjectHealthAggregatorService;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
@@ -23,6 +23,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -31,8 +32,6 @@ import java.util.stream.Collectors;
  * <p>
  * Этот агент является вершиной аналитической системы, действуя как
  * проактивный AI Team Lead, который следит за здоровьем кодовой базы.
- * Он не реализует интерфейс {@code ToolAgent}, так как является
- * высокоуровневым оркестратором, а не инструментом.
  */
 @Slf4j
 @Component
@@ -40,7 +39,7 @@ import java.util.stream.Collectors;
 public class AutonomousMaintenanceAgent implements QaAgent {
 
     private final ProjectHealthAggregatorService healthAggregatorService;
-    private final DynamicPipelineExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
@@ -76,7 +75,6 @@ public class AutonomousMaintenanceAgent implements QaAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.info("Запуск автономного агента по обслуживанию...");
-        // Шаг 1: Асинхронно запускаем сбор данных о здоровье проекта.
         return Mono.fromFuture(healthAggregatorService.aggregateHealthReports(context))
                 .flatMap(healthReport -> {
                     if (healthReport.isEmpty()) {
@@ -93,15 +91,8 @@ public class AutonomousMaintenanceAgent implements QaAgent {
                                     if (ticketsToCreate.isEmpty()) {
                                         return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Анализ завершен. Новых задач по техдолгу не создано.", Map.of()));
                                     }
-                                    // Шаг 3: Преобразуем ответ LLM в план и запускаем исполнитель.
-                                    List<PlanStep> plan = ticketsToCreate.stream()
-                                            .map(ticket -> new PlanStep("jira-ticket-creator", Map.of(
-                                                    "title", ticket.title(),
-                                                    "description", ticket.description()
-                                            )))
-                                            .collect(Collectors.toList());
-
-                                    return executionService.executePlan(plan, new AgentContext(Map.of()), null)
+                                    ComputableGraph graph = buildGraphFromJiraRequests(ticketsToCreate);
+                                    return orchestratorService.invokeGraph(graph, new AgentContext(Map.of()))
                                             .map(executionResults -> {
                                                 String summary = "Автономный анализ завершен. Создан план по созданию " + executionResults.size() + " тикетов, ожидающих утверждения.";
                                                 return new AgentResult(
@@ -116,6 +107,26 @@ public class AutonomousMaintenanceAgent implements QaAgent {
                         return Mono.error(new ProcessingException("Ошибка сериализации отчетов для триажа", e));
                     }
                 });
+    }
+
+    /**
+     * Преобразует список запросов на создание тикетов в исполняемый граф.
+     * В данном случае, это параллельное выполнение независимых задач.
+     *
+     * @param tickets Список запросов.
+     * @return Объект {@link ComputableGraph}.
+     */
+    private ComputableGraph buildGraphFromJiraRequests(List<JiraTicketRequest> tickets) {
+        AtomicInteger counter = new AtomicInteger(0);
+        List<ComputableGraph.Node> nodes = tickets.stream()
+                .map(ticket -> new ComputableGraph.Node(
+                        "create_ticket_" + counter.getAndIncrement(),
+                        "jira-ticket-creator",
+                        Map.of("title", ticket.title(), "description", ticket.description()),
+                        List.of() // Все задачи создаются параллельно, зависимостей нет
+                ))
+                .collect(Collectors.toList());
+        return new ComputableGraph(nodes);
     }
 
     /**

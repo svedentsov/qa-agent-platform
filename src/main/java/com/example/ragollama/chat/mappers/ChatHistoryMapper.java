@@ -15,6 +15,9 @@ import java.util.stream.Collectors;
 
 /**
  * Компонент-маппер для преобразования между доменными моделями чата и моделями Spring AI.
+ * <p>
+ * Отвечает за создание и преобразование объектов, связанных с историей чата,
+ * обеспечивая четкое разделение между слоем персистентности и бизнес-логикой.
  */
 @Component
 public class ChatHistoryMapper {
@@ -22,8 +25,8 @@ public class ChatHistoryMapper {
     /**
      * Преобразует список доменных сущностей сообщений в список сообщений формата Spring AI.
      *
-     * @param recentMessages Список доменных сущностей.
-     * @return Список сообщений Spring AI.
+     * @param recentMessages Список доменных сущностей {@link ChatMessage}.
+     * @return Список сообщений {@link Message}, готовый для передачи в LLM.
      */
     public List<Message> toSpringAiMessages(List<ChatMessage> recentMessages) {
         if (recentMessages == null || recentMessages.isEmpty()) {
@@ -35,26 +38,35 @@ public class ChatHistoryMapper {
     }
 
     /**
-     * Создает новую сущность ChatMessage для сохранения в БД.
+     * Создает новую, не сохраненную сущность {@link ChatMessage} для персистентности.
      *
-     * @param sessionId ID сессии.
-     * @param role      Роль отправителя.
-     * @param content   Текст сообщения.
-     * @param parentId  ID родительского сообщения.
-     * @param taskId    ID связанной задачи.
-     * @return Новая, не сохраненная сущность ChatMessage.
+     * @param sessionId  ID сессии, к которой относится сообщение.
+     * @param role       Роль отправителя (USER или ASSISTANT).
+     * @param content    Текст сообщения.
+     * @param parentId   ID родительского сообщения для поддержки ветвления.
+     * @param taskId     ID асинхронной задачи, сгенерировавшей это сообщение.
+     * @param finalPrompt Финальный промпт, использованный для генерации (для ASSISTANT).
+     * @return Новая сущность {@link ChatMessage}.
      */
-    public ChatMessage toChatMessageEntity(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId) {
+    public ChatMessage toChatMessageEntity(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId, String finalPrompt) {
         return ChatMessage.builder()
                 .sessionId(sessionId)
                 .parentId(parentId)
                 .taskId(taskId)
                 .role(role)
                 .content(content)
+                .finalPrompt(finalPrompt)
                 .createdAt(OffsetDateTime.now())
                 .build();
     }
 
+    /**
+     * Конвертирует одну доменную сущность {@link ChatMessage} в соответствующий
+     * тип {@link Message} из Spring AI.
+     *
+     * @param chatMessage Сущность из базы данных.
+     * @return Объект {@link UserMessage} или {@link AssistantMessage}.
+     */
     private Message toSpringAiMessage(ChatMessage chatMessage) {
         return switch (chatMessage.getRole()) {
             case USER -> new UserMessage(chatMessage.getContent());

@@ -1,7 +1,7 @@
 package com.example.ragollama.agent.sdlc.api;
 
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.autonomy.AutonomousGoalExecutor;
 import com.example.ragollama.agent.sdlc.api.dto.SdlcRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,7 +24,7 @@ import java.util.List;
 @Tag(name = "SDLC Orchestrator", description = "Единый языковой интерфейс для управления QA-процессами")
 public class SdlcController {
 
-    private final AutonomousGoalExecutor goalExecutor;
+    private final AgentOrchestratorService orchestratorService;
 
     /**
      * Принимает высокоуровневую цель, планирует и выполняет ее.
@@ -37,6 +37,6 @@ public class SdlcController {
             description = "Принимает задачу на естественном языке (например, 'провести полный аудит безопасности'). " +
                     "AI-планировщик сам выберет и запустит необходимые инструменты или конвейеры.")
     public Mono<List<AgentResult>> executeSdlcGoal(@Valid @RequestBody SdlcRequest request) {
-        return goalExecutor.executeGoal(request.goal(), request.toAgentContext());
+        return orchestratorService.invokeWorkflow(request.goal(), request.toAgentContext());
     }
 }

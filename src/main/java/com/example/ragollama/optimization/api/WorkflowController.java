@@ -1,8 +1,7 @@
 package com.example.ragollama.optimization.api;
 
+import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.optimization.SelfCorrectingPlannerService;
-import com.example.ragollama.optimization.WorkflowExecutionService;
 import com.example.ragollama.optimization.api.dto.WorkflowRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Контроллер для AI-агента, оркестрирующего сложные, нелинейные рабочие процессы.
@@ -26,8 +24,7 @@ import java.util.UUID;
 @Tag(name = "Workflow Orchestrator", description = "API для выполнения сложных, нелинейных рабочих процессов (DAGs)")
 public class WorkflowController {
 
-    private final SelfCorrectingPlannerService plannerService;
-    private final WorkflowExecutionService executionService;
+    private final AgentOrchestratorService orchestratorService;
 
     /**
      * Принимает высокоуровневую цель, строит граф выполнения (DAG) и асинхронно выполняет его.
@@ -38,7 +35,6 @@ public class WorkflowController {
     @PostMapping("/execute")
     @Operation(summary = "Выполнить сложный рабочий процесс (workflow) по его описанию")
     public Mono<List<AgentResult>> executeWorkflow(@Valid @RequestBody WorkflowRequest request) {
-        return plannerService.createWorkflow(request.goal(), request.toAgentContext().payload())
-                .flatMap(workflow -> executionService.executeWorkflow(workflow, request.toAgentContext(), UUID.randomUUID()));
+        return orchestratorService.invokeWorkflow(request.goal(), request.toAgentContext());
     }
 }
