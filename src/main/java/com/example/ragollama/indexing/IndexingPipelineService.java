@@ -7,7 +7,7 @@ import com.example.ragollama.indexing.model.KnowledgeSourceVersion;
 import com.example.ragollama.ingestion.TextSplitterService;
 import com.example.ragollama.ingestion.cleaning.DataCleaningService;
 import com.example.ragollama.optimization.VectorStoreRepository;
-import com.example.ragollama.prometheus.KnowledgeGraphExtractorAgent;
+import com.example.ragollama.cognitive.KnowledgeGraphExtractorAgent;
 import com.example.ragollama.shared.caching.VectorCacheService;
 import com.example.ragollama.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;

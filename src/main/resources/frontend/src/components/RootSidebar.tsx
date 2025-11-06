@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare, Files, Shapes } from 'lucide-react';
+import { MessageSquare, Files, Shapes, BookText } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
 import { Tooltip } from './Tooltip';
@@ -46,7 +46,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
 /**
  * Корневая боковая панель (sidebar) для глобальной навигации по приложению.
  * <p>
- * Отображает основные разделы: "Чаты", "Файлы", "Агенты", а также
+ * Отображает основные разделы: "Чаты", "Файлы", "Агенты", "API Docs", а также
  * предоставляет доступ к глобальным действиям, таким как смена темы.
  * Адаптируется к свернутому (icon-only) режиму.
  */
@@ -76,6 +76,13 @@ export const RootSidebar: React.FC = () => {
                     label="Агенты"
                     icon={<Shapes size={20} />}
                     isActive={pathname.startsWith('/agents')}
+                    isCollapsed={isCollapsed}
+                />
+                <NavItem
+                    href="/docs"
+                    label="API Docs"
+                    icon={<BookText size={20} />}
+                    isActive={pathname.startsWith('/docs')}
                     isCollapsed={isCollapsed}
                 />
             </nav>

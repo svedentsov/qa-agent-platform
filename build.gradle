@@ -105,10 +105,10 @@ dependencies {
     implementation "com.microsoft.playwright:playwright:${playwrightVersion}"
     implementation "org.apache.commons:commons-math3:${commonsMathVersion}"
     implementation "io.github.java-diff-utils:java-diff-utils:${javaDiffUtilsVersion}"
-
-    // JAXB API for Java 11+ compatibility with swagger-parser and other libraries
-    implementation 'jakarta.xml.bind:jakarta.xml.bind-api:4.0.0'
-    runtimeOnly 'org.glassfish.jaxb:jaxb-runtime:4.0.2'
+    implementation 'javax.xml.bind:jaxb-api:2.3.1'
+    implementation 'com.sun.xml.bind:jaxb-impl:2.3.3'
+    implementation 'org.glassfish.jaxb:jaxb-runtime:2.3.3'
+    implementation 'javax.activation:activation:1.1.1'
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -116,7 +116,6 @@ dependencies {
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'io.projectreactor:reactor-test'
     testImplementation "org.awaitility:awaitility:${awaitilityVersion}"
-
 }
 
 node {

@@ -16,7 +16,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/**
+ * Контроллер для управления простыми чат-взаимодействиями.
+ * Полностью адаптирован под неблокирующую модель Spring WebFlux.
+ */
 @RestController
 @RequestMapping("/api/v1/chat")
 @RequiredArgsConstructor
@@ -25,13 +30,19 @@ public class ChatController {
 
     private final OrchestrationService orchestrationService;
 
+    /**
+     * Асинхронно запускает задачу чата и возвращает ее ID.
+     */
     @PostMapping
     @Operation(summary = "Отправить сообщение в чат (асинхронный запуск)")
-    public ResponseEntity<TaskSubmissionResponse> chat(@Valid @RequestBody ChatRequest request) {
-        TaskSubmissionResponse response = orchestrationService.processAsync(request.toUniversalRequest());
-        return new ResponseEntity<>(response, HttpStatus.ACCEPTED);
+    public Mono<ResponseEntity<TaskSubmissionResponse>> chat(@Valid @RequestBody ChatRequest request) {
+        return orchestrationService.processAsync(request.toUniversalRequest())
+                .map(response -> new ResponseEntity<>(response, HttpStatus.ACCEPTED));
     }
 
+    /**
+     * Отправляет сообщение в чат и возвращает ответ в потоковом режиме.
+     */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Отправить сообщение в чат (потоковый ответ)")
     public Flux<UniversalResponse> chatStream(@Valid @RequestBody ChatRequest request) {

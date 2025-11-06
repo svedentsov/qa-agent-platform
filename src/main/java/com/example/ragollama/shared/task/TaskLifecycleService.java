@@ -56,7 +56,8 @@ public class TaskLifecycleService {
             .build();
 
     /**
-     * Регистрирует новую асинхронную задачу в базе данных и в in-memory реестре.
+     * Регистрирует новую асинхронную задачу, предварительно отменяя любую
+     * существующую активную задачу для той же сессии.
      *
      * @param taskFuture {@link CompletableFuture}, представляющий выполнение задачи.
      * @param sessionId  ID сессии, к которой привязана задача.
@@ -64,24 +65,33 @@ public class TaskLifecycleService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public <T> Mono<UUID> register(CompletableFuture<T> taskFuture, UUID sessionId) {
-        AsyncTask taskEntity = AsyncTask.builder()
-                .sessionId(sessionId)
-                .status(TaskStatus.RUNNING)
-                .build();
-
-        return taskRepository.save(taskEntity)
-                .map(savedTask -> {
-                    final UUID taskId = savedTask.getId();
-                    final TaskRecord taskRecord = new TaskRecord(taskFuture);
-                    runningTasks.put(taskId, taskRecord);
-
-                    // Устанавливаем колбэк на завершение Future для обновления статуса в БД
-                    taskFuture.whenComplete((result, throwable) ->
-                            updateTaskStatusOnCompletion(taskId, throwable).subscribe()
-                    );
-                    log.info("Новая задача {} для сессии {} зарегистрирована.", taskId, sessionId);
-                    return taskId;
+        // Шаг 1: Найти и отменить любую предыдущую активную задачу для этой сессии
+        Mono<Void> cancellationMono = getActiveTaskForSession(sessionId)
+                .flatMap(staleTask -> {
+                    log.warn("Обнаружена предыдущая активная задача {} для сессии {}. Принудительная отмена.", staleTask.getId(), sessionId);
+                    return cancel(staleTask.getId());
                 });
+
+        // Шаг 2: После (потенциальной) отмены, создать новую задачу
+        return cancellationMono.then(Mono.defer(() -> {
+            AsyncTask taskEntity = AsyncTask.builder()
+                    .sessionId(sessionId)
+                    .status(TaskStatus.RUNNING)
+                    .build();
+
+            return taskRepository.save(taskEntity)
+                    .map(savedTask -> {
+                        final UUID taskId = savedTask.getId();
+                        final TaskRecord taskRecord = new TaskRecord(taskFuture);
+                        runningTasks.put(taskId, taskRecord);
+
+                        taskFuture.whenComplete((result, throwable) ->
+                                updateTaskStatusOnCompletion(taskId, throwable).subscribe()
+                        );
+                        log.info("Новая задача {} для сессии {} зарегистрирована.", taskId, sessionId);
+                        return taskId;
+                    });
+        }));
     }
 
     /**

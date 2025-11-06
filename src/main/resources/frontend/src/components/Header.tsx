@@ -31,6 +31,9 @@ export const Header: FC = () => {
             const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : '';
             return { title: `Каталог агентов${countSuffix}`, Toolbar: AgentsPageToolbar };
         }
+        if (pathname.startsWith('/docs')) {
+            return { title: 'API Документация', Toolbar: null };
+        }
         return { title: 'Платформа AI Агентов', Toolbar: null };
     };
 

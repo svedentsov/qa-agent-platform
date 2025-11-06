@@ -2,8 +2,8 @@ package com.example.ragollama.agent.pipelines;
 
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.daedalus.CompilerAgent;
-import com.example.ragollama.daedalus.SelfModificationAgent;
+import com.example.ragollama.scaffolding.CompilerAgent;
+import com.example.ragollama.scaffolding.SelfModificationAgent;
 import com.example.ragollama.optimization.InteractionAnalyzerAgent;
 import com.example.ragollama.optimization.PromptRefinementAgent;
 import lombok.RequiredArgsConstructor;

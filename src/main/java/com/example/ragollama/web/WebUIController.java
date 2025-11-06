@@ -47,7 +47,7 @@ public class WebUIController {
      * @param model Объект модели для передачи данных в шаблон FreeMarker.
      * @return {@link Mono}, содержащий имя шаблона для рендеринга ("index_spa").
      */
-    @GetMapping({"/", "/chat/**", "/files/**", "/agents/**"})
+    @GetMapping({"/", "/chat/**", "/files/**", "/agents/**", "/docs"})
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

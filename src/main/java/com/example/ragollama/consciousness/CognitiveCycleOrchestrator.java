@@ -6,8 +6,8 @@ import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.consciousness.model.SystemStateEvent;
-import com.example.ragollama.prometheus.QualiaSimulationAgent;
-import com.example.ragollama.prometheus.model.SimulationResult;
+import com.example.ragollama.cognitive.HypotheticalScenarioAgent;
+import com.example.ragollama.cognitive.model.SimulationResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,7 +30,7 @@ public class CognitiveCycleOrchestrator {
 
     private final BeliefStateMonitor beliefMonitor;
     private final GoalFormulatorAgent goalFormulator;
-    private final QualiaSimulationAgent simulationAgent;
+    private final HypotheticalScenarioAgent simulationAgent;
     private final AgentOrchestratorService orchestratorService;
     private final CoreEmotionStateService emotionStateService;
     private final SystemStateBroadcaster broadcaster;

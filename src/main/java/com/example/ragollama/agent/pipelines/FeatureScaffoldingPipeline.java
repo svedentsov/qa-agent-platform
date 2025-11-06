@@ -4,7 +4,7 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.daedalus.*;
+import com.example.ragollama.scaffolding.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -3,11 +3,13 @@ package com.example.ragollama.agent.accessibility.domain;
 import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
 import com.example.ragollama.agent.accessibility.tools.ExternalAccessibilityScannerClient;
+import com.example.ragollama.shared.exception.ScannerServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.Collections;
 import java.util.Map;
 
 /**
@@ -23,8 +25,9 @@ import java.util.Map;
  *     {@link LlmAccessibilityAnalyzer}.</li>
  * </ol>
  * <p>
- * Такая декомпозиция значительно повышает тестируемость, масштабируемость и
- * отказоустойчивость, изолируя основное приложение от тяжеловесных операций.
+ * Агент теперь корректно обрабатывает сбои внешних зависимостей, возвращая
+ * результат со статусом {@link AgentResult.Status#FAILURE} вместо "тихого"
+ * игнорирования проблемы.
  */
 @Slf4j
 @Component
@@ -76,12 +79,12 @@ public class AccessibilityAuditorAgent implements QaAgent {
     }
 
     /**
-     * Асинхронно выполняет полный конвейер аудита доступности в нативном реактивном стиле.
+     * Асинхронно выполняет полный конвейер аудита доступности с явной обработкой ошибок.
      * <p>
      * Эта реализация демонстрирует эталонный подход к работе с внешними системами:
      * вызов сканера инкапсулирован в асинхронном клиенте, который не блокирует
-     * основной event loop. Логика для случая отсутствия нарушений теперь также
-     * инкапсулирована в {@link LlmAccessibilityAnalyzer} для лучшего соблюдения SRP.
+     * основной event loop. В случае сбоя сканера, конвейер перехватывает ошибку
+     * и завершается с осмысленным статусом FAILURE, предотвращая ложноположительные результаты.
      *
      * @param context Контекст, содержащий HTML-код страницы в поле `htmlContent`.
      * @return {@link Mono} с финальным отчетом {@link AgentResult}.
@@ -95,7 +98,8 @@ public class AccessibilityAuditorAgent implements QaAgent {
         return scannerClient.scan(htmlContent)
                 .doOnNext(violations -> log.info("Сканер доступности обнаружил {} нарушений.", violations.size()))
                 .flatMap(llmAnalyzer::analyze)
-                .map(this::createSuccessResultWithReport);
+                .map(this::createSuccessResultWithReport)
+                .onErrorResume(ScannerServiceException.class, this::handleScannerFailure);
     }
 
     /**
@@ -111,5 +115,21 @@ public class AccessibilityAuditorAgent implements QaAgent {
                 report.summary(),
                 Map.of(ACCESSIBILITY_REPORT_KEY, report)
         );
+    }
+
+    /**
+     * Обрабатывает сбой внешнего сканера и создает результат со статусом FAILURE.
+     *
+     * @param ex Исключение, выброшенное клиентом.
+     * @return {@link Mono} с результатом-ошибкой.
+     */
+    private Mono<AgentResult> handleScannerFailure(ScannerServiceException ex) {
+        log.error("Аудит доступности не может быть выполнен: внешний сканер недоступен.", ex);
+        return Mono.just(new AgentResult(
+                getName(),
+                AgentResult.Status.FAILURE,
+                "Не удалось выполнить аудит: сервис сканирования доступности недоступен.",
+                Collections.emptyMap()
+        ));
     }
 }

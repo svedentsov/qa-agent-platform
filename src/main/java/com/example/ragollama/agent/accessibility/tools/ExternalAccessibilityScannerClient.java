@@ -2,6 +2,7 @@ package com.example.ragollama.agent.accessibility.tools;
 
 import com.example.ragollama.agent.accessibility.model.AccessibilityViolation;
 import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
+import com.example.ragollama.shared.exception.ScannerServiceException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -68,13 +68,15 @@ public class ExternalAccessibilityScannerClient {
      * Асинхронно отправляет HTML-контент на анализ во внешний сервис.
      * <p>
      * Вызов оборачивается в операторы Resilience4j для обеспечения
-     * отказоустойчивости. В случае ошибки после всех попыток или при
-     * разомкнутом Circuit Breaker, возвращается пустой список нарушений,
-     * что позволяет конвейеру продолжить работу в деградированном режиме.
+     * отказоустойчивости. В случае критической ошибки после всех попыток,
+     * ошибка будет проброшена дальше по реактивной цепочке в виде
+     * {@link ScannerServiceException}, что позволяет агенту-потребителю
+     * явно обработать сбой.
      *
      * @param htmlContent HTML-код для анализа.
      * @return {@link Mono}, который по завершении будет содержать список
-     * обнаруженных нарушений или пустой список в случае сбоя.
+     * обнаруженных нарушений или эммитить ошибку в случае сбоя.
+     * @throws ScannerServiceException если сканер недоступен после всех попыток.
      */
     public Mono<List<AccessibilityViolation>> scan(String htmlContent) {
         log.info("Отправка запроса на асинхронное сканирование доступности...");
@@ -92,6 +94,6 @@ public class ExternalAccessibilityScannerClient {
                 .transformDeferred(TimeLimiterOperator.of(timeLimiter))
                 .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
                 .doOnError(e -> log.error("Ошибка при вызове сканера доступности после всех попыток.", e))
-                .onErrorReturn(Collections.emptyList()); // Fallback: возвращаем пустой список
+                .onErrorMap(e -> new ScannerServiceException("Не удалось связаться со сканером доступности.", e));
     }
 }

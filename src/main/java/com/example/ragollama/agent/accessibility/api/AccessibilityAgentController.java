@@ -1,12 +1,9 @@
 package com.example.ragollama.agent.accessibility.api;
 
 import com.example.ragollama.agent.AgentOrchestratorService;
-import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditRequest;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditResponse;
-import com.example.ragollama.agent.accessibility.domain.AccessibilityAuditorAgent;
 import com.example.ragollama.agent.accessibility.mappers.AccessibilityMapper;
-import com.example.ragollama.shared.exception.PipelineContractException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -21,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
-import java.util.List;
-
 /**
  * Контроллер для AI-агента, выполняющего аудит доступности (a11y).
  * <p>
@@ -32,7 +27,7 @@ import java.util.List;
  *     <li>Делегирование всей бизнес-логики сервисному слою через вызов именованного конвейера.</li>
  *     <li>Преобразование финального результата конвейера в публичный DTO ответа.</li>
  * </ul>
- * Использование `invoke()` обеспечивает слабую связанность
+ * Использование `invokeAndGetFinalResult` обеспечивает слабую связанность
  * и позволяет изменять состав конвейера без модификации контроллера.
  */
 @RestController
@@ -46,13 +41,6 @@ public class AccessibilityAgentController {
 
     /**
      * Запускает асинхронный конвейер для аудита HTML-кода на предмет нарушений доступности.
-     * <p>
-     * Вызывает именованный конвейер {@code accessibility-audit-pipeline}, который инкапсулирует
-     * всю логику выполнения. Контроллер не имеет знаний о том, из каких агентов состоит конвейер.
-     *
-     * @param request DTO с HTML-кодом для анализа. Должен быть валидным.
-     * @return {@link Mono}, который по завершении будет содержать результат работы конвейера,
-     * преобразованный в DTO ответа. Spring WebFlux автоматически обработает асинхронный ответ.
      */
     @PostMapping("/audit")
     @Operation(
@@ -65,35 +53,7 @@ public class AccessibilityAgentController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccessibilityAuditResponse.class)))
     @ApiResponse(responseCode = "400", description = "Некорректный запрос (например, пустой HTML)")
     public Mono<AccessibilityAuditResponse> auditAccessibility(@Valid @RequestBody AccessibilityAuditRequest request) {
-        return orchestratorService.invoke("accessibility-audit-pipeline", request.toAgentContext())
-                .map(this::findAuditorResult)
+        return orchestratorService.invokeAndGetFinalResult("accessibility-audit-pipeline", request.toAgentContext())
                 .map(accessibilityMapper::toResponseDto);
-    }
-
-    /**
-     * Извлекает из результатов работы конвейера результат, произведенный
-     * целевым агентом-аудитором, по его имени.
-     * <p>
-     * Этот подход делает контракт между контроллером и конвейером явным и
-     * устойчивым к изменениям в структуре конвейера, в отличие от хрупкого
-     * `results.getLast()`. Использование константы {@link AccessibilityAuditorAgent#AGENT_NAME}
-     * обеспечивает типобезопасность.
-     *
-     * @param results Список результатов от всех агентов в конвейере.
-     * @return Финальный {@link AgentResult} от агента {@link AccessibilityAuditorAgent}.
-     * @throws PipelineContractException если конвейер не вернул ожидаемого результата,
-     *                                   что свидетельствует о нарушении внутреннего контракта.
-     */
-    private AgentResult findAuditorResult(List<AgentResult> results) {
-        if (results == null || results.isEmpty()) {
-            throw new PipelineContractException("Внутренняя ошибка: конвейер не вернул результат.");
-        }
-        // Ищем результат по имени агента из константы, чтобы разорвать зависимость от порядка выполнения и "магических строк".
-        return results.stream()
-                .filter(result -> AccessibilityAuditorAgent.AGENT_NAME.equals(result.agentName()))
-                .findFirst()
-                .orElseThrow(() -> new PipelineContractException(
-                        "Нарушение контракта: конвейер не вернул результат от агента '" + AccessibilityAuditorAgent.AGENT_NAME + "'."
-                ));
     }
 }

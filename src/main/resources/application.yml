@@ -262,15 +262,12 @@ app:
         capacity: 20
         refill-period-minutes: 1
 
-  prometheus:
+  cognitive:
     relation-agent:
       enabled: true
-      # Запускается на 1-й минуте каждого 15-минутного интервала
-      cron: "0 1/15 * * * *"
-    delphi:
-      enabled: false # Отключаем старый механизм
+      cron: "0 1/15 * * * *" # Запускается на 1-й минуте каждого 15-минутного интервала
     goal-synthesizer:
-      enabled: false # Отключаем старый механизм
+      enabled: false
 
   tasks:
     stale-cleanup:
@@ -391,7 +388,7 @@ app:
       cron: "0 0 8 * * MON"
 
   introspection:
-    enabled: true
+    enabled: false
     cron: "0 5 * * * ?" # Каждый час в 5 минут
 
   integrations:

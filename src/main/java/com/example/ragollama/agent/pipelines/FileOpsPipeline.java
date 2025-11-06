@@ -2,7 +2,7 @@ package com.example.ragollama.agent.pipelines;
 
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.daedalus.FileSystemAgent;
+import com.example.ragollama.scaffolding.FileSystemAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

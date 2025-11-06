@@ -8,6 +8,7 @@ import { Toaster } from 'react-hot-toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
+import { DocsPage } from './pages/DocsPage';
 
 // Features
 import { App as ChatApp } from './features/chat/App';
@@ -31,7 +32,7 @@ const queryClient = new QueryClient({
 });
 
 /**
- * @description Компонент-маршрутизатор, отвечающий за выбор и рендеринг
+ * Компонент-маршрутизатор, отвечающий за выбор и рендеринг
  * содержимого основной области <main> в зависимости от текущего URL.
  * @returns {React.ReactElement}
  */
@@ -55,28 +56,37 @@ const PageRouter = () => {
         return <AgentsPage />;
     }
 
+    if (pathname.startsWith('/docs')) {
+        return <DocsPage />;
+    }
+
+
     // Fallback на страницу приветствия
     return <WelcomePage />;
 };
 
 
 /**
- * @description Корневой компонент макета приложения.
+ * Корневой компонент макета приложения.
  * Определяет единую и неизменную структуру: глобальная боковая панель и основная область,
- * содержащая заголовок и контент страницы.
+ * содержащая заголовок и контент страницы. Логика отображения заголовка и отступов
+ * теперь является адаптивной.
  * @returns {React.ReactElement}
  */
 const AppLayout = () => {
     const { pathname } = useRouter();
 
-    const isChatPage = pathname.startsWith('/chat') || pathname === '/';
-    const mainContentClass = `page-content ${isChatPage ? 'page-content--full-bleed' : ''}`;
+    // Определяем список маршрутов, которые должны отображаться без глобального заголовка и отступов
+    const headerlessRoutes = ['/chat', '/docs'];
+    const isHeaderlessPage = headerlessRoutes.some(route => pathname.startsWith(route)) || pathname === '/';
+
+    const mainContentClass = `page-content ${isHeaderlessPage ? 'page-content--full-bleed' : ''}`;
 
     return (
         <div id="root-layout">
             <RootSidebar />
             <div className="main-content-area">
-                {!isChatPage && <Header />}
+                {!isHeaderlessPage && <Header />}
                 <main className={mainContentClass}>
                     <PageRouter />
                 </main>

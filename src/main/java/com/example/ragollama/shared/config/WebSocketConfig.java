@@ -1,6 +1,6 @@
 package com.example.ragollama.shared.config;
 
-import com.example.ragollama.genesis.SymbioteWebSocketHandler;
+import com.example.ragollama.ide.SymbioteWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;

@@ -16,7 +16,7 @@
     color: hsl(var(--popover-foreground));
     background-color: hsl(var(--popover));
 
-    /* --- ИСПРАВЛЕНИЕ: Переменные для теней и условное применение --- */
+    /* --- ЦЕНТРАЛИЗОВАННОЕ ОПРЕДЕЛЕНИЕ ТЕНЕЙ --- */
     --shadow-color: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --drop-shadow-filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.1)) drop-shadow(0 2px 4px rgb(0 0 0 / 0.1));
 
@@ -25,17 +25,18 @@
     flex-direction: column;
 }
 
+/* --- СТИЛИ ДЛЯ СТАНДАРТНОГО СКРУГЛЕНИЯ --- */
 :root[data-corner-shape="default"] .popoverContent {
     border: 1px solid hsl(var(--border));
     box-shadow: var(--shadow-color);
 }
 
+/* --- СТИЛИ ДЛЯ СУПЕРЭЛЛИПСА С ТЕНЬЮ --- */
 :root[data-corner-shape="superellipse"] .popoverContent {
     border: none;
     box-shadow: 0 0 0 1px hsl(var(--border)); /* Имитация рамки */
     filter: var(--drop-shadow-filter); /* Настоящая тень */
 }
-/* --- КОНЕЦ БЛОКА --- */
 
 
 .popoverInner {

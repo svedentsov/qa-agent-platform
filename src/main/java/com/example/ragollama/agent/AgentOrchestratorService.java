@@ -6,6 +6,7 @@ import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.agent.orchestration.planner.StaticPipelinePlanner;
 import com.example.ragollama.agent.registry.ToolRegistryService;
 import com.example.ragollama.optimization.SelfCorrectingPlannerService;
+import com.example.ragollama.shared.exception.PipelineContractException;
 import com.example.ragollama.shared.exception.ProcessingException;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +55,7 @@ public class AgentOrchestratorService {
      * @param pipelineName   Уникальное имя конвейера.
      * @param initialContext Начальный контекст с входными данными.
      * @return {@link Mono}, который по завершении будет содержать полный список
-     *         результатов от всех выполненных в рамках вызова агентов.
+     * результатов от всех выполненных в рамках вызова агентов.
      */
     public Mono<List<AgentResult>> invoke(String pipelineName, AgentContext initialContext) {
         log.info("Запрос на запуск статического конвейера: '{}'", pipelineName);
@@ -64,6 +65,27 @@ public class AgentOrchestratorService {
 
         return staticPipelinePlannerProvider.getObject().plan(plannerContext)
                 .flatMap(graph -> executeGraph(graph, initialContext, null));
+    }
+
+    /**
+     * Запускает конвейер и возвращает результат последнего выполненного агента.
+     * <p>
+     * Этот метод-фасад упрощает взаимодействие для контроллеров, которым нужен
+     * только финальный результат, а не промежуточные шаги.
+     *
+     * @param pipelineName Имя конвейера.
+     * @param context      Входной контекст.
+     * @return {@link Mono} с результатом последнего агента.
+     * @throws PipelineContractException если конвейер не вернул ни одного результата.
+     */
+    public Mono<AgentResult> invokeAndGetFinalResult(String pipelineName, AgentContext context) {
+        return invoke(pipelineName, context)
+                .map(results -> {
+                    if (results == null || results.isEmpty()) {
+                        throw new PipelineContractException("Внутренняя ошибка: конвейер '" + pipelineName + "' не вернул результат.");
+                    }
+                    return results.getLast();
+                });
     }
 
     /**
@@ -145,7 +167,6 @@ public class AgentOrchestratorService {
 
     private Mono<List<AgentResult>> executeGraph(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
         ExecutionState state = ExecutionState.builder()
-                .id(UUID.randomUUID())
                 .sessionId(sessionId)
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(graph.nodes())

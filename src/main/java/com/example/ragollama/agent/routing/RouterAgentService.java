@@ -1,5 +1,6 @@
 package com.example.ragollama.agent.routing;
 
+import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -47,14 +48,16 @@ public class RouterAgentService {
     }
 
     /**
-     * Асинхронно определяет намерение пользователя, используя двухступенчатый подход:
-     * сначала быстрые эвристики, затем, при необходимости, LLM.
+     * Асинхронно определяет намерение пользователя на основе универсального запроса.
+     * Сначала использует быстрые эвристики, затем, при необходимости, LLM.
      *
-     * @param query   Запрос пользователя.
-     * @param context Пользовательский контекст (например, содержимое файла).
+     * @param request Универсальный запрос пользователя.
      * @return {@link Mono}, который по завершении будет содержать определенный {@link QueryIntent}.
      */
-    public Mono<QueryIntent> route(String query, String context) {
+    public Mono<QueryIntent> route(UniversalRequest request) {
+        String query = request.query();
+        String context = request.context();
+
         // --- ЭТАП 1: Быстрый путь через эвристики ---
         Optional<QueryIntent> heuristicIntent = routeWithHeuristics(query, context);
         if (heuristicIntent.isPresent()) {

@@ -48,7 +48,7 @@ public class IntentRouter {
      * @return Mono с найденным обработчиком.
      */
     public Mono<IntentHandler> route(UniversalRequest request) {
-        return routerAgentService.route(request.query(), request.context())
+        return routerAgentService.route(request)
                 .map(this::findHandler);
     }
 

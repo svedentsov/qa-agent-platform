@@ -19,7 +19,6 @@ import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
@@ -66,26 +65,28 @@ public class OrchestrationService {
     }
 
     /**
-     * Асинхронно запускает выполнение задачи и немедленно возвращает ее ID.
+     * Асинхронно запускает выполнение задачи и возвращает ее ID в виде {@link Mono}.
+     * Этот метод полностью неблокирующий.
      *
      * @param request Унифицированный DTO с запросом от пользователя.
-     * @return Объект с ID задачи для отслеживания.
+     * @return {@link Mono} с объектом {@link TaskSubmissionResponse}, содержащим ID задачи.
      */
-    public TaskSubmissionResponse processAsync(UniversalRequest request) {
+    public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
         CompletableFuture<UniversalSyncResponse> taskFuture = new CompletableFuture<>();
-        UUID taskId = taskService.register(taskFuture, request.sessionId()).block();
 
-        router.route(request.query(), request.context())
-                .flatMap(intent -> {
-                    log.info("Маршрутизация запроса с намерением: {}. TaskID: {}", intent, taskId);
-                    IntentHandler handler = findHandler(intent);
-                    return Mono.fromFuture(handler.handleSync(request, taskId));
-                })
-                .doOnSuccess(taskFuture::complete)
-                .doOnError(taskFuture::completeExceptionally)
-                .subscribe();
-
-        return new TaskSubmissionResponse(taskId);
+        return taskService.register(taskFuture, request.sessionId())
+                .flatMap(taskId ->
+                        router.route(request)
+                                .flatMap(intent -> {
+                                    log.info("Маршрутизация запроса с намерением: {}. TaskID: {}", intent, taskId);
+                                    IntentHandler handler = findHandler(intent);
+                                    Mono.fromFuture(() -> handler.handleSync(request, taskId))
+                                            .doOnSuccess(taskFuture::complete)
+                                            .doOnError(taskFuture::completeExceptionally)
+                                            .subscribe();
+                                    return Mono.just(new TaskSubmissionResponse(taskId));
+                                })
+                );
     }
 
     /**
@@ -95,7 +96,7 @@ public class OrchestrationService {
      * @return Реактивный поток {@link UniversalResponse}.
      */
     public Flux<UniversalResponse> processStream(UniversalRequest request) {
-        return router.route(request.query(), request.context())
+        return router.route(request)
                 .flatMapMany(intent ->
                         taskService.register(new CompletableFuture<Void>(), request.sessionId())
                                 .flatMapMany(taskId -> {
