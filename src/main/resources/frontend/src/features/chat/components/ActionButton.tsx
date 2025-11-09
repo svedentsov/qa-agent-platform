@@ -1,7 +1,5 @@
-import React, { FC, ReactNode, useRef } from 'react';
+import React, { FC, ReactNode } from 'react';
 import { Tooltip } from '../../../components/Tooltip';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatMessage.module.css';
 
 /**
@@ -17,19 +15,16 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
 
 /**
  * Атомарный компонент для кнопок действий над сообщением с иконкой.
- * Инкапсулирует логику суперэллипса и отображение всплывающей подсказки
+ * Инкапсулирует отображение всплывающей подсказки
  * с помощью архитектурно-правильного компонента Tooltip на базе React Portal.
  *
  * @param {ActionButtonProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент кнопки.
  */
 export const ActionButton: FC<ActionButtonProps> = ({ children, tooltip, ...props }) => {
-    const buttonRef = useRef<HTMLButtonElement>(null);
-    useSuperellipse(buttonRef);
-
     return (
         <Tooltip content={tooltip} position="bottom">
-            <button ref={buttonRef} className={`${styles.actionButton} ${containerStyles.container}`} {...props}>
+            <button className={styles.actionButton} {...props}>
                 {children}
             </button>
         </Tooltip>

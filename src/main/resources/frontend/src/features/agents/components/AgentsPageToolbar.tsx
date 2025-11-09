@@ -2,8 +2,6 @@ import React, { FC, useRef, useEffect } from 'react';
 import { AgentLevel } from '../../../types';
 import { SearchInput } from '../../../components/SearchInput';
 import { useAgentsPageStore } from '../useAgentsPageStore';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './AgentsPageToolbar.module.css';
 
 const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
@@ -17,8 +15,6 @@ export const AgentsPageToolbar: FC = () => {
     const { searchTerm, setSearchTerm, levelFilter, setLevelFilter } = useAgentsPageStore();
     const filterGroupRef = useRef<HTMLDivElement>(null);
     const highlightRef = useRef<HTMLDivElement>(null);
-    useSuperellipse(filterGroupRef);
-    useSuperellipse(highlightRef);
 
     useEffect(() => {
         const group = filterGroupRef.current;
@@ -41,8 +37,8 @@ export const AgentsPageToolbar: FC = () => {
                   placeholder="Найти агента..."
               />
           </div>
-          <div ref={filterGroupRef} className={`${styles.filterGroup} ${containerStyles.container}`}>
-              <div ref={highlightRef} className={`${styles.highlight} ${containerStyles.container}`}></div>
+          <div ref={filterGroupRef} className={styles.filterGroup}>
+              <div ref={highlightRef} className={styles.highlight}></div>
               {LEVELS.map(level => (
                   <button
                       key={level}

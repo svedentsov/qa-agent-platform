@@ -3,7 +3,6 @@ import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
 import { NotificationDot } from '../../../components/NotificationDot';
-import { SuperellipseContainer } from '../../../components/SuperellipseContainer';
 import { Trash, Edit, MoreHorizontal } from 'lucide-react';
 import styles from '../ChatSidebar.module.css';
 
@@ -27,7 +26,6 @@ interface ChatListItemProps {
 /**
  * Презентационный, мемоизированный компонент для отображения одного чата в списке.
  * Теперь он является "глупым" компонентом, получая все данные и колбэки через пропсы.
- * Форма скругления управляется компонентом `SuperellipseContainer`.
  * @param {ChatListItemProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -73,13 +71,13 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   };
 
   const handleDelete = () => {
-    onDelete(); // Вызываем колбэк из пропсов
+    onDelete();
     closeMenu();
   };
 
   return (
     <>
-      <SuperellipseContainer
+      <div
         onClick={(e: React.MouseEvent<HTMLDivElement>) => { e.preventDefault(); onNavigate(session.sessionId); }}
         onContextMenu={handleContextMenu}
         className={`${styles.navLink} ${isActive && !isEditing ? styles.active : ''}`}
@@ -118,7 +116,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
             </div>
           </>
         )}
-      </SuperellipseContainer>
+      </div>
 
       {menuState.show && menuState.item?.sessionId === session.sessionId && (
         <div ref={menuRef} className={styles.contextMenu} style={{ top: menuState.y, left: menuState.x }} role="menu" aria-label={`Действия для чата ${session.chatName}`}>

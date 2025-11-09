@@ -13,8 +13,8 @@
 }
 
 .agentListContainer {
-    border: none;
-    border-radius: 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
     overflow-y: auto;
     flex-grow: 1;
     display: flex;
@@ -71,7 +71,7 @@
     border: 1px solid hsl(var(--destructive));
     background-color: hsla(var(--destructive), 0.1);
     color: hsl(var(--destructive));
-    border-radius: 0;
+    border-radius: var(--radius);
     max-width: 600px;
     text-align: center;
 }

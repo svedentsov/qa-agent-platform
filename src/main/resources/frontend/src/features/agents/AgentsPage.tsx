@@ -1,14 +1,12 @@
-import React, { FC, useEffect, useState, useRef } from 'react';
+import React, { FC, useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { AgentDefinition } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
-import { useSuperellipse } from '../../hooks/useSuperellipse';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
-import containerStyles from '../../components/SuperellipseContainer.module.css';
 import styles from './AgentsPage.module.css';
 
 /**
@@ -21,11 +19,6 @@ export const AgentsPage: FC = () => {
   const resetFilters = useAgentsPageStore(state => state.resetFilters);
   const { filteredAgents, isLoading, error } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
-  const listContainerRef = useRef<HTMLDivElement>(null);
-  const errorAlertRef = useRef<HTMLDivElement>(null);
-
-  useSuperellipse(listContainerRef);
-  useSuperellipse(errorAlertRef);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
 
@@ -55,7 +48,7 @@ export const AgentsPage: FC = () => {
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
-    if (error) return <div className={styles.centered}><div ref={errorAlertRef} className={`${styles.errorAlert} ${containerStyles.container}`}>Не удалось загрузить список агентов: {error.message}</div></div>;
+    if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
 
     const { searchTerm, levelFilter } = useAgentsPageStore.getState();
     const isFiltered = searchTerm || levelFilter !== 'ALL';
@@ -65,7 +58,7 @@ export const AgentsPage: FC = () => {
     }
 
     return (
-      <div ref={listContainerRef} className={`${styles.agentListContainer} ${containerStyles.container}`}>
+      <div className={styles.agentListContainer}>
         <div className={styles.listHeader}>
           <div>Название</div>
           <div>Описание</div>

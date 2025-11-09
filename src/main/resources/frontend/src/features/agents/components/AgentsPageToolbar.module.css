@@ -16,7 +16,7 @@
     display: inline-flex;
     align-items: center;
     background-color: hsl(var(--secondary));
-    border-radius: 0; /* Управляется через clip-path из хука useSuperellipse */
+    border-radius: var(--radius);
     padding: 0.25rem;
     border: 1px solid hsl(var(--border));
 }

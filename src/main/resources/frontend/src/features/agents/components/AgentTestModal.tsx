@@ -1,12 +1,10 @@
-import React, { FC, useState, useRef } from 'react';
+import React, { FC, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../../api';
 import { AgentDefinition, AgentResult } from '../../../types';
 import { Modal } from '../../../components/Modal';
 import { CodeBlock } from '../../chat/components/CodeBlock';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './AgentTestModal.module.css';
 
 interface AgentTestModalProps {
@@ -63,14 +61,6 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
   const [args, setArgs] = useState('{}');
   const [result, setResult] = useState<AgentResult | { error: string } | null>(null);
 
-  const agentClassRef = useRef<HTMLElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const submitButtonRef = useRef<HTMLButtonElement>(null);
-  useSuperellipse(agentClassRef);
-  useSuperellipse(textareaRef);
-  useSuperellipse(submitButtonRef);
-
-
   const testMutation = useMutation<AgentResult, Error, { agentName: string; args: Record<string, any> }>({
     mutationFn: (variables) => api.testAgent(variables.agentName, variables.args),
     onSuccess: (data) => {
@@ -101,22 +91,21 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
     <Modal isOpen={isOpen} onClose={onClose} title={`Тестирование агента: ${agent.name}`}>
       <div className={styles.agentInfo}>
         <p className={styles.agentDescription}>{agent.description}</p>
-        <code ref={agentClassRef} className={`${styles.agentClass} ${containerStyles.container}`}>{agent.implementationClass}</code>
+        <code className={styles.agentClass}>{agent.implementationClass}</code>
       </div>
       <form onSubmit={handleSubmit} className={styles.form}>
         <div className={styles.formGroup}>
           <label htmlFor="agent-args" className={styles.label}>Аргументы (JSON):</label>
           <textarea
             id="agent-args"
-            ref={textareaRef}
             value={args}
             onChange={(e) => setArgs(e.target.value)}
-            className={`${styles.textarea} ${containerStyles.container}`}
+            className={styles.textarea}
             rows={5}
             placeholder='{ "key": "value" }'
           />
         </div>
-        <button ref={submitButtonRef} type="submit" disabled={testMutation.isPending} className={`${styles.submitButton} ${containerStyles.container}`}>
+        <button type="submit" disabled={testMutation.isPending} className={styles.submitButton}>
           {testMutation.isPending ? 'Выполнение...' : 'Запустить'}
         </button>
       </form>

@@ -3,11 +3,9 @@ import toast from 'react-hot-toast';
 import { Send, Square, Plus, X, FileText, Loader } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { ContentLayout } from '../../../state/useThemeStore';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { useOperationTimer } from '../../../hooks/useOperationTimer';
 import { formatStopwatchTime } from '../../../utils/formatters';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatInput.module.css';
 
 /**
@@ -41,7 +39,6 @@ const MAX_FILE_SIZE_MB = 10;
 
 /**
  * Презентационный компонент ввода для чата.
- * Форма скругления всех элементов управляется хуком `useSuperellipse`.
  * @param {ChatInputProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -51,11 +48,6 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [inputText, setInputText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const inputWrapperRef = useRef<HTMLDivElement>(null);
-  const submitButtonRef = useRef<HTMLButtonElement>(null);
-
-  useSuperellipse(inputWrapperRef);
-  useSuperellipse(submitButtonRef);
 
   const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
   const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
@@ -123,7 +115,7 @@ export const ChatInput: FC<ChatInputProps> = ({
             accept=".txt,.md,.json,.java,.log,.xml,.yaml,.yml" style={{ display: 'none' }}
             disabled={isLoading || isUploading}
           />
-          <div ref={inputWrapperRef} className={`${styles.inputWrapper} ${containerStyles.container}`}>
+          <div className={styles.inputWrapper}>
             <button
               type="button"
               className={styles.attachButton}
@@ -139,11 +131,10 @@ export const ChatInput: FC<ChatInputProps> = ({
               className={styles.textarea} rows={1} aria-label="Поле для ввода сообщения"
             />
             <button
-              ref={submitButtonRef}
               type={isLoading ? 'button' : 'submit'}
               onClick={isLoading ? onStopGenerating : undefined}
               disabled={isSendDisabled && !isLoading}
-              className={`${styles.submitButton} ${containerStyles.container} ${isLoading ? styles.stopState : ''}`}
+              className={`${styles.submitButton} ${isLoading ? styles.stopState : ''}`}
               aria-label={isLoading ? "Остановить генерацию" : "Отправить сообщение"}
             >
               {isLoading ? (

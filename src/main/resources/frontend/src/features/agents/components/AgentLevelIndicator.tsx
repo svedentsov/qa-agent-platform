@@ -1,8 +1,6 @@
-import React, { FC, useRef } from 'react';
+import React, { FC } from 'react';
 import { AgentLevel } from '../../../types';
 import { Tooltip } from '../../../components/Tooltip';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './AgentLevelIndicator.module.css';
 
 /**
@@ -51,12 +49,9 @@ const LEVEL_CONFIG: Record<AgentLevel, { count: number; description: React.React
  * @description Внутренний компонент для одного сегмента индикатора.
  */
 const Segment: FC<{ isActive: boolean; levelIndex: number }> = ({ isActive, levelIndex }) => {
-    const ref = useRef<HTMLDivElement>(null);
-    useSuperellipse(ref);
     return (
         <div
-            ref={ref}
-            className={`${styles.segment} ${containerStyles.container} ${isActive ? styles.active : ''}`}
+            className={`${styles.segment} ${isActive ? styles.active : ''}`}
             style={{ '--level-index': levelIndex } as React.CSSProperties}
         />
     );

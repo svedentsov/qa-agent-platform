@@ -13,8 +13,6 @@ import { CodeBlock } from '../chat/components/CodeBlock';
 import { useDebounce } from '../../hooks/useDebounce';
 import { api } from '../../api';
 import { FileDto } from '../../types';
-import { useSuperellipse } from '../../hooks/useSuperellipse';
-import containerStyles from '../../components/SuperellipseContainer.module.css';
 import styles from './FileManager.module.css';
 
 /**
@@ -29,8 +27,6 @@ export const FileManagerPage: FC = () => {
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
-  const listWrapperRef = useRef<HTMLDivElement>(null);
-  useSuperellipse(listWrapperRef);
 
   const {
     pageData, isLoading, error, deleteFiles
@@ -95,7 +91,7 @@ export const FileManagerPage: FC = () => {
             />
         </div>
       {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
-      <div ref={listWrapperRef} className={`${styles.fileListContainer} ${containerStyles.container}`}>
+      <div className={styles.fileListContainer}>
         {renderContent()}
       </div>
       <Modal isOpen={!!viewingFile} onClose={() => setViewingFile(null)} title={viewingFile?.fileName || ''}>

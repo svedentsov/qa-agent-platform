@@ -8,7 +8,7 @@ import { useThemeStore } from '../state/useThemeStore';
  * @returns {null} Этот компонент ничего не рендерит.
  */
 export const ThemeApplier = () => {
-    const { theme, radius, colorMode, sidebarMode, contentLayout, cornerRadiusShape } = useThemeStore();
+    const { theme, radius, colorMode, sidebarMode, contentLayout } = useThemeStore();
 
     useEffect(() => {
         const root = document.documentElement;
@@ -17,14 +17,13 @@ export const ThemeApplier = () => {
         root.setAttribute('data-theme', theme);
         root.setAttribute('data-color-mode', colorMode);
         root.setAttribute('data-radius', radius.toString());
-        root.setAttribute('data-corner-shape', cornerRadiusShape); // Новый атрибут
 
         // Используем классы для состояний макета
         root.classList.toggle('sidebar-collapsed', sidebarMode === 'icon');
         root.classList.toggle('layout-centered', contentLayout === 'centered');
         root.classList.toggle('layout-full', contentLayout !== 'centered');
 
-    }, [theme, radius, colorMode, sidebarMode, contentLayout, cornerRadiusShape]);
+    }, [theme, radius, colorMode, sidebarMode, contentLayout]);
 
     return null;
 };

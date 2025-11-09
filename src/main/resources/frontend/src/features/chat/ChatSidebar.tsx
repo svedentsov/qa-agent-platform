@@ -6,7 +6,6 @@ import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
-import { SuperellipseContainer } from '../../components/SuperellipseContainer';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
 
@@ -110,15 +109,13 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       </div>
 
       <div className={styles.sidebarFooter}>
-        <SuperellipseContainer
+        <button
             onClick={handleCreateChat}
             className={styles.newChatButton}
-            role="button"
-            tabIndex={0}
         >
           <Plus size={16} aria-hidden="true" />
           <span>Новый чат</span>
-        </SuperellipseContainer>
+        </button>
       </div>
     </nav>
   );

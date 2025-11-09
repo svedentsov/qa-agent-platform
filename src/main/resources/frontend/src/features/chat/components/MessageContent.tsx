@@ -1,12 +1,10 @@
-import React, { FC, useMemo, useRef } from 'react';
+import React, { FC, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Message } from '../../../types';
 import { CodeBlock } from './CodeBlock';
 import { MessageEditor } from './MessageEditor';
 import { TextHighlighter } from '../../../components/TextHighlighter';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatMessage.module.css';
 
 /**
@@ -22,13 +20,11 @@ interface MessageContentProps {
 }
 
 /**
- * @description Внутренний компонент для рендеринга инлайн-кода с суперэллипсом.
+ * @description Внутренний компонент для рендеринга инлайн-кода.
  */
 const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ children, highlightTerm }) => {
-    const ref = useRef<HTMLElement>(null);
-    useSuperellipse(ref);
     return (
-        <code ref={ref} className={`${styles.inlineCode} ${containerStyles.container}`}>
+        <code className={styles.inlineCode}>
             <TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter>
         </code>
     );
@@ -42,8 +38,6 @@ const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ 
  */
 export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, highlightTerm, onSave, onCancel }) => {
   const isUser = message.type === 'user';
-  const bubbleRef = useRef<HTMLDivElement>(null);
-  useSuperellipse(bubbleRef);
 
   const markdownComponents = useMemo(() => ({
       p: ({ children }: { children?: React.ReactNode }) => (
@@ -69,7 +63,7 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
   const errorClass = message.error ? styles.isError : '';
 
   return (
-      <div ref={bubbleRef} className={`${styles.bubble} ${contentBubbleClass} ${errorClass} ${isUser ? containerStyles.container : ''}`}>
+      <div className={`${styles.bubble} ${contentBubbleClass} ${errorClass}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
           {message.text || (message.error ? `**Ошибка:** ${message.error}` : '')}
         </ReactMarkdown>

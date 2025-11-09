@@ -17,7 +17,7 @@
     color: hsl(var(--muted-foreground));
     background-color: hsl(var(--muted));
     padding: 0.25rem 0.5rem;
-    border-radius: 0; /* Управляется через clip-path */
+    border-radius: var(--radius);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -46,7 +46,7 @@
     width: 100%;
     min-height: 120px;
     padding: 0.5rem 0.75rem;
-    border-radius: 0; /* Управляется через clip-path */
+    border-radius: var(--radius);
     border: 1px solid hsl(var(--border));
     background-color: hsl(var(--secondary));
     font-family: var(--font-family-mono);
@@ -67,7 +67,7 @@
     border: none;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border-radius: 0; /* Управляется через clip-path */
+    border-radius: var(--radius);
     cursor: pointer;
     font-weight: 500;
 }

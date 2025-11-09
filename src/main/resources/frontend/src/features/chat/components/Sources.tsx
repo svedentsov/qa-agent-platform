@@ -1,7 +1,5 @@
-import React, { FC, useRef } from 'react';
+import React, { FC } from 'react';
 import { Message, SourceCitation } from '../../../types';
-import { useSuperellipse } from '../../../hooks/useSuperellipse';
-import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './Sources.module.css';
 
 /**
@@ -16,18 +14,13 @@ interface SourcesProps {
 }
 
 /**
- * @description Внутренний компонент для одной карточки источника
- * с применением хука `useSuperellipse`.
+ * @description Внутренний компонент для одной карточки источника.
  */
 const SourceCard: FC<{ source: SourceCitation; index: number; onClick: () => void; }> = ({ source, index, onClick }) => {
-    const cardRef = useRef<HTMLButtonElement>(null);
-    useSuperellipse(cardRef);
-
     return (
         <button
-            ref={cardRef}
             onClick={onClick}
-            className={`${styles.sourceCard} ${containerStyles.container}`}
+            className={styles.sourceCard}
             title={source.textSnippet}
         >
             <div className={styles.sourceHeader}>
