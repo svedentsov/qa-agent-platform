@@ -13,7 +13,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.io.IOException;
-import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
@@ -31,24 +30,23 @@ public class TaskOrchestrator {
     private final TaskLifecycleService taskService;
 
     /**
-     * Выполняет задачу в асинхронном режиме "запрос-ответ".
+     * Выполняет задачу в асинхронном режиме "запрос-ответ", возвращая Mono.
      *
      * @param request Запрос пользователя.
      * @param handler Обработчик, выбранный маршрутизатором.
-     * @return Ответ с ID созданной задачи.
+     * @return {@link Mono} с ответом, содержащим ID созданной задачи.
      */
-    public TaskSubmissionResponse executeAsync(UniversalRequest request, IntentHandler handler) {
-        // Явно типизируем CompletableFuture для корректной работы с Mono
+    public Mono<TaskSubmissionResponse> executeAsync(UniversalRequest request, IntentHandler handler) {
         CompletableFuture<UniversalSyncResponse> taskFuture = new CompletableFuture<>();
-        UUID taskId = taskService.register(taskFuture, request.sessionId()).block();
 
-        // Mono.fromFuture вернет Mono<UniversalSyncResponse>, который совместим с taskFuture
-        Mono.fromFuture(handler.handleSync(request, taskId))
-                .doOnSuccess(taskFuture::complete)
-                .doOnError(taskFuture::completeExceptionally)
-                .subscribe();
-
-        return new TaskSubmissionResponse(taskId);
+        return taskService.register(taskFuture, request.sessionId())
+                .doOnNext(taskId ->
+                        Mono.fromFuture(() -> handler.handleSync(request, taskId))
+                                .doOnSuccess(taskFuture::complete)
+                                .doOnError(taskFuture::completeExceptionally)
+                                .subscribe()
+                )
+                .map(TaskSubmissionResponse::new);
     }
 
     /**

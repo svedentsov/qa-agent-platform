@@ -1,9 +1,8 @@
 package com.example.ragollama.agent.accessibility.api;
 
-import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditRequest;
 import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditResponse;
-import com.example.ragollama.agent.accessibility.mappers.AccessibilityMapper;
+import com.example.ragollama.agent.accessibility.service.AccessibilityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,11 +23,10 @@ import reactor.core.publisher.Mono;
  * Эталонная реализация Web-слоя в Clean Architecture. Его обязанности строго ограничены:
  * <ul>
  *     <li>Прием и валидация входящих DTO (Data Transfer Objects).</li>
- *     <li>Делегирование всей бизнес-логики сервисному слою через вызов именованного конвейера.</li>
- *     <li>Преобразование финального результата конвейера в публичный DTO ответа.</li>
+ *     <li>Делегирование всей бизнес-логики специализированному сервисному слою.</li>
+ *     <li>Преобразование доменного результата в публичный DTO ответа.</li>
  * </ul>
- * Использование `invokeAndGetFinalResult` обеспечивает слабую связанность
- * и позволяет изменять состав конвейера без модификации контроллера.
+ * Этот подход обеспечивает максимальную слабую связанность и высокую тестируемость.
  */
 @RestController
 @RequestMapping("/api/v1/agents/accessibility")
@@ -36,11 +34,13 @@ import reactor.core.publisher.Mono;
 @Tag(name = "Accessibility Agent (a11y)", description = "API для аудита доступности UI")
 public class AccessibilityAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
-    private final AccessibilityMapper accessibilityMapper;
+    private final AccessibilityService accessibilityService;
 
     /**
      * Запускает асинхронный конвейер для аудита HTML-кода на предмет нарушений доступности.
+     *
+     * @param request DTO с HTML-кодом для анализа.
+     * @return {@link Mono} с DTO, содержащим полный отчет об аудите.
      */
     @PostMapping("/audit")
     @Operation(
@@ -53,7 +53,7 @@ public class AccessibilityAgentController {
             content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = AccessibilityAuditResponse.class)))
     @ApiResponse(responseCode = "400", description = "Некорректный запрос (например, пустой HTML)")
     public Mono<AccessibilityAuditResponse> auditAccessibility(@Valid @RequestBody AccessibilityAuditRequest request) {
-        return orchestratorService.invokeAndGetFinalResult("accessibility-audit-pipeline", request.toAgentContext())
-                .map(accessibilityMapper::toResponseDto);
+        return accessibilityService.audit(request.htmlContent())
+                .map(AccessibilityAuditResponse::new);
     }
 }

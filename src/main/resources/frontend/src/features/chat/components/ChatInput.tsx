@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect, FC, FormEvent, KeyboardEvent, ChangeEvent } from 'react';
 import toast from 'react-hot-toast';
-import { Send, Square, Plus, X, FileText } from 'lucide-react';
+import { Send, Square, Plus, X, FileText, Loader } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { ContentLayout } from '../../../state/useThemeStore';
 import { useSuperellipse } from '../../../hooks/useSuperellipse';
+import { useStreamingStore } from '../../../state/streamingStore';
+import { useOperationTimer } from '../../../hooks/useOperationTimer';
+import { formatStopwatchTime } from '../../../utils/formatters';
 import containerStyles from '../../../components/SuperellipseContainer.module.css';
 import styles from './ChatInput.module.css';
 
@@ -12,15 +15,25 @@ import styles from './ChatInput.module.css';
  * @description Пропсы для компонента ChatInput.
  */
 interface ChatInputProps {
+  /** @param onSendMessage - Колбэк для отправки сообщения. */
   onSendMessage: (text: string, fileIds?: string[]) => void;
+  /** @param onStopGenerating - Колбэк для остановки генерации. */
   onStopGenerating: () => void;
+  /** @param onUpload - Колбэк для загрузки файла. */
   onUpload: (file: File) => void;
+  /** @param isLoading - Флаг, указывающий на процесс генерации ответа. */
   isLoading: boolean;
+  /** @param isUploading - Флаг, указывающий на процесс загрузки файла. */
   isUploading: boolean;
+  /** @param showScrollButton - Флаг для отображения кнопки прокрутки вниз. */
   showScrollButton: boolean;
+  /** @param onScrollToBottom - Колбэк для прокрутки к последнему сообщению. */
   onScrollToBottom: () => void;
+  /** @param selectedFileIds - Set с ID выбранных для контекста файлов. */
   selectedFileIds: Set<string>;
+  /** @param onClearSelection - Колбэк для очистки выбора файлов. */
   onClearSelection: () => void;
+  /** @param layoutMode - Режим отображения макета ('full' или 'centered'). */
   layoutMode: ContentLayout;
 }
 
@@ -38,14 +51,14 @@ export const ChatInput: FC<ChatInputProps> = ({
   const [inputText, setInputText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const sendButtonRef = useRef<HTMLButtonElement>(null);
-  const stopButtonRef = useRef<HTMLButtonElement>(null);
-  const attachButtonRef = useRef<HTMLButtonElement>(null);
+  const inputWrapperRef = useRef<HTMLDivElement>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
 
-  useSuperellipse(textareaRef);
-  useSuperellipse(sendButtonRef);
-  useSuperellipse(stopButtonRef);
-  useSuperellipse(attachButtonRef);
+  useSuperellipse(inputWrapperRef);
+  useSuperellipse(submitButtonRef);
+
+  const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
+  const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
 
   const isSendDisabled = (!inputText.trim() && selectedFileIds.size === 0) || isLoading || isUploading;
 
@@ -110,35 +123,37 @@ export const ChatInput: FC<ChatInputProps> = ({
             accept=".txt,.md,.json,.java,.log,.xml,.yaml,.yml" style={{ display: 'none' }}
             disabled={isLoading || isUploading}
           />
-          <button
-            ref={attachButtonRef}
-            type="button" className={`${styles.iconButton} ${containerStyles.container}`}
-            onClick={() => fileInputRef.current?.click()} disabled={isLoading || isUploading}
-            aria-label="Прикрепить файл"
-          >
-            <Plus size={20} />
-          </button>
-          <textarea
-            ref={textareaRef} value={inputText} onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={handleKeyDown} placeholder={selectedFileIds.size > 0 ? "Опишите, что сделать с файлом(ами)..." : "Спросите что-нибудь..."}
-            className={`${styles.textarea} ${containerStyles.container}`} rows={1} aria-label="Поле для ввода сообщения"
-          />
-          <div className={styles.buttonContainer}>
+          <div ref={inputWrapperRef} className={`${styles.inputWrapper} ${containerStyles.container}`}>
             <button
-              ref={sendButtonRef}
-              type="submit" disabled={isSendDisabled}
-              className={`${styles.sendButton} ${containerStyles.container} ${!isLoading ? styles.visible : styles.hidden}`}
-              aria-label="Отправить сообщение"
+              type="button"
+              className={styles.attachButton}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading || isUploading}
+              aria-label={isUploading ? "Загрузка файла..." : "Прикрепить файл"}
             >
-              <Send size={20} />
+              {isUploading ? <Loader size={16} className={styles.uploadSpinner} /> : <Plus size={20} />}
             </button>
+            <textarea
+              ref={textareaRef} value={inputText} onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown} placeholder={selectedFileIds.size > 0 ? "Опишите, что сделать с файлом(ами)..." : "Спросите что-нибудь..."}
+              className={styles.textarea} rows={1} aria-label="Поле для ввода сообщения"
+            />
             <button
-              ref={stopButtonRef}
-              type="button" onClick={onStopGenerating}
-              className={`${styles.stopButton} ${containerStyles.container} ${isLoading ? styles.visible : styles.hidden}`}
-              aria-label="Остановить генерацию"
+              ref={submitButtonRef}
+              type={isLoading ? 'button' : 'submit'}
+              onClick={isLoading ? onStopGenerating : undefined}
+              disabled={isSendDisabled && !isLoading}
+              className={`${styles.submitButton} ${containerStyles.container} ${isLoading ? styles.stopState : ''}`}
+              aria-label={isLoading ? "Остановить генерацию" : "Отправить сообщение"}
             >
-              <Square size={20} />
+              {isLoading ? (
+                <div className={styles.stopButtonContent}>
+                  <Square size={16} />
+                  <span className={styles.stopButtonTimer}>{formatStopwatchTime(elapsedTime)}</span>
+                </div>
+              ) : (
+                <Send size={20} />
+              )}
             </button>
           </div>
         </div>

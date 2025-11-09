@@ -40,3 +40,10 @@ export const formatDate = (dateString: string | undefined): string => {
     return 'Неверная дата';
   }
 };
+
+/**
+ * Форматирует время в секундах для отображения в таймере.
+ * @param {number} seconds - Время в секундах.
+ * @returns {string} Отформатированная строка, например "5.2s".
+ */
+export const formatStopwatchTime = (seconds: number): string => `${seconds.toFixed(1)}s`;

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * Универсальный контроллер, являющийся единой точкой входа для всех
@@ -33,18 +34,18 @@ public class UniversalController {
     private final UniversalFacade universalFacade;
 
     /**
-     * Асинхронно запускает выполнение задачи и немедленно возвращает ее ID.
+     * Асинхронно запускает выполнение задачи и возвращает ее ID.
      *
      * @param request Унифицированный DTO с запросом от пользователя.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted) и {@link TaskSubmissionResponse} в теле.
+     * @return {@link Mono} с {@link ResponseEntity}, содержащим ID задачи.
      */
     @PostMapping("/ask")
     @Operation(summary = "Универсальный асинхронный эндпоинт для запуска задач",
             description = "Немедленно принимает задачу в обработку и возвращает ее ID для отслеживания.")
     @ApiResponse(responseCode = "202", description = "Задача принята в обработку")
-    public ResponseEntity<TaskSubmissionResponse> ask(@Valid @RequestBody UniversalRequest request) {
-        TaskSubmissionResponse response = universalFacade.processAsync(request);
-        return new ResponseEntity<>(response, HttpStatus.ACCEPTED);
+    public Mono<ResponseEntity<TaskSubmissionResponse>> ask(@Valid @RequestBody UniversalRequest request) {
+        return universalFacade.processAsync(request)
+                .map(response -> new ResponseEntity<>(response, HttpStatus.ACCEPTED));
     }
 
     /**

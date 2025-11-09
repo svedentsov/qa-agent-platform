@@ -1,7 +1,6 @@
 package com.example.ragollama.agent.accessibility.mappers;
 
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.accessibility.api.dto.AccessibilityAuditResponse;
 import com.example.ragollama.agent.accessibility.domain.AccessibilityAuditorAgent;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
 import lombok.extern.slf4j.Slf4j;
@@ -9,29 +8,29 @@ import org.springframework.stereotype.Component;
 
 /**
  * Компонент-маппер, отвечающий за преобразование внутреннего результата
- * работы агента ({@link AgentResult}) в публичный DTO ответа ({@link AccessibilityAuditResponse}).
+ * работы агента ({@link AgentResult}) в чистую доменную модель ({@link AccessibilityReport}).
  */
 @Component
 @Slf4j
 public class AccessibilityMapper {
 
     /**
-     * Преобразует результат работы агента в DTO ответа для API.
+     * Преобразует результат работы агента в доменную модель отчета.
      * <p>
      * Логика основана на строгом контракте: мы извлекаем из деталей результата
      * отчет по ключу {@link AccessibilityAuditorAgent#ACCESSIBILITY_REPORT_KEY} и
      * выполняем типобезопасную проверку перед преобразованием.
      *
      * @param agentResult Результат, возвращенный конвейером.
-     * @return DTO ответа {@link AccessibilityAuditResponse} для API.
+     * @return Доменная модель {@link AccessibilityReport}.
      * @throws IllegalStateException если в результате конвейера не найден
      *                               ожидаемый {@link AccessibilityReport} или он имеет неверный тип.
      */
-    public AccessibilityAuditResponse toResponseDto(AgentResult agentResult) {
-        log.debug("Маппинг результата от агента '{}' в DTO.", agentResult.agentName());
+    public AccessibilityReport toReport(AgentResult agentResult) {
+        log.debug("Маппинг результата от агента '{}' в доменную модель.", agentResult.agentName());
         Object reportObject = agentResult.details().get(AccessibilityAuditorAgent.ACCESSIBILITY_REPORT_KEY);
         if (reportObject instanceof AccessibilityReport report) {
-            return new AccessibilityAuditResponse(report);
+            return report;
         }
         String foundType = (reportObject != null) ? reportObject.getClass().getName() : "null";
         log.error("Нарушение контракта: результат от агента '{}' не содержит AccessibilityReport по ключу '{}'. Вместо этого найден: {}",

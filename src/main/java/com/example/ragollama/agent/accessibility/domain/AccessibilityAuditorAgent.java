@@ -11,6 +11,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * AI-агент (L3), который проводит аудит доступности (a11y) веб-страницы.
@@ -74,8 +75,9 @@ public class AccessibilityAuditorAgent implements QaAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        Object htmlContent = context.payload().get("htmlContent");
-        return htmlContent instanceof String && !((String) htmlContent).isBlank();
+        return context.getPayloadValue("htmlContent", String.class)
+                .map(s -> !s.isBlank())
+                .orElse(false);
     }
 
     /**
@@ -88,11 +90,20 @@ public class AccessibilityAuditorAgent implements QaAgent {
      *
      * @param context Контекст, содержащий HTML-код страницы в поле `htmlContent`.
      * @return {@link Mono} с финальным отчетом {@link AgentResult}.
-     * @throws ClassCastException если `htmlContent` в контексте не является строкой.
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String htmlContent = (String) context.payload().get("htmlContent");
+        Optional<String> htmlContentOpt = context.getPayloadValue("htmlContent", String.class);
+        if (htmlContentOpt.isEmpty() || htmlContentOpt.get().isBlank()) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Нарушение контракта: HTML-контент не предоставлен или пуст.",
+                    Collections.emptyMap()
+            ));
+        }
+
+        String htmlContent = htmlContentOpt.get();
         log.info("Запуск аудита доступности для HTML-контента (длина: {} символов)...", htmlContent.length());
 
         return scannerClient.scan(htmlContent)

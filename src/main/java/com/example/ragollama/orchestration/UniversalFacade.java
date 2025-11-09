@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * Высокоуровневый фасад, являющийся единой точкой входа для всех универсальных запросов.
@@ -24,18 +25,17 @@ public class UniversalFacade {
     private final TaskOrchestrator taskOrchestrator;
 
     /**
-     * Обрабатывает запрос в асинхронном режиме "запрос-ответ".
+     * Обрабатывает запрос в асинхронном режиме "запрос-ответ", возвращая Mono.
      *
      * @param request Универсальный запрос от пользователя.
-     * @return Ответ с ID созданной задачи для отслеживания.
+     * @return {@link Mono} с ответом, содержащим ID созданной задачи для отслеживания.
      */
-    public TaskSubmissionResponse processAsync(UniversalRequest request) {
+    public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
         log.info("UniversalFacade: получен асинхронный запрос.");
         // Шаг 1: Определить намерение
         return intentRouter.route(request)
                 // Шаг 2: Передать намерение и запрос в оркестратор задач
-                .map(handler -> taskOrchestrator.executeAsync(request, handler))
-                .block(); // Блокировка оправдана, т.к. контроллер должен вернуть TaskSubmissionResponse синхронно
+                .flatMap(handler -> taskOrchestrator.executeAsync(request, handler));
     }
 
     /**
