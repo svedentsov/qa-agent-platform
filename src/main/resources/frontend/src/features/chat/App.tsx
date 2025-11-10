@@ -1,46 +1,56 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { FC, useCallback, useRef, useState } from 'react';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useScrollManager } from '../../hooks/useScrollManager';
 import { useVisibleMessages } from '../../hooks/useVisibleMessages';
 import { useChatInteraction } from '../../hooks/useChatInteraction';
 import { useFileSelectionStore } from '../../state/useFileSelectionStore';
 import { useThemeStore } from '../../state/useThemeStore';
-import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useFeedback } from '../../hooks/useFeedback';
+import { useChatSidebarStore } from '../../state/useChatSidebarStore';
+import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { ChatSession } from '../../types';
 import styles from './App.module.css';
 
+/**
+ * @interface AppProps
+ * @description Пропсы для корневого компонента чата.
+ * @param {string} sessionId - ID текущей активной сессии чата.
+ */
 interface AppProps {
   sessionId: string;
 }
 
-export const App: React.FC<AppProps> = ({ sessionId }) => {
-  const queryClient = useQueryClient();
-  // <-- ИСПРАВЛЕНИЕ: Правильно деструктурируем `sessions` и `isLoading`
-  const { sessions, isLoading: isSessionsLoading } = useChatSessions();
+/**
+ * Корневой компонент приложения "Чат".
+ * Является оркестратором для всех дочерних компонентов и хуков, связанных с чатом.
+ * @param {AppProps} props - Пропсы компонента.
+ * @returns {React.ReactElement}
+ */
+export const App: FC<AppProps> = ({ sessionId }) => {
+  const { sessions, isLoading: isSessionsLoading, setActiveBranch } = useChatSessions();
   const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
-  const { setActiveBranch } = useChatSessions();
   const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
-  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const {
     handleSendMessage, handleRegenerate, handleStopGenerating, handleUploadAndAttach, stopStream, isStreaming, isUploading
-  } = useChatInteraction(sessionId, searchInputRef);
+  } = useChatInteraction(sessionId);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+
+  // Получаем поисковый запрос из централизованного стора
+  const searchTerm = useChatSidebarStore(state => state.searchTerm);
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
   const { getSelectedIds, clearSelection } = useFileSelectionStore();
   const selectedFileIds = getSelectedIds(sessionId);
   const contentLayout = useThemeStore(state => state.contentLayout);
-  const searchTerm = useChatSidebarStore(state => state.searchTerm);
 
   const currentSessionData = sessions.find(s => s.sessionId === sessionId);
   const activeBranches = currentSessionData?.activeBranches || {};
 
   const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
-  const { containerRef, messagesEndRef, showScrollButton, scrollToBottom } = useScrollManager([visibleMessages]);
+  const { containerRef, messagesEndRef, showScrollButton, scrollToBottom } = useScrollManager([visibleMessages, isStreaming]);
 
   const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
     updateMessage({ messageId, newContent });
@@ -74,7 +84,7 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
               isLastInTurn={isLastMessage(msg.id)}
               branchInfo={messageBranchInfo.get(msg.id)}
               isEditing={editingMessageId === msg.id}
-              highlightTerm={searchTerm}
+              highlightTerm={debouncedSearchTerm}
               onStartEdit={() => setEditingMessageId(msg.id)}
               onCancelEdit={() => setEditingMessageId(null)}
               onRegenerate={() => handleRegenerate(msg)}
@@ -82,10 +92,20 @@ export const App: React.FC<AppProps> = ({ sessionId }) => {
               onDelete={() => handleDeleteMessage(msg.id)}
               onStop={() => stopStream(msg.id)}
               onSelectBranch={(childId) => handleSelectBranch(msg.parentId!, childId)}
-              onSendFeedback={(isHelpful) => sendFeedback({ taskId: msg.taskId!, isHelpful })}
+              onSendFeedback={(isHelpful) => msg.taskId && sendFeedback({ taskId: msg.taskId, isHelpful })}
               isFeedbackSending={isFeedbackSending}
             />
           ))}
+          {isStreaming && !visibleMessages.some(m => m.isStreaming) && (
+              <div className={`${styles.messageWrapper} ${styles.assistant}`}>
+                  <div className={styles.thinkingIndicator}>
+                      <div className={styles.avatar} aria-hidden="true">🤖</div>
+                      <div className={styles.thinkingBubble}>
+                          <div className={styles.dotFlashing}></div>
+                      </div>
+                  </div>
+              </div>
+          )}
           <div ref={messagesEndRef} />
         </div>
       </div>

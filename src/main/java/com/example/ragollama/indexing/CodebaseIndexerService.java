@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -16,11 +15,9 @@ import java.util.stream.Stream;
 
 /**
  * Сервис-провайдер для индексации исходного кода самого AI-проекта.
- *
- * <p>Этот сервис отвечает за "интроспекцию" — создание в базе знаний представления
+ * <p>
+ * Этот сервис отвечает за "интроспекцию" — создание в базе знаний представления
  * о собственной структуре, что является фундаментом для механизмов самосовершенствования.
- * В этой версии сервис только сканирует файлы и делегирует их обработку
- * асинхронному воркеру, чтобы не блокировать основной пул потоков.
  */
 @Slf4j
 @Service

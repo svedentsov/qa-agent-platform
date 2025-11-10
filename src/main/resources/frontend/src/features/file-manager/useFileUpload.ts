@@ -72,7 +72,7 @@ export function useFileUpload() {
             await queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] });
         }
 
-        setTimeout(() => setUploads(prev => prev.filter(u => u.status === 'error')), 5000);
+        setTimeout(() => setUploads(prev => prev.filter(u => u.status !== 'success' && u.status !== 'error')), 5000);
 
         return { successful, failed };
     };

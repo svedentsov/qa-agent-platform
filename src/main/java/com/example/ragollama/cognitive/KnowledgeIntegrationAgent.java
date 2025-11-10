@@ -127,6 +127,9 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
 
     /**
      * Безопасно извлекает и типизирует список концептов из результата работы агента.
+     *
+     * @param conceptResult Результат работы агента-экстрактора.
+     * @return Список извлеченных концептов.
      */
     @SuppressWarnings("unchecked")
     private List<String> extractConcepts(AgentResult conceptResult) {

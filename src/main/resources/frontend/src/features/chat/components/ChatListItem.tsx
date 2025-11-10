@@ -11,21 +11,21 @@ import styles from '../ChatSidebar.module.css';
  * @description Пропсы для компонента ChatListItem.
  */
 interface ChatListItemProps {
-  /** @param {ChatSession} session - Объект сессии для отображения. */
+  /** @param session - Объект сессии для отображения. */
   session: ChatSession;
-  /** @param {boolean} isActive - Является ли этот чат активным. */
+  /** @param isActive - Является ли этот чат активным. */
   isActive: boolean;
-  /** @param {boolean} hasNotification - Есть ли в этом чате новые сообщения. */
+  /** @param hasNotification - Есть ли в этом чате новые сообщения. */
   hasNotification: boolean;
-  /** @param {(sessionId: string) => void} onNavigate - Колбэк для навигации. */
+  /** @param onNavigate - Колбэк для навигации. */
   onNavigate: (sessionId: string) => void;
-  /** @param {() => void} onDelete - Колбэк для запроса на удаление сессии. */
+  /** @param onDelete - Колбэк для запроса на удаление сессии. */
   onDelete: () => void;
 }
 
 /**
  * Презентационный, мемоизированный компонент для отображения одного чата в списке.
- * Теперь он является "глупым" компонентом, получая все данные и колбэки через пропсы.
+ * Является "глупым" компонентом, получая все данные и колбэки через пропсы.
  * @param {ChatListItemProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -78,7 +78,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   return (
     <>
       <div
-        onClick={(e: React.MouseEvent<HTMLDivElement>) => { e.preventDefault(); onNavigate(session.sessionId); }}
+        onClick={() => onNavigate(session.sessionId)}
         onContextMenu={handleContextMenu}
         className={`${styles.navLink} ${isActive && !isEditing ? styles.active : ''}`}
         role="button"

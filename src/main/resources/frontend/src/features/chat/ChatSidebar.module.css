@@ -4,7 +4,7 @@
     height: 100%;
     background-color: hsl(var(--background));
     border-right: 1px solid hsl(var(--border));
-    width: 280px;
+    width: var(--_sidebar-expanded-width);
     flex-shrink: 0;
 }
 

@@ -16,12 +16,17 @@ const COLOR_MODES: { label: string; value: ColorMode }[] = [{ label: 'Светл
 const SIDEBAR_MODES: { label: string; value: SidebarMode }[] = [{ label: 'Текст', value: 'default' }, { label: 'Иконки', value: 'icon' }];
 const CONTENT_LAYOUTS: { label: string; value: ContentLayout }[] = [{ label: 'Полный', value: 'full' }, { label: 'Центр', value: 'centered' }];
 
+/**
+ * @interface ThemeToggleProps
+ * @description Пропсы компонента переключения темы.
+ * @param {boolean} isCollapsed - Флаг, указывающий, свернута ли боковая панель.
+ */
 interface ThemeToggleProps {
   isCollapsed: boolean;
 }
 
 /**
- * Внутренний компонент для группы кнопок.
+ * @description Внутренний компонент для группы кнопок.
  */
 const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
     return <div className={styles.buttonGroup}>{children}</div>;
@@ -29,7 +34,7 @@ const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
 
 /**
  * Компонент-триггер, открывающий Popover с настройками темы.
- * Инкапсулирует сложную логику управления состоянием предпросмотра и
+ * Инкапсулирует логику управления состоянием предпросмотра и
  * применения стилей для всех элементов управления темой.
  * @param {ThemeToggleProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
@@ -48,46 +53,26 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     });
 
     useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setIsPopoverOpen(false);
-        };
-        document.addEventListener('keydown', handleKeyDown);
-        return () => document.removeEventListener('keydown', handleKeyDown);
-    }, []);
-
-    useEffect(() => {
         if (!isPopoverOpen) {
             setIsThemeListOpen(false);
             handleThemePreview(null);
         }
-    }, [isPopoverOpen]);
+    }, [isPopoverOpen, themeState.theme]); // Добавлена зависимость от themeState.theme
 
     const handleThemeSelect = (themeKey: Theme) => {
         setTheme(themeKey);
         setIsThemeListOpen(false);
     };
 
-    const handleReset = () => {
-        resetTheme();
-    };
-
     const handleRadiusPreview = (radius: Radius | null) => {
         const root = document.documentElement;
-        if (radius !== null) {
-            root.setAttribute('data-radius', String(radius));
-        } else {
-            root.setAttribute('data-radius', String(themeState.radius));
-        }
+        root.setAttribute('data-radius', String(radius ?? themeState.radius));
     };
 
     const handleThemePreview = (theme: Theme | null) => {
         const root = document.documentElement;
-        if (theme) {
-            root.setAttribute('data-theme', theme);
-        } else {
-            root.setAttribute('data-theme', themeState.theme);
-        }
-    }
+        root.setAttribute('data-theme', theme ?? themeState.theme);
+    };
 
     const settingsConfig = {
         colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode },
@@ -114,13 +99,13 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                     <div className={styles.labelGroup}>
                         <label className={styles.label}>Цветовая схема</label>
                         <Tooltip content="Сбросить по умолчанию" position="top">
-                             <button onClick={handleReset} className={styles.resetButton}>
+                             <button onClick={resetTheme} className={styles.resetButton} aria-label="Сбросить настройки темы">
                                 <RotateCcw size={14} />
                              </button>
                         </Tooltip>
                     </div>
                     <div className={styles.themeDropdown} ref={dropdownRef}>
-                        <button className={styles.dropdownTrigger} onClick={() => setIsThemeListOpen(p => !p)}>
+                        <button className={styles.dropdownTrigger} onClick={() => setIsThemeListOpen(p => !p)} aria-haspopup="true" aria-expanded={isThemeListOpen}>
                              <span className={styles.optionColorDot} style={{ backgroundColor: themes[themeState.theme]?.previewColor }} />
                             <span className={styles.truncatedText}>{themes[themeState.theme]?.name}</span>
                         </button>
@@ -146,9 +131,7 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                 </div>
 
                 <div className={styles.section}>
-                    <div className={styles.controlRow}>
-                        <label className={styles.label}>Скругление</label>
-                    </div>
+                    <label className={styles.label}>Скругление</label>
                     <ButtonGroup>
                         {RADII.map(option => (
                             <button
@@ -156,6 +139,8 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                                 onClick={() => themeState.setRadius(option.value)}
                                 onMouseEnter={() => handleRadiusPreview(option.value)}
                                 className={themeState.radius === option.value ? styles.active : ''}
+                                aria-label={`Скругление ${option.name}`}
+                                aria-pressed={themeState.radius === option.value}
                             >
                                 {option.name}
                             </button>
@@ -172,8 +157,10 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
                                     key={option.value}
                                     onClick={() => (config.setter as (v: any) => void)(option.value)}
                                     className={(themeState as any)[key] === option.value ? styles.active : ''}
+                                    aria-label={`${config.label}: ${option.label || option.name}`}
+                                    aria-pressed={(themeState as any)[key] === option.value}
                                 >
-                                    {option.name || option.label}
+                                    {option.label || option.name}
                                 </button>
                             ))}
                         </ButtonGroup>
@@ -190,7 +177,7 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
           isOpen={isPopoverOpen}
           onClose={() => setIsPopoverOpen(false)}
           triggerRef={triggerRef}
-          position="top"
+          position={isCollapsed ? 'right' : 'top'}
         >
           {popoverContent}
         </Popover>

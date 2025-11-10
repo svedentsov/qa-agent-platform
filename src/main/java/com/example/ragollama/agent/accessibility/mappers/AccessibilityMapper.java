@@ -3,6 +3,7 @@ package com.example.ragollama.agent.accessibility.mappers;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.accessibility.domain.AccessibilityAuditorAgent;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
+import com.example.ragollama.shared.exception.PipelineContractException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -23,8 +24,8 @@ public class AccessibilityMapper {
      *
      * @param agentResult Результат, возвращенный конвейером.
      * @return Доменная модель {@link AccessibilityReport}.
-     * @throws IllegalStateException если в результате конвейера не найден
-     *                               ожидаемый {@link AccessibilityReport} или он имеет неверный тип.
+     * @throws PipelineContractException если в результате конвейера не найден
+     *                                   ожидаемый {@link AccessibilityReport} или он имеет неверный тип.
      */
     public AccessibilityReport toReport(AgentResult agentResult) {
         log.debug("Маппинг результата от агента '{}' в доменную модель.", agentResult.agentName());
@@ -35,6 +36,7 @@ public class AccessibilityMapper {
         String foundType = (reportObject != null) ? reportObject.getClass().getName() : "null";
         log.error("Нарушение контракта: результат от агента '{}' не содержит AccessibilityReport по ключу '{}'. Вместо этого найден: {}",
                 agentResult.agentName(), AccessibilityAuditorAgent.ACCESSIBILITY_REPORT_KEY, foundType);
-        throw new IllegalStateException("Внутренняя ошибка: результат конвейера не содержит ожидаемый отчет.");
+        // Используем кастомное, семантически верное исключение.
+        throw new PipelineContractException("Внутренняя ошибка: результат конвейера не содержит ожидаемый отчет.");
     }
 }

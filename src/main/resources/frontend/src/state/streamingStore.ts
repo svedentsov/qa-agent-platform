@@ -21,37 +21,26 @@ export interface TaskState {
  * @description Определяет структуру глобального стора для отслеживания всех активных потоков данных (стримов).
  */
 interface StreamingState {
-  /** @property {Map<string, TaskState>} activeStreams - Карта активных стримов, где ключ - это временный ID сообщения ассистента. */
   activeStreams: Map<string, TaskState>;
-  /**
-   * @function startStream
-   * @description Инициализирует состояние для нового стрима при начале генерации ответа.
-   * @param {string} assistantMessageId - ID сообщения ассистента, к которому привязан стрим.
-   */
-  startStream: (assistantMessageId: string) => void;
-  /**
-   * @function stopStream
-   * @description Удаляет стрим из активных по его завершении или отмене.
-   * @param {string} assistantMessageId - ID сообщения ассистента.
-   */
+  abortControllers: Map<string, AbortController>;
+
+  startStream: (assistantMessageId: string) => AbortController;
   stopStream: (assistantMessageId: string) => void;
-  /**
-   * @function updateStreamState
-   * @description Обновляет состояние конкретного активного стрима новыми данными.
-   * @param {string} assistantMessageId - ID сообщения ассистента.
-   * @param {Partial<TaskState>} updates - Частичный объект состояния для обновления.
-   */
-  updateStreamState: (assistantMessageId: string, updates: Partial<TaskState>) => void;
+  updateStreamState: (assistantMessageId: string, updates: Partial<TaskState> | ((prevState: TaskState) => Partial<TaskState>)) => void;
+  getAbortController: (assistantMessageId: string) => AbortController | undefined;
+  removeAbortController: (assistantMessageId: string) => void;
 }
 
 /**
  * Глобальный стор Zustand для управления состоянием всех активных стримов.
  * Является единым источником правды о том, какие задачи выполняются и каков их прогресс.
  */
-export const useStreamingStore = create<StreamingState>((set) => ({
+export const useStreamingStore = create<StreamingState>((set, get) => ({
   activeStreams: new Map(),
+  abortControllers: new Map(),
 
-  startStream: (assistantMessageId) =>
+  startStream: (assistantMessageId) => {
+    const newController = new AbortController();
     set((state) => {
       const newStreams = new Map(state.activeStreams);
       newStreams.set(assistantMessageId, {
@@ -60,32 +49,37 @@ export const useStreamingStore = create<StreamingState>((set) => ({
         thinkingSteps: new Map(),
         startTime: Date.now(),
       });
-      return { activeStreams: newStreams };
-    }),
+      const newControllers = new Map(state.abortControllers);
+      newControllers.set(assistantMessageId, newController);
+      return { activeStreams: newStreams, abortControllers: newControllers };
+    });
+    return newController;
+  },
 
-  stopStream: (assistantMessageId) =>
-    set((state) => {
-      const newStreams = new Map(state.activeStreams);
-      newStreams.delete(assistantMessageId);
-      return { activeStreams: newStreams };
-    }),
+  stopStream: (assistantMessageId) => set((state) => {
+    const newStreams = new Map(state.activeStreams);
+    newStreams.delete(assistantMessageId);
+    return { activeStreams: newStreams };
+  }),
 
-  updateStreamState: (assistantMessageId, updates) =>
-    set((state) => {
-      const currentStream = state.activeStreams.get(assistantMessageId);
-      if (!currentStream) return state;
+  updateStreamState: (assistantMessageId, updates) => set((state) => {
+    const currentStream = state.activeStreams.get(assistantMessageId);
+    if (!currentStream) return state;
 
-      const newStreams = new Map(state.activeStreams);
-      // Гарантируем, что новые шаги добавляются к существующим, а не заменяют их
-      const newThinkingSteps = updates.thinkingSteps
-        ? new Map([...currentStream.thinkingSteps, ...updates.thinkingSteps])
-        : currentStream.thinkingSteps;
+    const newStreams = new Map(state.activeStreams);
+    const resolvedUpdates = typeof updates === 'function' ? updates(currentStream) : updates;
 
-      newStreams.set(assistantMessageId, {
-        ...currentStream,
-        ...updates,
-        thinkingSteps: newThinkingSteps,
-      });
-      return { activeStreams: newStreams };
-    }),
+    newStreams.set(assistantMessageId, { ...currentStream, ...resolvedUpdates });
+    return { activeStreams: newStreams };
+  }),
+
+  getAbortController: (assistantMessageId: string) => {
+    return get().abortControllers.get(assistantMessageId);
+  },
+
+  removeAbortController: (assistantMessageId: string) => set(state => {
+    const newControllers = new Map(state.abortControllers);
+    newControllers.delete(assistantMessageId);
+    return { abortControllers: newControllers };
+  }),
 }));

@@ -14,6 +14,9 @@ import java.util.List;
 
 /**
  * Сервис-агрегатор, который строит дашборд "Executive Command Center".
+ * <p>
+ * Оркестрирует асинхронный и параллельный запуск всех L5-конвейеров ("губернаторов")
+ * и собирает их результаты в единую, целостную панель управления для принятия стратегических решений.
  */
 @Slf4j
 @Service
@@ -60,9 +63,18 @@ public class ExecutiveDashboardService {
                 });
     }
 
+    /**
+     * Безопасно извлекает и приводит тип отчета из результатов работы конвейера.
+     *
+     * @param results   Результаты работы конвейера.
+     * @param detailKey Ключ, по которому хранится отчет.
+     * @param clazz     Ожидаемый класс отчета.
+     * @param <T>       Тип отчета.
+     * @return Экземпляр отчета или `null` в случае ошибки или отсутствия данных.
+     */
     private <T> T extractReport(List<AgentResult> results, String detailKey, Class<T> clazz) {
         try {
-            if (results.isEmpty() || results.getLast().details() == null) {
+            if (results == null || results.isEmpty() || results.getLast().details() == null) {
                 log.warn("Конвейер не вернул результатов или деталей для ключа '{}'", detailKey);
                 return null;
             }

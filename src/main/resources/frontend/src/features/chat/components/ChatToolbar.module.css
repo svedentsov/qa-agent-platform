@@ -2,10 +2,11 @@
     display: flex;
     align-items: center;
     width: 100%;
-    padding-right: 1rem; /* Отступ от аватара пользователя */
+    padding-right: 1rem;
 }
 
 .searchWrapper {
     width: 100%;
-    max-width: 400px; /* Ограничиваем максимальную ширину для больших экранов */
+    max-width: 400px;
+    margin-left: auto;
 }

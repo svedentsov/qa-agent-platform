@@ -4,26 +4,26 @@ import styles from './ChatMessage.module.css';
 
 /**
  * @interface ActionButtonProps
- * @description Пропсы для переиспользуемой кнопки действия.
+ * @description Пропсы для переиспользуемой кнопки действия в сообщениях чата.
  */
 interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  /** @param {ReactNode} children - Иконка или содержимое кнопки. */
+  /** @param children - Иконка или содержимое кнопки. */
   children: ReactNode;
-  /** @param {string} tooltip - Текст всплывающей подсказки. */
+  /** @param tooltip - Текст всплывающей подсказки. */
   tooltip: string;
 }
 
 /**
- * Атомарный компонент для кнопок действий над сообщением с иконкой.
- * Инкапсулирует отображение всплывающей подсказки
- * с помощью архитектурно-правильного компонента Tooltip на базе React Portal.
+ * Атомарный компонент для кнопок действий над сообщением.
+ * Инкапсулирует отображение всплывающей подсказки с помощью архитектурно-правильного
+ * компонента Tooltip на базе React Portal, решая проблемы с z-index и overflow.
  *
  * @param {ActionButtonProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент кнопки.
  */
 export const ActionButton: FC<ActionButtonProps> = ({ children, tooltip, ...props }) => {
     return (
-        <Tooltip content={tooltip} position="bottom">
+        <Tooltip content={tooltip} position="top">
             <button className={styles.actionButton} {...props}>
                 {children}
             </button>

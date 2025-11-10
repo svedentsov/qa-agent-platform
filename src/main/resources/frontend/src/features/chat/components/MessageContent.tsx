@@ -20,7 +20,7 @@ interface MessageContentProps {
 }
 
 /**
- * @description Внутренний компонент для рендеринга инлайн-кода.
+ * @description Внутренний компонент для рендеринга инлайн-кода с поддержкой подсветки.
  */
 const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ children, highlightTerm }) => {
     return (
@@ -46,6 +46,9 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
       li: ({ children }: { children?: React.ReactNode }) => (
         <li><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></li>
       ),
+      h1: ({ children }: { children?: React.ReactNode }) => <h1><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h1>,
+      h2: ({ children }: { children?: React.ReactNode }) => <h2><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h2>,
+      h3: ({ children }: { children?: React.ReactNode }) => <h3><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h3>,
       code: ({ node, className, children, ...props }: any) => {
         const match = /language-(\w+)/.exec(className || '');
         return match

@@ -40,7 +40,7 @@ public class CodeGenerationService {
         ));
         Prompt prompt = new Prompt(promptString);
 
-        return llmClient.callChat(prompt, ModelCapability.BALANCED)
+        return llmClient.callChat(prompt, ModelCapability.BALANCED, false) // isJson = false
                 .map(tuple -> new CodeGenerationResponse(tuple.getT1(), "java", tuple.getT2().getContents()));
     }
 

@@ -13,8 +13,7 @@
 
   color: hsl(var(--background));
   background-color: hsl(var(--foreground));
-  border: none; /* Управляется через Superellipse */
-  border-radius: var(--radius); /* Fallback для default shape */
+  border-radius: var(--radius);
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
   font-size: var(--font-size-xs);
@@ -35,10 +34,15 @@
   transform: translateY(0);
 }
 
-/* Начальное состояние для анимации */
 .tooltipContent[data-position^="top"] {
     transform: translateY(5px);
 }
 .tooltipContent[data-position^="bottom"] {
     transform: translateY(-5px);
+}
+.tooltipContent[data-position^="left"] {
+    transform: translateX(5px);
+}
+.tooltipContent[data-position^="right"] {
+    transform: translateX(-5px);
 }

@@ -12,14 +12,17 @@ import styles from './ChatSidebar.module.css';
 /**
  * @interface ChatSidebarProps
  * @description Пропсы для компонента боковой панели чатов.
+ * @param {string | null} currentSessionId - ID текущей активной сессии чата.
  */
 interface ChatSidebarProps {
-  /** @param {string | null} currentSessionId - ID текущей активной сессии чата. */
   currentSessionId: string | null;
 }
 
 /**
- * Компонент боковой панели, отображающий список чатов и управляющий навигацией.
+ * Компонент боковой панели, отображающий список чатов и управляющий навигацией и поиском.
+ * <p>
+ * Реализует эталонную, кросс-платформенную и независимую от раскладки клавиатуры
+ * обработку горячей клавиши для фокуса на поиске (Ctrl+F / Cmd+F).
  * @param {ChatSidebarProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -29,12 +32,22 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { sessions, isLoading, createChat, deleteChat } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  /**
+   * Устанавливает глобальный обработчик для горячей клавиши поиска (Ctrl+F / Cmd+F),
+   * который работает независимо от раскладки клавиатуры (английской или русской).
+   * Эта реализация является эталонной, так как не нарушает системное поведение
+   * для `Ctrl+A` (Выделить все).
+   */
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.code === 'KeyF') {
+      // Проверяем Cmd (macOS) или Ctrl (Windows/Linux)
+      const isModifierPressed = event.metaKey || event.ctrlKey;
+      // Проверяем символ 'f' или русскую 'а', которая находится на той же физической клавише.
+      const isSearchKey = event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'а';
+
+      if (isModifierPressed && isSearchKey) {
         event.preventDefault();
         searchInputRef.current?.focus();
       }
@@ -43,11 +56,10 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  const handleCreateChat = useCallback(() => {
-      createChat().then((newChat) => {
-          setSearchTerm('');
-          navigate(`/chat?sessionId=${newChat.sessionId}`);
-      });
+  const handleCreateChat = useCallback(async () => {
+    const newChat = await createChat();
+    setSearchTerm('');
+    navigate(`/chat?sessionId=${newChat.sessionId}`);
   }, [createChat, navigate, setSearchTerm]);
 
   const handleNavigation = useCallback((sessionId: string) => {
@@ -59,13 +71,10 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
 
   const handleDelete = useCallback((sessionId: string) => {
     if (window.confirm(`Вы уверены, что хотите удалить этот чат?`)) {
-        deleteChat(sessionId, {
-            onSuccess: () => {
-                if (currentSessionId === sessionId) {
-                    navigate('/chat');
-                }
-            }
-        });
+      deleteChat(sessionId);
+      if (currentSessionId === sessionId) {
+        navigate('/chat');
+      }
     }
   }, [deleteChat, currentSessionId, navigate]);
 
@@ -76,13 +85,13 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             ref={searchInputRef}
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Поиск в чатах..."
+            placeholder="Поиск в чатах (Ctrl+F)"
             aria-label="Поиск в чатах (Ctrl+F)"
-            isAlwaysHighlighted={true}
+            isAlwaysHighlighted={!!searchTerm}
         />
       </div>
 
-      <div ref={scrollContainerRef} className={`${styles.sidebarContent} customScrollbar`}>
+      <div className={`${styles.sidebarContent} customScrollbar`}>
         {isLoading && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка чатов"></div></div>}
 
         {!isLoading && sessions.length === 0 && (

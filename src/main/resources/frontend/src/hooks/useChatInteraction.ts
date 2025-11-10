@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,10 +13,9 @@ import { useFileUpload } from '../features/file-manager/useFileUpload';
  * Управляет отправкой, регенерацией, остановкой сообщений и загрузкой файлов.
  *
  * @param {string} sessionId - ID текущей сессии чата.
- * @param {React.RefObject<HTMLInputElement>} searchInputRef - Ref для поля поиска (для focus hotkey).
  * @returns Объект с обработчиками действий и состоянием (`isStreaming`, `isUploading`).
  */
-export function useChatInteraction(sessionId: string, searchInputRef: React.RefObject<HTMLInputElement>) {
+export function useChatInteraction(sessionId: string) {
   const queryClient = useQueryClient();
   const { startStream, stopStream } = useStreamManager();
   const { uploadFilesAsync, isUploading } = useFileUpload();
@@ -24,17 +23,6 @@ export function useChatInteraction(sessionId: string, searchInputRef: React.RefO
 
   const activeStreams = useStreamingStore((state) => state.activeStreams);
   const isStreaming = activeStreams.size > 0;
-
-  useEffect(() => {
-    const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey && event.code === 'KeyF') {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', handleGlobalKeyDown);
-    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [searchInputRef]);
 
   const handleSendMessage = useCallback((inputText: string, fileIds?: string[]) => {
     const userMessage: Message = { id: uuidv4(), type: 'user', text: inputText, createdAt: new Date().toISOString(), fileIds };
@@ -56,14 +44,12 @@ export function useChatInteraction(sessionId: string, searchInputRef: React.RefO
     let historySlice: Message[];
 
     if (messageToRegenerate.type === 'assistant') {
-        // Сценарий 1: Клик по кнопке "Повторить" у сообщения ассистента
         if (!messageToRegenerate.parentId) return;
         const parentIndex = allMessages.findIndex(m => m.id === messageToRegenerate.parentId);
         if (parentIndex === -1) return;
         userMessageForReprompt = allMessages[parentIndex];
         historySlice = allMessages.slice(0, parentIndex + 1);
     } else {
-        // Сценарий 2: Клик по кнопке "Повторить" у сообщения пользователя
         userMessageForReprompt = messageToRegenerate;
         const messageIndex = allMessages.findIndex(m => m.id === userMessageForReprompt!.id);
         if (messageIndex === -1) return;
@@ -101,6 +87,7 @@ export function useChatInteraction(sessionId: string, searchInputRef: React.RefO
       }),
       {
         loading: 'Загрузка файла...',
+        success: 'Файл успешно загружен и прикреплен.',
         error: 'Ошибка при загрузке файла.',
       }
     );

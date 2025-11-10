@@ -1,12 +1,41 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type Theme = 'default' | 'roseGarden' | 'lakeView' | 'sunsetGlow' | 'forestWhisper' | 'oceanBreeze';
+/**
+ * @typedef Theme
+ * @description Определяет допустимые ключи для тем оформления.
+ * Каждая строка соответствует одной из предопределенных цветовых палитр.
+ */
+export type Theme = 'default' | 'sunrise' | 'emerald' | 'impulse' | 'cobalt';
+
+/**
+ * @typedef ColorMode
+ * @description Определяет цветовой режим: светлый или темный.
+ */
 export type ColorMode = 'light' | 'dark';
+
+/**
+ * @typedef Radius
+ * @description Определяет радиус скругления элементов в rem.
+ */
 export type Radius = number;
+
+/**
+ * @typedef SidebarMode
+ * @description Определяет режим отображения боковой панели.
+ */
 export type SidebarMode = 'default' | 'icon';
+
+/**
+ * @typedef ContentLayout
+ * @description Определяет режим отображения основного контента.
+ */
 export type ContentLayout = 'full' | 'centered';
 
+/**
+ * @interface ThemeState
+ * @description Определяет состояние и действия для глобального стора управления темой.
+ */
 interface ThemeState {
   theme: Theme;
   radius: Radius;
@@ -21,6 +50,10 @@ interface ThemeState {
   reset: () => void;
 }
 
+/**
+ * @constant initialState
+ * @description Начальное состояние для стора темы.
+ */
 const initialState = {
     theme: 'default' as Theme,
     radius: 0.5 as Radius,
@@ -29,6 +62,10 @@ const initialState = {
     contentLayout: 'full' as ContentLayout,
 };
 
+/**
+ * Глобальный стор Zustand для управления состоянием UI (тема, скругления, макет).
+ * Сохраняет настройки пользователя в localStorage с помощью мидлвара `persist`.
+ */
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({

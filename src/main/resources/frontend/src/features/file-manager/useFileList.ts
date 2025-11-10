@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { api } from '../../api';
-import { FileDto, Page } from '../../types';
+import { api } from '@/api';
+import { FileDto, Page } from '@/types';
 
 const FILES_QUERY_KEY = 'files';
 
@@ -19,10 +19,10 @@ type SortOptions = {
 /**
  * Хук для управления серверным состоянием списка файлов.
  * Отвечает за получение, пагинацию, сортировку, фильтрацию и удаление файлов.
- * @param page - Номер текущей страницы.
- * @param size - Размер страницы.
- * @param sort - Параметры сортировки.
- * @param searchTerm - Поисковый запрос для фильтрации.
+ * @param {number} page - Номер текущей страницы.
+ * @param {number} size - Размер страницы.
+ * @param {SortOptions} sort - Параметры сортировки.
+ * @param {string} searchTerm - Поисковый запрос для фильтрации.
  * @returns Объект, содержащий данные страницы, статус загрузки и функции для мутаций.
  */
 export function useFileList(page: number, size: number, sort: SortOptions, searchTerm: string) {
@@ -37,6 +37,7 @@ export function useFileList(page: number, size: number, sort: SortOptions, searc
     const deleteMutation = useMutation({
         mutationFn: (fileIds: string[]) => api.deleteFiles(fileIds),
         onSuccess: (_, fileIds) => {
+            toast.success(`Удалено файлов: ${fileIds.length}`);
         },
         onError: () => toast.error('Не удалось удалить файлы.'),
         onSettled: () => queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] }),

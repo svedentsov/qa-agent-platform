@@ -35,10 +35,6 @@ public class LlmAccessibilityAnalyzer {
 
     /**
      * Асинхронно анализирует список технических нарушений доступности с помощью LLM.
-     * <p>
-     * Корректно обрабатывает случай, когда список нарушений пуст, возвращая
-     * соответствующий "пустой" отчет без вызова LLM. Все потенциально блокирующие
-     * операции выполняются на специализированном планировщике.
      *
      * @param violations Список технических нарушений, обнаруженных сканером.
      * @return {@link Mono}, который по завершении будет содержать
@@ -59,6 +55,7 @@ public class LlmAccessibilityAnalyzer {
                         return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(violations);
                     } catch (JsonProcessingException e) {
                         log.error("Критическая ошибка: не удалось сериализовать список нарушений a11y в JSON.", e);
+                        // Оборачиваем в кастомное RuntimeException для корректной обработки в onErrorResume
                         throw new ProcessingException("Ошибка сериализации нарушений a11y", e);
                     }
                 })

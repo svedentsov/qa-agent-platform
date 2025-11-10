@@ -7,7 +7,7 @@ import styles from './Header.module.css';
 
 /**
  * @interface HeaderContent
- * @description Определяет, какой заголовок и тулбар отображать.
+ * @description Определяет, какой заголовок и тулбар отображать для текущего маршрута.
  */
 interface HeaderContent {
   title: string | null;
@@ -17,27 +17,33 @@ interface HeaderContent {
 /**
  * Глобальный компонент заголовка приложения.
  * Отображает заголовок и панель инструментов, специфичную для текущей страницы.
+ * Полностью декомпозирован и не содержит логики, специфичной для чата.
  * @returns {React.ReactElement}
  */
 export const Header: FC = () => {
     const { pathname } = useRouter();
+    // Хук useFilteredAgents вызывается здесь условно, так как он нужен только для страницы агентов.
+    // Это демонстрирует, как данные могут быть получены на уровне заголовка.
     const { filteredCount, totalCount, isLevelFilterActive } = useFilteredAgents();
 
-    const getHeaderContent = (pathname: string): HeaderContent => {
-        if (pathname.startsWith('/files')) {
+    const getHeaderContent = (path: string): HeaderContent => {
+        if (path.startsWith('/files')) {
             return { title: 'Файловый менеджер', Toolbar: FileManagerHeaderToolbar };
         }
-        if (pathname.startsWith('/agents')) {
+        if (path.startsWith('/agents')) {
             const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : '';
             return { title: `Каталог агентов${countSuffix}`, Toolbar: AgentsPageToolbar };
         }
-        if (pathname.startsWith('/docs')) {
-            return { title: 'API Документация', Toolbar: null };
-        }
-        return { title: 'Платформа AI Агентов', Toolbar: null };
+        // Для всех остальных страниц, включая /docs, заголовок не отображается
+        return { title: null, Toolbar: null };
     };
 
     const { title, Toolbar } = getHeaderContent(pathname);
+
+    // Если для маршрута не нужен заголовок, компонент не рендерится.
+    if (!title && !Toolbar) {
+        return null;
+    }
 
     return (
         <header className={styles.header}>

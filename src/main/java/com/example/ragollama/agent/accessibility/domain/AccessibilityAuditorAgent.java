@@ -3,7 +3,6 @@ package com.example.ragollama.agent.accessibility.domain;
 import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
 import com.example.ragollama.agent.accessibility.tools.ExternalAccessibilityScannerClient;
-import com.example.ragollama.shared.exception.ScannerServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -26,9 +25,6 @@ import java.util.Optional;
  *     {@link LlmAccessibilityAnalyzer}.</li>
  * </ol>
  * <p>
- * Агент теперь корректно обрабатывает сбои внешних зависимостей, возвращая
- * результат со статусом {@link AgentResult.Status#FAILURE} вместо "тихого"
- * игнорирования проблемы.
  */
 @Slf4j
 @Component
@@ -42,6 +38,12 @@ public class AccessibilityAuditorAgent implements QaAgent {
      * контрактов между компонентами, например, между конвейером и контроллером.
      */
     public static final String AGENT_NAME = "accessibility-auditor";
+
+    /**
+     * Публичная константа, определяющая ключ для доступа к HTML-контенту
+     * во входном {@link AgentContext}. Создает строгий контракт с сервисным слоем.
+     */
+    public static final String HTML_CONTENT_KEY = "htmlContent";
 
     /**
      * Публичная константа, определяющая ключ для доступа к отчету о доступности
@@ -75,7 +77,7 @@ public class AccessibilityAuditorAgent implements QaAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.getPayloadValue("htmlContent", String.class)
+        return context.getPayloadValue(HTML_CONTENT_KEY, String.class)
                 .map(s -> !s.isBlank())
                 .orElse(false);
     }
@@ -84,16 +86,16 @@ public class AccessibilityAuditorAgent implements QaAgent {
      * Асинхронно выполняет полный конвейер аудита доступности с явной обработкой ошибок.
      * <p>
      * Эта реализация демонстрирует эталонный подход к работе с внешними системами:
-     * вызов сканера инкапсулирован в асинхронном клиенте, который не блокирует
-     * основной event loop. В случае сбоя сканера, конвейер перехватывает ошибку
-     * и завершается с осмысленным статусом FAILURE, предотвращая ложноположительные результаты.
+     * вызов сканера инкапсулирован в асинхронном клиенте. В случае любого сбоя
+     * в цепочке (ошибка сети, ошибка парсинга ответа LLM), конвейер перехватывает
+     * ошибку и завершается с осмысленным статусом FAILURE, предотвращая ложноположительные результаты.
      *
      * @param context Контекст, содержащий HTML-код страницы в поле `htmlContent`.
      * @return {@link Mono} с финальным отчетом {@link AgentResult}.
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        Optional<String> htmlContentOpt = context.getPayloadValue("htmlContent", String.class);
+        Optional<String> htmlContentOpt = context.getPayloadValue(HTML_CONTENT_KEY, String.class);
         if (htmlContentOpt.isEmpty() || htmlContentOpt.get().isBlank()) {
             return Mono.just(new AgentResult(
                     getName(),
@@ -110,7 +112,7 @@ public class AccessibilityAuditorAgent implements QaAgent {
                 .doOnNext(violations -> log.info("Сканер доступности обнаружил {} нарушений.", violations.size()))
                 .flatMap(llmAnalyzer::analyze)
                 .map(this::createSuccessResultWithReport)
-                .onErrorResume(ScannerServiceException.class, this::handleScannerFailure);
+                .onErrorResume(Throwable.class, this::handleGenericFailure);
     }
 
     /**
@@ -129,17 +131,17 @@ public class AccessibilityAuditorAgent implements QaAgent {
     }
 
     /**
-     * Обрабатывает сбой внешнего сканера и создает результат со статусом FAILURE.
+     * Обрабатывает любой сбой в реактивной цепочке и создает результат со статусом FAILURE.
      *
-     * @param ex Исключение, выброшенное клиентом.
+     * @param ex Исключение, выброшенное в конвейере.
      * @return {@link Mono} с результатом-ошибкой.
      */
-    private Mono<AgentResult> handleScannerFailure(ScannerServiceException ex) {
-        log.error("Аудит доступности не может быть выполнен: внешний сканер недоступен.", ex);
+    private Mono<AgentResult> handleGenericFailure(Throwable ex) {
+        log.error("Аудит доступности не может быть выполнен из-за непредвиденной ошибки.", ex);
         return Mono.just(new AgentResult(
                 getName(),
                 AgentResult.Status.FAILURE,
-                "Не удалось выполнить аудит: сервис сканирования доступности недоступен.",
+                "Не удалось выполнить аудит: " + ex.getMessage(),
                 Collections.emptyMap()
         ));
     }

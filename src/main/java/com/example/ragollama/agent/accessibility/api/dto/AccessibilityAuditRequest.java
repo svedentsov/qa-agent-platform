@@ -1,11 +1,8 @@
 package com.example.ragollama.agent.accessibility.api.dto;
 
-import com.example.ragollama.agent.AgentContext;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.validator.constraints.Length;
-
-import java.util.Map;
 
 /**
  * DTO для запроса на аудит доступности (a11y).
@@ -22,15 +19,4 @@ public record AccessibilityAuditRequest(
         @Length(min = 20, message = "HTML-контент слишком короткий для полноценного анализа")
         String htmlContent
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер агентов.
-     * <p>
-     * Этот метод является частью "антикоррупционного слоя", изолируя
-     * внутреннюю структуру {@link AgentContext} от публичного API.
-     *
-     * @return Контекст для запуска агента, содержащий HTML-контент.
-     */
-    public AgentContext toAgentContext() {
-        return new AgentContext(Map.of("htmlContent", this.htmlContent));
-    }
 }

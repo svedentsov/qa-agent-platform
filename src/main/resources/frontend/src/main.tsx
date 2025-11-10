@@ -60,34 +60,24 @@ const PageRouter = () => {
         return <DocsPage />;
     }
 
-
-    // Fallback на страницу приветствия
+    // Fallback на страницу приветствия для неизвестных маршрутов
     return <WelcomePage />;
 };
 
 
 /**
- * Корневой компонент макета приложения.
+ * Корневой компонент макета приложения (App Shell).
  * Определяет единую и неизменную структуру: глобальная боковая панель и основная область,
- * содержащая заголовок и контент страницы. Логика отображения заголовка и отступов
- * теперь является адаптивной.
+ * содержащая заголовок и контент страницы.
  * @returns {React.ReactElement}
  */
 const AppLayout = () => {
-    const { pathname } = useRouter();
-
-    // Определяем список маршрутов, которые должны отображаться без глобального заголовка и отступов
-    const headerlessRoutes = ['/chat', '/docs'];
-    const isHeaderlessPage = headerlessRoutes.some(route => pathname.startsWith(route)) || pathname === '/';
-
-    const mainContentClass = `page-content ${isHeaderlessPage ? 'page-content--full-bleed' : ''}`;
-
     return (
         <div id="root-layout">
             <RootSidebar />
             <div className="main-content-area">
-                {!isHeaderlessPage && <Header />}
-                <main className={mainContentClass}>
+                <Header />
+                <main className="page-content">
                     <PageRouter />
                 </main>
             </div>
@@ -95,11 +85,25 @@ const AppLayout = () => {
     );
 };
 
+/**
+ * Главный корневой компонент приложения.
+ * Инициализирует всех необходимых провайдеров (React Query, Router, Theme).
+ * @returns {React.ReactElement}
+ */
 const AppRoot = () => {
     return (
         <QueryClientProvider client={queryClient}>
             <ThemeApplier />
-            <Toaster position="bottom-center" />
+            <Toaster
+                position="bottom-right"
+                toastOptions={{
+                    style: {
+                        background: 'hsl(var(--background))',
+                        color: 'hsl(var(--foreground))',
+                        border: '1px solid hsl(var(--border))',
+                    },
+                }}
+            />
             <RouterProvider>
                 <AppLayout />
             </RouterProvider>

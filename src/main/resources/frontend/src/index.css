@@ -2,9 +2,9 @@
 	/* -- Base Variables -- */
     --font-family-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
     --font-family-mono: "Fira Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --font-size-xs: 0.75rem;
-    --font-size-sm: 0.875rem;
-    --font-size-base: 1rem;
+    --font-size-xs: 0.75rem; /* 12px */
+    --font-size-sm: 0.875rem; /* 14px */
+    --font-size-base: 1rem; /* 16px */
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -13,74 +13,77 @@
     --line-height-snug: 1.375;
 
     /* -- Sizing -- */
-    --sidebar-width: 240px;
+    /* "Приватные" переменные для конфигурации макета */
+    --_sidebar-expanded-width: 280px;
+    --_sidebar-collapsed-width: 64px;
+    /* Публичная переменная, которая меняется в зависимости от класса на html */
+    --sidebar-width: var(--_sidebar-expanded-width);
 
     /* -- Default Theme (Zinc Light) -- */
 	--background: 0 0% 100%;
-	--foreground: 240 10% 3.9%;
+	--foreground: 222.2 84% 4.9%;
 	--card: 0 0% 100%;
-	--card-foreground: 240 10% 3.9%;
+	--card-foreground: 222.2 84% 4.9%;
 	--popover: 0 0% 100%;
-	--popover-foreground: 240 10% 3.9%;
-	--primary: 240 5.9% 10%;
-	--primary-foreground: 0 0% 98%;
-	--secondary: 240 4.8% 95.9%;
-	--secondary-foreground: 240 5.9% 10%;
-	--muted: 240 4.8% 95.9%;
-	--muted-foreground: 240 3.8% 46.1%;
-	--accent: 240 4.8% 95.9%;
-	--accent-foreground: 240 5.9% 10%;
+	--popover-foreground: 222.2 84% 4.9%;
+	--primary: 222.2 47.4% 11.2%;
+	--primary-foreground: 210 40% 98%;
+	--secondary: 210 40% 96.1%;
+	--secondary-foreground: 222.2 47.4% 11.2%;
+	--muted: 210 40% 96.1%;
+	--muted-foreground: 215.4 16.3% 46.9%;
+	--accent: 210 40% 96.1%;
+	--accent-foreground: 222.2 47.4% 11.2%;
 	--destructive: 0 84.2% 60.2%;
-	--destructive-foreground: 0 0% 98%;
-	--border: 240 5.9% 90%;
-	--input: 240 5.9% 90%;
-	--ring: 240 10% 3.9%;
+	--destructive-foreground: 210 40% 98%;
+	--border: 214.3 31.8% 91.4%;
+	--input: 214.3 31.8% 91.4%;
+	--ring: 222.2 84% 4.9%;
 }
 
-.sidebar-collapsed {
-    --sidebar-width: 80px;
+html.sidebar-collapsed {
+    --sidebar-width: var(--_sidebar-collapsed-width);
 }
 
 :root[data-color-mode="dark"] {
-    --background: 224 71% 4%; /* Очень темный, почти черный синий */
-    --foreground: 210 20% 98%; /* Мягкий белый */
-    --card: 224 71% 4%;
-    --card-foreground: 210 20% 98%;
-    --popover: 224 71% 4%;
-    --popover-foreground: 210 20% 98%;
-    --primary: 217 91% 60%; /* Яркий синий акцент */
-    --primary-foreground: 210 20% 98%;
-    --secondary: 215 28% 17%; /* Чуть более светлый серо-синий для второстепенных элементов */
-    --secondary-foreground: 210 20% 98%;
-    --muted: 215 28% 17%;
-    --muted-foreground: 215 25% 65%; /* Приглушенный текст */
-    --accent: 215 28% 17%;
-    --accent-foreground: 210 20% 98%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 20% 98%;
-    --border: 215 28% 11%; /* Едва заметная граница, темнее чем secondary */
-    --input: 215 28% 17%;
-    --ring: 217 91% 60%;
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
 }
 
 /* --- Theme Overrides --- */
-:root[data-theme="roseGarden"] { --primary: 4 87% 54%; --primary-foreground: 0 0% 100%; --ring: 4 87% 54%; }
-:root[data-theme="lakeView"] { --primary: 211 100% 21%; --primary-foreground: 0 0% 100%; --ring: 211 100% 21%; }
-:root[data-theme="sunsetGlow"] { --primary: 50 100% 58%; --primary-foreground: 0 0% 0%; --ring: 50 100% 58%; }
-:root[data-theme="forestWhisper"] { --primary: 124 44% 49%; --primary-foreground: 0 0% 100%; --ring: 124 44% 49%; }
-:root[data-theme="oceanBreeze"] { --primary: 198.3 88.5% 43.1%; --primary-foreground: 0 0% 100%; --ring: 198.3 88.5% 43.1%; }
+[data-theme="sunrise"][data-color-mode="light"] { --primary: 45 100% 51%; --primary-foreground: 240 10% 3.9%; --ring: 45 100% 51%; }
+[data-theme="sunrise"][data-color-mode="dark"]  { --primary: 45 100% 51%; --primary-foreground: 240 10% 3.9%; --ring: 45 100% 51%; }
+[data-theme="emerald"][data-color-mode="light"] { --primary: 142.1 76.2% 36.3%; --primary-foreground: 0 0% 100%; --ring: 142.1 76.2% 36.3%; }
+[data-theme="emerald"][data-color-mode="dark"]  { --primary: 142.1 70.6% 45.3%; --primary-foreground: 0 0% 100%; --ring: 142.1 70.6% 45.3%; }
+[data-theme="impulse"][data-color-mode="light"] { --primary: 0 100% 50%; --primary-foreground: 0 0% 100%; --ring: 0 100% 50%; }
+[data-theme="impulse"][data-color-mode="dark"]  { --primary: 0 100% 50%; --primary-foreground: 0 0% 100%; --ring: 0 100% 50%; }
+[data-theme="cobalt"][data-color-mode="light"] { --primary: 206 100% 40%; --primary-foreground: 0 0% 100%; --ring: 206 100% 40%; }
+[data-theme="cobalt"][data-color-mode="dark"]  { --primary: 206 100% 50%; --primary-foreground: 0 0% 100%; --ring: 206 100% 50%; }
+
 
 /* --- Radius Overrides --- */
-:root[data-radius="0"] { --radius: 0rem; }
-:root[data-radius="0.3"] { --radius: 0.3rem; }
-:root[data-radius="0.5"] { --radius: 0.5rem; }
-:root[data-radius="0.75"] { --radius: 0.75rem; }
-:root[data-radius="1"] { --radius: 1rem; }
-
-/* --- Scale Override --- */
-html[data-scale="0.875"] { font-size: 14px; }
-html[data-scale="1"] { font-size: 16px; }
-html[data-scale="1.125"] { font-size: 18px; }
+:root { --radius: 0.5rem; } /* Default */
+html[data-radius="0"] { --radius: 0rem; }
+html[data-radius="0.3"] { --radius: 0.3rem; }
+html[data-radius="0.75"] { --radius: 0.75rem; }
+html[data-radius="1"] { --radius: 1rem; }
 
 body {
     font-family: var(--font-family-sans);
@@ -115,11 +118,6 @@ main.page-content {
     box-sizing: border-box;
 }
 
-/* Модификатор для страниц без отступов */
-main.page-content--full-bleed {
-    padding: 0;
-}
-
 .chat-page-layout {
     display: flex;
     flex-grow: 1;
@@ -129,27 +127,14 @@ main.page-content--full-bleed {
 
 .customScrollbar {
     scrollbar-color: hsl(var(--border)) transparent;
+    scrollbar-width: thin;
 }
-
-.customScrollbar::-webkit-scrollbar {
-    width: 12px;
-}
-
-.customScrollbar::-webkit-scrollbar-track {
-    background: transparent;
-}
-
+.customScrollbar::-webkit-scrollbar { width: 8px; }
+.customScrollbar::-webkit-scrollbar-track { background: transparent; }
 .customScrollbar::-webkit-scrollbar-thumb {
     background-color: hsl(var(--border));
     border-radius: 10px;
-    border: 1px solid transparent;
+    border: 2px solid transparent;
     background-clip: content-box;
 }
-
-.customScrollbar:hover::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--muted-foreground));
-}
-
-.customScrollbar::-webkit-scrollbar-button {
-    display: none;
-}
+.customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground)); }

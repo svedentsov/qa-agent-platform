@@ -11,13 +11,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Обработчик для намерения "Генерация кода", адаптированный для R2DBC и реактивного стека.
+ * Обработчик для намерения "Генерация кода", полностью адаптированный
+ * для асинхронной и потоковой работы в реактивном стеке.
  * <p>
  * Отвечает за оркестрацию полного цикла генерации кода:
  * 1. Управление состоянием диалога через {@link DialogManager}.
@@ -63,15 +63,41 @@ public class CodeGenerationIntentHandler implements IntentHandler {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Реализует настоящую потоковую передачу сгенерированного кода, корректно
+     * обрабатывая типы в реактивном потоке.
      */
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        // Для генерации кода потоковый ответ не имеет смысла, так как код генерируется целиком.
-        // Поэтому мы выполняем синхронную логику и эмулируем поток из нескольких событий.
-        return Mono.fromFuture(() -> handleSync(request, taskId))
-                .flatMapMany(syncResponse -> Flux.just(
-                        UniversalResponse.from(syncResponse),
-                        new UniversalResponse.Done("Генерация кода завершена.")
-                ));
+        return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
+                .flatMapMany(turnContext -> {
+                    final StringBuilder fullResponseBuilder = new StringBuilder();
+
+                    // 1. Получаем "горячий" поток сгенерированного кода
+                    Flux<UniversalResponse> sharedStream = codeGenerationService.generateCodeStream(request.toCodeGenerationRequest())
+                            .doOnNext(fullResponseBuilder::append)
+                            // Явно приводим тип к родительскому интерфейсу, чтобы исправить ошибку компиляции
+                            .map(text -> (UniversalResponse) new UniversalResponse.Content(text))
+                            .share();
+
+                    // 2. В фоне подписываемся на завершение потока для сохранения результата
+                    sharedStream
+                            .doFinally(signalType -> {
+                                String fullResponse = fullResponseBuilder.toString();
+                                if (!fullResponse.isBlank()) {
+                                    // В этой реализации мы не знаем finalPrompt до завершения,
+                                    // поэтому для простоты передаем null. Он будет записан в аудит лог.
+                                    dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, null)
+                                            .subscribe(null, error -> log.error("Ошибка при сохранении сгенерированного кода", error));
+                                }
+                            })
+                            .subscribe();
+
+                    // 3. Возвращаем "горячий" поток клиенту, добавив в конец событие 'Done'
+                    return Flux.concat(
+                            sharedStream,
+                            Flux.just(new UniversalResponse.Done("Генерация кода завершена."))
+                    );
+                });
     }
 }

@@ -82,7 +82,7 @@ public record UniversalSyncResponse(
      * @return Собранный {@link UniversalSyncResponse}.
      */
     public static UniversalSyncResponse from(List<UniversalResponse> parts, QueryIntent intent) {
-        String answer = parts.stream()
+        String aggregatedContent = parts.stream()
                 .filter(p -> p instanceof UniversalResponse.Content)
                 .map(p -> ((UniversalResponse.Content) p).text())
                 .collect(Collectors.joining());
@@ -92,20 +92,21 @@ public record UniversalSyncResponse(
                 .map(p -> (UniversalResponse.Sources) p)
                 .findFirst().orElse(null);
 
-        UniversalResponse.Code codePart = parts.stream()
-                .filter(p -> p instanceof UniversalResponse.Code)
-                .map(p -> (UniversalResponse.Code) p)
-                .findFirst().orElse(null);
-
         BugAnalysisReport bugAnalysis = parts.stream()
                 .filter(p -> p instanceof UniversalResponse.BugAnalysis)
                 .map(p -> ((UniversalResponse.BugAnalysis) p).analysis())
                 .findFirst().orElse(null);
 
+        if (intent == QueryIntent.CODE_GENERATION) {
+            return new UniversalSyncResponse(
+                    null, aggregatedContent, "java", null,
+                    null, null, null, intent, null
+            );
+        }
+
         return new UniversalSyncResponse(
-                answer.isEmpty() ? null : answer,
-                (codePart != null) ? codePart.generatedCode() : null,
-                (codePart != null) ? codePart.language() : null,
+                aggregatedContent.isEmpty() ? null : aggregatedContent,
+                null, null,
                 (sourcesPart != null) ? sourcesPart.sources() : null,
                 (sourcesPart != null) ? sourcesPart.queryFormationHistory() : null,
                 (sourcesPart != null) ? sourcesPart.finalPrompt() : null,

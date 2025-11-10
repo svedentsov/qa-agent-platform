@@ -67,8 +67,13 @@ public class ResearcherAgent implements ToolAgent {
         return orchestratorProvider.getObject().invokeSingle("web-crawler", crawlerContext)
                 .map(crawlerResult -> {
                     Map<String, Object> details = new java.util.HashMap<>(crawlerResult.details());
+                    // Обогащаем контекст для следующего агента
                     details.put("original_question", question);
-                    details.put("sourceUrl", url);
+                    details.put("source_url", url);
+                    // Переименовываем ключ для соответствия контракту KnowledgeIntegrationAgent
+                    if(details.containsKey("scrapedText")){
+                        details.put("text_content", details.remove("scrapedText"));
+                    }
 
                     return new AgentResult(
                             getName(),
