@@ -20,38 +20,37 @@
 
 .inputRow {
     display: flex;
-    gap: 0.75rem;
-    align-items: flex-end;
+    gap: 0; /* Разделители теперь - border */
+    align-items: flex-end; /* Эталонное решение: выравниваем все по низу */
+    background-color: hsl(var(--secondary));
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    transition: box-shadow 0.2s ease-in-out, border-color 0.2s ease-in-out;
+    overflow: hidden;
+}
+
+.inputRow:focus-within {
+    box-shadow: 0 0 0 1px hsl(var(--ring));
+    border-color: hsl(var(--ring));
 }
 
 .inputWrapper {
     flex-grow: 1;
     display: flex;
-    align-items: flex-end;
-    background-color: hsl(var(--secondary));
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    align-items: flex-end; /* Дочерние элементы также выравниваются по низу */
     padding: 0;
-    transition: box-shadow 0.2s ease-in-out;
-    overflow: hidden;
-}
-
-.inputWrapper:focus-within {
-    box-shadow: 0 0 0 1px hsl(var(--ring));
-    border-color: hsl(var(--ring));
 }
 
 .textarea {
     flex-grow: 1;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 1rem; /* 12px по вертикали */
     background-color: transparent;
     border: none;
     resize: none;
     box-shadow: none !important;
     font-family: var(--font-family-sans);
     font-size: var(--font-size-base);
-    line-height: var(--line-height-snug);
-    min-height: 48px;
+    line-height: 1.5;
     max-height: 12rem;
     overflow-y: auto;
     box-sizing: border-box;
@@ -69,7 +68,6 @@
     flex-shrink: 0;
     height: 48px;
     min-width: 48px;
-    width: auto;
     padding: 0 0.75rem;
     border: none;
     border-left: 1px solid hsl(var(--border));
@@ -78,6 +76,7 @@
     transition: all 0.2s ease-in-out;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
+    border-radius: 0;
 }
 
 .submitButton:hover:not(:disabled) {
@@ -85,13 +84,13 @@
 }
 
 .submitButton:disabled {
-    background-color: hsl(var(--secondary));
+    background-color: transparent;
     color: hsl(var(--muted-foreground));
     cursor: not-allowed;
 }
 
 .submitButton:disabled:hover {
-    background-color: hsl(var(--secondary));
+    background-color: transparent;
 }
 
 .stopState {
@@ -121,14 +120,15 @@
     align-items: center;
     justify-content: center;
     width: 48px;
-    height: 48px;
+    height: 48px; /* Фиксированная высота */
+    flex-shrink: 0;
     border: none;
-    border-right: 1px solid hsl(var(--border));
+    border-left: 1px solid hsl(var(--border));
     cursor: pointer;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
     transition: background-color 0.2s, color 0.2s;
-    flex-shrink: 0;
+    border-radius: 0;
 }
 
 .attachButton:hover:not(:disabled) {

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,16 +13,23 @@ import { useFileUpload } from '../features/file-manager/useFileUpload';
  * Управляет отправкой, регенерацией, остановкой сообщений и загрузкой файлов.
  *
  * @param {string} sessionId - ID текущей сессии чата.
+ * @param {Message[]} messages - Массив сообщений текущей сессии для определения локального статуса стриминга.
  * @returns Объект с обработчиками действий и состоянием (`isStreaming`, `isUploading`).
  */
-export function useChatInteraction(sessionId: string) {
+export function useChatInteraction(sessionId: string, messages: Message[]) {
   const queryClient = useQueryClient();
   const { startStream, stopStream } = useStreamManager();
   const { uploadFilesAsync, isUploading } = useFileUpload();
   const { toggleSelection } = useFileSelectionStore();
 
   const activeStreams = useStreamingStore((state) => state.activeStreams);
-  const isStreaming = activeStreams.size > 0;
+
+  // Вычисляем состояние стриминга ЛОКАЛЬНО для текущей сессии.
+  const isStreamingForThisSession = useMemo(() => {
+    // Сообщение считается стримящимся, если оно есть в `messages` И его ID есть в `activeStreams`.
+    return messages.some(m => m.isStreaming && activeStreams.has(m.id));
+  }, [messages, activeStreams]);
+
 
   const handleSendMessage = useCallback((inputText: string, fileIds?: string[]) => {
     const userMessage: Message = { id: uuidv4(), type: 'user', text: inputText, createdAt: new Date().toISOString(), fileIds };
@@ -34,10 +41,6 @@ export function useChatInteraction(sessionId: string) {
     startStream(sessionId, inputText, assistantMessage.id, [...currentMessages, userMessage], fileIds);
   }, [queryClient, sessionId, startStream]);
 
-  /**
-   * Универсальный обработчик для повторной генерации ответа.
-   * Корректно работает при вызове как от сообщения ассистента, так и от сообщения пользователя.
-   */
   const handleRegenerate = useCallback((messageToRegenerate: Message) => {
     const allMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
     let userMessageForReprompt: Message | undefined;
@@ -75,8 +78,11 @@ export function useChatInteraction(sessionId: string) {
   }, [queryClient, sessionId, startStream]);
 
   const handleStopGenerating = useCallback(() => {
-    activeStreams.forEach((_, messageId) => stopStream(messageId));
-  }, [activeStreams, stopStream]);
+    const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
+    if (streamingMessage) {
+      stopStream(streamingMessage.id);
+    }
+  }, [messages, activeStreams, stopStream]);
 
   const handleUploadAndAttach = useCallback((file: File) => {
     toast.promise(
@@ -99,7 +105,7 @@ export function useChatInteraction(sessionId: string) {
     handleStopGenerating,
     handleUploadAndAttach,
     stopStream,
-    isStreaming,
+    isStreaming: isStreamingForThisSession, // Возвращаем локальное состояние
     isUploading,
   };
 }

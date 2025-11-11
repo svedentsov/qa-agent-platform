@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /**
  * Аспект для применения сквозных задач (проверка квот, логирование)
  * к вызовам LLM-шлюза в реактивном стиле.
@@ -31,6 +33,14 @@ public class LlmGatewayAspect {
     private final LlmUsageTracker usageTracker;
     private final TokenizationService tokenizationService;
 
+    /**
+     * Совет, который оборачивает вызов LLM для проверки квоты пользователя.
+     * Корректно работает как с {@link Mono}, так и с {@link Flux}.
+     *
+     * @param joinPoint Точка соединения.
+     * @return Результат выполнения метода (Mono или Flux).
+     * @throws Throwable если выполнение завершилось исключением.
+     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmQuotaCheck)")
     public Object checkQuota(ProceedingJoinPoint joinPoint) throws Throwable {
         String username = "anonymous_user";
@@ -40,6 +50,7 @@ public class LlmGatewayAspect {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Class<?> returnType = signature.getReturnType();
         boolean returnsFlux = Flux.class.isAssignableFrom(returnType);
+
         if (returnsFlux) {
             return quotaExceededMono.flatMapMany(isExceeded -> {
                 if (isExceeded) {
@@ -65,6 +76,21 @@ public class LlmGatewayAspect {
         }
     }
 
+    /**
+     * Совет, который оборачивает вызов LLM для асинхронного логирования использования токенов.
+     * <p>
+     * Эталонная реализация для реактивного стека:
+     * <ul>
+     *     <li>Для {@link Mono} используется оператор {@code doOnSuccess}.</li>
+     *     <li>Для {@link Flux} используется {@code doOnNext} для захвата последнего чанка
+     *     и {@code doFinally} для гарантированного выполнения логирования после любого
+     *     завершения потока (включая отмену).</li>
+     * </ul>
+     *
+     * @param joinPoint Точка соединения.
+     * @return Результат выполнения метода (Mono или Flux).
+     * @throws Throwable если выполнение завершилось исключением.
+     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmUsageTracking)")
     public Object trackUsage(ProceedingJoinPoint joinPoint) throws Throwable {
         OllamaOptions options = (OllamaOptions) joinPoint.getArgs()[1];
@@ -72,7 +98,6 @@ public class LlmGatewayAspect {
         Object returnValue = joinPoint.proceed();
 
         if (returnValue instanceof Mono<?> mono) {
-            // Логика для Mono остается без изменений
             return mono.doOnSuccess(response -> {
                 if (response instanceof ChatResponse chatResponse) {
                     track(modelName, new LlmResponse(null, chatResponse.getMetadata().getUsage(), null));
@@ -80,7 +105,21 @@ public class LlmGatewayAspect {
             });
         }
 
-        // Логика для Flux удалена отсюда
+        if (returnValue instanceof Flux<?> flux) {
+            @SuppressWarnings("unchecked")
+            Flux<ChatResponse> chatResponseFlux = (Flux<ChatResponse>) flux;
+            final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
+
+            return chatResponseFlux
+                    .doOnNext(lastResponseRef::set) // Сохраняем каждый чанк, последний останется
+                    .doFinally(signalType -> {
+                        ChatResponse lastResponse = lastResponseRef.get();
+                        if (lastResponse != null && lastResponse.getMetadata() != null && lastResponse.getMetadata().getUsage() != null) {
+                            track(modelName, new LlmResponse(null, lastResponse.getMetadata().getUsage(), null));
+                        }
+                    });
+        }
+
         return returnValue;
     }
 

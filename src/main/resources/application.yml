@@ -107,6 +107,7 @@ springdoc:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
+    layout: BaseLayout
   default-consumes-media-type: application/json
   default-produces-media-type: application/json
 

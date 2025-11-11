@@ -62,7 +62,8 @@ public class RagApplicationService {
     }
 
     /**
-     * Обрабатывает RAG-запрос в потоковом режиме (Server-Sent Events).
+     * Обрабатывает RAG-запрос в потоковом режиме (Server-Sent Events) с корректной
+     * обработкой отмены и персистентностью частичных результатов.
      *
      * @param request DTO с запросом от пользователя.
      * @param taskId  ID асинхронной задачи.
@@ -72,7 +73,8 @@ public class RagApplicationService {
         return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
                 .flatMapMany(turnContext -> {
                     final StringBuilder fullResponseBuilder = new StringBuilder();
-                    Flux<StreamingResponsePart> sharedStream = ragPipelineOrchestrator.queryStream(
+
+                    return ragPipelineOrchestrator.queryStream(
                                     request.query(),
                                     turnContext.history(),
                                     request.topK(),
@@ -80,29 +82,23 @@ public class RagApplicationService {
                                     turnContext.sessionId(),
                                     taskId
                             )
-                            .share();
-
-                    // Фоновая задача для сохранения полного ответа после завершения стрима
-                    sharedStream
                             .doOnNext(part -> {
                                 if (part instanceof StreamingResponsePart.Content content) {
                                     fullResponseBuilder.append(content.text());
                                 }
                             })
+                            // Этот блок гарантированно выполнится при любом завершении потока (complete, error, cancel)
                             .doFinally(signalType -> {
-                                if (signalType == SignalType.ON_COMPLETE || signalType == SignalType.CANCEL) {
-                                    String fullResponse = fullResponseBuilder.toString();
-                                    if (!fullResponse.isBlank()) {
-                                        // В потоке finalPrompt приходит внутри события, поэтому мы пока не можем его получить здесь.
-                                        // Для персистентности это решается в RagPipelineOrchestrator.
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, null)
-                                                .subscribe(null, error -> log.error("Ошибка при сохранении прерванного RAG-ответа", error));
-                                    }
+                                if (signalType == SignalType.CANCEL) {
+                                    log.warn("Поток для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
                                 }
-                            })
-                            .subscribe(); // Запускаем фоновую задачу
-
-                    return sharedStream; // Возвращаем тот же "горячий" поток клиенту
+                                String fullResponse = fullResponseBuilder.toString();
+                                if (!fullResponse.isBlank()) {
+                                    // finalPrompt будет записан в аудит лог на более низком уровне
+                                    dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, null)
+                                            .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) RAG-ответа", error));
+                                }
+                            });
                 });
     }
 }

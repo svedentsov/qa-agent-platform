@@ -11,6 +11,7 @@ import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
+import { ChatToolbar } from './components/ChatToolbar';
 import styles from './App.module.css';
 
 /**
@@ -33,9 +34,10 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
   const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
 
+  // Передаем `messages` в хук, чтобы он мог определять состояние загрузки для этой сессии
   const {
     handleSendMessage, handleRegenerate, handleStopGenerating, handleUploadAndAttach, stopStream, isStreaming, isUploading
-  } = useChatInteraction(sessionId);
+  } = useChatInteraction(sessionId, messages);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 
   // Получаем поисковый запрос из централизованного стора
@@ -96,16 +98,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
               isFeedbackSending={isFeedbackSending}
             />
           ))}
-          {isStreaming && !visibleMessages.some(m => m.isStreaming) && (
-              <div className={`${styles.messageWrapper} ${styles.assistant}`}>
-                  <div className={styles.thinkingIndicator}>
-                      <div className={styles.avatar} aria-hidden="true">🤖</div>
-                      <div className={styles.thinkingBubble}>
-                          <div className={styles.dotFlashing}></div>
-                      </div>
-                  </div>
-              </div>
-          )}
           <div ref={messagesEndRef} />
         </div>
       </div>

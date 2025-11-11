@@ -38,7 +38,7 @@ interface ChatInputProps {
 const MAX_FILE_SIZE_MB = 10;
 
 /**
- * Презентационный компонент ввода для чата.
+ * Презентационный компонент ввода для чата с логически верным порядком элементов управления.
  * @param {ChatInputProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
@@ -116,6 +116,11 @@ export const ChatInput: FC<ChatInputProps> = ({
             disabled={isLoading || isUploading}
           />
           <div className={styles.inputWrapper}>
+            <textarea
+              ref={textareaRef} value={inputText} onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown} placeholder={selectedFileIds.size > 0 ? "Опишите, что сделать с файлом(ами)..." : "Спросите что-нибудь..."}
+              className={styles.textarea} rows={1} aria-label="Поле для ввода сообщения"
+            />
             <button
               type="button"
               className={styles.attachButton}
@@ -125,11 +130,6 @@ export const ChatInput: FC<ChatInputProps> = ({
             >
               {isUploading ? <Loader size={16} className={styles.uploadSpinner} /> : <Plus size={20} />}
             </button>
-            <textarea
-              ref={textareaRef} value={inputText} onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={handleKeyDown} placeholder={selectedFileIds.size > 0 ? "Опишите, что сделать с файлом(ами)..." : "Спросите что-нибудь..."}
-              className={styles.textarea} rows={1} aria-label="Поле для ввода сообщения"
-            />
             <button
               type={isLoading ? 'button' : 'submit'}
               onClick={isLoading ? onStopGenerating : undefined}

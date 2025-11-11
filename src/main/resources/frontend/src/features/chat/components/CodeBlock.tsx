@@ -1,9 +1,10 @@
 import React, { useState, FC, memo } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { darcula } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { darcula, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
 import { Copy, Check, FileCode2 } from 'lucide-react';
 import { TextHighlighter } from '../../../components/TextHighlighter';
+import { useThemeStore } from '../../../state/useThemeStore';
 import styles from './CodeBlock.module.css';
 
 /**
@@ -22,12 +23,18 @@ interface CodeBlockProps {
 }
 
 /**
- * Компонент для отображения блоков кода с подсветкой синтаксиса, путем к файлу и кнопкой копирования.
+ * Компонент для отображения блоков кода с адаптивной подсветкой синтаксиса,
+ * путем к файлу и кнопкой копирования. Автоматически переключает тему
+ * подсветки (светлую/темную) в зависимости от глобальных настроек.
  * @param {CodeBlockProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
 export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePath, highlightTerm = '' }) => {
   const [isCopied, setIsCopied] = useState(false);
+  const colorMode = useThemeStore(state => state.colorMode);
+
+  // Динамически выбираем стиль подсветки в зависимости от глобальной темы
+  const codeStyle = colorMode === 'dark' ? darcula : oneLight;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(children).then(() => {
@@ -72,7 +79,7 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
         </button>
       </div>
       <SyntaxHighlighter
-        style={darcula}
+        style={codeStyle}
         language={language}
         PreTag="div"
         className={styles.syntaxHighlighter}

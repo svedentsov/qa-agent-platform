@@ -51,7 +51,8 @@ public class ChatApplicationService {
     }
 
     /**
-     * Обрабатывает запрос в чат в потоковом режиме с гарантированным сохранением и передачей метаданных.
+     * Обрабатывает запрос в чат в потоковом режиме с гарантированным сохранением
+     * и корректной обработкой отмены.
      *
      * @param request DTO с запросом от пользователя.
      * @param taskId  ID асинхронной задачи.
@@ -63,31 +64,20 @@ public class ChatApplicationService {
                     final StringBuilder fullResponseBuilder = new StringBuilder();
                     final Prompt prompt = new Prompt(turnContext.history());
 
-                    Flux<UniversalResponse> sharedStream = chatService.processChatRequestStream(prompt)
+                    return chatService.processChatRequestStream(prompt)
                             .doOnNext(fullResponseBuilder::append)
                             .map(text -> (UniversalResponse) new UniversalResponse.Content(text))
-                            .share();
-
-                    // Сохранение результата происходит в фоне, подписываясь на тот же "горячий" поток.
-                    sharedStream
+                            // Этот блок гарантированно выполнится при любом завершении потока
                             .doFinally(signalType -> {
-                                if (signalType == SignalType.ON_COMPLETE || signalType == SignalType.CANCEL) {
-                                    String fullResponse = fullResponseBuilder.toString();
-                                    if (!fullResponse.isBlank()) {
-                                        dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, prompt.getContents())
-                                                .subscribe(null, error -> log.error("Ошибка при сохранении Chat-ответа", error));
-                                    }
+                                if (signalType == SignalType.CANCEL) {
+                                    log.warn("Поток чата для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
                                 }
-                            })
-                            .subscribe(); // Запускаем фоновую задачу
-
-                    // Создаем финальное событие с метаданными, которое будет отправлено после контента
-                    Flux<UniversalResponse> tailStream = Flux.just(
-                            new UniversalResponse.Sources(Collections.emptyList(), Collections.emptyList(), prompt.getContents()),
-                            new UniversalResponse.Done("Успешно завершено")
-                    );
-
-                    return Flux.concat(sharedStream, tailStream); // Возвращаем "горячий" поток клиенту
+                                String fullResponse = fullResponseBuilder.toString();
+                                if (!fullResponse.isBlank()) {
+                                    dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, prompt.getContents())
+                                            .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) Chat-ответа", error));
+                                }
+                            });
                 });
     }
 }

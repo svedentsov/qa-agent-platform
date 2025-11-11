@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { v4 as uuidv4 } from 'uuid';
 import { Message, UniversalStreamResponse, ThinkingStep } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
@@ -37,18 +38,19 @@ export function useStreamManager() {
       text: '',
       createdAt: new Date().toISOString(),
       isStreaming: false,
-      parentId: history[history.length - 1]?.id,
+      parentId: history.length > 0 ? history[history.length - 1].id : undefined,
     };
 
     try {
       for await (const event of streamChatResponse(query, sessionId, abortController.signal, history, fileIds)) {
+        // Обрабатываем события, обновляя легковесный стор для UI
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
                 updateStreamState(assistantMessageId, { taskId: event.taskId });
                 break;
             case 'status_update':
-                updateStreamState(assistantMessageId, { statusText: event.text });
+                updateStreamState(assistantMessageId, (prevState) => ({ ...prevState, statusText: event.text }));
                 break;
             case 'thinking_thought':
                 const newStep: ThinkingStep = { name: event.stepName, status: event.status };
@@ -71,7 +73,7 @@ export function useStreamManager() {
                 finalMessage.trustScoreReport = event.trustScoreReport;
                 break;
             case 'code':
-                finalMessage.text = event.generatedCode;
+                finalMessage.text = event.generatedCode; // Код приходит одним блоком в стриме
                 finalMessage.finalPrompt = event.finalPrompt;
                 break;
             case 'error':
@@ -83,8 +85,11 @@ export function useStreamManager() {
       if ((error as Error).name !== 'AbortError') {
         toast.error((error as Error).message || 'Произошла неизвестная ошибка в потоке.');
         finalMessage.error = (error as Error).message;
+      } else {
+        log.info(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
       }
     } finally {
+      // Финализация: обновляем React Query одним вызовом
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
@@ -92,11 +97,13 @@ export function useStreamManager() {
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
 
+      // Проверяем, нужно ли показать уведомление
       const currentSessionId = useSessionStore.getState().currentSessionId;
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
 
+      // Инвалидируем связанные квери для обновления UI (список чатов)
       await queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
@@ -109,8 +116,11 @@ export function useStreamManager() {
     if (controller) {
       controller.abort();
       toast.success('Генерация ответа остановлена.');
+      // Немедленно удаляем из стора, чтобы UI отреагировал
+      stopStreamInStore(assistantMessageId);
+      removeAbortController(assistantMessageId);
     }
-  }, [getAbortController]);
+  }, [getAbortController, stopStreamInStore, removeAbortController]);
 
   return { startStream, stopStream };
 }
