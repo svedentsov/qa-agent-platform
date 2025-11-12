@@ -1,9 +1,17 @@
 .chatInputContainer {
     padding: 0.75rem 1.5rem 1rem;
     background-color: hsl(var(--background));
-    box-shadow: 0 -4px 12px -2px rgba(0, 0, 0, 0.06);
+    box-shadow: none;
+    border-top: 1px solid transparent;
     position: relative;
     flex-shrink: 0;
+    transition: box-shadow 0.3s ease-in-out, border-color 0.3s ease-in-out;
+}
+
+/* Класс, который добавляется при прокрутке */
+.chatInputContainer.showBorder {
+    box-shadow: 0 -4px 12px -2px rgba(0, 0, 0, 0.06);
+    border-top-color: hsl(var(--border));
 }
 
 .chatInputForm {
@@ -20,30 +28,29 @@
 
 .inputRow {
     display: flex;
-    gap: 0; /* Разделители теперь - border */
-    align-items: flex-end; /* Эталонное решение: выравниваем все по низу */
-    background-color: hsl(var(--secondary));
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
-    transition: box-shadow 0.2s ease-in-out, border-color 0.2s ease-in-out;
-    overflow: hidden;
-}
-
-.inputRow:focus-within {
-    box-shadow: 0 0 0 1px hsl(var(--ring));
-    border-color: hsl(var(--ring));
+    gap: 0.75rem; /* Отступ между полем ввода и кнопкой "Отправить" */
+    align-items: flex-end;
 }
 
 .inputWrapper {
     flex-grow: 1;
     display: flex;
-    align-items: flex-end; /* Дочерние элементы также выравниваются по низу */
-    padding: 0;
+    align-items: flex-end; /* Выравниваем textarea и кнопку "+" по низу */
+    background-color: hsl(var(--secondary));
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    transition: box-shadow 0.2s ease-in-out, border-color 0.2s ease-in-out;
+    overflow: hidden; /* Обрезаем углы дочерних элементов */
+}
+
+.inputWrapper:focus-within {
+    box-shadow: 0 0 0 1px hsl(var(--ring));
+    border-color: hsl(var(--ring));
 }
 
 .textarea {
     flex-grow: 1;
-    padding: 0.75rem 1rem; /* 12px по вертикали */
+    padding: 0.75rem 1rem;
     background-color: transparent;
     border: none;
     resize: none;
@@ -70,13 +77,12 @@
     min-width: 48px;
     padding: 0 0.75rem;
     border: none;
-    border-left: 1px solid hsl(var(--border));
     cursor: pointer;
     box-sizing: border-box;
     transition: all 0.2s ease-in-out;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border-radius: 0;
+    border-radius: var(--radius); /* Скругляем кнопку */
 }
 
 .submitButton:hover:not(:disabled) {
@@ -84,19 +90,14 @@
 }
 
 .submitButton:disabled {
-    background-color: transparent;
+    background-color: hsl(var(--secondary));
     color: hsl(var(--muted-foreground));
     cursor: not-allowed;
-}
-
-.submitButton:disabled:hover {
-    background-color: transparent;
 }
 
 .stopState {
     background-color: hsl(var(--destructive));
     color: hsl(var(--destructive-foreground));
-    border-left: 1px solid hsl(var(--destructive) / 0.8);
 }
 
 .stopState:hover {
@@ -120,10 +121,10 @@
     align-items: center;
     justify-content: center;
     width: 48px;
-    height: 48px; /* Фиксированная высота */
+    height: 48px;
     flex-shrink: 0;
     border: none;
-    border-left: 1px solid hsl(var(--border));
+    border-left: none;
     cursor: pointer;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
@@ -137,15 +138,8 @@
 }
 
 .attachButton:disabled {
-    background-color: transparent;
-    color: hsl(var(--muted-foreground));
     cursor: not-allowed;
     opacity: 0.7;
-}
-
-.attachButton:disabled:hover {
-    background-color: transparent;
-    color: hsl(var(--muted-foreground));
 }
 
 .attachmentPill {
@@ -190,14 +184,8 @@
 }
 
 @keyframes fadeInPill {
-    from {
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .uploadSpinner {

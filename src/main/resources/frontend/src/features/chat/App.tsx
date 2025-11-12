@@ -11,7 +11,6 @@ import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { ChatToolbar } from './components/ChatToolbar';
 import styles from './App.module.css';
 
 /**
@@ -34,13 +33,11 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
   const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
 
-  // Передаем `messages` в хук, чтобы он мог определять состояние загрузки для этой сессии
   const {
     handleSendMessage, handleRegenerate, handleStopGenerating, handleUploadAndAttach, stopStream, isStreaming, isUploading
   } = useChatInteraction(sessionId, messages);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 
-  // Получаем поисковый запрос из централизованного стора
   const searchTerm = useChatSidebarStore(state => state.searchTerm);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
@@ -52,7 +49,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const activeBranches = currentSessionData?.activeBranches || {};
 
   const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
-  const { containerRef, messagesEndRef, showScrollButton, scrollToBottom } = useScrollManager([visibleMessages, isStreaming]);
+  const { containerRef, messagesEndRef, showScrollButton, showTopBorder, scrollToBottom } = useScrollManager([visibleMessages, isStreaming]);
 
   const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
     updateMessage({ messageId, newContent });
@@ -98,6 +95,16 @@ export const App: FC<AppProps> = ({ sessionId }) => {
               isFeedbackSending={isFeedbackSending}
             />
           ))}
+          {isStreaming && !visibleMessages.some(m => m.isStreaming) && (
+              <div className={`${styles.messageWrapper} ${styles.assistant}`}>
+                  <div className={styles.thinkingIndicator}>
+                      <div className={styles.avatar} aria-hidden="true">🤖</div>
+                      <div className={styles.thinkingBubble}>
+                          <div className={styles.dotFlashing}></div>
+                      </div>
+                  </div>
+              </div>
+          )}
           <div ref={messagesEndRef} />
         </div>
       </div>
@@ -106,6 +113,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
         isLoading={isStreaming}
         onStopGenerating={handleStopGenerating}
         showScrollButton={showScrollButton}
+        showTopBorder={showTopBorder}
         onScrollToBottom={() => scrollToBottom('smooth')}
         onUpload={handleUploadAndAttach}
         isUploading={isUploading}
