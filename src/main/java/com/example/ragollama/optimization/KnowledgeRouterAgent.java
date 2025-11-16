@@ -46,7 +46,7 @@ public class KnowledgeRouterAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "knowledge-router-agent";
+        return "knowledge-router";
     }
 
     /**

@@ -28,7 +28,7 @@ public class ApiContractAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "api-contract-agent";
+        return "api-contract";
     }
 
     @Override

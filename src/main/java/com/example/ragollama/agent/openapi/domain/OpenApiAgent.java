@@ -34,7 +34,7 @@ public class OpenApiAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "openapi-agent";
+        return "openapi";
     }
 
     /**

@@ -40,7 +40,7 @@ public class RagOptimizerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "rag-optimizer-agent";
+        return "rag-optimizer";
     }
 
     /**

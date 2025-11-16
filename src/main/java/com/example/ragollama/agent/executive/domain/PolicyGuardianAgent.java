@@ -39,7 +39,7 @@ public class PolicyGuardianAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "policy-guardian-agent";
+        return "policy-guardian";
     }
 
     /**

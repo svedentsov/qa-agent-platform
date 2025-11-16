@@ -37,7 +37,7 @@ public class AutonomousDeveloperAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "autonomous-developer-agent";
+        return "autonomous-developer";
     }
 
     /**

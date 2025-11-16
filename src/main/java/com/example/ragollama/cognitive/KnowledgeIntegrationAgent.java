@@ -42,7 +42,7 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "knowledge-integration-agent";
+        return "knowledge-integration";
     }
 
     /**

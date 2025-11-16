@@ -25,7 +25,7 @@ public class ServiceLayerAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "service-layer-agent";
+        return "service-layer";
     }
 
     @Override

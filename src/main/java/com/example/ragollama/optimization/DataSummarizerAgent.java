@@ -31,7 +31,7 @@ public class DataSummarizerAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "data-summarizer-agent";
+        return "data-summarizer";
     }
 
     @Override

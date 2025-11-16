@@ -40,7 +40,7 @@ public class PromptRefinementAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "prompt-refinement-agent";
+        return "prompt-refinement";
     }
 
     /**

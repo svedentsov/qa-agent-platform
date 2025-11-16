@@ -37,7 +37,7 @@ public class GitCommitAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "git-commit-agent";
+        return "git-commit";
     }
 
     /**

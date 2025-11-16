@@ -43,7 +43,7 @@ public class PrioritizationAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "prioritization-agent";
+        return "prioritization";
     }
 
     /**

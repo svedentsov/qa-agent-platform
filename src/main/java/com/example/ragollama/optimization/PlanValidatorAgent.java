@@ -32,7 +32,7 @@ public class PlanValidatorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "plan-validator-agent";
+        return "plan-validator";
     }
 
     /**

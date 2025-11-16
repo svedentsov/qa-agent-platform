@@ -29,7 +29,7 @@ public class SummarizerAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "summarizer-agent";
+        return "summarizer";
     }
 
     /**

@@ -26,7 +26,7 @@ public class SlackNotifierAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "slack-notifier-agent";
+        return "slack-notifier";
     }
 
     /**

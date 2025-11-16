@@ -36,7 +36,7 @@ public class DependencyGraphAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "dependency-graph-agent";
+        return "dependency-graph";
     }
 
     /**

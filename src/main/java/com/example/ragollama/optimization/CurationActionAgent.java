@@ -29,7 +29,7 @@ public class CurationActionAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "curation-action-agent";
+        return "curation-action";
     }
 
     /**

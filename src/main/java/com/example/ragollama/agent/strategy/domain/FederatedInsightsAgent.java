@@ -38,7 +38,7 @@ public class FederatedInsightsAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "federated-insights-agent";
+        return "federated-insights";
     }
 
     /**

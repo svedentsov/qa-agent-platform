@@ -33,7 +33,7 @@ public class ExplainerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "explainer-agent";
+        return "explainer";
     }
 
     /**

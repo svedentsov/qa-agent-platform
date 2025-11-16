@@ -40,7 +40,7 @@ public class CompilerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "compiler-agent";
+        return "compiler";
     }
 
     /**

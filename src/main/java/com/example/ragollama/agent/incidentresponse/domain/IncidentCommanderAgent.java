@@ -33,7 +33,7 @@ public class IncidentCommanderAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "incident-commander-agent";
+        return "incident-commander";
     }
 
     /**

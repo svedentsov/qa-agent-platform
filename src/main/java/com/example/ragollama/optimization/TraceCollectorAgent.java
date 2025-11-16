@@ -25,7 +25,7 @@ public class TraceCollectorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "trace-collector-agent";
+        return "trace-collector";
     }
 
     /**

@@ -25,7 +25,7 @@ public class SuggestionAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "suggestion-agent";
+        return "suggestion";
     }
 
     @Override

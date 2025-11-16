@@ -44,7 +44,7 @@ public class SastAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "sast-agent";
+        return "sast";
     }
 
     /**

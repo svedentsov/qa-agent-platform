@@ -23,7 +23,7 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "human-in-the-loop-gate-agent";
+        return "human-in-the-loop-gate";
     }
 
     @Override

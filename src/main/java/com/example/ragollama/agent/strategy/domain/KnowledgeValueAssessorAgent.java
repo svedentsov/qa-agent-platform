@@ -36,7 +36,7 @@ public class KnowledgeValueAssessorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "knowledge-value-assessor-agent";
+        return "knowledge-value-assessor";
     }
 
     /**

@@ -29,7 +29,7 @@ public class ConceptPairSamplerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "concept-pair-sampler-agent";
+        return "concept-pair-sampler";
     }
 
     /**

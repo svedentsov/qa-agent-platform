@@ -38,7 +38,7 @@ public class PullRequestReporterAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "pull-request-reporter-agent";
+        return "pull-request-reporter";
     }
 
     /**

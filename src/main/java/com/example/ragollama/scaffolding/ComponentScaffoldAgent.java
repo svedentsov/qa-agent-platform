@@ -32,7 +32,7 @@ public class ComponentScaffoldAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "component-scaffold-agent";
+        return "component-scaffold";
     }
 
     /**

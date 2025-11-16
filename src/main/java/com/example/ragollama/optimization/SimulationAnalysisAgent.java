@@ -28,7 +28,7 @@ public class SimulationAnalysisAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "simulation-analysis-agent";
+        return "simulation-analysis";
     }
 
     @Override

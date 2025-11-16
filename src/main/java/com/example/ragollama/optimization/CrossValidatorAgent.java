@@ -39,7 +39,7 @@ public class CrossValidatorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "cross-validator-agent";
+        return "cross-validator";
     }
 
     /**

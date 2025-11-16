@@ -44,7 +44,7 @@ public class PerformancePredictorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "performance-predictor-agent";
+        return "performance-predictor";
     }
 
     /**

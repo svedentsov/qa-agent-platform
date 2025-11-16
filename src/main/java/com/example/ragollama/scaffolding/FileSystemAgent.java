@@ -49,7 +49,7 @@ public class FileSystemAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "file-system-agent";
+        return "file-system";
     }
 
     /**

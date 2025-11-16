@@ -32,7 +32,7 @@ public class AnalogyEngineAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "analogy-engine-agent";
+        return "analogy-engine";
     }
 
     /**

@@ -29,7 +29,7 @@ public class ExperimentManagerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "experiment-manager-agent";
+        return "experiment-manager";
     }
 
     /**

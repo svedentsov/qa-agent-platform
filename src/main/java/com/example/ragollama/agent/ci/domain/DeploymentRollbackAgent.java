@@ -35,7 +35,7 @@ public class DeploymentRollbackAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "deployment-rollback-agent";
+        return "deployment-rollback";
     }
 
     /**

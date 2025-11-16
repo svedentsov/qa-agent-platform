@@ -38,7 +38,7 @@ public class ExperimentAnalysisAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "experiment-analysis-agent";
+        return "experiment-analysis";
     }
 
     /**

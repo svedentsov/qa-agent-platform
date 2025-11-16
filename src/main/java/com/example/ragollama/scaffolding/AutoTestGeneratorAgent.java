@@ -28,7 +28,7 @@ public class AutoTestGeneratorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "auto-test-generator-agent";
+        return "auto-test-generator";
     }
 
     /**

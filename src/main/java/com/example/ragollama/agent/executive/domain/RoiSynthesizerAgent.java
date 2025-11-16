@@ -40,7 +40,7 @@ public class RoiSynthesizerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "roi-synthesizer-agent";
+        return "roi-synthesizer";
     }
 
     /**

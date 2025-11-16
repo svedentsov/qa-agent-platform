@@ -50,7 +50,7 @@ public class AutonomousMaintenanceAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "autonomous-maintenance-agent";
+        return "autonomous-maintenance";
     }
 
     /**

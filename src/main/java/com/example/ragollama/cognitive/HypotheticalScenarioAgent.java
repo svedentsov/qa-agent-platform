@@ -46,7 +46,7 @@ public class HypotheticalScenarioAgent implements QaAgent {
      */
     @Override
     public String getName() {
-        return "hypothetical-scenario-agent";
+        return "hypothetical-scenario";
     }
 
     /**

@@ -38,7 +38,7 @@ public class ScaComplianceAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "sca-compliance-agent";
+        return "sca-compliance";
     }
 
     @Override

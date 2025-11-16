@@ -29,7 +29,7 @@ public class ChartGeneratorAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "chart-generator-agent";
+        return "chart-generator";
     }
 
     @Override

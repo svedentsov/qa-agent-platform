@@ -29,7 +29,7 @@ public class PullRequestCreatorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "pull-request-creator-agent";
+        return "pull-request-creator";
     }
 
     /**

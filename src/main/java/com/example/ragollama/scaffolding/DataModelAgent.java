@@ -28,7 +28,7 @@ public class DataModelAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "data-model-agent";
+        return "data-model";
     }
 
     @Override

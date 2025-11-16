@@ -28,7 +28,7 @@ public class TestScenarioGeneratorAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "test-scenario-generator-agent";
+        return "test-scenario-generator";
     }
 
     @Override

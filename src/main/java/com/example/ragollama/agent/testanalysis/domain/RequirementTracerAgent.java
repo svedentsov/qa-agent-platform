@@ -38,7 +38,7 @@ public class RequirementTracerAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "requirement-tracer-agent";
+        return "requirement-tracer";
     }
 
     @Override

@@ -39,7 +39,7 @@ public class ResourceAllocatorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "resource-allocator-agent";
+        return "resource-allocator";
     }
 
     /**

@@ -48,7 +48,7 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "executive-governor-agent";
+        return "executive-governor";
     }
 
     /**

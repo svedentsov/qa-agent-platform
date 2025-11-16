@@ -30,7 +30,7 @@ public class ErrorHandlerAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "error-handler-agent";
+        return "error-handler";
     }
 
     @Override

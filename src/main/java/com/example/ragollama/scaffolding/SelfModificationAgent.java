@@ -49,7 +49,7 @@ public class SelfModificationAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "self-modification-agent";
+        return "self-modification";
     }
 
     /**

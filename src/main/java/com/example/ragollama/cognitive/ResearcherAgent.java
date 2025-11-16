@@ -27,7 +27,7 @@ public class ResearcherAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "researcher-agent";
+        return "researcher";
     }
 
     /**

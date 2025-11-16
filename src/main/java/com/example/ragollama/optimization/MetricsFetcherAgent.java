@@ -21,7 +21,7 @@ public class MetricsFetcherAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "metrics-fetcher-agent";
+        return "metrics-fetcher";
     }
 
     @Override

@@ -37,7 +37,7 @@ public class CodeRemediationAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "code-remediation-agent";
+        return "code-remediation";
     }
 
     @Override

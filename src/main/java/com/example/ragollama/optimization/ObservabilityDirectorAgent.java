@@ -40,7 +40,7 @@ public class ObservabilityDirectorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "observability-director-agent";
+        return "observability-director";
     }
 
     /**

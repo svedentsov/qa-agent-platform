@@ -28,7 +28,7 @@ public class PromptTestManagerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "prompt-test-manager-agent";
+        return "prompt-test-manager";
     }
 
     /**

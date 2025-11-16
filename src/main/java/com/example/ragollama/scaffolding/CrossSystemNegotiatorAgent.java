@@ -33,7 +33,7 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "cross-system-negotiator-agent";
+        return "cross-system-negotiator";
     }
 
     /**

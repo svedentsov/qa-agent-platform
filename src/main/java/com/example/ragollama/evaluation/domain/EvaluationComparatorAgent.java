@@ -28,7 +28,7 @@ public class EvaluationComparatorAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "evaluation-comparator-agent";
+        return "evaluation-comparator";
     }
 
     @Override

@@ -37,7 +37,7 @@ public class QueryProfilerAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "query-profiler-agent";
+        return "query-profiler";
     }
 
     /**

@@ -39,7 +39,7 @@ public class ConceptExtractorAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "concept-extractor-agent";
+        return "concept-extractor";
     }
 
     @Override

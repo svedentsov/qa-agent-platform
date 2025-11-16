@@ -37,7 +37,7 @@ public class ReleaseDecisionAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "release-decision-agent";
+        return "release-decision";
     }
 
     @Override

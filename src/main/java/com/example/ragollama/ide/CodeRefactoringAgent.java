@@ -29,7 +29,7 @@ public class CodeRefactoringAgent implements ToolAgent {
      */
     @Override
     public String getName() {
-        return "code-refactoring-agent";
+        return "code-refactoring";
     }
 
     /**
