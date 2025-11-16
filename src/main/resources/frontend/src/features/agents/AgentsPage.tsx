@@ -5,6 +5,7 @@ import { api } from '../../api';
 import { AgentDefinition } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
+import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import styles from './AgentsPage.module.css';
@@ -17,8 +18,9 @@ export const AgentsPage: FC = () => {
   const queryClient = useQueryClient();
   const fetchAgents = useAgentsPageStore(state => state.fetchAgents);
   const resetFilters = useAgentsPageStore(state => state.resetFilters);
-  const { filteredAgents, isLoading, error } = useFilteredAgents();
+  const { filteredAgents, isLoading, error, totalCount, filteredCount, isLevelFilterActive } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
+  const setTitle = usePageTitleStore(state => state.setTitle);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
 
@@ -26,8 +28,14 @@ export const AgentsPage: FC = () => {
     fetchAgents();
     return () => {
       resetFilters();
+      setTitle(null); // Очищаем заголовок при уходе со страницы
     };
-  }, [fetchAgents, resetFilters]);
+  }, [fetchAgents, resetFilters, setTitle]);
+
+  useEffect(() => {
+    const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`;
+    setTitle(`Каталог агентов${countSuffix}`);
+  }, [totalCount, filteredCount, isLevelFilterActive, setTitle]);
 
   const deleteMutation = useMutation({
     mutationFn: (agentName: string) => api.testAgent(agentName, {}), // Заглушка, т.к. API удаления нет

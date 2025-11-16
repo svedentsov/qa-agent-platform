@@ -1,6 +1,5 @@
 import React, { FC } from 'react';
-import { useRouter } from '../hooks/useRouter';
-import { useFilteredAgents } from '../features/agents/useAgentsPageStore';
+import { usePageTitleStore } from '../state/usePageTitleStore';
 import styles from './Header.module.css';
 
 /**
@@ -8,8 +7,6 @@ import styles from './Header.module.css';
  * @description Пропсы для компонента Header.
  */
 interface HeaderProps {
-  /** @param {string | null} title - Заголовок страницы, может быть null. */
-  title: string | null;
   /** @param {FC | null} Toolbar - Компонент панели инструментов, может быть null. */
   Toolbar: FC | null;
 }
@@ -17,33 +14,21 @@ interface HeaderProps {
 /**
  * Глобальный компонент заголовка приложения.
  * Отображает заголовок и панель инструментов, специфичную для текущей страницы.
- * Логика заголовка для страницы агентов инкапсулирована внутри.
+ * Теперь является полностью "глупым" компонентом, получая заголовок из глобального стора.
  * @param {HeaderProps} props - Пропсы компонента.
  * @returns {React.ReactElement | null}
  */
-export const Header: FC<HeaderProps> = ({ title, Toolbar }) => {
-    const { pathname } = useRouter();
+export const Header: FC<HeaderProps> = ({ Toolbar }) => {
+    const title = usePageTitleStore(state => state.title);
 
-    // ВЫЗЫВАЕМ ХУК БЕЗУСЛОВНО НА ВЕРХНЕМ УРОВНЕ
-    // Это исправляет ошибку React Error #310.
-    const { filteredCount, totalCount, isLevelFilterActive } = useFilteredAgents();
-
-    let displayTitle = title;
-
-    // Условную логику применяем к РЕЗУЛЬТАТАМ хуков, а не к их вызовам.
-    if (pathname.startsWith('/agents') && title) {
-        const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`;
-        displayTitle = `${title}${countSuffix}`;
-    }
-
-    if (!displayTitle && !Toolbar) {
+    if (!title && !Toolbar) {
         return null;
     }
 
     return (
         <header className={styles.header}>
             <div className={styles.headerContent}>
-                {displayTitle && <h1 className={styles.title}>{displayTitle}</h1>}
+                {title && <h1 className={styles.title}>{title}</h1>}
             </div>
             <div className={styles.rightActions}>
                 {Toolbar && <Toolbar />}

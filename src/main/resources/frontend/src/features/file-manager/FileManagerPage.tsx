@@ -1,9 +1,10 @@
-import React, { FC, useState, useCallback, DragEvent } from 'react';
+import React, { FC, useState, useCallback, DragEvent, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
 import { useFileManagerStore } from './useFileManagerStore';
 import { useThemeStore } from '../../state/useThemeStore';
+import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { FileList } from './components/FileList';
 import { FileUploadProgress } from './components/FileUploadProgress';
 import { PaginationControls } from './components/PaginationControls';
@@ -16,7 +17,7 @@ import styles from './FileManager.module.css';
 
 /**
  * Компонент-страница для "Файлового менеджера", выступающий в роли оркестратора.
- * Теперь управляет состоянием Drag-and-Drop для всей страницы.
+ * Управляет состоянием Drag-and-Drop, пагинацией, сортировкой и отображением данных.
  * @returns {React.ReactElement}
  */
 export const FileManagerPage: FC = () => {
@@ -25,8 +26,16 @@ export const FileManagerPage: FC = () => {
   const { searchTerm, isDragging, setIsDragging } = useFileManagerStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
+  const setTitle = usePageTitleStore(state => state.setTitle);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
+
+  useEffect(() => {
+    setTitle('Файловый менеджер');
+    return () => {
+      setTitle(null); // Очищаем заголовок при уходе со страницы
+    };
+  }, [setTitle]);
 
   const {
     pageData, isLoading, error, deleteFiles
@@ -53,7 +62,7 @@ export const FileManagerPage: FC = () => {
     }));
   }, []);
 
-  // --- Новые обработчики для Drag-and-Drop на уровне страницы ---
+  // --- Обработчики для Drag-and-Drop на уровне страницы ---
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();

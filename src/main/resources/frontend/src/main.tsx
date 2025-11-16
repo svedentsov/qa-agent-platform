@@ -34,15 +34,14 @@ const queryClient = new QueryClient({
 });
 
 /**
- * @description Конфигурация маршрутов приложения. Для каждого пути определяется
- * компонент страницы, заголовок и опциональная панель инструментов.
+ * @description Конфигурация маршрутов приложения. Теперь не содержит заголовков.
  */
 const routes = [
-    { path: '/files', PageComponent: FileManagerPage, title: 'Файловый менеджер', ToolbarComponent: FileManagerHeaderToolbar },
-    { path: '/agents', PageComponent: AgentsPage, title: 'Каталог агентов', ToolbarComponent: AgentsPageToolbar },
-    { path: '/docs', PageComponent: DocsPage, title: null, ToolbarComponent: null },
+    { path: '/files', PageComponent: FileManagerPage, ToolbarComponent: FileManagerHeaderToolbar },
+    { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
+    { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
     // Маршрут для чата должен быть последним, так как он более общий
-    { path: '/chat', PageComponent: ChatApp, title: null, ToolbarComponent: null },
+    { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
 /**
@@ -89,7 +88,6 @@ const AppLayout = () => {
             <RootSidebar />
             <div className="main-content-area">
                 <Header
-                    title={route?.title ?? null}
                     Toolbar={route?.ToolbarComponent ?? null}
                 />
                 <main className="page-content">

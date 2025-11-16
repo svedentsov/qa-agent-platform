@@ -9,6 +9,10 @@ import com.example.ragollama.shared.llm.LlmGateway;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import com.example.ragollama.shared.llm.ResilientLlmExecutor;
 import lombok.RequiredArgsConstructor;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.core5.util.Timeout;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.ollama.OllamaChatModel;
@@ -18,9 +22,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.client.reactive.ReactorClientHttpConnector;
-import org.springframework.web.reactive.function.client.WebClient;
-import reactor.netty.http.client.HttpClient;
+import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestClient;
 
 /**
  * Конфигурационный класс для централизованного создания и настройки бинов, связанных с AI.
@@ -30,61 +34,42 @@ import reactor.netty.http.client.HttpClient;
 public class AiConfig {
     private final AppProperties appProperties;
 
-    /**
-     * Создает и настраивает централизованный бин OllamaApi, используя полностью
-     * неблокирующий WebClient с кастомными таймаутами. Этот бин является
-     * фундаментом для всех взаимодействий с Ollama.
-     *
-     * @param ollamaBaseUrl    Базовый URL сервиса Ollama из конфигурации.
-     * @param webClientBuilder Глобальный, предварительно настроенный строитель WebClient.
-     * @return Сконфигурированный и готовый к работе экземпляр OllamaApi.
-     */
     @Bean
     @Primary
-    public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl, WebClient.Builder webClientBuilder) {
+    public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
         var ollamaHttpClientProps = appProperties.httpClient().ollama();
+        var requestConfig = RequestConfig.custom()
+                .setConnectionRequestTimeout(Timeout.of(appProperties.httpClient().connectTimeout()))
+                .setResponseTimeout(Timeout.of(ollamaHttpClientProps.responseTimeout()))
+                .build();
 
-        // 1. Клонируем глобальный builder, чтобы унаследовать общие настройки (например, кодеки).
-        WebClient.Builder ollamaWebClientBuilder = webClientBuilder.clone();
+        var connectionManager = new PoolingHttpClientConnectionManager();
+        connectionManager.setDefaultMaxPerRoute(100);
+        connectionManager.setMaxTotal(200);
 
-        // 2. Применяем специфичные для Ollama настройки: URL и таймауты.
-        HttpClient httpClient = HttpClient.create()
-                .responseTimeout(ollamaHttpClientProps.responseTimeout())
-                .doOnConnected(conn -> conn
-                        .addHandlerLast(new io.netty.handler.timeout.ReadTimeoutHandler(
-                                (int) ollamaHttpClientProps.readWriteTimeout().toSeconds(), java.util.concurrent.TimeUnit.SECONDS))
-                        .addHandlerLast(new io.netty.handler.timeout.WriteTimeoutHandler(
-                                (int) ollamaHttpClientProps.readWriteTimeout().toSeconds(), java.util.concurrent.TimeUnit.SECONDS))
-                );
+        var httpClient = HttpClients.custom()
+                .setDefaultRequestConfig(requestConfig)
+                .setConnectionManager(connectionManager)
+                .build();
 
-        ollamaWebClientBuilder
+        var requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);
+
+        var restClientBuilder = RestClient.builder()
                 .baseUrl(ollamaBaseUrl)
-                .clientConnector(new ReactorClientHttpConnector(httpClient));
+                .requestFactory(requestFactory)
+                .defaultStatusHandler(new DefaultResponseErrorHandler());
 
-        // 3. Используем официальный builder OllamaApi, передавая ему настроенный WebClient.Builder.
         return OllamaApi.builder()
-                .webClientBuilder(ollamaWebClientBuilder)
+                .restClientBuilder(restClientBuilder)
                 .build();
     }
 
-    /**
-     * Создает бин EmbeddingModel с добавлением L2-нормализации.
-     *
-     * @param ollamaEmbeddingModel Стандартная реализация от Spring AI.
-     * @return Декорированная модель, которая автоматически нормализует все векторы.
-     */
     @Bean
     @Primary
     public EmbeddingModel normalizingEmbeddingModel(OllamaEmbeddingModel ollamaEmbeddingModel) {
         return new NormalizingEmbeddingModel(ollamaEmbeddingModel);
     }
 
-    /**
-     * Предоставляет стандартный ChatClient для компонентов, которые могут его использовать.
-     *
-     * @param ollamaChatModel Основная модель чата.
-     * @return Бин ChatClient.
-     */
     @Bean
     @Primary
     public ChatClient chatClient(OllamaChatModel ollamaChatModel) {
