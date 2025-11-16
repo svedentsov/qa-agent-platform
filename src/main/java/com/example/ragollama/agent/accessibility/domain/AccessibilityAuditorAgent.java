@@ -2,14 +2,13 @@ package com.example.ragollama.agent.accessibility.domain;
 
 import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
+import com.example.ragollama.shared.exception.PipelineContractException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.Collections;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * AI-агент (L3), который проводит аудит доступности (a11y) веб-страницы.
@@ -22,7 +21,6 @@ import java.util.Optional;
  *     <li>Интеллектуальный анализ и обогащение найденных нарушений с помощью
  *     {@link LlmAccessibilityAnalyzer}.</li>
  * </ol>
- * <p>
  */
 @Slf4j
 @Component
@@ -81,36 +79,27 @@ public class AccessibilityAuditorAgent implements QaAgent {
     }
 
     /**
-     * Асинхронно выполняет полный конвейер аудита доступности с явной обработкой ошибок.
+     * Асинхронно выполняет полный конвейер аудита доступности.
      * <p>
-     * Эта реализация демонстрирует эталонный подход к работе с внешними системами:
-     * вызов сканера инкапсулирован в асинхронном клиенте. В случае любого сбоя
-     * в цепочке (ошибка сети, ошибка парсинга ответа LLM), конвейер перехватывает
-     * ошибку и завершается с осмысленным статусом FAILURE, предотвращая ложноположительные результаты.
+     * Эта реализация демонстрирует эталонный декларативный подход в реактивном стеке.
+     * Логика извлечения данных инкапсулирована и выполняется в начале цепочки.
+     * В случае отсутствия необходимых данных, конвейер завершается с семантически
+     * верной ошибкой {@link PipelineContractException}.
      *
      * @param context Контекст, содержащий HTML-код страницы в поле `htmlContent`.
      * @return {@link Mono} с финальным отчетом {@link AgentResult}.
+     * @throws PipelineContractException если в контексте отсутствуют необходимые данные.
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        Optional<String> htmlContentOpt = context.getPayloadValue(HTML_CONTENT_KEY, String.class);
-        if (htmlContentOpt.isEmpty() || htmlContentOpt.get().isBlank()) {
-            return Mono.just(new AgentResult(
-                    getName(),
-                    AgentResult.Status.FAILURE,
-                    "Нарушение контракта: HTML-контент не предоставлен или пуст.",
-                    Collections.emptyMap()
-            ));
-        }
-
-        String htmlContent = htmlContentOpt.get();
-        log.info("Запуск аудита доступности для HTML-контента (длина: {} символов)...", htmlContent.length());
-
-        return scanner.scan(htmlContent)
+        return Mono.justOrEmpty(context.getPayloadValue(HTML_CONTENT_KEY, String.class))
+                .switchIfEmpty(Mono.error(() -> new PipelineContractException(
+                        "Нарушение контракта: HTML-контент не предоставлен или пуст для " + getName())))
+                .doOnNext(html -> log.info("Запуск аудита доступности для HTML-контента (длина: {} символов)...", html.length()))
+                .flatMap(scanner::scan)
                 .doOnNext(violations -> log.info("Сканер доступности обнаружил {} нарушений.", violations.size()))
                 .flatMap(llmAnalyzer::analyze)
-                .map(this::createSuccessResultWithReport)
-                .onErrorResume(Throwable.class, this::handleGenericFailure);
+                .map(this::createSuccessResultWithReport);
     }
 
     /**
@@ -126,21 +115,5 @@ public class AccessibilityAuditorAgent implements QaAgent {
                 report.summary(),
                 Map.of(ACCESSIBILITY_REPORT_KEY, report)
         );
-    }
-
-    /**
-     * Обрабатывает любой сбой в реактивной цепочке и создает результат со статусом FAILURE.
-     *
-     * @param ex Исключение, выброшенное в конвейере.
-     * @return {@link Mono} с результатом-ошибкой.
-     */
-    private Mono<AgentResult> handleGenericFailure(Throwable ex) {
-        log.error("Аудит доступности не может быть выполнен из-за непредвиденной ошибки.", ex);
-        return Mono.just(new AgentResult(
-                getName(),
-                AgentResult.Status.FAILURE,
-                "Не удалось выполнить аудит: " + ex.getMessage(),
-                Collections.emptyMap()
-        ));
     }
 }

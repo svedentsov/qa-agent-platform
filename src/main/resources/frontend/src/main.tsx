@@ -13,6 +13,8 @@ import { DocsPage } from './pages/DocsPage';
 // Features
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
+import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
+import { FileManagerHeaderToolbar } from './features/file-manager/components/FileManagerHeaderToolbar';
 
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
@@ -32,6 +34,18 @@ const queryClient = new QueryClient({
 });
 
 /**
+ * @description Конфигурация маршрутов приложения. Для каждого пути определяется
+ * компонент страницы, заголовок и опциональная панель инструментов.
+ */
+const routes = [
+    { path: '/files', PageComponent: FileManagerPage, title: 'Файловый менеджер', ToolbarComponent: FileManagerHeaderToolbar },
+    { path: '/agents', PageComponent: AgentsPage, title: 'Каталог агентов', ToolbarComponent: AgentsPageToolbar },
+    { path: '/docs', PageComponent: DocsPage, title: null, ToolbarComponent: null },
+    // Маршрут для чата должен быть последним, так как он более общий
+    { path: '/chat', PageComponent: ChatApp, title: null, ToolbarComponent: null },
+];
+
+/**
  * Компонент-маршрутизатор, отвечающий за выбор и рендеринг
  * содержимого основной области <main> в зависимости от текущего URL.
  * @returns {React.ReactElement}
@@ -39,6 +53,7 @@ const queryClient = new QueryClient({
 const PageRouter = () => {
     const { pathname, sessionId } = useRouter();
 
+    // Специальная логика для корневого пути и чата
     if (pathname.startsWith('/chat') || pathname === '/') {
         return (
             <div className="chat-page-layout">
@@ -48,22 +63,16 @@ const PageRouter = () => {
         );
     }
 
-    if (pathname.startsWith('/files')) {
-        return <FileManagerPage />;
-    }
+    // Поиск соответствующего маршрута в конфигурации
+    const route = routes.find(r => pathname.startsWith(r.path));
 
-    if (pathname.startsWith('/agents')) {
-        return <AgentsPage />;
-    }
-
-    if (pathname.startsWith('/docs')) {
-        return <DocsPage />;
+    if (route && route.PageComponent) {
+        return <route.PageComponent />;
     }
 
     // Fallback на страницу приветствия для неизвестных маршрутов
     return <WelcomePage />;
 };
-
 
 /**
  * Корневой компонент макета приложения (App Shell).
@@ -72,11 +81,17 @@ const PageRouter = () => {
  * @returns {React.ReactElement}
  */
 const AppLayout = () => {
+    const { pathname } = useRouter();
+    const route = routes.find(r => pathname.startsWith(r.path));
+
     return (
         <div id="root-layout">
             <RootSidebar />
             <div className="main-content-area">
-                <Header />
+                <Header
+                    title={route?.title ?? null}
+                    Toolbar={route?.ToolbarComponent ?? null}
+                />
                 <main className="page-content">
                     <PageRouter />
                 </main>
@@ -84,6 +99,7 @@ const AppLayout = () => {
         </div>
     );
 };
+
 
 /**
  * Главный корневой компонент приложения.

@@ -20,6 +20,7 @@
 
 .searchInput {
     width: 100%;
+    height: var(--control-height-md);
     padding: 0.5rem 2.25rem;
     border-radius: var(--radius);
     border: 1px solid hsl(var(--border));

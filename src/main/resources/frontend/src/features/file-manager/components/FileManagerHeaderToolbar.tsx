@@ -1,15 +1,23 @@
 import React, { FC } from 'react';
 import { SearchInput } from '../../../components/SearchInput';
+import { FileUpload } from './FileUpload';
 import { useFileManagerStore } from '../useFileManagerStore';
+import { useFileUpload } from '../useFileUpload';
 import styles from './FileManagerHeaderToolbar.module.css';
 
 /**
- * Панель инструментов для файлового менеджера, отображаемая в глобальном заголовке.
- * Отвечает только за поиск/фильтрацию.
+ * Единая панель инструментов для страницы "Файловый менеджер".
+ * Отображается в глобальном заголовке и содержит все действия для страницы:
+ * поиск и загрузку файлов. Использует хуки для управления своим состоянием.
  * @returns {React.ReactElement}
  */
 export const FileManagerHeaderToolbar: FC = () => {
-  const { searchTerm, setSearchTerm } = useFileManagerStore();
+  const { searchTerm, setSearchTerm, isDragging } = useFileManagerStore();
+  const { uploadFilesAsync, isUploading } = useFileUpload();
+
+  const handleUpload = (files: File[]) => {
+    uploadFilesAsync(files);
+  };
 
   return (
     <div className={styles.toolbar}>
@@ -18,8 +26,10 @@ export const FileManagerHeaderToolbar: FC = () => {
                 value={searchTerm}
                 onChange={setSearchTerm}
                 placeholder="Поиск по файлам..."
+                isAlwaysHighlighted={!!searchTerm}
             />
         </div>
+        <FileUpload onUpload={handleUpload} isUploading={isUploading} isDragging={isDragging} />
     </div>
   );
 };

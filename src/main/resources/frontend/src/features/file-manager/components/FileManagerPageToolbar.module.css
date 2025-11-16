@@ -10,6 +10,7 @@
     align-items: center;
     gap: 0.5rem;
     justify-content: center;
+    height: var(--control-height-md);
     padding: 0.5rem 1rem;
     font-size: var(--font-size-sm);
     font-weight: 500;

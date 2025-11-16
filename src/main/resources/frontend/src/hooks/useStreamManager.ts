@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { v4 as uuidv4 } from 'uuid';
 import { Message, UniversalStreamResponse, ThinkingStep } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
@@ -13,6 +12,7 @@ import { useStreamingStore } from '../state/streamingStore';
  * Инкапсулирует логику запуска, обработки и остановки стриминга,
  * взаимодействуя с легковесным `useStreamingStore` для обновлений UI
  * и с `react-query` для финальной персистентности данных.
+ *
  * @returns Объект с функциями `startStream` и `stopStream`.
  */
 export function useStreamManager() {
@@ -23,16 +23,23 @@ export function useStreamManager() {
   /**
    * Запускает и управляет полным жизненным циклом стриминга ответа.
    * Теперь передает полную историю сообщений на бэкенд для контекстно-зависимой маршрутизации.
+   *
+   * @param sessionId ID текущей сессии чата.
+   * @param query Текст запроса пользователя.
+   * @param assistantMessageId ID для нового сообщения ассистента.
+   * @param historyForContext Полная история сообщений для передачи на бэкенд.
+   * @param fileIds Опциональный список ID прикрепленных файлов.
    */
   const startStream = useCallback(async (
     sessionId: string,
     query: string,
     assistantMessageId: string,
-    historyForContext: Message[], // История для передачи на бэкенд
+    historyForContext: Message[],
     fileIds?: string[]
   ) => {
     const abortController = startStreamInStore(assistantMessageId);
 
+    // Финальная версия сообщения, которая будет сохранена в react-query
     const finalMessage: Message = {
       id: assistantMessageId,
       type: 'assistant',
@@ -43,9 +50,8 @@ export function useStreamManager() {
     };
 
     try {
-      // Передаем историю в API-вызов
       for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds)) {
-        // Обрабатываем события, обновляя легковесный стор для UI
+        // Обновляем легковесный Zustand-стор для UI-реактивности
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
@@ -62,11 +68,13 @@ export function useStreamManager() {
                 }));
                 break;
             case 'content':
-                updateStreamState(assistantMessageId, { statusText: null, thinkingSteps: new Map() });
-                finalMessage.text += event.text;
-                queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) =>
-                    old.map(m => m.id === assistantMessageId ? { ...m, text: finalMessage.text, isStreaming: true } : m)
-                );
+                updateStreamState(assistantMessageId, (prevState) => ({
+                    ...prevState,
+                    statusText: null,
+                    thinkingSteps: new Map(), // Очищаем "мысли" как только пошел контент
+                    text: (prevState.text || '') + event.text,
+                }));
+                finalMessage.text += event.text; // Накапливаем финальный ответ
                 break;
             case 'sources':
                 finalMessage.sources = event.sources;
@@ -75,7 +83,7 @@ export function useStreamManager() {
                 finalMessage.trustScoreReport = event.trustScoreReport;
                 break;
             case 'code':
-                finalMessage.text = event.generatedCode; // Код приходит одним блоком в стриме
+                finalMessage.text = event.generatedCode;
                 finalMessage.finalPrompt = event.finalPrompt;
                 break;
             case 'error':
@@ -84,14 +92,15 @@ export function useStreamManager() {
         }
       }
     } catch (error) {
-      if ((error as Error).name !== 'AbortError') {
-        toast.error((error as Error).message || 'Произошла неизвестная ошибка в потоке.');
-        finalMessage.error = (error as Error).message;
-      } else {
-        console.log(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
-      }
+        const err = error as Error;
+        if (err.name !== 'AbortError') {
+            toast.error(err.message || 'Произошла неизвестная ошибка в потоке.');
+            finalMessage.error = err.message;
+        } else {
+            console.log(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
+        }
     } finally {
-      // Финализация: обновляем React Query одним вызовом
+      // Финализация: обновляем react-query одним вызовом и очищаем Zustand
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
@@ -110,9 +119,6 @@ export function useStreamManager() {
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
 
-  /**
-   * Останавливает активный стрим по его ID.
-   */
   const stopStream = useCallback((assistantMessageId: string) => {
     const controller = getAbortController(assistantMessageId);
     if (controller) {

@@ -1,11 +1,10 @@
-import React, { FC, useState, useCallback, useRef } from 'react';
+import React, { FC, useState, useCallback, DragEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useFileList } from './useFileList';
 import { useFileUpload } from './useFileUpload';
 import { useFileManagerStore } from './useFileManagerStore';
 import { useThemeStore } from '../../state/useThemeStore';
 import { FileList } from './components/FileList';
-import { FileManagerPageToolbar } from './components/FileManagerPageToolbar';
 import { FileUploadProgress } from './components/FileUploadProgress';
 import { PaginationControls } from './components/PaginationControls';
 import { Modal } from '../../components/Modal';
@@ -17,12 +16,13 @@ import styles from './FileManager.module.css';
 
 /**
  * Компонент-страница для "Файлового менеджера", выступающий в роли оркестратора.
+ * Теперь управляет состоянием Drag-and-Drop для всей страницы.
  * @returns {React.ReactElement}
  */
 export const FileManagerPage: FC = () => {
   const [pagination, setPagination] = useState({ page: 0, size: 20 });
   const [sorting, setSorting] = useState({ id: 'createdAt', desc: true });
-  const { searchTerm } = useFileManagerStore();
+  const { searchTerm, isDragging, setIsDragging } = useFileManagerStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
 
@@ -32,7 +32,7 @@ export const FileManagerPage: FC = () => {
     pageData, isLoading, error, deleteFiles
   } = useFileList(pagination.page, pagination.size, sorting, debouncedSearchTerm);
 
-  const { uploads, uploadFilesAsync, isUploading } = useFileUpload();
+  const { uploads, uploadFilesAsync } = useFileUpload();
 
   const { data: fileContent, isLoading: isContentLoading } = useQuery({
     queryKey: ['fileContent', viewingFile?.id],
@@ -52,6 +52,29 @@ export const FileManagerPage: FC = () => {
       desc: current.id === columnId ? !current.desc : false,
     }));
   }, []);
+
+  // --- Новые обработчики для Drag-and-Drop на уровне страницы ---
+  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      uploadFilesAsync(Array.from(e.dataTransfer.files));
+    }
+  };
+
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
@@ -77,21 +100,19 @@ export const FileManagerPage: FC = () => {
   };
 
   const containerClass = `${styles.fileManagerContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
+  const fileListContainerClass = `${styles.fileListContainer} ${isDragging ? styles.dragging : ''}`;
 
 
   return (
-    <div className={containerClass}>
-        <div className={styles.pageHeader}>
-            <h1 className={styles.pageTitle}>Файлы</h1>
-            <FileManagerPageToolbar
-                onUpload={(files: File[]) => uploadFilesAsync(files).then(() => {
-                    setPagination(prev => ({ ...prev, page: 0 }));
-                })}
-                isUploading={isUploading}
-            />
-        </div>
+    <div
+      className={containerClass}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
-      <div className={styles.fileListContainer}>
+      <div className={fileListContainerClass}>
         {renderContent()}
       </div>
       <Modal isOpen={!!viewingFile} onClose={() => setViewingFile(null)} title={viewingFile?.fileName || ''}>

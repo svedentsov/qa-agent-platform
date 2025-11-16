@@ -1,4 +1,4 @@
-import React, { FC, useRef, ChangeEvent, useState, DragEvent } from 'react';
+import React, { FC, useRef, ChangeEvent } from 'react';
 import { Upload } from 'lucide-react';
 import styles from './FileManagerPageToolbar.module.css';
 
@@ -11,18 +11,20 @@ interface FileUploadProps {
   onUpload: (files: File[]) => void;
   /** @param {boolean} isUploading - Флаг, указывающий на процесс загрузки. */
   isUploading: boolean;
+  /** @param {boolean} isDragging - Флаг, указывающий, что над страницей происходит перетаскивание файла. */
+  isDragging: boolean;
 }
 
 /**
- * Презентационный компонент для загрузки файлов с поддержкой Drag-and-Drop.
+ * Презентационный компонент для загрузки файлов.
  * Инкапсулирует логику взаимодействия с файловой системой и визуальное состояние кнопки загрузки.
+ * Теперь не управляет состоянием перетаскивания, а только отображает его.
  *
  * @param {FileUploadProps} props - Пропсы компонента.
  * @returns {React.ReactElement} Отрендеренный компонент.
  */
-export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading }) => {
+export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading, isDragging }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
   const handleFiles = (files: FileList | null) => {
     if (files && files.length > 0) {
@@ -34,25 +36,8 @@ export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading }) => {
     handleFiles(event.target.files);
   };
 
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    handleFiles(e.dataTransfer.files);
-  };
-
+  // Компонент больше не обрабатывает события drag-n-drop, они обрабатываются на уровне страницы.
+  // Он только использует флаг isDragging для визуальной обратной связи.
   return (
     <>
       <input
@@ -64,13 +49,7 @@ export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading }) => {
         accept=".txt,.md,.json,.csv,.pdf,.docx,.java,.log,.xml,.yaml,.yml"
         disabled={isUploading}
       />
-      <div
-        onDragEnter={handleDragEnter}
-        onDragOver={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={`${styles.dropzone} ${isDragging ? styles.dragging : ''}`}
-      >
+      <div className={`${styles.dropzone} ${isDragging ? styles.dragging : ''}`}>
         <button
           className={styles.uploadButton}
           onClick={() => fileInputRef.current?.click()}

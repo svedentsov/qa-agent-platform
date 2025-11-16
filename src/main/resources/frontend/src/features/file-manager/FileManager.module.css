@@ -35,6 +35,14 @@
     flex-direction: column;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
+    border-style: solid;
+    transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out;
+}
+
+.fileListContainer.dragging {
+    border-color: hsl(var(--primary));
+    border-style: dashed;
+    background-color: hsl(var(--primary) / 0.05);
 }
 
 .centered {

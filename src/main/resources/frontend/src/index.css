@@ -18,6 +18,8 @@
     --_sidebar-collapsed-width: 64px;
     /* Публичная переменная, которая меняется в зависимости от класса на html */
     --sidebar-width: var(--_sidebar-expanded-width);
+    /* Стандартная высота для элементов управления (кнопки, инпуты) */
+    --control-height-md: 40px;
 
     /* -- Default Theme (Zinc Light) -- */
 	--background: 0 0% 100%;

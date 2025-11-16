@@ -14,6 +14,8 @@ export interface TaskState {
   thinkingSteps: Map<string, ThinkingStep>;
   /** @property {number | null} startTime - Временная метка начала выполнения задачи в миллисекундах. */
   startTime: number | null;
+  /** @property {string} text - Накапливаемый текст ответа во время стриминга. */
+  text: string;
 }
 
 /**
@@ -48,6 +50,7 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
         statusText: "Анализирую ваш запрос...",
         thinkingSteps: new Map(),
         startTime: Date.now(),
+        text: '', // Инициализируем пустое текстовое поле
       });
       const newControllers = new Map(state.abortControllers);
       newControllers.set(assistantMessageId, newController);

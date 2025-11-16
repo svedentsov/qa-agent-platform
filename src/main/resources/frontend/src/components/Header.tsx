@@ -1,54 +1,49 @@
 import React, { FC } from 'react';
 import { useRouter } from '../hooks/useRouter';
-import { AgentsPageToolbar } from '../features/agents/components/AgentsPageToolbar';
-import { FileManagerHeaderToolbar } from '../features/file-manager/components/FileManagerHeaderToolbar';
 import { useFilteredAgents } from '../features/agents/useAgentsPageStore';
 import styles from './Header.module.css';
 
 /**
- * @interface HeaderContent
- * @description Определяет, какой заголовок и тулбар отображать для текущего маршрута.
+ * @interface HeaderProps
+ * @description Пропсы для компонента Header.
  */
-interface HeaderContent {
+interface HeaderProps {
+  /** @param {string | null} title - Заголовок страницы, может быть null. */
   title: string | null;
+  /** @param {FC | null} Toolbar - Компонент панели инструментов, может быть null. */
   Toolbar: FC | null;
 }
 
 /**
  * Глобальный компонент заголовка приложения.
  * Отображает заголовок и панель инструментов, специфичную для текущей страницы.
- * Полностью декомпозирован и не содержит логики, специфичной для чата.
- * @returns {React.ReactElement}
+ * Логика заголовка для страницы агентов инкапсулирована внутри.
+ * @param {HeaderProps} props - Пропсы компонента.
+ * @returns {React.ReactElement | null}
  */
-export const Header: FC = () => {
+export const Header: FC<HeaderProps> = ({ title, Toolbar }) => {
     const { pathname } = useRouter();
-    // Хук useFilteredAgents вызывается здесь условно, так как он нужен только для страницы агентов.
-    // Это демонстрирует, как данные могут быть получены на уровне заголовка.
+
+    // ВЫЗЫВАЕМ ХУК БЕЗУСЛОВНО НА ВЕРХНЕМ УРОВНЕ
+    // Это исправляет ошибку React Error #310.
     const { filteredCount, totalCount, isLevelFilterActive } = useFilteredAgents();
 
-    const getHeaderContent = (path: string): HeaderContent => {
-        if (path.startsWith('/files')) {
-            return { title: 'Файловый менеджер', Toolbar: FileManagerHeaderToolbar };
-        }
-        if (path.startsWith('/agents')) {
-            const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : '';
-            return { title: `Каталог агентов${countSuffix}`, Toolbar: AgentsPageToolbar };
-        }
-        // Для всех остальных страниц, включая /docs, заголовок не отображается
-        return { title: null, Toolbar: null };
-    };
+    let displayTitle = title;
 
-    const { title, Toolbar } = getHeaderContent(pathname);
+    // Условную логику применяем к РЕЗУЛЬТАТАМ хуков, а не к их вызовам.
+    if (pathname.startsWith('/agents') && title) {
+        const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`;
+        displayTitle = `${title}${countSuffix}`;
+    }
 
-    // Если для маршрута не нужен заголовок, компонент не рендерится.
-    if (!title && !Toolbar) {
+    if (!displayTitle && !Toolbar) {
         return null;
     }
 
     return (
         <header className={styles.header}>
             <div className={styles.headerContent}>
-                {title && <h1 className={styles.title}>{title}</h1>}
+                {displayTitle && <h1 className={styles.title}>{displayTitle}</h1>}
             </div>
             <div className={styles.rightActions}>
                 {Toolbar && <Toolbar />}

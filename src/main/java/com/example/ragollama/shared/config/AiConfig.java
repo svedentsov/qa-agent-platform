@@ -48,11 +48,18 @@ public class AiConfig {
         WebClient.Builder ollamaWebClientBuilder = webClientBuilder.clone();
 
         // 2. Применяем специфичные для Ollama настройки: URL и таймауты.
+        HttpClient httpClient = HttpClient.create()
+                .responseTimeout(ollamaHttpClientProps.responseTimeout())
+                .doOnConnected(conn -> conn
+                        .addHandlerLast(new io.netty.handler.timeout.ReadTimeoutHandler(
+                                (int) ollamaHttpClientProps.readWriteTimeout().toSeconds(), java.util.concurrent.TimeUnit.SECONDS))
+                        .addHandlerLast(new io.netty.handler.timeout.WriteTimeoutHandler(
+                                (int) ollamaHttpClientProps.readWriteTimeout().toSeconds(), java.util.concurrent.TimeUnit.SECONDS))
+                );
+
         ollamaWebClientBuilder
                 .baseUrl(ollamaBaseUrl)
-                .clientConnector(new ReactorClientHttpConnector(
-                        HttpClient.create().responseTimeout(ollamaHttpClientProps.responseTimeout())
-                ));
+                .clientConnector(new ReactorClientHttpConnector(httpClient));
 
         // 3. Используем официальный builder OllamaApi, передавая ему настроенный WebClient.Builder.
         return OllamaApi.builder()
