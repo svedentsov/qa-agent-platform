@@ -41,7 +41,7 @@ const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
  */
 export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     const themeState = useThemeStore();
-    const { setTheme, reset: resetTheme } = themeState;
+    const { setTheme, reset: resetTheme, sidebarMode } = themeState;
 
     const [isThemeListOpen, setIsThemeListOpen] = useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -57,7 +57,19 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
             setIsThemeListOpen(false);
             handleThemePreview(null);
         }
-    }, [isPopoverOpen, themeState.theme]); // Добавлена зависимость от themeState.theme
+    }, [isPopoverOpen, themeState.theme]);
+
+    /**
+     * Эффект для автоматического закрытия Popover при изменении режима боковой панели.
+     * Это предотвращает "прыжок" элемента UI.
+     */
+    useEffect(() => {
+        if (isPopoverOpen) {
+            setIsPopoverOpen(false);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [sidebarMode]);
+
 
     const handleThemeSelect = (themeKey: Theme) => {
         setTheme(themeKey);

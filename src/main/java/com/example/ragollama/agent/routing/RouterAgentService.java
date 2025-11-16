@@ -16,12 +16,21 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
- * Сервис, реализующий логику "Router Agent".
+ * Сервис, реализующий логику "Router Agent", который определяет намерение
+ * пользователя для выбора соответствующего конвейера обработки.
+ * <p>
+ * Эта версия реализует многоуровневую стратегию маршрутизации:
+ * <ol>
+ *     <li><b>Fast Path:</b> Сначала выполняется быстрая проверка на вхождение
+ *     в список известных разговорных фраз для мгновенного ответа.</li>
+ *     <li><b>LLM Fallback:</b> Если запрос не является тривиальным, он передается
+ *     LLM для глубокого семантического анализа.</li>
+ * </ol>
+ * Такой подход обеспечивает высокую производительность для частых запросов и
+ * семантическую точность для всех остальных.
  */
 @Slf4j
 @Service
@@ -33,38 +42,49 @@ public class RouterAgentService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    private static final Set<String> GREETINGS = Set.of("привет", "здравствуй", "hello", "hi", "hey", "добрый день", "доброе утро", "добрый вечер");
-    private static final Pattern RAG_QUERY_PATTERN = Pattern.compile("^(что|где|когда|кто|как|почему|сколько|какой|whose|what|where|when|who|how|why|расскажи|опиши|explain|describe|tell me about)\\b.*|.*\\?$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern CODE_GEN_PATTERN = Pattern.compile(".*\\b(код|code|пример|example|sample|java|python|javascript|selenide|RestAssured|Playwright|сгенерируй|напиши функцию)\\b.*", Pattern.CASE_INSENSITIVE);
-    private static final Pattern BUG_ANALYSIS_PATTERN = Pattern.compile(".*\\b(баг|ошибка|не работает|сломалось|bug|error|issue|problem|defect)\\b.*", Pattern.CASE_INSENSITIVE);
-    private static final Pattern CHITCHAT_PATTERN = Pattern.compile("^(как дела|что нового|спасибо|пожалуйста|thank you|thanks)\\b.*", Pattern.CASE_INSENSITIVE);
+    /**
+     * Набор однозначных разговорных фраз для быстрой детерминированной проверки.
+     */
+    private static final Set<String> FAST_PATH_CHITCHAT = Set.of(
+            "привет", "здравствуй", "hello", "hi", "hey",
+            "добрый день", "доброе утро", "добрый вечер",
+            "как дела", "как у тебя дела", "how are you",
+            "спасибо", "благодарю", "thank you", "thanks",
+            "пожалуйста", "you're welcome"
+    );
 
+    /**
+     * Внутренний DTO для парсинга ответа от LLM-классификатора.
+     *
+     * @param intent Определенное намерение в виде строки.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record IntentResponse(String intent) {
     }
 
     /**
-     * Асинхронно определяет намерение пользователя на основе универсального запроса.
-     * Сначала использует быстрые эвристики, затем, при необходимости, LLM.
+     * Асинхронно определяет намерение пользователя, используя гибридную стратегию.
      *
      * @param request Универсальный запрос пользователя.
      * @return {@link Mono}, который по завершении будет содержать определенный {@link QueryIntent}.
      */
     public Mono<QueryIntent> route(UniversalRequest request) {
         String query = request.query();
-        String context = request.context();
-
-        // --- ЭТАП 1: Быстрый путь через эвристики ---
-        Optional<QueryIntent> heuristicIntent = routeWithHeuristics(query, context);
-        if (heuristicIntent.isPresent()) {
-            log.info("Быстрая маршрутизация: запрос '{}' классифицирован эвристически как {}.", query, heuristicIntent.get());
-            return Mono.just(heuristicIntent.get());
+        if (query == null || query.isBlank()) {
+            return Mono.just(QueryIntent.CHITCHAT);
         }
 
-        // --- ЭТАП 2: Fallback на LLM для сложных случаев ---
+        // --- Уровень 1: Fast Path ---
+        if (FAST_PATH_CHITCHAT.contains(query.trim().toLowerCase())) {
+            log.info("Быстрая маршрутизация: запрос '{}' классифицирован как CHITCHAT.", query);
+            return Mono.just(QueryIntent.CHITCHAT);
+        }
+
+        // --- Уровень 2: LLM Fallback ---
         log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
         String promptString = promptService.render("routerAgentPrompt", Map.of("query", query));
         Prompt prompt = new Prompt(promptString);
+
         return llmClient.callChat(prompt, ModelCapability.FAST_RELIABLE, true)
                 .map(tuple -> parseIntentFromLlmResponse(tuple.getT1()))
                 .doOnSuccess(intent -> log.info("LLM-маршрутизация: запрос '{}' классифицирован как: {}", query, intent))
@@ -75,37 +95,12 @@ public class RouterAgentService {
     }
 
     /**
-     * Выполняет быструю классификацию на основе регулярных выражений и ключевых слов.
+     * Безопасно парсит JSON-ответ от LLM-классификатора.
      *
-     * @param query   Запрос пользователя.
-     * @param context Дополнительный контекст.
-     * @return {@link Optional} с определенным намерением или пустой, если требуется LLM.
+     * @param jsonResponse Сырой JSON-ответ от языковой модели.
+     * @return Определенное намерение {@link QueryIntent} или {@code QueryIntent.UNKNOWN} в случае ошибки.
+     * @throws LlmJsonResponseParseException если парсинг JSON завершился критической ошибкой.
      */
-    private Optional<QueryIntent> routeWithHeuristics(String query, String context) {
-        if (query == null || query.isBlank()) {
-            return (context != null && !context.isBlank()) ? Optional.of(QueryIntent.SUMMARIZATION) : Optional.of(QueryIntent.CHITCHAT);
-        }
-
-        String trimmedQuery = query.trim().toLowerCase();
-
-        if (GREETINGS.contains(trimmedQuery)) {
-            return Optional.of(QueryIntent.CHITCHAT);
-        }
-        if (CHITCHAT_PATTERN.matcher(trimmedQuery).matches()) {
-            return Optional.of(QueryIntent.CHITCHAT);
-        }
-        if (BUG_ANALYSIS_PATTERN.matcher(trimmedQuery).matches()) {
-            return Optional.of(QueryIntent.BUG_ANALYSIS);
-        }
-        if (CODE_GEN_PATTERN.matcher(trimmedQuery).matches()) {
-            return Optional.of(QueryIntent.CODE_GENERATION);
-        }
-        if (RAG_QUERY_PATTERN.matcher(trimmedQuery).matches()) {
-            return Optional.of(QueryIntent.RAG_QUERY);
-        }
-        return Optional.empty();
-    }
-
     private QueryIntent parseIntentFromLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

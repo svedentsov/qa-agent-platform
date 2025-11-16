@@ -46,7 +46,8 @@ public class GenerationService {
             log.warn("На этап Generation не передано документов. Применяется стратегия '{}'.", noContextStrategy.getClass().getSimpleName());
             return noContextStrategy.handle(prompt);
         }
-        return llmClient.callChat(prompt, ModelCapability.BALANCED, true)
+        // Для RAG-запросов применяем "личность"
+        return llmClient.callChat(prompt, ModelCapability.BALANCED, true, true)
                 .map(tuple -> {
                     String generatedAnswer = tuple.getT1();
                     List<SourceCitation> sourceCitations = extractCitations(documents);
@@ -76,7 +77,8 @@ public class GenerationService {
                     ));
         }
 
-        Flux<StreamingResponsePart> contentStream = llmClient.streamChat(prompt, ModelCapability.BALANCED)
+        // Для RAG-запросов применяем "личность"
+        Flux<StreamingResponsePart> contentStream = llmClient.streamChat(prompt, ModelCapability.BALANCED, true)
                 .map(StreamingResponsePart.Content::new);
 
         Flux<StreamingResponsePart> tailStream = Flux.just(

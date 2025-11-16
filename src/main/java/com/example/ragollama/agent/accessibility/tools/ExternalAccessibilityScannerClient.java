@@ -1,5 +1,6 @@
 package com.example.ragollama.agent.accessibility.tools;
 
+import com.example.ragollama.agent.accessibility.domain.AccessibilityScanner;
 import com.example.ragollama.agent.accessibility.model.AccessibilityViolation;
 import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
 import com.example.ragollama.shared.exception.ScannerServiceException;
@@ -13,9 +14,10 @@ import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiter;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
@@ -23,16 +25,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Асинхронный, отказоустойчивый клиент для взаимодействия с внешним
- * микросервисом, выполняющим сканирование доступности.
+ * Адаптер, реализующий интерфейс {@link AccessibilityScanner} через вызов
+ * внешнего микросервиса по HTTP. Является компонентом инфраструктурного слоя.
  * <p>
  * Эталонная реализация, демонстрирующая интеграцию с внешним API
  * в реактивном стеке с использованием {@link WebClient} и Resilience4j.
  * Все вызовы защищены паттернами Retry, Circuit Breaker и Timeout.
+ * <p>
+ * Активируется только в профиле `production`.
  */
 @Slf4j
-@Service
-public class ExternalAccessibilityScannerClient {
+@Component
+@Profile("production")
+public class ExternalAccessibilityScannerClient implements AccessibilityScanner {
 
     private final WebClient webClient;
     private final CircuitBreaker circuitBreaker;
@@ -62,10 +67,11 @@ public class ExternalAccessibilityScannerClient {
         this.circuitBreaker = circuitBreakerRegistry.circuitBreaker(RESILIENCE_CONFIG_NAME);
         this.retry = retryRegistry.retry(RESILIENCE_CONFIG_NAME);
         this.timeLimiter = timeLimiterRegistry.timeLimiter(RESILIENCE_CONFIG_NAME);
+        log.info("Production-адаптер ExternalAccessibilityScannerClient активирован.");
     }
 
     /**
-     * Асинхронно отправляет HTML-контент на анализ во внешний сервис.
+     * {@inheritDoc}
      * <p>
      * Вызов оборачивается в операторы Resilience4j для обеспечения
      * отказоустойчивости. В случае критической ошибки после всех попыток,
@@ -73,13 +79,11 @@ public class ExternalAccessibilityScannerClient {
      * {@link ScannerServiceException}, что позволяет агенту-потребителю
      * явно обработать сбой.
      *
-     * @param htmlContent HTML-код для анализа.
-     * @return {@link Mono}, который по завершении будет содержать список
-     * обнаруженных нарушений или эммитить ошибку в случае сбоя.
      * @throws ScannerServiceException если сканер недоступен после всех попыток.
      */
+    @Override
     public Mono<List<AccessibilityViolation>> scan(String htmlContent) {
-        log.info("Отправка запроса на асинхронное сканирование доступности...");
+        log.info("Отправка запроса на асинхронное сканирование доступности во внешний сервис...");
 
         Mono<List<AccessibilityViolation>> requestMono = webClient.post()
                 .uri("/api/v1/scan")

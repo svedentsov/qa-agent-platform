@@ -9,10 +9,6 @@ import com.example.ragollama.shared.llm.LlmGateway;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import com.example.ragollama.shared.llm.ResilientLlmExecutor;
 import lombok.RequiredArgsConstructor;
-import org.apache.hc.client5.http.config.RequestConfig;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
-import org.apache.hc.core5.util.Timeout;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.ollama.OllamaChatModel;
@@ -22,9 +18,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.RestClient;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
 
 /**
  * Конфигурационный класс для централизованного создания и настройки бинов, связанных с AI.
@@ -35,39 +31,32 @@ public class AiConfig {
     private final AppProperties appProperties;
 
     /**
-     * Создает и настраивает централизованный бин OllamaApi с кастомными таймаутами и пулом соединений.
-     * Этот бин является фундаментом для всех взаимодействий с Ollama.
+     * Создает и настраивает централизованный бин OllamaApi, используя полностью
+     * неблокирующий WebClient с кастомными таймаутами. Этот бин является
+     * фундаментом для всех взаимодействий с Ollama.
      *
-     * @param ollamaBaseUrl Базовый URL сервиса Ollama.
-     * @return Сконфигурированный экземпляр OllamaApi.
+     * @param ollamaBaseUrl    Базовый URL сервиса Ollama из конфигурации.
+     * @param webClientBuilder Глобальный, предварительно настроенный строитель WebClient.
+     * @return Сконфигурированный и готовый к работе экземпляр OllamaApi.
      */
     @Bean
     @Primary
-    public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
+    public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl, WebClient.Builder webClientBuilder) {
         var ollamaHttpClientProps = appProperties.httpClient().ollama();
-        var requestConfig = RequestConfig.custom()
-                .setConnectionRequestTimeout(Timeout.of(appProperties.httpClient().connectTimeout()))
-                .setResponseTimeout(Timeout.of(ollamaHttpClientProps.responseTimeout()))
-                .build();
 
-        var connectionManager = new PoolingHttpClientConnectionManager();
-        connectionManager.setDefaultMaxPerRoute(100);
-        connectionManager.setMaxTotal(200);
+        // 1. Клонируем глобальный builder, чтобы унаследовать общие настройки (например, кодеки).
+        WebClient.Builder ollamaWebClientBuilder = webClientBuilder.clone();
 
-        var httpClient = HttpClients.custom()
-                .setDefaultRequestConfig(requestConfig)
-                .setConnectionManager(connectionManager)
-                .build();
-
-        var requestFactory = new HttpComponentsClientHttpRequestFactory(httpClient);
-
-        var restClientBuilder = RestClient.builder()
+        // 2. Применяем специфичные для Ollama настройки: URL и таймауты.
+        ollamaWebClientBuilder
                 .baseUrl(ollamaBaseUrl)
-                .requestFactory(requestFactory)
-                .defaultStatusHandler(new DefaultResponseErrorHandler());
+                .clientConnector(new ReactorClientHttpConnector(
+                        HttpClient.create().responseTimeout(ollamaHttpClientProps.responseTimeout())
+                ));
 
+        // 3. Используем официальный builder OllamaApi, передавая ему настроенный WebClient.Builder.
         return OllamaApi.builder()
-                .restClientBuilder(restClientBuilder)
+                .webClientBuilder(ollamaWebClientBuilder)
                 .build();
     }
 

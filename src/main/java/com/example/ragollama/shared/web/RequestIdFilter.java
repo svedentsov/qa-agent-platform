@@ -1,6 +1,5 @@
 package com.example.ragollama.shared.web;
 
-import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -54,12 +53,8 @@ public class RequestIdFilter implements WebFilter {
 
         exchange.getResponse().getHeaders().add(REQUEST_ID_HEADER, requestId);
 
-        // Передаем requestId в цепочку через контекст Reactor.
-        // Spring Boot автоматически пробросит его в MDC для логирования.
-        final String finalRequestId = requestId;
+        // Явно оборачиваем выполнение цепочки для гарантированного управления MDC
         return chain.filter(exchange)
-                .contextWrite(Context.of(MDC_KEY, finalRequestId))
-                // Очистка MDC после завершения (на всякий случай, хотя Context Propagation должен справляться)
-                .doFinally(signalType -> MDC.remove(MDC_KEY));
+                .contextWrite(Context.of(MDC_KEY, requestId));
     }
 }

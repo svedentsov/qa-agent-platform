@@ -2,7 +2,6 @@ package com.example.ragollama.agent.accessibility.domain;
 
 import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.accessibility.model.AccessibilityReport;
-import com.example.ragollama.agent.accessibility.tools.ExternalAccessibilityScannerClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -19,8 +18,7 @@ import java.util.Optional;
  * и полностью адаптированного под реактивный стек. Он определяет высокоуровневый
  * бизнес-процесс, делегируя конкретные шаги специализированным компонентам:
  * <ol>
- *     <li>Детерминированный поиск нарушений через асинхронный вызов внешнего
- *     сервиса-сканера ({@link ExternalAccessibilityScannerClient}).</li>
+ *     <li>Детерминированный поиск нарушений через реализацию интерфейса {@link AccessibilityScanner}.</li>
  *     <li>Интеллектуальный анализ и обогащение найденных нарушений с помощью
  *     {@link LlmAccessibilityAnalyzer}.</li>
  * </ol>
@@ -53,7 +51,7 @@ public class AccessibilityAuditorAgent implements QaAgent {
      */
     public static final String ACCESSIBILITY_REPORT_KEY = "accessibilityReport";
 
-    private final ExternalAccessibilityScannerClient scannerClient;
+    private final AccessibilityScanner scanner;
     private final LlmAccessibilityAnalyzer llmAnalyzer;
 
     /**
@@ -108,7 +106,7 @@ public class AccessibilityAuditorAgent implements QaAgent {
         String htmlContent = htmlContentOpt.get();
         log.info("Запуск аудита доступности для HTML-контента (длина: {} символов)...", htmlContent.length());
 
-        return scannerClient.scan(htmlContent)
+        return scanner.scan(htmlContent)
                 .doOnNext(violations -> log.info("Сканер доступности обнаружил {} нарушений.", violations.size()))
                 .flatMap(llmAnalyzer::analyze)
                 .map(this::createSuccessResultWithReport)

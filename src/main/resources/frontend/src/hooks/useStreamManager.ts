@@ -22,12 +22,13 @@ export function useStreamManager() {
 
   /**
    * Запускает и управляет полным жизненным циклом стриминга ответа.
+   * Теперь передает полную историю сообщений на бэкенд для контекстно-зависимой маршрутизации.
    */
   const startStream = useCallback(async (
     sessionId: string,
     query: string,
     assistantMessageId: string,
-    history: Message[],
+    historyForContext: Message[], // История для передачи на бэкенд
     fileIds?: string[]
   ) => {
     const abortController = startStreamInStore(assistantMessageId);
@@ -38,11 +39,12 @@ export function useStreamManager() {
       text: '',
       createdAt: new Date().toISOString(),
       isStreaming: false,
-      parentId: history.length > 0 ? history[history.length - 1].id : undefined,
+      parentId: historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined,
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, history, fileIds)) {
+      // Передаем историю в API-вызов
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds)) {
         // Обрабатываем события, обновляя легковесный стор для UI
         switch (event.type) {
             case 'task_started':
@@ -86,7 +88,7 @@ export function useStreamManager() {
         toast.error((error as Error).message || 'Произошла неизвестная ошибка в потоке.');
         finalMessage.error = (error as Error).message;
       } else {
-        log.info(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
+        console.log(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
       }
     } finally {
       // Финализация: обновляем React Query одним вызовом

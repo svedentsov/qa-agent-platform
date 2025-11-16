@@ -68,4 +68,21 @@ public class ChatHistoryService {
                 .map(chatHistoryMapper::toSpringAiMessages)
                 .doOnSuccess(list -> log.debug("Загружено {} сообщений для сессии {}", list.size(), sessionId));
     }
+
+    /**
+     * Асинхронно получает полные сущности последних N сообщений из указанной сессии чата.
+     *
+     * @param sessionId ID сессии.
+     * @param lastN     Количество сообщений для извлечения.
+     * @return {@link Mono} со списком полных сущностей {@link ChatMessage}.
+     */
+    @Transactional(readOnly = true)
+    public Mono<List<ChatMessage>> getFullLastNMessages(UUID sessionId, int lastN) {
+        if (lastN <= 0) {
+            return Mono.just(List.of());
+        }
+        return chatMessageRepository.findRecentMessages(sessionId, lastN)
+                .collectList()
+                .doOnSuccess(list -> log.debug("Загружено {} полных сущностей сообщений для сессии {}", list.size(), sessionId));
+    }
 }

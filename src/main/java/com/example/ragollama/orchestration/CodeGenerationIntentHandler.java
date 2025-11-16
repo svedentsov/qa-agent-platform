@@ -2,7 +2,7 @@ package com.example.ragollama.orchestration;
 
 import com.example.ragollama.agent.codegeneration.domain.CodeGenerationService;
 import com.example.ragollama.agent.routing.QueryIntent;
-import com.example.ragollama.chat.domain.model.MessageRole;
+import com.example.ragollama.chat.domain.ChatHistoryService;
 import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.orchestration.dto.UniversalSyncResponse;
@@ -32,6 +32,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
 
     private final CodeGenerationService codeGenerationService;
     private final DialogManager dialogManager;
+    private final ChatHistoryService chatHistoryService;
 
     /**
      * {@inheritDoc}
@@ -46,19 +47,23 @@ public class CodeGenerationIntentHandler implements IntentHandler {
      */
     @Override
     public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
-        return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
-                .flatMap(turnContext ->
-                        codeGenerationService.generateCode(request.toCodeGenerationRequest())
-                                .flatMap(response ->
-                                        dialogManager.endTurn(
-                                                turnContext.sessionId(),
-                                                turnContext.userMessageId(),
-                                                response.generatedCode(),
-                                                MessageRole.ASSISTANT,
-                                                taskId,
-                                                response.finalPrompt()
-                                        ).thenReturn(UniversalSyncResponse.from(response, canHandle()))
-                                )
+        return dialogManager.findOrCreateSession(request.sessionId())
+                .flatMap(session ->
+                        chatHistoryService.getLastNMessages(session.getSessionId(), 10)
+                                .flatMap(history -> {
+                                    // Примечание: CodeGenerationService не использует историю, но мы
+                                    // следуем единому паттерну для консистентности.
+                                    return codeGenerationService.generateCode(request.toCodeGenerationRequest())
+                                            .flatMap(response ->
+                                                    dialogManager.saveTurn(
+                                                            session,
+                                                            request.query(),
+                                                            response.generatedCode(),
+                                                            taskId,
+                                                            response.finalPrompt()
+                                                    ).thenReturn(UniversalSyncResponse.from(response, canHandle()))
+                                            );
+                                })
                 ).toFuture();
     }
 
@@ -70,25 +75,26 @@ public class CodeGenerationIntentHandler implements IntentHandler {
      */
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        return dialogManager.startTurn(request.sessionId(), request.query(), MessageRole.USER)
-                .flatMapMany(turnContext -> {
+        return dialogManager.findOrCreateSession(request.sessionId())
+                .flatMapMany(session -> {
                     final StringBuilder fullResponseBuilder = new StringBuilder();
-
-                    return codeGenerationService.generateCodeStream(request.toCodeGenerationRequest())
-                            .doOnNext(fullResponseBuilder::append)
-                            .map(text -> (UniversalResponse) new UniversalResponse.Content(text))
-                            // Этот блок гарантированно выполнится при любом завершении потока (complete, error, cancel)
-                            .doFinally(signalType -> {
-                                if (signalType == SignalType.CANCEL) {
-                                    log.warn("Поток генерации кода для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
-                                }
-                                String fullResponse = fullResponseBuilder.toString();
-                                if (!fullResponse.isBlank()) {
-                                    // finalPrompt здесь неизвестен, он будет записан в аудит лог на более низком уровне
-                                    dialogManager.endTurn(turnContext.sessionId(), turnContext.userMessageId(), fullResponse, MessageRole.ASSISTANT, taskId, null)
-                                            .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) сгенерированного кода", error));
-                                }
-                            });
+                    // Примечание: Мы загружаем историю для консистентности, но не используем ее в промпте кодогенератора.
+                    return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
+                            .flatMapMany(history ->
+                                    codeGenerationService.generateCodeStream(request.toCodeGenerationRequest())
+                                            .doOnNext(fullResponseBuilder::append)
+                                            .map(text -> (UniversalResponse) new UniversalResponse.Content(text))
+                                            .doFinally(signalType -> {
+                                                if (signalType == SignalType.CANCEL) {
+                                                    log.warn("Поток генерации кода для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
+                                                }
+                                                String fullResponse = fullResponseBuilder.toString();
+                                                if (!fullResponse.isBlank()) {
+                                                    dialogManager.saveTurn(session, request.query(), fullResponse, taskId, null)
+                                                            .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) сгенерированного кода", error));
+                                                }
+                                            })
+                            );
                 });
     }
 }

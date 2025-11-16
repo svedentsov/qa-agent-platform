@@ -39,7 +39,7 @@ public class ChatService {
     public Mono<Tuple2<String, Prompt>> processChatRequestAsync(List<Message> history) {
         log.info("Обработка 'чистого' асинхронного запроса в чат.");
         Prompt prompt = new Prompt(history);
-        return llmClient.callChat(prompt, ModelCapability.BALANCED);
+        return llmClient.callChat(prompt, ModelCapability.BALANCED, false, false);
     }
 
 
@@ -51,6 +51,6 @@ public class ChatService {
      */
     public Flux<String> processChatRequestStream(Prompt prompt) {
         log.info("Обработка 'чистого' потокового запроса в чат.");
-        return llmClient.streamChat(prompt, ModelCapability.BALANCED);
+        return llmClient.streamChat(prompt, ModelCapability.BALANCED, false);
     }
 }

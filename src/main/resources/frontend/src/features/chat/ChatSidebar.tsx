@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, RefObject } from 'react';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
@@ -19,6 +19,41 @@ interface ChatSidebarProps {
 }
 
 /**
+ * @description Кастомный хук для определения, является ли контент в элементе прокручиваемым.
+ * Использует ResizeObserver для высокой производительности и надежности.
+ * @param {RefObject<HTMLElement>} ref - Ref-объект на DOM-элемент, который нужно отслеживать.
+ * @returns {boolean} Возвращает `true`, если контент прокручивается.
+ */
+const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
+    const [isScrollable, setIsScrollable] = useState(false);
+
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+
+        // Функция для проверки наличия прокрутки
+        const checkForScroll = () => {
+            const hasScrollbar = element.scrollHeight > element.clientHeight;
+            setIsScrollable(hasScrollbar);
+        };
+
+        // ResizeObserver будет вызывать проверку при любом изменении размера
+        // контейнера или его содержимого.
+        const resizeObserver = new ResizeObserver(checkForScroll);
+        resizeObserver.observe(element);
+
+        // Первоначальная проверка при монтировании
+        checkForScroll();
+
+        // Очистка при размонтировании
+        return () => resizeObserver.disconnect();
+    }, [ref]);
+
+    return isScrollable;
+};
+
+
+/**
  * Компонент боковой панели, отображающий список чатов и управляющий навигацией и поиском.
  * <p>
  * Реализует эталонную, кросс-платформенную и независимую от раскладки клавиатуры
@@ -33,6 +68,8 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const isContentScrollable = useScrollDetection(contentRef);
 
   /**
    * Устанавливает глобальный обработчик для горячей клавиши поиска (Ctrl+F / Cmd+F),
@@ -78,8 +115,10 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
     }
   }, [deleteChat, currentSessionId, navigate]);
 
+  const sidebarClasses = `${styles.sidebar} ${isContentScrollable ? styles.isScrollable : ''}`;
+
   return (
-    <nav className={styles.sidebar}>
+    <nav className={sidebarClasses}>
       <div className={styles.sidebarTop}>
         <SearchInput
             ref={searchInputRef}
@@ -91,7 +130,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         />
       </div>
 
-      <div className={`${styles.sidebarContent} customScrollbar`}>
+      <div ref={contentRef} className={`${styles.sidebarContent} customScrollbar`}>
         {isLoading && <div className={styles.centered}><div className={styles.spinner} role="status" aria-label="Загрузка чатов"></div></div>}
 
         {!isLoading && sessions.length === 0 && (

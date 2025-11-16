@@ -1,4 +1,5 @@
 <#-- @ftlvariable name="personality_injection" type="java.lang.String" -->
+<#-- @ftlvariable name="history_summary" type="java.lang.String" -->
 <#-- @ftlvariable name="userProvidedContext" type="java.lang.String" -->
 <#-- @ftlvariable name="structuredContext" type="java.lang.String" -->
 <#-- @ftlvariable name="question" type="java.lang.String" -->
@@ -50,6 +51,11 @@ ${personality_injection}
 </example>
 
 --- ДАННЫЕ ДЛЯ ТЕКУЩЕЙ ЗАДАЧИ ---
+
+<#if history_summary?? && history_summary?has_content && history_summary != "Это начало нового диалога.">
+**ПРЕДЫДУЩИЙ КОНТЕКСТ ДИАЛОГА (SUMMARY):**
+${history_summary}
+</#if>
 
 <#if userProvidedContext?? && userProvidedContext?has_content>
 **ВАЖНЫЙ КОНТЕКСТ ОТ ПОЛЬЗОВАТЕЛЯ (ИЗ ФАЙЛОВ, ИМЕЕТ ВЫСШИЙ ПРИОРИТЕТ):**
