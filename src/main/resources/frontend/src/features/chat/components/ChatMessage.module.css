@@ -41,6 +41,9 @@
 }
 
 
+/**
+ * Базовые стили для "балуна" с текстом сообщения.
+ */
 .bubble {
     padding: 0.75rem 1rem;
     border-radius: var(--radius);
@@ -53,13 +56,21 @@
 .bubble > :first-child { margin-top: 0; }
 .bubble > :last-child { margin-bottom: 0; }
 
+/**
+ * Стиль для сообщения пользователя.
+ * ИСПОЛЬЗУЕТСЯ `--accent` для визуальной консистентности с активными элементами.
+ */
 .userBubble {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
     border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
 }
 
+/**
+ * Стиль для сообщения ассистента.
+ * Убираем фон, чтобы контент (Markdown, источники) управлял своим отображением.
+ */
 .assistantBubble {
     background-color: transparent;
     color: hsl(var(--foreground));
@@ -68,6 +79,9 @@
     width: 100%;
 }
 
+/**
+ * Модификатор для сообщений об ошибках.
+ */
 .isError {
     background-color: hsla(var(--destructive), 0.1);
     border: 1px solid hsl(var(--destructive));
@@ -121,6 +135,7 @@
   50%, 100% { background-color: hsl(var(--muted-foreground)); opacity: 0.2; }
 }
 
+/* Стили для Markdown-контента внутри балуна */
 .bubble :global(p) { margin-top: 0; margin-bottom: 1rem; }
 .bubble :global(ul), .bubble :global(ol) { margin-top: 0; margin-bottom: 1rem; padding-left: 2rem; }
 .bubble :global(li) { margin-bottom: 0.25rem; }
@@ -145,6 +160,10 @@
 .markdownTable thead th { font-weight: 600; background-color: hsl(var(--muted)); }
 .markdownTable tbody tr:nth-of-type(odd) { background-color: hsl(var(--accent)); }
 
+/**
+ * Контейнер для мета-информации и кнопок действий под сообщением.
+ * Появляется при наведении.
+ */
 .messageMetaContainer {
     display: flex;
     align-items: center;

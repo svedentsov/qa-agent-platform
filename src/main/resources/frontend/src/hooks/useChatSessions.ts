@@ -91,7 +91,7 @@ export function useChatSessions(searchTerm?: string) {
     });
 
     return {
-        sessions: data ?? [], // <-- КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: Гарантируем, что всегда возвращается массив.
+        sessions: data ?? [],
         ...queryInfo,
         createChat: createChatMutation.mutateAsync,
         deleteChat: deleteChatMutation.mutate,
