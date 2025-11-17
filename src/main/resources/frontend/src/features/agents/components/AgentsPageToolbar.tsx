@@ -1,7 +1,8 @@
-import React, { FC, useRef, useEffect } from 'react';
+import React, { FC, useRef } from 'react';
 import { AgentLevel } from '../../../types';
 import { SearchInput } from '../../../components/SearchInput';
 import { useAgentsPageStore } from '../useAgentsPageStore';
+import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import styles from './AgentsPageToolbar.module.css';
 
 const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
@@ -14,19 +15,8 @@ const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
 export const AgentsPageToolbar: FC = () => {
     const { searchTerm, setSearchTerm, levelFilter, setLevelFilter } = useAgentsPageStore();
     const filterGroupRef = useRef<HTMLDivElement>(null);
-    const highlightRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-        const group = filterGroupRef.current;
-        const highlight = highlightRef.current;
-        if (!group || !highlight) return;
-
-        const activeButton = group.querySelector(`.${styles.active}`) as HTMLElement;
-        if (activeButton) {
-            highlight.style.width = `${activeButton.offsetWidth}px`;
-            highlight.style.transform = `translateX(${activeButton.offsetLeft}px)`;
-        }
-    }, [levelFilter]);
+    const highlightStyle = useSlidingHighlight(filterGroupRef, levelFilter, { direction: 'horizontal' });
 
     return (
       <div className={styles.toolbar}>
@@ -38,10 +28,11 @@ export const AgentsPageToolbar: FC = () => {
               />
           </div>
           <div ref={filterGroupRef} className={styles.filterGroup}>
-              <div ref={highlightRef} className={styles.highlight}></div>
+              <div className={styles.highlight} style={highlightStyle}></div>
               {LEVELS.map(level => (
                   <button
                       key={level}
+                      data-highlight-id={level}
                       onClick={() => setLevelFilter(level)}
                       className={`${styles.filterButton} ${levelFilter === level ? styles.active : ''}`}
                   >

@@ -87,6 +87,13 @@ export const ChatInput: FC<ChatInputProps> = ({
   const formClassName = `${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`;
   const containerClassName = `${styles.chatInputContainer} ${showTopBorder ? styles.showBorder : ''}`;
 
+  const submitButtonClasses = [
+      styles.submitButton,
+      isLoading && styles.stopState,
+      isLoading && styles.pulsing
+  ].filter(Boolean).join(' ');
+
+
   return (
     <div className={containerClassName}>
       {showScrollButton && <ScrollToBottomButton onClick={() => onScrollToBottom()} />}
@@ -126,7 +133,7 @@ export const ChatInput: FC<ChatInputProps> = ({
               type={isLoading ? 'button' : 'submit'}
               onClick={isLoading ? onStopGenerating : undefined}
               disabled={isSendDisabled && !isLoading}
-              className={`${styles.submitButton} ${isLoading ? styles.stopState : ''}`}
+              className={submitButtonClasses}
               aria-label={isLoading ? "Остановить генерацию" : "Отправить сообщение"}
             >
               {isLoading ? (

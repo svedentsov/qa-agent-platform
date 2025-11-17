@@ -67,7 +67,7 @@ services:
       - ollama-data:/root/.ollama
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "curl -sS http://localhost:11434/ | grep -q 'Ollama is running'" ]
+      test: [ "CMD-SHELL", "curl -f http://localhost:11434/api/tags || exit 1" ]
       interval: 10s
       timeout: 15s
       retries: 5

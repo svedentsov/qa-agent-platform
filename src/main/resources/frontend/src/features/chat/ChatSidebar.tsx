@@ -4,6 +4,7 @@ import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useSlidingHighlight } from '../../hooks/useSlidingHighlight';
 import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
@@ -31,21 +32,16 @@ const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
         const element = ref.current;
         if (!element) return;
 
-        // Функция для проверки наличия прокрутки
         const checkForScroll = () => {
             const hasScrollbar = element.scrollHeight > element.clientHeight;
             setIsScrollable(hasScrollbar);
         };
 
-        // ResizeObserver будет вызывать проверку при любом изменении размера
-        // контейнера или его содержимого.
         const resizeObserver = new ResizeObserver(checkForScroll);
         resizeObserver.observe(element);
 
-        // Первоначальная проверка при монтировании
         checkForScroll();
 
-        // Очистка при размонтировании
         return () => resizeObserver.disconnect();
     }, [ref]);
 
@@ -69,19 +65,15 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { notifications, clearNotification } = useNotificationStore();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const navListRef = useRef<HTMLUListElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
-  /**
-   * Устанавливает глобальный обработчик для горячей клавиши поиска (Ctrl+F / Cmd+F),
-   * который работает независимо от раскладки клавиатуры (английской или русской).
-   * Эта реализация является эталонной, так как не нарушает системное поведение
-   * для `Ctrl+A` (Выделить все).
-   */
+  // Ключевое изменение: применяем наш хук для анимации
+  const highlightStyle = useSlidingHighlight(navListRef, currentSessionId, { direction: 'vertical' });
+
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      // Проверяем Cmd (macOS) или Ctrl (Windows/Linux)
       const isModifierPressed = event.metaKey || event.ctrlKey;
-      // Проверяем символ 'f' или русскую 'а', которая находится на той же физической клавише.
       const isSearchKey = event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'а';
 
       if (isModifierPressed && isSearchKey) {
@@ -140,19 +132,22 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         )}
 
         {!isLoading && sessions.length > 0 && (
-          <ul className={styles.navList}>
-            {sessions.map(session => (
-              <li key={session.sessionId}>
-                <ChatListItem
-                  session={session}
-                  isActive={session.sessionId === currentSessionId}
-                  hasNotification={notifications.has(session.sessionId)}
-                  onNavigate={handleNavigation}
-                  onDelete={() => handleDelete(session.sessionId)}
-                />
-              </li>
-            ))}
-          </ul>
+          <div className={styles.navListWrapper}>
+            <div className={styles.highlight} style={highlightStyle} />
+            <ul ref={navListRef} className={styles.navList}>
+              {sessions.map(session => (
+                <li key={session.sessionId} data-highlight-id={session.sessionId}>
+                  <ChatListItem
+                    session={session}
+                    isActive={session.sessionId === currentSessionId}
+                    hasNotification={notifications.has(session.sessionId)}
+                    onNavigate={handleNavigation}
+                    onDelete={() => handleDelete(session.sessionId)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 

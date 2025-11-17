@@ -1,4 +1,4 @@
-import React, { FC, useCallback, useRef, useState } from 'react';
+import React, { FC, useCallback, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useScrollManager } from '../../hooks/useScrollManager';
 import { useVisibleMessages } from '../../hooks/useVisibleMessages';
@@ -9,6 +9,7 @@ import { useChatSessions } from '../../hooks/useChatSessions';
 import { useFeedback } from '../../hooks/useFeedback';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useScrollPositionStore } from '../../state/useScrollPositionStore';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
 import styles from './App.module.css';
@@ -49,7 +50,33 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const activeBranches = currentSessionData?.activeBranches || {};
 
   const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
+
+  // Ключевое изменение: Убираем sessionId из вызова useScrollManager, так как он больше не нужен внутри хука.
   const { containerRef, messagesEndRef, showScrollButton, showTopBorder, scrollToBottom } = useScrollManager([visibleMessages, isStreaming]);
+  const { setScrollPosition, getScrollPosition } = useScrollPositionStore();
+  const prevSessionIdRef = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container || isLoadingHistory) return;
+
+    const savedPosition = getScrollPosition(sessionId);
+    if (savedPosition !== undefined) {
+      container.scrollTop = savedPosition;
+    } else {
+      scrollToBottom('auto');
+    }
+
+    const prevSessionId = prevSessionIdRef.current;
+    prevSessionIdRef.current = sessionId;
+
+    return () => {
+      if (prevSessionId && container) {
+        setScrollPosition(prevSessionId, container.scrollTop);
+      }
+    };
+  }, [sessionId, isLoadingHistory, containerRef, getScrollPosition, setScrollPosition, scrollToBottom]);
+
 
   const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
     updateMessage({ messageId, newContent });

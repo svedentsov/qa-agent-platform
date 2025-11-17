@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { MessageSquare, Files, Shapes, BookText } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
+import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { Tooltip } from './Tooltip';
 import { ThemeToggle } from './ThemeToggle';
 import { SidebarButton } from './SidebarButton';
@@ -35,56 +36,53 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
     />
   );
 
-  if (isCollapsed) {
-      return <Tooltip content={label} position="right">{button}</Tooltip>;
-  }
-
-  return button;
+  // Оборачиваем кнопку в li для корректной работы хука позиционирования
+  return (
+      <li data-highlight-id={href}>
+          {isCollapsed ? <Tooltip content={label} position="right">{button}</Tooltip> : button}
+      </li>
+  );
 };
 
 
 /**
  * Корневая боковая панель (sidebar) для глобальной навигации по приложению.
- * <p>
- * Отображает основные разделы: "Чаты", "Файлы", "Агенты", "API Docs", а также
- * предоставляет доступ к глобальным действиям, таким как смена темы.
- * Адаптируется к свернутому (icon-only) режиму.
+ * @returns {React.ReactElement}
  */
 export const RootSidebar: React.FC = () => {
     const { pathname } = useRouter();
     const isCollapsed = useThemeStore(state => state.sidebarMode === 'icon');
+    const navRef = useRef<HTMLUListElement>(null);
+
+    const navItems = [
+        { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
+        { href: "/files", label: "Файлы", icon: <Files size={20} /> },
+        { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },
+        { href: "/docs", label: "API Docs", icon: <BookText size={20} /> },
+    ];
+
+    // Определяем ID активного элемента навигации
+    const activeNavId = navItems.find(item => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
+
+    // Используем наш кастомный хук для вертикальной анимации
+    const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' });
 
     return (
         <aside className={styles.rootSidebar}>
             <nav className={styles.nav}>
-                <NavItem
-                    href="/chat"
-                    label="Чаты"
-                    icon={<MessageSquare size={20} />}
-                    isActive={pathname.startsWith('/chat') || pathname === '/'}
-                    isCollapsed={isCollapsed}
-                />
-                <NavItem
-                    href="/files"
-                    label="Файлы"
-                    icon={<Files size={20} />}
-                    isActive={pathname.startsWith('/files')}
-                    isCollapsed={isCollapsed}
-                />
-                <NavItem
-                    href="/agents"
-                    label="Агенты"
-                    icon={<Shapes size={20} />}
-                    isActive={pathname.startsWith('/agents')}
-                    isCollapsed={isCollapsed}
-                />
-                <NavItem
-                    href="/docs"
-                    label="API Docs"
-                    icon={<BookText size={20} />}
-                    isActive={pathname.startsWith('/docs')}
-                    isCollapsed={isCollapsed}
-                />
+                <div className={styles.highlight} style={highlightStyle} />
+                <ul ref={navRef} className={styles.navList}>
+                    {navItems.map(item => (
+                       <NavItem
+                           key={item.href}
+                           href={item.href}
+                           label={item.label}
+                           icon={item.icon}
+                           isActive={activeNavId === item.href}
+                           isCollapsed={isCollapsed}
+                       />
+                    ))}
+                </ul>
             </nav>
             <div className={styles.sidebarFooter}>
                 <ThemeToggle isCollapsed={isCollapsed} />

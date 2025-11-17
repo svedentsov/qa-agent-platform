@@ -51,8 +51,8 @@ WORKDIR /app
 # мерой безопасности для минимизации ущерба в случае компрометации приложения.
 RUN groupadd --system --gid 1000 appgroup && useradd --system --uid 1000 --gid appgroup appuser
 
-# Копируем собранный JAR-файл бэкенда из этапа сборки.
-COPY --from=builder /app/build/libs/*.jar app.jar
+# Копируем собранный JAR-файл бэкенда из этапа сборки. Используем явное имя файла.
+COPY --from=builder /app/build/libs/app.jar app.jar
 
 # Устанавливаем владельца для файлов приложения.
 RUN chown appuser:appgroup app.jar

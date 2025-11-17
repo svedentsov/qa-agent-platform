@@ -39,10 +39,11 @@
     text-align: left;
     font-size: var(--font-size-sm);
     font-weight: 500;
-    transition: background-color 0.2s;
+    transition: background-color 0.2s, box-shadow 0.2s;
     box-sizing: border-box;
     width: 100%;
     border-radius: var(--radius);
+    box-shadow: none;
 }
 
 .newChatButton:hover {
@@ -93,6 +94,10 @@
     padding: 1rem;
 }
 
+.navListWrapper {
+    position: relative;
+}
+
 .navList {
     list-style: none;
     padding: 0;
@@ -101,6 +106,19 @@
     flex-direction: column;
     gap: 0.25rem;
 }
+
+.highlight {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background-color: hsl(var(--accent));
+    border-radius: var(--radius);
+    box-shadow: none;
+    /* Ключевое изменение: Удаляем transition отсюда. Теперь им управляет хук. */
+    z-index: 1;
+    pointer-events: none; /* Позволяет кликам "проходить" сквозь себя */
+}
+
 
 .navLink {
     display: flex;
@@ -120,17 +138,20 @@
     width: 100%;
     box-sizing: border-box;
     border-radius: var(--radius);
+    position: relative; /* Чтобы быть над подсветкой */
+    z-index: 2;
+    transition: color 0.2s ease-in-out; /* Добавляем плавный переход для цвета текста */
 }
 
-.navLink:hover {
-    background-color: hsl(var(--accent));
+.navLink:hover:not(.active) {
     color: hsl(var(--accent-foreground));
 }
 
 .navLink.active {
-    background-color: hsl(var(--accent));
+    background-color: transparent;
     color: hsl(var(--accent-foreground));
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
+    box-shadow: none;
 }
 
 

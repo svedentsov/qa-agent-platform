@@ -13,12 +13,35 @@
 
 /**
  * Контейнер для основной навигации.
+ * Ключевое изменение: position: relative делает его точкой отсчета
+ * для абсолютно позиционированного элемента-подсветки.
  */
 .nav {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 0 1rem;
+}
+
+/* Новый список для элементов навигации */
+.navList {
+    list-style: none;
+    padding: 0;
+    margin: 0;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0 1rem;
+}
+
+/* Новый элемент-подсветка для вертикального меню */
+.highlight {
+    position: absolute;
+    left: 1rem; /* Совпадает с горизонтальным padding'ом .nav */
+    right: 1rem; /* Совпадает с горизонтальным padding'ом .nav */
+    background-color: hsl(var(--primary));
+    border-radius: var(--radius);
+    /* Ключевое изменение: Удаляем transition отсюда. Теперь им управляет хук. */
+    z-index: 1;
 }
 
 /**

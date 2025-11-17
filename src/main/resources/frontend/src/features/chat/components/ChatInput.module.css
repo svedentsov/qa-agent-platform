@@ -28,7 +28,7 @@
 .inputRow {
     display: flex;
     gap: 0.75rem; /* Отступ между полем ввода и кнопкой "Отправить" */
-    align-items: stretch;
+    align-items: flex-end;
 }
 
 .inputWrapper {
@@ -38,8 +38,11 @@
     background-color: hsl(var(--secondary));
     border-radius: var(--radius);
     border: 1px solid hsl(var(--border));
+    box-shadow: none;
     transition: box-shadow 0.2s ease-in-out, border-color 0.2s ease-in-out;
     overflow: hidden; /* Обрезаем углы дочерних элементов */
+    min-height: var(--control-height-lg);
+    box-sizing: border-box;
 }
 
 .textarea {
@@ -63,20 +66,22 @@
 }
 
 .submitButton {
+    position: relative; /* Необходимо для позиционирования псевдоэлемента */
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-height: 48px;
-    min-width: 48px;
+    min-height: var(--control-height-lg);
+    min-width: var(--control-height-lg);
     padding: 0 0.75rem;
-    border: none;
+    border: 1px solid hsl(var(--border));
     cursor: pointer;
     box-sizing: border-box;
-    transition: all 0.2s ease-in-out;
+    box-shadow: none;
+    transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out, border-color 0.2s ease-in-out;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border-radius: var(--radius); /* Скругляем кнопку */
+    border-radius: var(--radius);
 }
 
 .submitButton:hover:not(:disabled) {
@@ -87,11 +92,21 @@
     background-color: hsl(var(--secondary));
     color: hsl(var(--muted-foreground));
     cursor: not-allowed;
+    border-color: hsl(var(--border));
 }
 
 .stopState {
     background-color: hsl(var(--destructive));
     color: hsl(var(--destructive-foreground));
+    border-color: hsl(var(--border));
+}
+
+.pulsing::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    animation: pulse-stop 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .stopState:hover {
@@ -114,6 +129,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    /* Ключевое изменение: Используем новый размер */
     width: 48px;
     height: 48px;
     flex-shrink: 0;
@@ -195,4 +211,13 @@
 
 @keyframes spinner-border {
     to { transform: rotate(360deg); }
+}
+
+@keyframes pulse-stop {
+    0%, 100% {
+        box-shadow: 0 0 0 0 hsla(var(--ring), 0.4);
+    }
+    50% {
+        box-shadow: 0 0 0 4px hsla(var(--ring), 0);
+    }
 }

@@ -6,7 +6,7 @@
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));
     background-color: transparent;
-    transition: background-color 0.2s, color 0.2s;
+    transition: color 0.2s; /* Ключевое изменение: убираем transition для background-color */
     text-decoration: none;
     font-size: var(--font-size-sm);
     font-weight: 500;
@@ -16,6 +16,8 @@
     border: none;
     cursor: pointer;
     text-align: left;
+    position: relative;
+    z-index: 2;
 }
 
 :global(.sidebar-collapsed) .button {
@@ -23,13 +25,11 @@
     padding: 0.6rem;
 }
 
-.button:hover {
-    background-color: hsl(var(--accent));
+.button:hover:not(.active) {
     color: hsl(var(--accent-foreground));
 }
 
 .button.active {
-    background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
 }
 
