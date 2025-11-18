@@ -30,14 +30,61 @@ const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ 
     );
 };
 
+/**
+ * Функция для очистки контента от RAG-обертки (JSON), если она присутствует.
+ * Поддерживает как полный JSON, так и потоковый (частичный).
+ */
+const cleanRagContent = (text: string): string => {
+    if (!text) return '';
+    const trimmed = text.trim();
+
+    // Эвристика: если похоже на начало нашего JSON-ответа
+    if (trimmed.startsWith('{') && (trimmed.includes('"extractedFacts"') || trimmed.includes('"finalAnswer"'))) {
+        try {
+            // Попытка 1: Если JSON валиден (генерация завершена)
+            const parsed = JSON.parse(trimmed);
+            if (parsed.finalAnswer) {
+                return parsed.finalAnswer;
+            }
+        } catch (e) {
+            // Попытка 2: Потоковый/невалидный JSON. Используем Regex для извлечения finalAnswer.
+            // Ищем контент после "finalAnswer": " и до конца (или до закрывающей кавычки)
+            const match = /"finalAnswer"\s*:\s*"(.*)/s.exec(text);
+            if (match && match[1]) {
+                // Убираем экранирование и потенциальный "хвост" JSON
+                let content = match[1];
+                // Если строка заканчивается на "}", скорее всего это конец JSON, убираем его
+                if (content.endsWith('"}')) {
+                     content = content.slice(0, -2);
+                } else if (content.endsWith('"} \n')) { // Возможные пробелы
+                     content = content.slice(0, -4); // Примерно
+                }
+
+                // Простая замена экранированных символов, характерных для JSON
+                return content
+                    .replace(/\\n/g, '\n')
+                    .replace(/\\"/g, '"')
+                    .replace(/\\\\/g, '\\');
+            }
+        }
+    }
+    return text;
+};
+
 
 /**
  * Презентационный компонент, отвечающий за рендеринг содержимого сообщения.
+ * Включает логику очистки RAG-ответов от JSON-обертки.
  * @param {MessageContentProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
 export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, highlightTerm, onSave, onCancel }) => {
   const isUser = message.type === 'user';
+
+  // Вычисляем текст для отображения. Для ассистента пытаемся извлечь суть из JSON.
+  const displayContent = useMemo(() => {
+      return isUser ? message.text : cleanRagContent(message.text);
+  }, [message.text, isUser]);
 
   const markdownComponents = useMemo(() => ({
       p: ({ children }: { children?: React.ReactNode }) => (
@@ -59,6 +106,7 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
   }), [highlightTerm]);
 
   if (isEditing) {
+    // При редактировании показываем исходный (сырой) текст, чтобы не потерять данные
     return <MessageEditor initialText={message.text} onSave={onSave} onCancel={onCancel} />;
   }
 
@@ -68,7 +116,7 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
   return (
       <div className={`${styles.bubble} ${contentBubbleClass} ${errorClass}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-          {message.text || (message.error ? `**Ошибка:** ${message.error}` : '')}
+          {displayContent || (message.error ? `**Ошибка:** ${message.error}` : '')}
         </ReactMarkdown>
       </div>
   );

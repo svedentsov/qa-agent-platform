@@ -9,6 +9,9 @@ import com.example.ragollama.rag.pipeline.RagPipelineStep;
 import com.example.ragollama.rag.postprocessing.RagPostProcessingOrchestrator;
 import com.example.ragollama.rag.postprocessing.RagProcessingContext;
 import com.example.ragollama.shared.task.TaskLifecycleService;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.ai.chat.messages.Message;
@@ -18,14 +21,11 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Главный сервис-оркестратор, управляющий выполнением RAG-конвейера в реактивном стиле.
- * <p>
- * Отвечает за последовательное выполнение всех шагов конвейера (предобработка запроса,
- * извлечение, ранжирование, генерация) и запуск асинхронных задач постобработки
- * (логирование, сбор метрик, верификация).
  */
 @Slf4j
 @Service
@@ -36,23 +36,20 @@ public class RagPipelineOrchestrator {
     private final GenerationStep generationStep;
     private final AuditLoggingService auditLoggingService;
     private final TaskLifecycleService taskLifecycleService;
+    private final JsonExtractorUtil jsonExtractorUtil;
+    private final ObjectMapper objectMapper;
 
-    /**
-     * Конструктор для внедрения зависимостей. Автоматически разделяет все шаги
-     * конвейера на те, что выполняются до генерации, и сам шаг генерации.
-     *
-     * @param allPipelineSteps           Список всех бинов, реализующих {@link RagPipelineStep}.
-     * @param postProcessingOrchestrator Оркестратор для задач постобработки.
-     * @param auditLoggingService        Сервис для записи аудиторских логов.
-     * @param taskLifecycleService       Сервис для управления жизненным циклом задач.
-     */
     public RagPipelineOrchestrator(List<RagPipelineStep> allPipelineSteps,
                                    RagPostProcessingOrchestrator postProcessingOrchestrator,
                                    AuditLoggingService auditLoggingService,
-                                   TaskLifecycleService taskLifecycleService) {
+                                   TaskLifecycleService taskLifecycleService,
+                                   JsonExtractorUtil jsonExtractorUtil,
+                                   ObjectMapper objectMapper) {
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
+        this.jsonExtractorUtil = jsonExtractorUtil;
+        this.objectMapper = objectMapper;
 
         this.generationStep = allPipelineSteps.stream()
                 .filter(GenerationStep.class::isInstance)
@@ -70,14 +67,6 @@ public class RagPipelineOrchestrator {
 
     /**
      * Выполняет полный RAG-конвейер для не-потокового (async) запроса.
-     *
-     * @param query               Исходный запрос пользователя.
-     * @param history             История сообщений из чата.
-     * @param topK                Количество извлекаемых документов.
-     * @param similarityThreshold Порог схожести.
-     * @param sessionId           ID сессии чата.
-     * @param taskId              ID асинхронной задачи.
-     * @return {@link Mono} с финальным, обогащенным ответом {@link RagAnswer}.
      */
     public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
         final String requestId = MDC.get("requestId");
@@ -85,93 +74,119 @@ public class RagPipelineOrchestrator {
 
         return executePreGenerationPipeline(initialContext)
                 .flatMap(generationStep::process)
-                .doOnNext(finalContext -> {
-                    auditLoggingService.logInteraction(
-                            requestId,
-                            taskId,
-                            finalContext.sessionId(),
-                            finalContext.originalQuery(),
-                            finalContext.finalAnswer().sourceCitations(),
-                            finalContext.finalPrompt().getContents(),
-                            finalContext.finalAnswer().answer(),
-                            finalContext.finalAnswer().queryFormationHistory()
-                    ).subscribe();
+                .map(finalContext -> {
+                    String rawAnswer = finalContext.finalAnswer().answer();
+                    String cleanAnswer = extractFinalAnswer(rawAnswer);
 
-                    var processingContext = new RagProcessingContext(
-                            requestId, finalContext.originalQuery(), finalContext.rerankedDocuments(),
-                            finalContext.finalPrompt(), finalContext.finalAnswer(), finalContext.sessionId());
-                    postProcessingOrchestrator.process(processingContext);
+                    RagAnswer cleanedRagAnswer = new RagAnswer(
+                            cleanAnswer,
+                            finalContext.finalAnswer().sourceCitations(),
+                            finalContext.finalAnswer().queryFormationHistory(),
+                            finalContext.finalAnswer().finalPrompt(),
+                            finalContext.finalAnswer().trustScoreReport(),
+                            finalContext.finalAnswer().validationReport()
+                    );
+
+                    return finalContext.withFinalAnswer(cleanedRagAnswer);
+                })
+                .doOnNext(finalContext -> {
+                    triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
+                            finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents());
                 })
                 .map(RagFlowContext::finalAnswer);
     }
 
     /**
      * Выполняет полный RAG-конвейер для потокового (stream) запроса.
-     *
-     * @param query               Исходный запрос пользователя.
-     * @param history             История сообщений из чата.
-     * @param topK                Количество извлекаемых документов.
-     * @param similarityThreshold Порог схожести.
-     * @param sessionId           ID сессии чата.
-     * @param taskId              ID асинхронной задачи.
-     * @return {@link Flux} со структурированными частями ответа {@link StreamingResponsePart}.
+     * <p>
+     * Исправлено: Убрано использование .share(), чтобы избежать race condition при подписке.
+     * Вместо этого состояние накапливается в локальных переменных внутри замыкания flatMapMany.
      */
     public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
         final String requestId = MDC.get("requestId");
         RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
         return executePreGenerationPipeline(initialContext).flatMapMany(context -> {
-            Flux<StreamingResponsePart> sharedStream = generationStep.generateStructuredStream(
-                    context.finalPrompt(),
-                    context.rerankedDocuments(),
-                    context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of()
-            ).share();
+            // Локальные аккумуляторы состояния для данного конкретного запроса
+            // StringBuilder не потокобезопасен, но в реактивном потоке события обрабатываются последовательно
+            StringBuilder fullResponseBuilder = new StringBuilder();
+            AtomicReference<String> finalPromptRef = new AtomicReference<>(context.finalPrompt().getContents());
+            // Используем CopyOnWriteArrayList на случай, если Sources придут несколько раз (редко, но безопасно)
+            List<SourceCitation> citationsRef = new CopyOnWriteArrayList<>();
 
-            // Собираем полный ответ в фоне для логирования и постобработки,
-            // подписываясь на тот же "горячий" поток.
-            sharedStream.collectList().subscribe(parts -> {
-                String fullAnswer = parts.stream()
-                        .filter(p -> p instanceof StreamingResponsePart.Content)
-                        .map(p -> ((StreamingResponsePart.Content) p).text())
-                        .collect(Collectors.joining());
+            return generationStep.generateStructuredStream(
+                            context.finalPrompt(),
+                            context.rerankedDocuments(),
+                            context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of()
+                    )
+                    .doOnNext(part -> {
+                        // Накапливаем данные по мере прохождения потока
+                        if (part instanceof StreamingResponsePart.Content content) {
+                            fullResponseBuilder.append(content.text());
+                        } else if (part instanceof StreamingResponsePart.Sources sources) {
+                            citationsRef.addAll(sources.sources());
+                            if (sources.finalPrompt() != null) {
+                                finalPromptRef.set(sources.finalPrompt());
+                            }
+                        }
+                    })
+                    .doOnComplete(() -> {
+                        // Логика, выполняемая ПОСЛЕ успешного завершения потока
+                        String fullRawAnswer = fullResponseBuilder.toString();
+                        String cleanAnswer = extractFinalAnswer(fullRawAnswer);
+                        String finalPrompt = finalPromptRef.get();
 
-                String finalPrompt = parts.stream()
-                        .filter(p -> p instanceof StreamingResponsePart.Sources)
-                        .map(p -> ((StreamingResponsePart.Sources) p).finalPrompt())
-                        .findFirst()
-                        .orElse(context.finalPrompt().getContents());
+                        RagAnswer answerForPostProcessing = new RagAnswer(
+                                cleanAnswer,
+                                citationsRef,
+                                context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of(),
+                                finalPrompt
+                        );
 
-                List<SourceCitation> citations = parts.stream()
-                        .filter(p -> p instanceof StreamingResponsePart.Sources)
-                        .flatMap(p -> ((StreamingResponsePart.Sources) p).sources().stream())
-                        .toList();
-
-                RagAnswer answerForPostProcessing = new RagAnswer(fullAnswer, citations, context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of(), finalPrompt);
-
-                auditLoggingService.logInteraction(
-                        requestId, taskId, sessionId, query, citations,
-                        finalPrompt, fullAnswer, answerForPostProcessing.queryFormationHistory()
-                ).subscribe();
-
-                var processingContext = new RagProcessingContext(requestId, query, context.rerankedDocuments(),
-                        context.finalPrompt(), answerForPostProcessing, sessionId);
-                postProcessingOrchestrator.process(processingContext);
-            });
-
-            return sharedStream; // Возвращаем "горячий" поток клиенту
+                        // Запускаем аудит и постобработку асинхронно
+                        triggerPostProcessing(requestId, taskId, sessionId, query, answerForPostProcessing,
+                                context.rerankedDocuments(), finalPrompt);
+                    })
+                    .doOnError(e -> log.error("Ошибка в потоке генерации для задачи {}: {}", taskId, e.getMessage()));
         });
     }
 
-    /**
-     * Последовательно выполняет все шаги конвейера до этапа генерации.
-     *
-     * @param initialContext Начальный контекст запроса.
-     * @return {@link Mono} с обогащенным контекстом, готовым для генерации.
-     */
     private Mono<RagFlowContext> executePreGenerationPipeline(RagFlowContext initialContext) {
-        // Используем reduce для последовательного применения каждого шага к контексту
         return Flux.fromIterable(preGenerationSteps)
                 .reduce(Mono.just(initialContext), (contextMono, step) -> contextMono.flatMap(step::process))
-                .flatMap(mono -> mono); // Разворачиваем Mono<Mono<Context>> в Mono<Context>
+                .flatMap(mono -> mono);
+    }
+
+    /**
+     * Запускает асинхронные задачи аудита и постобработки.
+     */
+    private void triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
+                                       RagAnswer answer, List<org.springframework.ai.document.Document> documents, String promptContent) {
+        auditLoggingService.logInteraction(
+                requestId, taskId, sessionId, query, answer.sourceCitations(),
+                promptContent, answer.answer(), answer.queryFormationHistory()
+        ).subscribe();
+
+        var processingContext = new RagProcessingContext(requestId, query, documents,
+                new org.springframework.ai.chat.prompt.Prompt(promptContent), answer, sessionId);
+        postProcessingOrchestrator.process(processingContext);
+    }
+
+    private String extractFinalAnswer(String rawText) {
+        if (rawText == null || rawText.isBlank()) return "";
+        if (!rawText.trim().startsWith("{")) return rawText;
+
+        try {
+            String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
+            if (jsonBlock.isEmpty()) return rawText;
+
+            JsonNode rootNode = objectMapper.readTree(jsonBlock);
+            if (rootNode.has("finalAnswer")) {
+                return rootNode.get("finalAnswer").asText();
+            }
+        } catch (Exception e) {
+            log.warn("Не удалось извлечь finalAnswer из JSON-ответа LLM.", e);
+        }
+        return rawText;
     }
 }

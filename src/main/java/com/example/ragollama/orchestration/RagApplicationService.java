@@ -1,11 +1,13 @@
 package com.example.ragollama.orchestration;
 
 import com.example.ragollama.chat.domain.ChatHistoryService;
-import com.example.ragollama.chat.domain.model.MessageRole;
 import com.example.ragollama.rag.api.dto.RagQueryRequest;
 import com.example.ragollama.rag.api.dto.RagQueryResponse;
 import com.example.ragollama.rag.api.dto.StreamingResponsePart;
 import com.example.ragollama.rag.pipeline.steps.RagPipelineOrchestrator;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -22,9 +24,7 @@ import java.util.UUID;
 /**
  * Сервис-фасад для RAG, адаптированный для реактивного стека.
  * <p>
- * Является мостом между универсальным оркестратором и специализированным
- * RAG-конвейером. Отвечает за управление диалогом в контексте RAG-запроса,
- * включая корректную сборку истории сообщений.
+ * Добавлена логика очистки JSON-ответов перед сохранением в историю чата.
  */
 @Service
 @Slf4j
@@ -34,25 +34,20 @@ public class RagApplicationService {
     private final RagPipelineOrchestrator ragPipelineOrchestrator;
     private final DialogManager dialogManager;
     private final ChatHistoryService chatHistoryService;
+    private final JsonExtractorUtil jsonExtractorUtil;
+    private final ObjectMapper objectMapper;
 
     /**
      * Асинхронно обрабатывает RAG-запрос в режиме "запрос-ответ".
-     *
-     * @param request DTO с запросом от пользователя.
-     * @param taskId  ID асинхронной задачи, связанной с этим запросом.
-     * @return {@link Mono} с полным, обогащенным ответом от RAG-системы.
      */
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session ->
-                        // 1. СНАЧАЛА загружаем историю
                         getHistoryForLlm(session.getSessionId())
                                 .flatMap(history -> {
-                                    // 2. ДОБАВЛЯЕМ текущее сообщение в память
                                     List<Message> messagesForLlm = new ArrayList<>(history);
                                     messagesForLlm.add(new UserMessage(request.query()));
 
-                                    // 3. Вызываем RAG-конвейер с корректной историей
                                     return ragPipelineOrchestrator.queryAsync(
                                                     request.query(),
                                                     messagesForLlm,
@@ -61,44 +56,38 @@ public class RagApplicationService {
                                                     session.getSessionId(),
                                                     taskId
                                             )
-                                            .flatMap(ragAnswer ->
-                                                    // 4. ПОСЛЕ ответа, сохраняем оба сообщения
-                                                    dialogManager.saveTurn(session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt())
-                                                            .thenReturn(new RagQueryResponse(
-                                                                    ragAnswer.answer(),
-                                                                    ragAnswer.sourceCitations(),
-                                                                    session.getSessionId(),
-                                                                    ragAnswer.queryFormationHistory(),
-                                                                    ragAnswer.finalPrompt(),
-                                                                    ragAnswer.trustScoreReport(),
-                                                                    ragAnswer.validationReport()
-                                                            ))
-                                            );
+                                            .flatMap(ragAnswer -> {
+                                                // В queryAsync оркестратор уже возвращает очищенный ответ (RagAnswer.answer)
+                                                // но мы используем его здесь для явности.
+                                                return dialogManager.saveTurn(session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt())
+                                                        .thenReturn(new RagQueryResponse(
+                                                                ragAnswer.answer(),
+                                                                ragAnswer.sourceCitations(),
+                                                                session.getSessionId(),
+                                                                ragAnswer.queryFormationHistory(),
+                                                                ragAnswer.finalPrompt(),
+                                                                ragAnswer.trustScoreReport(),
+                                                                ragAnswer.validationReport()
+                                                        ));
+                                            });
                                 })
                 );
     }
 
     /**
-     * Обрабатывает RAG-запрос в потоковом режиме (Server-Sent Events) с корректной
-     * обработкой отмены и персистентностью частичных результатов.
-     *
-     * @param request DTO с запросом от пользователя.
-     * @param taskId  ID асинхронной задачи.
-     * @return {@link Flux} со структурированными частями ответа.
+     * Обрабатывает RAG-запрос в потоковом режиме.
      */
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMapMany(session -> {
+                    // Используем StringBuilder для накопления сырого ответа
                     final StringBuilder fullResponseBuilder = new StringBuilder();
 
-                    // 1. СНАЧАЛА загружаем историю
                     return getHistoryForLlm(session.getSessionId())
                             .flatMapMany(history -> {
-                                // 2. ДОБАВЛЯЕМ текущее сообщение в память
                                 List<Message> messagesForLlm = new ArrayList<>(history);
                                 messagesForLlm.add(new UserMessage(request.query()));
 
-                                // 3. Вызываем RAG-конвейер с корректной историей
                                 return ragPipelineOrchestrator.queryStream(
                                                 request.query(),
                                                 messagesForLlm,
@@ -112,28 +101,45 @@ public class RagApplicationService {
                                                 fullResponseBuilder.append(content.text());
                                             }
                                         })
-                                        // 4. ПОСЛЕ завершения потока, сохраняем оба сообщения
                                         .doFinally(signalType -> {
                                             if (signalType == SignalType.CANCEL) {
-                                                log.warn("Поток для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
+                                                log.warn("Поток для задачи {} был отменен клиентом.", taskId);
                                             }
-                                            String fullResponse = fullResponseBuilder.toString();
-                                            // finalPrompt будет записан в аудит лог на более низком уровне
-                                            dialogManager.saveTurn(session, request.query(), fullResponse, taskId, null)
+
+                                            String rawResponse = fullResponseBuilder.toString();
+                                            // Очищаем ответ от JSON-обертки перед сохранением в БД
+                                            String cleanResponse = extractFinalAnswer(rawResponse);
+
+                                            dialogManager.saveTurn(session, request.query(), cleanResponse, taskId, null)
                                                     .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) RAG-ответа", error));
                                         });
                             });
                 });
     }
 
-    /**
-     * Получает историю сообщений для передачи в LLM.
-     *
-     * @param sessionId ID сессии.
-     * @return {@link Mono} со списком сообщений.
-     */
     private Mono<List<Message>> getHistoryForLlm(UUID sessionId) {
-        // TODO: Вынести 10 в конфигурацию
         return chatHistoryService.getLastNMessages(sessionId, 10);
+    }
+
+    /**
+     * Извлекает чистый текст ответа из JSON, если LLM вернула структурированный ответ.
+     */
+    private String extractFinalAnswer(String rawText) {
+        if (rawText == null || rawText.isBlank()) return "";
+        // Эвристика: если не начинается с фигурной скобки, считаем обычным текстом
+        if (!rawText.trim().startsWith("{")) return rawText;
+
+        try {
+            String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
+            if (jsonBlock.isEmpty()) return rawText;
+
+            JsonNode rootNode = objectMapper.readTree(jsonBlock);
+            if (rootNode.has("finalAnswer")) {
+                return rootNode.get("finalAnswer").asText();
+            }
+        } catch (Exception e) {
+            log.warn("Не удалось извлечь finalAnswer из ответа при сохранении истории. Сохраняется сырой текст.", e);
+        }
+        return rawText;
     }
 }
