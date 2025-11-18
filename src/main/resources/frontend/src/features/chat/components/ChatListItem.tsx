@@ -61,6 +61,19 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     setIsEditing(false);
     if (editingName.trim() && editingName !== session.chatName) {
       renameChat({ sessionId: session.sessionId, newName: editingName.trim() });
+    } else {
+      // Если имя не изменилось или пустое, возвращаем старое значение
+      setEditingName(session.chatName);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      // Отмена редактирования: возвращаем старое имя и закрываем инпут
+      setEditingName(session.chatName);
+      setIsEditing(false);
     }
   };
 
@@ -93,6 +106,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
               value={editingName}
               onChange={(e) => setEditingName(e.target.value)}
               onBlur={handleSubmit}
+              onKeyDown={handleKeyDown}
               onClick={(e) => e.stopPropagation()}
               className={styles.renameInput}
               aria-label={`Новое имя для чата ${session.chatName}`}

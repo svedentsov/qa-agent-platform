@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { MessageSquare, Files, Shapes, BookText } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
+import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { Tooltip } from './Tooltip';
 import { ThemeToggle } from './ThemeToggle';
@@ -22,6 +23,20 @@ interface NavItemProps {
 
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollapsed }) => {
   const { navigate } = useRouter();
+  const lastActiveSessionId = useSessionStore(state => state.lastActiveSessionId);
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+
+    // Логика "умной" навигации для чата
+    if (href === '/chat' && lastActiveSessionId) {
+        // Если пользователь кликает на "Чаты" и у него был открыт чат -> возвращаем его туда
+        navigate(`/chat?sessionId=${lastActiveSessionId}`);
+    } else {
+        // Стандартная навигация
+        navigate(href);
+    }
+  };
 
   const button = (
     <SidebarButton
@@ -29,14 +44,10 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isCollap
       label={label}
       isActive={isActive}
       isCollapsed={isCollapsed}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(href);
-      }}
+      onClick={handleClick}
     />
   );
 
-  // Оборачиваем кнопку в li для корректной работы хука позиционирования
   return (
       <li data-highlight-id={href}>
           {isCollapsed ? <Tooltip content={label} position="right">{button}</Tooltip> : button}
@@ -64,7 +75,6 @@ export const RootSidebar: React.FC = () => {
     // Определяем ID активного элемента навигации
     const activeNavId = navItems.find(item => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
 
-    // Используем наш кастомный хук для вертикальной анимации
     const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' });
 
     return (

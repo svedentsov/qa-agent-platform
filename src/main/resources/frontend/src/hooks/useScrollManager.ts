@@ -5,14 +5,14 @@ const SCROLL_THRESHOLD = 10;
 
 /**
  * Хук для управления поведением прокрутки в контейнере сообщений чата.
- * @param {DependencyList} dependencies - Массив зависимостей, при изменении которых нужно проверять скролл.
+ * @param {DependencyList} dependencies - Массив зависимостей. Первым элементом должен быть массив сообщений.
  * @returns {{
  *  containerRef: React.RefObject<HTMLDivElement>,
  *  messagesEndRef: React.RefObject<HTMLDivElement>,
  *  showScrollButton: boolean,
  *  showTopBorder: boolean,
  *  scrollToBottom: (behavior?: ScrollBehavior) => void
- * }} - Состояние и функции для управления скроллом.
+ * }}
  */
 export function useScrollManager(dependencies: DependencyList) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -21,11 +21,26 @@ export function useScrollManager(dependencies: DependencyList) {
     const [showTopBorder, setShowTopBorder] = useState(false);
     const isScrollingRef = useRef(false);
 
-    // Ключевое изменение №1: Храним предыдущую длину массива сообщений.
+    // Храним предыдущую длину массива сообщений.
     const messages = (dependencies[0] as any[]) || [];
     const prevMessagesLengthRef = useRef(messages.length);
+    // Флаг для отслеживания первоначальной загрузки сообщений в сессии
+    const isInitialLoadRef = useRef(true);
 
     const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+        // Если требуется мгновенная прокрутка (auto) и у нас есть доступ к контейнеру,
+        // используем прямую установку scrollTop.
+        if (behavior === 'auto' && containerRef.current) {
+            // Используем requestAnimationFrame для гарантии того, что браузер успел пересчитать scrollHeight
+            requestAnimationFrame(() => {
+                if (containerRef.current) {
+                    containerRef.current.scrollTop = containerRef.current.scrollHeight;
+                }
+            });
+            return;
+        }
+
+        // Для плавной прокрутки используем scrollIntoView
         if (messagesEndRef.current) {
             isScrollingRef.current = true;
             messagesEndRef.current.scrollIntoView({ behavior });
@@ -65,9 +80,26 @@ export function useScrollManager(dependencies: DependencyList) {
     }, []);
 
     useEffect(() => {
-        if (isAtBottom && messages.length > prevMessagesLengthRef.current) {
-            scrollToBottom('smooth');
+        // Сброс флага при очистке сообщений (смена чата)
+        if (messages.length === 0) {
+            isInitialLoadRef.current = true;
+            prevMessagesLengthRef.current = 0;
+            return;
         }
+
+        const hasNewMessages = messages.length > prevMessagesLengthRef.current;
+
+        if (hasNewMessages) {
+            if (isInitialLoadRef.current) {
+                // Первоначальная загрузка: мгновенно прыгаем вниз
+                isInitialLoadRef.current = false;
+                scrollToBottom('auto');
+            } else if (isAtBottom) {
+                // Новые сообщения в активном чате: плавно скроллим
+                scrollToBottom('smooth');
+            }
+        }
+
         prevMessagesLengthRef.current = messages.length;
     }, [messages, isAtBottom, scrollToBottom]);
 

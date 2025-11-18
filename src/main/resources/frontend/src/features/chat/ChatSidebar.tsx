@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, RefObject } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, RefObject, useMemo } from 'react';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
@@ -21,9 +21,6 @@ interface ChatSidebarProps {
 
 /**
  * @description Кастомный хук для определения, является ли контент в элементе прокручиваемым.
- * Использует ResizeObserver для высокой производительности и надежности.
- * @param {RefObject<HTMLElement>} ref - Ref-объект на DOM-элемент, который нужно отслеживать.
- * @returns {boolean} Возвращает `true`, если контент прокручивается.
  */
 const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
     const [isScrollable, setIsScrollable] = useState(false);
@@ -51,11 +48,6 @@ const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
 
 /**
  * Компонент боковой панели, отображающий список чатов и управляющий навигацией и поиском.
- * <p>
- * Реализует эталонную, кросс-платформенную и независимую от раскладки клавиатуры
- * обработку горячей клавиши для фокуса на поиске (Ctrl+F / Cmd+F).
- * @param {ChatSidebarProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
  */
 export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { searchTerm, setSearchTerm } = useChatSidebarStore();
@@ -68,8 +60,17 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const navListRef = useRef<HTMLUListElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
-  // Ключевое изменение: применяем наш хук для анимации
-  const highlightStyle = useSlidingHighlight(navListRef, currentSessionId, { direction: 'vertical' });
+  // Создаем стабильный ключ, зависящий от порядка ID сессий.
+  // Если порядок меняется (например, после переименования), этот ключ изменится,
+  // заставляя хук пересчитать позицию подсветки.
+  const sessionOrderKey = useMemo(() => sessions.map(s => s.sessionId).join(','), [sessions]);
+
+  const highlightStyle = useSlidingHighlight(
+      navListRef,
+      currentSessionId,
+      { direction: 'vertical' },
+      [sessionOrderKey] // Передаем ключ порядка как зависимость
+  );
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {

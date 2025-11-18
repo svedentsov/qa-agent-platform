@@ -6,6 +6,11 @@
     border-radius: var(--radius);
 }
 
+.messageWrapper.isEditing {
+    width: 100%;
+    max-width: 100%;
+}
+
 .user {
     justify-content: flex-end;
     margin-left: auto;
@@ -26,8 +31,8 @@
 }
 
 .messageWrapper:not(.isEditing) .contentWrapper {
-    width: auto;
-    max-width: 90%;
+    width: 100%;
+    max-width: 100%;
 }
 .messageWrapper:not(.isEditing).user .contentWrapper {
     align-self: flex-end;
@@ -51,6 +56,7 @@
     overflow-wrap: break-word;
     line-height: var(--line-height-normal);
     box-sizing: border-box;
+    max-width: 100%;
 }
 
 .bubble > :first-child { margin-top: 0; }
@@ -58,7 +64,6 @@
 
 /**
  * Стиль для сообщения пользователя.
- * ИСПОЛЬЗУЕТСЯ `--accent` для визуальной консистентности с активными элементами.
  */
 .userBubble {
     background-color: hsl(var(--accent));
@@ -69,7 +74,6 @@
 
 /**
  * Стиль для сообщения ассистента.
- * Убираем фон, чтобы контент (Markdown, источники) управлял своим отображением.
  */
 .assistantBubble {
     background-color: transparent;
@@ -79,9 +83,6 @@
     width: 100%;
 }
 
-/**
- * Модификатор для сообщений об ошибках.
- */
 .isError {
     background-color: hsla(var(--destructive), 0.1);
     border: 1px solid hsl(var(--destructive));
@@ -160,10 +161,6 @@
 .markdownTable thead th { font-weight: 600; background-color: hsl(var(--muted)); }
 .markdownTable tbody tr:nth-of-type(odd) { background-color: hsl(var(--accent)); }
 
-/**
- * Контейнер для мета-информации и кнопок действий под сообщением.
- * Появляется при наведении.
- */
 .messageMetaContainer {
     display: flex;
     align-items: center;
@@ -230,10 +227,13 @@
     padding: 0.75rem 1rem;
     border: 1px solid hsl(var(--border));
 }
-.user .bubbleContent {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-}
+
+/*
+ * ОБНОВЛЕНИЕ: Унифицируем стиль редактора для User и Assistant.
+ * Используем secondary цвет для обоих, чтобы редактор пользователя
+ * выглядел так же, как редактор LLM.
+ */
+.user .bubbleContent,
 .assistant .bubbleContent {
     background-color: hsl(var(--secondary));
     color: hsl(var(--secondary-foreground));
@@ -295,6 +295,16 @@
     background-color: hsl(var(--secondary));
     color: hsl(var(--secondary-foreground));
 }
+/* Если фон редактора теперь secondary, кнопка отмены должна отличаться, например быть прозрачной или muted */
+.user .cancelButton, .assistant .cancelButton {
+    background-color: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+}
+.user .cancelButton:hover, .assistant .cancelButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
 
 .branchControls {
     display: flex;

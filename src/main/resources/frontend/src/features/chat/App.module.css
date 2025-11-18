@@ -6,7 +6,46 @@
     flex-grow: 1;
     width: 100%;
     min-width: 0;
+    position: relative; /* Для позиционирования оверлея */
 }
+
+/* --- Drag and Drop Overlay --- */
+.dragOverlay {
+    position: absolute;
+    inset: 0;
+    background-color: hsla(var(--background), 0.9);
+    backdrop-filter: blur(2px);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed hsl(var(--primary));
+    border-radius: var(--radius);
+    margin: 1rem;
+    animation: fadeIn 0.2s ease-out;
+    pointer-events: none; /* Чтобы события dragLeave корректно обрабатывались на родителе */
+}
+
+.dragIcon {
+    width: 64px;
+    height: 64px;
+    color: hsl(var(--primary));
+    margin-bottom: 1rem;
+    animation: bounce 1s infinite;
+}
+
+.dragMessage {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+/* ----------------------------- */
 
 .chatMessageContainer {
     flex-grow: 1;
@@ -18,11 +57,59 @@
     max-width: 100%;
     width: 100%;
     margin: 0 auto;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
 }
 
 .messagesWrapperCentered {
     max-width: 960px;
 }
+
+/* --- Empty State Styles --- */
+.emptyState {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    padding: 2rem;
+    opacity: 0;
+    animation: fadeIn 0.5s ease-out forwards;
+}
+
+.emptyIconWrapper {
+    width: 80px;
+    height: 80px;
+    background-color: hsl(var(--secondary));
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.emptyIcon {
+    width: 40px;
+    height: 40px;
+    color: hsl(var(--primary));
+}
+
+.emptyTitle {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    margin: 0 0 0.5rem 0;
+}
+
+.emptyDescription {
+    font-size: 1rem;
+    max-width: 400px;
+    line-height: 1.5;
+}
+/* -------------------------- */
 
 .thinkingIndicator {
     display: flex;
@@ -81,6 +168,10 @@
 
 @keyframes spinner-border {
     to { transform: rotate(360deg); }
+}
+
+@keyframes fadeIn {
+    to { opacity: 1; }
 }
 
 .dotFlashing {
