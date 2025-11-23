@@ -71,9 +71,8 @@ public class PullRequestReporterAgent implements ToolAgent {
                     "generated_files", context.payload().get("generated_files")
             );
             String contextJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(promptModel);
-            String promptString = promptService.render("prSummaryPrompt", Map.of("context_json", contextJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("prSummaryPrompt", Map.of("context_json", contextJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,

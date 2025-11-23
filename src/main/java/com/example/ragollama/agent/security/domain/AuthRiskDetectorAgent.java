@@ -80,9 +80,8 @@ public class AuthRiskDetectorAgent implements ToolAgent {
 
         try {
             String rulesAsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(extractedRules);
-            String promptString = promptService.render("authRiskDetectorPrompt", Map.of("rulesAsJson", rulesAsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("authRiskDetectorPrompt", Map.of("rulesAsJson", rulesAsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(risks -> {
                         String summary = String.format("Анализ рисков завершен. Найдено %d потенциальных проблем.", risks.size());

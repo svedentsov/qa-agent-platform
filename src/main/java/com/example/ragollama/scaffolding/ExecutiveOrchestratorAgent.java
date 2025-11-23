@@ -43,59 +43,45 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
     private record PipelineChoice(String pipelineName, Map<String, Object> arguments) {
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "executive-governor";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует бизнес-цель и делегирует ее выполнение подходящему L4-оркестратору.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("business_goal");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String goal = (String) context.payload().get("business_goal");
         String availablePipelines = getAvailableL4Pipelines();
-
-        String promptString = promptService.render("zeusGovernorPrompt", Map.of(
+        return promptService.renderAsync("zeusGovernorPrompt", Map.of(
                 "business_goal", goal,
                 "l4_pipelines", availablePipelines
-        ));
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+        }).flatMap(tuple -> {
+            PipelineChoice choice = parseLlmResponse(tuple.getT1());
+            log.info("Исполнительный Оркестратор выбрал конвейер '{}' для цели: '{}'", choice.pipelineName(), goal);
 
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> tuple.getT1())
-                .map(this::parseLlmResponse)
-                .flatMap(choice -> {
-                    log.info("Исполнительный Оркестратор выбрал конвейер '{}' для цели: '{}'", choice.pipelineName(), goal);
-                    AgentContext pipelineContext = new AgentContext(choice.arguments());
-                    // Лениво получаем оркестратор, чтобы избежать циклов
-                    return orchestratorProvider.getObject().invoke(choice.pipelineName(), pipelineContext);
-                })
-                .map(results -> {
-                    // Возвращаем результат последнего агента из вызванного конвейера
-                    if (results.isEmpty()) {
-                        return new AgentResult(getName(), AgentResult.Status.FAILURE, "Выбранный конвейер не вернул результата.", Map.of());
-                    }
-                    return results.getLast();
-                });
+            AgentContext pipelineContext = new AgentContext(choice.arguments());
+            // Лениво получаем оркестратор, чтобы избежать циклов
+            return orchestratorProvider.getObject().invoke(choice.pipelineName(), pipelineContext)
+                    .map(results -> {
+                        // Возвращаем результат последнего агента из вызванного конвейера
+                        if (results.isEmpty()) {
+                            return new AgentResult(getName(), AgentResult.Status.FAILURE, "Выбранный конвейер не вернул результата.", Map.of());
+                        }
+                        return results.getLast();
+                    });
+        });
     }
 
     private PipelineChoice parseLlmResponse(String jsonResponse) {

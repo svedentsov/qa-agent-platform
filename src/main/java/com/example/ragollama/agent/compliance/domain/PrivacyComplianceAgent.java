@@ -72,11 +72,10 @@ public class PrivacyComplianceAgent implements ToolAgent {
                     }
                     try {
                         String codeJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(filesContentMap);
-                        String promptString = promptService.render("privacyComplianceCheckerPrompt", Map.of(
-                                "privacy_policy", policy,
-                                "changed_code_json", codeJson
-                        ));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("privacyComplianceCheckerPrompt", Map.of(
+                                        "privacy_policy", policy,
+                                        "changed_code_json", codeJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(report -> new AgentResult(
                                         getName(),

@@ -79,19 +79,18 @@ public class SelfImprovingTestDesignerAgent implements ToolAgent {
         String examplesAsString = examples.stream()
                 .map(Document::getText)
                 .collect(Collectors.joining("\n\n---\n\n"));
-
-        String promptString = promptService.render("selfImprovingTestPrompt", Map.of(
+        return promptService.renderAsync("selfImprovingTestPrompt", Map.of(
                 "classCode", classCode,
                 "methodName", methodName,
                 "examples", examplesAsString.isBlank() ? "Примеры не найдены." : examplesAsString
-        ));
-        Prompt prompt = new Prompt(new UserMessage(promptString));
-        return llmClient.callChat(prompt, ModelCapability.BALANCED)
-                .map(tuple -> {
-                    String generatedCode = tuple.getT1();
-                    String className = classCode.substring(classCode.indexOf("class ") + 6, classCode.indexOf("{")).trim();
-                    String testFileName = className + "Test.java";
-                    return new GeneratedTestFile(testFileName, generatedCode);
-                });
+        )).flatMap(promptString -> {
+            Prompt prompt = new Prompt(new UserMessage(promptString));
+            return llmClient.callChat(prompt, ModelCapability.BALANCED);
+        }).map(tuple -> {
+            String generatedCode = tuple.getT1();
+            String className = classCode.substring(classCode.indexOf("class ") + 6, classCode.indexOf("{")).trim();
+            String testFileName = className + "Test.java";
+            return new GeneratedTestFile(testFileName, generatedCode);
+        });
     }
 }

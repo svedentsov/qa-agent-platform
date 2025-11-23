@@ -56,16 +56,16 @@ public class ContextualCompressionStep implements RagPipelineStep {
                 .map(doc -> String.format("<doc id=\"%s\">\n%s\n</doc>",
                         doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
-        String promptString = promptService.render("contextCompressorPrompt", Map.of(
+        return promptService.renderAsync("contextCompressorPrompt", Map.of(
                 "question", context.originalQuery(),
                 "documents", documentsForPrompt
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
-                .map(tuple -> {
-                    String compressedText = tuple.getT1();
-                    log.info("Контекст успешно сжат.");
-                    return context.withCompressedContext(compressedText);
-                });
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
+                    .map(tuple -> {
+                        String compressedText = tuple.getT1();
+                        log.info("Контекст успешно сжат.");
+                        return context.withCompressedContext(compressedText);
+                    });
+        });
     }
 }

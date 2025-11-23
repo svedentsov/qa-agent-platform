@@ -70,12 +70,10 @@ public class DifferentiallyPrivateDataAgent implements ToolAgent {
                 .flatMap(profiles -> {
                     try {
                         String privateProfileJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(profiles.getValue());
-                        String promptString = promptService.render("dpSyntheticDataGeneratorPrompt", Map.of(
-                                "private_profile_json", privateProfileJson,
-                                "record_count", count
-                        ));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("dpSyntheticDataGeneratorPrompt", Map.of(
+                                        "private_profile_json", privateProfileJson,
+                                        "record_count", count
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(syntheticData -> new AgentResult(
                                         getName(),

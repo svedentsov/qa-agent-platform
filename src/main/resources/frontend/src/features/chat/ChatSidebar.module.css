@@ -229,13 +229,17 @@
 
 /* --- Стили для иконок статуса --- */
 
-.streamingDot {
-    width: 8px;  /* Размер как у notificationDot */
-    height: 8px; /* Размер как у notificationDot */
-    background-color: hsl(var(--primary));
-    border-radius: 50%;
-    /* Пульсация только прозрачностью, без изменения размера */
-    animation: processing-pulse 1.5s infinite ease-in-out;
+/* ИЗМЕНЕНИЕ: Добавлены свойства для стабилизации вращения */
+.streamingSpinner {
+    width: 16px;
+    height: 16px;
+    color: hsl(var(--primary));
+    animation: spin 1s linear infinite;
+    
+    /* Фиксы "биения" при вращении: */
+    display: block;             /* Убирает влияние line-height на центр элемента */
+    transform-origin: center;   /* Жестко фиксирует точку вращения в центре */
+    will-change: transform;     /* Оптимизация рендеринга (GPU слой) */
 }
 
 .notificationDot {
@@ -243,18 +247,18 @@
     height: 8px;
     background-color: hsl(var(--primary));
     border-radius: 50%;
-    /* Мягкая пульсация для уведомления */
     animation: notification-pulse 3s infinite ease-in-out;
 }
 
 .idleDot {
-    color: hsl(var(--muted)); /* Обычная серая точка */
+    color: hsl(var(--muted));
     opacity: 0.5;
 }
 
-@keyframes processing-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.3; }
+/* Анимация вращения */
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
 }
 
 @keyframes notification-pulse {

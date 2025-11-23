@@ -24,7 +24,7 @@ import java.util.List;
  */
 @Slf4j
 @Component
-@Order(38) // Выполняется после сжатия (35), но до генерации (40)
+@Order(38)
 @RequiredArgsConstructor
 public class AugmentationStep implements RagPipelineStep {
 
@@ -41,18 +41,19 @@ public class AugmentationStep implements RagPipelineStep {
         Mono<RagFlowContext> finalContextMono = Flux.fromIterable(advisors)
                 .reduce(Mono.just(context), (contextMono, advisor) -> contextMono.flatMap(advisor::advise))
                 .flatMap(mono -> mono);
-        // 2. После работы советников, собираем финальный промпт
-        return finalContextMono.map(finalContext -> {
+        // 2. После работы советников, собираем финальный промпт асинхронно
+        return finalContextMono.flatMap(finalContext -> {
             String structuredContext = finalContext.compressedContext();
             if (structuredContext == null || structuredContext.isBlank()) {
                 structuredContext = "<no_relevant_context_found />";
             }
             finalContext.promptModel().put("structuredContext", structuredContext);
             finalContext.promptModel().put("question", finalContext.originalQuery());
-
-            String promptString = promptService.render("ragPrompt", finalContext.promptModel());
-            log.debug("Этап Augmentation успешно завершен. Финальный промпт собран.");
-            return finalContext.withFinalPrompt(new Prompt(promptString));
+            return promptService.renderAsync("ragPrompt", finalContext.promptModel())
+                    .map(promptString -> {
+                        log.debug("Этап Augmentation успешно завершен. Финальный промпт собран.");
+                        return finalContext.withFinalPrompt(new Prompt(promptString));
+                    });
         });
     }
 }

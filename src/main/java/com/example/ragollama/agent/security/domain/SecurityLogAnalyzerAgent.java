@@ -55,10 +55,8 @@ public class SecurityLogAnalyzerAgent implements ToolAgent {
         if (logs == null || logs.isBlank()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Логи для анализа не предоставлены.", Map.of("logAnalysisFindings", List.of())));
         }
-
-        String promptString = promptService.render("securityLogAnalyzerPrompt", Map.of("application_logs", logs));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("securityLogAnalyzerPrompt", Map.of("application_logs", logs))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(findings -> new AgentResult(
                         getName(),

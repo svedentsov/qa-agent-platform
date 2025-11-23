@@ -61,26 +61,26 @@ public class RegressionPredictorAgent implements ToolAgent {
         List<FileCoverageRisk> coverageRisks = (List<FileCoverageRisk>) context.payload().get("coverageRisks");
         Map<String, Long> historicalFailures = historicalDefectService.getFailureCountsByClass(30);
 
-        String dataForLlm;
-        try {
-            List<Map<String, Object>> riskProfiles = coverageRisks.stream()
-                    .map(risk -> {
-                        Map<String, Object> profile = new HashMap<>();
-                        profile.put("filePath", risk.filePath());
-                        profile.put("coveragePercentage", risk.coveragePercentage());
-                        profile.put("historicalFailureCount", historicalFailures.getOrDefault(risk.filePath(), 0L));
-                        return profile;
-                    })
-                    .toList();
-            dataForLlm = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(riskProfiles);
-        } catch (JsonProcessingException e) {
-            return Mono.error(new ProcessingException("Ошибка сериализации данных для LLM", e));
-        }
-
-        String promptString = promptService.render("regressionPredictorPrompt", Map.of("riskDataJson", dataForLlm));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return Mono.fromCallable(() -> {
+                    try {
+                        List<Map<String, Object>> riskProfiles = coverageRisks.stream()
+                                .map(risk -> {
+                                    Map<String, Object> profile = new HashMap<>();
+                                    profile.put("filePath", risk.filePath());
+                                    profile.put("coveragePercentage", risk.coveragePercentage());
+                                    profile.put("historicalFailureCount", historicalFailures.getOrDefault(risk.filePath(), 0L));
+                                    return profile;
+                                })
+                                .toList();
+                        return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(riskProfiles);
+                    } catch (JsonProcessingException e) {
+                        throw new ProcessingException("Ошибка сериализации данных для LLM", e);
+                    }
+                }).flatMap(dataForLlm ->
+                        promptService.renderAsync("regressionPredictorPrompt", Map.of("riskDataJson", dataForLlm))
+                ).flatMap(promptString ->
+                        llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                ).map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(report -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

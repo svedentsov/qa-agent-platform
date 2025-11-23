@@ -76,12 +76,11 @@ public class HypotheticalScenarioAgent implements QaAgent {
                 .flatMap(currentState -> {
                     try {
                         String stateJson = objectMapper.writeValueAsString(currentState);
-                        String promptString = promptService.render("hypotheticalScenarioPrompt", Map.of(
-                                "current_emotion_state_json", stateJson,
-                                "hypothetical_goal", goal
-                        ));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                                .map(Tuple2::getT1) // Извлекаем String из Tuple2<String, Prompt>
+                        return promptService.renderAsync("hypotheticalScenarioPrompt", Map.of(
+                                        "current_emotion_state_json", stateJson,
+                                        "hypothetical_goal", goal
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                                .map(Tuple2::getT1)
                                 .map(this::parseLlmResponse);
                     } catch (JsonProcessingException e) {
                         return Mono.error(new LlmJsonResponseParseException("Ошибка сериализации состояния для симуляции", e, ""));
@@ -95,16 +94,9 @@ public class HypotheticalScenarioAgent implements QaAgent {
                 ));
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM в {@link SimulationResult}.
-     *
-     * @param jsonResponse Сырой ответ от LLM.
-     * @return Валидный объект {@link SimulationResult}.
-     */
     private SimulationResult parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            // Используем Optional для безопасного извлечения и предоставления defaults
             SimulationResult parsed = objectMapper.readValue(cleanedJson, SimulationResult.class);
 
             SimulationResult.Scenario bestCase = Optional.ofNullable(parsed.bestCase())
@@ -117,7 +109,6 @@ public class HypotheticalScenarioAgent implements QaAgent {
 
         } catch (JsonProcessingException e) {
             log.error("HypotheticalScenarioAgent LLM вернул невалидный JSON, используется fallback. Ответ: {}", jsonResponse, e);
-            // В случае полного провала парсинга, возвращаем "безопасный" пустой объект
             SimulationResult.Scenario fallbackScenario = new SimulationResult.Scenario("Ошибка симуляции из-за невалидного ответа AI.", Collections.emptyMap());
             return new SimulationResult(fallbackScenario, fallbackScenario);
         }

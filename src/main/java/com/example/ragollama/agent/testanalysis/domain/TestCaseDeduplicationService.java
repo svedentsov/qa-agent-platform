@@ -81,13 +81,12 @@ public class TestCaseDeduplicationService {
     }
 
     private Mono<DeduplicationResult> verifyIsDuplicate(String sourceContent, Document candidate) {
-        String promptString = promptService.render("testCaseDeduplicationPrompt", Map.of(
-                "test_case_A", sourceContent,
-                "test_case_B", candidate.getText()
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return promptService.renderAsync("testCaseDeduplicationPrompt", Map.of(
+                        "test_case_A", sourceContent,
+                        "test_case_B", candidate.getText()
+                )).flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                }).map(tuple -> parseLlmResponse(tuple.getT1()))
                 .flatMap(verification -> {
                     if (verification.isDuplicate()) {
                         Float similarity = candidate.getMetadata().containsKey("distance")

@@ -54,15 +54,12 @@ public class AdversarialTesterAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String requirements = (String) context.payload().get("requirementsText");
         GeneratedTestCase initialTest = (GeneratedTestCase) context.payload().get("initialTestCase");
-
         try {
             String initialTestJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(initialTest);
-            String promptString = promptService.render("adversarialTesterPrompt", Map.of(
-                    "requirements", requirements,
-                    "initial_test_json", initialTestJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("adversarialTesterPrompt", Map.of(
+                            "requirements", requirements,
+                            "initial_test_json", initialTestJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(adversarialCases -> {
                         log.info("AdversarialTesterAgent сгенерировал {} дополнительных тестов.", adversarialCases.size());

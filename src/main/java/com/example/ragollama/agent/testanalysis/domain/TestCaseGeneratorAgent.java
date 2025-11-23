@@ -55,10 +55,8 @@ public class TestCaseGeneratorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String requirementsText = (String) context.payload().get("requirementsText");
         log.info("TestCaseGeneratorAgent: запуск генерации для требований.");
-
-        String promptString = promptService.render("testCaseGenerationPrompt", Map.of("requirements", requirementsText));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("testCaseGenerationPrompt", Map.of("requirements", requirementsText))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(testCases -> {
                     String summary = String.format("Генерация завершена. Создано %d тест-кейсов.", testCases.size());

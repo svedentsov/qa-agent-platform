@@ -5,6 +5,7 @@ import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -44,13 +45,13 @@ public class ApiContractAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");
-        String promptString = promptService.render("apiContractPrompt", Map.of("user_story", userStory));
 
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("apiContractPrompt", Map.of("user_story", userStory))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> {
                     try {
-                        // LLM возвращает JSON со сгенерированным кодом
-                        Map<String, String> generatedCode = objectMapper.readValue(tuple.getT1(), Map.class);
+                        Map<String, String> generatedCode = objectMapper.readValue(tuple.getT1(), new TypeReference<>() {
+                        });
                         return new AgentResult(
                                 getName(),
                                 AgentResult.Status.SUCCESS,

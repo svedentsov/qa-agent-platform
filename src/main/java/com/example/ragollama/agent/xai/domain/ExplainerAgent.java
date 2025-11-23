@@ -59,33 +59,23 @@ public class ExplainerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String userQuestion = (String) context.payload().get("userQuestion");
         Object technicalContext = context.payload().get("technicalContext");
-
         try {
-            // Оборачиваем "сырой" контекст в простую структуру для LLM
             Map<String, Object> contextForPrompt = Map.of(
                     "summary", "Это технические данные, которые нужно объяснить.",
                     "data", technicalContext
             );
-
             String contextAsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(contextForPrompt);
-            String promptString = promptService.render("explainerAgentPrompt", Map.of(
-                    "userQuestion", userQuestion,
-                    "technicalContextJson", contextAsJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                    .map(tuple -> {
-                        String explanation = tuple.getT1();
-                        return new AgentResult(
-                                getName(),
-                                AgentResult.Status.SUCCESS,
-                                "Объяснение успешно сгенерировано.",
-                                Map.of("explanation", explanation)
-                        );
-                    });
+            return promptService.renderAsync("explainerAgentPrompt", Map.of(
+                            "userQuestion", userQuestion,
+                            "technicalContextJson", contextAsJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
+                    .map(tuple -> new AgentResult(
+                            getName(),
+                            AgentResult.Status.SUCCESS,
+                            "Объяснение успешно сгенерировано.",
+                            Map.of("explanation", tuple.getT1())
+                    ));
         } catch (JsonProcessingException e) {
-            log.error("Не удалось сериализовать технический контекст для объяснения", e);
-            // Возвращаем ошибку в реактивной цепочке
             return Mono.error(new ProcessingException("Ошибка сериализации контекста для ExplainerAgent", e));
         }
     }

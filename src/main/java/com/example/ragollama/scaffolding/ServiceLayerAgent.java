@@ -35,22 +35,19 @@ public class ServiceLayerAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        // Этот агент также может использовать код, сгенерированный предыдущим агентом, для большей точности
         return context.payload().containsKey("user_story") && context.payload().containsKey("api_contract");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");
+        @SuppressWarnings("unchecked")
         Map<String, String> apiContract = (Map<String, String>) context.payload().get("api_contract");
-
-        String promptString = promptService.render("serviceLayerPrompt", Map.of(
-                "user_story", userStory,
-                "dto_code", apiContract.getOrDefault("dto_code", ""),
-                "controller_code", apiContract.getOrDefault("controller_code", "")
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("serviceLayerPrompt", Map.of(
+                        "user_story", userStory,
+                        "dto_code", apiContract.getOrDefault("dto_code", ""),
+                        "controller_code", apiContract.getOrDefault("controller_code", "")
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

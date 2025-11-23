@@ -76,8 +76,8 @@ public class DefectEconomicsModelerAgent implements ToolAgent {
                     );
                     try {
                         String dossierJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(dossier);
-                        String promptString = promptService.render("defectEconomicsPrompt", Map.of("dossierJson", dossierJson));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                        return promptService.renderAsync("defectEconomicsPrompt", Map.of("dossierJson", dossierJson))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
                     } catch (JsonProcessingException e) {
                         return Mono.error(new ProcessingException("Ошибка сериализации досье дефекта", e));
                     }

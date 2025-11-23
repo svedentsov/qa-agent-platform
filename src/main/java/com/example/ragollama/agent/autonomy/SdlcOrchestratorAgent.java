@@ -65,14 +65,12 @@ public class SdlcOrchestratorAgent {
      */
     public Mono<List<AgentResult>> execute(String highLevelGoal, AgentContext initialContext) {
         String capabilities = toolRegistry.getToolDescriptionsAsJson();
-
-        String promptString = promptService.render("sdlcStrategyPrompt", Map.of(
-                "goal", highLevelGoal,
-                "pipelines", capabilities,
-                "context", initialContext.payload()
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("sdlcStrategyPrompt", Map.of(
+                        "goal", highLevelGoal,
+                        "pipelines", capabilities,
+                        "context", initialContext.payload()
+                ))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseStrategicPlan(tuple.getT1()))
                 .flatMap(plan -> {
                     if (plan.isEmpty()) {
@@ -80,28 +78,42 @@ public class SdlcOrchestratorAgent {
                         return Mono.just(List.of(new AgentResult("sdlc-orchestrator", AgentResult.Status.FAILURE, "Не удалось составить план для выполнения задачи.", Map.of())));
                     }
 
-                    Tuple2<AgentContext, List<AgentResult>> initialState = Tuples.of(initialContext, new ArrayList<>());
-
-                    // Последовательное выполнение шагов плана с обновлением контекста
-                    return Flux.fromIterable(plan)
-                            .reduce(initialState, (stateTuple, step) ->
-                                    executeStep(step, stateTuple.getT1())
-                                            .map(results -> {
-                                                AgentContext currentContext = stateTuple.getT1();
-                                                List<AgentResult> accumulatedResults = new ArrayList<>(stateTuple.getT2());
-                                                accumulatedResults.addAll(results);
-
-                                                Map<String, Object> newPayload = new HashMap<>(currentContext.payload());
-                                                if (!results.isEmpty()) {
-                                                    // Добавляем детали последнего результата в контекст для следующего шага
-                                                    results.getLast().details().forEach(newPayload::putIfAbsent);
-                                                }
-                                                AgentContext newContext = new AgentContext(newPayload);
-                                                return Tuples.of(newContext, accumulatedResults);
-                                            }).block() // .block() здесь допустим, так как reduce работает последовательно
-                            )
-                            .map(Tuple2::getT2);
+                    return executePlanSequentially(plan, initialContext);
                 });
+    }
+
+    // Вспомогательный метод для последовательного выполнения с передачей контекста
+    private Mono<List<AgentResult>> executePlanSequentially(List<StrategicPlanStep> plan, AgentContext initialContext) {
+        // Явно объявляем тип списка, чтобы избежать ошибок инференции типов в Tuples.of
+        List<AgentResult> initialList = new ArrayList<>();
+
+        return Flux.fromIterable(plan)
+                .reduce(
+                        // Начальное состояние: Mono с кортежем (Контекст, Список результатов)
+                        Mono.just(Tuples.of(initialContext, initialList)),
+
+                        // Аккумулятор: принимает Mono, разворачивает его, выполняет шаг, заворачивает обратно
+                        (accMono, step) -> accMono.flatMap(acc -> {
+                            AgentContext currentContext = acc.getT1();
+                            List<AgentResult> resultsSoFar = acc.getT2();
+
+                            return executeStep(step, currentContext)
+                                    .map(stepResults -> {
+                                        resultsSoFar.addAll(stepResults);
+
+                                        // Обновляем контекст для следующего шага
+                                        Map<String, Object> newPayload = new HashMap<>(currentContext.payload());
+                                        if (!stepResults.isEmpty()) {
+                                            stepResults.getLast().details().forEach(newPayload::putIfAbsent);
+                                        }
+                                        AgentContext nextContext = new AgentContext(newPayload);
+
+                                        return Tuples.of(nextContext, resultsSoFar);
+                                    });
+                        })
+                )
+                // В конце получаем Mono<Tuple2<...>>, извлекаем из него список результатов
+                .flatMap(accMono -> accMono.map(Tuple2::getT2));
     }
 
     private Mono<List<AgentResult>> executeStep(StrategicPlanStep step, AgentContext currentContext) {
@@ -113,7 +125,6 @@ public class SdlcOrchestratorAgent {
         AgentContext finalContext = new AgentContext(finalPayload);
         return orchestratorService.invoke(step.pipeline(), finalContext);
     }
-
 
     private List<StrategicPlanStep> parseStrategicPlan(String llmResponse) {
         try {

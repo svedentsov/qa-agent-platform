@@ -60,13 +60,14 @@ public class CodeRemediationAgent implements ToolAgent {
 
         return gitApiClient.getFileContent(filePath, ref)
                 .flatMap(fullCode -> {
-                    String promptString = promptService.render("codeRemediationPrompt", Map.of(
+                    return promptService.renderAsync("codeRemediationPrompt", Map.of(
                             "fullCode", fullCode,
                             "problemDescription", problemDescription,
                             "problemSnippet", codeSnippet != null ? codeSnippet : "N/A"
-                    ));
-                    Prompt prompt = new Prompt(new UserMessage(promptString));
-                    return llmClient.callChat(prompt, ModelCapability.BALANCED, true);
+                    )).flatMap(promptString -> {
+                        Prompt prompt = new Prompt(new UserMessage(promptString));
+                        return llmClient.callChat(prompt, ModelCapability.BALANCED, true);
+                    });
                 })
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(patch -> new AgentResult(

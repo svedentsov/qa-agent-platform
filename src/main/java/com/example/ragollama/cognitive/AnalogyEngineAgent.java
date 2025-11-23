@@ -77,26 +77,24 @@ public class AnalogyEngineAgent implements QaAgent {
     }
 
     private Mono<String> extractCoreConcept(String problem) {
-        String promptString = promptService.render("conceptIdentifierPrompt", Map.of("text", problem));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE)
+        return promptService.renderAsync("conceptIdentifierPrompt", Map.of("text", problem))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE))
                 .map(tuple -> tuple.getT1().trim());
     }
 
     private Flux<String> findAnalogiesInGraph(String conceptName) {
         log.info("Поиск аналогий для концепта '{}' в графе...", conceptName);
         String cypher = "MATCH (c1:Concept {name: $conceptName})-[:RELATED_TO]-(c2:Concept) RETURN c2.name as analogy";
-
         return graphQueryService.executeQuery(cypher, Map.of("conceptName", conceptName))
                 .map(row -> row.get("analogy").toString());
     }
 
     private Mono<AgentResult> synthesizeSolution(String problem, String coreConcept, String analogyContext) {
-        String promptString = promptService.render("analogySynthesizerPrompt", Map.of(
-                "problem_description", problem,
-                "core_concept", coreConcept,
-                "analogy_context", analogyContext
-        ));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("analogySynthesizerPrompt", Map.of(
+                        "problem_description", problem,
+                        "core_concept", coreConcept,
+                        "analogy_context", analogyContext
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

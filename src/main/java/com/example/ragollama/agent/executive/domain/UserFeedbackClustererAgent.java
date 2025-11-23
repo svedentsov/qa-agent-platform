@@ -71,9 +71,8 @@ public class UserFeedbackClustererAgent implements ToolAgent {
 
         try {
             String feedbackJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(rawFeedback);
-            String promptString = promptService.render("userFeedbackClusterer", Map.of("raw_feedback_json", feedbackJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("userFeedbackClusterer", Map.of("raw_feedback_json", feedbackJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

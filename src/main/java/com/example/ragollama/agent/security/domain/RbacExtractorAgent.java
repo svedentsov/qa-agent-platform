@@ -116,9 +116,8 @@ public class RbacExtractorAgent implements ToolAgent {
         if (code == null || code.isBlank()) {
             return Mono.just(Collections.emptyList());
         }
-
-        String promptString = promptService.render("rbacExtractorPrompt", Map.of("code", code, "filePath", filePath));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("rbacExtractorPrompt", Map.of("code", code, "filePath", filePath))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()));
     }
 

@@ -56,12 +56,10 @@ public class CustomerImpactAnalyzerAgent implements ToolAgent {
         String newRef = (String) context.payload().get("newRef");
 
         return gitApiClient.getDiff(oldRef, newRef)
-                .flatMap(diff -> {
-                    String promptString = promptService.render("customerImpactAnalyzerPrompt", Map.of(
-                            "codeDiff", diff.isBlank() ? "Изменений в коде не найдено." : diff
-                    ));
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
-                })
+                .flatMap(diff ->
+                        promptService.renderAsync("customerImpactAnalyzerPrompt", Map.of(
+                                "codeDiff", diff.isBlank() ? "Изменений в коде не найдено." : diff)))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(report -> new AgentResult(
                         getName(),

@@ -38,27 +38,24 @@ public class PlanningAgentService {
         String toolboxesForPrompt = toolboxRegistry.getToolboxDescriptions().entrySet().stream()
                 .map(e -> String.format("- %s: %s", e.getKey(), e.getValue()))
                 .collect(Collectors.joining("\n"));
-
-        String routerPrompt = promptService.render("agentRouterPrompt", Map.of(
+        log.info("Запрос к AI-маршрутизатору для выбора Toolbox для задачи: '{}'", taskDescription);
+        return promptService.renderAsync("agentRouterPrompt", Map.of(
                 "task", taskDescription,
                 "toolboxes", toolboxesForPrompt
-        ));
+        )).flatMap(routerPrompt -> {
+            return llmClient.callChat(new Prompt(routerPrompt), ModelCapability.FAST_RELIABLE);
+        }).flatMap(tuple -> {
+            String toolboxName = tuple.getT1();
+            String trimmedToolboxName = toolboxName.trim();
+            log.info("AI-маршрутизатор выбрал Toolbox: '{}'", trimmedToolboxName);
 
-        log.info("Запрос к AI-маршрутизатору для выбора Toolbox для задачи: '{}'", taskDescription);
-
-        return llmClient.callChat(new Prompt(routerPrompt), ModelCapability.FAST_RELIABLE)
-                .flatMap(tuple -> {
-                    String toolboxName = tuple.getT1();
-                    String trimmedToolboxName = toolboxName.trim();
-                    log.info("AI-маршрутизатор выбрал Toolbox: '{}'", trimmedToolboxName);
-
-                    List<ToolAgent> tools = toolboxRegistry.getToolbox(trimmedToolboxName);
-                    if (tools.isEmpty()) {
-                        log.error("Маршрутизатор выбрал пустой или несуществующий Toolbox: '{}'.", trimmedToolboxName);
-                        return Mono.error(new ProcessingException("Не удалось найти подходящие инструменты для выполнения задачи."));
-                    }
-                    return createPlanWithSelectedTools(taskDescription, initialContext, tools);
-                });
+            List<ToolAgent> tools = toolboxRegistry.getToolbox(trimmedToolboxName);
+            if (tools.isEmpty()) {
+                log.error("Маршрутизатор выбрал пустой или несуществующий Toolbox: '{}'.", trimmedToolboxName);
+                return Mono.error(new ProcessingException("Не удалось найти подходящие инструменты для выполнения задачи."));
+            }
+            return createPlanWithSelectedTools(taskDescription, initialContext, tools);
+        });
     }
 
     private Mono<List<PlanStep>> createPlanWithSelectedTools(String taskDescription, Map<String, Object> initialContext, List<ToolAgent> tools) {
@@ -69,17 +66,15 @@ public class PlanningAgentService {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка подготовки контекста для планировщика.", e));
         }
-
-        String promptString = promptService.render("planningAgentPrompt", Map.of(
-                "task", taskDescription,
-                "tools", availableToolsJson,
-                "context", contextAsJson
-        ));
         log.info("Запрос к LLM-планировщику (с {} инструментами) для задачи: '{}'", tools.size(), taskDescription);
-        Prompt prompt = new Prompt(new UserMessage(promptString));
-
-        return llmClient.callChat(prompt, ModelCapability.BALANCED, true)
-                .map(tuple -> parsePlanFromLlmResponse(tuple.getT1()))
+        return promptService.renderAsync("planningAgentPrompt", Map.of(
+                        "task", taskDescription,
+                        "tools", availableToolsJson,
+                        "context", contextAsJson
+                )).flatMap(promptString -> {
+                    Prompt prompt = new Prompt(new UserMessage(promptString));
+                    return llmClient.callChat(prompt, ModelCapability.BALANCED, true);
+                }).map(tuple -> parsePlanFromLlmResponse(tuple.getT1()))
                 .doOnSuccess(plan -> log.info("LLM-планировщик сгенерировал план из {} шагов.", plan.size()))
                 .doOnError(e -> log.error("Ошибка при создании плана для задачи '{}'", taskDescription, e));
     }

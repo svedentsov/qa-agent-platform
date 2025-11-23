@@ -65,9 +65,8 @@ public class MlDriftGuardAgent implements ToolAgent {
                     }
                     try {
                         String statsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(statisticalResults);
-                        String promptString = promptService.render("mlDriftGuardPrompt", Map.of("statistical_report_json", statsJson));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("mlDriftGuardPrompt", Map.of("statistical_report_json", statsJson))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(report -> new AgentResult(
                                         getName(),

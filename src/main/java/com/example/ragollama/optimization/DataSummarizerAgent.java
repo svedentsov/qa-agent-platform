@@ -51,12 +51,10 @@ public class DataSummarizerAgent implements ToolAgent {
 
         try {
             String dataJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(data);
-            String promptString = promptService.render("dataSummarizerPrompt", Map.of(
-                    "data_json", dataJson,
-                    "instruction", instruction
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("dataSummarizerPrompt", Map.of(
+                            "data_json", dataJson,
+                            "instruction", instruction
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(summary -> new AgentResult(
                             getName(),

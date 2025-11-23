@@ -58,12 +58,10 @@ public class ChecklistBuilderAgent implements ToolAgent {
             contextForPrompt.remove("buildFileContent");
 
             String analysisJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(contextForPrompt);
-            String promptString = promptService.render("checklistBuilderPrompt", Map.of(
-                    "goal", goal,
-                    "analysis_results_json", analysisJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("checklistBuilderPrompt", Map.of(
+                            "goal", goal,
+                            "analysis_results_json", analysisJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(checklist -> new AgentResult(
                             getName(),

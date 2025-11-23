@@ -69,8 +69,8 @@ public class TestDebtAnalyzerAgent implements ToolAgent {
 
                     try {
                         String debtJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(allItems);
-                        String promptString = promptService.render("testDebtSummaryPrompt", Map.of("debtItemsJson", debtJson));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                        return promptService.renderAsync("testDebtSummaryPrompt", Map.of("debtItemsJson", debtJson))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                                 .map(responseTuple -> {
                                     String summary = responseTuple.getT1();
                                     TestDebtReport report = new TestDebtReport(summary, allItems);

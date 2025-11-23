@@ -45,7 +45,7 @@ public class AutoTestGeneratorAgent implements ToolAgent {
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("user_story")
-                && context.payload().containsKey("controller_code") // Проверяем наличие ключей от ApiContractAgent
+                && context.payload().containsKey("controller_code")
                 && context.payload().containsKey("service_code");
     }
 
@@ -58,16 +58,12 @@ public class AutoTestGeneratorAgent implements ToolAgent {
         String dtoCode = (String) context.payload().get("dto_code");
         String controllerCode = (String) context.payload().get("controller_code");
         String serviceCode = (String) context.payload().get("service_code");
-
-        String promptString = promptService.render("autoTestGeneratorPrompt", Map.of(
-                "user_story", userStory,
-                "dto_code", dtoCode != null ? dtoCode : "",
-                "controller_code", controllerCode != null ? controllerCode : "",
-                "service_code", serviceCode
-        ));
-
-        // Заменяем несуществующий ADVANCED на VISION как самую мощную доступную модель
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.VISION)
+        return promptService.renderAsync("autoTestGeneratorPrompt", Map.of(
+                        "user_story", userStory,
+                        "dto_code", dtoCode != null ? dtoCode : "",
+                        "controller_code", controllerCode != null ? controllerCode : "",
+                        "service_code", serviceCode
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.VISION))
                 .map(tuple -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

@@ -76,13 +76,11 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
 
         try {
             String contextJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("testDataOpsOrchestratorPrompt", Map.of(
-                    "goal", goal,
-                    "context", contextJson,
-                    "tools", availableToolsJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("testDataOpsOrchestratorPrompt", Map.of(
+                            "goal", goal,
+                            "context", contextJson,
+                            "tools", availableToolsJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .flatMap(tuple -> {
                         ComputableGraph.Node nodeToExecute = parseLlmResponse(tuple.getT1());
                         return orchestratorService.invokeSingle(nodeToExecute.agentName(), new AgentContext(nodeToExecute.arguments()));

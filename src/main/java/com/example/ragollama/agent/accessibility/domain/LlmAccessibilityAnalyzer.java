@@ -61,21 +61,21 @@ public class LlmAccessibilityAnalyzer {
             log.info(summary);
             return Mono.just(new AccessibilityReport(summary, Collections.emptyList(), Collections.emptyList()));
         }
-
-        // Оборачиваем потенциально блокирующую операцию сериализации в Mono.fromCallable
-        // и выполняем ее на эластичном планировщике, чтобы не блокировать event loop.
+        // Сериализация на эластичном пуле
         return Mono.fromCallable(() -> {
                     try {
                         return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(violations);
                     } catch (JsonProcessingException e) {
                         log.error("Критическая ошибка: не удалось сериализовать список нарушений a11y в JSON.", e);
-                        // Оборачиваем в кастомное RuntimeException для корректной обработки в onErrorResume
                         throw new ProcessingException("Ошибка сериализации нарушений a11y", e);
                     }
                 })
                 .subscribeOn(Schedulers.boundedElastic())
-                .flatMap(violationsJson -> {
-                    String promptString = promptService.render("accessibilityAudit", Map.of("violationsJson", violationsJson));
+                .flatMap(violationsJson ->
+                        // Асинхронный рендеринг промпта
+                        promptService.renderAsync("accessibilityAudit", Map.of("violationsJson", violationsJson))
+                )
+                .flatMap(promptString -> {
                     log.debug("Отправка запроса к LLM для анализа {} нарушений доступности.", violations.size());
                     return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
                 })

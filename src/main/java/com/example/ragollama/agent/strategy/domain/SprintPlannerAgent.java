@@ -69,9 +69,8 @@ public class SprintPlannerAgent implements ToolAgent {
 
         try {
             String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(bugPatternReport);
-            String promptString = promptService.render("sprintPlannerPrompt", Map.of("bug_pattern_report_json", reportJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("sprintPlannerPrompt", Map.of("bug_pattern_report_json", reportJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(plan -> new AgentResult(
                             getName(),

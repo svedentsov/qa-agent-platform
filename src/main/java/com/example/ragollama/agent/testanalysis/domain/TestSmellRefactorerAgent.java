@@ -67,10 +67,8 @@ public class TestSmellRefactorerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String testCode = (String) context.payload().get("testCode");
         log.info("TestSmellRefactorerAgent: запуск анализа и рефакторинга кода...");
-
-        String promptString = promptService.render("testSmellRefactorerPrompt", Map.of("testCode", testCode));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("testSmellRefactorerPrompt", Map.of("testCode", testCode))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(refactoringResult -> new AgentResult(
                         getName(),

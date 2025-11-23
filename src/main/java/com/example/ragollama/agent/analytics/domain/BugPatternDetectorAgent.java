@@ -102,9 +102,8 @@ public class BugPatternDetectorAgent implements ToolAgent {
             String clusterJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(
                     cluster.stream().map(doc -> Map.of("id", doc.getMetadata().get("documentId"), "content", doc.getText())).toList()
             );
-            String promptString = promptService.render("bugPatternDetectorPrompt", Map.of("bug_cluster_json", clusterJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("bugPatternDetectorPrompt", Map.of("bug_cluster_json", clusterJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации кластера багов", e));

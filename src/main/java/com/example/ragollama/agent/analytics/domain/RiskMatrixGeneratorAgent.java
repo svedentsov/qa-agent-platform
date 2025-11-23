@@ -62,18 +62,18 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
                 .collect(Collectors.toMap(FileQualityImpact::filePath, Function.identity()));
 
         Map<String, CustomerImpactAnalysis> impactMap = customerImpactReport.analyses().stream()
-                .collect(Collectors.toMap(analysis -> "TODO: extract file path", Function.identity()));
+                .collect(Collectors.toMap(analysis -> "TODO_EXTRACT_PATH", Function.identity(), (a, b) -> a));
 
         List<RiskMatrixItem> riskItems = qualityMap.entrySet().stream()
                 .map(entry -> {
                     String filePath = entry.getKey();
                     FileQualityImpact quality = entry.getValue();
-                    CustomerImpactAnalysis impact = impactMap.values().stream().findFirst().orElse(null); // Simplified
+                    CustomerImpactAnalysis impact = impactMap.values().stream().findFirst().orElse(null); // Упрощение
 
                     int likelihood = riskScoringService.calculateLikelihood(quality);
                     int impactScore = riskScoringService.calculateImpact(impact);
 
-                    return new RiskMatrixItem(filePath, likelihood, impactScore, Map.of("quality", quality, "impact", impact));
+                    return new RiskMatrixItem(filePath, likelihood, impactScore, Map.of("quality", quality, "impact", impact != null ? impact : "N/A"));
                 })
                 .sorted((a, b) -> Integer.compare(b.likelihoodScore() * b.impactScore(), a.likelihoodScore() * a.impactScore()))
                 .toList();
@@ -90,8 +90,8 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
         }
         try {
             String itemsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(items);
-            String promptString = promptService.render("riskMatrixSummaryPrompt", Map.of("matrixItemsJson", itemsJson));
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("riskMatrixSummaryPrompt", Map.of("matrixItemsJson", itemsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> tuple.getT1());
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации элементов матрицы риска", e));

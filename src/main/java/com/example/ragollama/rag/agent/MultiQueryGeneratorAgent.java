@@ -30,10 +30,11 @@ public class MultiQueryGeneratorAgent implements QueryEnhancementAgent {
 
     @Override
     public Mono<List<String>> enhance(String originalQuery) {
-        String promptString = promptService.render("multiQueryPrompt", Map.of("query", originalQuery));
-        Prompt prompt = new Prompt(promptString);
-
-        return llmClient.callChat(prompt, ModelCapability.FASTEST)
+        return promptService.renderAsync("multiQueryPrompt", Map.of("query", originalQuery))
+                .flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FASTEST);
+                })
                 .map(tuple -> parseToList(tuple.getT1()))
                 .map(generatedQueries -> {
                     List<String> uniqueGenerated = generatedQueries.stream()

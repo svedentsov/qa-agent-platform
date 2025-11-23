@@ -76,17 +76,16 @@ public class AuthTestBuilderAgent implements ToolAgent {
         String requiredPrincipal = requiredPrincipals.getFirst();
         String testClassName = generateTestClassName(endpoint);
         String fileName = testClassName + ".java";
-
-        String promptString = promptService.render("authTestBuilderPrompt", Map.of(
+        return promptService.renderAsync("authTestBuilderPrompt", Map.of(
                 "testClassName", testClassName,
                 "endpointPath", endpoint.path(),
                 "httpMethod", endpoint.method().name(),
                 "requiredPrincipal", requiredPrincipal,
                 "insufficientPrincipal", INSUFFICIENT_PRINCIPAL
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                .map(tuple -> new GeneratedTestFile(fileName, tuple.getT1()));
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                    .map(tuple -> new GeneratedTestFile(fileName, tuple.getT1()));
+        });
     }
 
     private String generateTestClassName(EndpointInfo endpoint) {

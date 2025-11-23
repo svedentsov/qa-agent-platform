@@ -58,14 +58,11 @@ public class CanaryAnalyzerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         Map<String, CanaryAnalysisRequest.MetricData> metricsData =
                 (Map<String, CanaryAnalysisRequest.MetricData>) context.payload().get("metricsData");
-
         List<MetricJudgement> statisticalResults = canaryAnalysisService.performStatisticalAnalysis(metricsData);
-
         try {
             String statsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(statisticalResults);
-            String promptString = promptService.render("canaryAnalysisPrompt", Map.of("statistical_results_json", statsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("canaryAnalysisPrompt", Map.of("statistical_results_json", statsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseAndCombine(tuple.getT1(), statisticalResults))
                     .map(report -> new AgentResult(
                             getName(),

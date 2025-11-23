@@ -30,7 +30,7 @@ public class BugReportSummarizerAgent implements ToolAgent {
 
     private final LlmClient llmClient;
     private final PromptService promptService;
-    private final BugReportSummaryParser summaryParser; // Внедряем новый парсер
+    private final BugReportSummaryParser summaryParser;
 
     /**
      * {@inheritDoc}
@@ -67,11 +67,9 @@ public class BugReportSummarizerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String rawReportText = (String) context.payload().get("rawReportText");
         log.info("BugReportSummarizerAgent: запуск анализа для сырого отчета.");
-
-        String promptString = promptService.render("bugReportSummarizerPrompt", Map.of("rawReport", rawReportText));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> summaryParser.parse(tuple.getT1())) // Делегируем парсинг
+        return promptService.renderAsync("bugReportSummarizerPrompt", Map.of("rawReport", rawReportText))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                .map(tuple -> summaryParser.parse(tuple.getT1()))
                 .map(summary -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

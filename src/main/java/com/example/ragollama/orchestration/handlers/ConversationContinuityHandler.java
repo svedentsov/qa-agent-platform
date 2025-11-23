@@ -24,7 +24,7 @@ import java.util.concurrent.CompletableFuture;
  * Приоритетный обработчик, который с помощью LLM проверяет, является ли запрос продолжением диалога.
  */
 @Component
-@Order(1) // Наивысший приоритет
+@Order(1)
 @Slf4j
 @RequiredArgsConstructor
 public class ConversationContinuityHandler implements IntentHandler {
@@ -36,7 +36,6 @@ public class ConversationContinuityHandler implements IntentHandler {
 
     @Override
     public QueryIntent canHandle() {
-        // Этот обработчик теперь имеет свой интент, но он используется только для карты в UniversalFacade
         return QueryIntent.CHITCHAT;
     }
 
@@ -54,13 +53,10 @@ public class ConversationContinuityHandler implements IntentHandler {
         if (!"ASSISTANT".equalsIgnoreCase(lastMessage.type())) {
             return Mono.just(false);
         }
-
-        String promptString = promptService.render("continuityCheckPrompt", Map.of(
-                "lastAssistantMessage", lastMessage.content(),
-                "userQuery", request.query()
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
+        return promptService.renderAsync("continuityCheckPrompt", Map.of(
+                        "lastAssistantMessage", lastMessage.content(),
+                        "userQuery", request.query()
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false))
                 .map(tuple -> "true".equalsIgnoreCase(tuple.getT1().trim()))
                 .doOnSuccess(isConv -> {
                     if (isConv) {

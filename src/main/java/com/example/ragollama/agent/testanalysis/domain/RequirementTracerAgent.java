@@ -63,13 +63,12 @@ public class RequirementTracerAgent implements ToolAgent {
 
         try {
             String testsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(generatedTests);
-            String promptString = promptService.render("requirementTracerPrompt", Map.of(
-                    "requirements", requirements,
-                    "generated_tests_json", testsJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                    .map(tuple -> parseLlmResponse(tuple.getT1()))
+            return promptService.renderAsync("requirementTracerPrompt", Map.of(
+                            "requirements", requirements,
+                            "generated_tests_json", testsJson
+                    )).flatMap(promptString -> {
+                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                    }).map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,

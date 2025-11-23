@@ -59,7 +59,6 @@ public class ArchConsistencyMapperAgent implements ToolAgent {
         String principles = (String) context.payload().get("architecturePrinciples");
         List<String> changedFiles = (List<String>) context.payload().get("changedFiles");
         String ref = (String) context.payload().getOrDefault("newRef", "main");
-
         // Асинхронно получаем контент всех измененных файлов
         return Flux.fromIterable(changedFiles)
                 .filter(file -> file.endsWith(".java"))
@@ -73,11 +72,10 @@ public class ArchConsistencyMapperAgent implements ToolAgent {
                     }
                     try {
                         String codeJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(filesContentMap);
-                        String promptString = promptService.render("archConsistencyMapperPrompt", Map.of(
-                                "architecture_principles", principles,
-                                "changed_code_json", codeJson
-                        ));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("archConsistencyMapperPrompt", Map.of(
+                                        "architecture_principles", principles,
+                                        "changed_code_json", codeJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(report -> new AgentResult(
                                         getName(),

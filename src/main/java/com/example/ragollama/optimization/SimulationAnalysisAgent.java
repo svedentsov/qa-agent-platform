@@ -46,12 +46,10 @@ public class SimulationAnalysisAgent implements ToolAgent {
         String goal = (String) context.payload().get("goal");
         try {
             String resultsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("simulationAnalyzerPrompt", Map.of(
-                    "goal", goal,
-                    "simulation_results_json", resultsJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("simulationAnalyzerPrompt", Map.of(
+                            "goal", goal,
+                            "simulation_results_json", resultsJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,

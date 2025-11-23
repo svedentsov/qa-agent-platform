@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.web;
 
+import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -14,14 +15,6 @@ import java.util.UUID;
 
 /**
  * Реактивный веб-фильтр для добавления уникального ID к каждому HTTP-запросу.
- * <p>
- * Эта реализация адаптирована для Spring WebFlux и заменяет собой
- * сервлет-фильтр. Она использует {@link WebFilter} для интеграции в
- * неблокирующую цепочку обработки запросов.
- * <p>
- * Ключевое отличие — для распространения ID запроса в асинхронной среде
- * используется <b>контекст Reactor</b> (`contextWrite`), который автоматически
- * пробрасывается в MDC благодаря `Hooks.enableAutomaticContextPropagation()`.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -50,11 +43,12 @@ public class RequestIdFilter implements WebFilter {
         if (requestId == null || requestId.isBlank()) {
             requestId = UUID.randomUUID().toString();
         }
-
         exchange.getResponse().getHeaders().add(REQUEST_ID_HEADER, requestId);
-
-        // Явно оборачиваем выполнение цепочки для гарантированного управления MDC
+        // Добавляем в MDC для текущего потока (для логов до переключения)
+        MDC.put(MDC_KEY, requestId);
+        // И в реактивный контекст для проброса дальше
         return chain.filter(exchange)
-                .contextWrite(Context.of(MDC_KEY, requestId));
+                .contextWrite(Context.of(MDC_KEY, requestId))
+                .doFinally(signal -> MDC.remove(MDC_KEY));
     }
 }

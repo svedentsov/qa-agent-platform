@@ -104,12 +104,11 @@ public class PerformanceBottleneckFinderAgent implements ToolAgent {
 
         return Flux.fromIterable(antiPatterns)
                 .flatMap(pattern -> {
-                    String promptString = promptService.render("performanceBottleneckPrompt", Map.of(
-                            "filePath", filePath,
-                            "antiPatternType", pattern.getType(),
-                            "codeSnippet", pattern.getCodeSnippet()
-                    ));
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    return promptService.renderAsync("performanceBottleneckPrompt", Map.of(
+                                    "filePath", filePath,
+                                    "antiPatternType", pattern.getType(),
+                                    "codeSnippet", pattern.getCodeSnippet()
+                            )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                             .map(tuple -> parseLlmResponse(tuple.getT1()));
                 })
                 .collectList();

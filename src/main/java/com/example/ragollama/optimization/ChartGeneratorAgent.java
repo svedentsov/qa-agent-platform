@@ -46,20 +46,17 @@ public class ChartGeneratorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         JsonNode summarizedData = (JsonNode) context.payload().get("summarizedData");
         String chartType = (String) context.payload().get("chartType");
-
         try {
             String dataJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(summarizedData);
-            String promptString = promptService.render("chartGeneratorPrompt", Map.of(
-                    "chart_type", chartType,
-                    "data_json", dataJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("chartGeneratorPrompt", Map.of(
+                            "chart_type", chartType,
+                            "data_json", dataJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(mermaidCode -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
                             "Код для диаграммы Mermaid.js успешно сгенерирован.",
-                            Map.of("visualizationCode", mermaidCode, "language", "mermaid")
+                            Map.of("visualizationCode", mermaidCode.getT1(), "language", "mermaid")
                     ));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации агрегированных данных.", e));

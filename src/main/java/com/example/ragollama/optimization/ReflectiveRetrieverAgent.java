@@ -38,8 +38,8 @@ public class ReflectiveRetrieverAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
-    private static final int MAX_ATTEMPTS = 2;
     private final JsonExtractorUtil jsonExtractorUtil;
+    private static final int MAX_ATTEMPTS = 2;
 
     private record JudgeResult(boolean isSufficient, String reasoning) {
     }
@@ -87,21 +87,21 @@ public class ReflectiveRetrieverAgent {
     }
 
     private Mono<JudgeResult> judgeRetrieval(String query, List<Document> documents) {
-        String promptString = promptService.render("retrievalJudgePrompt", Map.of(
+        return promptService.renderAsync("retrievalJudgePrompt", Map.of(
                 "query", query,
                 "documents", documents
-        ));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
-                .map(tuple -> parseJudgeResponse(tuple.getT1()));
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true);
+        }).map(tuple -> parseJudgeResponse(tuple.getT1()));
     }
 
     private Mono<String> rewriteQuery(String originalQuery, String missingInfo) {
-        String promptString = promptService.render("queryRewritePrompt", Map.of(
+        return promptService.renderAsync("queryRewritePrompt", Map.of(
                 "originalQuery", originalQuery,
                 "missingInfo", missingInfo
-        ));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
-                .map(tuple -> tuple.getT1());
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST);
+        }).map(tuple -> tuple.getT1());
     }
 
     private JudgeResult parseJudgeResponse(String jsonResponse) {

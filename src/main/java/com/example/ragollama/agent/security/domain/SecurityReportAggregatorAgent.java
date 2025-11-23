@@ -74,9 +74,8 @@ public class SecurityReportAggregatorAgent implements ToolAgent {
 
         try {
             String findingsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(allFindings);
-            String promptString = promptService.render("securityReportAggregatorPrompt", Map.of("all_findings_json", findingsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("securityReportAggregatorPrompt", Map.of("all_findings_json", findingsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

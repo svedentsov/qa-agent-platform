@@ -70,9 +70,8 @@ public class ProductPortfolioStrategistAgent implements ToolAgent {
 
         try {
             String inputsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(strategicInputs);
-            String promptString = promptService.render("productPortfolioStrategist", Map.of("strategic_inputs_json", inputsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("productPortfolioStrategist", Map.of("strategic_inputs_json", inputsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

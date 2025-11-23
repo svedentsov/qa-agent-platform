@@ -66,10 +66,8 @@ public class TestVerifierAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String testCode = (String) context.payload().get("testCode");
         log.info("TestVerifierAgent: запуск анализа для предоставленного кода теста.");
-
-        String promptString = promptService.render("testVerifierPrompt", Map.of("testCode", testCode));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("testVerifierPrompt", Map.of("testCode", testCode))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(validationResult -> new AgentResult(
                         getName(),

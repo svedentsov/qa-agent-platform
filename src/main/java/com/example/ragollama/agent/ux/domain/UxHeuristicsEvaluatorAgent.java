@@ -50,10 +50,8 @@ public class UxHeuristicsEvaluatorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String htmlContent = (String) context.payload().get("htmlContent");
-
-        String promptString = promptService.render("uxHeuristicsEvaluatorPrompt", Map.of("html_content", htmlContent));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("uxHeuristicsEvaluatorPrompt", Map.of("html_content", htmlContent))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(report -> new AgentResult(
                         getName(),

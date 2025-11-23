@@ -45,9 +45,8 @@ public class ErrorHandlerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String promptString = promptService.render("errorHandlerPrompt", context.payload());
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("errorHandlerPrompt", context.payload())
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(plan -> {
                     log.info("ErrorHandlerAgent сгенерировал план исправления: {}", plan.action());

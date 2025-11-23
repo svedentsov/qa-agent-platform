@@ -91,8 +91,12 @@ public class SelfCorrectingPlannerService {
         String availableToolsJson = toolRegistryService.getToolDescriptionsAsJson();
         try {
             String contextAsJson = objectMapper.writeValueAsString(context);
-            String promptString = promptService.render("workflowPlannerPrompt", Map.of("goal", goal, "tools", availableToolsJson, "context", contextAsJson));
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true).map(tuple -> tuple.getT1());
+            return promptService.renderAsync("workflowPlannerPrompt", Map.of(
+                    "goal", goal,
+                    "tools", availableToolsJson,
+                    "context", contextAsJson
+            )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    .map(tuple -> tuple.getT1()));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка подготовки контекста для Workflow-планировщика.", e));
         }
@@ -102,12 +106,12 @@ public class SelfCorrectingPlannerService {
         try {
             String flawedPlanJson = objectMapper.writeValueAsString(flawedPlan);
             String errorsJson = objectMapper.writeValueAsString(errors);
-            String promptString = promptService.render("planCorrectionPrompt", Map.of(
+            return promptService.renderAsync("planCorrectionPrompt", Map.of(
                     "goal", goal,
                     "flawed_plan_json", flawedPlanJson,
                     "validation_errors_json", errorsJson
-            ));
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true).map(tuple -> tuple.getT1());
+            )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    .map(tuple -> tuple.getT1()));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка подготовки контекста для коррекции плана.", e));
         }

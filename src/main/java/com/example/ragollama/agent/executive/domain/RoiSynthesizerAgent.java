@@ -78,9 +78,8 @@ public class RoiSynthesizerAgent implements ToolAgent {
 
         try {
             String inputsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(financialInputs);
-            String promptString = promptService.render("roiSynthesizer", Map.of("financial_data_json", inputsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("roiSynthesizer", Map.of("financial_data_json", inputsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

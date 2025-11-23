@@ -70,17 +70,14 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         CanaryAnalysisReport report = (CanaryAnalysisReport) context.payload().get("canaryReport");
         String policy = (String) context.payload().get("decisionPolicy");
-
         try {
             String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report);
-            String promptString = promptService.render("canaryDecisionMakerPrompt", Map.of(
-                    "canary_report_json", reportJson,
-                    "decision_policy", policy
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                    .map(tuple -> parsePlan(tuple.getT1()))
-                    .flatMap(plan -> {
+            return promptService.renderAsync("canaryDecisionMakerPrompt", Map.of(
+                            "canary_report_json", reportJson,
+                            "decision_policy", policy
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                    .flatMap(tuple -> {
+                        List<ComputableGraph.Node> plan = parsePlan(tuple.getT1());
                         if (plan.isEmpty()) {
                             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Действий не требуется, продолжаем наблюдение.", Map.of()));
                         }

@@ -56,13 +56,12 @@ public class SyntheticDataBuilderAgent implements ToolAgent {
 
         log.info("SyntheticDataBuilderAgent: запуск генерации {} мок-объектов.", count);
 
-        String promptString = promptService.render("syntheticDataBuilderPrompt", Map.of(
-                "classDefinition", classDefinition,
-                "count", count
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return promptService.renderAsync("syntheticDataBuilderPrompt", Map.of(
+                        "classDefinition", classDefinition,
+                        "count", count
+                )).flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                }).map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(mockData -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

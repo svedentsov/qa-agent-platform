@@ -14,7 +14,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
@@ -32,7 +31,7 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 @AgentMetadata(level = AgentLevel.L3)
-@ConditionalOnProperty(name = "app.prometheus.relation-agent.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "app.cognitive.relation-agent.enabled", havingValue = "true")
 public class ConceptRelationAgent {
 
     private final GraphQueryService graphQueryService;
@@ -40,15 +39,9 @@ public class ConceptRelationAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * Запускает плановый поиск и создание мета-связей в графе знаний.
-     * Этот метод асинхронно выполняет Cypher-запрос, вызывает LLM для анализа
-     * и, при необходимости, обновляет граф, не блокируя основной поток.
-     */
-    @Scheduled(cron = "${app.prometheus.relation-agent.cron}")
+    @Scheduled(cron = "${app.cognitive.relation-agent.cron}")
     public void findAndCreateRelations() {
         log.info("ConceptRelationAgent: Запуск планового поиска мета-связей...");
-        // 1. Выбираем два случайных концепта, у которых еще нет связи друг с другом
         String cypher = """
                 MATCH (c1:Concept), (c2:Concept)
                 WHERE id(c1) < id(c2) AND NOT (c1)-[:RELATED_TO]-(c2)
@@ -61,20 +54,17 @@ public class ConceptRelationAgent {
                 .flatMap(row -> {
                     String conceptA = row.get("name1").toString();
                     String conceptB = row.get("name2").toString();
-
-                    // 2. Спрашиваем LLM, есть ли между ними связь
-                    String promptString = promptService.render("conceptRelationPrompt", Map.of("conceptA", conceptA, "conceptB", conceptB));
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
+                    return promptService.renderAsync("conceptRelationPrompt", Map.of("conceptA", conceptA, "conceptB", conceptB))
+                            .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST))
                             .filter(tuple -> "true".equalsIgnoreCase(tuple.getT1().trim()))
-                            .flatMap(tuple -> Mono.fromRunnable(() -> {
-                                // 3. Если связь есть, создаем ее в графе идемпотентно через MERGE
+                            .flatMap(tuple -> {
                                 GraphNode nodeA = new GraphNode(conceptA, "Concept", Map.of("entityId", conceptA, "name", conceptA));
                                 GraphNode nodeB = new GraphNode(conceptB, "Concept", Map.of("entityId", conceptB, "name", conceptB));
-                                graphStorageService.createNode(nodeA); // MERGE
-                                graphStorageService.createNode(nodeB); // MERGE
-                                graphStorageService.createRelationship(nodeA, nodeB, "RELATED_TO");
-                                log.info("Создана новая мета-связь между '{}' и '{}'", conceptA, conceptB);
-                            }));
+                                return graphStorageService.createNode(nodeA)
+                                        .then(graphStorageService.createNode(nodeB))
+                                        .then(graphStorageService.createRelationship(nodeA, nodeB, "RELATED_TO"))
+                                        .doOnSuccess(v -> log.info("Создана новая мета-связь между '{}' и '{}'", conceptA, conceptB));
+                            });
                 })
                 .subscribe(null, error -> log.error("Ошибка в процессе поиска мета-связей.", error));
     }

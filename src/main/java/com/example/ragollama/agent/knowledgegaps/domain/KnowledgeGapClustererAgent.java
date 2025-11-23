@@ -67,12 +67,10 @@ public class KnowledgeGapClustererAgent implements ToolAgent {
         if (gapQueries == null || gapQueries.isEmpty()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет запросов для анализа.", Map.of()));
         }
-
         try {
             String queriesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(gapQueries);
-            String promptString = promptService.render("knowledgeGapAnalyzer", Map.of("gap_queries_json", queriesJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("knowledgeGapAnalyzer", Map.of("gap_queries_json", queriesJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

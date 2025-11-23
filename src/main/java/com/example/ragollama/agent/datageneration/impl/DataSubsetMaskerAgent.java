@@ -94,13 +94,11 @@ public class DataSubsetMaskerAgent implements ToolAgent {
     }
 
     private Mono<String> generateSql(String schema, String goal, int limit) {
-        String promptString = promptService.render("dataSubsetSqlGeneratorPrompt", Map.of(
+        return promptService.renderAsync("dataSubsetSqlGeneratorPrompt", Map.of(
                 "table_schema", schema,
                 "goal", goal,
                 "limit", limit * 5
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                .map(tuple -> tuple.getT1().replaceAll("(?i)```sql|```", "").trim());
+        )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                .map(tuple -> tuple.getT1().replaceAll("(?i)```sql|```", "").trim()));
     }
 }

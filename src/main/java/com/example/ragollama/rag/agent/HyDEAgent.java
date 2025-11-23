@@ -28,9 +28,11 @@ public class HyDEAgent implements QueryEnhancementAgent {
 
     @Override
     public Mono<List<String>> enhance(String originalQuery) {
-        String promptString = promptService.render("hydePrompt", Map.of("query", originalQuery));
-        Prompt prompt = new Prompt(promptString);
-        return llmClient.callChat(prompt, ModelCapability.FASTEST)
+        return promptService.renderAsync("hydePrompt", Map.of("query", originalQuery))
+                .flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FASTEST);
+                })
                 .map(tuple -> {
                     String hypotheticalDocument = tuple.getT1();
                     log.info("HyDE: сгенерирован гипотетический документ для запроса '{}'", originalQuery);

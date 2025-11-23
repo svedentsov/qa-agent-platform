@@ -98,9 +98,10 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String textContent = (String) context.payload().get("text_content");
-        String promptString = promptService.render("knowledgeGraphExtractorPrompt", Map.of("text_content", textContent));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("knowledgeGraphExtractorPrompt", Map.of("text_content", textContent))
+                .flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                })
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(graph -> new AgentResult(
                         getName(),

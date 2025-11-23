@@ -66,8 +66,8 @@ public class DastTestGeneratorAgent implements ToolAgent {
     }
 
     private Mono<String> generateNegativeTestsForController(String filePath, String code) {
-        String promptString = promptService.render("dastTestGeneratorPrompt", Map.of("filePath", filePath, "code", code));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("dastTestGeneratorPrompt", Map.of("filePath", filePath, "code", code))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> tuple.getT1());
     }
 }

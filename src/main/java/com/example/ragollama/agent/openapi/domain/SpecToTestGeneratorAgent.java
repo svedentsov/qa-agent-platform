@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 import java.util.Optional;
@@ -48,29 +49,32 @@ public class SpecToTestGeneratorAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        OpenAPI openAPI = getOpenApi(context);
-        String targetEndpoint = (String) context.payload().get("targetEndpoint");
-        log.info("SpecToTestGeneratorAgent: запуск генерации теста для эндпоинта '{}'", targetEndpoint);
+        // Парсинг спецификации может быть тяжелым, выносим в elastic
+        return Mono.fromCallable(() -> getOpenApi(context))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(openAPI -> {
+                    String targetEndpoint = (String) context.payload().get("targetEndpoint");
+                    log.info("SpecToTestGeneratorAgent: запуск генерации теста для эндпоинта '{}'", targetEndpoint);
 
-        Optional<String> endpointDetails = specParser.formatOperationDetails(openAPI, targetEndpoint);
+                    Optional<String> endpointDetails = specParser.formatOperationDetails(openAPI, targetEndpoint);
 
-        if (endpointDetails.isEmpty()) {
-            return Mono.just(new AgentResult(
-                    getName(),
-                    AgentResult.Status.FAILURE,
-                    "Эндпоинт '" + targetEndpoint + "' не найден в предоставленной спецификации.",
-                    Map.of()
-            ));
-        }
-
-        String promptString = promptService.render("specToTestPrompt", Map.of("endpointDetails", endpointDetails.get()));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                .map(generatedCode -> new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        "Код теста для эндпоинта '" + targetEndpoint + "' успешно сгенерирован.",
-                        Map.of("generatedTestCode", generatedCode, "language", "java")
-                ));
+                    if (endpointDetails.isEmpty()) {
+                        return Mono.just(new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                "Эндпоинт '" + targetEndpoint + "' не найден в предоставленной спецификации.",
+                                Map.of()
+                        ));
+                    }
+                    return promptService.renderAsync("specToTestPrompt", Map.of("endpointDetails", endpointDetails.get()))
+                            .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
+                            .map(generatedCode -> new AgentResult(
+                                    getName(),
+                                    AgentResult.Status.SUCCESS,
+                                    "Код теста для эндпоинта '" + targetEndpoint + "' успешно сгенерирован.",
+                                    Map.of("generatedTestCode", generatedCode.getT1(), "language", "java")
+                            ));
+                });
     }
 
     private OpenAPI getOpenApi(AgentContext context) {

@@ -71,19 +71,16 @@ public class E2EFlowSynthesizerAgent implements ToolAgent {
                     String contextAsString = contextDocs.stream()
                             .map(Document::getText)
                             .collect(Collectors.joining("\n---\n"));
-
-                    String promptString = promptService.render("e2eFlowSynthesizerPrompt", Map.of(
+                    return promptService.renderAsync("e2eFlowSynthesizerPrompt", Map.of(
                             "user_story", userStory,
                             "context", contextAsString.isBlank() ? "Контекст не найден." : contextAsString
-                    ));
-
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED);
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED));
                 })
-                .map(generatedCode -> new AgentResult(
+                .map(tuple -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
                         "E2E-тест успешно синтезирован.",
-                        Map.of("generatedE2ETest", generatedCode)
+                        Map.of("generatedE2ETest", tuple.getT1())
                 ));
     }
 

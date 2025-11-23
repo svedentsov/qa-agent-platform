@@ -46,7 +46,6 @@ public class EngineeringVelocityGovernorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        // Запускается после всех сборщиков
         return context.payload().containsKey("doraMetrics") &&
                 context.payload().containsKey("gitMetrics") &&
                 context.payload().containsKey("jiraMetrics");
@@ -56,9 +55,8 @@ public class EngineeringVelocityGovernorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String metricsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("engineeringVelocityGovernorPrompt", Map.of("metrics_json", metricsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("engineeringVelocityGovernorPrompt", Map.of("metrics_json", metricsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

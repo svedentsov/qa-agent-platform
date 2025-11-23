@@ -15,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -63,56 +62,64 @@ public class RagPipelineOrchestrator {
         this.preGenerationSteps = allPipelineSteps.stream()
                 .filter(step -> !(step instanceof GenerationStep))
                 .toList();
+
+        log.info("RagPipelineOrchestrator инициализирован. Пред-генерационных шагов: {}, Шаг генерации: {}.",
+                preGenerationSteps.size(), generationStep.getClass().getSimpleName());
     }
 
     /**
      * Выполняет полный RAG-конвейер для не-потокового (async) запроса.
      */
     public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
-        final String requestId = MDC.get("requestId");
-        RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
+        // Используем deferContextual для безопасного доступа к requestId в реактивной цепочке
+        return Mono.deferContextual(ctx -> {
+            String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
-        return executePreGenerationPipeline(initialContext)
-                .flatMap(generationStep::process)
-                .map(finalContext -> {
-                    RagAnswer originalAnswer = finalContext.finalAnswer();
-                    String cleanText = extractFinalAnswerText(originalAnswer.answer());
+            return executePreGenerationPipeline(initialContext)
+                    .flatMap(generationStep::process)
+                    .map(finalContext -> {
+                        RagAnswer originalAnswer = finalContext.finalAnswer();
+                        String cleanText = extractFinalAnswerText(originalAnswer.answer());
 
-                    // Создаем "чистый" ответ без JSON-оберток для клиента
-                    RagAnswer cleanedAnswer = new RagAnswer(
-                            cleanText,
-                            originalAnswer.sourceCitations(),
-                            originalAnswer.queryFormationHistory(),
-                            originalAnswer.finalPrompt(),
-                            originalAnswer.trustScoreReport(),
-                            originalAnswer.validationReport()
-                    );
-                    return finalContext.withFinalAnswer(cleanedAnswer);
-                })
-                .doOnNext(finalContext -> triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
-                        finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents()))
-                .map(RagFlowContext::finalAnswer);
+                        // Создаем "чистый" ответ без JSON-оберток для клиента
+                        RagAnswer cleanedAnswer = new RagAnswer(
+                                cleanText,
+                                originalAnswer.sourceCitations(),
+                                originalAnswer.queryFormationHistory(),
+                                originalAnswer.finalPrompt(),
+                                originalAnswer.trustScoreReport(),
+                                originalAnswer.validationReport()
+                        );
+                        return finalContext.withFinalAnswer(cleanedAnswer);
+                    })
+                    .doOnNext(finalContext -> triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
+                            finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents()))
+                    .map(RagFlowContext::finalAnswer);
+        });
     }
 
     /**
      * Выполняет полный RAG-конвейер для потокового (stream) запроса.
      */
     public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
-        final String requestId = MDC.get("requestId");
-        RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
+        return Flux.deferContextual(ctx -> {
+            String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
-        return executePreGenerationPipeline(initialContext).flatMapMany(context -> {
-            // Аккумулятор состояния для конкретного запроса.
-            // Создается внутри замыкания flatMapMany, что обеспечивает изоляцию данных между запросами.
-            ResponseAccumulator accumulator = new ResponseAccumulator();
+            return executePreGenerationPipeline(initialContext).flatMapMany(context -> {
+                // Аккумулятор состояния для конкретного запроса.
+                // Создается внутри замыкания flatMapMany, что обеспечивает изоляцию данных между запросами.
+                ResponseAccumulator accumulator = new ResponseAccumulator();
 
-            return generationStep.generateStructuredStream(
-                            context.finalPrompt(),
-                            context.rerankedDocuments(),
-                            extractQueryHistory(context)
-                    )
-                    .doOnNext(accumulator::append) // Накапливаем состояние
-                    .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
+                return generationStep.generateStructuredStream(
+                                context.finalPrompt(),
+                                context.rerankedDocuments(),
+                                extractQueryHistory(context)
+                        )
+                        .doOnNext(accumulator::append) // Накапливаем состояние
+                        .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
+            });
         });
     }
 
@@ -134,7 +141,9 @@ public class RagPipelineOrchestrator {
         // Формируем финальный ответ для аудита
         String rawAnswer = accumulator.getFullText();
         String cleanAnswer = extractFinalAnswerText(rawAnswer);
-        String finalPrompt = accumulator.getFinalPrompt() != null ? accumulator.getFinalPrompt() : context.finalPrompt().getContents();
+        // Если в потоке не пришел промпт (ошибка до генерации), берем из контекста
+        String finalPrompt = accumulator.getFinalPrompt() != null ? accumulator.getFinalPrompt() :
+                (context.finalPrompt() != null ? context.finalPrompt().getContents() : "");
 
         RagAnswer finalAnswer = new RagAnswer(
                 cleanAnswer,
@@ -169,6 +178,7 @@ public class RagPipelineOrchestrator {
      */
     private String extractFinalAnswerText(String rawText) {
         if (rawText == null || rawText.isBlank()) return "";
+        // Простая эвристика: если начинается с {, пробуем парсить как JSON
         if (!rawText.trim().startsWith("{")) return rawText;
 
         try {
@@ -180,7 +190,7 @@ public class RagPipelineOrchestrator {
                 return rootNode.get("finalAnswer").asText();
             }
         } catch (Exception e) {
-            log.trace("Не удалось извлечь JSON из ответа (это нормально для потокового режима): {}", e.getMessage());
+            log.trace("Не удалось извлечь JSON из ответа (это нормально для потокового режима или если это просто текст): {}", e.getMessage());
         }
         return rawText;
     }

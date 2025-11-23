@@ -42,18 +42,16 @@ public class SuggestionAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String badCode = (String) context.payload().get("bad_code");
         String violation = (String) context.payload().get("violation_description");
-
-        String promptString = promptService.render("codeSuggestionPrompt", Map.of(
+        return promptService.renderAsync("codeSuggestionPrompt", Map.of(
                 "bad_code", badCode,
                 "violation_description", violation
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE);
+        }).map(tuple -> new AgentResult(
+                getName(),
+                AgentResult.Status.SUCCESS,
+                "Сгенерировано предложение по исправлению кода.",
+                Map.of("suggested_code", tuple.getT1())
         ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE)
-                .map(tuple -> new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        "Сгенерировано предложение по исправлению кода.",
-                        Map.of("suggested_code", tuple.getT1())
-                ));
     }
 }

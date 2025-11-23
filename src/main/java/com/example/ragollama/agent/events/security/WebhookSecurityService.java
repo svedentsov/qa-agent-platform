@@ -47,7 +47,6 @@ public class WebhookSecurityService {
      */
     private String calculateHmac(@NotNull String data) {
         try {
-            // Используем секрет из конфигурации
             SecretKeySpec secretKeySpec = new SecretKeySpec(gitHubProperties.webhookSecret().getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
             Mac mac = Mac.getInstance(HMAC_SHA256);
             mac.init(secretKeySpec);

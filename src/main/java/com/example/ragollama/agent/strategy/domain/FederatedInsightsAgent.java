@@ -70,9 +70,8 @@ public class FederatedInsightsAgent implements QaAgent {
                     }
                     try {
                         String summariesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(healthSummaries);
-                        String promptString = promptService.render("federatedInsightsPrompt", Map.of("healthDataJson", summariesJson));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                        return promptService.renderAsync("federatedInsightsPrompt", Map.of("healthDataJson", summariesJson))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                                 .map(tuple -> {
                                     String summary = tuple.getT1();
                                     FederatedReport report = new FederatedReport(summary, healthSummaries);

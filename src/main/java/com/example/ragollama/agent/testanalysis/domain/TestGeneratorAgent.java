@@ -9,6 +9,8 @@ import com.example.ragollama.agent.testanalysis.model.GeneratedTestFile;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -30,6 +32,8 @@ public class TestGeneratorAgent implements ToolAgent {
     private final GitApiClient gitApiClient;
     private final LlmClient llmClient;
     private final PromptService promptService;
+    private final ObjectMapper objectMapper;
+    private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
     public String getName() {
@@ -66,12 +70,10 @@ public class TestGeneratorAgent implements ToolAgent {
     }
 
     private Mono<GeneratedTestFile> generateTestForMethod(String fullClassCode, String methodName) {
-        String promptString = promptService.render("testGeneratorPrompt", Map.of(
-                "classCode", fullClassCode,
-                "methodName", methodName
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("testGeneratorPrompt", Map.of(
+                        "classCode", fullClassCode,
+                        "methodName", methodName
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> {
                     String generatedCode = tuple.getT1();
                     String className = fullClassCode.substring(fullClassCode.indexOf("class ") + 6, fullClassCode.indexOf("{")).trim();

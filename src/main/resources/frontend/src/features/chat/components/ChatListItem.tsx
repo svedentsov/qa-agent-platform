@@ -2,7 +2,7 @@ import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
-import { Trash, Edit, MoreHorizontal, Circle } from 'lucide-react';
+import { Trash, Edit, MoreHorizontal, Circle, Loader2 } from 'lucide-react'; // ИЗМЕНЕНИЕ: Loader -> Loader2
 import styles from '../ChatSidebar.module.css';
 
 interface ChatListItemProps {
@@ -14,8 +14,6 @@ interface ChatListItemProps {
   onDelete: () => void;
 }
 
-// Константы длительности анимации должны совпадать с CSS (в миллисекундах)
-const STREAMING_DURATION = 1500;
 const NOTIFICATION_DURATION = 3000;
 
 export const ChatListItem: FC<ChatListItemProps> = memo(({
@@ -40,17 +38,12 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     }
   }, [isEditing]);
 
-  // Вычисляем стиль задержки для синхронизации анимаций "в унисон"
   const syncStyle = useMemo(() => {
-    if (isStreaming) {
-        // Вычисляем смещение относительно глобального времени
-        return { animationDelay: `-${Date.now() % STREAMING_DURATION}ms` };
-    }
     if (hasNotification) {
         return { animationDelay: `-${Date.now() % NOTIFICATION_DURATION}ms` };
     }
     return undefined;
-  }, [isStreaming, hasNotification]);
+  }, [hasNotification]);
 
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -119,7 +112,8 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
             <div className={styles.chatItemActions}>
                 <div className={styles.statusIcon}>
                     {isStreaming ? (
-                        <span className={styles.streamingDot} style={syncStyle} />
+                        // ИЗМЕНЕНИЕ: Используем Loader2 для стандартного вида
+                        <Loader2 className={styles.streamingSpinner} />
                     ) : hasNotification ? (
                         <span className={styles.notificationDot} style={syncStyle} />
                     ) : (

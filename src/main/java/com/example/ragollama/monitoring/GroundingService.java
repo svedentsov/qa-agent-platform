@@ -40,8 +40,10 @@ public class GroundingService {
             metricService.recordGroundingResult(false);
             return;
         }
-        String promptString = promptService.render("groundingPrompt", Map.of("context", context, "answer", answer));
-        llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
+        promptService.renderAsync("groundingPrompt", Map.of("context", context, "answer", answer))
+                .flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST);
+                })
                 .subscribe(
                         tuple -> {
                             String response = tuple.getT1();

@@ -85,9 +85,8 @@ public class ImpactAnalyzerAgent implements ToolAgent {
         if (code == null || code.isBlank()) {
             return Mono.just(List.of());
         }
-
-        String promptString = promptService.render("impactAnalysisPrompt", Map.of("code", code, "filePath", filePath));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("impactAnalysisPrompt", Map.of("code", code, "filePath", filePath))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()));
     }
 

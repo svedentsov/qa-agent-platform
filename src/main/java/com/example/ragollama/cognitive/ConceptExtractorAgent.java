@@ -58,26 +58,21 @@ public class ConceptExtractorAgent implements ToolAgent {
         String entityId = (String) context.payload().get("entity_id");
         String entityType = (String) context.payload().getOrDefault("entity_type", "GenericEntity");
 
-        String promptString = promptService.render("conceptExtractorPrompt", Map.of("text_content", textContent));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("conceptExtractorPrompt", Map.of("text_content", textContent))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .flatMap(concepts -> {
                     if (concepts.isEmpty()) {
                         return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Концепты не извлечены.", Map.of()));
                     }
-
                     GraphNode entityNode = new GraphNode(entityId, entityType, Map.of("entityId", entityId));
-                    // Убедимся, что узел сущности существует (на случай, если он новый)
-                    graphStorageService.createNode(entityNode);
-
-                    // Для каждого извлеченного концепта создаем узел и связь
-                    return Flux.fromIterable(concepts)
-                            .flatMap(conceptName -> Mono.fromRunnable(() -> {
+                    return graphStorageService.createNode(entityNode)
+                            .thenMany(Flux.fromIterable(concepts))
+                            .flatMap(conceptName -> {
                                 GraphNode conceptNode = new GraphNode(conceptName, "Concept", Map.of("name", conceptName));
-                                graphStorageService.createNode(conceptNode);
-                                graphStorageService.createRelationship(entityNode, conceptNode, "IS_AN_INSTANCE_OF");
-                            }))
+                                return graphStorageService.createNode(conceptNode)
+                                        .then(graphStorageService.createRelationship(entityNode, conceptNode, "IS_AN_INSTANCE_OF"));
+                            })
                             .then(Mono.just(new AgentResult(
                                     getName(),
                                     AgentResult.Status.SUCCESS,

@@ -44,7 +44,7 @@ public class IndexingPipelineService {
     private final GraphStorageService graphStorageService;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
 
-    @Value("${spring.ai.ollama.embedding.options.model-version}")
+    @Value("${spring.ai.ollama.embedding.options.model-version:1.0.0}")
     private String embeddingModelVersion;
 
     /**
@@ -88,30 +88,35 @@ public class IndexingPipelineService {
                         return Mono.empty();
                     }
 
-                    vectorStore.add(chunks);
-                    vectorCacheService.evictAll();
-                    log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
-                            request.sourceName(), savedVersion.getId(), chunks.size());
-
-                    return Flux.fromIterable(chunks)
-                            .flatMap(chunk -> knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
-                                    .doOnNext(result -> {
-                                        KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
-                                        if (graph == null) {
-                                            log.warn("KnowledgeGraphExtractorAgent вернул null-граф для чанка документа '{}'. Пропуск обновления графа.", request.sourceName());
-                                            return;
-                                        }
-                                        if (graph.nodes() != null) {
-                                            graph.nodes().forEach(node -> graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())));
-                                        }
-                                        if (graph.relationships() != null) {
-                                            graph.relationships().forEach(rel -> {
-                                                GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
-                                                GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
-                                                graphStorageService.createRelationship(sourceNode, targetNode, rel.type());
-                                            });
-                                        }
-                                    })
+                    // VectorStore добавление может быть блокирующим, но оно обычно быстрое или выполняется в пуле.
+                    // Для безопасности можно вынести в boundedElastic, но пока оставим так, если VectorStore реактивный.
+                    // Spring AI VectorStore пока часто синхронный. Если возникнут проблемы, обернем в fromCallable.
+                    return Mono.fromRunnable(() -> {
+                                vectorStore.add(chunks);
+                                vectorCacheService.evictAll();
+                                log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
+                                        request.sourceName(), savedVersion.getId(), chunks.size());
+                            })
+                            .thenMany(Flux.fromIterable(chunks))
+                            .flatMap(chunk ->
+                                    // Асинхронный вызов агента экстракции графа
+                                    knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
+                                            .doOnNext(result -> {
+                                                KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
+                                                if (graph == null) {
+                                                    return;
+                                                }
+                                                if (graph.nodes() != null) {
+                                                    graph.nodes().forEach(node -> graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe());
+                                                }
+                                                if (graph.relationships() != null) {
+                                                    graph.relationships().forEach(rel -> {
+                                                        GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
+                                                        GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
+                                                        graphStorageService.createRelationship(sourceNode, targetNode, rel.type()).subscribe();
+                                                    });
+                                                }
+                                            })
                             )
                             .then();
                 });

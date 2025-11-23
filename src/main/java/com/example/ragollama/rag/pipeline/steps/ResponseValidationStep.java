@@ -89,31 +89,31 @@ public class ResponseValidationStep implements RagPipelineStep {
                 .map(doc -> String.format("<doc id=\"%s\">%s</doc>", doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
 
-        String promptString = promptService.render("responseValidatorPrompt", Map.of(
+        return promptService.renderAsync("responseValidatorPrompt", Map.of(
                 "question", context.originalQuery(),
                 "context", contextForPrompt,
                 "answer", context.finalAnswer().answer()
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
-                .map(validationReport -> {
-                    if (!validationReport.isValid()) {
-                        log.warn("!!! AI-Критик обнаружил проблемы в ответе: {}", validationReport.findings());
-                    } else {
-                        log.info("AI-Критик подтвердил высокое качество ответа.");
-                    }
-                    RagAnswer originalAnswer = context.finalAnswer();
-                    RagAnswer finalAnswer = new RagAnswer(
-                            originalAnswer.answer(),
-                            originalAnswer.sourceCitations(),
-                            originalAnswer.queryFormationHistory(),
-                            originalAnswer.finalPrompt(),
-                            originalAnswer.trustScoreReport(),
-                            validationReport
-                    );
-                    return context.withFinalAnswer(finalAnswer);
-                });
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    .map(tuple -> parseLlmResponse(tuple.getT1()))
+                    .map(validationReport -> {
+                        if (!validationReport.isValid()) {
+                            log.warn("!!! AI-Критик обнаружил проблемы в ответе: {}", validationReport.findings());
+                        } else {
+                            log.info("AI-Критик подтвердил высокое качество ответа.");
+                        }
+                        RagAnswer originalAnswer = context.finalAnswer();
+                        RagAnswer finalAnswer = new RagAnswer(
+                                originalAnswer.answer(),
+                                originalAnswer.sourceCitations(),
+                                originalAnswer.queryFormationHistory(),
+                                originalAnswer.finalPrompt(),
+                                originalAnswer.trustScoreReport(),
+                                validationReport
+                        );
+                        return context.withFinalAnswer(finalAnswer);
+                    });
+        });
     }
 
     private ValidationReport parseLlmResponse(String jsonResponse) {

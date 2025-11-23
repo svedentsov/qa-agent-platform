@@ -78,7 +78,7 @@ public class DocumentEnhancerAgent implements ToolAgent {
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
         if (context.payload().containsKey("document_text")) {
-            return enhanceSingleDocument(context); // Логика для ad-hoc вызова
+            return enhanceSingleDocument(context);
         }
 
         List<UUID> candidateIds = (List<UUID>) context.payload().get("candidateChunkIds");
@@ -94,10 +94,7 @@ public class DocumentEnhancerAgent implements ToolAgent {
 
     private Mono<AgentResult> enhanceSingleDocument(AgentContext context) {
         String fullText = (String) context.payload().get("document_text");
-        String promptString = promptService.render("documentEnhancerPrompt", Map.of("document_text", fullText));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return generateSummaryAndKeywords(fullText)
                 .map(metadata -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
@@ -107,11 +104,11 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     private Mono<String> enhanceDocumentInDb(UUID chunkId) {
-        // 1. Получаем полный документ по ID чанка
+        // Оборачиваем блокирующий similaritySearch
         return Mono.fromCallable(() -> {
                     Filter.Expression filter = new Filter.Expression(Filter.ExpressionType.EQ, new Filter.Key("id"), new Filter.Value(chunkId.toString()));
                     SearchRequest request = SearchRequest.builder()
-                            .query("") // Используем пустой запрос, так как фильтруем по ID
+                            .query("")
                             .filterExpression(filter)
                             .topK(1)
                             .build();
@@ -151,8 +148,8 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     private Mono<EnhancedMetadata> generateSummaryAndKeywords(String text) {
-        String promptString = promptService.render("documentEnhancerPrompt", Map.of("document_text", text));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("documentEnhancerPrompt", Map.of("document_text", text))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()));
     }
 

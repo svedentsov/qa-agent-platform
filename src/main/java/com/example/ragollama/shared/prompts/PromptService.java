@@ -37,16 +37,12 @@ public class PromptService {
     // Заполняется автоматически при старте сканированием classpath
     private final Map<String, String> defaultPromptContentCache = new ConcurrentHashMap<>();
 
-    // Статический блок с ручной регистрацией УДАЛЕН.
-
     @PostConstruct
     public void init() {
         log.info("Инициализация PromptService. Сканирование шаблонов...");
         try {
             ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-            // Сканируем все .ftl файлы в папке prompts
             Resource[] resources = resolver.getResources("classpath*:/prompts/*.ftl");
-
             for (Resource resource : resources) {
                 String filename = resource.getFilename();
                 if (filename != null) {
@@ -69,13 +65,9 @@ public class PromptService {
      */
     public Flux<String> getAllPromptNames() {
         Flux<String> defaults = Flux.fromIterable(defaultPromptContentCache.keySet());
-
         return promptRepository.findAll()
                 .map(StoredPrompt::getName)
-                .onErrorResume(e -> {
-                    log.error("Ошибка при чтении промптов из БД", e);
-                    return Flux.empty();
-                })
+                .onErrorResume(e -> Flux.empty())
                 .mergeWith(defaults)
                 .distinct()
                 .sort();
@@ -105,7 +97,6 @@ public class PromptService {
      */
     public Mono<String> getPromptSource(String templateName) {
         String resolvedName = resolveTemplateName(templateName);
-
         return promptRepository.findById(resolvedName)
                 .map(StoredPrompt::getContent)
                 .switchIfEmpty(Mono.defer(() -> {
@@ -115,11 +106,6 @@ public class PromptService {
                     }
                     return Mono.error(new IllegalArgumentException("Промпт не найден: " + resolvedName));
                 }));
-    }
-
-    @Deprecated
-    public String render(String templateName, Map<String, Object> model) {
-        return renderAsync(templateName, model).block();
     }
 
     /**
@@ -164,27 +150,22 @@ public class PromptService {
         if (defaultPromptContentCache.containsKey(inputName)) {
             return inputName;
         }
-
         // 2. Если уже заканчивается на .ftl, но не найдено - возвращаем как есть (возможно, оно в БД)
         if (inputName.endsWith(".ftl")) {
             return inputName;
         }
-
         // 3. Legacy логика: преобразование camelCase в kebab-case filenames
         String kebab = toKebabCase(inputName);
-
         // Пробуем вариант с суффиксом -prompt.ftl (наиболее частый)
         String withPromptSuffix = kebab + "-prompt.ftl";
         if (defaultPromptContentCache.containsKey(withPromptSuffix)) {
             return withPromptSuffix;
         }
-
         // Пробуем просто .ftl
         String simpleSuffix = kebab + ".ftl";
         if (defaultPromptContentCache.containsKey(simpleSuffix)) {
             return simpleSuffix;
         }
-
         // Если ничего не нашли, возвращаем вариант по умолчанию для поиска в БД
         return withPromptSuffix;
     }

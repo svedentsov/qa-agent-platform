@@ -88,19 +88,15 @@ public class TokenizationService {
         if (encoding == null) {
             throw new IllegalStateException("TokenizationService не инициализирован: encoding == null");
         }
-
-        // Используем IntArrayList
         IntArrayList tokens = encoding.encode(text);
         if (tokens.size() <= maxTokens) {
             return text;
         }
-
         // Создаем новый IntArrayList из подсписка
         IntArrayList truncatedTokens = new IntArrayList(maxTokens);
         for (int i = 0; i < maxTokens; i++) {
             truncatedTokens.add(tokens.get(i));
         }
-
         return encoding.decode(truncatedTokens);
     }
 }

@@ -49,13 +49,13 @@ public class ContextCompressionService {
     }
 
     private Mono<Document> compressDocument(Document document, String query) {
-        String promptString = promptService.render("contextCompressorPrompt", Map.of(
-                "query", query,
-                "document_text", document.getText()
-        ));
-        Prompt prompt = new Prompt(promptString);
-        return llmClient.callChat(prompt, ModelCapability.FASTEST)
-                .map(tuple -> new Document(tuple.getT1(), document.getMetadata()))
+        return promptService.renderAsync("contextCompressorPrompt", Map.of(
+                        "query", query,
+                        "document_text", document.getText()
+                )).flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FASTEST);
+                }).map(tuple -> new Document(tuple.getT1(), document.getMetadata()))
                 .doOnSuccess(doc -> log.trace("Документ {} успешно сжат.", doc.getId()));
     }
 }

@@ -68,9 +68,8 @@ public class ObservabilityDirectorAgent implements ToolAgent {
 
         try {
             String traceJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(traceData);
-            String promptString = promptService.render("observabilityDirectorPrompt", Map.of("trace_json", traceJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("observabilityDirectorPrompt", Map.of("trace_json", traceJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

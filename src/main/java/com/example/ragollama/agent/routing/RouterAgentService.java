@@ -64,8 +64,6 @@ public class RouterAgentService {
 
         // --- Уровень 2: LLM Fallback ---
         log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
-
-        // ИСПОЛЬЗУЕМ renderAsync ВМЕСТО render, ЧТОБЫ ИЗБЕЖАТЬ BLOCK()
         return promptService.renderAsync("routerAgentPrompt", Map.of("query", query))
                 .flatMap(promptString -> {
                     Prompt prompt = new Prompt(promptString);

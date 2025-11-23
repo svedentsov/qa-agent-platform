@@ -68,9 +68,8 @@ public class StrategicInitiativePlannerAgent implements ToolAgent {
 
         try {
             String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(federatedReport);
-            String promptString = promptService.render("strategicInitiativePlannerPrompt", Map.of("federated_report_json", reportJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("strategicInitiativePlannerPrompt", Map.of("federated_report_json", reportJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(plan -> new AgentResult(
                             getName(),

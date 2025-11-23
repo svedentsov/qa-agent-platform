@@ -68,6 +68,8 @@ public class PromptRefinementAgent implements ToolAgent {
         String targetPromptName = "planningAgent";
         String originalPrompt;
         try {
+            // Чтение файла в ресурсах может быть блокирующим, но оно быстрое.
+            // Для идеального реактивного стиля можно обернуть в fromCallable.
             originalPrompt = new String(new ClassPathResource("prompts/planning-agent-prompt.ftl").getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             return Mono.error(new ProcessingException("Не удалось прочитать исходный промпт.", e));
@@ -75,17 +77,15 @@ public class PromptRefinementAgent implements ToolAgent {
 
         try {
             String analysisJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(analysis);
-            String promptString = promptService.render("promptRefinementPrompt", Map.of(
-                    "analysis_json", analysisJson,
-                    "prompt_name", targetPromptName,
-                    "original_prompt", originalPrompt
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("promptRefinementPrompt", Map.of(
+                            "analysis_json", analysisJson,
+                            "prompt_name", targetPromptName,
+                            "original_prompt", originalPrompt
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(diff -> new AgentResult(
                             getName(), AgentResult.Status.SUCCESS,
                             "Предложено улучшение для промпта '" + targetPromptName + "'.",
-                            Map.of("promptDiff", diff)
+                            Map.of("promptDiff", diff.getT1())
                     ));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации анализа.", e));

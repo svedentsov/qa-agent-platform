@@ -43,14 +43,14 @@ public class HistorySummarizerAdvisor implements RagAdvisor {
         String formattedHistory = history.stream()
                 .map(m -> m.getMessageType().getValue().toUpperCase() + ": " + m.getText())
                 .collect(Collectors.joining("\n"));
-
-        String promptString = promptService.render("historySummarizerPrompt", Map.of("chat_history", formattedHistory));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
-                .map(summary -> {
-                    context.promptModel().put("history_summary", summary);
-                    log.debug("История диалога успешно суммаризирована.");
-                    return context;
+        return promptService.renderAsync("historySummarizerPrompt", Map.of("chat_history", formattedHistory))
+                .flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
+                            .map(summary -> {
+                                context.promptModel().put("history_summary", summary.getT1());
+                                log.debug("История диалога успешно суммаризирована.");
+                                return context;
+                            });
                 })
                 .onErrorResume(e -> {
                     log.error("Не удалось суммаризировать историю диалога. Используется fallback.", e);

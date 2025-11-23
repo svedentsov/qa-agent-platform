@@ -54,9 +54,8 @@ public class ArchitecturalHealthGovernorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String contextJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("architecturalHealthGovernor", Map.of("context_json", contextJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("architecturalHealthGovernor", Map.of("context_json", contextJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

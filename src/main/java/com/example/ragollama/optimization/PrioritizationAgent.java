@@ -73,12 +73,10 @@ public class PrioritizationAgent implements ToolAgent {
                 .flatMap(healthReport -> {
                     try {
                         String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(healthReport);
-                        String promptString = promptService.render("prioritizationAgentPrompt", Map.of(
-                                "sprint_goal", goal,
-                                "health_report_json", reportJson
-                        ));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("prioritizationAgentPrompt", Map.of(
+                                        "sprint_goal", goal,
+                                        "health_report_json", reportJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(backlog -> new AgentResult(
                                         getName(),

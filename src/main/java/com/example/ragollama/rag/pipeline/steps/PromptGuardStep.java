@@ -70,8 +70,7 @@ public class PromptGuardStep implements RagPipelineStep {
      */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        log.info("Шаг [01] Prompt Guard: проверка запроса на безопасность...");
-
+        log.info("Шаг [01] Prompt Guard: проверк запроса на безопасность...");
         // Отправляем статусное событие клиенту
         taskLifecycleService.getActiveTaskForSession(context.sessionId())
                 .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверяю ваш вопрос на безопасность...")))
@@ -87,9 +86,11 @@ public class PromptGuardStep implements RagPipelineStep {
             return Mono.just(context);
         }
         log.debug("Запрос '{}' отправлен на глубокий AI-анализ безопасности.", query);
-        String promptString = promptService.render("promptGuardPrompt", Map.of("query", query));
-        Prompt prompt = new Prompt(promptString);
-        return llmClient.callChat(prompt, ModelCapability.FASTEST, true)
+        return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
+                .flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FASTEST, true);
+                })
                 .flatMap(tuple -> {
                     SecurityCheckResponse checkResponse = parseLlmResponse(tuple.getT1());
                     if (!checkResponse.is_safe()) {

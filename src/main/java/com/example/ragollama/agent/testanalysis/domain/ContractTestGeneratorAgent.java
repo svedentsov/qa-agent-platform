@@ -75,10 +75,8 @@ public class ContractTestGeneratorAgent implements ToolAgent {
         if (endpointDetails.startsWith("Детали для эндпоинта")) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.FAILURE, endpointDetails, Map.of()));
         }
-
-        String promptString = promptService.render("contractTestGeneratorPrompt", Map.of("endpoint_details", endpointDetails));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("contractTestGeneratorPrompt", Map.of("endpoint_details", endpointDetails))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(generatedCode -> {
                     log.info("Успешно сгенерирован API-тест для эндпоинта '{}'", endpointName);
                     String summary = "API-тест для '" + endpointName + "' успешно сгенерирован.";
@@ -87,7 +85,7 @@ public class ContractTestGeneratorAgent implements ToolAgent {
                             AgentResult.Status.SUCCESS,
                             summary,
                             Map.of(
-                                    "generatedTestCode", generatedCode,
+                                    "generatedTestCode", generatedCode.getT1(),
                                     "language", "java",
                                     "framework", "RestAssured"
                             )

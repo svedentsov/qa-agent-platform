@@ -55,7 +55,6 @@ public class ComplianceReportGeneratorAgent implements ToolAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        // Запускается как финальный шаг, если есть хотя бы информация об измененных файлах
         return context.payload().containsKey("changedFiles");
     }
 
@@ -69,12 +68,12 @@ public class ComplianceReportGeneratorAgent implements ToolAgent {
             // Создаем копию контекста, чтобы безопасно удалить большие поля
             Map<String, Object> contextForPrompt = new HashMap<>(context.payload());
             contextForPrompt.remove("applicationLogs");
-            contextForPrompt.remove("jacocoReportContent"); // Если он там был
+            contextForPrompt.remove("jacocoReportContent");
 
             String evidenceJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(contextForPrompt);
-            String promptString = promptService.render("complianceReportGeneratorPrompt", Map.of("evidence_json", evidenceJson));
 
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("complianceReportGeneratorPrompt", Map.of("evidence_json", evidenceJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,

@@ -60,38 +60,19 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
         String startUrl = (String) context.payload().get("startUrl");
         String goal = (String) context.payload().get("goal");
 
-        // `usingWhen` - идеальный оператор для управления ресурсами с жизненным циклом.
-        // Теперь мы управляем жизненным циклом Browser, а не Page.
         return Mono.usingWhen(
-                // 1. Асинхронное создание ресурса (Playwright Browser)
                 Mono.fromCallable(() -> {
                     log.info("Создание нового изолированного сеанса Playwright для симуляции...");
                     Playwright playwright = Playwright.create();
                     return playwright.chromium().launch();
-                }).doOnSuccess(b -> log.debug("Экземпляр Browser успешно создан.")),
-
-                // 2. Логика, использующая ресурс (создаем Page и запускаем цикл)
+                }),
                 browser -> {
                     Page page = browser.newPage();
                     playwrightService.goTo(page, startUrl);
                     return Mono.create(sink -> runNextStep(goal, new ArrayList<>(), 0, page, sink));
                 },
-
-                // 3. Асинхронная очистка ресурса (успешное завершение)
                 browser -> Mono.fromRunnable(() -> {
-                    log.info("Симуляция успешно завершена. Закрытие сеанса Playwright...");
-                    browser.close();
-                }),
-
-                // 4. Асинхронная очистка при ошибке
-                (browser, error) -> Mono.fromRunnable(() -> {
-                    log.error("Ошибка во время симуляции. Гарантированное закрытие сеанса Playwright.", error);
-                    browser.close();
-                }),
-
-                // 5. Асинхронная очистка при отмене
-                browser -> Mono.fromRunnable(() -> {
-                    log.warn("Симуляция была отменена. Гарантированное закрытие сеанса Playwright.");
+                    log.info("Симуляция завершена. Закрытие сеанса...");
                     browser.close();
                 })
         );
@@ -102,36 +83,34 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
             finishSimulation(goal, history, "FAILURE", "Достигнут максимальный лимит шагов.", sink);
             return;
         }
-
         String dom = playwrightService.getDom(page);
-        String promptString = promptService.render("userBehaviorSimulatorPrompt", Map.of(
+        promptService.renderAsync("userBehaviorSimulatorPrompt", Map.of(
                 "goal", goal, "history", history, "current_dom", dom
-        ));
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+        }).subscribe(
+                tuple -> {
+                    String llmResponse = tuple.getT1();
+                    try {
+                        AgentCommand command = parseLlmResponse(llmResponse);
+                        history.add(command);
+                        executeCommand(page, command);
 
-        llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .subscribe(
-                        tuple -> {
-                            String llmResponse = tuple.getT1();
-                            try {
-                                AgentCommand command = parseLlmResponse(llmResponse);
-                                history.add(command);
-                                executeCommand(page, command);
-
-                                if ("finish".equalsIgnoreCase(command.command())) {
-                                    finishSimulation(goal, history, "SUCCESS", command.thought(), sink);
-                                } else {
-                                    runNextStep(goal, history, step + 1, page, sink);
-                                }
-                            } catch (Exception e) {
-                                log.error("Ошибка на шаге {} симуляции: {}", step, e.getMessage(), e);
-                                finishSimulation(goal, history, "FAILURE", "Ошибка выполнения: " + e.getMessage(), sink);
-                            }
-                        },
-                        error -> {
-                            log.error("Ошибка при вызове LLM на шаге {}: {}", step, error.getMessage(), error);
-                            finishSimulation(goal, history, "FAILURE", "Ошибка AI: " + error.getMessage(), sink);
+                        if ("finish".equalsIgnoreCase(command.command())) {
+                            finishSimulation(goal, history, "SUCCESS", command.thought(), sink);
+                        } else {
+                            runNextStep(goal, history, step + 1, page, sink);
                         }
-                );
+                    } catch (Exception e) {
+                        log.error("Ошибка на шаге {} симуляции: {}", step, e.getMessage(), e);
+                        finishSimulation(goal, history, "FAILURE", "Ошибка выполнения: " + e.getMessage(), sink);
+                    }
+                },
+                error -> {
+                    log.error("Ошибка при вызове LLM на шаге {}: {}", step, error.getMessage(), error);
+                    finishSimulation(goal, history, "FAILURE", "Ошибка AI: " + error.getMessage(), sink);
+                }
+        );
     }
 
     private void executeCommand(Page page, AgentCommand command) {
@@ -141,9 +120,7 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
             case "fill" -> playwrightService.fill(page, (String) args.get("selector"), (String) args.get("text"));
             case "assert" ->
                     playwrightService.assertText(page, (String) args.get("selector"), (String) args.get("text"));
-            case "finish" -> {
-                // No-op, завершение обрабатывается в вызывающем методе
-            }
+            case "finish" -> { /* No-op */ }
             default -> throw new IllegalArgumentException("Неизвестная команда: " + command.command());
         }
     }

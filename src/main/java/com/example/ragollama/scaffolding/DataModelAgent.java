@@ -44,10 +44,8 @@ public class DataModelAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");
-        // В реальном сценарии мы бы передали и существующий код сущности для модификации
-        String promptString = promptService.render("dataModelPrompt", Map.of("user_story", userStory));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("dataModelPrompt", Map.of("user_story", userStory))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> {
                     try {
                         Map<String, String> generatedCode = objectMapper.readValue(tuple.getT1(), Map.class);

@@ -78,12 +78,10 @@ public class CrossValidatorAgent implements ToolAgent {
 
         try {
             String evidenceJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(allEvidence);
-            String promptString = promptService.render("crossValidatorPrompt", Map.of(
-                    "claim", claim,
-                    "all_evidence_json", evidenceJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("crossValidatorPrompt", Map.of(
+                            "claim", claim,
+                            "all_evidence_json", evidenceJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

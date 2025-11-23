@@ -70,12 +70,10 @@ public class ResourceAllocatorAgent implements ToolAgent {
 
         try {
             String metricsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(metrics);
-            String promptString = promptService.render("resourceAllocatorPrompt", Map.of(
-                    "metrics_json", metricsJson,
-                    "current_config_yaml", currentConfig
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("resourceAllocatorPrompt", Map.of(
+                            "metrics_json", metricsJson,
+                            "current_config_yaml", currentConfig
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

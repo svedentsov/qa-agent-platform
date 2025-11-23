@@ -38,7 +38,6 @@ public class CodeGenerationService {
      * @return Mono с готовым объектом Prompt.
      */
     public Mono<Prompt> createPrompt(CodeGenerationRequest request) {
-        // Используем renderAsync вместо блокирующего render
         return promptService.renderAsync("codeGenerationPrompt", Map.of(
                 "instruction", request.instruction(),
                 "context", request.context()

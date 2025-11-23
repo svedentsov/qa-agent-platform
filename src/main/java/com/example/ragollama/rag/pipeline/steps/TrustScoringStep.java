@@ -25,8 +25,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Шаг RAG-конвейера, вычисляющий многофакторную Оценку Доверия (Trust Score)
- * для каждого сгенерированного RAG-ответа.
+ * Шаг RAG-конвейера, вычисляющий многофакторную Оценку Доверия (Trust Score).
  */
 @Slf4j
 @Component
@@ -67,40 +66,40 @@ public class TrustScoringStep implements RagPipelineStep {
                         doc.getMetadata().get("source"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
 
-        String promptString = promptService.render("trustScorerPrompt", Map.of(
+        return promptService.renderAsync("trustScorerPrompt", Map.of(
                 "context", contextAsString,
                 "question", context.originalQuery(),
                 "answer", context.finalAnswer().answer()
-        ));
+        )).flatMap(promptString -> {
+            // 2. Оценка от AI-критика
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
+                    .map(tuple -> {
+                        String llmResponse = tuple.getT1();
+                        TrustScoreReport partialReport = parseLlmResponse(llmResponse);
+                        // 3. Вычисление финальной оценки
+                        int finalScore = calculateFinalScore(partialReport.confidenceScore(), recencyScore, authorityScore);
+                        TrustScoreReport fullReport = new TrustScoreReport(
+                                finalScore, partialReport.confidenceScore(), recencyScore,
+                                authorityScore, partialReport.justification()
+                        );
 
-        // 2. Оценка от AI-критика
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
-                .map(tuple -> {
-                    String llmResponse = tuple.getT1();
-                    TrustScoreReport partialReport = parseLlmResponse(llmResponse);
-                    // 3. Вычисление финальной оценки
-                    int finalScore = calculateFinalScore(partialReport.confidenceScore(), recencyScore, authorityScore);
-                    TrustScoreReport fullReport = new TrustScoreReport(
-                            finalScore, partialReport.confidenceScore(), recencyScore,
-                            authorityScore, partialReport.justification()
-                    );
+                        log.info("Оценка доверия для запроса '{}': {}", context.originalQuery(), fullReport);
+                        metricService.recordTrustScore(finalScore);
 
-                    log.info("Оценка доверия для запроса '{}': {}", context.originalQuery(), fullReport);
-                    metricService.recordTrustScore(finalScore);
+                        // 4. Обогащение финального ответа
+                        RagAnswer originalAnswer = context.finalAnswer();
+                        RagAnswer answerWithScore = new RagAnswer(originalAnswer.answer(), originalAnswer.sourceCitations(), originalAnswer.queryFormationHistory(), originalAnswer.finalPrompt(), fullReport, originalAnswer.validationReport());
 
-                    // 4. Обогащение финального ответа
-                    RagAnswer originalAnswer = context.finalAnswer();
-                    RagAnswer answerWithScore = new RagAnswer(originalAnswer.answer(), originalAnswer.sourceCitations(), originalAnswer.queryFormationHistory(), originalAnswer.finalPrompt(), fullReport, originalAnswer.validationReport());
-
-                    return context.withFinalAnswer(answerWithScore);
-                }).onErrorResume(ex -> {
-                    log.error("Ошибка при вычислении Trust Score. Устанавливается оценка по умолчанию.", ex);
-                    metricService.recordTrustScore(0);
-                    TrustScoreReport errorReport = new TrustScoreReport(0, 0, 0, 0, "Ошибка при вычислении оценки.");
-                    RagAnswer originalAnswer = context.finalAnswer();
-                    RagAnswer answerWithScore = new RagAnswer(originalAnswer.answer(), originalAnswer.sourceCitations(), originalAnswer.queryFormationHistory(), originalAnswer.finalPrompt(), errorReport, originalAnswer.validationReport());
-                    return Mono.just(context.withFinalAnswer(answerWithScore));
-                });
+                        return context.withFinalAnswer(answerWithScore);
+                    });
+        }).onErrorResume(ex -> {
+            log.error("Ошибка при вычислении Trust Score. Устанавливается оценка по умолчанию.", ex);
+            metricService.recordTrustScore(0);
+            TrustScoreReport errorReport = new TrustScoreReport(0, 0, 0, 0, "Ошибка при вычислении оценки.");
+            RagAnswer originalAnswer = context.finalAnswer();
+            RagAnswer answerWithScore = new RagAnswer(originalAnswer.answer(), originalAnswer.sourceCitations(), originalAnswer.queryFormationHistory(), originalAnswer.finalPrompt(), errorReport, originalAnswer.validationReport());
+            return Mono.just(context.withFinalAnswer(answerWithScore));
+        });
     }
 
     /**

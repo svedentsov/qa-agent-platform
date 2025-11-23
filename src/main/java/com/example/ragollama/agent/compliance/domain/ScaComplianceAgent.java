@@ -66,12 +66,10 @@ public class ScaComplianceAgent implements ToolAgent {
         // Шаг 2: Вызов LLM для экспертной оценки на основе политики
         try {
             String dependenciesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(dependencies);
-            String promptString = promptService.render("scaComplianceAgentPrompt", Map.of(
-                    "LICENSE_POLICY", licensePolicy,
-                    "DEPENDENCY_REPORT_JSON", dependenciesJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("scaComplianceAgentPrompt", Map.of(
+                            "LICENSE_POLICY", licensePolicy,
+                            "DEPENDENCY_REPORT_JSON", dependenciesJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

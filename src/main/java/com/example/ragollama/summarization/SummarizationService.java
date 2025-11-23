@@ -37,14 +37,13 @@ public class SummarizationService {
 
         log.info("Запущена задача саммаризации...");
         String style = Objects.requireNonNullElse(options, new SummaryOptions(null)).style();
-
-        String promptString = promptService.render("summarizationPrompt", Map.of(
+        return promptService.renderAsync("summarizationPrompt", Map.of(
                 "text", text,
                 "style", style
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                .map(tuple -> tuple.getT1());
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                    .map(tuple -> tuple.getT1());
+        });
     }
 
     public record SummaryOptions(String style) {

@@ -75,16 +75,14 @@ public class RootCauseAnalyzerAgent implements ToolAgent {
                 .findFirst()
                 .map(TestResult::failureDetails)
                 .orElse("Стек-трейс не найден.");
-
-        String promptString = promptService.render("rootCauseAnalysisPrompt", Map.of(
-                "failedTest", testToAnalyze,
-                "stackTrace", stackTrace,
-                "codeDiff", diff.isBlank() ? "Изменений в коде не найдено." : diff,
-                "relevantLogs", logs.isBlank() ? "Логи приложения отсутствуют." : logs
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return promptService.renderAsync("rootCauseAnalysisPrompt", Map.of(
+                        "failedTest", testToAnalyze,
+                        "stackTrace", stackTrace,
+                        "codeDiff", diff.isBlank() ? "Изменений в коде не найдено." : diff,
+                        "relevantLogs", logs.isBlank() ? "Логи приложения отсутствуют." : logs
+                )).flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                }).map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(rcaResult -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

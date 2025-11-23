@@ -52,16 +52,14 @@ public class WorkflowPlannerAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка подготовки контекста для Workflow-планировщика.", e));
         }
-
-        String promptString = promptService.render("workflowPlannerPrompt", Map.of(
-                "goal", goal,
-                "tools", availableToolsJson,
-                "context", contextAsJson
-        ));
-        log.info("Запрос к LLM-планировщику для построения workflow: '{}'", goal);
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseWorkflow(tuple.getT1()))
+        return promptService.renderAsync("workflowPlannerPrompt", Map.of(
+                        "goal", goal,
+                        "tools", availableToolsJson,
+                        "context", contextAsJson
+                )).flatMap(promptString -> {
+                    log.info("Запрос к LLM-планировщику для построения workflow: '{}'", goal);
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                }).map(tuple -> parseWorkflow(tuple.getT1()))
                 .doOnSuccess(plan -> log.info("LLM-планировщик сгенерировал workflow из {} узлов.", plan.size()));
     }
 

@@ -54,12 +54,10 @@ public class FuzzingTestGeneratorAgent implements ToolAgent {
         try {
             String rbacJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(rbacRules);
             String personasJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(personas);
-            String promptString = promptService.render("fuzzingTestGeneratorPrompt", Map.of(
-                    "rbac_rules_json", rbacJson,
-                    "personas_json", personasJson
-            ));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+            return promptService.renderAsync("fuzzingTestGeneratorPrompt", Map.of(
+                            "rbac_rules_json", rbacJson,
+                            "personas_json", personasJson
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,

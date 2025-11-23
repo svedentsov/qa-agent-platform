@@ -46,9 +46,8 @@ public class GoalFormulatorAgent {
     public Mono<List<PotentialGoal>> formulateGoals(Beliefs beliefs) {
         try {
             String beliefsJson = objectMapper.writeValueAsString(beliefs);
-            String promptString = promptService.render("goalFormulatorPrompt", Map.of("beliefs_json", beliefsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("goalFormulatorPrompt", Map.of("beliefs_json", beliefsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseResponse(tuple.getT1()).goals());
         } catch (JsonProcessingException e) {
             return Mono.error(new RuntimeException("Ошибка сериализации Beliefs для GoalFormulator", e));

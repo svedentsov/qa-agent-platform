@@ -72,11 +72,10 @@ public class FeatureGapAnalysisAgent implements ToolAgent {
 
         return Mono.zip(ourFeaturesMono, competitorFeaturesMono)
                 .flatMap(tuple -> {
-                    String promptString = promptService.render("featureGapAnalysisPrompt", Map.of(
+                    return promptService.renderAsync("featureGapAnalysisPrompt", Map.of(
                             "our_features_json", tuple.getT1(),
                             "competitor_features_json", tuple.getT2()
-                    ));
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
                 })
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(report -> new AgentResult(
@@ -96,8 +95,8 @@ public class FeatureGapAnalysisAgent implements ToolAgent {
     }
 
     private Mono<String> extractFeaturesFromText(String text) {
-        String promptString = promptService.render("featureExtractionPrompt", Map.of("context", text));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("featureExtractionPrompt", Map.of("context", text))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> tuple.getT1());
     }
 

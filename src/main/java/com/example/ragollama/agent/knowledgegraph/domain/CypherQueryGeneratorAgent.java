@@ -58,13 +58,10 @@ public class CypherQueryGeneratorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String question = (String) context.payload().get("question");
-
-        String promptString = promptService.render("cypherQueryGeneratorPrompt", Map.of(
-                "graph_schema", GRAPH_SCHEMA,
-                "question", question
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, false)
+        return promptService.renderAsync("cypherQueryGeneratorPrompt", Map.of(
+                        "graph_schema", GRAPH_SCHEMA,
+                        "question", question
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, false))
                 .map(tuple -> {
                     String cypherQuery = tuple.getT1();
                     String cleanedQuery = cypherQuery.replaceAll("(?i)```cypher|```", "").trim();

@@ -64,9 +64,8 @@ public class ChecklistGeneratorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String featureDescription = (String) context.payload().get(FEATURE_DESCRIPTION_KEY);
-        String promptString = promptService.render("checklistGeneratorPrompt", Map.of("feature_description", featureDescription));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+        return promptService.renderAsync("checklistGeneratorPrompt", Map.of("feature_description", featureDescription))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> {
                     String llmResponse = tuple.getT1();
                     List<String> checklistItems = parseToList(llmResponse);

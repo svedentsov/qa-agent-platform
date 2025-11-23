@@ -54,9 +54,8 @@ public class ReleaseDecisionAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String reportsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("releaseDecisionPrompt", Map.of("reports_json", reportsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("releaseDecisionPrompt", Map.of("reports_json", reportsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),
@@ -64,7 +63,6 @@ public class ReleaseDecisionAgent implements ToolAgent {
                             report.executiveSummary(),
                             Map.of("releaseReadinessReport", report)
                     ));
-
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации отчетов для Release Governor", e));
         }

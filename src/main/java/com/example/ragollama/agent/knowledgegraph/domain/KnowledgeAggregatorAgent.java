@@ -21,8 +21,8 @@ import java.util.Map;
 
 /**
  * Мета-агент "Агрегатор Знаний".
- *
- * <p>Является финальным шагом в конвейере. Он принимает "сырые" данные,
+ * <p>
+ * Является финальным шагом в конвейере. Он принимает "сырые" данные,
  * полученные из графа знаний, и использует LLM для их интерпретации и
  * синтеза человекочитаемого ответа на исходный вопрос пользователя.
  */
@@ -73,13 +73,11 @@ public class KnowledgeAggregatorAgent implements ToolAgent {
                 .flatMap(graphResult -> {
                     try {
                         String graphResultJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(graphResult);
-                        String promptString = promptService.render("knowledgeAggregator", Map.of(
-                                "question", question,
-                                "cypher_query", cypherQuery,
-                                "graph_result_json", graphResultJson
-                        ));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                        return promptService.renderAsync("knowledgeAggregator", Map.of(
+                                        "question", question,
+                                        "cypher_query", cypherQuery,
+                                        "graph_result_json", graphResultJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                                 .map(tuple -> {
                                     String naturalLanguageResponse = tuple.getT1();
                                     KnowledgeGraphResponse finalResponse = new KnowledgeGraphResponse(

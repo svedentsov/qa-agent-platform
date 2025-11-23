@@ -88,12 +88,13 @@ public class QaCopilotService {
 
         try {
             String resultsAsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(results);
-            String promptString = promptService.render("copilotResultSummarizerPrompt", Map.of(
+            return promptService.renderAsync("copilotResultSummarizerPrompt", Map.of(
                     "userQuery", userQuery,
                     "resultsJson", resultsAsJson
-            ));
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                    .map(tuple -> tuple.getT1());
+            )).flatMap(promptString -> {
+                return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED);
+            }).map(tuple -> tuple.getT1());
+
         } catch (JsonProcessingException e) {
             log.error("Не удалось сериализовать результаты агентов в JSON", e);
             return Mono.just("Произошла внутренняя ошибка при форматировании ответа.");

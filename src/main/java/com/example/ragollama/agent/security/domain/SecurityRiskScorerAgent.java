@@ -75,12 +75,10 @@ public class SecurityRiskScorerAgent implements ToolAgent {
                     try {
                         String filesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(filesContentMap);
                         String rbacJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(rbacRules);
-
-                        String promptString = promptService.render("securityRiskScorerPrompt", Map.of(
-                                "changedCode", filesJson,
-                                "rbacRules", rbacJson
-                        ));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("securityRiskScorerPrompt", Map.of(
+                                        "changedCode", filesJson,
+                                        "rbacRules", rbacJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(report -> new AgentResult(
                                         getName(),

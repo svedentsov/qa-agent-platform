@@ -66,38 +66,41 @@ public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        List<Document> randomDocList = vectorStore.similaritySearch(SearchRequest.builder().query("*").topK(1).build());
-        if (randomDocList.isEmpty()) {
-            return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "База знаний пуста, проверка невозможна.", Map.of()));
-        }
-        Document docA = randomDocList.get(0);
-
-        SearchRequest searchRequest = SearchRequest.builder().query(docA.getText()).topK(2).build();
-        List<Document> neighbors = vectorStore.similaritySearch(searchRequest);
-        Document docB = neighbors.stream().filter(d -> !d.getId().equals(docA.getId())).findFirst().orElse(null);
-
-        if (docB == null) {
-            return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Не найдены соседи для документа, проверка пропущена.", Map.of()));
-        }
-
-        log.info("Проверка на противоречия между документами: {} и {}", docA.getMetadata().get("source"), docB.getMetadata().get("source"));
-        String promptString = promptService.render("consistencyGuardianPrompt", Map.of(
-                "docA_id", docA.getMetadata().get("chunkId"),
-                "docA_text", docA.getText(),
-                "docB_id", docB.getMetadata().get("chunkId"),
-                "docB_text", docB.getText()
-        ));
-
-        final Document finalDocB = docB;
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
-                .map(result -> {
-                    if (result.isContradictory()) {
-                        log.warn("!!! ОБНАРУЖЕНО ПРОТИВОРЕЧИЕ: {}", result.justification());
-                        return new AgentResult(getName(), AgentResult.Status.SUCCESS, "Обнаружено противоречие.", Map.of("contradictionDetails", result, "docA", docA, "docB", finalDocB));
-                    }
-                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, "Противоречий не найдено.", Map.of());
-                });
+        return Mono.fromCallable(() -> {
+            List<Document> randomDocList = vectorStore.similaritySearch(SearchRequest.builder().query("*").topK(1).build());
+            if (randomDocList.isEmpty()) {
+                return null; // Сигнал пустоты
+            }
+            return randomDocList.get(0);
+        }).flatMap(docA -> {
+            if (docA == null) {
+                return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "База знаний пуста, проверка невозможна.", Map.of()));
+            }
+            return Mono.fromCallable(() -> {
+                SearchRequest searchRequest = SearchRequest.builder().query(docA.getText()).topK(2).build();
+                List<Document> neighbors = vectorStore.similaritySearch(searchRequest);
+                return neighbors.stream().filter(d -> !d.getId().equals(docA.getId())).findFirst().orElse(null);
+            }).flatMap(docB -> {
+                if (docB == null) {
+                    return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Не найдены соседи для документа, проверка пропущена.", Map.of()));
+                }
+                log.info("Проверка на противоречия между документами: {} и {}", docA.getMetadata().get("source"), docB.getMetadata().get("source"));
+                return promptService.renderAsync("consistencyGuardianPrompt", Map.of(
+                                "docA_id", docA.getMetadata().get("chunkId"),
+                                "docA_text", docA.getText(),
+                                "docB_id", docB.getMetadata().get("chunkId"),
+                                "docB_text", docB.getText()
+                        )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                        .map(tuple -> parseLlmResponse(tuple.getT1()))
+                        .map(result -> {
+                            if (result.isContradictory()) {
+                                log.warn("!!! ОБНАРУЖЕНО ПРОТИВОРЕЧИЕ: {}", result.justification());
+                                return new AgentResult(getName(), AgentResult.Status.SUCCESS, "Обнаружено противоречие.", Map.of("contradictionDetails", result, "docA", docA, "docB", docB));
+                            }
+                            return new AgentResult(getName(), AgentResult.Status.SUCCESS, "Противоречий не найдено.", Map.of());
+                        });
+            });
+        });
     }
 
     private ContradictionResult parseLlmResponse(String jsonResponse) {

@@ -21,7 +21,8 @@ import java.util.stream.Collectors;
 
 /**
  * Асинхронный сервис для пост-проверки сгенерированных RAG-ответов.
- * <p>Использует LLM в роли "аудитора" для верификации того, что ответ
+ * <p>
+ * Использует LLM в роли "аудитора" для верификации того, что ответ
  * строго основан на предоставленном контексте и корректно цитирует источники.
  */
 @Slf4j
@@ -52,32 +53,30 @@ public class SourceCiteVerifierService {
                 .map(doc -> String.format("<doc source=\"%s\">\n%s\n</doc>",
                         doc.getMetadata().get("source"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
-
-        String promptString = promptService.render("sourceCiteVerifierPrompt", Map.of(
+        promptService.renderAsync("sourceCiteVerifierPrompt", Map.of(
                 "context", contextAsString,
                 "answer", generatedAnswer
-        ));
-
-        llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
-                .subscribe(
-                        tuple -> {
-                            String jsonResponse = tuple.getT1();
-                            VerificationResult result = parseLlmResponse(jsonResponse);
-                            metricService.recordVerificationResult(result.isValid());
-                            if (!result.isValid()) {
-                                log.warn("""
-                                        
-                                        !!! ПРОВЕРКА ЦИТИРОВАНИЯ НЕ ПРОЙДЕНА !!!
-                                        Ответ: "{}"
-                                        Причина: {}
-                                        Отсутствующие цитаты: {}
-                                        """, generatedAnswer, result.reasoning(), result.missingCitations());
-                            } else {
-                                log.info("Проверка цитирования успешно пройдена для ответа.");
-                            }
-                        },
-                        ex -> log.error("Ошибка во время выполнения асинхронной верификации ответа.", ex)
-                );
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true);
+        }).subscribe(
+                tuple -> {
+                    String jsonResponse = tuple.getT1();
+                    VerificationResult result = parseLlmResponse(jsonResponse);
+                    metricService.recordVerificationResult(result.isValid());
+                    if (!result.isValid()) {
+                        log.warn("""
+                                
+                                !!! ПРОВЕРКА ЦИТИРОВАНИЯ НЕ ПРОЙДЕНА !!!
+                                Ответ: "{}"
+                                Причина: {}
+                                Отсутствующие цитаты: {}
+                                """, generatedAnswer, result.reasoning(), result.missingCitations());
+                    } else {
+                        log.info("Проверка цитирования успешно пройдена для ответа.");
+                    }
+                },
+                ex -> log.error("Ошибка во время выполнения асинхронной верификации ответа.", ex)
+        );
     }
 
     private VerificationResult parseLlmResponse(String llmResponse) {

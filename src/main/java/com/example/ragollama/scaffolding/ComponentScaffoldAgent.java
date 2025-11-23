@@ -59,13 +59,10 @@ public class ComponentScaffoldAgent implements ToolAgent {
         String userStory = (String) context.payload().get("user_story");
         String dtoCode = (String) context.payload().get("dto_code");
 
-        String promptString = promptService.render("componentScaffoldPrompt", Map.of(
-                "user_story", userStory,
-                "dto_code", dtoCode != null ? dtoCode : ""
-        ));
-
-        // Заменяем несуществующий ADVANCED на VISION как самую мощную доступную модель
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.VISION, true)
+        return promptService.renderAsync("componentScaffoldPrompt", Map.of(
+                        "user_story", userStory,
+                        "dto_code", dtoCode != null ? dtoCode : ""
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.VISION, true))
                 .map(tuple -> {
                     try {
                         Map<String, String> generatedFiles = objectMapper.readValue(tuple.getT1(), new TypeReference<>() {

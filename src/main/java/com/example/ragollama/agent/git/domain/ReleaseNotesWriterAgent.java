@@ -85,16 +85,14 @@ public class ReleaseNotesWriterAgent implements ToolAgent {
                         Map.of("releaseNotesMarkdown", "Нет изменений для этого выпуска.")
                 ));
             }
-
             String commitLog = String.join("\n", commitMessages);
-            String promptString = promptService.render("releaseNotesWriterPrompt", Map.of("commitMessages", commitLog));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                    .map(releaseNotes -> new AgentResult(
+            return promptService.renderAsync("releaseNotesWriterPrompt", Map.of("commitMessages", commitLog))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
+                    .map(tuple -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
                             "Заметки о выпуске успешно сгенерированы.",
-                            Map.of("releaseNotesMarkdown", releaseNotes)
+                            Map.of("releaseNotesMarkdown", tuple.getT1())
                     ));
         });
     }

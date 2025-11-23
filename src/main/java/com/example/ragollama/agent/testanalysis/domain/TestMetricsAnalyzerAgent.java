@@ -69,10 +69,8 @@ public class TestMetricsAnalyzerAgent implements ToolAgent {
                             .map(m -> String.format("date: %s, failures: %d, total_tests: %d, pass_rate: %.2f%%",
                                     m.date(), m.totalFailures(), m.totalTests(), m.passRate()))
                             .collect(Collectors.joining("\n"));
-
-                    String promptString = promptService.render("testTrendAnalyzerPrompt", Map.of("days", days, "metricsData", dataForLlm));
-
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                    return promptService.renderAsync("testTrendAnalyzerPrompt", Map.of("days", days, "metricsData", dataForLlm))
+                            .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                             .map(tuple -> new AgentResult(
                                     getName(),
                                     AgentResult.Status.SUCCESS,

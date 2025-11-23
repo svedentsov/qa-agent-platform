@@ -74,13 +74,10 @@ public class KnowledgeRouterAgent implements ToolAgent {
         String domainsForPrompt = domainProperties.domains().stream()
                 .map(d -> String.format("- %s: %s", d.name(), d.description()))
                 .collect(Collectors.joining("\n"));
-
-        String promptString = promptService.render("knowledgeRouterPrompt", Map.of(
-                "query", query,
-                "domains", domainsForPrompt
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
+        return promptService.renderAsync("knowledgeRouterPrompt", Map.of(
+                        "query", query,
+                        "domains", domainsForPrompt
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(selectedDomains -> {
                     log.info("Маршрутизатор выбрал домены {} для запроса: '{}'", selectedDomains.domains(), query);

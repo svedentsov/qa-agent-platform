@@ -31,33 +31,21 @@ public class KnowledgeValueAssessorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-value-assessor";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Оценивает ценность и важность документа на основе его связей, источника и актуальности.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("document") instanceof Document;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Document document = (Document) context.payload().get("document");
@@ -67,11 +55,10 @@ public class KnowledgeValueAssessorAgent implements ToolAgent {
                 .flatMap(score -> {
                     try {
                         String scoreJson = objectMapper.writeValueAsString(score);
-                        String promptString = promptService.render("knowledgeValueAssessorPrompt", Map.of(
-                                "document_metadata_json", objectMapper.writeValueAsString(document.getMetadata()),
-                                "value_assessment_json", scoreJson
-                        ));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST)
+                        return promptService.renderAsync("knowledgeValueAssessorPrompt", Map.of(
+                                        "document_metadata_json", objectMapper.writeValueAsString(document.getMetadata()),
+                                        "value_assessment_json", scoreJson
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST))
                                 .map(tuple -> new AgentResult(
                                         getName(),
                                         AgentResult.Status.SUCCESS,

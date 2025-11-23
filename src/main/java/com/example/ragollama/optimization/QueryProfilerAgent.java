@@ -62,9 +62,8 @@ public class QueryProfilerAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String query = (String) context.payload().get("query");
-        String promptString = promptService.render("queryProfilerPrompt", Map.of("query", query));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
+        return promptService.renderAsync("queryProfilerPrompt", Map.of("query", query))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(profile -> {
                     log.info("Запрос '{}' профилирован как: {}", query, profile);

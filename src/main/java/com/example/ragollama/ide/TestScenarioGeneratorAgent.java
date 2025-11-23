@@ -45,25 +45,24 @@ public class TestScenarioGeneratorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String codeConcept = (String) context.payload().get("code_concept");
         String failureConcept = (String) context.payload().get("failure_concept");
-
-        String promptString = promptService.render("testScenarioPrompt", Map.of(
+        return promptService.renderAsync("testScenarioPrompt", Map.of(
                 "code_concept", codeConcept,
                 "failure_concept", failureConcept
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, true)
-                .map(tuple -> {
-                    try {
-                        Map<String, String> result = objectMapper.readValue(tuple.getT1(), Map.class);
-                        return new AgentResult(
-                                getName(),
-                                AgentResult.Status.SUCCESS,
-                                "Сценарий теста сгенерирован.",
-                                Map.of("title", result.get("title"), "description", result.get("description"))
-                        );
-                    } catch (JsonProcessingException e) {
-                        throw new RuntimeException(e);
-                    }
-                });
+        )).flatMap(promptString -> {
+            return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, true);
+        }).map(tuple -> {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, String> result = objectMapper.readValue(tuple.getT1(), Map.class);
+                return new AgentResult(
+                        getName(),
+                        AgentResult.Status.SUCCESS,
+                        "Сценарий теста сгенерирован.",
+                        Map.of("title", result.get("title"), "description", result.get("description"))
+                );
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException("Ошибка парсинга ответа LLM", e);
+            }
+        });
     }
 }

@@ -129,9 +129,8 @@ public class DefectTrendMinerAgent implements ToolAgent {
                 .map(defect -> String.format("ID: %s\nТекст: %s\n", defect.sourceName(), defect.content()))
                 .collect(Collectors.joining("---\n"));
 
-        String promptString = promptService.render("defectTrendAnalyzerPrompt", Map.of("defectsText", defectsText));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+        return promptService.renderAsync("defectTrendAnalyzerPrompt", Map.of("defectsText", defectsText))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> {
                     String summaryJson = tuple.getT1();
                     try {

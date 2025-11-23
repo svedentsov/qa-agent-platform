@@ -28,9 +28,11 @@ public class StepBackQueryAgent implements QueryEnhancementAgent {
 
     @Override
     public Mono<List<String>> enhance(String originalQuery) {
-        String promptString = promptService.render("stepBackPrompt", Map.of("query", originalQuery));
-        Prompt prompt = new Prompt(promptString);
-        return llmClient.callChat(prompt, ModelCapability.FASTEST)
+        return promptService.renderAsync("stepBackPrompt", Map.of("query", originalQuery))
+                .flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FASTEST);
+                })
                 .map(tuple -> {
                     String stepBackQuery = tuple.getT1();
                     log.info("Step-Back: для запроса '{}' сгенерирован концептуальный запрос '{}'", originalQuery, stepBackQuery);

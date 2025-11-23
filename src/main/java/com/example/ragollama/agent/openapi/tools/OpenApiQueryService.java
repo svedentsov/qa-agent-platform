@@ -53,8 +53,11 @@ public class OpenApiQueryService {
      */
     public Mono<String> querySpec(OpenApiSourceRequest source, String query) {
         log.info("Парсинг OpenAPI спецификации из источника типа: {}", source.getClass().getSimpleName());
-        OpenAPI openAPI = specParser.parse(source);
-        return executeRagPipeline(openAPI, query);
+        // Парсинг может быть блокирующим (чтение URL), поэтому лучше обернуть в fromCallable,
+        // но так как он внутри уже вызывается из агента, это допустимо.
+        // Для полной чистоты лучше сделать specParser асинхронным, но пока обернем здесь.
+        return Mono.fromCallable(() -> specParser.parse(source))
+                .flatMap(openAPI -> executeRagPipeline(openAPI, query));
     }
 
     /**
@@ -71,27 +74,25 @@ public class OpenApiQueryService {
             return Mono.error(new ProcessingException("Не удалось извлечь контент из OpenAPI спецификации."));
         }
         log.debug("Спецификация разделена на {} чанков.", chunks.size());
-
-        // 2. Создание временного векторного индекса в памяти
-        VectorStore inMemoryVectorStore = SimpleVectorStore.builder(embeddingModel).build();
-        inMemoryVectorStore.add(chunks);
-        log.debug("Временное in-memory хранилище создано и заполнено.");
-
-        // 3. Семантический поиск
-        SearchRequest searchRequest = SearchRequest.builder()
-                .query(query)
-                .topK(5)
-                .build();
-        List<Document> similarDocs = inMemoryVectorStore.similaritySearch(searchRequest);
-        log.debug("Найдено {} релевантных чанков для запроса.", similarDocs.size());
-
-        // 4. Сборка промпта и генерация ответа
-        String promptString = promptService.render("ragPrompt", Map.of(
-                "documents", similarDocs,
-                "question", query,
-                "history", "Нет истории."
-        ));
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
-                .map(tuple -> tuple.getT1());
+        // 2. Создание in-memory vector store (может занять время для эмбеддинга)
+        return Mono.fromCallable(() -> {
+            VectorStore inMemoryVectorStore = SimpleVectorStore.builder(embeddingModel).build();
+            inMemoryVectorStore.add(chunks);
+            return inMemoryVectorStore;
+        }).flatMap(inMemoryVectorStore -> {
+            // 3. Семантический поиск
+            SearchRequest searchRequest = SearchRequest.builder()
+                    .query(query)
+                    .topK(5)
+                    .build();
+            List<Document> similarDocs = inMemoryVectorStore.similaritySearch(searchRequest);
+            log.debug("Найдено {} релевантных чанков для запроса.", similarDocs.size());
+            // 4. Сборка промпта и генерация ответа
+            return promptService.renderAsync("ragPrompt", Map.of(
+                    "documents", similarDocs,
+                    "question", query,
+                    "history", "Нет истории."
+            )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED));
+        }).map(tuple -> tuple.getT1());
     }
 }

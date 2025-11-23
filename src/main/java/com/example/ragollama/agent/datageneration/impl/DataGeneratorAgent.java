@@ -58,19 +58,16 @@ public class DataGeneratorAgent implements ToolAgent {
         String sql = (String) context.payload().get("sourceSqlQuery");
         Integer count = (Integer) context.payload().get("recordCount");
 
-        // Шаг 1: Детерминированно строим точный статистический профиль
+        // Шаг 1: Детерминированно строим точный статистический профиль (блокирующая JDBC операция)
         return Mono.fromCallable(() -> profilerService.profile(sql))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(sourceProfile -> {
-                    // Шаг 2: Передаем профиль в LLM для генерации данных
                     try {
                         String profileJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(sourceProfile);
-                        String promptString = promptService.render("dataGeneratorPrompt", Map.of(
-                                "data_profile_json", profileJson,
-                                "record_count", count
-                        ));
-
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("dataGeneratorPrompt", Map.of(
+                                        "data_profile_json", profileJson,
+                                        "record_count", count
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                                 .map(syntheticData -> new AgentResult(
                                         getName(),

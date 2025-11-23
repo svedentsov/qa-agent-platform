@@ -5,16 +5,17 @@ import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.orchestration.dto.UniversalSyncResponse;
 import com.example.ragollama.orchestration.handlers.IntentHandler;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.SignalType;
 
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Обработчик для намерения "RAG", адаптированный для реактивного стека.
@@ -56,6 +57,14 @@ public class RagIntentHandler implements IntentHandler {
                     if (cause instanceof CancellationException || cause instanceof IOException) {
                         log.warn("Поток RAG был прерван клиентом: {}", cause.getMessage());
                         return Flux.empty();
+                    }
+                    if (cause instanceof CallNotPermittedException) {
+                        log.error("CircuitBreaker открыт. Запрос отклонен.", cause);
+                        return Flux.just(new UniversalResponse.Error("Сервис AI временно недоступен (High Load/Failure). Пожалуйста, повторите попытку позже."));
+                    }
+                    if (cause instanceof TimeoutException) {
+                        log.error("Таймаут запроса к AI.", cause);
+                        return Flux.just(new UniversalResponse.Error("Время ожидания ответа от AI истекло."));
                     }
                     log.error("Ошибка в потоке RAG: {}", e.getMessage(), e);
                     return Flux.just(new UniversalResponse.Error("Ошибка при обработке RAG-запроса: " + e.getMessage()));

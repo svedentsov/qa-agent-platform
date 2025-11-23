@@ -76,9 +76,8 @@ public class ExperimentAnalysisAgent implements ToolAgent {
 
         try {
             String resultsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(results);
-            String promptString = promptService.render("experimentAnalyzerPrompt", Map.of("results_json", resultsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("experimentAnalyzerPrompt", Map.of("results_json", resultsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

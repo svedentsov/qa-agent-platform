@@ -66,9 +66,8 @@ public class RefactoringStrategistAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String reportsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("refactoringStrategistPrompt", Map.of("health_reports_json", reportsJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("refactoringStrategistPrompt", Map.of("health_reports_json", reportsJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),

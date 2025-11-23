@@ -65,9 +65,8 @@ public class PolicyGuardianAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String analysisJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            String promptString = promptService.render("policyGuardianPrompt", Map.of("analysis_reports_json", analysisJson));
-
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+            return promptService.renderAsync("policyGuardianPrompt", Map.of("analysis_reports_json", analysisJson))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
                             getName(),
@@ -75,7 +74,6 @@ public class PolicyGuardianAgent implements ToolAgent {
                             report.executiveSummary(),
                             Map.of("policyComplianceReport", report)
                     ));
-
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации отчетов для Policy Guardian", e));
         }

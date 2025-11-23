@@ -63,11 +63,10 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
                 .flatMap(candidateDocs -> {
                     String contextBugs = formatCandidatesForPrompt(candidateDocs);
                     String draftReport = summaryToText(summary);
-                    String promptString = promptService.render("bugAnalysisPrompt", Map.of(
+                    return promptService.renderAsync("bugAnalysisPrompt", Map.of(
                             "draft_report", draftReport,
                             "context_bugs", contextBugs
-                    ));
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
                 })
                 .map(tuple -> duplicateAnalysisParser.parse(tuple.getT1()))
                 .map(this::buildAgentResult);

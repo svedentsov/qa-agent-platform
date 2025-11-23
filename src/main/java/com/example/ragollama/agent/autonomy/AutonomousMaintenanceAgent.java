@@ -84,8 +84,8 @@ public class AutonomousMaintenanceAgent implements QaAgent {
                     }
                     try {
                         String reportsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(healthReport);
-                        String promptString = promptService.render("autonomousTriagePrompt", Map.of("reportsJson", reportsJson));
-                        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                        return promptService.renderAsync("autonomousTriagePrompt", Map.of("reportsJson", reportsJson))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                                 .flatMap(tuple -> {
                                     List<JiraTicketRequest> ticketsToCreate = parseLlmResponse(tuple.getT1());
                                     if (ticketsToCreate.isEmpty()) {
@@ -123,19 +123,12 @@ public class AutonomousMaintenanceAgent implements QaAgent {
                         "create_ticket_" + counter.getAndIncrement(),
                         "jira-ticket-creator",
                         Map.of("title", ticket.title(), "description", ticket.description()),
-                        List.of() // Все задачи создаются параллельно, зависимостей нет
+                        List.of() // Все задачи создаются параллельно
                 ))
                 .collect(Collectors.toList());
         return new ComputableGraph(nodes);
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM, содержащий список тикетов для создания.
-     *
-     * @param jsonResponse Ответ от LLM.
-     * @return Список объектов {@link JiraTicketRequest}.
-     * @throws ProcessingException если парсинг не удался.
-     */
     private List<JiraTicketRequest> parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

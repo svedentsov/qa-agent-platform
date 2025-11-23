@@ -53,14 +53,12 @@ public class TestMentorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String requirements = (String) context.payload().get("requirementsText");
         String testCode = (String) context.payload().get("testCode");
-
-        String promptString = promptService.render("testMentorBotPrompt", Map.of(
-                "requirements", requirements,
-                "test_code", testCode
-        ));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+        return promptService.renderAsync("testMentorBotPrompt", Map.of(
+                        "requirements", requirements,
+                        "test_code", testCode
+                )).flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
+                }).map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(report -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,

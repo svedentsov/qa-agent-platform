@@ -34,10 +34,10 @@ public class QueryTransformationAgent implements QueryEnhancementAgent {
     @Override
     public Mono<List<String>> enhance(String originalQuery) {
         log.debug("QueryTransformationAgent: начало извлечения сущностей из запроса: '{}'", originalQuery);
-
-        String promptString = promptService.render("queryTransformationPrompt", Map.of("query", originalQuery));
-
-        return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, true)
+        return promptService.renderAsync("queryTransformationPrompt", Map.of("query", originalQuery))
+                .flatMap(promptString -> {
+                    return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, true);
+                })
                 .map(tuple -> {
                     String llmResponse = tuple.getT1();
                     try {
