@@ -42,12 +42,19 @@ public class WebUIController {
      * Отображает главную страницу-обертку для SPA-приложения.
      * <p>
      * Этот метод перехватывает все запросы к корневому URL, а также к
-     * основным разделам приложения, и отдает для них `index_spa.ftl`.
+     * основным разделам приложения (чаты, файлы, агенты, промпты, доки), и отдает для них `index_spa.ftl`.
      *
      * @param model Объект модели для передачи данных в шаблон FreeMarker.
      * @return {@link Mono}, содержащий имя шаблона для рендеринга ("index_spa").
      */
-    @GetMapping({"/", "/chat/**", "/files/**", "/agents/**", "/docs"})
+    @GetMapping({
+            "/",
+            "/chat/**",
+            "/files/**",
+            "/agents/**",
+            "/prompts/**",
+            "/docs/**"
+    })
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

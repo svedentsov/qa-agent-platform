@@ -3,6 +3,7 @@ import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
+import { useStreamingStore } from '../../state/streamingStore'; // Импорт стора
 import { useDebounce } from '../../hooks/useDebounce';
 import { useSlidingHighlight } from '../../hooks/useSlidingHighlight';
 import { ChatListItem } from './components/ChatListItem';
@@ -10,67 +11,57 @@ import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
 
-/**
- * @interface ChatSidebarProps
- * @description Пропсы для компонента боковой панели чатов.
- * @param {string | null} currentSessionId - ID текущей активной сессии чата.
- */
 interface ChatSidebarProps {
   currentSessionId: string | null;
 }
 
-/**
- * @description Кастомный хук для определения, является ли контент в элементе прокручиваемым.
- */
 const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
     const [isScrollable, setIsScrollable] = useState(false);
-
     useLayoutEffect(() => {
         const element = ref.current;
         if (!element) return;
-
-        const checkForScroll = () => {
-            const hasScrollbar = element.scrollHeight > element.clientHeight;
-            setIsScrollable(hasScrollbar);
-        };
-
+        const checkForScroll = () => setIsScrollable(element.scrollHeight > element.clientHeight);
         const resizeObserver = new ResizeObserver(checkForScroll);
         resizeObserver.observe(element);
-
         checkForScroll();
-
         return () => resizeObserver.disconnect();
     }, [ref]);
-
     return isScrollable;
 };
 
-
-/**
- * Компонент боковой панели, отображающий список чатов и управляющий навигацией и поиском.
- */
 export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { searchTerm, setSearchTerm } = useChatSidebarStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const { sessions, isLoading, createChat, deleteChat } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
+
+  // Получаем активные стримы из глобального стора
+  const activeStreams = useStreamingStore(state => state.activeStreams);
+
   const searchInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
-  // Создаем стабильный ключ, зависящий от порядка ID сессий.
-  // Если порядок меняется (например, после переименования), этот ключ изменится,
-  // заставляя хук пересчитать позицию подсветки.
   const sessionOrderKey = useMemo(() => sessions.map(s => s.sessionId).join(','), [sessions]);
 
   const highlightStyle = useSlidingHighlight(
       navListRef,
       currentSessionId,
       { direction: 'vertical' },
-      [sessionOrderKey] // Передаем ключ порядка как зависимость
+      [sessionOrderKey]
   );
+
+  // Мемоизируем Set активных сессий для быстрого лукапа при рендере
+  const activeSessionIds = useMemo(() => {
+      const ids = new Set<string>();
+      activeStreams.forEach((taskState) => {
+          ids.add(taskState.sessionId);
+      });
+      return ids;
+  }, [activeStreams]);
+
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -142,6 +133,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
                     session={session}
                     isActive={session.sessionId === currentSessionId}
                     hasNotification={notifications.has(session.sessionId)}
+                    isStreaming={activeSessionIds.has(session.sessionId)} // Передаем статус стриминга
                     onNavigate={handleNavigation}
                     onDelete={() => handleDelete(session.sessionId)}
                   />
@@ -153,10 +145,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       </div>
 
       <div className={styles.sidebarFooter}>
-        <button
-            onClick={handleCreateChat}
-            className={styles.newChatButton}
-        >
+        <button onClick={handleCreateChat} className={styles.newChatButton}>
           <Plus size={16} aria-hidden="true" />
           <span>Новый чат</span>
         </button>

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, DependencyList } from 'react';
+import { useState, useRef, useLayoutEffect, useCallback, DependencyList } from 'react';
 
 /** Порог в пикселях от низа, при котором считаем, что пользователь находится внизу. */
 const SCROLL_THRESHOLD = 10;
@@ -21,22 +21,20 @@ export function useScrollManager(dependencies: DependencyList) {
     const [showTopBorder, setShowTopBorder] = useState(false);
     const isScrollingRef = useRef(false);
 
-    // Храним предыдущую длину массива сообщений.
     const messages = (dependencies[0] as any[]) || [];
-    const prevMessagesLengthRef = useRef(messages.length);
+
+    const prevMessagesLengthRef = useRef(0);
+
     // Флаг для отслеживания первоначальной загрузки сообщений в сессии
     const isInitialLoadRef = useRef(true);
 
     const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-        // Если требуется мгновенная прокрутка (auto) и у нас есть доступ к контейнеру,
-        // используем прямую установку scrollTop.
-        if (behavior === 'auto' && containerRef.current) {
-            // Используем requestAnimationFrame для гарантии того, что браузер успел пересчитать scrollHeight
-            requestAnimationFrame(() => {
-                if (containerRef.current) {
-                    containerRef.current.scrollTop = containerRef.current.scrollHeight;
-                }
-            });
+        const container = containerRef.current;
+        if (!container) return;
+
+        // Если требуется мгновенная прокрутка (auto), устанавливаем scrollTop напрямую.
+        if (behavior === 'auto') {
+            container.scrollTop = container.scrollHeight;
             return;
         }
 
@@ -50,7 +48,8 @@ export function useScrollManager(dependencies: DependencyList) {
         }
     }, []);
 
-    useEffect(() => {
+    // Отслеживание позиции скролла для отображения кнопок/границ
+    useLayoutEffect(() => {
         const container = containerRef.current;
         if (!container) return;
 
@@ -79,8 +78,9 @@ export function useScrollManager(dependencies: DependencyList) {
         };
     }, []);
 
-    useEffect(() => {
-        // Сброс флага при очистке сообщений (смена чата)
+    // Логика автоматической прокрутки при изменении сообщений
+    useLayoutEffect(() => {
+        // Если сообщений нет (смена чата или очистка), сбрасываем состояние инициализации
         if (messages.length === 0) {
             isInitialLoadRef.current = true;
             prevMessagesLengthRef.current = 0;
@@ -91,11 +91,11 @@ export function useScrollManager(dependencies: DependencyList) {
 
         if (hasNewMessages) {
             if (isInitialLoadRef.current) {
-                // Первоначальная загрузка: мгновенно прыгаем вниз
+                // Первоначальная загрузка данных: мгновенно прыгаем вниз
                 isInitialLoadRef.current = false;
                 scrollToBottom('auto');
             } else if (isAtBottom) {
-                // Новые сообщения в активном чате: плавно скроллим
+                // Новые сообщения в процессе активного чата: плавно скроллим
                 scrollToBottom('smooth');
             }
         }

@@ -11,11 +11,6 @@
     overflow-x: hidden;
 }
 
-/**
- * Контейнер для основной навигации.
- * Ключевое изменение: position: relative делает его точкой отсчета
- * для абсолютно позиционированного элемента-подсветки.
- */
 .nav {
     position: relative;
     display: flex;
@@ -23,34 +18,24 @@
     padding: 0 1rem;
 }
 
-/* Новый список для элементов навигации */
 .navList {
     list-style: none;
     padding: 0;
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    /* gap удален, чтобы кликабельные области соприкасались */
 }
 
-/* Новый элемент-подсветка для вертикального меню */
 .highlight {
     position: absolute;
-    left: 1rem; /* Совпадает с горизонтальным padding'ом .nav */
-    right: 1rem; /* Совпадает с горизонтальным padding'ом .nav */
+    left: 1rem;
+    right: 1rem;
     background-color: hsl(var(--primary));
     border-radius: var(--radius);
-    /* Ключевое изменение: Удаляем transition отсюда. Теперь им управляет хук. */
     z-index: 1;
 }
 
-/**
- * Футер боковой панели, содержащий вспомогательные действия.
- * `margin-top: auto` — ключевое правило, которое "прижимает"
- * этот блок к нижней части родительского flex-контейнера.
- * `align-items: stretch` заставляет дочерние элементы растягиваться
- * на всю ширину футера в развернутом состоянии.
- */
 .sidebarFooter {
     margin-top: auto;
     padding: 0 1rem;
@@ -60,11 +45,6 @@
     align-items: stretch;
 }
 
-/**
- * В свернутом режиме центрируем содержимое футера (иконку).
- * Убираем горизонтальные отступы, так как они задаются
- * на уровне дочерних элементов.
- */
 html.sidebar-collapsed .sidebarFooter {
     padding: 0;
     align-items: center;

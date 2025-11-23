@@ -9,12 +9,14 @@ import { WelcomePage } from './pages/WelcomePage';
 import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { DocsPage } from './pages/DocsPage';
+import { PromptEditorPage } from './features/prompts/PromptEditorPage';
 
 // Features
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
 import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
 import { FileManagerHeaderToolbar } from './features/file-manager/components/FileManagerHeaderToolbar';
+import { PromptsToolbar } from './features/prompts/components/PromptsToolbar';
 
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
@@ -34,13 +36,13 @@ const queryClient = new QueryClient({
 });
 
 /**
- * @description Конфигурация маршрутов приложения. Теперь не содержит заголовков.
+ * @description Конфигурация маршрутов приложения.
  */
 const routes = [
     { path: '/files', PageComponent: FileManagerPage, ToolbarComponent: FileManagerHeaderToolbar },
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
+    { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: PromptsToolbar },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
-    // Маршрут для чата должен быть последним, так как он более общий
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 

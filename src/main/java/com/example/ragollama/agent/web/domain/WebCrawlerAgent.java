@@ -73,14 +73,9 @@ public class WebCrawlerAgent implements ToolAgent {
         if (urlString == null || urlString.isBlank()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.FAILURE, "URL для скрапинга не предоставлен.", Map.of()));
         }
-
         return Mono.fromCallable(() -> {
                     log.info("WebCrawlerAgent: запуск скрапинга для URL: {}", urlString);
-
-                    // ВАЖНО: Jsoup.connect().get() - это блокирующая I/O операция.
-                    // Она должна выполняться внутри fromCallable и на отдельном планировщике.
                     String textContent = Jsoup.connect(urlString).get().text();
-
                     String summary = "Скрапинг успешно завершен. Извлечено символов: " + textContent.length();
                     return new AgentResult(
                             getName(),

@@ -21,42 +21,66 @@ interface TextHighlighterProps {
 }
 
 /**
- * Рекурсивный компонент для подсветки совпадений в тексте или в дочерних React-узлах.
- * Сначала ищет полное совпадение фразы, а при неудаче — совпадения отдельных слов.
+ * Рекурсивный компонент для подсветки совпадений.
+ * Объединяет поиск по фразе и по словам в один проход, отдавая приоритет
+ * более длинным совпадениям (фразам), что обеспечивает сплошную подсветку пробелов.
  * @param {TextHighlighterProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
 export const TextHighlighter: React.FC<TextHighlighterProps> = ({ children, highlight }) => {
-  const highlightRegex = useMemo(() => {
-    const trimmedHighlight = highlight.trim();
-    if (!trimmedHighlight) {
-      return null;
+  const { splitRegex, matchRegex } = useMemo(() => {
+    const trimmed = highlight.trim();
+    if (!trimmed) {
+      return { splitRegex: null, matchRegex: null };
     }
-    // Сначала создаем regex для поиска всей фразы целиком
-    const phraseRegex = new RegExp(`(${escapeRegex(trimmedHighlight)})`, 'gi');
-    // Затем создаем regex для поиска отдельных слов, если фраза не найдена
-    const wordRegex = new RegExp(`(${trimmedHighlight.split(/\s+/).map(escapeRegex).join('|')})`, 'gi');
 
-    return { phraseRegex, wordRegex };
+    // Разбиваем запрос на отдельные слова
+    const words = trimmed.split(/\s+/).filter(w => w.length > 0);
+
+    // Используем Set для уникальности терминов
+    const searchTerms = new Set<string>();
+
+    // 1. Добавляем фразу целиком, если в ней больше одного слова
+    if (words.length > 1) {
+        searchTerms.add(trimmed);
+    }
+    // 2. Добавляем отдельные слова
+    words.forEach(w => searchTerms.add(w));
+
+    // Сортируем по длине (от длинных к коротким).
+    // Это критически важно: Regex "жадный", он попытается сначала найти
+    // "ВЕДУЩИЙ ЭКСПЕРТ" (как единый блок), а не просто "ВЕДУЩИЙ".
+    const sortedTerms = Array.from(searchTerms).sort((a, b) => b.length - a.length);
+
+    if (sortedTerms.length === 0) {
+        return { splitRegex: null, matchRegex: null };
+    }
+
+    const patternString = sortedTerms.map(escapeRegex).join('|');
+
+    // Regex для разбиения строки (с флагом g)
+    const splitRegex = new RegExp(`(${patternString})`, 'gi');
+    // Regex для проверки совпадения конкретной части (без g, строгое соответствие)
+    const matchRegex = new RegExp(`^(${patternString})$`, 'i');
+
+    return { splitRegex, matchRegex };
   }, [highlight]);
 
   const highlightChildren = (node: ReactNode): ReactNode => {
-    if (!highlightRegex) {
+    if (!splitRegex || !matchRegex) {
       return node;
     }
 
-    return Children.map(node, child => {
+    return Children.map(node, (child) => {
       if (typeof child === 'string') {
-        // Проверяем сначала на совпадение целой фразы
-        if (highlightRegex.phraseRegex.test(child)) {
-          return child.split(highlightRegex.phraseRegex).filter(part => part).map((part, index) =>
-            highlightRegex.phraseRegex.test(part) ? <mark key={index}>{part}</mark> : part
-          );
-        }
-        // Если фраза не найдена, ищем отдельные слова
-        return child.split(highlightRegex.wordRegex).filter(part => part).map((part, index) =>
-            highlightRegex.wordRegex.test(part) ? <mark key={index}>{part}</mark> : part
-        );
+        // split с захватывающими скобками возвращает массив, где разделители (наши совпадения) тоже включены
+        return child.split(splitRegex).map((part, index) => {
+            // Проверяем, является ли эта часть совпадением
+            if (matchRegex.test(part)) {
+                return <mark key={index}>{part}</mark>;
+            }
+            return part;
+        });
       }
 
       if (isValidElement(child) && child.props.children) {

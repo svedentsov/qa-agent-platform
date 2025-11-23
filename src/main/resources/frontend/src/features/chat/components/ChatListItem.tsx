@@ -1,38 +1,28 @@
-import React, { useRef, useState, FC, useEffect, memo } from 'react';
+import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
-import { NotificationDot } from '../../../components/NotificationDot';
-import { Trash, Edit, MoreHorizontal } from 'lucide-react';
+import { Trash, Edit, MoreHorizontal, Circle } from 'lucide-react';
 import styles from '../ChatSidebar.module.css';
 
-/**
- * @interface ChatListItemProps
- * @description Пропсы для компонента ChatListItem.
- */
 interface ChatListItemProps {
-  /** @param session - Объект сессии для отображения. */
   session: ChatSession;
-  /** @param isActive - Является ли этот чат активным. */
   isActive: boolean;
-  /** @param hasNotification - Есть ли в этом чате новые сообщения. */
   hasNotification: boolean;
-  /** @param onNavigate - Колбэк для навигации. */
+  isStreaming?: boolean;
   onNavigate: (sessionId: string) => void;
-  /** @param onDelete - Колбэк для запроса на удаление сессии. */
   onDelete: () => void;
 }
 
-/**
- * Презентационный, мемоизированный компонент для отображения одного чата в списке.
- * Является "глупым" компонентом, получая все данные и колбэки через пропсы.
- * @param {ChatListItemProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
+// Константы длительности анимации должны совпадать с CSS (в миллисекундах)
+const STREAMING_DURATION = 1500;
+const NOTIFICATION_DURATION = 3000;
+
 export const ChatListItem: FC<ChatListItemProps> = memo(({
   session,
   isActive,
   hasNotification,
+  isStreaming = false,
   onNavigate,
   onDelete,
 }) => {
@@ -50,6 +40,18 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     }
   }, [isEditing]);
 
+  // Вычисляем стиль задержки для синхронизации анимаций "в унисон"
+  const syncStyle = useMemo(() => {
+    if (isStreaming) {
+        // Вычисляем смещение относительно глобального времени
+        return { animationDelay: `-${Date.now() % STREAMING_DURATION}ms` };
+    }
+    if (hasNotification) {
+        return { animationDelay: `-${Date.now() % NOTIFICATION_DURATION}ms` };
+    }
+    return undefined;
+  }, [isStreaming, hasNotification]);
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -62,7 +64,6 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     if (editingName.trim() && editingName !== session.chatName) {
       renameChat({ sessionId: session.sessionId, newName: editingName.trim() });
     } else {
-      // Если имя не изменилось или пустое, возвращаем старое значение
       setEditingName(session.chatName);
     }
   };
@@ -71,7 +72,6 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      // Отмена редактирования: возвращаем старое имя и закрываем инпут
       setEditingName(session.chatName);
       setIsEditing(false);
     }
@@ -115,18 +115,28 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
         ) : (
           <>
             <span className={styles.chatTitle}>{session.chatName}</span>
+
             <div className={styles.chatItemActions}>
-              {hasNotification && <NotificationDot />}
-              <button
-                className={styles.moreButton}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openMenu(e, session);
-                }}
-                aria-label={`Действия для чата ${session.chatName}`}
-              >
-                <MoreHorizontal size={16} />
-              </button>
+                <div className={styles.statusIcon}>
+                    {isStreaming ? (
+                        <span className={styles.streamingDot} style={syncStyle} />
+                    ) : hasNotification ? (
+                        <span className={styles.notificationDot} style={syncStyle} />
+                    ) : (
+                        <Circle size={6} className={styles.idleDot} fill="currentColor" />
+                    )}
+                </div>
+
+                <button
+                    className={styles.moreButton}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        openMenu(e, session);
+                    }}
+                    aria-label={`Действия для чата ${session.chatName}`}
+                >
+                    <MoreHorizontal size={16} />
+                </button>
             </div>
           </>
         )}

@@ -46,8 +46,6 @@ public class IsolatedEvaluationRunner {
      * Заглушка для существующего метода, вызывающего оценку с переопределением конфигурации.
      */
     public Mono<EvaluationResult> runEvaluationWithOverrides(Map<String, Object> overrides) {
-        // ВАЖНО: В этой демонстрационной версии переопределения не применяются,
-        // но архитектурно подготовлена возможность для их реализации.
         return evaluationService.evaluate();
     }
 }

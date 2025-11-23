@@ -7,29 +7,11 @@ import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
 
-/**
- * Хук для управления жизненным циклом потоков данных (SSE).
- * Инкапсулирует логику запуска, обработки и остановки стриминга,
- * взаимодействуя с легковесным `useStreamingStore` для обновлений UI
- * и с `react-query` для финальной персистентности данных.
- *
- * @returns Объект с функциями `startStream` и `stopStream`.
- */
 export function useStreamManager() {
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
   const { startStream: startStreamInStore, stopStream: stopStreamInStore, updateStreamState, getAbortController, removeAbortController } = useStreamingStore();
 
-  /**
-   * Запускает и управляет полным жизненным циклом стриминга ответа.
-   * Теперь передает полную историю сообщений на бэкенд для контекстно-зависимой маршрутизации.
-   *
-   * @param sessionId ID текущей сессии чата.
-   * @param query Текст запроса пользователя.
-   * @param assistantMessageId ID для нового сообщения ассистента.
-   * @param historyForContext Полная история сообщений для передачи на бэкенд.
-   * @param fileIds Опциональный список ID прикрепленных файлов.
-   */
   const startStream = useCallback(async (
     sessionId: string,
     query: string,
@@ -37,9 +19,9 @@ export function useStreamManager() {
     historyForContext: Message[],
     fileIds?: string[]
   ) => {
-    const abortController = startStreamInStore(assistantMessageId);
+    // Передаем sessionId в стор
+    const abortController = startStreamInStore(assistantMessageId, sessionId);
 
-    // Финальная версия сообщения, которая будет сохранена в react-query
     const finalMessage: Message = {
       id: assistantMessageId,
       type: 'assistant',
@@ -51,7 +33,6 @@ export function useStreamManager() {
 
     try {
       for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds)) {
-        // Обновляем легковесный Zustand-стор для UI-реактивности
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
@@ -71,10 +52,10 @@ export function useStreamManager() {
                 updateStreamState(assistantMessageId, (prevState) => ({
                     ...prevState,
                     statusText: null,
-                    thinkingSteps: new Map(), // Очищаем "мысли" как только пошел контент
+                    thinkingSteps: new Map(),
                     text: (prevState.text || '') + event.text,
                 }));
-                finalMessage.text += event.text; // Накапливаем финальный ответ
+                finalMessage.text += event.text;
                 break;
             case 'sources':
                 finalMessage.sources = event.sources;
@@ -100,7 +81,6 @@ export function useStreamManager() {
             console.log(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
         }
     } finally {
-      // Финализация: обновляем react-query одним вызовом и очищаем Zustand
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
@@ -108,13 +88,11 @@ export function useStreamManager() {
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
 
-      // Проверяем, нужно ли показать уведомление
       const currentSessionId = useSessionStore.getState().currentSessionId;
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
 
-      // Инвалидируем связанные квери для обновления UI (список чатов)
       await queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
@@ -124,7 +102,6 @@ export function useStreamManager() {
     if (controller) {
       controller.abort();
       toast.success('Генерация ответа остановлена.');
-      // Немедленно удаляем из стора, чтобы UI отреагировал
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
     }

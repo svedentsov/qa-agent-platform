@@ -333,6 +333,9 @@ app:
       enabled: false
     validation:
       enabled: true
+    cache:
+      enabled: true
+      similarity-threshold: 0.95
     retrieval:
       hybrid:
         expansion-min-docs-threshold: 3

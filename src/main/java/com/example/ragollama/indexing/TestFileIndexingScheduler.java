@@ -22,11 +22,15 @@ public class TestFileIndexingScheduler {
     /**
      * Запускает полную индексацию директории с тестами по расписанию.
      * <p>
-     * Расписание задается в `application.yml` через свойство `app.indexing.test-files.scheduler.cron`.
+     * Теперь подписывается на реактивный поток, возвращаемый сервисом.
      */
     @Scheduled(cron = "${app.indexing.test-files.scheduler.cron}")
     public void runScheduledIndexing() {
-        log.info("Планировщик запускает фоновую задачу индексации тест-кейсов...");
-        indexerService.indexAllTestFilesAsync();
+        log.info("Планировщик инициирует задачу индексации тест-кейсов...");
+        indexerService.indexAllTestFiles()
+                .subscribe(
+                        count -> log.debug("Фоновая задача индексации успешно завершена."),
+                        error -> log.error("Критическая ошибка в фоновой задаче индексации.", error)
+                );
     }
 }

@@ -1,0 +1,36 @@
+.toolbar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-left: auto; /* Прижимаем кнопки вправо */
+}
+
+.actionButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid hsl(var(--border));
+    background-color: transparent;
+    transition: all 0.2s;
+    height: 36px;
+}
+
+.saveButton {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: hsl(var(--primary));
+}
+.saveButton:hover:not(:disabled) { opacity: 0.9; }
+.saveButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.resetButton {
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive));
+}
+.resetButton:hover:not(:disabled) { background-color: hsla(var(--destructive), 0.1); }
+.resetButton:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -1,9 +1,11 @@
 package com.example.ragollama.indexing;
 
+import com.example.ragollama.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -11,8 +13,10 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Асинхронный воркер, отвечающий за обработку и индексацию одного файла
- * исходного кода. Выполняется в отдельном, изолированном пуле потоков.
+ * Реактивный воркер для обработки файлов исходного кода.
+ * <p>
+ * Выполняет чтение файла в неблокирующем стиле (через эластичный пул)
+ * и инициирует процесс индексации через конвейер.
  */
 @Component
 @Slf4j
@@ -24,36 +28,42 @@ public class CodebaseProcessingWorker {
     /**
      * Асинхронно обрабатывает один файл: читает его содержимое и отправляет на индексацию.
      *
-     * <p>Аннотация {@code @Async("indexingTaskExecutor")} гарантирует, что этот метод
-     * будет выполнен в выделенном пуле потоков, не блокируя основной event loop
-     * WebFlux и не мешая обработке пользовательских запросов.
-     *
      * @param path Путь к файлу для обработки.
+     * @return {@link Mono<Void>} который завершается после успешной отправки в пайплайн.
      */
-    @Async("indexingTaskExecutor")
-    public void processFile(Path path) {
+    public Mono<Void> processFile(Path path) {
+        return Mono.fromCallable(() -> readFileContent(path))
+                .subscribeOn(Schedulers.boundedElastic()) // Изолируем блокирующий I/O
+                .flatMap(content -> {
+                    // Используем относительный путь для стабильности ID документа
+                    String documentId = "codebase:" + path.toString().replace('\\', '/');
+                    String sourceName = path.getFileName().toString();
+
+                    IndexingRequest request = new IndexingRequest(
+                            documentId,
+                            sourceName,
+                            content,
+                            Map.of(
+                                    "doc_type", "source_code",
+                                    "doc_category", "system_internals",
+                                    "file_path", path.toAbsolutePath().toString()
+                            )
+                    );
+
+                    // Возвращаем Mono от пайплайна, чтобы вызывающий сервис мог отследить завершение
+                    return indexingPipelineService.process(request);
+                })
+                .onErrorResume(e -> {
+                    log.error("Ошибка при обработке файла кодовой базы: {}", path, e);
+                    return Mono.empty(); // Пропускаем ошибочный файл, не прерывая весь процесс
+                });
+    }
+
+    private String readFileContent(Path path) {
         try {
-            String content = Files.readString(path);
-            // Используем относительный путь для консистентности ID
-            String documentId = "codebase:" + path.toString().replace('\\', '/');
-
-            IndexingRequest request = new IndexingRequest(
-                    documentId,
-                    path.toString(),
-                    content,
-                    Map.of(
-                            "doc_type", "source_code",
-                            "doc_category", "system_internals"
-                    )
-            );
-
-            // Запускаем конвейер индексации и подписываемся на результат
-            indexingPipelineService.process(request).subscribe(
-                    null, // onNext - не требуется
-                    error -> log.error("Ошибка при фоновой индексации файла {}", path, error)
-            );
+            return Files.readString(path);
         } catch (IOException e) {
-            log.error("Не удалось прочитать или обработать файл исходного кода: {}", path, e);
+            throw new ProcessingException("Не удалось прочитать файл: " + path, e);
         }
     }
 }

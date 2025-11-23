@@ -2,110 +2,145 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { useStreamManager } from './useStreamManager';
 import { Message } from '../types';
+import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
 import { useFileUpload } from '../features/file-manager/useFileUpload';
 
 /**
- * Хук, инкапсулирующий всю бизнес-логику действий пользователя в чате.
- * Управляет отправкой, регенерацией, остановкой сообщений и загрузкой файлов.
+ * Хук для управления логикой прикрепления файлов к чату.
+ * Инкапсулирует взаимодействие с API загрузки и обновлением стора выбора.
+ */
+const useFileAttachment = (sessionId: string) => {
+    const { uploadFilesAsync, isUploading } = useFileUpload();
+    const { toggleSelection } = useFileSelectionStore();
+
+    const handleUploadAndAttach = useCallback((file: File) => {
+        const promise = uploadFilesAsync([file]).then(({ successful }) => {
+            if (successful.length > 0) {
+                toggleSelection(sessionId, successful[0].id);
+            }
+        });
+
+        toast.promise(promise, {
+            loading: 'Загрузка файла...',
+            success: 'Файл успешно загружен и прикреплен.',
+            error: 'Ошибка при загрузке файла.',
+        });
+    }, [uploadFilesAsync, sessionId, toggleSelection]);
+
+    return { handleUploadAndAttach, isUploading };
+};
+
+/**
+ * Хук для отправки и регенерации сообщений.
+ * Изолирует логику манипуляции с кэшем React Query и запуском стрима.
+ */
+const useMessageSender = (sessionId: string) => {
+    const queryClient = useQueryClient();
+    const { startStream, stopStream } = useStreamManager();
+
+    const sendMessage = useCallback((inputText: string, fileIds?: string[]) => {
+        const userMessage: Message = {
+            id: uuidv4(),
+            type: 'user',
+            text: inputText,
+            createdAt: new Date().toISOString(),
+            fileIds
+        };
+
+        const assistantMessage: Message = {
+            id: uuidv4(),
+            type: 'assistant',
+            text: '',
+            parentId: userMessage.id,
+            isStreaming: true,
+            createdAt: new Date().toISOString()
+        };
+
+        // Оптимистичное обновление UI
+        queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);
+
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []), userMessage], fileIds);
+    }, [queryClient, sessionId, startStream]);
+
+    const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
+        let userMessage: Message | undefined;
+        let historySlice: Message[];
+
+        // Определение контекста для регенерации
+        if (messageToRegenerate.type === 'assistant') {
+            if (!messageToRegenerate.parentId) return;
+            const parentIndex = currentMessages.findIndex(m => m.id === messageToRegenerate.parentId);
+            if (parentIndex === -1) return;
+            userMessage = currentMessages[parentIndex];
+            historySlice = currentMessages.slice(0, parentIndex + 1);
+        } else {
+            userMessage = messageToRegenerate;
+            const messageIndex = currentMessages.findIndex(m => m.id === userMessage.id);
+            if (messageIndex === -1) return;
+            historySlice = currentMessages.slice(0, messageIndex + 1);
+        }
+
+        if (!userMessage) {
+            toast.error("Не удалось найти исходный запрос для повторной генерации.");
+            return;
+        }
+
+        const newAssistantMessage: Message = {
+            id: uuidv4(),
+            type: 'assistant',
+            text: '',
+            parentId: userMessage.id,
+            isStreaming: true,
+            createdAt: new Date().toISOString(),
+        };
+
+        queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds);
+    }, [queryClient, sessionId, startStream]);
+
+    return { sendMessage, regenerateMessage, stopStream };
+};
+
+/**
+ * Фасадный хук, объединяющий логику отправки сообщений и работы с файлами.
+ * Предоставляет единый интерфейс для компонента ChatApp.
  *
- * @param {string} sessionId - ID текущей сессии чата.
- * @param {Message[]} messages - Массив сообщений текущей сессии для определения локального статуса стриминга.
- * @returns Объект с обработчиками действий и состоянием (`isStreaming`, `isUploading`).
+ * @param {string} sessionId - ID текущей сессии.
+ * @param {Message[]} messages - Список сообщений для вычисления состояния стриминга.
  */
 export function useChatInteraction(sessionId: string, messages: Message[]) {
-  const queryClient = useQueryClient();
-  const { startStream, stopStream } = useStreamManager();
-  const { uploadFilesAsync, isUploading } = useFileUpload();
-  const { toggleSelection } = useFileSelectionStore();
+    const queryClient = useQueryClient();
+    const { sendMessage, regenerateMessage, stopStream } = useMessageSender(sessionId);
+    const { handleUploadAndAttach, isUploading } = useFileAttachment(sessionId);
+    const activeStreams = useStreamingStore((state) => state.activeStreams);
 
-  const activeStreams = useStreamingStore((state) => state.activeStreams);
+    // Локальное вычисляемое свойство: стримится ли что-то в ДАННОЙ сессии
+    const isStreaming = useMemo(() => {
+        return messages.some(m => m.isStreaming && activeStreams.has(m.id));
+    }, [messages, activeStreams]);
 
-  // Вычисляем состояние стриминга ЛОКАЛЬНО для текущей сессии.
-  const isStreamingForThisSession = useMemo(() => {
-    // Сообщение считается стримящимся, если оно есть в `messages` И его ID есть в `activeStreams`.
-    return messages.some(m => m.isStreaming && activeStreams.has(m.id));
-  }, [messages, activeStreams]);
+    const handleRegenerate = useCallback((message: Message) => {
+        const currentMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
+        regenerateMessage(message, currentMessages);
+    }, [queryClient, sessionId, regenerateMessage]);
 
-
-  const handleSendMessage = useCallback((inputText: string, fileIds?: string[]) => {
-    const userMessage: Message = { id: uuidv4(), type: 'user', text: inputText, createdAt: new Date().toISOString(), fileIds };
-    const assistantMessage: Message = { id: uuidv4(), type: 'assistant', text: '', parentId: userMessage.id, isStreaming: true, createdAt: new Date().toISOString() };
-
-    const currentMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
-    queryClient.setQueryData<Message[]>(['messages', sessionId], [...currentMessages, userMessage, assistantMessage]);
-
-    startStream(sessionId, inputText, assistantMessage.id, [...currentMessages, userMessage], fileIds);
-  }, [queryClient, sessionId, startStream]);
-
-  const handleRegenerate = useCallback((messageToRegenerate: Message) => {
-    const allMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
-    let userMessageForReprompt: Message | undefined;
-    let historySlice: Message[];
-
-    if (messageToRegenerate.type === 'assistant') {
-        if (!messageToRegenerate.parentId) return;
-        const parentIndex = allMessages.findIndex(m => m.id === messageToRegenerate.parentId);
-        if (parentIndex === -1) return;
-        userMessageForReprompt = allMessages[parentIndex];
-        historySlice = allMessages.slice(0, parentIndex + 1);
-    } else {
-        userMessageForReprompt = messageToRegenerate;
-        const messageIndex = allMessages.findIndex(m => m.id === userMessageForReprompt!.id);
-        if (messageIndex === -1) return;
-        historySlice = allMessages.slice(0, messageIndex + 1);
-    }
-
-    if (!userMessageForReprompt) {
-        toast.error("Не удалось найти исходный запрос для повторной генерации.");
-        return;
-    }
-
-    const newAssistantMessage: Message = {
-        id: uuidv4(),
-        type: 'assistant',
-        text: '',
-        parentId: userMessageForReprompt.id,
-        isStreaming: true,
-        createdAt: new Date().toISOString(),
-    };
-
-    queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
-    startStream(sessionId, userMessageForReprompt.text, newAssistantMessage.id, historySlice, userMessageForReprompt.fileIds);
-  }, [queryClient, sessionId, startStream]);
-
-  const handleStopGenerating = useCallback(() => {
-    const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
-    if (streamingMessage) {
-      stopStream(streamingMessage.id);
-    }
-  }, [messages, activeStreams, stopStream]);
-
-  const handleUploadAndAttach = useCallback((file: File) => {
-    toast.promise(
-      uploadFilesAsync([file]).then(({ successful }) => {
-        if (successful.length > 0) {
-          toggleSelection(sessionId, successful[0].id);
+    const handleStopGenerating = useCallback(() => {
+        const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
+        if (streamingMessage) {
+            stopStream(streamingMessage.id);
         }
-      }),
-      {
-        loading: 'Загрузка файла...',
-        success: 'Файл успешно загружен и прикреплен.',
-        error: 'Ошибка при загрузке файла.',
-      }
-    );
-  }, [uploadFilesAsync, sessionId, toggleSelection]);
+    }, [messages, activeStreams, stopStream]);
 
-  return {
-    handleSendMessage,
-    handleRegenerate,
-    handleStopGenerating,
-    handleUploadAndAttach,
-    stopStream,
-    isStreaming: isStreamingForThisSession, // Возвращаем локальное состояние
-    isUploading,
-  };
+    return {
+        handleSendMessage: sendMessage,
+        handleRegenerate,
+        handleStopGenerating,
+        handleUploadAndAttach,
+        stopStream,
+        isStreaming,
+        isUploading,
+    };
 }

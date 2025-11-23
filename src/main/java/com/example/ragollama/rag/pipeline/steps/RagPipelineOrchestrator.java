@@ -2,6 +2,7 @@ package com.example.ragollama.rag.pipeline.steps;
 
 import com.example.ragollama.monitoring.AuditLoggingService.AuditLoggingService;
 import com.example.ragollama.rag.api.dto.StreamingResponsePart;
+import com.example.ragollama.rag.domain.model.QueryFormationStep;
 import com.example.ragollama.rag.domain.model.RagAnswer;
 import com.example.ragollama.rag.domain.model.SourceCitation;
 import com.example.ragollama.rag.pipeline.RagFlowContext;
@@ -12,17 +13,18 @@ import com.example.ragollama.shared.task.TaskLifecycleService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Главный сервис-оркестратор, управляющий выполнением RAG-конвейера в реактивном стиле.
@@ -51,18 +53,16 @@ public class RagPipelineOrchestrator {
         this.jsonExtractorUtil = jsonExtractorUtil;
         this.objectMapper = objectMapper;
 
+        // Разделяем шаги на подготовительные и генерацию для гибкости управления потоком
         this.generationStep = allPipelineSteps.stream()
                 .filter(GenerationStep.class::isInstance)
                 .map(GenerationStep.class::cast)
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Конфигурация невалидна: в конвейере должен быть ровно один GenerationStep."));
+                .orElseThrow(() -> new IllegalStateException("Не найден GenerationStep в конфигурации бинов."));
 
         this.preGenerationSteps = allPipelineSteps.stream()
                 .filter(step -> !(step instanceof GenerationStep))
                 .toList();
-
-        log.info("RagPipelineOrchestrator инициализирован. Пред-генерационных шагов: {}, Шаг генерации: {}.",
-                preGenerationSteps.size(), generationStep.getClass().getSimpleName());
     }
 
     /**
@@ -75,79 +75,44 @@ public class RagPipelineOrchestrator {
         return executePreGenerationPipeline(initialContext)
                 .flatMap(generationStep::process)
                 .map(finalContext -> {
-                    String rawAnswer = finalContext.finalAnswer().answer();
-                    String cleanAnswer = extractFinalAnswer(rawAnswer);
+                    RagAnswer originalAnswer = finalContext.finalAnswer();
+                    String cleanText = extractFinalAnswerText(originalAnswer.answer());
 
-                    RagAnswer cleanedRagAnswer = new RagAnswer(
-                            cleanAnswer,
-                            finalContext.finalAnswer().sourceCitations(),
-                            finalContext.finalAnswer().queryFormationHistory(),
-                            finalContext.finalAnswer().finalPrompt(),
-                            finalContext.finalAnswer().trustScoreReport(),
-                            finalContext.finalAnswer().validationReport()
+                    // Создаем "чистый" ответ без JSON-оберток для клиента
+                    RagAnswer cleanedAnswer = new RagAnswer(
+                            cleanText,
+                            originalAnswer.sourceCitations(),
+                            originalAnswer.queryFormationHistory(),
+                            originalAnswer.finalPrompt(),
+                            originalAnswer.trustScoreReport(),
+                            originalAnswer.validationReport()
                     );
-
-                    return finalContext.withFinalAnswer(cleanedRagAnswer);
+                    return finalContext.withFinalAnswer(cleanedAnswer);
                 })
-                .doOnNext(finalContext -> {
-                    triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
-                            finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents());
-                })
+                .doOnNext(finalContext -> triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
+                        finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents()))
                 .map(RagFlowContext::finalAnswer);
     }
 
     /**
      * Выполняет полный RAG-конвейер для потокового (stream) запроса.
-     * <p>
-     * Исправлено: Убрано использование .share(), чтобы избежать race condition при подписке.
-     * Вместо этого состояние накапливается в локальных переменных внутри замыкания flatMapMany.
      */
     public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
         final String requestId = MDC.get("requestId");
         RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
         return executePreGenerationPipeline(initialContext).flatMapMany(context -> {
-            // Локальные аккумуляторы состояния для данного конкретного запроса
-            // StringBuilder не потокобезопасен, но в реактивном потоке события обрабатываются последовательно
-            StringBuilder fullResponseBuilder = new StringBuilder();
-            AtomicReference<String> finalPromptRef = new AtomicReference<>(context.finalPrompt().getContents());
-            // Используем CopyOnWriteArrayList на случай, если Sources придут несколько раз (редко, но безопасно)
-            List<SourceCitation> citationsRef = new CopyOnWriteArrayList<>();
+            // Аккумулятор состояния для конкретного запроса.
+            // Создается внутри замыкания flatMapMany, что обеспечивает изоляцию данных между запросами.
+            ResponseAccumulator accumulator = new ResponseAccumulator();
 
             return generationStep.generateStructuredStream(
                             context.finalPrompt(),
                             context.rerankedDocuments(),
-                            context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of()
+                            extractQueryHistory(context)
                     )
-                    .doOnNext(part -> {
-                        // Накапливаем данные по мере прохождения потока
-                        if (part instanceof StreamingResponsePart.Content content) {
-                            fullResponseBuilder.append(content.text());
-                        } else if (part instanceof StreamingResponsePart.Sources sources) {
-                            citationsRef.addAll(sources.sources());
-                            if (sources.finalPrompt() != null) {
-                                finalPromptRef.set(sources.finalPrompt());
-                            }
-                        }
-                    })
-                    .doOnComplete(() -> {
-                        // Логика, выполняемая ПОСЛЕ успешного завершения потока
-                        String fullRawAnswer = fullResponseBuilder.toString();
-                        String cleanAnswer = extractFinalAnswer(fullRawAnswer);
-                        String finalPrompt = finalPromptRef.get();
-
-                        RagAnswer answerForPostProcessing = new RagAnswer(
-                                cleanAnswer,
-                                citationsRef,
-                                context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of(),
-                                finalPrompt
-                        );
-
-                        // Запускаем аудит и постобработку асинхронно
-                        triggerPostProcessing(requestId, taskId, sessionId, query, answerForPostProcessing,
-                                context.rerankedDocuments(), finalPrompt);
-                    })
-                    .doOnError(e -> log.error("Ошибка в потоке генерации для задачи {}: {}", taskId, e.getMessage()));
+                    .doOnNext(accumulator::append) // Накапливаем состояние
+                    .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
         });
     }
 
@@ -158,8 +123,30 @@ public class RagPipelineOrchestrator {
     }
 
     /**
-     * Запускает асинхронные задачи аудита и постобработки.
+     * Логика завершения потока: очистка ответа, сборка финального объекта и запуск постобработки.
      */
+    private void finalizeStream(SignalType signal, ResponseAccumulator accumulator, RagFlowContext context,
+                                String query, String requestId, UUID taskId, UUID sessionId) {
+        if (signal == SignalType.CANCEL) {
+            log.warn("Поток RAG для задачи {} был отменен клиентом.", taskId);
+        }
+
+        // Формируем финальный ответ для аудита
+        String rawAnswer = accumulator.getFullText();
+        String cleanAnswer = extractFinalAnswerText(rawAnswer);
+        String finalPrompt = accumulator.getFinalPrompt() != null ? accumulator.getFinalPrompt() : context.finalPrompt().getContents();
+
+        RagAnswer finalAnswer = new RagAnswer(
+                cleanAnswer,
+                accumulator.getCitations(),
+                extractQueryHistory(context),
+                finalPrompt
+        );
+
+        // Запускаем постобработку (асинхронно, fire-and-forget)
+        triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.rerankedDocuments(), finalPrompt);
+    }
+
     private void triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
                                        RagAnswer answer, List<org.springframework.ai.document.Document> documents, String promptContent) {
         auditLoggingService.logInteraction(
@@ -169,10 +156,18 @@ public class RagPipelineOrchestrator {
 
         var processingContext = new RagProcessingContext(requestId, query, documents,
                 new org.springframework.ai.chat.prompt.Prompt(promptContent), answer, sessionId);
+
         postProcessingOrchestrator.process(processingContext);
     }
 
-    private String extractFinalAnswer(String rawText) {
+    private List<QueryFormationStep> extractQueryHistory(RagFlowContext context) {
+        return context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of();
+    }
+
+    /**
+     * Парсит "грязный" ответ от LLM (который может содержать JSON) и извлекает чистый текст.
+     */
+    private String extractFinalAnswerText(String rawText) {
         if (rawText == null || rawText.isBlank()) return "";
         if (!rawText.trim().startsWith("{")) return rawText;
 
@@ -185,8 +180,36 @@ public class RagPipelineOrchestrator {
                 return rootNode.get("finalAnswer").asText();
             }
         } catch (Exception e) {
-            log.warn("Не удалось извлечь finalAnswer из JSON-ответа LLM.", e);
+            log.trace("Не удалось извлечь JSON из ответа (это нормально для потокового режима): {}", e.getMessage());
         }
         return rawText;
+    }
+
+    /**
+     * Внутренний класс для накопления состояния потока.
+     * Не является потокобезопасным, но это допустимо, так как реактивный поток
+     * обрабатывает сигналы последовательно (serialized) в рамках одной подписки.
+     */
+    @Getter
+    private static class ResponseAccumulator {
+        private final StringBuilder textBuilder = new StringBuilder();
+        // Используем обычный ArrayList, так как доступ последовательный
+        private final List<SourceCitation> citations = new ArrayList<>();
+        private String finalPrompt;
+
+        void append(StreamingResponsePart part) {
+            if (part instanceof StreamingResponsePart.Content content) {
+                textBuilder.append(content.text());
+            } else if (part instanceof StreamingResponsePart.Sources sources) {
+                citations.addAll(sources.sources());
+                if (sources.finalPrompt() != null) {
+                    this.finalPrompt = sources.finalPrompt();
+                }
+            }
+        }
+
+        String getFullText() {
+            return textBuilder.toString();
+        }
     }
 }

@@ -68,6 +68,8 @@ public class ChatApplicationService {
     /**
      * Обрабатывает запрос в чат в потоковом режиме с гарантированным сохранением
      * и корректной обработкой отмены.
+     * <p>
+     * Теперь отправляет событие с метаданными (промптом) клиенту перед завершением.
      *
      * @param request DTO с запросом от пользователя.
      * @param taskId  ID асинхронной задачи.
@@ -82,18 +84,28 @@ public class ChatApplicationService {
                                 List<Message> messagesForLlm = new ArrayList<>();
                                 messagesForLlm.add(new SystemMessage(chatHistoryFormatter.format(fullHistory)));
                                 messagesForLlm.add(new UserMessage(request.message()));
+
+                                // Явно создаем Prompt, чтобы получить доступ к его содержимому
                                 final Prompt prompt = new Prompt(messagesForLlm);
+                                final String finalPromptContent = prompt.getContents();
 
                                 return chatService.processChatRequestStream(prompt)
                                         .doOnNext(fullResponseBuilder::append)
                                         .map(UniversalResponse.Content::new)
+                                        .cast(UniversalResponse.class) // Приведение типа для concatWith
+                                        // Отправляем метаданные с промптом клиенту (пустые списки для источников и истории)
+                                        .concatWith(Mono.just(new UniversalResponse.Sources(
+                                                List.of(),
+                                                List.of(),
+                                                finalPromptContent
+                                        )))
                                         .doFinally(signalType -> {
                                             if (signalType == SignalType.CANCEL) {
                                                 log.warn("Поток чата для задачи {} был отменен клиентом. Сохраняется частичный результат.", taskId);
                                             }
                                             String fullResponse = fullResponseBuilder.toString();
                                             if (!fullResponse.isBlank()) {
-                                                dialogManager.saveTurn(session, request.message(), fullResponse, taskId, prompt.getContents())
+                                                dialogManager.saveTurn(session, request.message(), fullResponse, taskId, finalPromptContent)
                                                         .subscribe(null, error -> log.error("Ошибка при сохранении (doFinally) Chat-ответа", error));
                                             }
                                         });

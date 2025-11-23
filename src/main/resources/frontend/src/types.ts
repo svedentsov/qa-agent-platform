@@ -227,3 +227,8 @@ export interface AgentResult {
     summary: string;
     details: Record<string, any>;
 }
+
+export interface PromptSummary {
+    name: string;
+    content: string;
+}

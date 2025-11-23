@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { MessageSquare, Files, Shapes, BookText } from 'lucide-react';
+import { MessageSquare, Files, Shapes, BookText, Terminal } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useThemeStore } from '../state/useThemeStore';
 import { useSessionStore } from '../state/sessionStore';
@@ -69,6 +69,7 @@ export const RootSidebar: React.FC = () => {
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/files", label: "Файлы", icon: <Files size={20} /> },
         { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },
+        { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
         { href: "/docs", label: "API Docs", icon: <BookText size={20} /> },
     ];
 

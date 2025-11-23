@@ -19,18 +19,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Сервис, реализующий логику "Router Agent", который определяет намерение
- * пользователя для выбора соответствующего конвейера обработки.
- * <p>
- * Эта версия реализует многоуровневую стратегию маршрутизации:
- * <ol>
- *     <li><b>Fast Path:</b> Сначала выполняется быстрая проверка на вхождение
- *     в список известных разговорных фраз для мгновенного ответа.</li>
- *     <li><b>LLM Fallback:</b> Если запрос не является тривиальным, он передается
- *     LLM для глубокого семантического анализа.</li>
- * </ol>
- * Такой подход обеспечивает высокую производительность для частых запросов и
- * семантическую точность для всех остальных.
+ * Сервис, реализующий логику "Router Agent".
+ * Обновлен для использования асинхронного рендеринга промптов.
  */
 @Slf4j
 @Service
@@ -53,20 +43,12 @@ public class RouterAgentService {
             "пожалуйста", "you're welcome"
     );
 
-    /**
-     * Внутренний DTO для парсинга ответа от LLM-классификатора.
-     *
-     * @param intent Определенное намерение в виде строки.
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record IntentResponse(String intent) {
     }
 
     /**
      * Асинхронно определяет намерение пользователя, используя гибридную стратегию.
-     *
-     * @param request Универсальный запрос пользователя.
-     * @return {@link Mono}, который по завершении будет содержать определенный {@link QueryIntent}.
      */
     public Mono<QueryIntent> route(UniversalRequest request) {
         String query = request.query();
@@ -82,10 +64,13 @@ public class RouterAgentService {
 
         // --- Уровень 2: LLM Fallback ---
         log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
-        String promptString = promptService.render("routerAgentPrompt", Map.of("query", query));
-        Prompt prompt = new Prompt(promptString);
 
-        return llmClient.callChat(prompt, ModelCapability.FAST_RELIABLE, true)
+        // ИСПОЛЬЗУЕМ renderAsync ВМЕСТО render, ЧТОБЫ ИЗБЕЖАТЬ BLOCK()
+        return promptService.renderAsync("routerAgentPrompt", Map.of("query", query))
+                .flatMap(promptString -> {
+                    Prompt prompt = new Prompt(promptString);
+                    return llmClient.callChat(prompt, ModelCapability.FAST_RELIABLE, true);
+                })
                 .map(tuple -> parseIntentFromLlmResponse(tuple.getT1()))
                 .doOnSuccess(intent -> log.info("LLM-маршрутизация: запрос '{}' классифицирован как: {}", query, intent))
                 .onErrorResume(e -> {
