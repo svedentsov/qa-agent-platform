@@ -2,12 +2,13 @@
     display: flex;
     gap: 0.5rem;
     align-items: center;
-    margin-left: auto; /* Прижимаем кнопки вправо */
+    margin-left: auto;
 }
 
 .actionButton {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
     border-radius: var(--radius);
@@ -15,7 +16,8 @@
     font-weight: 500;
     cursor: pointer;
     border: 1px solid hsl(var(--border));
-    background-color: transparent;
+    background-color: hsl(var(--background)); /* Дефолтный фон */
+    color: hsl(var(--foreground)); /* Дефолтный текст */
     transition: all 0.2s;
     height: 36px;
 }
@@ -29,8 +31,17 @@
 .saveButton:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .resetButton {
-    color: hsl(var(--destructive));
-    border-color: hsl(var(--destructive));
 }
-.resetButton:hover:not(:disabled) { background-color: hsla(var(--destructive), 0.1); }
-.resetButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.resetButton:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+    border-color: hsl(var(--accent));
+}
+
+.resetButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+}

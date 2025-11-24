@@ -2,7 +2,7 @@ import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
-import { Trash, Edit, MoreHorizontal, Circle, Loader2 } from 'lucide-react'; // ИЗМЕНЕНИЕ: Loader -> Loader2
+import { Trash, Edit, MoreVertical, Circle, Loader2 } from 'lucide-react';
 import styles from '../ChatSidebar.module.css';
 
 interface ChatListItemProps {
@@ -112,7 +112,6 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
             <div className={styles.chatItemActions}>
                 <div className={styles.statusIcon}>
                     {isStreaming ? (
-                        // ИЗМЕНЕНИЕ: Используем Loader2 для стандартного вида
                         <Loader2 className={styles.streamingSpinner} />
                     ) : hasNotification ? (
                         <span className={styles.notificationDot} style={syncStyle} />
@@ -129,7 +128,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
                     }}
                     aria-label={`Действия для чата ${session.chatName}`}
                 >
-                    <MoreHorizontal size={16} />
+                    <MoreVertical size={16} />
                 </button>
             </div>
           </>

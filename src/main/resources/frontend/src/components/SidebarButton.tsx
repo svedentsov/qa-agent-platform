@@ -12,17 +12,12 @@ interface SidebarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   label: string;
   /** @param {boolean} isActive - Флаг, является ли кнопка активной. */
   isActive?: boolean;
-  /** @param {boolean} isCollapsed - Флаг, свернута ли боковая панель. */
-  isCollapsed: boolean;
 }
 
 /**
  * Атомарный, переиспользуемый компонент для всех интерактивных элементов в боковой панели.
- * Инкапсулирует общие стили, поведение при сворачивании и ARIA-атрибуты.
- * @param {SidebarButtonProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
  */
-export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, isCollapsed, ...props }) => {
+export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, ...props }) => {
   return (
     <button
       className={`${styles.button} ${isActive ? styles.active : ''}`}

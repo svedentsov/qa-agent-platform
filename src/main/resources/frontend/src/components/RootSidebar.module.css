@@ -9,6 +9,7 @@
     padding: 1rem 0;
     box-sizing: border-box;
     overflow-x: hidden;
+    transition: width 0.2s ease-in-out;
 }
 
 .nav {
@@ -16,6 +17,8 @@
     display: flex;
     flex-direction: column;
     padding: 0 1rem;
+    flex-grow: 1;
+    overflow-y: auto;
 }
 
 .navList {
@@ -36,16 +39,172 @@
     z-index: 1;
 }
 
+/* Футер */
 .sidebarFooter {
     margin-top: auto;
     padding: 0 1rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.5rem; /* Отступ между переключателем темы и профилем */
     align-items: stretch;
+    border-top: 1px solid hsl(var(--border));
+    padding-top: 1rem;
 }
 
 html.sidebar-collapsed .sidebarFooter {
-    padding: 0;
+    padding: 1rem 0;
     align-items: center;
+}
+
+/* --- User Button (Trigger) --- */
+
+.userButton {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.5rem;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.2s;
+    color: hsl(var(--foreground));
+    overflow: hidden;
+}
+
+.userButton:hover, .userButton.active {
+    background-color: hsl(var(--accent));
+}
+
+.userAvatar {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius); /* Используем глобальное скругление */
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+    border: 1px solid hsl(var(--border));
+}
+
+.userInfo {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-grow: 1;
+    min-width: 0;
+    gap: 0;
+    justify-content: center;
+}
+
+.userName {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+}
+
+.userEmail {
+    font-size: var(--font-size-xs);
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+}
+
+.menuIcon {
+    color: hsl(var(--muted-foreground));
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.userButton:hover .menuIcon {
+    opacity: 1;
+    color: hsl(var(--foreground));
+}
+
+/* Скрытие деталей в свернутом режиме */
+html.sidebar-collapsed .userInfo,
+html.sidebar-collapsed .menuIcon {
+    display: none;
+}
+
+html.sidebar-collapsed .userButton {
+    justify-content: center;
+    padding: 0;
+}
+
+/* --- User Menu Dropdown Styles --- */
+
+.menuContainer {
+    width: 240px; /* Фиксированная ширина меню */
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.menuHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 45px;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    margin-bottom: 0.25rem;
+    box-sizing: border-box;
+}
+
+/* Уменьшаем аватар внутри заголовка меню, чтобы он гармонично вписывался в 45px */
+.menuHeader .userAvatar {
+    width: 28px;
+    height: 28px;
+    font-size: 0.8rem;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    color: hsl(var(--popover-foreground));
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s;
+    text-decoration: none;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.menuItemIcon {
+    color: hsl(var(--muted-foreground));
+    width: 16px;
+    height: 16px;
+}
+
+.menuItem:hover .menuItemIcon {
+    color: hsl(var(--foreground));
+}
+
+.menuSeparator {
+    height: 1px;
+    background-color: hsl(var(--border));
+    margin: 0.25rem 0;
 }

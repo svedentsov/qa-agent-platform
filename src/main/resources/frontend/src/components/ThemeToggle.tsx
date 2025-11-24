@@ -1,6 +1,6 @@
 import React, { FC, useState, useRef, useEffect } from 'react';
 import { Settings, Check, RotateCcw } from 'lucide-react';
-import { useThemeStore, Theme, Radius, ColorMode, SidebarMode, ContentLayout } from '../state/useThemeStore';
+import { useThemeStore, Theme, Radius, ColorMode, ContentLayout } from '../state/useThemeStore';
 import { useClickOutside } from '../hooks/useClickOutside';
 import { themes } from './themes';
 import { Popover } from './Popover';
@@ -13,17 +13,8 @@ const RADII: { name: string; value: Radius }[] = [
     { name: 'LG', value: 0.75 }, { name: 'XL', value: 1.0 },
 ];
 const COLOR_MODES: { label: string; value: ColorMode }[] = [{ label: 'Светлый', value: 'light' }, { label: 'Темный', value: 'dark' }];
-const SIDEBAR_MODES: { label: string; value: SidebarMode }[] = [{ label: 'Текст', value: 'default' }, { label: 'Иконки', value: 'icon' }];
+// SIDEBAR_MODES удален
 const CONTENT_LAYOUTS: { label: string; value: ContentLayout }[] = [{ label: 'Полный', value: 'full' }, { label: 'Центр', value: 'centered' }];
-
-/**
- * @interface ThemeToggleProps
- * @description Пропсы компонента переключения темы.
- * @param {boolean} isCollapsed - Флаг, указывающий, свернута ли боковая панель.
- */
-interface ThemeToggleProps {
-  isCollapsed: boolean;
-}
 
 /**
  * @description Внутренний компонент для группы кнопок.
@@ -34,14 +25,11 @@ const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
 
 /**
  * Компонент-триггер, открывающий Popover с настройками темы.
- * Инкапсулирует логику управления состоянием предпросмотра и
- * применения стилей для всех элементов управления темой.
- * @param {ThemeToggleProps} props - Пропсы компонента.
  * @returns {React.ReactElement}
  */
-export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
+export const ThemeToggle: FC = () => { // isCollapsed проп удален
     const themeState = useThemeStore();
-    const { setTheme, reset: resetTheme, sidebarMode } = themeState;
+    const { setTheme, reset: resetTheme } = themeState;
 
     const [isThemeListOpen, setIsThemeListOpen] = useState(false);
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -58,18 +46,6 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
             handleThemePreview(null);
         }
     }, [isPopoverOpen, themeState.theme]);
-
-    /**
-     * Эффект для автоматического закрытия Popover при изменении режима боковой панели.
-     * Это предотвращает "прыжок" элемента UI.
-     */
-    useEffect(() => {
-        if (isPopoverOpen) {
-            setIsPopoverOpen(false);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sidebarMode]);
-
 
     const handleThemeSelect = (themeKey: Theme) => {
         setTheme(themeKey);
@@ -89,7 +65,7 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     const settingsConfig = {
         colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode },
         contentLayout: { label: 'Макет', options: CONTENT_LAYOUTS, setter: themeState.setContentLayout },
-        sidebarMode: { label: 'Сайдбар', options: SIDEBAR_MODES, setter: themeState.setSidebarMode },
+        // sidebarMode конфигурация удалена
     };
 
     const triggerContent = (
@@ -97,7 +73,6 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
             <SidebarButton
                 icon={<Settings size={20} />}
                 label="Настройки"
-                isCollapsed={isCollapsed}
                 aria-label="Настройки темы"
                 onClick={() => setIsPopoverOpen(p => !p)}
             />
@@ -183,13 +158,13 @@ export const ThemeToggle: FC<ThemeToggleProps> = ({ isCollapsed }) => {
     );
 
     return (
-      <Tooltip content="Настройки" position={isCollapsed ? 'right' : 'top'}>
+      <Tooltip content="Настройки" position="right">
         <Popover
           trigger={triggerContent}
           isOpen={isPopoverOpen}
           onClose={() => setIsPopoverOpen(false)}
           triggerRef={triggerRef}
-          position={isCollapsed ? 'right' : 'top'}
+          position="right"
         >
           {popoverContent}
         </Popover>

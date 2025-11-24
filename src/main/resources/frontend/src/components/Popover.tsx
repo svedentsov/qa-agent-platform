@@ -3,32 +3,18 @@ import { createPortal } from 'react-dom';
 import { useClickOutside } from '../hooks/useClickOutside';
 import styles from './Popover.module.css';
 
-/**
- * @interface PopoverProps
- * @description Пропсы для универсального компонента Popover.
- */
 interface PopoverProps {
-  /** @param trigger - Элемент-триггер, по клику на который открывается Popover. */
   trigger: ReactNode;
-  /** @param children - Содержимое, которое будет отображаться внутри Popover. */
   children: ReactNode;
-  /** @param isOpen - Флаг, управляющий видимостью Popover. */
   isOpen: boolean;
-  /** @param onClose - Колбэк, вызываемый при запросе на закрытие. */
   onClose: () => void;
-  /** @param triggerRef - Ref-объект триггера для позиционирования. */
-  triggerRef: React.RefObject<HTMLDivElement>;
-  /** @param [position='bottom'] - Желаемая позиция Popover относительно триггера. */
-  position?: 'top' | 'bottom' | 'left' | 'right';
+  triggerRef: React.RefObject<HTMLDivElement | HTMLButtonElement>; // Расширил тип Ref
+  /**
+   * 'right-end' выравнивает нижний левый угол поповера с нижним правым углом триггера
+   */
+  position?: 'top' | 'bottom' | 'left' | 'right' | 'right-end';
 }
 
-/**
- * Переиспользуемый, управляемый извне компонент для отображения выпадающего контента.
- * Динамически отслеживает положение триггера для корректного позиционирования,
- * закрывается по клику снаружи и по нажатию Escape.
- * @param {PopoverProps} props - Пропсы компонента.
- * @returns {React.ReactElement | null}
- */
 export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, triggerRef, position = 'bottom' }) => {
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
@@ -62,7 +48,13 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
         newPos.left = triggerRect.left + triggerRect.width / 2 - contentRect.width / 2;
         break;
       case 'right':
+        // Центрирование по вертикали
         newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
+        newPos.left = triggerRect.right + space;
+        break;
+      case 'right-end':
+        // Выравнивание низа меню по низу триггера
+        newPos.top = triggerRect.bottom - contentRect.height;
         newPos.left = triggerRect.right + space;
         break;
       case 'left':
@@ -79,9 +71,9 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
     if (newPos.left + contentRect.width > window.innerWidth - space) {
       newPos.left = window.innerWidth - contentRect.width - space;
     }
-    if (newPos.top < space) newPos.top = triggerRect.bottom + space;
+    if (newPos.top < space) newPos.top = space;
     if (newPos.top + contentRect.height > window.innerHeight - space) {
-      newPos.top = triggerRect.top - contentRect.height - space;
+      newPos.top = window.innerHeight - contentRect.height - space;
     }
 
     setPos(newPos);
@@ -89,7 +81,7 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
 
   useLayoutEffect(() => {
     if (isOpen) {
-      recalculatePosition(); // Вызываем один раз при открытии для начального позиционирования
+      recalculatePosition();
       const triggerEl = triggerRef.current;
       const observer = new ResizeObserver(recalculatePosition);
       if (triggerEl) observer.observe(triggerEl);
