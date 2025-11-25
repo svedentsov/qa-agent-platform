@@ -18,7 +18,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    border-bottom: 1px solid transparent; /* По умолчанию линия прозрачная */
+    border-bottom: 1px solid transparent;
     transition: border-color 0.2s ease-in-out;
 }
 
@@ -65,7 +65,7 @@
     padding: 0.75rem;
     flex-shrink: 0;
     background-color: hsl(var(--background));
-    border-top: 1px solid transparent; /* По умолчанию линия прозрачная */
+    border-top: 1px solid transparent;
     transition: border-color 0.2s ease-in-out;
 }
 
@@ -103,18 +103,6 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    /* gap удален, чтобы кликабельные области соприкасались */
-}
-
-.highlight {
-    position: absolute;
-    left: 0;
-    right: 0;
-    background-color: hsl(var(--accent));
-    border-radius: var(--radius);
-    box-shadow: none;
-    z-index: 1;
-    pointer-events: none; /* Позволяет кликам "проходить" сквозь себя */
 }
 
 .navLink {
@@ -125,7 +113,7 @@
     color: hsl(var(--muted-foreground));
     font-weight: 500;
     font-family: var(--font-family-sans);
-    background: none;
+    background: transparent;
     border: none;
     cursor: pointer;
     text-decoration: none;
@@ -137,17 +125,18 @@
     width: 100%;
     box-sizing: border-box;
     border-radius: var(--radius);
-    position: relative; /* Чтобы быть над подсветкой */
+    position: relative;
     z-index: 2;
-    transition: color 0.2s ease-in-out;
+    transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out;
 }
 
 .navLink:hover:not(.active) {
     color: hsl(var(--accent-foreground));
+    background-color: hsl(var(--accent) / 0.5);
 }
 
 .navLink.active {
-    background-color: transparent;
+    background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
     font-weight: 500;
     box-shadow: none;
@@ -182,12 +171,11 @@
     align-items: center;
     flex-shrink: 0;
     position: relative;
-    width: 24px; /* Фиксированная ширина, чтобы контент не прыгал */
+    width: 24px;
     height: 24px;
     justify-content: center;
 }
 
-/* Контейнер статуса (спиннер или точка). Виден по умолчанию. */
 .statusIcon {
     display: flex;
     align-items: center;
@@ -197,7 +185,6 @@
     position: absolute;
 }
 
-/* Кнопка "три точки". Скрыта по умолчанию. */
 .moreButton {
     background: none;
     border: none;
@@ -213,7 +200,6 @@
     position: absolute;
 }
 
-/* При наведении на строку чата: Скрываем статус, Показываем кнопку */
 .navLink:hover .statusIcon {
     opacity: 0;
 }
@@ -229,16 +215,32 @@
 
 /* --- Стили для иконок статуса --- */
 
-.streamingSpinner {
+/* Новый iOS-подобный спиннер */
+.iosSpinner {
+    position: relative;
     width: 16px;
     height: 16px;
-    color: hsl(var(--primary));
-    animation: spin 1s linear infinite;
-    
-    /* Фиксы "биения" при вращении: */
-    display: block;             /* Убирает влияние line-height на центр элемента */
-    transform-origin: center;   /* Жестко фиксирует точку вращения в центре */
-    will-change: transform;     /* Оптимизация рендеринга (GPU слой) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.iosBlade {
+    position: absolute;
+    top: 0;
+    left: 7px; /* (16px ширина контейнера - 2px ширина лепестка) / 2 */
+    width: 2px;
+    height: 4.5px;
+    border-radius: 1px;
+    background-color: hsl(var(--primary));
+    transform-origin: 1px 8px; /* X: половина ширины (1px), Y: половина высоты контейнера (8px) */
+    animation: iosFade 0.8s linear infinite;
+    will-change: opacity;
+}
+
+@keyframes iosFade {
+    0% { opacity: 1; }
+    100% { opacity: 0.25; }
 }
 
 .notificationDot {
@@ -252,12 +254,6 @@
 .idleDot {
     color: hsl(var(--muted));
     opacity: 0.5;
-}
-
-/* Анимация вращения */
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
 }
 
 @keyframes notification-pulse {

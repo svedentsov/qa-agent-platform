@@ -4,8 +4,7 @@ import { api } from '../../api';
 import { AlertCircle, Terminal } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { usePromptStore } from './usePromptStore';
-import { useSlidingHighlight } from '../../hooks/useSlidingHighlight';
-import { useDebounce } from '../../hooks/useDebounce'; // Импортируем useDebounce
+import { useDebounce } from '../../hooks/useDebounce';
 import { TextHighlighter } from '../../components/TextHighlighter';
 import { SearchInput } from '../../components/SearchInput';
 import { PromptSummary } from '../../types';
@@ -26,8 +25,6 @@ export const PromptEditorPage = () => {
     const backdropRef = useRef<HTMLDivElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
 
-    // 1. Используем useDebounce для задержки подсветки, как в чате.
-    // Это предотвращает лишние ре-рендеры тяжелого компонента подсветки при быстром вводе.
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
     useEffect(() => {
@@ -74,9 +71,10 @@ export const PromptEditorPage = () => {
         }
     }, [fetchedContent, selectedPrompt, setContent, isDirty]);
 
+    // Прокрутка к активному элементу
     useLayoutEffect(() => {
         if (selectedPrompt && !isListLoading && navListRef.current) {
-            const activeElement = navListRef.current.querySelector(`[data-highlight-id="${selectedPrompt}"]`);
+            const activeElement = navListRef.current.querySelector(`[data-active-id="${selectedPrompt}"]`);
             if (activeElement) {
                 activeElement.scrollIntoView({ block: 'nearest' });
             }
@@ -95,12 +93,7 @@ export const PromptEditorPage = () => {
         });
     }, [prompts, searchTerm]);
 
-    const highlightStyle = useSlidingHighlight(
-        navListRef,
-        selectedPrompt,
-        { direction: 'vertical' },
-        [filteredPrompts]
-    );
+    // Хук useSlidingHighlight удален
 
     const handleSelect = (name: string) => {
         if (isDirty && name !== selectedPrompt && !window.confirm('Есть несохраненные изменения. Перейти?')) {
@@ -152,18 +145,17 @@ export const PromptEditorPage = () => {
 
                     {!isListLoading && filteredPrompts.length > 0 && (
                         <div className={styles.navListWrapper}>
-                            <div className={styles.highlight} style={highlightStyle} />
+                            {/* Элемент highlight удален */}
 
                             <ul ref={navListRef} className={styles.navList}>
                                 {filteredPrompts.map((p: PromptSummary) => (
-                                    <li key={p.name} data-highlight-id={p.name}>
+                                    <li key={p.name} data-active-id={p.name === selectedPrompt ? p.name : undefined}>
                                         <button
                                             className={`${styles.promptItem} ${selectedPrompt === p.name ? styles.active : ''}`}
                                             onClick={() => handleSelect(p.name)}
                                             title={p.name}
                                         >
                                             <span className={styles.promptName}>
-                                                {/* Подсветка в списке тоже использует debounced значение для синхронности */}
                                                 <TextHighlighter highlight={debouncedSearchTerm}>
                                                     {p.name}
                                                 </TextHighlighter>
@@ -187,17 +179,11 @@ export const PromptEditorPage = () => {
                             </div>
                         ) : (
                             <>
-                                {/*
-                                    Слой "Backdrop" находится под textarea.
-                                    Он отображает тот же текст, но с примененной подсветкой (mark теги).
-                                    Textarea имеет прозрачный цвет текста, но видимый курсор (caret).
-                                */}
                                 <div
                                     ref={backdropRef}
                                     className={`${styles.backdrop} ${styles.editorTypography} customScrollbar`}
                                     aria-hidden="true"
                                 >
-                                    {/* 2. Передаем debouncedSearchTerm в TextHighlighter */}
                                     <TextHighlighter highlight={debouncedSearchTerm}>
                                         {content + ' '}
                                     </TextHighlighter>

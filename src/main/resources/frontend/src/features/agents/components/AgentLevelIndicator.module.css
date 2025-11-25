@@ -29,9 +29,11 @@
 }
 
 .tooltipContent h4 {
-    margin: 0 0 0.5rem 0;
+    margin-top: 0; /* Явно убираем отступ сверху */
+    margin-bottom: 0.5rem;
     font-size: 1rem;
     color: hsl(var(--popover-foreground));
+    line-height: 1.4;
 }
 
 .tooltipContent p {

@@ -13,5 +13,8 @@ import java.util.UUID;
  */
 @Repository
 public interface EmotionEventLogRepository extends ReactiveCrudRepository<EmotionEventLog, UUID> {
+    /**
+     * Находит последние события для анализа (например, для агента саморефлексии).
+     */
     Flux<EmotionEventLog> findAllByOrderByCreatedAtDesc(Pageable pageable);
 }

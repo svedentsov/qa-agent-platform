@@ -13,7 +13,6 @@ const RADII: { name: string; value: Radius }[] = [
     { name: 'LG', value: 0.75 }, { name: 'XL', value: 1.0 },
 ];
 const COLOR_MODES: { label: string; value: ColorMode }[] = [{ label: 'Светлый', value: 'light' }, { label: 'Темный', value: 'dark' }];
-// SIDEBAR_MODES удален
 const CONTENT_LAYOUTS: { label: string; value: ContentLayout }[] = [{ label: 'Полный', value: 'full' }, { label: 'Центр', value: 'centered' }];
 
 /**
@@ -27,7 +26,7 @@ const ButtonGroup: FC<{ children: React.ReactNode }> = ({ children }) => {
  * Компонент-триггер, открывающий Popover с настройками темы.
  * @returns {React.ReactElement}
  */
-export const ThemeToggle: FC = () => { // isCollapsed проп удален
+export const ThemeToggle: FC = () => {
     const themeState = useThemeStore();
     const { setTheme, reset: resetTheme } = themeState;
 
@@ -40,6 +39,7 @@ export const ThemeToggle: FC = () => { // isCollapsed проп удален
         if (isThemeListOpen) setIsThemeListOpen(false);
     });
 
+    // Сброс предпросмотра при закрытии поповера или изменении реальной темы
     useEffect(() => {
         if (!isPopoverOpen) {
             setIsThemeListOpen(false);
@@ -57,15 +57,41 @@ export const ThemeToggle: FC = () => { // isCollapsed проп удален
         root.setAttribute('data-radius', String(radius ?? themeState.radius));
     };
 
-    const handleThemePreview = (theme: Theme | null) => {
+    /**
+     * Применяет стили темы "на лету" без сохранения в стор.
+     * Если theme === null, возвращает стили текущей выбранной темы.
+     */
+    const handleThemePreview = (previewTheme: Theme | null) => {
         const root = document.documentElement;
-        root.setAttribute('data-theme', theme ?? themeState.theme);
+
+        // Определяем целевую тему (предпросмотр или текущая)
+        const targetThemeKey = previewTheme ?? themeState.theme;
+
+        // 1. Базовая тема (Default)
+        const baseThemeDef = themes['default'];
+        // 2. Целевая тема (может быть override)
+        const targetThemeDef = themes[targetThemeKey] || baseThemeDef;
+
+        // 3. Определяем палитры
+        const isDark = themeState.colorMode === 'dark';
+        const basePalette = isDark ? baseThemeDef.dark : baseThemeDef.light;
+        const targetPalette = isDark ? targetThemeDef.dark : targetThemeDef.light;
+
+        // 4. Сливаем: база + переопределения
+        const finalPalette = { ...basePalette, ...targetPalette };
+
+        // Применяем CSS переменные
+        Object.entries(finalPalette).forEach(([property, value]) => {
+            root.style.setProperty(property, value);
+        });
+
+        // Обновляем атрибут
+        root.setAttribute('data-theme', targetThemeKey);
     };
 
     const settingsConfig = {
         colorMode: { label: 'Режим', options: COLOR_MODES, setter: themeState.setColorMode },
         contentLayout: { label: 'Макет', options: CONTENT_LAYOUTS, setter: themeState.setContentLayout },
-        // sidebarMode конфигурация удалена
     };
 
     const triggerContent = (
@@ -158,7 +184,6 @@ export const ThemeToggle: FC = () => { // isCollapsed проп удален
     );
 
     return (
-      <Tooltip content="Настройки" position="right">
         <Popover
           trigger={triggerContent}
           isOpen={isPopoverOpen}
@@ -168,6 +193,5 @@ export const ThemeToggle: FC = () => { // isCollapsed проп удален
         >
           {popoverContent}
         </Popover>
-      </Tooltip>
     );
 };

@@ -66,7 +66,9 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
                     return promptService.renderAsync("bugAnalysisPrompt", Map.of(
                             "draft_report", draftReport,
                             "context_bugs", contextBugs
-                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
+                    )).flatMap(promptString ->
+                            llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    );
                 })
                 .map(tuple -> duplicateAnalysisParser.parse(tuple.getT1()))
                 .map(this::buildAgentResult);

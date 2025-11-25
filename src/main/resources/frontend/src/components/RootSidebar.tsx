@@ -1,12 +1,12 @@
 import React, { useRef } from 'react';
 import { MessageSquare, Files, Shapes, BookText, Terminal, Brain } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
-// useThemeStore больше не нужен здесь, так как состояние sidebarMode удалено
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { ThemeToggle } from './ThemeToggle';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
+import { SidebarHeader } from './SidebarHeader'; // Импортируем новый компонент
 import styles from './RootSidebar.module.css';
 
 interface NavItemProps {
@@ -61,6 +61,9 @@ export const RootSidebar: React.FC = () => {
 
     return (
         <aside className={styles.rootSidebar}>
+            {/* Вставляем новый заголовок в начало сайдбара */}
+            <SidebarHeader />
+
             <nav className={styles.nav}>
                 <div className={styles.highlight} style={highlightStyle} />
                 <ul ref={navRef} className={styles.navList}>

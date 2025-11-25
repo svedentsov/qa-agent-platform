@@ -68,7 +68,9 @@ public class BugReportSummarizerAgent implements ToolAgent {
         String rawReportText = (String) context.payload().get("rawReportText");
         log.info("BugReportSummarizerAgent: запуск анализа для сырого отчета.");
         return promptService.renderAsync("bugReportSummarizerPrompt", Map.of("rawReport", rawReportText))
-                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                .flatMap(promptString ->
+                        llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                )
                 .map(tuple -> summaryParser.parse(tuple.getT1()))
                 .map(summary -> new AgentResult(
                         getName(),

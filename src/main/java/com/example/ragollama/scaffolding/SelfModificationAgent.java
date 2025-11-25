@@ -3,6 +3,7 @@ package com.example.ragollama.scaffolding;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.consciousness.CoreEmotionStateService;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.web.FileManagerProperties;
 import jakarta.annotation.PostConstruct;
@@ -33,6 +34,7 @@ import java.util.Map;
 public class SelfModificationAgent implements ToolAgent {
 
     private final FileManagerProperties properties;
+    private final CoreEmotionStateService emotionStateService;
     private Path projectRoot;
 
     /**
@@ -85,6 +87,34 @@ public class SelfModificationAgent implements ToolAgent {
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
+        // Шаг 0: Проверка состояния системы
+        return emotionStateService.getCurrentState()
+                .flatMap(state -> {
+                    if (state.getFatigue() > 0.9) {
+                        log.warn("SelfModificationAgent: Отказ в выполнении. Уровень усталости (Fatigue) слишком высок: {}", state.getFatigue());
+                        return Mono.just(new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                "СИСТЕМА СЛИШКОМ НЕСТАБИЛЬНА. Усталость > 90%. Операция самомодификации отменена во избежание ошибок.",
+                                Map.of("currentFatigue", state.getFatigue())
+                        ));
+                    }
+                    if (state.getConfidence() < 0.2) {
+                        log.warn("SelfModificationAgent: Отказ. Слишком низкая уверенность: {}", state.getConfidence());
+                        return Mono.just(new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                "НЕДОСТАТОЧНО УВЕРЕННОСТИ. Я не доверяю своему решению. Операция отменена.",
+                                Map.of("currentConfidence", state.getConfidence())
+                        ));
+                    }
+
+                    // Если состояние в норме - продолжаем
+                    return applyPatch(context);
+                });
+    }
+
+    private Mono<AgentResult> applyPatch(AgentContext context) {
         return Mono.fromCallable(() -> {
             String relativePath = (String) context.payload().get("file_path");
             String patchContent = (String) context.payload().get("patch_content");
@@ -94,7 +124,7 @@ public class SelfModificationAgent implements ToolAgent {
                 throw new ProcessingException("Файл для применения патча не найден: " + relativePath);
             }
 
-            log.warn("SelfModificationAgent: ПОПЫТКА ПРИМЕНЕНИЯ ПАТЧА К ФАЙЛУ: {}", targetFile);
+            log.warn("SelfModificationAgent: ПРИМЕНЕНИЕ ПАТЧА К ФАЙЛУ: {}", targetFile);
 
             // Используем системную утилиту `patch` для применения diff'а
             ProcessBuilder processBuilder = new ProcessBuilder("patch", targetFile.toString());
@@ -117,11 +147,10 @@ public class SelfModificationAgent implements ToolAgent {
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
                         errorOutput = reader.lines().reduce((acc, line) -> acc + "\n" + line).orElse("");
                     }
-                    String summary = "Не удалось применить патч. Код выхода: " + exitCode + ". Ошибка: " + errorOutput;
+                    String summary = "Не удалось применить патч. Ошибка: " + errorOutput;
                     log.error(summary);
                     throw new ProcessingException(summary);
                 }
-
             } catch (IOException | InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new ProcessingException("Ошибка при выполнении команды 'patch'.", e);

@@ -31,7 +31,6 @@
     padding: 0.75rem;
     display: flex;
     flex-direction: column;
-    /* gap удален */
 }
 
 .navListWrapper {
@@ -45,18 +44,9 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    /* gap удален */
 }
 
-.highlight {
-    position: absolute;
-    left: 0;
-    right: 0;
-    background-color: hsl(var(--accent));
-    border-radius: var(--radius);
-    z-index: 1;
-    pointer-events: none;
-}
+/* Класс .highlight удален */
 
 .promptItem {
     display: flex;
@@ -77,15 +67,17 @@
     box-sizing: border-box;
     position: relative;
     z-index: 2;
-    transition: color 0.2s ease-in-out;
+    transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out;
 }
 
 .promptItem:hover:not(.active) {
     color: hsl(var(--accent-foreground));
+    background-color: hsl(var(--accent) / 0.5);
 }
 
 .promptItem.active {
     color: hsl(var(--accent-foreground));
+    background-color: hsl(var(--accent)); /* Фон задается здесь */
     font-weight: 500;
 }
 
@@ -113,7 +105,6 @@
     overflow: hidden;
 }
 
-/* Общие стили для текста, чтобы подложка и textarea идеально совпадали */
 .editorTypography {
     font-family: var(--font-family-mono);
     font-size: var(--font-size-sm);
@@ -135,13 +126,11 @@
     left: 0;
     z-index: 1;
     background-color: transparent;
-    /* Цвет текста подложки (тот, который мы видим) */
     color: hsl(var(--foreground));
-    pointer-events: none; /* Пропускаем клики к textarea */
+    pointer-events: none;
 }
 
 .backdrop mark {
-    /* Исправление: используем явный желтый цвет с прозрачностью вместо CSS-переменной */
     background-color: rgba(255, 215, 0, 0.5);
     color: inherit;
     border-radius: 2px;
@@ -154,16 +143,13 @@
     left: 0;
     z-index: 2;
     background-color: transparent;
-    /* Делаем текст textarea прозрачным, чтобы видеть подложку с подсветкой */
     color: transparent;
-    /* Но каретка (курсор) должна быть видна */
     caret-color: hsl(var(--foreground));
     resize: none;
     outline: none;
 }
 
 .textarea::selection {
-    /* При выделении текст должен быть виден */
     background-color: hsla(var(--primary), 0.3);
     color: hsl(var(--foreground));
 }

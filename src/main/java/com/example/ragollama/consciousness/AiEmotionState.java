@@ -10,16 +10,7 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 
 /**
- * Сущность, представляющая текущее "эмоциональное" состояние AI.
- *
- * @param personalityId Уникальный идентификатор "личности".
- * @param confidence    Уверенность (0.0 - 1.0).
- * @param curiosity     Любопытство (0.0 - 1.0).
- * @param fatigue       Усталость (0.0 - 1.0).
- * @param satisfaction  Удовлетворение (0.0 - 1.0).
- * @param boredom       Скука (0.0 - 1.0).
- * @param growth        Накопленное стремление к росту.
- * @param updatedAt     Время последнего обновления.
+ * Сущность, хранящая текущий психологический портрет системы.
  */
 @Getter
 @Setter
@@ -34,22 +25,24 @@ public class AiEmotionState {
     private String personalityId;
 
     @NotNull
-    private Double confidence;
+    private Double confidence; // Уверенность
 
     @NotNull
-    private Double curiosity;
+    private Double curiosity; // Любопытство (триггер для RAG)
 
     @NotNull
-    private Double fatigue;
+    private Double fatigue; // Усталость (триггер для кратких ответов)
 
     @NotNull
-    private Double satisfaction;
+    private Double satisfaction; // Удовлетворение (награда)
 
     @NotNull
-    private Double boredom;
+    @Column("boredom")
+    private Double boredom; // Скука (триггер для самообучения)
 
     @NotNull
-    private Double growth;
+    @Column("growth")
+    private Double growth; // Стремление к росту (триггер для рефакторинга)
 
     @LastModifiedDate
     @Column("updated_at")

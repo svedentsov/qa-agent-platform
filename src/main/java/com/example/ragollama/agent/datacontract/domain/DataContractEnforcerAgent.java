@@ -55,6 +55,7 @@ public class DataContractEnforcerAgent implements ToolAgent {
         String oldRef = (String) context.payload().get("oldRef");
         String newRef = (String) context.payload().get("newRef");
         String filePath = (String) context.payload().get("filePath");
+
         Mono<String> oldContentMono = gitApiClient.getFileContent(filePath, oldRef).defaultIfEmpty("");
         Mono<String> newContentMono = gitApiClient.getFileContent(filePath, newRef).defaultIfEmpty("");
 
@@ -63,7 +64,9 @@ public class DataContractEnforcerAgent implements ToolAgent {
                     return promptService.renderAsync("dataContractEnforcerPrompt", Map.of(
                             "old_dto_code", contents.getT1(),
                             "new_dto_code", contents.getT2()
-                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
+                    )).flatMap(promptString ->
+                            llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                    );
                 })
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(result -> new AgentResult(

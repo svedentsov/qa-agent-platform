@@ -3,9 +3,8 @@ import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
-import { useStreamingStore } from '../../state/streamingStore'; // Импорт стора
+import { useStreamingStore } from '../../state/streamingStore';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useSlidingHighlight } from '../../hooks/useSlidingHighlight';
 import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
@@ -36,24 +35,14 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
 
-  // Получаем активные стримы из глобального стора
   const activeStreams = useStreamingStore(state => state.activeStreams);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const navListRef = useRef<HTMLUListElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
-  const sessionOrderKey = useMemo(() => sessions.map(s => s.sessionId).join(','), [sessions]);
+  // Удален хук useSlidingHighlight
 
-  const highlightStyle = useSlidingHighlight(
-      navListRef,
-      currentSessionId,
-      { direction: 'vertical' },
-      [sessionOrderKey]
-  );
-
-  // Мемоизируем Set активных сессий для быстрого лукапа при рендере
   const activeSessionIds = useMemo(() => {
       const ids = new Set<string>();
       activeStreams.forEach((taskState) => {
@@ -125,15 +114,15 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
 
         {!isLoading && sessions.length > 0 && (
           <div className={styles.navListWrapper}>
-            <div className={styles.highlight} style={highlightStyle} />
-            <ul ref={navListRef} className={styles.navList}>
+            {/* Удален div.highlight */}
+            <ul className={styles.navList}>
               {sessions.map(session => (
-                <li key={session.sessionId} data-highlight-id={session.sessionId}>
+                <li key={session.sessionId}>
                   <ChatListItem
                     session={session}
                     isActive={session.sessionId === currentSessionId}
                     hasNotification={notifications.has(session.sessionId)}
-                    isStreaming={activeSessionIds.has(session.sessionId)} // Передаем статус стриминга
+                    isStreaming={activeSessionIds.has(session.sessionId)}
                     onNavigate={handleNavigation}
                     onDelete={() => handleDelete(session.sessionId)}
                   />

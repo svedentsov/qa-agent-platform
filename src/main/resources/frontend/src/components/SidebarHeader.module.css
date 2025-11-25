@@ -1,0 +1,146 @@
+.headerContainer {
+    padding: 0 0.5rem 0.5rem 0.5rem;
+}
+
+.switcherButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem;
+    background-color: transparent;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.2s ease;
+    color: hsl(var(--foreground));
+    outline: none;
+}
+
+.switcherButton:hover, .switcherButton[aria-expanded="true"] {
+    background-color: hsl(var(--accent));
+}
+
+.switcherButton:focus-visible {
+    box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+.logoBox {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    flex-shrink: 0;
+}
+
+.logoIcon {
+    width: 16px;
+    height: 16px;
+}
+
+.infoBox {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-grow: 1;
+    gap: 2px;
+}
+
+.projectName {
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.projectPlan {
+    font-size: var(--font-size-xs);
+    color: hsl(var(--muted-foreground));
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chevronIcon {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.5;
+    flex-shrink: 0;
+}
+
+/* --- Dropdown Menu Styles --- */
+
+.menuContainer {
+    width: 240px;
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.menuLabel {
+    padding: 0.5rem 0.5rem 0.25rem;
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border: none;
+    background: transparent;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    color: hsl(var(--foreground));
+    font-size: var(--font-size-sm);
+    transition: background-color 0.15s;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.menuItem .logoBox {
+    width: 24px;
+    height: 24px;
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+}
+
+.menuItem.active .logoBox {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+}
+
+.shortcut {
+    margin-left: auto;
+    font-size: var(--font-size-xs);
+    color: hsl(var(--muted-foreground));
+    font-family: var(--font-family-mono);
+    opacity: 0.7;
+}
+
+.separator {
+    height: 1px;
+    background-color: hsl(var(--border));
+    margin: 0.25rem 0;
+}
+
+.menuAction {
+    gap: 0.5rem;
+    justify-content: flex-start;
+}

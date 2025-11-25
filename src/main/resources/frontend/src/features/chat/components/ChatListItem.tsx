@@ -2,7 +2,7 @@ import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
-import { Trash, Edit, MoreVertical, Circle, Loader2 } from 'lucide-react';
+import { Trash, Edit, MoreVertical, Circle } from 'lucide-react'; // Loader2 удален
 import styles from '../ChatSidebar.module.css';
 
 interface ChatListItemProps {
@@ -15,6 +15,28 @@ interface ChatListItemProps {
 }
 
 const NOTIFICATION_DURATION = 3000;
+
+/**
+ * Внутренний компонент для отображения лоадера в стиле iOS.
+ * Генерирует 8 лепестков с поворотом и задержкой анимации.
+ */
+const IosLoader: FC = () => {
+    const blades = Array.from({ length: 8 });
+    return (
+        <div className={styles.iosSpinner} aria-label="Загрузка...">
+            {blades.map((_, i) => (
+                <div
+                    key={i}
+                    className={styles.iosBlade}
+                    style={{
+                        transform: `rotate(${i * 45}deg)`,
+                        animationDelay: `-${0.8 - (i * 0.1)}s`
+                    }}
+                />
+            ))}
+        </div>
+    );
+};
 
 export const ChatListItem: FC<ChatListItemProps> = memo(({
   session,
@@ -112,7 +134,7 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
             <div className={styles.chatItemActions}>
                 <div className={styles.statusIcon}>
                     {isStreaming ? (
-                        <Loader2 className={styles.streamingSpinner} />
+                        <IosLoader />
                     ) : hasNotification ? (
                         <span className={styles.notificationDot} style={syncStyle} />
                     ) : (

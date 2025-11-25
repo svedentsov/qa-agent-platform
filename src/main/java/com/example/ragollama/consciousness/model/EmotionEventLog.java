@@ -2,10 +2,7 @@ package com.example.ragollama.consciousness.model;
 
 import com.example.ragollama.consciousness.CoreEmotionStateService;
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
@@ -20,6 +17,7 @@ import java.util.UUID;
  * Хранит полный контекст для обеспечения возможности глубокого самоанализа.
  */
 @Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

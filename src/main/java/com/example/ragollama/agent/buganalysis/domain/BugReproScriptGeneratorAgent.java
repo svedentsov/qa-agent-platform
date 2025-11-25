@@ -65,7 +65,9 @@ public class BugReproScriptGeneratorAgent implements ToolAgent {
         BugReportSummary summary = (BugReportSummary) context.payload().get("bugReportSummary");
         log.info("BugReproScriptGeneratorAgent: запуск генерации скрипта для '{}'", summary.title());
         return promptService.renderAsync("bugReproScriptGeneratorPrompt", Map.of("summary", summary))
-                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
+                .flatMap(promptString ->
+                        llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
+                )
                 .map(tuple -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
