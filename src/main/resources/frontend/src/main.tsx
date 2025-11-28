@@ -16,7 +16,6 @@ import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
 import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
 import { FileManagerHeaderToolbar } from './features/file-manager/components/FileManagerHeaderToolbar';
-import { PromptsToolbar } from './features/prompts/components/PromptsToolbar';
 
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
@@ -41,7 +40,7 @@ const queryClient = new QueryClient({
 const routes = [
     { path: '/files', PageComponent: FileManagerPage, ToolbarComponent: FileManagerHeaderToolbar },
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
-    { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: PromptsToolbar },
+    { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];

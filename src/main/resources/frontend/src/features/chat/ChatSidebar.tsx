@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, RefObject, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useLayoutEffect, RefObject, useMemo } from 'react';
 import { useChatSessions } from '../../hooks/useChatSessions';
 import { useRouter } from '../../hooks/useRouter';
 import { useNotificationStore } from '../../state/notificationStore';
@@ -41,8 +41,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
-  // Удален хук useSlidingHighlight
-
   const activeSessionIds = useMemo(() => {
       const ids = new Set<string>();
       activeStreams.forEach((taskState) => {
@@ -50,21 +48,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       });
       return ids;
   }, [activeStreams]);
-
-
-  useEffect(() => {
-    const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      const isModifierPressed = event.metaKey || event.ctrlKey;
-      const isSearchKey = event.key.toLowerCase() === 'f' || event.key.toLowerCase() === 'а';
-
-      if (isModifierPressed && isSearchKey) {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', handleGlobalKeyDown);
-    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, []);
 
   const handleCreateChat = useCallback(async () => {
     const newChat = await createChat();
@@ -97,8 +80,8 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             ref={searchInputRef}
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Поиск в чатах (Ctrl+F)"
-            aria-label="Поиск в чатах (Ctrl+F)"
+            placeholder="Поиск в чатах..."
+            aria-label="Поиск в чатах"
             isAlwaysHighlighted={!!searchTerm}
         />
       </div>
@@ -114,7 +97,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
 
         {!isLoading && sessions.length > 0 && (
           <div className={styles.navListWrapper}>
-            {/* Удален div.highlight */}
             <ul className={styles.navList}>
               {sessions.map(session => (
                 <li key={session.sessionId}>

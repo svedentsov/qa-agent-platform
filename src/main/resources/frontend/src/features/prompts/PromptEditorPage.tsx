@@ -1,216 +1,72 @@
-import React, { useEffect, useRef, useMemo, useLayoutEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useRef, useMemo, useLayoutEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
-import { AlertCircle, Terminal } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { usePromptStore } from './usePromptStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { TextHighlighter } from '../../components/TextHighlighter';
 import { SearchInput } from '../../components/SearchInput';
 import { PromptSummary } from '../../types';
+import { PromptSidebar } from './components/PromptSidebar';
+import { PromptWorkspace } from './components/PromptWorkspace';
 import styles from './PromptEditorPage.module.css';
 
 export const PromptEditorPage = () => {
     const setTitle = usePageTitleStore(s => s.setTitle);
-    const {
-        selectedPrompt, setSelectedPrompt,
-        content, setContent,
-        isDirty, setIsDirty,
-        searchTerm,
-        setSearchTerm
-    } = usePromptStore();
-
-    const navListRef = useRef<HTMLUListElement>(null);
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const backdropRef = useRef<HTMLDivElement>(null);
-    const searchInputRef = useRef<HTMLInputElement>(null);
-
-    const debouncedSearchTerm = useDebounce(searchTerm, 300);
+    // Получаем saveMutation для использования внутри компонента, но логику вызова в eventListener сделаем иначе
+    const { activeTabId, tabs } = usePromptStore();
+    const activeTab = tabs.find(t => t.id === activeTabId);
+    const content = activeTab?.content || '';
 
     useEffect(() => {
-        setTitle('Редактор промптов');
-        return () => {
-            setTitle(null);
-        };
+        setTitle(null);
+        return () => { setTitle(null); };
     }, [setTitle]);
+
+    // Логика сохранения через API
+    const handleSave = async (id: string, text: string) => {
+        try {
+            await api.savePrompt(id, text);
+            toast.success('Промпт сохранен!');
+            usePromptStore.getState().markActiveTabSaved();
+        } catch (e: any) {
+            toast.error(`Ошибка сохранения: ${e.message}`);
+        }
+    };
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            // Ctrl+F для фокуса на поиске
             const isCtrlOrMeta = e.ctrlKey || e.metaKey;
-            const isFindKey = e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'а';
-
-            if (isCtrlOrMeta && isFindKey) {
+            if (isCtrlOrMeta && (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'а')) {
                 e.preventDefault();
-                searchInputRef.current?.focus();
+                const searchInput = document.querySelector('input[placeholder="Поиск шаблонов..."]') as HTMLInputElement;
+                if (searchInput) searchInput.focus();
+            }
+
+            // Ctrl+S для сохранения
+            if (isCtrlOrMeta && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                // Берем состояние напрямую из стора, чтобы избежать проблем с замыканиями
+                const state = usePromptStore.getState();
+                const currentTabId = state.activeTabId;
+                const currentTab = state.tabs.find(t => t.id === currentTabId);
+
+                if (currentTabId && currentTab && currentTab.isDirty) {
+                    handleSave(currentTabId, currentTab.content);
+                }
             }
         };
-
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    const {
-        data: prompts = [],
-        isLoading: isListLoading,
-        error: listError
-    } = useQuery<PromptSummary[]>({
-        queryKey: ['prompts'],
-        queryFn: api.getPromptsList
-    });
-
-    const { data: fetchedContent, isFetching: isContentLoading } = useQuery({
-        queryKey: ['prompt', selectedPrompt],
-        queryFn: () => selectedPrompt ? api.getPromptContent(selectedPrompt) : Promise.resolve(''),
-        enabled: !!selectedPrompt,
-        staleTime: 0
-    });
-
-    useEffect(() => {
-        if (fetchedContent !== undefined && selectedPrompt && !isDirty) {
-            setContent(fetchedContent);
-        }
-    }, [fetchedContent, selectedPrompt, setContent, isDirty]);
-
-    // Прокрутка к активному элементу
-    useLayoutEffect(() => {
-        if (selectedPrompt && !isListLoading && navListRef.current) {
-            const activeElement = navListRef.current.querySelector(`[data-active-id="${selectedPrompt}"]`);
-            if (activeElement) {
-                activeElement.scrollIntoView({ block: 'nearest' });
-            }
-        }
-    }, [selectedPrompt, isListLoading]);
-
-    const filteredPrompts = useMemo(() => {
-        if (!searchTerm.trim()) return prompts;
-        const searchTokens = searchTerm.toLowerCase().trim().split(/\s+/);
-        return prompts.filter(p => {
-            const nameLower = p.name.toLowerCase();
-            const contentLower = p.content.toLowerCase();
-            return searchTokens.every(token =>
-                nameLower.includes(token) || contentLower.includes(token)
-            );
-        });
-    }, [prompts, searchTerm]);
-
-    // Хук useSlidingHighlight удален
-
-    const handleSelect = (name: string) => {
-        if (isDirty && name !== selectedPrompt && !window.confirm('Есть несохраненные изменения. Перейти?')) {
-            return;
-        }
-        if (name !== selectedPrompt) {
-            setIsDirty(false);
-            setSelectedPrompt(name);
-        }
-    };
-
-    const handleScroll = (e: React.UIEvent<HTMLTextAreaElement>) => {
-        if (backdropRef.current) {
-            backdropRef.current.scrollTop = e.currentTarget.scrollTop;
-            backdropRef.current.scrollLeft = e.currentTarget.scrollLeft;
-        }
-    };
-
     return (
-        <div className={styles.container}>
-            <aside className={styles.sidebar}>
-                <div className={styles.sidebarTop}>
-                    <SearchInput
-                        ref={searchInputRef}
-                        value={searchTerm}
-                        onChange={setSearchTerm}
-                        placeholder="Поиск шаблонов (Ctrl+F)..."
-                        isAlwaysHighlighted={!!searchTerm}
-                    />
-                </div>
-
-                <div className={`${styles.promptList} customScrollbar`}>
-                    {isListLoading && <div className={styles.item}>Загрузка...</div>}
-
-                    {listError && (
-                        <div className={styles.errorState}>
-                            <AlertCircle size={16} />
-                            <span>Ошибка загрузки</span>
-                        </div>
-                    )}
-
-                    {!isListLoading && !listError && prompts.length === 0 && (
-                        <div className={styles.item}>Нет доступных шаблонов</div>
-                    )}
-
-                    {!isListLoading && filteredPrompts.length === 0 && prompts.length > 0 && (
-                        <div className={styles.item}>Ничего не найдено</div>
-                    )}
-
-                    {!isListLoading && filteredPrompts.length > 0 && (
-                        <div className={styles.navListWrapper}>
-                            {/* Элемент highlight удален */}
-
-                            <ul ref={navListRef} className={styles.navList}>
-                                {filteredPrompts.map((p: PromptSummary) => (
-                                    <li key={p.name} data-active-id={p.name === selectedPrompt ? p.name : undefined}>
-                                        <button
-                                            className={`${styles.promptItem} ${selectedPrompt === p.name ? styles.active : ''}`}
-                                            onClick={() => handleSelect(p.name)}
-                                            title={p.name}
-                                        >
-                                            <span className={styles.promptName}>
-                                                <TextHighlighter highlight={debouncedSearchTerm}>
-                                                    {p.name}
-                                                </TextHighlighter>
-                                            </span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
-                </div>
-            </aside>
-
-            <div className={styles.editorArea}>
-                {selectedPrompt ? (
-                    <div className={styles.editorContent}>
-                        {isContentLoading && !content ? (
-                            <div className={styles.emptyState}>
-                                <div className={styles.spinner}></div>
-                                <span>Загрузка текста...</span>
-                            </div>
-                        ) : (
-                            <>
-                                <div
-                                    ref={backdropRef}
-                                    className={`${styles.backdrop} ${styles.editorTypography} customScrollbar`}
-                                    aria-hidden="true"
-                                >
-                                    <TextHighlighter highlight={debouncedSearchTerm}>
-                                        {content + ' '}
-                                    </TextHighlighter>
-                                </div>
-
-                                <textarea
-                                    ref={textareaRef}
-                                    className={`${styles.textarea} ${styles.editorTypography} customScrollbar`}
-                                    value={content}
-                                    onChange={(e) => {
-                                        setContent(e.target.value);
-                                        setIsDirty(true);
-                                    }}
-                                    onScroll={handleScroll}
-                                    spellCheck={false}
-                                    placeholder="Содержимое шаблона..."
-                                />
-                            </>
-                        )}
-                    </div>
-                ) : (
-                    <div className={styles.emptyState}>
-                        <Terminal size={48} strokeWidth={1} />
-                        <p>Выберите шаблон для редактирования</p>
-                    </div>
-                )}
-            </div>
+        <div className={styles.pageContainer}>
+            <PromptSidebar />
+            <PromptWorkspace />
         </div>
     );
 };

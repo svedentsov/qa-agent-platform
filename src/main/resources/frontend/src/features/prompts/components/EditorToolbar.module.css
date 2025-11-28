@@ -1,0 +1,182 @@
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 1rem 0 0;
+    background-color: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+    flex-shrink: 0;
+    height: 44px;
+    overflow: hidden;
+}
+
+.tabsContainer {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    overflow-x: auto;
+    flex-grow: 1;
+    scrollbar-width: none;
+}
+.tabsContainer::-webkit-scrollbar { display: none; }
+
+.tab {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    min-width: 120px;
+    max-width: 200px;
+    height: 100%;
+    background-color: transparent;
+    border-right: 1px solid hsl(var(--border));
+    border-bottom: 1px solid transparent;
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.1s, color 0.1s;
+    position: relative;
+    padding-right: 2rem;
+}
+
+.tab:hover {
+    background-color: hsl(var(--accent) / 0.5);
+    color: hsl(var(--foreground));
+}
+
+.tab.active {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    /* font-weight: 500;  <-- УБРАЛИ изменение веса шрифта */
+
+    /* Визуальное выделение цветом границы сверху или снизу */
+    box-shadow: inset 0 -2px 0 0 hsl(var(--primary));
+
+    /* Можно немного осветлить фон, если нужно */
+    background-color: hsl(var(--accent) / 0.2);
+}
+
+.tab.preview {
+    font-style: italic;
+    opacity: 0.8;
+}
+
+/* Фиксированный контейнер для иконки, чтобы она не прыгала */
+.iconWrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.icon {
+    opacity: 0.7;
+    /* Размер контролируется родителем, но на всякий случай */
+    width: 100%;
+    height: 100%;
+}
+
+.indicator {
+    width: 8px; /* Чуть больше, чтобы занять место иконки (14px) по центру? */
+    height: 8px;
+    margin: 3px; /* Компенсация размера до 14px */
+    border-radius: 50%;
+    background-color: hsl(var(--primary));
+    flex-shrink: 0;
+}
+
+.name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-grow: 1;
+}
+
+.close {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.1s, background-color 0.1s;
+}
+
+.tab:hover .close, .tab.active .close {
+    opacity: 0.7;
+}
+
+.close:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    opacity: 1 !important;
+}
+
+/* --- Actions --- */
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+    padding-left: 0.5rem;
+}
+
+.btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--border));
+}
+
+.btn.activeBtn {
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.2);
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btn.primary {
+    color: hsl(var(--primary));
+    background-color: hsl(var(--primary) / 0.1);
+    border-color: hsl(var(--primary) / 0.2);
+}
+.btn.primary:hover {
+    background-color: hsl(var(--primary) / 0.2);
+}
+
+.divider {
+    width: 1px;
+    height: 20px;
+    background-color: hsl(var(--border));
+    margin: 0 0.25rem;
+}

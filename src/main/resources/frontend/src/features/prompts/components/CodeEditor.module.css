@@ -1,0 +1,80 @@
+.container {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+    position: relative;
+}
+
+.lineNumbers {
+    flex-shrink: 0;
+    width: 3rem;
+    background-color: hsl(var(--background));
+    border-right: 1px solid hsl(var(--border));
+    color: hsl(var(--muted-foreground));
+    text-align: right;
+    padding-right: 0.75rem;
+    padding-left: 0.25rem;
+    padding-top: 1rem; /* Отступ сверху для синхронизации */
+    box-sizing: border-box;
+    overflow: hidden;
+    user-select: none;
+}
+
+.lineNumbers div {
+    line-height: 1.6;
+    font-family: var(--font-family-mono);
+    font-size: 0.875rem;
+}
+
+.editorWrapper {
+    position: relative;
+    flex-grow: 1;
+    height: 100%;
+    overflow: hidden;
+}
+
+/* Общие стили для слоев (текст и подсветка) */
+.layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 1rem; /* Должно совпадать с padding-top lineNumbers */
+    box-sizing: border-box;
+    border: none;
+    font-family: var(--font-family-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre; /* Отключаем перенос строк для точного совпадения */
+    overflow: auto;
+}
+
+.backdrop {
+    z-index: 1;
+    background-color: transparent;
+    color: transparent; /* Текст прозрачный, видна только подсветка mark */
+    pointer-events: none;
+}
+
+.backdrop mark {
+    background-color: rgba(255, 215, 0, 0.4);
+    color: transparent;
+    border-radius: 2px;
+}
+
+.textarea {
+    z-index: 2;
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    caret-color: hsl(var(--foreground));
+    resize: none;
+    outline: none;
+}
+
+.textarea::selection {
+    background-color: hsl(var(--primary) / 0.3);
+}
