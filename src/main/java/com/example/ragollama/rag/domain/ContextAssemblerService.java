@@ -6,6 +6,8 @@ import com.example.ragollama.shared.tokenization.TokenizationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,10 +36,15 @@ public class ContextAssemblerService {
     private static final int MIN_TRUNCATION_TOKENS = 20;
 
     /**
+     * Приблизительная оценка токенов на "обвязку" XML-подобного формата в промпте (например, <doc id="...">...</doc>).
+     */
+    private static final int PER_DOCUMENT_OVERHEAD_TOKENS = 20;
+
+    /**
      * Конструктор для внедрения зависимостей.
      *
      * @param tokenizationService Сервис для работы с токенами.
-     * @param arrangementStrategy Активная стратегия для упорядочивания документов (выбирается Spring по property).
+     * @param arrangementStrategy Активная стратегия для упорядочивания документов.
      * @param appProperties       Типобезопасная конфигурация приложения.
      */
     public ContextAssemblerService(
@@ -51,13 +58,21 @@ public class ContextAssemblerService {
     }
 
     /**
-     * Собирает список документов для контекста, не превышая лимит токенов.
+     * Асинхронно собирает список документов для контекста, не превышая лимит токенов.
+     * Операция выполняется на {@link Schedulers#boundedElastic()} во избежание блокировки event loop.
      *
      * @param documents Список документов, извлеченных из векторного хранилища.
-     * @return Отфильтрованный и потенциально усеченный список документов,
-     * готовый для передачи в шаблон промпта.
+     * @return {@link Mono} с отфильтрованным и потенциально усеченным списком документов.
      */
-    public List<Document> assembleContext(List<Document> documents) {
+    public Mono<List<Document>> assembleContext(List<Document> documents) {
+        return Mono.fromCallable(() -> executeAssembly(documents))
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    /**
+     * Внутренняя логика сборки (CPU-bound).
+     */
+    private List<Document> executeAssembly(List<Document> documents) {
         if (documents == null || documents.isEmpty()) {
             return List.of();
         }
@@ -66,33 +81,36 @@ public class ContextAssemblerService {
         List<Document> contextDocuments = new ArrayList<>();
         int currentTokenCount = 0;
 
-        // Приблизительная оценка токенов на "обвязку" XML-подобного формата в промпте
-        final int perDocumentOverheadTokens = 20;
-
         for (Document doc : arrangedDocs) {
-            // Используем полный текст родительского чанка для сборки контекста
+            // Используем полный текст родительского чанка для сборки контекста, если он есть
             String textToUse = (String) doc.getMetadata().getOrDefault("parentChunkText", doc.getText());
             int documentTokens = tokenizationService.countTokens(textToUse);
-            int requiredTokens = documentTokens + perDocumentOverheadTokens;
+            int requiredTokens = documentTokens + PER_DOCUMENT_OVERHEAD_TOKENS;
 
             if (currentTokenCount + requiredTokens <= maxContextTokens) {
                 contextDocuments.add(doc);
                 currentTokenCount += requiredTokens;
             } else {
-                int remainingTokens = maxContextTokens - currentTokenCount - perDocumentOverheadTokens;
+                // Пытаемся добавить усеченную версию последнего документа, чтобы максимально заполнить окно
+                int remainingTokens = maxContextTokens - currentTokenCount - PER_DOCUMENT_OVERHEAD_TOKENS;
                 if (remainingTokens >= MIN_TRUNCATION_TOKENS) {
                     String truncatedText = tokenizationService.truncate(textToUse, remainingTokens);
-                    // Создаем новый документ с усеченным текстом, чтобы не изменять оригинал
+                    // Создаем новый документ с усеченным текстом, сохраняя метаданные
                     Document truncatedDoc = new Document(truncatedText, doc.getMetadata());
                     contextDocuments.add(truncatedDoc);
-                    log.debug("Последний документ был усечен для экономии места в контексте.");
+                    log.debug("Последний документ (ID: {}) был усечен до {} токенов для экономии места.",
+                            doc.getId(), remainingTokens);
                 }
-                log.info("Достигнут лимит контекста. Включено {} из {} документов.", contextDocuments.size(), arrangedDocs.size());
-                break; // Прекращаем сборку, так как лимит достигнут
+                log.info("Достигнут лимит контекста ({} токенов). Включено {} из {} документов.",
+                        maxContextTokens, contextDocuments.size(), arrangedDocs.size());
+                break;
             }
         }
 
-        log.info("Контекст собран из {} документов.", contextDocuments.size());
+        if (contextDocuments.size() == arrangedDocs.size()) {
+            log.debug("Все {} документов успешно поместились в контекстное окно.", contextDocuments.size());
+        }
+
         return contextDocuments;
     }
 }

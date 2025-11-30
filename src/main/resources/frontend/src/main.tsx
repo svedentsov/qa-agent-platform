@@ -10,6 +10,7 @@ import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { DocsPage } from './pages/DocsPage';
 import { PromptEditorPage } from './features/prompts/PromptEditorPage';
+import { SettingsPage } from './features/settings/SettingsPage'; // Импорт новой страницы
 
 // Features
 import { App as ChatApp } from './features/chat/App';
@@ -42,6 +43,7 @@ const routes = [
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
+    { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null }, // Регистрация маршрута
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
@@ -76,9 +78,6 @@ const PageRouter = () => {
 
 /**
  * Корневой компонент макета приложения (App Shell).
- * Определяет единую и неизменную структуру: глобальная боковая панель и основная область,
- * содержащая заголовок и контент страницы.
- * @returns {React.ReactElement}
  */
 const AppLayout = () => {
     const { pathname } = useRouter();
@@ -102,8 +101,6 @@ const AppLayout = () => {
 
 /**
  * Главный корневой компонент приложения.
- * Инициализирует всех необходимых провайдеров (React Query, Router, Theme).
- * @returns {React.ReactElement}
  */
 const AppRoot = () => {
     return (

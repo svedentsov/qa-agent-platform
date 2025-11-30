@@ -5,13 +5,11 @@ import {
     BadgeCheck,
     CreditCard,
     Bell,
-    LogOut
+    LogOut,
+    User
 } from 'lucide-react';
 import { Popover } from './Popover';
 import styles from './RootSidebar.module.css';
-
-// Интерфейс больше не нужен, так как пропсов нет
-// interface UserMenuProps {}
 
 const CURRENT_USER = {
     name: 'Admin User',
@@ -33,6 +31,7 @@ export const UserMenu: FC = () => {
             aria-haspopup="menu"
         >
             <div className={styles.userAvatar}>
+                {/* Если есть аватарка - img, иначе инициалы или иконка */}
                 {CURRENT_USER.initials}
             </div>
 
@@ -41,18 +40,18 @@ export const UserMenu: FC = () => {
                 <span className={styles.userEmail}>{CURRENT_USER.email}</span>
             </div>
 
-            <ChevronsUpDown size={16} className={styles.menuIcon} />
+            <ChevronsUpDown className={styles.menuIcon} />
         </button>
     );
 
     const menuContent = (
         <div className={styles.menuContainer} role="menu">
             <div className={styles.menuHeader}>
-                 <div className={styles.userAvatar}>
+                 <div className={styles.userAvatar} style={{ width: 28, height: 28, fontSize: '0.75rem' }}>
                     {CURRENT_USER.initials}
                 </div>
                 <div className={styles.userInfo}>
-                    <span className={styles.userName}>{CURRENT_USER.name}</span>
+                    <span className={styles.userName} style={{ fontSize: '0.875rem' }}>{CURRENT_USER.name}</span>
                     <span className={styles.userEmail}>{CURRENT_USER.email}</span>
                 </div>
             </div>

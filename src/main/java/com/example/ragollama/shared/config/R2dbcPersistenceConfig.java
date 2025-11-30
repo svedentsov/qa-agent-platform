@@ -55,7 +55,8 @@ import java.util.Optional;
         "com.example.ragollama.consciousness",
         "com.example.ragollama.indexing",
         "com.example.ragollama.shared.prompts.domain",
-        "com.example.ragollama.rag.cache"
+        "com.example.ragollama.rag.cache",
+        "com.example.ragollama.shared.config.domain"
 })
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement

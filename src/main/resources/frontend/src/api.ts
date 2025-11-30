@@ -70,6 +70,8 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
     }
 }
 
+export type SystemSettingsMap = Record<string, string>;
+
 export const api = {
   getChatSessions: (query?: string) => {
     const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
@@ -102,6 +104,8 @@ export const api = {
   getPromptContent: (name: string) => handleApi(() => apiClientText(`/prompts/${name}`)),
   savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'PUT', body: JSON.stringify({ content }) })),
   resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'DELETE' })),
+  getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
+  updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
 };
 
 export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {

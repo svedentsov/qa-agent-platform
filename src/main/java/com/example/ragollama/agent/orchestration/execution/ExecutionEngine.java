@@ -15,6 +15,8 @@ import reactor.core.scheduler.Schedulers;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * Унифицированный, stateless-исполнитель для вычислительных графов (DAG).
@@ -42,13 +44,15 @@ public class ExecutionEngine {
             return Mono.just(List.of());
         }
 
+        // Используем ConcurrentHashMap для memoization, так как доступ может быть параллельным
         ExecutionContext executionContext = new ExecutionContext(
-                graph.nodes().stream().collect(java.util.stream.Collectors.toMap(ComputableGraph.Node::id, node -> node)),
-                new HashMap<>(), // memoization cache
+                graph.nodes().stream().collect(Collectors.toMap(ComputableGraph.Node::id, node -> node)),
+                new ConcurrentHashMap<>(),
                 initialContext
         );
 
-        // Запускаем выполнение всех узлов и собираем результаты
+        // Запускаем выполнение всех узлов и собираем результаты.
+        // Flux.merge запускает подписки немедленно (eager execution).
         List<Mono<AgentResult>> allNodeMonos = graph.nodes().stream()
                 .map(node -> executeNode(node, executionContext))
                 .toList();
@@ -65,40 +69,41 @@ public class ExecutionEngine {
      * @return {@link Mono} с результатом работы агента для данного узла.
      */
     private Mono<AgentResult> executeNode(ComputableGraph.Node node, ExecutionContext executionContext) {
-        // Мемоизация: если узел уже выполняется или выполнен, возвращаем его Mono
-        if (executionContext.memo().containsKey(node.id())) {
-            return executionContext.memo().get(node.id());
-        }
+        // Мемоизация: если узел уже выполняется или выполнен, возвращаем его кэшированный Mono.
+        // computeIfAbsent гарантирует атомарность создания Mono.
+        return executionContext.memo().computeIfAbsent(node.id(), nodeId -> {
 
-        // Собираем Mono для всех зависимостей
-        List<Mono<AgentResult>> dependencyMonos = node.dependencies().stream()
-                .map(depId -> executionContext.nodeMap().get(depId))
-                .map(depNode -> executeNode(depNode, executionContext))
-                .toList();
+            // 1. Разрешаем зависимости: получаем Mono для каждого родительского узла
+            List<Mono<AgentResult>> dependencyMonos = node.dependencies().stream()
+                    .map(depId -> executionContext.nodeMap().get(depId))
+                    .map(depNode -> executeNode(depNode, executionContext))
+                    .toList();
 
-        // Создаем и кэшируем Mono для текущего узла
-        Mono<AgentResult> currentNodeMono = Mono.defer(() ->
-                Mono.when(dependencyMonos) // Дожидаемся завершения всех зависимостей
-                        .then(Mono.defer(() -> {
-                            log.info("Зависимости для узла '{}' ('{}') выполнены. Запуск...", node.id(), node.agentName());
-                            // Собираем обогащенный контекст из результатов зависимостей
-                            Map<String, Object> newContextPayload = new HashMap<>(executionContext.initialContext().payload());
-                            dependencyMonos.forEach(depMono ->
-                                    // .block() здесь безопасен, т.к. Mono.when уже гарантировал их завершение
-                                    depMono.doOnNext(depResult -> newContextPayload.putAll(depResult.details())).block()
-                            );
-                            newContextPayload.putAll(node.arguments());
-                            AgentContext finalContext = new AgentContext(newContextPayload);
+            // 2. Агрегируем результаты зависимостей и запускаем текущий узел
+            return Flux.merge(dependencyMonos)
+                    .collectList() // Ждем завершения всех зависимостей и собираем их результаты
+                    .flatMap(dependencyResults -> {
+                        log.info("Зависимости для узла '{}' ('{}') выполнены. Подготовка контекста...", node.id(), node.agentName());
 
+                        // Собираем обогащенный контекст: Initial + Results form dependencies + Node arguments
+                        Map<String, Object> aggregatedPayload = new HashMap<>(executionContext.initialContext().payload());
+                        dependencyResults.forEach(result -> aggregatedPayload.putAll(result.details()));
+                        aggregatedPayload.putAll(node.arguments());
+
+                        AgentContext finalContext = new AgentContext(aggregatedPayload);
+
+                        return Mono.defer(() -> {
                             QaAgent agent = toolRegistryService.getAgent(node.agentName())
                                     .orElseThrow(() -> new IllegalStateException("Агент не найден: " + node.agentName()));
 
-                            // Выполняем агента на отдельном планировщике
-                            return agent.execute(finalContext).subscribeOn(Schedulers.boundedElastic());
-                        }))
-        ).cache(); // .cache() - ключевой оператор для мемоизации
-
-        executionContext.memo().put(node.id(), currentNodeMono);
-        return currentNodeMono;
+                            // Выполняем агента на отдельном планировщике, чтобы изолировать бизнес-логику
+                            return agent.execute(finalContext)
+                                    .subscribeOn(Schedulers.boundedElastic());
+                        });
+                    })
+                    // Кэшируем результат (и успех, и ошибку), чтобы переиспользовать его для других узлов,
+                    // зависящих от этого.
+                    .cache();
+        });
     }
 }

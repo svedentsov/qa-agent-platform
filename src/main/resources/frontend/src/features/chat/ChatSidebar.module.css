@@ -127,7 +127,7 @@
     border-radius: var(--radius);
     position: relative;
     z-index: 2;
-    transition: color 0.2s ease-in-out, background-color 0.2s ease-in-out;
+    transition: none;
 }
 
 .navLink:hover:not(.active) {
@@ -215,7 +215,6 @@
 
 /* --- Стили для иконок статуса --- */
 
-/* Новый iOS-подобный спиннер */
 .iosSpinner {
     position: relative;
     width: 16px;
@@ -228,12 +227,12 @@
 .iosBlade {
     position: absolute;
     top: 0;
-    left: 7px; /* (16px ширина контейнера - 2px ширина лепестка) / 2 */
+    left: 7px;
     width: 2px;
     height: 4.5px;
     border-radius: 1px;
     background-color: hsl(var(--primary));
-    transform-origin: 1px 8px; /* X: половина ширины (1px), Y: половина высоты контейнера (8px) */
+    transform-origin: 1px 8px;
     animation: iosFade 0.8s linear infinite;
     will-change: opacity;
 }

@@ -1,12 +1,12 @@
-import React, { useRef } from 'react';
-import { MessageSquare, Files, Shapes, BookText, Terminal, Brain } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { MessageSquare, Files, Shapes, BookText, Terminal, Brain, Settings } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
-import { ThemeToggle } from './ThemeToggle';
+import { SettingsModal } from '../features/settings/SettingsModal'; // Убедитесь, что импорт удален, если он больше не нужен
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
-import { SidebarHeader } from './SidebarHeader'; // Импортируем новый компонент
+import { SidebarHeader } from './SidebarHeader';
 import styles from './RootSidebar.module.css';
 
 interface NavItemProps {
@@ -31,7 +31,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   };
 
   return (
-      <li data-highlight-id={href}>
+      <li data-highlight-id={href} className={styles.navItem}>
          <SidebarButton
             icon={icon}
             label={label}
@@ -42,9 +42,13 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   );
 };
 
+/**
+ * Глобальная боковая панель навигации.
+ */
 export const RootSidebar: React.FC = () => {
     const { pathname } = useRouter();
     const navRef = useRef<HTMLUListElement>(null);
+    // const [isSettingsOpen, setIsSettingsOpen] = useState(false); // Удалено, так как настройки теперь страница
 
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
@@ -53,6 +57,7 @@ export const RootSidebar: React.FC = () => {
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
         { href: "/docs", label: "Документация", icon: <BookText size={20} /> },
+        { href: "/settings", label: "Настройки", icon: <Settings size={20} /> },
     ];
 
     const activeNavId = navItems.find(item => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
@@ -61,12 +66,13 @@ export const RootSidebar: React.FC = () => {
 
     return (
         <aside className={styles.rootSidebar}>
-            {/* Вставляем новый заголовок в начало сайдбара */}
             <SidebarHeader />
 
             <nav className={styles.nav}>
-                <div className={styles.highlight} style={highlightStyle} />
                 <ul ref={navRef} className={styles.navList}>
+                    {/* Подсветка перенесена внутрь списка для корректного позиционирования */}
+                    <div className={styles.highlight} style={highlightStyle} />
+
                     {navItems.map(item => (
                        <NavItem
                            key={item.href}
@@ -80,10 +86,6 @@ export const RootSidebar: React.FC = () => {
             </nav>
 
             <div className={styles.sidebarFooter}>
-                {/* Переключатель темы */}
-                <ThemeToggle />
-
-                {/* Блок пользователя в самом низу */}
                 <UserMenu />
             </div>
         </aside>
