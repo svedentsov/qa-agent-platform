@@ -15,10 +15,6 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Сервис для управления динамическими настройками.
- * Объединяет статические настройки из application.yml и динамические из БД.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -26,41 +22,28 @@ public class SystemSettingsService {
 
     private final SystemSettingsRepository settingsRepository;
     private final AppProperties appProperties;
-    // Внедряем специфические конфигурационные бины
     private final LlmRouterService.LlmProperties llmProperties;
     private final RetrievalProperties retrievalProperties;
     private final RerankingProperties rerankingProperties;
 
-    /**
-     * Возвращает полную карту настроек (дефолтные + переопределенные).
-     */
     public Mono<Map<String, Object>> getAllSettings() {
         return settingsRepository.findAll()
                 .collectMap(SystemSetting::getKey, SystemSetting::getValue)
                 .map(dbSettings -> {
                     Map<String, Object> merged = new HashMap<>();
-
-                    // 1. Загружаем дефолтные значения из YAML через соответствующие бины
-                    // LLM
+                    // Defaults from YAML
                     merged.put("app.llm.fallback-model", llmProperties.getFallbackModel());
-                    // RAG Retrieval
                     merged.put("app.rag.retrieval.hybrid.vector-search.top-k", String.valueOf(retrievalProperties.hybrid().vectorSearch().topK()));
                     merged.put("app.rag.retrieval.hybrid.vector-search.similarity-threshold", String.valueOf(retrievalProperties.hybrid().vectorSearch().similarityThreshold()));
-                    // Context
                     merged.put("app.context.max-tokens", String.valueOf(appProperties.context().maxTokens()));
-                    // Reranking
                     merged.put("app.reranking.enabled", String.valueOf(rerankingProperties.enabled()));
 
-                    // 2. Накладываем переопределения из БД
+                    // DB Overrides
                     dbSettings.forEach(merged::put);
-
                     return merged;
                 });
     }
 
-    /**
-     * Обновляет конкретную настройку.
-     */
     @Transactional
     public Mono<Void> updateSetting(String key, String value) {
         log.info("Обновление системной настройки: {} = {}", key, value);
@@ -70,13 +53,18 @@ public class SystemSettingsService {
                     return settingsRepository.save(existing);
                 })
                 .switchIfEmpty(Mono.defer(() -> {
-                    SystemSetting newSetting = SystemSetting.builder()
-                            .key(key)
-                            .value(value)
-                            .isNew(true)
-                            .build();
+                    SystemSetting newSetting = SystemSetting.builder().key(key).value(value).isNew(true).build();
                     return settingsRepository.save(newSetting);
                 }))
                 .then();
+    }
+
+    /**
+     * Сбрасывает все настройки к значениям по умолчанию (удаляет из БД).
+     */
+    @Transactional
+    public Mono<Void> factoryReset() {
+        log.warn("Выполняется полный сброс системных настроек к заводским (YAML).");
+        return settingsRepository.deleteAll();
     }
 }

@@ -106,6 +106,9 @@ export const api = {
   resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'DELETE' })),
   getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
   updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
+  clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
+  triggerIndexOptimization: () => handleApi(() => apiClientVoid('/optimizers/index/run', { method: 'POST' })),
+  factoryResetSettings: () => handleApi(() => apiClientVoid('/settings/reset', { method: 'POST' })),
 };
 
 export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {

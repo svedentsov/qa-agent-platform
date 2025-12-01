@@ -24,30 +24,9 @@
     margin: 0;
 }
 
-.resetButton {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.35rem 0.75rem;
-    background-color: transparent;
-    color: hsl(var(--muted-foreground));
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
-    cursor: pointer;
-    font-size: var(--font-size-sm);
-    transition: all 0.2s;
-}
-
-.resetButton:hover {
-    background-color: hsl(var(--destructive) / 0.1);
-    color: hsl(var(--destructive));
-    border-color: hsl(var(--destructive) / 0.2);
-}
-
-/* --- Theme Grid --- */
 .themeGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 1rem;
 }
 
@@ -55,7 +34,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 1rem;
+    padding: 0.75rem;
     border: 1px solid hsl(var(--border));
     background-color: hsl(var(--card));
     border-radius: var(--radius);
@@ -68,7 +47,6 @@
 .themeCard:hover {
     border-color: hsl(var(--primary) / 0.5);
     background-color: hsl(var(--accent));
-    transform: translateY(-2px);
 }
 
 .themeCard.active {
@@ -78,30 +56,21 @@
 }
 
 .colorPreview {
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     flex-shrink: 0;
     border: 1px solid hsl(var(--border));
 }
 
 .themeName {
-    font-size: var(--font-size-sm);
+    font-size: 0.85rem;
     font-weight: 500;
     color: hsl(var(--card-foreground));
 }
 
-.activeIcon {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    color: hsl(var(--primary));
-    width: 14px;
-    height: 14px;
-}
-
-/* --- Button Groups --- */
-.buttonGroup {
+/* --- Стили для группы выбора радиуса --- */
+.radiusGroup {
     display: flex;
     border-radius: var(--radius);
     overflow: hidden;
@@ -109,31 +78,29 @@
     width: fit-content;
 }
 
-.groupButton {
-    padding: 0.6rem 1.25rem;
+.radiusButton {
+    padding: 0.6rem 1.2rem;
     background-color: hsl(var(--card));
     border: none;
+    border-right: 1px solid hsl(var(--border));
     color: hsl(var(--muted-foreground));
-    font-size: var(--font-size-sm);
+    font-size: 0.9rem;
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
-    border-right: 1px solid hsl(var(--border));
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    min-width: 3rem;
 }
 
-.groupButton:last-child {
+.radiusButton:last-child {
     border-right: none;
 }
 
-.groupButton:hover:not(.active) {
+.radiusButton:hover:not(.active) {
     background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
 }
 
-.groupButton.active {
+.radiusButton.active {
     background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    color: hsl(var(--primary-foreground)); /* Это обеспечивает контраст (обычно белый текст) */
     font-weight: 600;
 }

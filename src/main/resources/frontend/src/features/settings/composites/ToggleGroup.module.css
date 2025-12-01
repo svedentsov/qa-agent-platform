@@ -1,0 +1,36 @@
+.group {
+    display: flex;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid hsl(var(--border));
+    width: fit-content;
+}
+
+.button {
+    padding: 0.6rem 1.25rem;
+    background-color: hsl(var(--card));
+    border: none;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+    border-right: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.button:last-child {
+    border-right: none;
+}
+
+.button:hover:not(.active) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.button.active {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-weight: 600;
+}

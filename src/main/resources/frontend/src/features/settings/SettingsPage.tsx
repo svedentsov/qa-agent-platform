@@ -1,91 +1,141 @@
 import React, { FC, useState, useEffect } from 'react';
-import { Palette, Settings2, Database, Cpu, ShieldCheck, Plug, ScrollText, Bot, FileText } from 'lucide-react';
+import {
+    Palette, Settings2, Database, Cpu, ShieldCheck, Plug,
+    ScrollText, Bot, FileText, Activity, Wrench
+} from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
-import { UiSettings } from './components/UiSettings';
-import { LlmConnectionSettings } from './components/LlmConnectionSettings';
-import { DatabaseSettings } from './components/DatabaseSettings';
-import { LoggingSettings } from './components/LoggingSettings';
-import { StorageSettings } from './components/StorageSettings';
-import { SecuritySettings } from './components/SecuritySettings';
-import { IntegrationsSettings } from './components/IntegrationsSettings';
-import { GeneralSettings } from './components/GeneralSettings';
-import { IngestionSettings } from './components/IngestionSettings';
-import { AgentConfigSettings } from './components/AgentConfigSettings';
-import styles from './SettingsPage.module.css';
+import { SettingsShell, NavItemDef } from './layouts/SettingsShell';
 
-type SettingsTab = 'ui' | 'llm_connection' | 'database' | 'logging' | 'rag' | 'ingestion' | 'agents' | 'general' | 'security' | 'integrations';
+// Импорт Feature-панелей (Организмов)
+import { UiSettingsPanel } from './features/UiSettingsPanel';
+import { LlmConnectionPanel } from './features/LlmConnectionPanel';
+import { DatabasePanel } from './features/DatabasePanel';
+import { LoggingPanel } from './features/LoggingPanel';
+import { RagSettingsPanel } from './features/RagSettingsPanel';
+import { IngestionPanel } from './features/IngestionPanel';
+import { AgentConfigPanel } from './features/AgentConfigPanel';
+import { SecurityPanel } from './features/SecurityPanel';
+import { IntegrationsPanel } from './features/IntegrationsPanel';
+import { GeneralSettingsPanel } from './features/GeneralSettingsPanel';
+import { MaintenancePanel } from './features/MaintenancePanel';
+
+const NAV_ITEMS: NavItemDef[] = [
+    {
+        id: 'ui',
+        label: 'Интерфейс',
+        icon: Palette,
+        category: 'Внешний вид',
+        description: 'Настройка темы оформления, цветовой схемы, скругления углов и макета приложения.'
+    },
+    {
+        id: 'llm',
+        label: 'Подключение к LLM',
+        icon: Cpu,
+        category: 'Система & AI',
+        description: 'Параметры подключения к серверу Ollama, выбор моделей для чата и эмбеддингов.'
+    },
+    {
+        id: 'rag',
+        label: 'Поиск (RAG)',
+        icon: Settings2,
+        category: 'Система & AI',
+        description: 'Тонкая настройка параметров поиска: баланс гибридного поиска, Top-K и порог схожести.'
+    },
+    {
+        id: 'ingest',
+        label: 'Индексация',
+        icon: FileText,
+        category: 'Система & AI',
+        description: 'Управление параметрами разбиения текста на чанки (Chunking) и стратегиями загрузки данных.'
+    },
+    {
+        id: 'agents',
+        label: 'Конфиг Агентов',
+        icon: Bot,
+        category: 'Система & AI',
+        description: 'Настройка порогов срабатывания и параметров для аналитических AI-агентов.'
+    },
+    {
+        id: 'db',
+        label: 'База данных',
+        icon: Database,
+        category: 'Система & AI',
+        description: 'Параметры подключения к PostgreSQL (R2DBC) и настройки векторного индекса HNSW.'
+    },
+    {
+        id: 'logs',
+        label: 'Логирование',
+        icon: ScrollText,
+        category: 'Система & AI',
+        description: 'Управление уровнями логирования системы для отладки и мониторинга.'
+    },
+    {
+        id: 'maintenance',
+        label: 'Обслуживание',
+        icon: Wrench,
+        category: 'Администрирование',
+        description: 'Ручной запуск задач очистки, оптимизации индекса и сброса кэшей.'
+    },
+    {
+        id: 'sec',
+        label: 'Безопасность',
+        icon: ShieldCheck,
+        category: 'Администрирование',
+        description: 'Политики безопасности данных, маскирование PII и ограничения загрузки файлов.'
+    },
+    {
+        id: 'int',
+        label: 'Интеграции',
+        icon: Plug,
+        category: 'Администрирование',
+        description: 'Настройка подключений к внешним системам: Jira, Confluence, Git.'
+    },
+    {
+        id: 'gen',
+        label: 'Общие',
+        icon: Activity,
+        category: 'Администрирование',
+        description: 'Глобальные настройки системы, управление квотами (FinOps) и расписания фоновых задач.'
+    },
+];
 
 export const SettingsPage: FC = () => {
-    const [activeTab, setActiveTab] = useState<SettingsTab>('ui');
+    const [activeTab, setActiveTab] = useState<string>('ui');
     const setTitle = usePageTitleStore(state => state.setTitle);
 
     useEffect(() => {
-        setTitle('Системные настройки');
+        setTitle(null);
         return () => setTitle(null);
     }, [setTitle]);
 
+    const activeItem = NAV_ITEMS.find(i => i.id === activeTab);
+
     const renderContent = () => {
         switch (activeTab) {
-            case 'ui':
-                return <UiSettings />;
-            case 'llm_connection':
-                return <LlmConnectionSettings />;
-            case 'database':
-                return <DatabaseSettings />;
-            case 'logging':
-                return <LoggingSettings />;
-            case 'rag':
-                return <StorageSettings />;
-            case 'ingestion':
-                return <IngestionSettings />;
-            case 'agents':
-                return <AgentConfigSettings />;
-            case 'security':
-                return <SecuritySettings />;
-            case 'integrations':
-                return <IntegrationsSettings />;
-            case 'general':
-                return <GeneralSettings />;
-            default:
-                return null;
+            case 'ui': return <UiSettingsPanel />;
+            case 'llm': return <LlmConnectionPanel />;
+            case 'db': return <DatabasePanel />;
+            case 'logs': return <LoggingPanel />;
+            case 'rag': return <RagSettingsPanel />;
+            case 'ingest': return <IngestionPanel />;
+            case 'agents': return <AgentConfigPanel />;
+            case 'maintenance': return <MaintenancePanel />;
+            case 'sec': return <SecurityPanel />;
+            case 'int': return <IntegrationsPanel />;
+            case 'gen': return <GeneralSettingsPanel />;
+            default: return <div>Раздел в разработке</div>;
         }
     };
 
-    const NavButton = ({ id, label, icon: Icon }: { id: SettingsTab; label: string; icon: any }) => (
-        <button
-            className={`${styles.tabButton} ${activeTab === id ? styles.active : ''}`}
-            onClick={() => setActiveTab(id)}
-        >
-            <Icon size={18} className={styles.tabIcon} />
-            {label}
-        </button>
-    );
-
     return (
-        <div className={styles.pageContainer}>
-            <aside className={styles.settingsSidebar}>
-                <div className={styles.sidebarHeader}>Внешний вид</div>
-                <NavButton id="ui" label="Интерфейс" icon={Palette} />
-
-                <div className={styles.sidebarHeader} style={{marginTop: '1rem'}}>Система & AI</div>
-                <NavButton id="llm_connection" label="Подключение к LLM" icon={Cpu} />
-                <NavButton id="rag" label="Поиск (RAG)" icon={Settings2} />
-                <NavButton id="ingestion" label="Индексация" icon={FileText} />
-                <NavButton id="agents" label="Конфиг Агентов" icon={Bot} />
-                <NavButton id="database" label="База данных" icon={Database} />
-                <NavButton id="logging" label="Логирование" icon={ScrollText} />
-
-                <div className={styles.sidebarHeader} style={{marginTop: '1rem'}}>Администрирование</div>
-                <NavButton id="security" label="Безопасность" icon={ShieldCheck} />
-                <NavButton id="integrations" label="Интеграции" icon={Plug} />
-                <NavButton id="general" label="Общие" icon={Settings2} />
-            </aside>
-
-            <main className={`${styles.contentArea} customScrollbar`}>
-                <div className={styles.contentWrapper}>
-                    {renderContent()}
-                </div>
-            </main>
-        </div>
+        <SettingsShell
+            navItems={NAV_ITEMS}
+            activeTabId={activeTab}
+            onTabChange={setActiveTab}
+            pageTitle={activeItem?.label || 'Настройки'}
+            pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
+        >
+            {renderContent()}
+        </SettingsShell>
     );
 };

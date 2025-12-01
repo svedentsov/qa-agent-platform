@@ -1,4 +1,4 @@
-import React, { FC, useState, useRef } from 'react';
+import React, { FC, useState, useRef, memo } from 'react';
 import {
     ChevronsUpDown,
     Sparkles,
@@ -6,20 +6,52 @@ import {
     CreditCard,
     Bell,
     LogOut,
-    User
+    LucideIcon
 } from 'lucide-react';
 import { Popover } from './Popover';
-import styles from './RootSidebar.module.css';
+import { useUserStore } from '../state/useUserStore';
+import styles from './UserMenu.module.css';
 
-const CURRENT_USER = {
-    name: 'Admin User',
-    email: 'admin@ragollama.com',
-    initials: 'AD'
-};
+interface MenuItemProps {
+    icon: LucideIcon;
+    label: string;
+    onClick: () => void;
+}
 
-export const UserMenu: FC = () => {
+/**
+ * Атомарный компонент пункта меню.
+ */
+const MenuItem: FC<MenuItemProps> = ({ icon: Icon, label, onClick }) => (
+    <button className={styles.menuItem} role="menuitem" onClick={onClick}>
+        <Icon className={styles.menuItemIcon} />
+        {label}
+    </button>
+);
+
+/**
+ * Компонент меню пользователя с попапом.
+ * Отображает текущего пользователя и предоставляет доступ к настройкам аккаунта.
+ */
+export const UserMenu: FC = memo(() => {
     const [isOpen, setIsOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const { user, logout } = useUserStore();
+
+    if (!user) {
+        return null; // Или рендер кнопки входа
+    }
+
+    const handleLogout = () => {
+        if (window.confirm('Вы уверены, что хотите выйти?')) {
+            logout();
+            setIsOpen(false);
+        }
+    };
+
+    const handleAction = (action: string) => {
+        console.log(`User Action: ${action}`);
+        setIsOpen(false);
+    };
 
     const trigger = (
         <button
@@ -31,13 +63,16 @@ export const UserMenu: FC = () => {
             aria-haspopup="menu"
         >
             <div className={styles.userAvatar}>
-                {/* Если есть аватарка - img, иначе инициалы или иконка */}
-                {CURRENT_USER.initials}
+                {user.avatarUrl ? (
+                    <img src={user.avatarUrl} alt={user.name} style={{ borderRadius: 'inherit' }} />
+                ) : (
+                    user.initials
+                )}
             </div>
 
             <div className={styles.userInfo}>
-                <span className={styles.userName}>{CURRENT_USER.name}</span>
-                <span className={styles.userEmail}>{CURRENT_USER.email}</span>
+                <span className={styles.userName}>{user.name}</span>
+                <span className={styles.userEmail}>{user.email}</span>
             </div>
 
             <ChevronsUpDown className={styles.menuIcon} />
@@ -47,46 +82,31 @@ export const UserMenu: FC = () => {
     const menuContent = (
         <div className={styles.menuContainer} role="menu">
             <div className={styles.menuHeader}>
-                 <div className={styles.userAvatar} style={{ width: 28, height: 28, fontSize: '0.75rem' }}>
-                    {CURRENT_USER.initials}
+                 <div className={`${styles.userAvatar} ${styles.userAvatarSmall}`}>
+                    {user.initials}
                 </div>
                 <div className={styles.userInfo}>
-                    <span className={styles.userName} style={{ fontSize: '0.875rem' }}>{CURRENT_USER.name}</span>
-                    <span className={styles.userEmail}>{CURRENT_USER.email}</span>
+                    <span className={`${styles.userName} ${styles.userNameSmall}`}>{user.name}</span>
+                    <span className={styles.userEmail}>{user.email}</span>
                 </div>
             </div>
 
             <div role="group">
-                <button className={styles.menuItem} role="menuitem" onClick={() => console.log('Upgrade')}>
-                    <Sparkles className={styles.menuItemIcon} />
-                    Перейти на Pro
-                </button>
+                <MenuItem icon={Sparkles} label="Перейти на Pro" onClick={() => handleAction('Upgrade')} />
             </div>
 
             <div className={styles.menuSeparator} />
 
             <div role="group">
-                <button className={styles.menuItem} role="menuitem" onClick={() => console.log('Account')}>
-                    <BadgeCheck className={styles.menuItemIcon} />
-                    Аккаунт
-                </button>
-                <button className={styles.menuItem} role="menuitem" onClick={() => console.log('Billing')}>
-                    <CreditCard className={styles.menuItemIcon} />
-                    Оплата
-                </button>
-                <button className={styles.menuItem} role="menuitem" onClick={() => console.log('Notifications')}>
-                    <Bell className={styles.menuItemIcon} />
-                    Уведомления
-                </button>
+                <MenuItem icon={BadgeCheck} label="Аккаунт" onClick={() => handleAction('Account')} />
+                <MenuItem icon={CreditCard} label="Оплата" onClick={() => handleAction('Billing')} />
+                <MenuItem icon={Bell} label="Уведомления" onClick={() => handleAction('Notifications')} />
             </div>
 
             <div className={styles.menuSeparator} />
 
             <div role="group">
-                <button className={styles.menuItem} role="menuitem" onClick={() => console.log('Log out')}>
-                    <LogOut className={styles.menuItemIcon} />
-                    Выйти
-                </button>
+                <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
             </div>
         </div>
     );
@@ -102,4 +122,4 @@ export const UserMenu: FC = () => {
             {menuContent}
         </Popover>
     );
-};
+});

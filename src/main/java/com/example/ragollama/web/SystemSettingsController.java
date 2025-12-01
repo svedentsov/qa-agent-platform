@@ -31,6 +31,12 @@ public class SystemSettingsController {
         return settingsService.updateSetting(request.key(), request.value());
     }
 
+    @PostMapping("/reset")
+    @Operation(summary = "Сбросить все настройки к заводским")
+    public Mono<Void> factoryReset() {
+        return settingsService.factoryReset();
+    }
+
     public record UpdateSettingRequest(@NotBlank String key, @NotBlank String value) {
     }
 }

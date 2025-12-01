@@ -31,15 +31,9 @@ public class SemanticCacheRepository {
 
     /**
      * Ищет наиболее похожую запись в кеше.
-     *
-     * @param embedding Вектор текущего запроса.
-     * @param threshold Порог схожести (например, 0.95).
-     * @return Mono с найденной записью или empty.
      */
     public Mono<SemanticCacheEntry> findSimilar(float[] embedding, double threshold) {
-        // Преобразуем float[] в строковое представление вектора для pgvector: "[0.1, 0.2, ...]"
         String vectorStr = Arrays.toString(embedding);
-
         String sql = """
                 SELECT id, query_text, answer_text, source_citations, hit_count, created_at, last_accessed_at,
                        1 - (embedding <=> :vector::vector) as similarity
@@ -60,7 +54,6 @@ public class SemanticCacheRepository {
                             citations = objectMapper.readValue(citationsJson, new TypeReference<>() {
                             });
                         }
-
                         return SemanticCacheEntry.builder()
                                 .id(row.get("id", UUID.class))
                                 .queryText(row.get("query_text", String.class))
@@ -104,12 +97,22 @@ public class SemanticCacheRepository {
     }
 
     /**
-     * Обновляет статистику использования записи кеша (hit count и last access).
+     * Обновляет статистику использования записи кеша.
      */
     public Mono<Void> updateHit(UUID id) {
         String sql = "UPDATE semantic_cache SET hit_count = hit_count + 1, last_accessed_at = NOW() WHERE id = :id";
         return databaseClient.sql(sql)
                 .bind("id", id)
+                .then();
+    }
+
+    /**
+     * Удаляет все записи из таблицы semantic_cache.
+     * Используется для административного сброса кэша.
+     */
+    public Mono<Void> deleteAll() {
+        log.warn("Полная очистка таблицы semantic_cache.");
+        return databaseClient.sql("TRUNCATE TABLE semantic_cache")
                 .then();
     }
 }
