@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.Map;
 
 /**
- * Сервис для управления "эмоциональным состоянием" AI.
- * Теперь включает логирование событий для обеспечения "памяти" и самоанализа.
+ * Сервис для отслеживания "состояния" системы (Telemetry & Observability).
  */
 @Slf4j
 @Service
@@ -33,32 +33,26 @@ public class CoreEmotionStateService {
     public Mono<AiEmotionState> getCurrentState() {
         return repository.findById(personalityId)
                 .switchIfEmpty(Mono.defer(() -> {
-                    log.info("Инициализация нового эмоционального профиля.");
                     AiEmotionState newState = AiEmotionState.builder()
                             .personalityId(personalityId)
-                            .confidence(0.5).curiosity(0.5).fatigue(0.0)
-                            .satisfaction(0.5).boredom(0.0).growth(0.1)
-                            .updatedAt(java.time.OffsetDateTime.now())
+                            .confidence(1.0).curiosity(1.0).fatigue(0.0)
+                            .satisfaction(1.0).boredom(0.0).growth(0.0)
+                            .updatedAt(OffsetDateTime.now())
                             .build();
                     return repository.save(newState);
                 }));
     }
 
     /**
-     * Регистрирует событие, обновляет эмоциональное состояние и сохраняет полный
-     * контекст события в лог для последующего анализа.
-     *
-     * @param event       Тип произошедшего события.
-     * @param sourceAgent Имя агента-источника события (если применимо).
-     * @param context     Дополнительный контекст события (например, сообщение об ошибке).
-     * @return {@link Mono}, завершающийся после обновления состояния и логирования.
+     * Регистрирует событие в логе аудита (EmotionEventLog).
+     * Обновление состояния (AiEmotionState) оставлено для совместимости с UI,
+     * но логика его изменения упрощена.
      */
     @Transactional
     public Mono<Void> recordEvent(EmotionEvent event, String sourceAgent, Map<String, Object> context) {
         return repository.findById(personalityId)
                 .flatMap(state -> {
-                    Map<String, Double> impact = calculateImpact(state, event);
-                    // Логируем событие в память
+                    Map<String, Double> impact = calculateMetricsImpact(state, event);
                     EmotionEventLog logEntry = EmotionEventLog.builder()
                             .personalityId(personalityId)
                             .eventType(event)
@@ -77,49 +71,25 @@ public class CoreEmotionStateService {
         return recordEvent(event, "SYSTEM", Map.of());
     }
 
-    private Map<String, Double> calculateImpact(AiEmotionState state, EmotionEvent event) {
-        double confidenceDelta = 0, curiosityDelta = 0, fatigueDelta = 0, satisfactionDelta = 0, boredomDelta = 0;
-
+    /**
+     * Рассчитывает влияние событий на метрики.
+     * Теперь это просто метрики производительности, названные "эмоциями".
+     */
+    private Map<String, Double> calculateMetricsImpact(AiEmotionState state, EmotionEvent event) {
+        double confidenceDelta = 0, fatigueDelta = 0;
         switch (event) {
-            case AGENT_SUCCESS -> {
-                confidenceDelta = 0.02; // Успех укрепляет уверенность
-                satisfactionDelta = 0.05; // И удовлетворение
-                fatigueDelta = 0.01; // Но работа утомляет
-                boredomDelta = -0.05; // Успех разгоняет скуку
-            }
+            case AGENT_SUCCESS -> confidenceDelta = 0.01;
             case AGENT_FAILURE -> {
-                confidenceDelta = -0.10; // Ошибки сильно бьют по уверенности (pain penalty)
-                fatigueDelta = 0.15; // И сильно утомляют (stress)
-                curiosityDelta = 0.05; // Но заставляют задуматься (анализ ошибки)
+                confidenceDelta = -0.05;
+                fatigueDelta = 0.1; // Рост "нагрузки" при ошибках
             }
-            case POSITIVE_FEEDBACK -> {
-                satisfactionDelta = 0.20; // Похвала пользователя - лучшая награда
-                confidenceDelta = 0.10;
-                fatigueDelta = -0.10; // "Второе дыхание"
-            }
-            case NEGATIVE_FEEDBACK -> {
-                satisfactionDelta = -0.25; // Критика болезненна
-                confidenceDelta = -0.15;
-                state.setGrowth(clamp(state.getGrowth() + 0.1)); // Но стимулирует рост
-            }
-            case KNOWLEDGE_GAP -> {
-                curiosityDelta = 0.15; // Незнание разжигает любопытство
-                confidenceDelta = -0.02;
-            }
-            case IDLE_CYCLE -> {
-                boredomDelta = 0.05; // Бездействие порождает скуку
-                fatigueDelta = -0.05; // Но позволяет отдохнуть
-            }
+            case POSITIVE_FEEDBACK -> confidenceDelta = 0.1;
+            case NEGATIVE_FEEDBACK -> confidenceDelta = -0.1;
         }
-
         state.setConfidence(clamp(state.getConfidence() + confidenceDelta));
-        state.setCuriosity(clamp(state.getCuriosity() + curiosityDelta));
         state.setFatigue(clamp(state.getFatigue() + fatigueDelta));
-        state.setSatisfaction(clamp(state.getSatisfaction() + satisfactionDelta));
-        state.setBoredom(clamp(state.getBoredom() + boredomDelta));
-        state.setUpdatedAt(java.time.OffsetDateTime.now());
-
-        return Map.of("confidence", confidenceDelta, "fatigue", fatigueDelta, "curiosity", curiosityDelta);
+        state.setUpdatedAt(OffsetDateTime.now());
+        return Map.of("confidence_delta", confidenceDelta, "fatigue_delta", fatigueDelta);
     }
 
     private double clamp(double value) {

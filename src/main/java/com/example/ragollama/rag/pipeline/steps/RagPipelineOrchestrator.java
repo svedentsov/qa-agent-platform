@@ -9,6 +9,7 @@ import com.example.ragollama.rag.pipeline.RagFlowContext;
 import com.example.ragollama.rag.pipeline.RagPipelineStep;
 import com.example.ragollama.rag.postprocessing.RagPostProcessingOrchestrator;
 import com.example.ragollama.rag.postprocessing.RagProcessingContext;
+import com.example.ragollama.shared.metrics.MetricService;
 import com.example.ragollama.shared.task.TaskLifecycleService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,7 +27,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Главный сервис-оркестратор, управляющий выполнением RAG-конвейера в реактивном стиле.
+ * Главный сервис-оркестратор, управляющий выполнением RAG-конвейера.
+ * Включает логику очистки JSON-ответов от LLM перед отправкой клиенту.
  */
 @Slf4j
 @Service
@@ -39,20 +41,22 @@ public class RagPipelineOrchestrator {
     private final TaskLifecycleService taskLifecycleService;
     private final JsonExtractorUtil jsonExtractorUtil;
     private final ObjectMapper objectMapper;
+    private final MetricService metricService;
 
     public RagPipelineOrchestrator(List<RagPipelineStep> allPipelineSteps,
                                    RagPostProcessingOrchestrator postProcessingOrchestrator,
                                    AuditLoggingService auditLoggingService,
                                    TaskLifecycleService taskLifecycleService,
                                    JsonExtractorUtil jsonExtractorUtil,
-                                   ObjectMapper objectMapper) {
+                                   ObjectMapper objectMapper,
+                                   MetricService metricService) {
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
         this.jsonExtractorUtil = jsonExtractorUtil;
         this.objectMapper = objectMapper;
+        this.metricService = metricService;
 
-        // Разделяем шаги на подготовительные и генерацию для гибкости управления потоком
         this.generationStep = allPipelineSteps.stream()
                 .filter(GenerationStep.class::isInstance)
                 .map(GenerationStep.class::cast)
@@ -62,27 +66,24 @@ public class RagPipelineOrchestrator {
         this.preGenerationSteps = allPipelineSteps.stream()
                 .filter(step -> !(step instanceof GenerationStep))
                 .toList();
-
-        log.info("RagPipelineOrchestrator инициализирован. Пред-генерационных шагов: {}, Шаг генерации: {}.",
-                preGenerationSteps.size(), generationStep.getClass().getSimpleName());
     }
 
-    /**
-     * Выполняет полный RAG-конвейер для не-потокового (async) запроса.
-     */
     public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
-        // Используем deferContextual для безопасного доступа к requestId в реактивной цепочке
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
             return executePreGenerationPipeline(initialContext)
-                    .flatMap(generationStep::process)
+                    .flatMap(context -> metricService.recordTimer(
+                            "rag.step.generation",
+                            () -> generationStep.process(context)
+                    ))
                     .map(finalContext -> {
                         RagAnswer originalAnswer = finalContext.finalAnswer();
+
+                        // !!! ВАЖНО: Извлекаем чистый текст из JSON !!!
                         String cleanText = extractFinalAnswerText(originalAnswer.answer());
 
-                        // Создаем "чистый" ответ без JSON-оберток для клиента
                         RagAnswer cleanedAnswer = new RagAnswer(
                                 cleanText,
                                 originalAnswer.sourceCitations(),
@@ -117,7 +118,20 @@ public class RagPipelineOrchestrator {
                                 context.rerankedDocuments(),
                                 extractQueryHistory(context)
                         )
-                        .doOnNext(accumulator::append) // Накапливаем состояние
+                        .doOnNext(accumulator::append)
+                        .map(part -> {
+                            // В потоковом режиме мы не можем парсить JSON на лету, так как он приходит по частям.
+                            // Поэтому мы транслируем части как есть.
+                            // !!! ОДНАКО: Если клиент ожидает чистый текст, а мы шлем куски JSON, это проблема.
+                            // Для стриминга лучше НЕ использовать JSON-режим в промпте, если мы хотим стримить по токенам.
+                            // Либо клиент (фронтенд) должен уметь парсить стрим JSON, что сложно.
+
+                            // РЕШЕНИЕ: Для потокового режима мы будем отправлять сырые данные,
+                            // а "чистку" делать только в finalizeStream для логов.
+                            // Фронтенд должен быть готов к тому, что придет JSON, и уметь извлекать из него текст.
+                            // См. обновление MessageContent.tsx на фронтенде.
+                            return part;
+                        })
                         .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
             });
         });
@@ -125,7 +139,14 @@ public class RagPipelineOrchestrator {
 
     private Mono<RagFlowContext> executePreGenerationPipeline(RagFlowContext initialContext) {
         return Flux.fromIterable(preGenerationSteps)
-                .reduce(Mono.just(initialContext), (contextMono, step) -> contextMono.flatMap(step::process))
+                .reduce(Mono.just(initialContext), (contextMono, step) ->
+                        contextMono.flatMap(ctx ->
+                                metricService.recordTimer(
+                                        "rag.step." + step.getClass().getSimpleName(),
+                                        () -> step.process(ctx)
+                                )
+                        )
+                )
                 .flatMap(mono -> mono);
     }
 
@@ -137,21 +158,18 @@ public class RagPipelineOrchestrator {
         if (signal == SignalType.CANCEL) {
             log.warn("Поток RAG для задачи {} был отменен клиентом.", taskId);
         }
-
         // Формируем финальный ответ для аудита
         String rawAnswer = accumulator.getFullText();
         String cleanAnswer = extractFinalAnswerText(rawAnswer);
         // Если в потоке не пришел промпт (ошибка до генерации), берем из контекста
         String finalPrompt = accumulator.getFinalPrompt() != null ? accumulator.getFinalPrompt() :
                 (context.finalPrompt() != null ? context.finalPrompt().getContents() : "");
-
         RagAnswer finalAnswer = new RagAnswer(
                 cleanAnswer,
                 accumulator.getCitations(),
                 extractQueryHistory(context),
                 finalPrompt
         );
-
         // Запускаем постобработку (асинхронно, fire-and-forget)
         triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.rerankedDocuments(), finalPrompt);
     }
@@ -174,36 +192,33 @@ public class RagPipelineOrchestrator {
     }
 
     /**
-     * Парсит "грязный" ответ от LLM (который может содержать JSON) и извлекает чистый текст.
+     * Парсит "грязный" ответ от LLM (который может содержать JSON) и извлекает чистый текст из поля finalAnswer.
      */
     private String extractFinalAnswerText(String rawText) {
         if (rawText == null || rawText.isBlank()) return "";
-        // Простая эвристика: если начинается с {, пробуем парсить как JSON
-        if (!rawText.trim().startsWith("{")) return rawText;
 
-        try {
-            String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
-            if (jsonBlock.isEmpty()) return rawText;
+        // Используем JsonExtractorUtil для надежного поиска JSON-блока
+        String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
 
-            JsonNode rootNode = objectMapper.readTree(jsonBlock);
-            if (rootNode.has("finalAnswer")) {
-                return rootNode.get("finalAnswer").asText();
+        if (!jsonBlock.isEmpty()) {
+            try {
+                JsonNode rootNode = objectMapper.readTree(jsonBlock);
+                if (rootNode.has("finalAnswer")) {
+                    return rootNode.get("finalAnswer").asText();
+                }
+            } catch (Exception e) {
+                log.warn("Не удалось распарсить извлеченный JSON блок: {}", e.getMessage());
             }
-        } catch (Exception e) {
-            log.trace("Не удалось извлечь JSON из ответа (это нормально для потокового режима или если это просто текст): {}", e.getMessage());
         }
+
+        // Если JSON не найден или парсинг не удался, возвращаем исходный текст.
+        // Возможно, модель ответила без JSON, несмотря на инструкции.
         return rawText;
     }
 
-    /**
-     * Внутренний класс для накопления состояния потока.
-     * Не является потокобезопасным, но это допустимо, так как реактивный поток
-     * обрабатывает сигналы последовательно (serialized) в рамках одной подписки.
-     */
     @Getter
     private static class ResponseAccumulator {
         private final StringBuilder textBuilder = new StringBuilder();
-        // Используем обычный ArrayList, так как доступ последовательный
         private final List<SourceCitation> citations = new ArrayList<>();
         private String finalPrompt;
 

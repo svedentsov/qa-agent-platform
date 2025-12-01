@@ -59,7 +59,7 @@ public class DefaultVectorSearchService implements VectorSearchService {
                     .similarityThreshold(threshold)
                     .filterExpression(filter)
                     .build();
-            return metricService.recordTimer("rag.retrieval.vectors.single",
+            return metricService.recordTimerSync("rag.retrieval.vectors.single",
                     () -> vectorStore.similaritySearch(request));
         } catch (DataAccessException e) {
             log.error("Ошибка доступа к векторному хранилищу: '{}'", query, e);

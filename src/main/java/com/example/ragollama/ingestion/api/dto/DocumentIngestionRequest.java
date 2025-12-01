@@ -24,8 +24,9 @@ public record DocumentIngestionRequest(
         @Size(max = 255, message = "Имя источника не должно превышать 255 символов")
         String sourceName,
 
-        @Schema(description = "Полный текст документа", requiredMode = Schema.RequiredMode.REQUIRED, example = "При нажатии на кнопку 'Сохранить' приложение падает...")
+        @Schema(description = "Полный текст документа", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "Текст документа не может быть пустым")
+        @Size(max = 10_000_000, message = "Текст документа слишком большой (макс 10МБ)")
         String text,
 
         @Schema(description = "Опциональная карта с метаданными для фильтрации", example = "{\"doc_type\": \"test_case\", \"priority\": \"High\"}")

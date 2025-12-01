@@ -74,7 +74,6 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                 .flatMapMany(session ->
                         chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                                 .flatMapMany(history ->
-                                        // ИСПРАВЛЕНО: createPrompt теперь возвращает Mono<Prompt>, используем flatMapMany
                                         codeGenerationService.createPrompt(request.toCodeGenerationRequest())
                                                 .flatMapMany(prompt -> {
                                                     String finalPromptContent = prompt.getContents();

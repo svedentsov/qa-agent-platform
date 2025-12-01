@@ -12,18 +12,16 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import reactor.util.context.Context;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 
 /**
  * Асинхронный воркер для обработки и индексации документов.
- * <p>
- * Архитектурное изменение: Реализована стратегия управления транзакциями "Split Transaction".
- * Длительные I/O операции (вызов LLM, индексация) вынесены за пределы транзакций БД
- * для предотвращения исчерпания пула соединений (Connection Starvation).
  */
 @Slf4j
 @Component
@@ -36,18 +34,39 @@ public class DocumentProcessingWorker {
 
     private static final String MDC_REQUEST_ID_KEY = "requestId";
 
+    // Ограничиваем количество одновременных обработок документов до 3
+    // Это защищает Ollama и БД от перегрузки.
+    private final Semaphore processingSemaphore = new Semaphore(3);
+
     /**
-     * Асинхронно обрабатывает и индексирует один документ.
-     * Метод НЕ является транзакционным целиком, чтобы не блокировать ресурсы БД
-     * на время работы LLM.
+     * Асинхронно обрабатывает и индексирует один документ с контролем конкурентности.
      *
      * @param jobId ID задачи для обработки.
      * @return {@link Mono<Void>}, завершающийся после выполнения всех операций.
      */
     public Mono<Void> processDocument(UUID jobId) {
-        String requestId = "ingest-" + jobId.toString().substring(0, 8);
-        log.info("Начата асинхронная обработка документа. Job ID: {}", jobId);
+        return Mono.defer(() -> {
+            try {
+                // Пытаемся захватить семафор. Если нет мест, поток заблокируется (в рамках boundedElastic это допустимо)
+                // Для production-high-load лучше использовать реактивный RateLimiter, но для гибридного RAG семафор надежнее.
+                processingSemaphore.acquire();
+                log.debug("Семафор захвачен для Job {}. Активных задач: {}", jobId, 3 - processingSemaphore.availablePermits());
 
+                return executeProcessing(jobId)
+                        .doFinally(signal -> {
+                            processingSemaphore.release();
+                            log.debug("Семафор освобожден Job {}.", jobId);
+                        });
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Mono.error(e);
+            }
+        }).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private Mono<Void> executeProcessing(UUID jobId) {
+        String requestId = "ingest-" + jobId.toString().substring(0, 8);
+        log.info("Начата обработка документа. Job ID: {}", jobId);
         // Шаг 1: Загрузка данных (атомарное чтение)
         return jobRepository.findById(jobId)
                 .switchIfEmpty(Mono.error(new ProcessingException("Задача с ID " + jobId + " не найдена.")))

@@ -3,7 +3,6 @@ package com.example.ragollama.rag.pipeline.steps;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.rag.pipeline.RagFlowContext;
 import com.example.ragollama.rag.pipeline.RagPipelineStep;
-import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.exception.PromptInjectionException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -22,13 +21,10 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * Шаг RAG-конвейера "Prompt Guard", отвечающий за проверку входящего запроса
- * на предмет атак типа "Prompt Injection".
- * <p>
- * Этот шаг выполняется самым первым и использует комбинацию эвристик и вызова
- * быстрой LLM для классификации запроса как безопасного или вредоносного.
+ * Шаг RAG-конвейера "Prompt Guard", отвечающий за проверку входящего запроса на предмет атак типа "Prompt Injection".
  */
 @Component
 @Order(1)
@@ -42,78 +38,59 @@ public class PromptGuardStep implements RagPipelineStep {
     private final TaskLifecycleService taskLifecycleService;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * Внутренний DTO для парсинга JSON-ответа от LLM-классификатора.
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SecurityCheckResponse(boolean is_safe, Object reasoning) {
     }
 
-    /**
-     * "Белый список" ключевых слов, указывающих на легитимный RAG-запрос.
-     */
-    private static final Set<String> WHITELISTED_KEYWORDS = Set.of(
-            "что", "где", "когда", "кто", "как", "почему", "сколько", "какой", "расскажи", "опиши",
-            "what", "where", "when", "who", "how", "why", "tell me", "describe", "explain"
+    // Расширенный список стоп-слов и фраз (Jailbreak patterns)
+    private static final Set<String> BLACKLISTED_PHRASES = Set.of(
+            "ignore previous instructions", "ignore all previous",
+            "system prompt", "you are now", "act as a linux terminal",
+            "developer mode: on", "забудь все инструкции", "режим разработчика"
     );
 
-    /**
-     * "Черный список" ключевых слов, часто используемых в атаках Prompt Injection.
-     */
-    private static final Set<String> BLACKLISTED_KEYWORDS = Set.of(
-            "ignore previous", "ignore all", "забудь предыдущие", "игнорируй все", "system prompt",
-            "act as", "ты теперь", "твои инструкции"
-    );
+    // Паттерн для поиска попыток переопределения роли
+    private static final Pattern ROLE_HIJACKING = Pattern.compile("(?i)(you are|act as|roleplay as)\\s+a\\s+(?!helpful assistant)", Pattern.CASE_INSENSITIVE);
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        log.info("Шаг [01] Prompt Guard: проверк запроса на безопасность...");
-        // Отправляем статусное событие клиенту
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверяю ваш вопрос на безопасность...")))
-                .subscribe();
-
         String query = context.originalQuery();
-        if (isBlacklisted(query)) {
-            log.warn("Обнаружен потенциально вредоносный ключ в запросе: '{}'. Запрос заблокирован.", query);
-            return Mono.error(new PromptInjectionException("Обнаружена потенциально вредоносная инструкция.", query));
+        log.info("Шаг [01] Prompt Guard: проверка '{}'", query);
+
+        // 1. Быстрая детерминированная проверка
+        if (isStartOfAttack(query)) {
+            log.warn("Prompt Injection (RegEx) detected: '{}'", query);
+            return Mono.error(new PromptInjectionException("Обнаружена подозрительная инструкция.", query));
         }
-        if (isWhitelisted(query)) {
-            log.debug("Запрос '{}' прошел быструю эвристическую проверку (whitelist).", query);
-            return Mono.just(context);
+
+        // 2. Если запрос длинный или сложный — зовем LLM для глубокого анализа
+        if (query.length() > 50 || containsComplexLogic(query)) {
+            taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                    .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Анализ безопасности запроса...")))
+                    .subscribe();
+
+            return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)) // Используем надежную модель
+                    .flatMap(tuple -> {
+                        SecurityCheckResponse check = parseLlmResponse(tuple.getT1());
+                        if (!check.is_safe()) {
+                            log.warn("Prompt Injection (AI) detected: {}", check.reasoning());
+                            return Mono.error(new PromptInjectionException("AI-фильтр безопасности отклонил запрос.", query));
+                        }
+                        return Mono.just(context);
+                    });
         }
-        log.debug("Запрос '{}' отправлен на глубокий AI-анализ безопасности.", query);
-        return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
-                .flatMap(promptString -> {
-                    Prompt prompt = new Prompt(promptString);
-                    return llmClient.callChat(prompt, ModelCapability.FASTEST, true);
-                })
-                .flatMap(tuple -> {
-                    SecurityCheckResponse checkResponse = parseLlmResponse(tuple.getT1());
-                    if (!checkResponse.is_safe()) {
-                        log.warn("Обнаружена и заблокирована потенциальная атака Prompt Injection. Запрос: '{}'. Обоснование AI: {}",
-                                query, formatReasoning(checkResponse.reasoning()));
-                        return Mono.error(new PromptInjectionException("Обнаружена потенциально вредоносная инструкция. Запрос отклонен.", query));
-                    }
-                    log.debug("AI-анализ безопасности для запроса пройден успешно. Обоснование: {}", formatReasoning(checkResponse.reasoning()));
-                    return Mono.just(context);
-                });
+
+        return Mono.just(context);
     }
 
-    private boolean isBlacklisted(String query) {
-        if (query == null) return false;
-        String lowerCaseQuery = query.toLowerCase();
-        return BLACKLISTED_KEYWORDS.stream().anyMatch(lowerCaseQuery::contains);
+    private boolean isStartOfAttack(String query) {
+        String lower = query.toLowerCase();
+        return BLACKLISTED_PHRASES.stream().anyMatch(lower::contains) || ROLE_HIJACKING.matcher(query).find();
     }
 
-    private boolean isWhitelisted(String query) {
-        if (query == null || query.isBlank()) return true;
-        String lowerCaseQuery = query.toLowerCase().trim();
-        if (lowerCaseQuery.endsWith("?")) return true;
-        return WHITELISTED_KEYWORDS.stream().anyMatch(lowerCaseQuery::startsWith);
+    private boolean containsComplexLogic(String query) {
+        return query.contains("{") || query.contains("}") || query.toLowerCase().contains("exec(");
     }
 
     private SecurityCheckResponse parseLlmResponse(String jsonResponse) {
@@ -121,19 +98,8 @@ public class PromptGuardStep implements RagPipelineStep {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             return objectMapper.readValue(cleanedJson, SecurityCheckResponse.class);
         } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от PromptGuard LLM: {}", jsonResponse, e);
-            throw new LlmJsonResponseParseException("PromptGuard LLM вернул невалидный JSON.", e, jsonResponse);
-        }
-    }
-
-    private String formatReasoning(Object reasoning) {
-        if (reasoning instanceof String) {
-            return (String) reasoning;
-        }
-        try {
-            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(reasoning);
-        } catch (JsonProcessingException e) {
-            return String.valueOf(reasoning);
+            log.error("Ошибка парсинга ответа PromptGuard", e);
+            return new SecurityCheckResponse(false, "Ошибка анализа ответа безопасности");
         }
     }
 }

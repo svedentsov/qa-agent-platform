@@ -38,36 +38,50 @@ const cleanRagContent = (text: string): string => {
     if (!text) return '';
     const trimmed = text.trim();
 
-    // Эвристика: если похоже на начало нашего JSON-ответа
-    if (trimmed.startsWith('{') && (trimmed.includes('"extractedFacts"') || trimmed.includes('"finalAnswer"'))) {
+    // Эвристика 1: Полный валидный JSON
+    if ((trimmed.startsWith('{') || trimmed.startsWith('```json')) && (trimmed.includes('"finalAnswer"'))) {
         try {
-            // Попытка 1: Если JSON валиден (генерация завершена)
-            const parsed = JSON.parse(trimmed);
+            // Пытаемся извлечь JSON блок, если он в markdown
+            let jsonString = trimmed;
+            const matchMarkdown = /```json\s*([\s\S]*?)\s*```/.exec(trimmed);
+            if (matchMarkdown) {
+                jsonString = matchMarkdown[1];
+            }
+
+            const parsed = JSON.parse(jsonString);
             if (parsed.finalAnswer) {
                 return parsed.finalAnswer;
             }
         } catch (e) {
-            // Попытка 2: Потоковый/невалидный JSON. Используем Regex для извлечения finalAnswer.
-            // Ищем контент после "finalAnswer": " и до конца (или до закрывающей кавычки)
-            const match = /"finalAnswer"\s*:\s*"(.*)/s.exec(text);
-            if (match && match[1]) {
-                // Убираем экранирование и потенциальный "хвост" JSON
-                let content = match[1];
-                // Если строка заканчивается на "}", скорее всего это конец JSON, убираем его
-                if (content.endsWith('"}')) {
-                     content = content.slice(0, -2);
-                } else if (content.endsWith('"} \n')) { // Возможные пробелы
-                     content = content.slice(0, -4); // Примерно
-                }
-
-                // Простая замена экранированных символов, характерных для JSON
-                return content
-                    .replace(/\\n/g, '\n')
-                    .replace(/\\"/g, '"')
-                    .replace(/\\\\/g, '\\');
-            }
+            // Игнорируем ошибки парсинга, идем к эвристике 2
         }
     }
+
+    // Эвристика 2: Потоковый/невалидный JSON (RegEx)
+    // Ищем контент поля finalAnswer.
+    // Поддерживает многострочный текст и экранированные кавычки.
+    const match = /"finalAnswer"\s*:\s*"(.*?)(?:"\s*}|$)/s.exec(text);
+
+    if (match && match[1]) {
+        let content = match[1];
+
+        // Ручная обработка экранированных символов JSON
+        return content
+            .replace(/\\n/g, '\n')
+            .replace(/\\r/g, '')
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, '\\')
+            .replace(/\\t/g, '\t');
+    }
+
+    // Если это просто JSON, но мы не смогли извлечь finalAnswer, возможно, он еще пишется.
+    // В этом случае лучше пока ничего не показывать или показать "Генерация ответа...",
+    // чем показывать сырой JSON.
+    if (trimmed.startsWith('{"extractedFacts":') && !trimmed.includes('"finalAnswer":')) {
+         return "...анализ фактов...";
+    }
+
+    // Если не похоже на JSON-структуру RAG, возвращаем как есть
     return text;
 };
 

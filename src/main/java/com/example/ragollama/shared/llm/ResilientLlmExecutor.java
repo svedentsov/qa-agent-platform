@@ -74,7 +74,7 @@ public class ResilientLlmExecutor {
      * @return {@link Flux} с примененными политиками.
      */
     public <T> Flux<T> executeStream(Supplier<Flux<T>> fluxSupplier) {
-        return metricService.recordTimer("llm.requests.stream", () ->
+        return metricService.recordTimerFlux("llm.requests.stream", () ->
                 Flux.defer(fluxSupplier)
                         .transformDeferred(RetryOperator.of(retry))
                         .transformDeferred(TimeLimiterOperator.of(timeLimiter))

@@ -2,8 +2,6 @@ package com.example.ragollama.shared.llm;
 
 import com.example.ragollama.agent.finops.domain.LlmUsageTracker;
 import com.example.ragollama.consciousness.SystemPromptAdvisor;
-import com.example.ragollama.shared.llm.model.LlmResponse;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.api.OllamaOptions;
 import org.springframework.stereotype.Component;
@@ -13,9 +11,7 @@ import reactor.util.function.Tuple2;
 import reactor.util.function.Tuples;
 
 /**
- * Клиент-оркестратор для взаимодействия с LLM, адаптированный для Project Reactor.
- * Включает корректную логику трекинга использования токенов для потоковых ответов
- * и контекстно-зависимое применение "личности" AI.
+ * Клиент-оркестратор для взаимодействия с LLM.
  */
 @Component
 public class LlmClient {
@@ -26,14 +22,6 @@ public class LlmClient {
     private final SystemPromptAdvisor systemPromptAdvisor;
     private final LlmUsageTracker usageTracker;
 
-    /**
-     * Конструктор для внедрения зависимостей.
-     * @param llmGateway Низкоуровневый шлюз для вызова LLM.
-     * @param llmRouterService Сервис для выбора модели.
-     * @param resilientExecutor Декоратор для отказоустойчивости.
-     * @param systemPromptAdvisor Сервис для внедрения "личности".
-     * @param usageTracker Сервис для трекинга использования.
-     */
     public LlmClient(
             LlmGateway llmGateway,
             LlmRouterService llmRouterService,
@@ -49,50 +37,35 @@ public class LlmClient {
     }
 
     /**
-     * Выполняет асинхронный, не-потоковый вызов к LLM с настройками по умолчанию.
-     * Не применяет "личность" и не запрашивает JSON-формат.
-     *
-     * @param prompt     Промпт для LLM.
-     * @param capability Требуемый уровень возможностей модели.
-     * @return {@link Mono} с кортежем (Tuple2), содержащим текстовый ответ и сам промпт.
+     * Базовый метод вызова чата.
      */
     public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability) {
         return callChat(prompt, capability, false, false);
     }
 
     /**
-     * Выполняет асинхронный, не-потоковый вызов к LLM с указанием формата ответа.
-     * Не применяет "личность". Этот метод обеспечивает обратную совместимость для агентов.
-     *
-     * @param prompt     Промпт для LLM.
-     * @param capability Требуемый уровень возможностей модели.
-     * @param isJson     {@code true}, если требуется ответ в формате JSON.
-     * @return {@link Mono} с кортежем (Tuple2), содержащим текстовый ответ и сам промпт.
+     * Метод для вызова с ожиданием JSON (используется агентами).
+     * Агентам обычно НЕ нужна "личность" (болтовня), им нужны четкие инструкции.
      */
     public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson) {
+        // Для технических агентов личность отключаем по умолчанию, чтобы не сбивать JSON-вывод
         return callChat(prompt, capability, isJson, false);
     }
 
     /**
-     * Выполняет асинхронный, не-потоковый вызов к LLM с полным набором опций.
-     *
-     * @param prompt           Промпт для LLM.
-     * @param capability       Требуемый уровень возможностей модели.
-     * @param isJson           {@code true}, если требуется ответ в формате JSON.
-     * @param applyPersonality {@code true}, если необходимо применить поведенческую инструкцию.
-     * @return {@link Mono} с кортежем (Tuple2), содержащим текстовый ответ и сам промпт.
+     * Полный метод вызова.
      */
-    public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson, boolean applyPersonality) {
-        Mono<String> personalityMono = applyPersonality
-                ? systemPromptAdvisor.getPersonalityInjection().defaultIfEmpty("")
+    public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt) {
+        Mono<String> systemInstructionMono = applySystemPrompt
+                ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), personalityMono)
+        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
                 .flatMap(tuple -> {
                     String modelName = tuple.getT1();
-                    String personalityInjection = tuple.getT2();
+                    String systemInstruction = tuple.getT2();
 
-                    Prompt finalPrompt = injectPersonality(prompt, personalityInjection);
+                    Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaOptions options = buildOptions(modelName, isJson);
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
@@ -104,34 +77,25 @@ public class LlmClient {
     }
 
     /**
-     * Выполняет потоковый вызов к LLM с настройками по умолчанию (без применения "личности").
-     *
-     * @param prompt     Промпт для LLM.
-     * @param capability Требуемый уровень возможностей модели.
-     * @return {@link Flux}, который будет эмитить части ответа по мере их генерации.
+     * Потоковый чат (используется для RAG и общения с пользователем).
+     * Здесь системный промпт всегда полезен.
      */
     public Flux<String> streamChat(Prompt prompt, ModelCapability capability) {
-        return streamChat(prompt, capability, false);
+        // Для чата с пользователем включаем системный промпт по умолчанию
+        return streamChat(prompt, capability, true);
     }
 
-    /**
-     * Выполняет потоковый вызов к LLM с контекстно-зависимым применением "личности".
-     *
-     * @param prompt           Промпт для LLM.
-     * @param capability       Требуемый уровень возможностей модели.
-     * @param applyPersonality {@code true}, если необходимо применить поведенческую инструкцию.
-     * @return {@link Flux}, который будет эмитить части ответа по мере их генерации.
-     */
-    public Flux<String> streamChat(Prompt prompt, ModelCapability capability, boolean applyPersonality) {
-        Mono<String> personalityMono = applyPersonality
-                ? systemPromptAdvisor.getPersonalityInjection().defaultIfEmpty("")
+    public Flux<String> streamChat(Prompt prompt, ModelCapability capability, boolean applySystemPrompt) {
+        Mono<String> systemInstructionMono = applySystemPrompt
+                ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), personalityMono)
+        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
                 .flatMapMany(tuple -> {
                     String modelName = tuple.getT1();
-                    String personalityInjection = tuple.getT2();
-                    Prompt finalPrompt = injectPersonality(prompt, personalityInjection);
+                    String systemInstruction = tuple.getT2();
+
+                    Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaOptions options = buildOptions(modelName, false);
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options))
@@ -139,11 +103,11 @@ public class LlmClient {
                 });
     }
 
-    private Prompt injectPersonality(Prompt originalPrompt, String injection) {
-        if (injection == null || injection.isBlank()) {
+    private Prompt injectSystemMessage(Prompt originalPrompt, String systemInstruction) {
+        if (systemInstruction == null || systemInstruction.isBlank()) {
             return originalPrompt;
         }
-        String newContent = injection + "\n\n---\n\n" + originalPrompt.getContents();
+        String newContent = systemInstruction + "\n\n" + originalPrompt.getContents();
         return new Prompt(newContent, originalPrompt.getOptions());
     }
 
@@ -154,13 +118,5 @@ public class LlmClient {
             options.setFormat("json");
         }
         return options;
-    }
-
-    private LlmResponse toLlmResponse(ChatResponse chatResponse) {
-        return new LlmResponse(
-                chatResponse.getResult().getOutput().getText(),
-                chatResponse.getMetadata().getUsage(),
-                chatResponse.getMetadata()
-        );
     }
 }

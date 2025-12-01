@@ -3,11 +3,11 @@ package com.example.ragollama.indexing;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.knowledgegraph.domain.GraphStorageService;
 import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
+import com.example.ragollama.cognitive.KnowledgeGraphExtractorAgent;
 import com.example.ragollama.indexing.model.KnowledgeSourceVersion;
 import com.example.ragollama.ingestion.TextSplitterService;
 import com.example.ragollama.ingestion.cleaning.DataCleaningService;
 import com.example.ragollama.optimization.VectorStoreRepository;
-import com.example.ragollama.cognitive.KnowledgeGraphExtractorAgent;
 import com.example.ragollama.shared.caching.VectorCacheService;
 import com.example.ragollama.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +27,7 @@ import java.util.Optional;
 
 /**
  * Сервис, реализующий унифицированный и версионируемый конвейер для индексации.
- * Вместо перезаписи, создает новые версии документов, сохраняя полную историю знаний.
+ * Обеспечивает заполнение метаданных безопасности для RBAC.
  */
 @Slf4j
 @Service
@@ -49,10 +49,6 @@ public class IndexingPipelineService {
 
     /**
      * Выполняет полный, транзакционный и версионируемый процесс индексации документа.
-     * <p>
-     * Создает новую запись о версии в `knowledge_source_versions`, а затем
-     * индексирует чанки нового контента, связывая их с этой новой версией.
-     * Старые версии чанков не удаляются, обеспечивая полную историчность.
      *
      * @param request DTO с данными для индексации.
      * @return {@link Mono<Void>}, завершающийся после выполнения индексации.
@@ -75,6 +71,17 @@ public class IndexingPipelineService {
 
                     Map<String, Object> baseMetadata = new HashMap<>();
                     Optional.ofNullable(request.metadata()).ifPresent(baseMetadata::putAll);
+
+                    // === Security Metadata Enhancement ===
+                    // Гарантируем наличие полей для RBAC фильтрации
+                    baseMetadata.putIfAbsent("is_public", false);
+                    if (!baseMetadata.containsKey("owner")) {
+                        // Если владелец не передан явно, используем system или warning
+                        log.warn("Документ '{}' индексируется без указания владельца (owner). Устанавливается 'system'.", request.sourceName());
+                        baseMetadata.put("owner", "system");
+                    }
+                    // ======================================
+
                     baseMetadata.put("source", request.sourceName());
                     baseMetadata.put("documentId", request.documentId());
                     baseMetadata.put("embedding_model_version", this.embeddingModelVersion);
@@ -88,9 +95,8 @@ public class IndexingPipelineService {
                         return Mono.empty();
                     }
 
-                    // VectorStore добавление может быть блокирующим, но оно обычно быстрое или выполняется в пуле.
-                    // Для безопасности можно вынести в boundedElastic, но пока оставим так, если VectorStore реактивный.
-                    // Spring AI VectorStore пока часто синхронный. Если возникнут проблемы, обернем в fromCallable.
+                    // Spring AI VectorStore операции часто блокирующие, оборачиваем при необходимости,
+                    // но здесь оставим Mono.fromRunnable для реактивной цепочки.
                     return Mono.fromRunnable(() -> {
                                 vectorStore.add(chunks);
                                 vectorCacheService.evictAll();
@@ -99,15 +105,17 @@ public class IndexingPipelineService {
                             })
                             .thenMany(Flux.fromIterable(chunks))
                             .flatMap(chunk ->
-                                    // Асинхронный вызов агента экстракции графа
+                                    // Асинхронный вызов агента экстракции графа (параллельно для чанков)
                                     knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
                                             .doOnNext(result -> {
+                                                // Обработка результата графа (fire-and-forget в рамках потока)
                                                 KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
-                                                if (graph == null) {
-                                                    return;
-                                                }
+                                                if (graph == null) return;
+
                                                 if (graph.nodes() != null) {
-                                                    graph.nodes().forEach(node -> graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe());
+                                                    graph.nodes().forEach(node ->
+                                                            graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe()
+                                                    );
                                                 }
                                                 if (graph.relationships() != null) {
                                                     graph.relationships().forEach(rel -> {
@@ -123,10 +131,7 @@ public class IndexingPipelineService {
     }
 
     /**
-     * Асинхронно и идемпотентно удаляет все чанки, связанные с документом, из векторного хранилища.
-     *
-     * @param request Запрос, содержащий `documentId` для удаления.
-     * @return {@link Mono<Void>}, завершающийся после удаления.
+     * Асинхронно удаляет все чанки, связанные с документом.
      */
     @Transactional
     public Mono<Void> delete(IndexingRequest request) {
@@ -145,9 +150,6 @@ public class IndexingPipelineService {
 
     /**
      * Асинхронно удаляет все чанки для списка идентификаторов документов.
-     *
-     * @param documentIds Список ID документов.
-     * @return Mono с количеством удаленных чанков.
      */
     @Transactional
     public Mono<Long> delete(List<String> documentIds) {

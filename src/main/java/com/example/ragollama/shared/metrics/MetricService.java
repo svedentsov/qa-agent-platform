@@ -5,14 +5,14 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.function.Supplier;
 
 /**
- * Сервис для централизованного управления метриками Micrometer.
- * Предоставляет удобные методы для инкремента счетчиков и измерения времени выполнения
- * операций. Включает метрики для RAG-конвейера, такие как количество найденных
- * документов и результаты проверки "обоснованности" (grounding) и цитирования ответов.
+ * Сервис для централизованного управления метриками.
+ * Поддерживает реактивные таймеры для Mono и Flux, а также синхронные вызовы.
  */
 @Service
 public class MetricService {
@@ -29,74 +29,47 @@ public class MetricService {
     private final Counter verificationPassedCounter;
     private final Counter verificationFailedCounter;
 
-    /**
-     * Конструктор, который инициализирует реестр метрик и создает все необходимые счетчики.
-     *
-     * @param meterRegistry Реестр метрик, предоставляемый Spring Boot Actuator.
-     */
     public MetricService(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
-        this.cacheHitCounter = Counter.builder("cache.requests")
-                .tag("result", "hit")
-                .description("Количество попаданий в кэш")
-                .register(meterRegistry);
-
-        this.cacheMissCounter = Counter.builder("cache.requests")
-                .tag("result", "miss")
-                .description("Количество промахов кэша")
-                .register(meterRegistry);
-
-        this.emptyRetrievalCounter = Counter.builder("rag.retrieval.results")
-                .tag("status", "empty")
-                .description("Количество RAG-запросов, для которых поиск не нашел ни одного документа.")
-                .register(meterRegistry);
-
-        this.successfulRetrievalCounter = Counter.builder("rag.retrieval.results")
-                .tag("status", "found")
-                .description("Количество RAG-запросов, для которых поиск нашел хотя бы один документ.")
-                .register(meterRegistry);
-
-        this.retrievedDocumentsSummary = DistributionSummary.builder("rag.retrieval.documents.count")
-                .description("Распределение количества документов, найденных на этапе Retrieval.")
-                .baseUnit("documents")
-                .register(meterRegistry);
-
-        this.trustScoreSummary = DistributionSummary.builder("rag.trust.score")
-                .description("Распределение оценок доверия (Trust Score) для сгенерированных RAG-ответов.")
-                .baseUnit("points")
-                .scale(100)
-                .register(meterRegistry);
-
-        this.groundedCounter = Counter.builder("rag.grounding.checks")
-                .tag("result", "grounded")
-                .description("Количество ответов, которые были успешно верифицированы как основанные на контексте.")
-                .register(meterRegistry);
-
-        this.ungroundedCounter = Counter.builder("rag.grounding.checks")
-                .tag("result", "ungrounded")
-                .description("Количество ответов, которые не прошли проверку на 'обоснованность' (потенциальные галлюцинации).")
-                .register(meterRegistry);
-
-        this.verificationPassedCounter = Counter.builder("rag.verification.checks")
-                .tag("result", "passed")
-                .description("Количество RAG-ответов, успешно прошедших верификацию цитирования.")
-                .register(meterRegistry);
-
-        this.verificationFailedCounter = Counter.builder("rag.verification.checks")
-                .tag("result", "failed")
-                .description("Количество RAG-ответов, не прошедших верификацию (потенциальные галлюцинации).")
-                .register(meterRegistry);
+        this.cacheHitCounter = Counter.builder("cache.requests").tag("result", "hit").register(meterRegistry);
+        this.cacheMissCounter = Counter.builder("cache.requests").tag("result", "miss").register(meterRegistry);
+        this.emptyRetrievalCounter = Counter.builder("rag.retrieval.results").tag("status", "empty").register(meterRegistry);
+        this.successfulRetrievalCounter = Counter.builder("rag.retrieval.results").tag("status", "found").register(meterRegistry);
+        this.retrievedDocumentsSummary = DistributionSummary.builder("rag.retrieval.documents.count").baseUnit("documents").register(meterRegistry);
+        this.trustScoreSummary = DistributionSummary.builder("rag.trust.score").baseUnit("points").scale(100).register(meterRegistry);
+        this.groundedCounter = Counter.builder("rag.grounding.checks").tag("result", "grounded").register(meterRegistry);
+        this.ungroundedCounter = Counter.builder("rag.grounding.checks").tag("result", "ungrounded").register(meterRegistry);
+        this.verificationPassedCounter = Counter.builder("rag.verification.checks").tag("result", "passed").register(meterRegistry);
+        this.verificationFailedCounter = Counter.builder("rag.verification.checks").tag("result", "failed").register(meterRegistry);
     }
 
     /**
-     * Измеряет и записывает время выполнения для заданной операции.
-     *
-     * @param metricName Имя таймера (метрики).
-     * @param supplier   Операция (в виде {@link Supplier}), время выполнения которой нужно измерить.
-     * @param <T>        Тип результата операции.
-     * @return Результат выполнения операции.
+     * Реактивный таймер для Mono.
      */
-    public <T> T recordTimer(String metricName, Supplier<T> supplier) {
+    public <T> Mono<T> recordTimer(String metricName, Supplier<Mono<T>> operation) {
+        return Mono.defer(() -> {
+            Timer.Sample sample = Timer.start(meterRegistry);
+            return operation.get()
+                    .doOnTerminate(() -> sample.stop(meterRegistry.timer(metricName)));
+        });
+    }
+
+    /**
+     * Реактивный таймер для Flux.
+     * Замеряет время от подписки до завершения (complete или error).
+     */
+    public <T> Flux<T> recordTimerFlux(String metricName, Supplier<Flux<T>> operation) {
+        return Flux.defer(() -> {
+            Timer.Sample sample = Timer.start(meterRegistry);
+            return operation.get()
+                    .doOnTerminate(() -> sample.stop(meterRegistry.timer(metricName)));
+        });
+    }
+
+    /**
+     * Синхронный таймер для блокирующих вызовов.
+     */
+    public <T> T recordTimerSync(String metricName, Supplier<T> supplier) {
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
             return supplier.get();
@@ -105,78 +78,34 @@ public class MetricService {
         }
     }
 
-    /**
-     * Увеличивает счетчик попаданий в кэш.
-     */
     public void incrementCacheHit() {
         cacheHitCounter.increment();
     }
 
-    /**
-     * Увеличивает счетчик промахов кэша.
-     */
     public void incrementCacheMiss() {
         cacheMissCounter.increment();
     }
 
-    /**
-     * Увеличивает счетчик ошибок API для заданного HTTP-статуса.
-     *
-     * @param status HTTP-статус код ошибки.
-     */
     public void incrementApiError(int status) {
-        Counter.builder("api.errors.total")
-                .tag("status", String.valueOf(status))
-                .description("Общее количество ошибок API по коду статуса")
-                .register(meterRegistry)
-                .increment();
+        Counter.builder("api.errors.total").tag("status", String.valueOf(status)).register(meterRegistry).increment();
     }
 
-    /**
-     * Записывает метрики, связанные с результатом этапа извлечения (Retrieval).
-     *
-     * @param count количество найденных документов.
-     */
     public void recordRetrievedDocumentsCount(int count) {
-        if (count == 0) {
-            emptyRetrievalCounter.increment();
-        } else {
-            successfulRetrievalCounter.increment();
-        }
+        if (count == 0) emptyRetrievalCounter.increment();
+        else successfulRetrievalCounter.increment();
         retrievedDocumentsSummary.record(count);
     }
 
-    /**
-     * Записывает результат проверки "обоснованности" (grounding) ответа.
-     *
-     * @param isGrounded {@code true}, если ответ основан на контексте, иначе {@code false}.
-     */
     public void recordGroundingResult(boolean isGrounded) {
-        if (isGrounded) {
-            groundedCounter.increment();
-        } else {
-            ungroundedCounter.increment();
-        }
+        if (isGrounded) groundedCounter.increment();
+        else ungroundedCounter.increment();
     }
 
-    /**
-     * Записывает результат проверки цитирования источников.
-     *
-     * @param isValid {@code true}, если проверка пройдена, иначе {@code false}.
-     */
     public void recordVerificationResult(boolean isValid) {
-        if (isValid) {
-            verificationPassedCounter.increment();
-        } else {
-            verificationFailedCounter.increment();
-        }
+        if (isValid) verificationPassedCounter.increment();
+        else verificationFailedCounter.increment();
     }
 
-    /**
-     * Записывает вычисленную оценку доверия (Trust Score) в метрики.
-     *
-     * @param score Оценка доверия от 0 до 100.
-     */
     public void recordTrustScore(int score) {
         trustScoreSummary.record(score);
     }

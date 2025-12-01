@@ -3,7 +3,6 @@ package com.example.ragollama.scaffolding;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
-import com.example.ragollama.consciousness.CoreEmotionStateService;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.web.FileManagerProperties;
 import jakarta.annotation.PostConstruct;
@@ -23,10 +22,7 @@ import java.nio.file.Paths;
 import java.util.Map;
 
 /**
- * L6 Агент-Инструмент для внесения изменений в собственную кодовую базу или конфигурацию.
- * <p>
- * Является самым привилегированным и потенциально опасным агентом.
- * Его выполнение всегда требует утверждения человеком.
+ * L2 Агент-Инструмент для внесения изменений в собственную кодовую базу.
  */
 @Slf4j
 @Component
@@ -34,37 +30,23 @@ import java.util.Map;
 public class SelfModificationAgent implements ToolAgent {
 
     private final FileManagerProperties properties;
-    private final CoreEmotionStateService emotionStateService;
     private Path projectRoot;
 
-    /**
-     * Инициализирует сервис после внедрения зависимостей.
-     * Определяет и нормализует корневую директорию проекта для обеспечения безопасности.
-     */
     @PostConstruct
     public void init() {
         this.projectRoot = Paths.get(properties.getProjectRootDir()).toAbsolutePath().normalize();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "self-modification";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Применяет diff-патч к файлу в исходном коде проекта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("file_path") &&
@@ -72,46 +54,19 @@ public class SelfModificationAgent implements ToolAgent {
     }
 
     /**
-     * {@inheritDoc}
-     * <p>
-     * Самомодификация — это операция наивысшего риска. Она **всегда**
-     * должна требовать явного утверждения человеком.
+     * Критически важная проверка безопасности.
+     * Любая модификация кода должна быть одобрена оператором.
      */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        // Шаг 0: Проверка состояния системы
-        return emotionStateService.getCurrentState()
-                .flatMap(state -> {
-                    if (state.getFatigue() > 0.9) {
-                        log.warn("SelfModificationAgent: Отказ в выполнении. Уровень усталости (Fatigue) слишком высок: {}", state.getFatigue());
-                        return Mono.just(new AgentResult(
-                                getName(),
-                                AgentResult.Status.FAILURE,
-                                "СИСТЕМА СЛИШКОМ НЕСТАБИЛЬНА. Усталость > 90%. Операция самомодификации отменена во избежание ошибок.",
-                                Map.of("currentFatigue", state.getFatigue())
-                        ));
-                    }
-                    if (state.getConfidence() < 0.2) {
-                        log.warn("SelfModificationAgent: Отказ. Слишком низкая уверенность: {}", state.getConfidence());
-                        return Mono.just(new AgentResult(
-                                getName(),
-                                AgentResult.Status.FAILURE,
-                                "НЕДОСТАТОЧНО УВЕРЕННОСТИ. Я не доверяю своему решению. Операция отменена.",
-                                Map.of("currentConfidence", state.getConfidence())
-                        ));
-                    }
-
-                    // Если состояние в норме - продолжаем
-                    return applyPatch(context);
-                });
+        // Логика "эмоциональной блокировки" удалена.
+        // Мы доверяем механизму requiresApproval() и валидации путей.
+        return applyPatch(context);
     }
 
     private Mono<AgentResult> applyPatch(AgentContext context) {
@@ -126,13 +81,13 @@ public class SelfModificationAgent implements ToolAgent {
 
             log.warn("SelfModificationAgent: ПРИМЕНЕНИЕ ПАТЧА К ФАЙЛУ: {}", targetFile);
 
-            // Используем системную утилиту `patch` для применения diff'а
+            // Используем системную утилиту `patch` для надежного применения
             ProcessBuilder processBuilder = new ProcessBuilder("patch", targetFile.toString());
             processBuilder.directory(projectRoot.toFile());
 
             try {
                 Process process = processBuilder.start();
-                process.getOutputStream().write(patchContent.getBytes());
+                process.getOutputStream().write(patchContent.getBytes(StandardCharsets.UTF_8));
                 process.getOutputStream().close();
 
                 int exitCode = process.waitFor();
@@ -142,18 +97,20 @@ public class SelfModificationAgent implements ToolAgent {
                     log.info(summary);
                     return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("modifiedFile", relativePath));
                 } else {
-                    // Читаем stderr для получения детальной информации об ошибке
                     String errorOutput;
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
                         errorOutput = reader.lines().reduce((acc, line) -> acc + "\n" + line).orElse("");
                     }
                     String summary = "Не удалось применить патч. Ошибка: " + errorOutput;
                     log.error(summary);
-                    throw new ProcessingException(summary);
+                    // Возвращаем FAILURE, но не бросаем исключение, чтобы оркестратор мог обработать результат
+                    return new AgentResult(getName(), AgentResult.Status.FAILURE, summary, Map.of("errorOutput", errorOutput));
                 }
             } catch (IOException | InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new ProcessingException("Ошибка при выполнении команды 'patch'.", e);
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new ProcessingException("Системная ошибка при выполнении команды 'patch'.", e);
             }
         }).subscribeOn(Schedulers.boundedElastic());
     }
@@ -162,6 +119,7 @@ public class SelfModificationAgent implements ToolAgent {
         if (projectRoot == null) {
             throw new IllegalStateException("Корневая директория проекта не была инициализирована.");
         }
+        // Защита от Path Traversal
         Path resolvedPath = projectRoot.resolve(relativePath).normalize();
         if (!resolvedPath.startsWith(projectRoot)) {
             throw new SecurityException("Атака Path Traversal заблокирована: " + relativePath);
