@@ -1,27 +1,22 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
-import { api } from '@/api';
+import { useSettingsContext } from '../SettingsContext';
 
+/**
+ * Хук-адаптер для доступа к настройкам через контекст.
+ * Позволяет панелям настроек (Features) работать с локальным черновиком.
+ */
 export function useSystemSettings() {
-    const queryClient = useQueryClient();
+    const {
+        settings,
+        isLoading,
+        updateLocalSetting,
+        isSaving
+    } = useSettingsContext();
 
-    const { data: settings, isLoading } = useQuery({
-        queryKey: ['systemSettings'],
-        queryFn: api.getSystemSettings,
-    });
-
-    const updateMutation = useMutation({
-        mutationFn: (vars: { key: string; value: string }) => api.updateSystemSetting(vars.key, vars.value),
-        onSuccess: () => {
-            toast.success('Настройка обновлена');
-            queryClient.invalidateQueries({ queryKey: ['systemSettings'] });
-        },
-        onError: (e: Error) => toast.error(`Ошибка: ${e.message}`),
-    });
-
-    const updateSetting = (key: string, value: string) => {
-        updateMutation.mutate({ key, value });
+    return {
+        settings,
+        isLoading,
+        // Интерфейс остается прежним: updateSetting, но теперь это обновляет только UI
+        updateSetting: updateLocalSetting,
+        isUpdating: isSaving
     };
-
-    return { settings, isLoading, updateSetting, isUpdating: updateMutation.isPending };
 }

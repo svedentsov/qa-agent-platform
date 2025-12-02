@@ -1,6 +1,7 @@
 package com.example.ragollama.shared.config;
 
 import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.rag.domain.model.QueryFormationStep;
 import com.example.ragollama.rag.domain.model.SourceCitation;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -105,7 +106,9 @@ public class R2dbcPersistenceConfig {
                 new ListQueryFormationStepToJsonConverter(objectMapper),
                 new JsonToListQueryFormationStepConverter(objectMapper),
                 new ListAgentResultToJsonConverter(objectMapper),
-                new JsonToListAgentResultConverter(objectMapper)
+                new JsonToListAgentResultConverter(objectMapper),
+                new ListComputableGraphNodeToJsonConverter(objectMapper),
+                new JsonToListComputableGraphNodeConverter(objectMapper)
         );
         return R2dbcCustomConversions.of(PostgresDialect.INSTANCE, converters);
     }
@@ -278,6 +281,43 @@ public class R2dbcPersistenceConfig {
                 });
             } catch (IOException e) {
                 log.error("Не удалось десериализовать JSONB в List<AgentResult>", e);
+                return Collections.emptyList();
+            }
+        }
+    }
+
+    // --- Converters for List<ComputableGraph.Node> <-> JSONB ---
+    @WritingConverter
+    @RequiredArgsConstructor
+    private static class ListComputableGraphNodeToJsonConverter implements Converter<List<ComputableGraph.Node>, Json> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Json convert(@NonNull List<ComputableGraph.Node> source) {
+            try {
+                return Json.of(objectMapper.writeValueAsBytes(source));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Ошибка сериализации List<ComputableGraph.Node> в JSONB", e);
+            }
+        }
+    }
+
+    @ReadingConverter
+    @RequiredArgsConstructor
+    private static class JsonToListComputableGraphNodeConverter implements Converter<Json, List<ComputableGraph.Node>> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public List<ComputableGraph.Node> convert(@NonNull Json source) {
+            try {
+                String jsonString = source.asString();
+                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim())) {
+                    return Collections.emptyList();
+                }
+                return objectMapper.readValue(jsonString, new TypeReference<>() {
+                });
+            } catch (IOException e) {
+                log.error("Не удалось десериализовать JSONB в List<ComputableGraph.Node>", e);
                 return Collections.emptyList();
             }
         }

@@ -43,17 +43,17 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ assistantMessageId
     if (taskState.statusText) {
         return (
             <div className={styles.thinkingContainer}>
-                <StatusIndicator status={taskState.statusText} startTime={taskState.startTime} />
+                <StatusIndicator status={taskState.statusText} />
             </div>
         );
     }
 
     return (
         <div className={styles.thinkingContainer}>
-            <div className={styles.initialThinking}>
-                <div className={styles.spinner}></div>
-                <span>Анализирую ваш вопрос...</span>
-            </div>
+            {/* Убрали спиннер, оставили только текст с классом для анимации */}
+            <span className={styles.initialThinking}>
+                Анализирую ваш запрос...
+            </span>
         </div>
     );
 };

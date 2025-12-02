@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
@@ -35,6 +36,13 @@ public class SystemSettingsController {
     @Operation(summary = "Сбросить все настройки к заводским")
     public Mono<Void> factoryReset() {
         return settingsService.factoryReset();
+    }
+
+    @PostMapping("/test-llm")
+    @Operation(summary = "Проверить соединение с LLM (Ollama)")
+    public Mono<ResponseEntity<Void>> testLlmConnection() {
+        return settingsService.checkLlmConnectivity()
+                .thenReturn(ResponseEntity.ok().build());
     }
 
     public record UpdateSettingRequest(@NotBlank String key, @NotBlank String value) {

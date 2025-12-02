@@ -109,11 +109,30 @@ export const api = {
   clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
   triggerIndexOptimization: () => handleApi(() => apiClientVoid('/optimizers/index/run', { method: 'POST' })),
   factoryResetSettings: () => handleApi(() => apiClientVoid('/settings/reset', { method: 'POST' })),
+
+  // Проверка здоровья LLM через новый легковесный эндпоинт
+  checkLlmHealth: () => handleApi(() => apiClientVoid('/settings/test-llm', { method: 'POST' })),
+
+  // Проверка здоровья БД через Actuator
+  checkDatabaseHealth: async () => {
+    const response = await fetch('/actuator/health');
+    if (!response.ok) throw new Error('Health check failed endpoint unreachable');
+    const data = await response.json();
+
+    const r2dbcStatus = data.components?.r2dbc?.status;
+    const dbStatus = data.components?.db?.status; // JDBC (Flyway)
+
+    if (r2dbcStatus === 'DOWN' || dbStatus === 'DOWN') {
+         throw new Error(`Database is DOWN (R2DBC: ${r2dbcStatus}, JDBC: ${dbStatus})`);
+    }
+    if (data.status !== 'UP') {
+        throw new Error(`System status is ${data.status}`);
+    }
+    return { status: 'UP', details: data.components };
+  }
 };
 
 export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {
-    // ИСПРАВЛЕНИЕ: Фильтруем историю, удаляя сообщения с пустым текстом,
-    // чтобы избежать ошибки валидации "history[x].content: не должно быть пустым" на сервере.
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
         .map(m => ({ type: m.type.toUpperCase(), content: m.text }));

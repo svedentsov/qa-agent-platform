@@ -5,8 +5,10 @@ import {
 } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { SettingsShell, NavItemDef } from './layouts/SettingsShell';
+import { SettingsProvider } from './SettingsContext'; // Импорт контекста
+import { SettingsActions } from './SettingsActions'; // Импорт кнопок действий
 
-// Импорт Feature-панелей (Организмов)
+// Импорт Feature-панелей
 import { UiSettingsPanel } from './features/UiSettingsPanel';
 import { LlmConnectionPanel } from './features/LlmConnectionPanel';
 import { DatabasePanel } from './features/DatabasePanel';
@@ -128,14 +130,17 @@ export const SettingsPage: FC = () => {
     };
 
     return (
-        <SettingsShell
-            navItems={NAV_ITEMS}
-            activeTabId={activeTab}
-            onTabChange={setActiveTab}
-            pageTitle={activeItem?.label || 'Настройки'}
-            pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
-        >
-            {renderContent()}
-        </SettingsShell>
+        <SettingsProvider>
+            <SettingsShell
+                navItems={NAV_ITEMS}
+                activeTabId={activeTab}
+                onTabChange={setActiveTab}
+                pageTitle={activeItem?.label || 'Настройки'}
+                pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
+            >
+                {renderContent()}
+                <SettingsActions />
+            </SettingsShell>
+        </SettingsProvider>
     );
 };

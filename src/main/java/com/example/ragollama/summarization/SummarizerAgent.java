@@ -1,8 +1,6 @@
 package com.example.ragollama.summarization;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.QaAgent;
+import com.example.ragollama.agent.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -19,7 +17,8 @@ import java.util.Map;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-public class SummarizerAgent implements QaAgent {
+@AgentMetadata(level = AgentLevel.L2)
+public class SummarizerAgent implements ToolAgent {
 
     public static final String TEXT_TO_SUMMARIZE_KEY = "textToSummarize";
     private final SummarizationService summarizationService;
@@ -54,8 +53,8 @@ public class SummarizerAgent implements QaAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String text = (String) context.payload().get(TEXT_TO_SUMMARIZE_KEY);
+        if (text == null) text = "";
         SummarizationService.SummaryOptions options = new SummarizationService.SummaryOptions(null);
-
         return summarizationService.summarizeAsync(text, options)
                 .map(summary -> {
                     log.info("SummarizerAgent успешно сгенерировал summary.");

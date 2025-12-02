@@ -2,18 +2,32 @@
     padding: 0 0.5rem 0.5rem 0.5rem;
 }
 
-.headerContent {
+/* Добавляем интерактивность и стили кнопки */
+.headerButton {
     display: flex;
-    align-items: center; /* Вертикальное центрирование */
+    align-items: center;
     gap: 0.75rem;
     width: 100%;
-    padding: 0.75rem 0.5rem; /* Одинаковые отступы сверху и снизу */
+    padding: 0.75rem 0.5rem;
     background-color: transparent;
     border: none;
     border-radius: var(--radius);
     color: hsl(var(--foreground));
     box-sizing: border-box;
-    min-height: 60px; /* Фиксируем минимальную высоту для стабильности */
+    min-height: 60px;
+    cursor: pointer; /* Указываем кликабельность */
+    text-align: left;
+    text-decoration: none;
+    transition: background-color 0.2s ease-in-out;
+}
+
+.headerButton:hover {
+    background-color: hsl(var(--accent)); /* Подсветка при наведении */
+}
+
+.headerButton:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
 }
 
 .logoBox {
@@ -41,7 +55,7 @@
     overflow: hidden;
     flex-grow: 1;
     gap: 2px;
-    justify-content: center; /* Центрируем текст внутри бокса */
+    justify-content: center;
 }
 
 .projectName {
@@ -69,7 +83,7 @@ html.sidebar-collapsed .infoBox {
     display: none;
 }
 
-html.sidebar-collapsed .headerContent {
+html.sidebar-collapsed .headerButton {
     justify-content: center;
     padding: 0.5rem 0;
 }

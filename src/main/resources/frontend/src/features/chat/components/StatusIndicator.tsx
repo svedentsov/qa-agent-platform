@@ -17,7 +17,7 @@ export const StatusIndicator: FC<StatusIndicatorProps> = ({ status }) => {
 
     return (
         <div className={styles.statusContent} role="status" aria-live="polite">
-            <div className={styles.spinner} aria-hidden="true"></div>
+            {/* Спиннер удален для консистентности с ThinkingThoughts */}
             <div className={styles.statusText}>
                 <span>{status}</span>
             </div>

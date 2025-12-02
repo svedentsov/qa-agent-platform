@@ -14,22 +14,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Унифицированный, stateful-сервис оркестрации, являющийся ядром выполнения.
  * <p>
  * Реализует паттерн "Планировщик-Исполнитель", где он выступает в роли
  * исполнителя, а также управляет полным жизненным циклом выполнения задач.
- * Использует {@link ObjectProvider} для ленивого разрешения зависимостей
- * и разрыва циклов при старте приложения.
  */
 @Slf4j
 @Service
@@ -64,14 +59,11 @@ public class AgentOrchestratorService {
         AgentContext plannerContext = new AgentContext(plannerContextPayload);
 
         return staticPipelinePlannerProvider.getObject().plan(plannerContext)
-                .flatMap(graph -> executeGraph(graph, initialContext, null));
+                .flatMap(graph -> startExecution(graph, initialContext, null));
     }
 
     /**
      * Запускает конвейер и возвращает результат последнего выполненного агента.
-     * <p>
-     * Этот метод-фасад упрощает взаимодействие для контроллеров, которым нужен
-     * только финальный результат, а не промежуточные шаги.
      *
      * @param pipelineName Имя конвейера.
      * @param context      Входной контекст.
@@ -99,7 +91,7 @@ public class AgentOrchestratorService {
         log.info("Запрос на запуск динамического workflow для цели: '{}'", goal);
         return selfCorrectingPlannerServiceProvider.getObject().createWorkflow(goal, initialContext.payload())
                 .map(ComputableGraph::new)
-                .flatMap(graph -> executeGraph(graph, initialContext, null));
+                .flatMap(graph -> startExecution(graph, initialContext, null));
     }
 
     /**
@@ -111,9 +103,8 @@ public class AgentOrchestratorService {
      */
     public Mono<List<AgentResult>> invokeGraph(ComputableGraph graph, AgentContext initialContext) {
         log.info("Запрос на выполнение предопределенного графа с {} узлами.", graph.nodes().size());
-        return executeGraph(graph, initialContext, null);
+        return startExecution(graph, initialContext, null);
     }
-
 
     /**
      * Асинхронно запускает одиночного агента по его имени.
@@ -127,7 +118,7 @@ public class AgentOrchestratorService {
         ComputableGraph.Node singleNode = new ComputableGraph.Node(agentName, agentName, Map.of(), List.of());
         ComputableGraph graph = new ComputableGraph(List.of(singleNode));
 
-        return executeGraph(graph, context, null)
+        return startExecution(graph, context, null)
                 .map(results -> {
                     if (results.isEmpty()) {
                         throw new ProcessingException("Одиночный агент '" + agentName + "' не вернул результат.");
@@ -151,12 +142,8 @@ public class AgentOrchestratorService {
                         state.setStatus(ExecutionState.Status.RUNNING);
                         state.setResumedAfterApproval(true);
                         return executionStateRepository.save(state)
-                                .flatMap(savedState ->
-                                        executeGraphSequentially(savedState, new ArrayList<>(savedState.getExecutionHistory()))
-                                                .doOnSuccess(results -> log.info("Возобновленный конвейер {} успешно завершен.", executionId))
-                                                .doOnError(error -> log.error("Ошибка при возобновлении конвейера {}", executionId, error))
-                                                .then()
-                                );
+                                .flatMap(this::continueExecutionFromState)
+                                .then();
                     } else {
                         log.warn("Попытка возобновить конвейер {}, который не в статусе PENDING_APPROVAL.", executionId);
                         return Mono.empty();
@@ -164,68 +151,136 @@ public class AgentOrchestratorService {
                 });
     }
 
+    // --- Внутренняя логика выполнения ---
 
-    private Mono<List<AgentResult>> executeGraph(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
-        ExecutionState state = ExecutionState.builder()
+    /**
+     * Инициализирует состояние и запускает выполнение графа.
+     */
+    private Mono<List<AgentResult>> startExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
+        ExecutionState initialState = ExecutionState.builder()
                 .sessionId(sessionId)
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(graph.nodes())
                 .accumulatedContext(new HashMap<>(initialContext.payload()))
                 .currentStepIndex(0)
+                .executionHistory(new ArrayList<>())
                 .build();
 
-        return executionStateRepository.save(state)
+        return executionStateRepository.save(initialState)
                 .doOnSuccess(s -> log.info("Начало выполнения плана для executionId: {}", s.getId()))
-                .flatMap(s -> executeGraphSequentially(s, new ArrayList<>()));
+                .flatMap(this::continueExecutionFromState);
     }
 
-    private Mono<List<AgentResult>> executeGraphSequentially(ExecutionState state, List<AgentResult> accumulatedResults) {
-        if (state.getCurrentStepIndex() >= state.getPlanSteps().size()) {
-            state.setStatus(ExecutionState.Status.COMPLETED);
-            return executionStateRepository.save(state)
-                    .doOnSuccess(s -> log.info("План для executionId: {} успешно завершен.", s.getId()))
-                    .thenReturn(accumulatedResults);
-        }
+    /**
+     * Продолжает выполнение с текущего состояния, сохраненного в БД.
+     * Использует Flux.concatMap для последовательного выполнения шагов.
+     */
+    private Mono<List<AgentResult>> continueExecutionFromState(ExecutionState state) {
+        // Определяем шаги, которые еще нужно выполнить
+        List<ComputableGraph.Node> remainingSteps = state.getPlanSteps()
+                .subList(state.getCurrentStepIndex(), state.getPlanSteps().size());
 
-        ComputableGraph.Node currentNode = state.getPlanSteps().get(state.getCurrentStepIndex());
-        QaAgent agent = toolRegistryService.getAgent(currentNode.agentName())
-                .orElseThrow(() -> new IllegalArgumentException("Агент '" + currentNode.agentName() + "' не найден."));
+        return Flux.fromIterable(remainingSteps)
+                .concatMap(node -> processSingleStep(node, state.getId()))
+                .takeWhile(StepResult::shouldContinue) // Останавливаем поток, если требуется утверждение или произошла ошибка
+                .map(StepResult::result) // Извлекаем AgentResult для итогового списка
+                .collectList()
+                .flatMap(results -> finalizeExecution(state.getId(), results));
+    }
 
-        if (agent.requiresApproval() && !state.isResumedAfterApproval()) {
-            log.info("Шаг {} ('{}') требует утверждения. Приостановка выполнения.", state.getCurrentStepIndex(), agent.getName());
-            state.setStatus(ExecutionState.Status.PENDING_APPROVAL);
-            return executionStateRepository.save(state).map(savedState -> {
-                AgentResult approvalResult = new AgentResult(
-                        "human-in-the-loop-gate-agent",
-                        AgentResult.Status.SUCCESS,
-                        "Требуется утверждение для шага: " + agent.getName(),
-                        Map.of("executionId", savedState.getId())
-                );
-                accumulatedResults.add(approvalResult);
-                return accumulatedResults;
-            });
-        }
+    /**
+     * Обрабатывает один шаг плана: проверка условий, выполнение агента, обновление состояния.
+     */
+    private Mono<StepResult> processSingleStep(ComputableGraph.Node node, UUID executionId) {
+        return executionStateRepository.findById(executionId)
+                .flatMap(currentState -> {
+                    // 1. Получаем агента
+                    QaAgent agent = toolRegistryService.getAgent(node.agentName())
+                            .orElseThrow(() -> new IllegalArgumentException("Агент '" + node.agentName() + "' не найден."));
 
-        return executeNode(currentNode, state)
-                .flatMap(result -> {
-                    accumulatedResults.add(result);
-                    state.getAccumulatedContext().putAll(result.details());
-                    state.getExecutionHistory().add(result);
-                    state.setCurrentStepIndex(state.getCurrentStepIndex() + 1);
-                    state.setResumedAfterApproval(false); // Сбрасываем флаг после выполнения шага
-                    return executionStateRepository.save(state)
-                            .flatMap(savedState -> executeGraphSequentially(savedState, accumulatedResults));
+                    // 2. Проверка Human-in-the-Loop (если не возобновлено только что)
+                    if (agent.requiresApproval() && !currentState.isResumedAfterApproval()) {
+                        log.info("Шаг {} ('{}') требует утверждения. Приостановка выполнения.",
+                                currentState.getCurrentStepIndex(), agent.getName());
+
+                        currentState.setStatus(ExecutionState.Status.PENDING_APPROVAL);
+                        return executionStateRepository.save(currentState)
+                                .map(savedState -> {
+                                    AgentResult approvalResult = new AgentResult(
+                                            "human-in-the-loop-gate",
+                                            AgentResult.Status.SUCCESS,
+                                            "Требуется утверждение для шага: " + agent.getName(),
+                                            Map.of("executionId", savedState.getId(), "actionToApprove", agent.getName())
+                                    );
+                                    return StepResult.stop(approvalResult);
+                                });
+                    }
+
+                    // 3. Подготовка контекста
+                    Map<String, Object> stepPayload = new HashMap<>(currentState.getAccumulatedContext());
+                    stepPayload.putAll(node.arguments());
+                    AgentContext stepContext = new AgentContext(stepPayload);
+
+                    // 4. Выполнение агента (изолировано на boundedElastic)
+                    return agent.execute(stepContext)
+                            .subscribeOn(Schedulers.boundedElastic())
+                            .flatMap(result -> {
+                                // 5. Обновление состояния после успеха
+                                currentState.getAccumulatedContext().putAll(result.details());
+                                currentState.getExecutionHistory().add(result);
+                                currentState.setCurrentStepIndex(currentState.getCurrentStepIndex() + 1);
+                                currentState.setResumedAfterApproval(false); // Сбрасываем флаг
+
+                                // Если агент вернул FAILURE, можно решить, останавливать ли весь план
+                                if (result.status() == AgentResult.Status.FAILURE) {
+                                    log.warn("Агент {} вернул статус FAILURE. Конвейер может быть остановлен.", agent.getName());
+                                    // В текущей логике мы продолжаем, но можно добавить логику остановки
+                                }
+
+                                return executionStateRepository.save(currentState)
+                                        .thenReturn(StepResult.cont(result));
+                            });
                 });
     }
 
-    private Mono<AgentResult> executeNode(ComputableGraph.Node node, ExecutionState state) {
-        Map<String, Object> stepPayload = new HashMap<>(state.getAccumulatedContext());
-        stepPayload.putAll(node.arguments());
-        AgentContext stepContext = new AgentContext(stepPayload);
+    /**
+     * Финализирует выполнение: обновляет статус на COMPLETED, если все шаги пройдены.
+     */
+    private Mono<List<AgentResult>> finalizeExecution(UUID executionId, List<AgentResult> recentResults) {
+        return executionStateRepository.findById(executionId)
+                .flatMap(state -> {
+                    // Если статус PENDING_APPROVAL, мы не завершаем процесс, а возвращаем что есть
+                    if (state.getStatus() == ExecutionState.Status.PENDING_APPROVAL) {
+                        // Объединяем историю + текущий результат (запрос на утверждение)
+                        List<AgentResult> fullHistory = new ArrayList<>(state.getExecutionHistory());
+                        fullHistory.addAll(recentResults);
+                        // Примечание: recentResults тут содержит только результат Gate-агента, если мы остановились
+                        return Mono.just(fullHistory);
+                    }
 
-        QaAgent agent = toolRegistryService.getAgent(node.agentName())
-                .orElseThrow(() -> new IllegalArgumentException("Агент '" + node.agentName() + "' не найден."));
+                    // Если дошли до конца плана
+                    if (state.getCurrentStepIndex() >= state.getPlanSteps().size()) {
+                        state.setStatus(ExecutionState.Status.COMPLETED);
+                        return executionStateRepository.save(state)
+                                .doOnSuccess(s -> log.info("План для executionId: {} успешно завершен.", s.getId()))
+                                .map(ExecutionState::getExecutionHistory);
+                    }
 
-        return agent.execute(stepContext).subscribeOn(Schedulers.boundedElastic());
+                    // Если остановились по другой причине (ошибка), возвращаем накопленную историю
+                    return Mono.just(state.getExecutionHistory());
+                });
+    }
+
+    /**
+     * Внутренний класс для управления потоком выполнения.
+     */
+    private record StepResult(AgentResult result, boolean shouldContinue) {
+        static StepResult cont(AgentResult result) {
+            return new StepResult(result, true);
+        }
+
+        static StepResult stop(AgentResult result) {
+            return new StepResult(result, false);
+        }
     }
 }

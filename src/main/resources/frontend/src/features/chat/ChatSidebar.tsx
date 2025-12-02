@@ -8,6 +8,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
+import { Tooltip } from '../../components/Tooltip';
 import styles from './ChatSidebar.module.css';
 
 interface ChatSidebarProps {
@@ -76,11 +77,21 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   return (
     <nav className={sidebarClasses}>
       <div className={styles.sidebarTop}>
+        {/* Заголовок и акцентная кнопка создания чата */}
+        <div className={styles.sectionHeader}>
+            <h3 className={styles.sectionTitle}>История чатов</h3>
+            <Tooltip content="Новый чат" position="bottom">
+                <button onClick={handleCreateChat} className={styles.addChatButton} aria-label="Создать новый чат">
+                    <Plus size={20} strokeWidth={2.5} />
+                </button>
+            </Tooltip>
+        </div>
+
         <SearchInput
             ref={searchInputRef}
             value={searchTerm}
             onChange={setSearchTerm}
-            placeholder="Поиск в чатах..."
+            placeholder="Поиск..."
             aria-label="Поиск в чатах"
             isAlwaysHighlighted={!!searchTerm}
         />
@@ -113,13 +124,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             </ul>
           </div>
         )}
-      </div>
-
-      <div className={styles.sidebarFooter}>
-        <button onClick={handleCreateChat} className={styles.newChatButton}>
-          <Plus size={16} aria-hidden="true" />
-          <span>Новый чат</span>
-        </button>
       </div>
     </nav>
   );

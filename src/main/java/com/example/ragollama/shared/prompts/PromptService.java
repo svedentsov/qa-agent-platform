@@ -25,16 +25,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Сервис для управления и рендеринга промптов.
+ * <p>
+ * Поддерживает загрузку из файлов, БД и динамическое переопределение
+ * через Reactor Context (для A/B тестирования).
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PromptService {
 
+    /**
+     * Ключ для хранения переопределений промптов в Reactor Context.
+     * Значение должно быть типа Map<String, String>.
+     */
+    public static final String PROMPT_OVERRIDE_CONTEXT_KEY = "PROMPT_OVERRIDES";
+
     private final freemarker.template.Configuration freemarkerConfig;
     private final StoredPromptRepository promptRepository;
 
     // Кэш контента дефолтных промптов: Имя файла -> Текст промпта
-    // Заполняется автоматически при старте сканированием classpath
     private final Map<String, String> defaultPromptContentCache = new ConcurrentHashMap<>();
 
     @PostConstruct
@@ -109,22 +120,31 @@ public class PromptService {
     }
 
     /**
-     * Рендерит промпт асинхронно.
-     * Содержит логику обратной совместимости для старых имен (camelCase -> kebab-case-prompt.ftl).
+     * Рендерит промпт асинхронно с поддержкой переопределений из контекста.
+     *
+     * @param templateName Имя шаблона.
+     * @param model        Данные для подстановки.
+     * @return Mono со строкой отрендеренного промпта.
      */
     public Mono<String> renderAsync(String templateName, Map<String, Object> model) {
         String resolvedName = resolveTemplateName(templateName);
 
-        // 1. ThreadLocal override
-        String overrideContent = ThreadLocalPromptOverride.getOverride(resolvedName);
-        if (overrideContent != null) {
-            return Mono.fromCallable(() -> renderString(resolvedName, overrideContent, model));
-        }
+        return Mono.deferContextual(ctx -> {
+            // 1. Проверяем Reactor Context на наличие переопределений (A/B тесты)
+            if (ctx.hasKey(PROMPT_OVERRIDE_CONTEXT_KEY)) {
+                Map<String, String> overrides = ctx.get(PROMPT_OVERRIDE_CONTEXT_KEY);
+                if (overrides != null && overrides.containsKey(resolvedName)) {
+                    String overrideContent = overrides.get(resolvedName);
+                    log.debug("Используется override для промпта '{}' из контекста.", resolvedName);
+                    return Mono.fromCallable(() -> renderString(resolvedName, overrideContent, model));
+                }
+            }
 
-        // 2. БД или Кэш
-        return getPromptSource(resolvedName)
-                .flatMap(content -> Mono.fromCallable(() -> renderString(resolvedName, content, model)))
-                .subscribeOn(Schedulers.boundedElastic());
+            // 2. Если переопределений нет, берем из БД или кэша
+            return getPromptSource(resolvedName)
+                    .flatMap(content -> Mono.fromCallable(() -> renderString(resolvedName, content, model)))
+                    .subscribeOn(Schedulers.boundedElastic());
+        });
     }
 
     public Mono<Void> savePrompt(String name, String content) {
@@ -146,27 +166,13 @@ public class PromptService {
      * Если передан `agentRouter` (camelCase), пытается найти `agent-router-prompt.ftl` или `agent-router.ftl`.
      */
     private String resolveTemplateName(String inputName) {
-        // 1. Если точное совпадение есть в кэше - возвращаем
-        if (defaultPromptContentCache.containsKey(inputName)) {
-            return inputName;
-        }
-        // 2. Если уже заканчивается на .ftl, но не найдено - возвращаем как есть (возможно, оно в БД)
-        if (inputName.endsWith(".ftl")) {
-            return inputName;
-        }
-        // 3. Legacy логика: преобразование camelCase в kebab-case filenames
+        if (defaultPromptContentCache.containsKey(inputName)) return inputName;
+        if (inputName.endsWith(".ftl")) return inputName;
         String kebab = toKebabCase(inputName);
-        // Пробуем вариант с суффиксом -prompt.ftl (наиболее частый)
         String withPromptSuffix = kebab + "-prompt.ftl";
-        if (defaultPromptContentCache.containsKey(withPromptSuffix)) {
-            return withPromptSuffix;
-        }
-        // Пробуем просто .ftl
+        if (defaultPromptContentCache.containsKey(withPromptSuffix)) return withPromptSuffix;
         String simpleSuffix = kebab + ".ftl";
-        if (defaultPromptContentCache.containsKey(simpleSuffix)) {
-            return simpleSuffix;
-        }
-        // Если ничего не нашли, возвращаем вариант по умолчанию для поиска в БД
+        if (defaultPromptContentCache.containsKey(simpleSuffix)) return simpleSuffix;
         return withPromptSuffix;
     }
 
