@@ -1,7 +1,5 @@
 /**
- * Форматирует размер файла из байт в человекочитаемый формат (KB, MB, GB).
- * @param {number} bytes - Размер файла в байтах.
- * @returns {string} Отформатированная строка.
+ * Форматирует размер файла из байт в человекочитаемый формат.
  */
 export const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 B';
@@ -12,21 +10,39 @@ export const formatFileSize = (bytes: number): string => {
 };
 
 /**
- * Безопасно форматирует строку с датой в локализованный, человекочитаемый вид.
- * Использует `Intl.DateTimeFormat` для надежного и консистентного отображения.
- * @param {string | undefined} dateString - Строка с датой в формате ISO 8601.
- * @returns {string} Отформатированная строка с датой и временем или пустая строка в случае ошибки.
+ * Безопасно парсит дату из строки или числа.
+ */
+const safeParseDate = (dateInput: string | number | undefined): Date | null => {
+    if (!dateInput) return null;
+
+    let date: Date;
+
+    if (typeof dateInput === 'number') {
+        if (dateInput < 100000000000) {
+            date = new Date(dateInput * 1000);
+        } else {
+            date = new Date(dateInput);
+        }
+    } else {
+        const parsed = Date.parse(dateInput);
+        if (!isNaN(parsed)) {
+             date = new Date(parsed);
+        } else {
+            date = new Date(dateInput);
+        }
+    }
+
+    return isNaN(date.getTime()) ? null : date;
+};
+
+/**
+ * Безопасно форматирует дату в полную строку.
  */
 export const formatDate = (dateString: string | undefined): string => {
-  if (!dateString) {
-    return '';
-  }
+  const date = safeParseDate(dateString);
+  if (!date) return '';
+
   try {
-    const date = new Date(dateString);
-    // Проверяем, является ли дата валидной
-    if (isNaN(date.getTime())) {
-      return 'Неверная дата';
-    }
     return new Intl.DateTimeFormat('ru-RU', {
       year: 'numeric',
       month: '2-digit',
@@ -36,14 +52,91 @@ export const formatDate = (dateString: string | undefined): string => {
       second: '2-digit',
     }).format(date);
   } catch (error) {
-    console.error('Ошибка форматирования даты:', dateString, error);
     return 'Неверная дата';
   }
 };
 
 /**
- * Форматирует время в секундах для отображения в таймере.
- * @param {number} seconds - Время в секундах.
- * @returns {string} Отформатированная строка, например "5.2s".
+ * Умное форматирование даты для списка чатов.
+ */
+export const formatChatDateSmart = (dateString: string | undefined): string => {
+    const date = safeParseDate(dateString);
+    if (!date) return '';
+
+    try {
+        const now = new Date();
+        const isToday = date.getDate() === now.getDate() &&
+                        date.getMonth() === now.getMonth() &&
+                        date.getFullYear() === now.getFullYear();
+
+        const isThisYear = date.getFullYear() === now.getFullYear();
+
+        if (isToday) {
+            return new Intl.DateTimeFormat('ru-RU', {
+                hour: '2-digit',
+                minute: '2-digit'
+            }).format(date);
+        } else if (isThisYear) {
+            return new Intl.DateTimeFormat('ru-RU', {
+                day: 'numeric',
+                month: 'short'
+            }).format(date);
+        } else {
+            return new Intl.DateTimeFormat('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: '2-digit'
+            }).format(date);
+        }
+    } catch {
+        return '';
+    }
+};
+
+/**
+ * Форматирует время в секундах.
  */
 export const formatStopwatchTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
+
+/**
+ * Очищает текст ответа LLM от технических JSON/Markdown оберток RAG.
+ */
+export const cleanLlmResponse = (text: string): string => {
+    if (!text) return '';
+    const trimmed = text.trim();
+
+    // 1. Полный JSON (Markdown или raw)
+    if ((trimmed.startsWith('{') || trimmed.startsWith('```json')) && (trimmed.includes('"finalAnswer"'))) {
+        try {
+            let jsonString = trimmed;
+            const matchMarkdown = /```json\s*([\s\S]*?)\s*```/.exec(trimmed);
+            if (matchMarkdown) {
+                jsonString = matchMarkdown[1];
+            }
+            const parsed = JSON.parse(jsonString);
+            if (parsed.finalAnswer) {
+                return parsed.finalAnswer;
+            }
+        } catch (e) {
+            // ignore
+        }
+    }
+
+    // 2. RegEx для извлечения finalAnswer (работает для стримов)
+    const match = /"finalAnswer"\s*:\s*"(.*?)(?:"\s*}|$)/s.exec(text);
+    if (match && match[1]) {
+        return match[1]
+            .replace(/\\n/g, '\n')
+            .replace(/\\r/g, '')
+            .replace(/\\"/g, '"')
+            .replace(/\\\\/g, '\\')
+            .replace(/\\t/g, '\t');
+    }
+
+    // 3. Промежуточное состояние генерации JSON
+    if (trimmed.startsWith('{"extractedFacts":') && !trimmed.includes('"finalAnswer":')) {
+         return "...анализ фактов...";
+    }
+
+    return text;
+};

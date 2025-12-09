@@ -5,12 +5,9 @@ import { Message } from '../../../types';
 import { CodeBlock } from './CodeBlock';
 import { MessageEditor } from './MessageEditor';
 import { TextHighlighter } from '../../../components/TextHighlighter';
+import { cleanLlmResponse } from '../../../utils/formatters';
 import styles from './ChatMessage.module.css';
 
-/**
- * @interface MessageContentProps
- * @description Пропсы для компонента, отображающего содержимое сообщения.
- */
 interface MessageContentProps {
   message: Message;
   isEditing: boolean;
@@ -19,9 +16,6 @@ interface MessageContentProps {
   onCancel: () => void;
 }
 
-/**
- * @description Внутренний компонент для рендеринга инлайн-кода с поддержкой подсветки.
- */
 const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ children, highlightTerm }) => {
     return (
         <code className={styles.inlineCode}>
@@ -30,74 +24,12 @@ const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ 
     );
 };
 
-/**
- * Функция для очистки контента от RAG-обертки (JSON), если она присутствует.
- * Поддерживает как полный JSON, так и потоковый (частичный).
- */
-const cleanRagContent = (text: string): string => {
-    if (!text) return '';
-    const trimmed = text.trim();
-
-    // Эвристика 1: Полный валидный JSON
-    if ((trimmed.startsWith('{') || trimmed.startsWith('```json')) && (trimmed.includes('"finalAnswer"'))) {
-        try {
-            // Пытаемся извлечь JSON блок, если он в markdown
-            let jsonString = trimmed;
-            const matchMarkdown = /```json\s*([\s\S]*?)\s*```/.exec(trimmed);
-            if (matchMarkdown) {
-                jsonString = matchMarkdown[1];
-            }
-
-            const parsed = JSON.parse(jsonString);
-            if (parsed.finalAnswer) {
-                return parsed.finalAnswer;
-            }
-        } catch (e) {
-            // Игнорируем ошибки парсинга, идем к эвристике 2
-        }
-    }
-
-    // Эвристика 2: Потоковый/невалидный JSON (RegEx)
-    // Ищем контент поля finalAnswer.
-    // Поддерживает многострочный текст и экранированные кавычки.
-    const match = /"finalAnswer"\s*:\s*"(.*?)(?:"\s*}|$)/s.exec(text);
-
-    if (match && match[1]) {
-        let content = match[1];
-
-        // Ручная обработка экранированных символов JSON
-        return content
-            .replace(/\\n/g, '\n')
-            .replace(/\\r/g, '')
-            .replace(/\\"/g, '"')
-            .replace(/\\\\/g, '\\')
-            .replace(/\\t/g, '\t');
-    }
-
-    // Если это просто JSON, но мы не смогли извлечь finalAnswer, возможно, он еще пишется.
-    // В этом случае лучше пока ничего не показывать или показать "Генерация ответа...",
-    // чем показывать сырой JSON.
-    if (trimmed.startsWith('{"extractedFacts":') && !trimmed.includes('"finalAnswer":')) {
-         return "...анализ фактов...";
-    }
-
-    // Если не похоже на JSON-структуру RAG, возвращаем как есть
-    return text;
-};
-
-
-/**
- * Презентационный компонент, отвечающий за рендеринг содержимого сообщения.
- * Включает логику очистки RAG-ответов от JSON-обертки.
- * @param {MessageContentProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, highlightTerm, onSave, onCancel }) => {
   const isUser = message.type === 'user';
 
-  // Вычисляем текст для отображения. Для ассистента пытаемся извлечь суть из JSON.
+  // Используем утилиту для очистки текста
   const displayContent = useMemo(() => {
-      return isUser ? message.text : cleanRagContent(message.text);
+      return isUser ? message.text : cleanLlmResponse(message.text);
   }, [message.text, isUser]);
 
   const markdownComponents = useMemo(() => ({
@@ -120,7 +52,6 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
   }), [highlightTerm]);
 
   if (isEditing) {
-    // При редактировании показываем исходный (сырой) текст, чтобы не потерять данные
     return <MessageEditor initialText={message.text} onSave={onSave} onCancel={onCancel} />;
   }
 

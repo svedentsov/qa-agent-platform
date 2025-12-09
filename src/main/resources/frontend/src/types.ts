@@ -1,15 +1,12 @@
 /**
  * @file types.ts
- * @description Этот файл является Единым Источником Правды (Single Source of Truth)
- * для всех моделей данных, используемых на frontend. Он определяет контракты
- * для взаимодействия с API и для управления состоянием UI.
+ * @description Единый источник правды для моделей данных на фронтенде.
  */
 
 // ===================================================================
 // L6/L7 - Модели Когнитивного Ядра и Симбиотического UI
 // ===================================================================
 
-/** "Эмоциональное" состояние AI-ядра. */
 export interface AiEmotionState {
     personalityId: string;
     confidence: number;
@@ -21,7 +18,6 @@ export interface AiEmotionState {
     updatedAt: string;
 }
 
-/** Запись из журнала рефлексии ("сознания") AI. */
 export interface AiConsciousnessLogDto {
     id: string;
     logEntry: string;
@@ -29,10 +25,8 @@ export interface AiConsciousnessLogDto {
     createdAt: string;
 }
 
-/** Возможные статусы выполнения автономной цели. */
 export type ExecutionStatus = 'RUNNING' | 'PENDING_APPROVAL' | 'COMPLETED' | 'FAILED';
 
-/** Автономно поставленная и выполненная цель. */
 export interface AutonomousGoalDto {
     executionId: string;
     goal: string;
@@ -41,7 +35,6 @@ export interface AutonomousGoalDto {
     updatedAt: string;
 }
 
-/** Исторический срез "эмоционального" состояния. */
 export interface EmotionStateHistoryDto {
     confidence: number;
     curiosity: number;
@@ -52,19 +45,16 @@ export interface EmotionStateHistoryDto {
     timestamp: string;
 }
 
-/** Результат симуляции гипотетического сценария "Что если?". */
 export interface SimulationResult {
   bestCase: Scenario;
   worstCase: Scenario;
 }
 
-/** Один смоделированный сценарий (лучший или худший). */
 export interface Scenario {
   outcome: string;
   emotionDelta: Record<string, number>;
 }
 
-/** Узел в графе выполнения (workflow DAG). */
 export interface WorkflowNode {
     id: string;
     agentName: string;
@@ -72,9 +62,6 @@ export interface WorkflowNode {
     dependencies: string[];
 }
 
-/**
- * Событие изменения состояния системы, транслируемое через WebSocket L7-слоя.
- */
 export type SystemStateEvent =
   | { eventType: 'EMOTION_STATE_UPDATED'; state: AiEmotionState }
   | { eventType: 'GOAL_INTENTION_FORMED'; executionId: string; goal: string; justification: string }
@@ -85,7 +72,6 @@ export type SystemStateEvent =
 // RAG и Модели Чата
 // ===================================================================
 
-/** Отчет об оценке доверия к RAG-ответу. */
 export interface TrustScoreReport {
   finalScore: number;
   confidenceScore: number;
@@ -94,46 +80,49 @@ export interface TrustScoreReport {
   justification: string;
 }
 
-/** Один шаг в процессе формирования RAG-запроса. */
+export interface ValidationReport {
+    isValid: boolean;
+    findings: Array<{ type: string; description: string }>;
+}
+
 export interface QueryFormationStep {
   stepName: string;
   description: string;
   result: string | string[];
 }
 
-/** Структурированная цитата источника, использованного в RAG-ответе. */
 export interface SourceCitation {
   sourceName: string;
   textSnippet: string;
   chunkId: string;
-  similarityScore?: number;
+  similarityScore?: number; // Важная метрика для UI
   metadata: Record<string, any>;
 }
 
-/** Шаг в процессе "мышления" AI-агента при выполнении плана. */
 export interface ThinkingStep {
     name: string;
     status: 'RUNNING' | 'COMPLETED';
 }
 
 /**
- * DTO, представляющий структуру сообщения, как она приходит с сервера (серверный контракт).
+ * DTO с сервера.
  */
 export interface ServerMessageDto {
   id: string;
   parentId: string | null;
   role: 'USER' | 'ASSISTANT';
   content: string;
-  createdAt: string;
+  createdAt: string; // ISO-8601 string
   taskId?: string;
   sourceCitations?: SourceCitation[];
   queryFormationHistory?: QueryFormationStep[];
   finalPrompt?: string;
   trustScoreReport?: TrustScoreReport;
+  validationReport?: ValidationReport;
 }
 
 /**
- * Клиентская модель сообщения, используемая в UI. Может содержать дополнительные поля.
+ * Клиентская модель сообщения.
  */
 export interface Message {
   id: string;
@@ -146,12 +135,12 @@ export interface Message {
   queryFormationHistory?: QueryFormationStep[];
   finalPrompt?: string;
   trustScoreReport?: TrustScoreReport;
+  validationReport?: ValidationReport;
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];
 }
 
-/** Событие в потоке Server-Sent Events (SSE) от оркестратора. */
 export type UniversalStreamResponse =
   | { type: 'task_started'; taskId: string }
   | { type: 'status_update'; text: string }
@@ -159,6 +148,7 @@ export type UniversalStreamResponse =
   | { type: 'content'; text: string }
   | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
+  | { type: 'bugAnalysis', analysis: any } // Упрощено для примера
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
 
@@ -167,16 +157,14 @@ export type UniversalStreamResponse =
 // Модели Файлового Менеджера и Агентов
 // ===================================================================
 
-/** Сессия чата. */
 export interface ChatSession {
   sessionId: string;
   chatName: string;
   lastMessageContent?: string;
-  lastMessageTimestamp?: string;
+  lastMessageTimestamp?: string; // ISO-8601 string
   activeBranches?: Record<string, string>;
 }
 
-/** Метаданные загруженного файла. */
 export interface FileDto {
   id: string;
   fileName: string;
@@ -188,31 +176,26 @@ export interface FileDto {
   userName: string;
 }
 
-/** Статус загрузки файла. */
 export type UploadStatus = 'pending' | 'uploading' | 'success' | 'error';
 
-/** Состояние прогресса загрузки одного файла. */
 export interface UploadProgress {
-  id: string; // Временный клиентский ID
+  id: string;
   file: File;
   status: UploadStatus;
-  progress: number; // 0-100
+  progress: number;
   error?: string;
 }
 
-/** Универсальный пагинированный ответ от API. */
 export interface Page<T> {
   content: T[];
   totalPages: number;
   totalElements: number;
-  number: number; // номер текущей страницы
+  number: number;
   size: number;
 }
 
-/** Уровни иерархии AI-агентов. */
 export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5' | 'L6';
 
-/** DTO, описывающее один зарегистрированный AI-агент. */
 export interface AgentDefinition {
   name: string;
   description: string;
@@ -220,7 +203,6 @@ export interface AgentDefinition {
   level: AgentLevel;
 }
 
-/** Стандартизированный ответ от любого AI-агента. */
 export interface AgentResult {
     agentName: string;
     status: 'SUCCESS' | 'FAILURE';

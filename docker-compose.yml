@@ -57,7 +57,7 @@ services:
     networks:
       - rag-net
 
-  # Сервис Ollama для запуска локальных LLM
+  # Сервис Ollama для запуска локальных LLM с поддержкой GPU
   ollama:
     image: ollama/ollama
     container_name: rag-ollama
@@ -65,6 +65,14 @@ services:
       - "11434:11434" # Проброс порта для подключения из IDE/локального запуска
     volumes:
       - ollama-data:/root/.ollama
+    # Настройка ресурсов для GPU (требуется NVIDIA Container Toolkit на хосте)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all # Использовать все доступные GPU
+              capabilities: [gpu]
     restart: unless-stopped
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost:11434/api/tags || exit 1" ]

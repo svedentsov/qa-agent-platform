@@ -1,11 +1,12 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, UniversalStreamResponse, ThinkingStep } from '../types';
+import { Message, UniversalStreamResponse, ThinkingStep, ChatSession } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
+import { cleanLlmResponse } from '../utils/formatters';
 
 export function useStreamManager() {
   const queryClient = useQueryClient();
@@ -84,15 +85,38 @@ export function useStreamManager() {
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
+      // 1. Обновляем список СООБЩЕНИЙ в текущем чате (убираем флаг стриминга)
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
+
+      // 2. Обновляем список ЧАТОВ в сайдбаре (превью и время)
+      queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
+          if (!oldSessions) return [];
+          const updatedSessions = oldSessions.map(session => {
+              if (session.sessionId === sessionId) {
+                  return {
+                      ...session,
+                      lastMessageContent: cleanLlmResponse(finalMessage.text), // Чистим от JSON
+                      lastMessageTimestamp: new Date().toISOString()
+                  };
+              }
+              return session;
+          });
+          // Сортируем: самый свежий чат вверх
+          return updatedSessions.sort((a, b) => {
+               const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
+               const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
+               return timeB - timeA;
+          });
+      });
 
       const currentSessionId = useSessionStore.getState().currentSessionId;
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
 
+      // Инвалидируем кэш для синхронизации с сервером
       await queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);

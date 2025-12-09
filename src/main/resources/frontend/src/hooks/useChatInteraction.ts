@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { Message } from '../types';
+import { Message, ChatSession } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
@@ -59,8 +59,32 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString()
         };
 
-        // Оптимистичное обновление UI
+        // 1. Оптимистичное обновление списка СООБЩЕНИЙ в текущем чате
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);
+
+        // 2. Оптимистичное обновление САЙДБАРА (списка сессий)
+        // Используем setQueriesData, чтобы обновить все вариации кэша (например, с фильтрами поиска)
+        queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
+            if (!oldSessions) return [];
+
+            const updatedSessions = oldSessions.map(session => {
+                if (session.sessionId === sessionId) {
+                    return {
+                        ...session,
+                        lastMessageContent: inputText, // Сразу показываем текст пользователя
+                        lastMessageTimestamp: new Date().toISOString() // Обновляем время
+                    };
+                }
+                return session;
+            });
+
+            // Сортируем, чтобы активный чат прыгнул вверх
+            return updatedSessions.sort((a, b) => {
+                const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
+                const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
+                return timeB - timeA;
+            });
+        });
 
         startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []), userMessage], fileIds);
     }, [queryClient, sessionId, startStream]);

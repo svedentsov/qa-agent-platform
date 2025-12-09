@@ -2,7 +2,8 @@ import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
 import { ChatSession } from '../../../types';
 import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
-import { Trash, Edit, MoreVertical, Circle } from 'lucide-react'; // Loader2 удален
+import { Trash, Edit, MoreVertical } from 'lucide-react';
+import { formatChatDateSmart } from '../../../utils/formatters';
 import styles from '../ChatSidebar.module.css';
 
 interface ChatListItemProps {
@@ -14,11 +15,8 @@ interface ChatListItemProps {
   onDelete: () => void;
 }
 
-const NOTIFICATION_DURATION = 3000;
-
 /**
  * Внутренний компонент для отображения лоадера в стиле iOS.
- * Генерирует 8 лепестков с поворотом и задержкой анимации.
  */
 const IosLoader: FC = () => {
     const blades = Array.from({ length: 8 });
@@ -60,13 +58,6 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     }
   }, [isEditing]);
 
-  const syncStyle = useMemo(() => {
-    if (hasNotification) {
-        return { animationDelay: `-${Date.now() % NOTIFICATION_DURATION}ms` };
-    }
-    return undefined;
-  }, [hasNotification]);
-
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -89,6 +80,8 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
       e.stopPropagation();
       setEditingName(session.chatName);
       setIsEditing(false);
+    } else if (e.key === 'Enter') {
+      handleSubmit(e);
     }
   };
 
@@ -103,12 +96,23 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
     closeMenu();
   };
 
+  const formattedDate = useMemo(() =>
+      formatChatDateSmart(session.lastMessageTimestamp),
+  [session.lastMessageTimestamp]);
+
+  // Вычисляем классы динамически
+  const itemClasses = [
+      styles.chatItem,
+      isActive && !isEditing ? styles.active : '',
+      isStreaming ? styles.streaming : ''
+  ].filter(Boolean).join(' ');
+
   return (
     <>
       <div
         onClick={() => onNavigate(session.sessionId)}
         onContextMenu={handleContextMenu}
-        className={`${styles.navLink} ${isActive && !isEditing ? styles.active : ''}`}
+        className={itemClasses}
         role="button"
         tabIndex={0}
         aria-current={isActive ? 'page' : undefined}
@@ -129,36 +133,51 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
           </form>
         ) : (
           <>
-            <span className={styles.chatTitle}>{session.chatName}</span>
+            <div className={styles.chatItemHeader}>
+                <span className={styles.chatTitle} title={session.chatName}>
+                    {session.chatName}
+                </span>
+                <span className={styles.chatDate}>{formattedDate}</span>
+            </div>
 
-            <div className={styles.chatItemActions}>
-                <div className={styles.statusIcon}>
-                    {isStreaming ? (
-                        <IosLoader />
-                    ) : hasNotification ? (
-                        <span className={styles.notificationDot} style={syncStyle} />
-                    ) : (
-                        <Circle size={6} className={styles.idleDot} fill="currentColor" />
-                    )}
+            <div className={styles.chatItemBody}>
+                <span className={styles.messagePreview}>
+                    {session.lastMessageContent || 'Нет сообщений'}
+                </span>
+
+                <div className={styles.chatItemActions}>
+                    <div className={styles.statusIcon}>
+                        {isStreaming ? (
+                            <IosLoader />
+                        ) : hasNotification ? (
+                            <span className={styles.notificationDot} />
+                        ) : null}
+                    </div>
+
+                    <button
+                        className={styles.moreButton}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            openMenu(e, session);
+                        }}
+                        aria-label={`Действия для чата ${session.chatName}`}
+                    >
+                        <MoreVertical size={16} />
+                    </button>
                 </div>
-
-                <button
-                    className={styles.moreButton}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        openMenu(e, session);
-                    }}
-                    aria-label={`Действия для чата ${session.chatName}`}
-                >
-                    <MoreVertical size={16} />
-                </button>
             </div>
           </>
         )}
       </div>
 
       {menuState.show && menuState.item?.sessionId === session.sessionId && (
-        <div ref={menuRef} className={styles.contextMenu} style={{ top: menuState.y, left: menuState.x }} role="menu" aria-label={`Действия для чата ${session.chatName}`}>
+        <div
+            ref={menuRef}
+            className={styles.contextMenu}
+            style={{ top: menuState.y, left: menuState.x }}
+            role="menu"
+            aria-label={`Действия для чата ${session.chatName}`}
+        >
           <button className={styles.contextMenuItem} onClick={handleStartRename} role="menuitem">
             <Edit size={14} aria-hidden="true" /> Переименовать
           </button>

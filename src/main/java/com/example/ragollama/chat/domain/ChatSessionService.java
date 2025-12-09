@@ -17,8 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -74,18 +72,33 @@ public class ChatSessionService {
     }
 
     /**
-     * Создает новую сессию чата для текущего пользователя.
+     * Создает новую сессию чата для текущего пользователя с именем "Новый чат N".
+     * Логика заполняет пробелы: если "Новый чат 2" переименован/удален, он будет создан снова.
      *
      * @return {@link Mono} с созданной сущностью {@link ChatSession}.
      */
     public Mono<ChatSession> createNewChat() {
         String username = getCurrentUsername();
-        String defaultName = "Новый чат от " + OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        ChatSession newSession = ChatSession.builder()
-                .userName(username)
-                .chatName(defaultName)
-                .build();
-        return chatSessionRepository.save(newSession);
+
+        // 1. Загружаем все имена чатов пользователя
+        return chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username)
+                .map(ChatSession::getChatName)
+                .collect(Collectors.toSet())
+                .flatMap(existingNames -> {
+                    // 2. Ищем первый свободный индекс, начиная с 1
+                    int index = 1;
+                    while (existingNames.contains("Новый чат " + index)) {
+                        index++;
+                    }
+                    String newName = "Новый чат " + index;
+
+                    // 3. Создаем сессию
+                    ChatSession newSession = ChatSession.builder()
+                            .userName(username)
+                            .chatName(newName)
+                            .build();
+                    return chatSessionRepository.save(newSession);
+                });
     }
 
     /**
