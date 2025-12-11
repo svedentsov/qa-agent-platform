@@ -1,9 +1,14 @@
 package com.example.ragollama.shared.config;
 
+import com.example.ragollama.agent.config.CiProperties;
+import com.example.ragollama.agent.config.GitProperties;
+import com.example.ragollama.agent.config.JiraProperties;
+import com.example.ragollama.crawler.confluence.ConfluenceProperties;
 import com.example.ragollama.rag.domain.reranking.RerankingProperties;
 import com.example.ragollama.rag.retrieval.RetrievalProperties;
 import com.example.ragollama.shared.config.domain.SystemSetting;
 import com.example.ragollama.shared.config.domain.SystemSettingsRepository;
+import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
 import com.example.ragollama.shared.config.properties.AppProperties;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +35,14 @@ public class SystemSettingsService {
     private final RerankingProperties rerankingProperties;
     private final R2dbcProperties r2dbcProperties;
 
-    // Внедряем OllamaApi для прямой проверки
+    // Integration properties for UI status display
+    private final JiraProperties jiraProperties;
+    private final ConfluenceProperties confluenceProperties;
+    private final GitProperties gitProperties;
+    private final CiProperties ciProperties;
+    private final AccessibilityScannerProperties accessibilityProperties;
+
+    // Inject OllamaApi for direct connectivity check
     private final OllamaApi ollamaApi;
 
     public Mono<Map<String, Object>> getAllSettings() {
@@ -39,14 +51,13 @@ public class SystemSettingsService {
                 .map(dbSettings -> {
                     Map<String, Object> merged = new HashMap<>();
 
-                    // --- Defaults from YAML ---
-
-                    // LLM
+                    // --- Defaults from YAML (Core) ---
                     merged.put("app.llm.fallback-model", llmProperties.getFallbackModel());
 
                     // RAG & Retrieval
                     merged.put("app.rag.retrieval.hybrid.vector-search.top-k", String.valueOf(retrievalProperties.hybrid().vectorSearch().topK()));
                     merged.put("app.rag.retrieval.hybrid.vector-search.similarity-threshold", String.valueOf(retrievalProperties.hybrid().vectorSearch().similarityThreshold()));
+                    merged.put("app.rag.retrieval.hybrid.alpha", "0.7"); // Default value if not explicitly in properties object
                     merged.put("app.context.max-tokens", String.valueOf(appProperties.context().maxTokens()));
                     merged.put("app.reranking.enabled", String.valueOf(rerankingProperties.enabled()));
 
@@ -58,7 +69,19 @@ public class SystemSettingsService {
                         merged.put("spring.r2dbc.username", r2dbcProperties.getUsername());
                     }
 
+                    // --- Integrations (Read-only from YAML for status check) ---
+                    merged.put("app.integrations.jira.base-url", jiraProperties.baseUrl());
+                    merged.put("app.integrations.confluence.base-url", confluenceProperties.baseUrl());
+                    merged.put("app.integrations.git.repository-url", gitProperties.repositoryUrl());
+                    merged.put("app.integrations.ci.base-url", ciProperties.baseUrl());
+                    merged.put("app.integrations.accessibility-scanner.base-url", accessibilityProperties.baseUrl());
+
+                    // Other integration settings defaults
+                    merged.put("app.security.pii-redaction.enabled", "true");
+                    merged.put("app.file-storage.max-file-size-mb", "10");
+
                     // --- DB Overrides ---
+                    // Database values overwrite default YAML values
                     dbSettings.forEach(merged::put);
 
                     return merged;
@@ -67,7 +90,7 @@ public class SystemSettingsService {
 
     @Transactional
     public Mono<Void> updateSetting(String key, String value) {
-        log.info("Обновление системной настройки: {} = {}", key, isSensitiveKey(key) ? "********" : value);
+        log.info("Updating system setting: {} = {}", key, isSensitiveKey(key) ? "********" : value);
         return settingsRepository.findById(key)
                 .flatMap(existing -> {
                     existing.setValue(value);
@@ -85,7 +108,7 @@ public class SystemSettingsService {
      */
     @Transactional
     public Mono<Void> factoryReset() {
-        log.warn("Выполняется полный сброс системных настроек к заводским (YAML).");
+        log.warn("Performing factory reset of system settings (reverting to YAML defaults).");
         return settingsRepository.deleteAll();
     }
 
@@ -103,6 +126,7 @@ public class SystemSettingsService {
     }
 
     private boolean isSensitiveKey(String key) {
-        return key.toLowerCase().contains("password") || key.toLowerCase().contains("secret") || key.toLowerCase().contains("token");
+        String lowerKey = key.toLowerCase();
+        return lowerKey.contains("password") || lowerKey.contains("secret") || lowerKey.contains("token");
     }
 }

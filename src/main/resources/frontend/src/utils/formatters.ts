@@ -57,6 +57,25 @@ export const formatDate = (dateString: string | undefined): string => {
 };
 
 /**
+ * Форматирует дату в строку вида "23.12.2025 14:30:13"
+ */
+export const formatDateTimeFull = (dateString: string | undefined): string => {
+    const date = safeParseDate(dateString);
+    if (!date) return '—';
+
+    const pad = (n: number) => n.toString().padStart(2, '0');
+
+    const day = pad(date.getDate());
+    const month = pad(date.getMonth() + 1);
+    const year = date.getFullYear();
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+    const seconds = pad(date.getSeconds());
+
+    return `${day}.${month}.${year} ${hours}:${minutes}:${seconds}`;
+};
+
+/**
  * Умное форматирование даты для списка чатов.
  */
 export const formatChatDateSmart = (dateString: string | undefined): string => {

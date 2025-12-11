@@ -5,10 +5,9 @@ import {
 } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { SettingsShell, NavItemDef } from './layouts/SettingsShell';
-import { SettingsProvider } from './SettingsContext'; // Импорт контекста
-import { SettingsActions } from './SettingsActions'; // Импорт кнопок действий
+import { SettingsProvider } from './SettingsContext';
+import { SettingsActions } from './SettingsActions';
 
-// Импорт Feature-панелей
 import { UiSettingsPanel } from './features/UiSettingsPanel';
 import { LlmConnectionPanel } from './features/LlmConnectionPanel';
 import { DatabasePanel } from './features/DatabasePanel';

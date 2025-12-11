@@ -10,13 +10,15 @@ import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { DocsPage } from './pages/DocsPage';
 import { PromptEditorPage } from './features/prompts/PromptEditorPage';
-import { SettingsPage } from './features/settings/SettingsPage'; // Импорт новой страницы
+import { SettingsPage } from './features/settings/SettingsPage';
+import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 
-// Features
+// Features (Apps & Toolbars)
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
 import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
 import { FileManagerHeaderToolbar } from './features/file-manager/components/FileManagerHeaderToolbar';
+import { IntegrationsPageToolbar } from './features/integrations/components/IntegrationsPageToolbar'; // <--- Импорт тулбара
 
 // Shared UI Components
 import { RootSidebar } from './components/RootSidebar';
@@ -43,19 +45,15 @@ const routes = [
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
-    { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null }, // Регистрация маршрута
+    // Подключаем тулбар к странице интеграций
+    { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: IntegrationsPageToolbar },
+    { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
-/**
- * Компонент-маршрутизатор, отвечающий за выбор и рендеринг
- * содержимого основной области <main> в зависимости от текущего URL.
- * @returns {React.ReactElement}
- */
 const PageRouter = () => {
     const { pathname, sessionId } = useRouter();
 
-    // Специальная логика для корневого пути и чата
     if (pathname.startsWith('/chat') || pathname === '/') {
         return (
             <div className="chat-page-layout">
@@ -65,22 +63,18 @@ const PageRouter = () => {
         );
     }
 
-    // Поиск соответствующего маршрута в конфигурации
     const route = routes.find(r => pathname.startsWith(r.path));
 
     if (route && route.PageComponent) {
         return <route.PageComponent />;
     }
 
-    // Fallback на страницу приветствия для неизвестных маршрутов
     return <WelcomePage />;
 };
 
-/**
- * Корневой компонент макета приложения (App Shell).
- */
 const AppLayout = () => {
     const { pathname } = useRouter();
+    // Находим активный маршрут, чтобы передать соответствующий тулбар в Header
     const route = routes.find(r => pathname.startsWith(r.path));
 
     return (
@@ -98,10 +92,6 @@ const AppLayout = () => {
     );
 };
 
-
-/**
- * Главный корневой компонент приложения.
- */
 const AppRoot = () => {
     return (
         <QueryClientProvider client={queryClient}>

@@ -1,9 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { MessageSquare, Files, Shapes, BookText, Terminal, Brain, Settings } from 'lucide-react';
+import { MessageSquare, Files, Shapes, BookText, Terminal, Brain, Settings, Plug } from 'lucide-react'; // <--- Добавлена Plug
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
-import { SettingsModal } from '../features/settings/SettingsModal'; // Убедитесь, что импорт удален, если он больше не нужен
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
@@ -48,7 +47,6 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
 export const RootSidebar: React.FC = () => {
     const { pathname } = useRouter();
     const navRef = useRef<HTMLUListElement>(null);
-    // const [isSettingsOpen, setIsSettingsOpen] = useState(false); // Удалено, так как настройки теперь страница
 
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
@@ -57,6 +55,7 @@ export const RootSidebar: React.FC = () => {
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
         { href: "/docs", label: "Документация", icon: <BookText size={20} /> },
+        { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> }, // <--- Новый пункт
         { href: "/settings", label: "Настройки", icon: <Settings size={20} /> },
     ];
 

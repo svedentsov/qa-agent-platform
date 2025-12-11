@@ -2,28 +2,17 @@ import React, { FC, ReactNode, useEffect } from 'react';
 import { X } from 'lucide-react';
 import styles from './Modal.module.css';
 
-/**
- * @interface ModalProps
- * @description Пропсы для универсального компонента модального окна.
- */
 interface ModalProps {
-  /** @param {boolean} isOpen - Флаг, управляющий видимостью модального окна. */
   isOpen: boolean;
-  /** @param {() => void} onClose - Колбэк, вызываемый при запросе на закрытие окна. */
   onClose: () => void;
-  /** @param {string} title - Заголовок модального окна. */
   title: string;
-  /** @param {ReactNode} children - Содержимое модального окна. */
   children: ReactNode;
+  maxWidth?: string;
+  /** Убирает внутренние отступы и скролл у тела модалки. Полезно для полноразмерных макетов (split-view). */
+  noPadding?: boolean;
 }
 
-/**
- * Переиспользуемый, доступный (a11y) компонент модального окна.
- * Управляет фокусом, закрывается по Escape и клику на оверлей.
- * @param {ModalProps} props - Пропсы компонента.
- * @returns {React.ReactElement | null} Отрендеренный компонент или null, если окно закрыто.
- */
-export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
+export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidth, noPadding = false }) => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -47,16 +36,21 @@ export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
     return null;
   }
 
+  const bodyClasses = `${styles.modalBody} ${noPadding ? styles.noPadding : ''}`;
   return (
     <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+      <div
+          className={styles.modalContent}
+          onClick={(e) => e.stopPropagation()}
+          style={maxWidth ? { maxWidth } : undefined}
+      >
         <div className={styles.modalHeader}>
           <h2 id="modal-title" className={styles.modalTitle}>{title}</h2>
           <button className={styles.closeButton} onClick={onClose} aria-label="Закрыть окно">
             <X size={20} />
           </button>
         </div>
-        <div className={styles.modalBody}>
+        <div className={bodyClasses}>
           {children}
         </div>
       </div>

@@ -2,6 +2,25 @@ import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDt
 
 const API_BASE_URL = '/api/v1';
 
+export type SystemSettingsMap = Record<string, string>;
+
+export interface IntegrationDto {
+    id?: string;
+    name: string;
+    type: string;
+    baseUrl: string;
+    description: string;
+    authMethod: string;
+    username: string;
+    token: string;
+    syncFrequency: string;
+    maxArtifacts: number;
+    syncStartDate: string;
+    customParams: string;
+    accessRoles: string;
+    isActive?: boolean;
+}
+
 class ApiError extends Error {
   constructor(public status: number, public responseBody: any, message?: string) {
     super(message || `API Error: ${status}`);
@@ -70,9 +89,8 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
     }
 }
 
-export type SystemSettingsMap = Record<string, string>;
-
 export const api = {
+  // Chat
   getChatSessions: (query?: string) => {
     const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
     return handleApi(() => apiClient<ChatSession[]>(endpoint));
@@ -85,6 +103,8 @@ export const api = {
   deleteMessage: (messageId: string) => handleApi(() => apiClientVoid(`/messages/${messageId}`, { method: 'DELETE' })),
   sendFeedback: (params: { taskId: string; isHelpful: boolean }) => handleApi(() => apiClientVoid('/feedback', { method: 'POST', body: JSON.stringify({ requestId: params.taskId, isHelpful: params.isHelpful }) })),
   setActiveBranch: (params: { sessionId: string; parentId: string; childId: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/active-branch`, { method: 'PUT', body: JSON.stringify({ parentMessageId: params.parentId, activeChildId: params.childId }) })),
+
+  // Files
   getFiles: (params: { page: number; size: number; sort: string; direction: string; query: string }) => {
     const queryParams = new URLSearchParams({ page: params.page.toString(), size: params.size.toString(), sort: params.sort, direction: params.direction, query: params.query });
     return handleApi(() => apiClient<Page<FileDto>>(`/files?${queryParams.toString()}`));
@@ -92,28 +112,32 @@ export const api = {
   uploadFile: (file: File) => { const formData = new FormData(); formData.append('file', file); return handleApi(() => apiClientMultipart<FileDto>('/files', formData)); },
   deleteFiles: (fileIds: string[]) => handleApi(() => apiClientVoid(`/files`, { method: 'DELETE', body: JSON.stringify(fileIds) })),
   getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
+
+  // Agents
   getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
   testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
+
+  // Monitoring
   getEmotionState: () => handleApi(() => apiClient<AiEmotionState>('/monitor/emotion-state')),
   getEmotionStateHistory: () => handleApi(() => apiClient<EmotionStateHistoryDto[]>('/monitor/emotion-state-history')),
   getConsciousnessLog: () => handleApi(() => apiClient<AiConsciousnessLogDto[]>('/monitor/consciousness-log')),
   getAutonomousGoals: () => handleApi(() => apiClient<AutonomousGoalDto[]>('/monitor/autonomous-goals')),
   seedMonitorData: () => handleApi(() => apiClientVoid('/debug/seed-monitor-data', { method: 'POST' })),
   runSimulation: (hypotheticalGoal: string) => handleApi(() => apiClient<AgentResult>(`/cognitive-engine/simulate`, { method: 'POST', body: JSON.stringify({ hypotheticalGoal }) })),
+
+  // Prompts
   getPromptsList: () => handleApi(() => apiClient<PromptSummary[]>('/prompts')),
   getPromptContent: (name: string) => handleApi(() => apiClientText(`/prompts/${name}`)),
   savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'PUT', body: JSON.stringify({ content }) })),
   resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'DELETE' })),
+
+  // Settings
   getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
   updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
   clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
   triggerIndexOptimization: () => handleApi(() => apiClientVoid('/optimizers/index/run', { method: 'POST' })),
   factoryResetSettings: () => handleApi(() => apiClientVoid('/settings/reset', { method: 'POST' })),
-
-  // Проверка здоровья LLM через новый легковесный эндпоинт
   checkLlmHealth: () => handleApi(() => apiClientVoid('/settings/test-llm', { method: 'POST' })),
-
-  // Проверка здоровья БД через Actuator
   checkDatabaseHealth: async () => {
     const response = await fetch('/actuator/health');
     if (!response.ok) throw new Error('Health check failed endpoint unreachable');
@@ -129,7 +153,14 @@ export const api = {
         throw new Error(`System status is ${data.status}`);
     }
     return { status: 'UP', details: data.components };
-  }
+  },
+
+  // Integrations Config
+  getIntegrations: () => handleApi(() => apiClient<IntegrationDto[]>('/integrations-config')),
+  getIntegrationById: (id: string) => handleApi(() => apiClient<IntegrationDto>(`/integrations-config/${id}`)),
+  saveIntegration: (data: IntegrationDto) => handleApi(() => apiClient<IntegrationDto>('/integrations-config', { method: 'POST', body: JSON.stringify(data) })),
+  deleteIntegration: (id: string) => handleApi(() => apiClientVoid(`/integrations-config/${id}`, { method: 'DELETE' })),
+  checkIntegrationConnection: (data: IntegrationDto) => handleApi(() => apiClientVoid('/integrations-config/check', { method: 'POST', body: JSON.stringify(data) })),
 };
 
 export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {
