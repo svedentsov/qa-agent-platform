@@ -3,6 +3,7 @@ package com.example.ragollama.optimization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -46,5 +47,28 @@ public class VectorStoreRepository {
                 .bind("documentIds", documentIds)
                 .fetch()
                 .rowsUpdated();
+    }
+
+    /**
+     * Находит все уникальные documentId, у которых в метаданных есть указанный ключ с заданным значением.
+     * Используется для получения списка всех проиндексированных страниц определенного пространства (space_key).
+     *
+     * @param key   Ключ метаданных (например, "space_key").
+     * @param value Значение (например, "DS").
+     * @return Поток уникальных documentId.
+     */
+    public Flux<String> findDocumentIdsByMetadata(String key, String value) {
+        // Валидация ключа для предотвращения SQL-инъекций, так как он подставляется в строку запроса
+        if (!key.matches("^[a-zA-Z0-9_]+$")) {
+            return Flux.error(new IllegalArgumentException("Invalid metadata key: " + key));
+        }
+
+        // Используем форматирование для ключа JSON, так как R2DBC bind не всегда работает внутри оператора ->>
+        String sql = String.format("SELECT DISTINCT metadata->>'documentId' as doc_id FROM vector_store WHERE metadata->>'%s' = :value", key);
+
+        return databaseClient.sql(sql)
+                .bind("value", value)
+                .map((row, metadata) -> row.get("doc_id", String.class))
+                .all();
     }
 }

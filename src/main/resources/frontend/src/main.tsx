@@ -45,7 +45,6 @@ const routes = [
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
-    // Подключаем тулбар к странице интеграций
     { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: IntegrationsPageToolbar },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },

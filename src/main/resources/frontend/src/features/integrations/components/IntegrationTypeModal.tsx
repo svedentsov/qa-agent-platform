@@ -1,28 +1,8 @@
 import React, { FC, useState, useMemo } from 'react';
 import { Modal } from '../../../components/Modal';
-import { Search, Trello, Github, MessageSquare, Server, Plug, Share2, Box, Code2, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { INTEGRATIONS_CONFIG, CATEGORIES } from '../IntegrationsConfig';
 import styles from './IntegrationTypeModal.module.css';
-
-interface IntegrationTypeOption {
-    id: string;
-    name: string;
-    description: string;
-    category: string;
-    icon: React.ElementType;
-}
-
-const INTEGRATION_TYPES: IntegrationTypeOption[] = [
-    { id: 'JIRA', name: 'Jira Software', category: 'Project Management', description: 'Синхронизация задач и баг-репортов.', icon: Trello },
-    { id: 'GITHUB', name: 'GitHub', category: 'Developer Tools', description: 'Анализ кода, PR вебхуки и управление версиями.', icon: Github },
-    { id: 'CONFLUENCE', name: 'Confluence', category: 'Knowledge Base', description: 'Индексация документации для базы знаний RAG.', icon: MessageSquare },
-    { id: 'JENKINS', name: 'Jenkins', category: 'CI/CD', description: 'Управление пайплайнами сборки и деплоя.', icon: Server },
-    { id: 'ACCESSIBILITY', name: 'Accessibility Scanner', category: 'Developer Tools', description: 'Инструмент для автоматического аудита доступности.', icon: Plug },
-    { id: 'NEO4J', name: 'Neo4j', category: 'Database', description: 'Графовая база данных для хранения сложных связей кода.', icon: Share2 },
-    { id: 'CUSTOM', name: 'Custom Webhook', category: 'Developer Tools', description: 'Универсальная интеграция через входящие/исходящие вебхуки.', icon: Box },
-    { id: 'SONARQUBE', name: 'SonarQube', category: 'Developer Tools', description: 'Импорт метрик качества кода и технического долга.', icon: Code2 },
-];
-
-const CATEGORIES = ['All', 'Project Management', 'Developer Tools', 'Knowledge Base', 'CI/CD', 'Database'];
 
 interface IntegrationTypeModalProps {
     isOpen: boolean;
@@ -35,7 +15,7 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
     const [searchTerm, setSearchTerm] = useState('');
 
     const filteredItems = useMemo(() => {
-        return INTEGRATION_TYPES.filter(item => {
+        return INTEGRATIONS_CONFIG.filter(item => {
             const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
             const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                                   item.description.toLowerCase().includes(searchTerm.toLowerCase());
@@ -52,7 +32,7 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
             noPadding={true}
         >
             <div className={styles.modalBody}>
-                {/* Левая панель: Категории */}
+                {/* Sidebar Categories */}
                 <div className={`${styles.sidebar} customScrollbar`}>
                     {CATEGORIES.map(cat => (
                         <button
@@ -65,9 +45,8 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                     ))}
                 </div>
 
-                {/* Правая панель: Контент */}
+                {/* Main Content */}
                 <div className={styles.content}>
-                    {/* Хедер с заголовком и поиском */}
                     <div className={styles.headerRow}>
                         <h4 className={styles.sectionTitle}>
                             {selectedCategory === 'All' ? 'Все интеграции' : selectedCategory}
@@ -78,34 +57,28 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                             <input
                                 type="text"
                                 className={styles.searchInput}
-                                placeholder="Поиск интеграций..."
+                                placeholder="Поиск..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 autoFocus
                             />
                             {searchTerm && (
-                                <button
-                                    className={styles.clearButton}
-                                    onClick={() => setSearchTerm('')}
-                                    aria-label="Очистить поиск"
-                                >
+                                <button className={styles.clearButton} onClick={() => setSearchTerm('')}>
                                     <X size={14} />
                                 </button>
                             )}
                         </div>
                     </div>
 
-                    {/* Сетка карточек */}
                     <div className={`${styles.gridWrapper} customScrollbar`}>
                         <div className={styles.grid}>
                             {filteredItems.map(item => (
                                 <div
                                     key={item.id}
                                     className={styles.card}
-                                    onClick={() => onSelect(item.id)}
+                                    onClick={() => onSelect(item.id)} // <--- Передаем выбор наверх
                                     role="button"
                                     tabIndex={0}
-                                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(item.id)}
                                 >
                                     <div className={styles.cardHeader}>
                                         <div className={styles.iconBox}>
@@ -117,12 +90,6 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                                 </div>
                             ))}
                         </div>
-
-                        {filteredItems.length === 0 && (
-                            <div className={styles.emptyState}>
-                                Интеграции не найдены
-                            </div>
-                        )}
                     </div>
                 </div>
             </div>

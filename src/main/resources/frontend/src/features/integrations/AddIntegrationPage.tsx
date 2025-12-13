@@ -1,9 +1,10 @@
-import React, { FC, useState, useEffect } from 'react';
+import React, { FC, useState, useEffect, useMemo } from 'react';
 import { Trash2, CheckCircle2, Loader2, Save, ArrowLeft, Globe, Key, Database, Settings, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useThemeStore } from '../../state/useThemeStore';
 import { useRouter } from '../../hooks/useRouter';
 import { api, IntegrationDto } from '../../api';
+import { INTEGRATIONS_CONFIG, IntegrationDef } from './IntegrationsConfig';
 import styles from './AddIntegrationPage.module.css';
 
 interface AddIntegrationPageProps {
@@ -11,25 +12,25 @@ interface AddIntegrationPageProps {
 }
 
 const INITIAL_DATA: IntegrationDto = {
-    name: 'New Integration',
+    name: '',
     type: 'JIRA',
     baseUrl: '',
     description: '',
     authMethod: 'API_KEY',
     username: '',
     token: '',
-    syncFrequency: '0 0 * * * *',
-    maxArtifacts: 1000,
-    syncStartDate: new Date().toISOString().split('T')[0],
+    syncFrequency: 'Ежедневно',
+    maxArtifacts: 5000,
+    syncStartDate: '2022-01-01',
     customParams: '{}',
-    accessRoles: 'ROLE_ADMIN',
+    accessRoles: 'Все сотрудники',
     isActive: true
 };
 
 const AUTH_METHODS = [
     { id: 'API_KEY', label: 'API-ключ' },
     { id: 'OAUTH2', label: 'OAuth 2.0' },
-    { id: 'BASIC', label: 'Логин/Пароль' },
+    { id: 'BASIC', label: 'Имя пользователя/Пароль' },
     { id: 'NONE', label: 'Без аутентификации' },
 ] as const;
 
@@ -37,42 +38,82 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
     const { navigate } = useRouter();
     const contentLayout = useThemeStore(state => state.contentLayout);
     const [formData, setFormData] = useState<IntegrationDto>(INITIAL_DATA);
+    const [customParamsState, setCustomParamsState] = useState<Record<string, string>>({});
     const [isChecking, setIsChecking] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isLoading, setIsLoading] = useState(!!integrationId);
 
-    // Effect для инициализации
-useEffect(() => {
+    // Получаем конфиг для текущего типа интеграции
+    const currentConfigDef = useMemo(() =>
+        INTEGRATIONS_CONFIG.find(c => c.id === formData.type),
+    [formData.type]);
+
+    useEffect(() => {
         const initForm = async () => {
             if (integrationId) {
-                // ... загрузка существующей ...
-            } else {
-                // Если создание - проверяем query params
-                const params = new URLSearchParams(window.location.search);
-                const typeParam = params.get('type'); // Например, "JIRA"
-                if (typeParam) {
-                    // Преобразуем "JIRA" -> "Jira" для красивого имени
-                    const prettyType = typeParam.charAt(0).toUpperCase() + typeParam.slice(1).toLowerCase();
-                    setFormData(prev => ({
-                        ...prev,
-                        type: typeParam, // Селект ожидает значение value (у нас в опциях value="JIRA")
-                        name: `${prettyType} Integration`
-                    }));
+                try {
+                    const data = await api.getIntegrationById(integrationId);
+                    setFormData(data);
+                    try {
+                        setCustomParamsState(JSON.parse(data.customParams || '{}'));
+                    } catch {
+                        setCustomParamsState({});
+                    }
+                } catch (e: any) {
+                    toast.error(`Ошибка загрузки: ${e.message}`);
+                } finally {
+                    setIsLoading(false);
                 }
+            } else {
+                const params = new URLSearchParams(window.location.search);
+                const typeParam = params.get('type');
+                if (typeParam) {
+                    const conf = INTEGRATIONS_CONFIG.find(c => c.id === typeParam);
+                    if (conf) {
+                        setFormData(prev => ({
+                            ...prev,
+                            type: typeParam,
+                            name: conf.name,
+                            description: conf.description
+                        }));
+
+                        // Инициализация дефолтных значений для custom полей
+                        const defaults: Record<string, string> = {};
+                        conf.fields.forEach(f => {
+                            if (f.dtoKey === 'custom' && f.defaultValue) {
+                                defaults[f.id] = f.defaultValue;
+                            }
+                        });
+                        setCustomParamsState(defaults);
+                    }
+                }
+                setIsLoading(false);
             }
         };
         initForm();
     }, [integrationId, navigate]);
 
+    // Синхронизация customParamsState с JSON строкой в formData
+    useEffect(() => {
+        setFormData(prev => ({
+            ...prev,
+            customParams: JSON.stringify(customParamsState)
+        }));
+    }, [customParamsState]);
+
     const handleChange = (field: keyof IntegrationDto, value: any) => {
         setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    const handleCustomParamChange = (key: string, value: string) => {
+        setCustomParamsState(prev => ({ ...prev, [key]: value }));
     };
 
     const handleSave = async () => {
         setIsSaving(true);
         try {
             await api.saveIntegration(formData);
-            toast.success(integrationId ? 'Интеграция обновлена' : 'Интеграция создана');
+            toast.success(integrationId ? 'Интеграция сохранена' : 'Интеграция создана');
             navigate('/integrations');
         } catch (e: any) {
             toast.error(`Ошибка сохранения: ${e.message}`);
@@ -95,7 +136,6 @@ useEffect(() => {
 
     const handleDelete = async () => {
         if (!integrationId || !window.confirm('Вы уверены, что хотите удалить эту интеграцию?')) return;
-
         try {
             await api.deleteIntegration(integrationId);
             toast.success('Интеграция удалена');
@@ -104,91 +144,79 @@ useEffect(() => {
             toast.error(`Ошибка удаления: ${e.message}`);
         }
     };
-    // ... конец методов ...
 
     const containerClass = `${styles.container} ${contentLayout === 'centered' ? styles.centered : ''}`;
 
-    if (isLoading) {
-        return <div className={styles.loading}><Loader2 className="animate-spin" size={32} /></div>;
-    }
+    if (isLoading) return <div className={styles.loading}><Loader2 className="animate-spin" size={32} /></div>;
+
+    // Фильтруем поля для секции "Специфические параметры"
+    const specificFields = currentConfigDef?.fields.filter(f => f.dtoKey === 'custom') || [];
 
     return (
         <div className={containerClass}>
-            {/* Header */}
             <div className={styles.header}>
                 <div className={styles.breadcrumbs}>
                     <span onClick={() => navigate('/integrations')}>ИНТЕГРАЦИИ</span>
                     {' / '}
-                    <strong>{integrationId ? 'РЕДАКТИРОВАНИЕ' : 'НОВАЯ ИНТЕГРАЦИЯ'}</strong>
+                    <strong>{formData.name}</strong>
                 </div>
-                <h1 className={styles.title}>{formData.name || 'Настройка интеграции'}</h1>
-                <p className={styles.description}>
-                    {integrationId ? 'Измените параметры подключения к внешнему сервису.' : 'Настройте подключение к внешнему сервису.'}
-                </p>
+                <h1 className={styles.title}>Управление интеграциями</h1>
             </div>
 
             <div className={styles.form}>
 
                 {/* --- 1. ОБЩИЕ ПАРАМЕТРЫ --- */}
                 <div className={styles.sectionGroup}>
-                    <div className={styles.sectionTitle}>Общие параметры</div>
-
-                    <div className={styles.gridRow}>
-                        <div className={styles.fieldGroup}>
-                            <label className={styles.label}>НАЗВАНИЕ ИНТЕГРАЦИИ</label>
-                            <input
-                                className={styles.input}
-                                value={formData.name}
-                                onChange={(e) => handleChange('name', e.target.value)}
-                                placeholder="Например: Jira Production"
-                            />
-                        </div>
-                        <div className={styles.fieldGroup}>
-                            <label className={styles.label}>ТИП ИНТЕГРАЦИИ</label>
-                            <select
-                                className={styles.select}
-                                value={formData.type}
-                                onChange={(e) => handleChange('type', e.target.value)}
-                            >
-                                <option value="JIRA">Jira</option>       {/* Value в верхнем регистре */}
-                                <option value="CONFLUENCE">Confluence</option>
-                                <option value="GITHUB">GitHub</option>
-                                <option value="JENKINS">Jenkins</option>
-                                <option value="ACCESSIBILITY">Accessibility Scanner</option>
-                                <option value="NEO4J">Neo4j</option>
-                                <option value="CUSTOM">Custom</option>
-                            </select>
-                        </div>
-                    </div>
+                    <div className={styles.sectionTitle}>1. Общие параметры</div>
 
                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>URL БАЗОВОГО СЕРВИСА</label>
+                        <label className={styles.label}>Название интеграции</label>
                         <input
                             className={styles.input}
-                            value={formData.baseUrl}
-                            onChange={(e) => handleChange('baseUrl', e.target.value)}
-                            placeholder="https://api.example.com"
+                            value={formData.name}
+                            onChange={(e) => handleChange('name', e.target.value)}
                         />
                     </div>
 
                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>ОПИСАНИЕ</label>
+                        <label className={styles.label}>Тип интеграции</label>
+                        <select
+                            className={styles.select}
+                            value={formData.type}
+                            onChange={(e) => handleChange('type', e.target.value)}
+                        >
+                            {INTEGRATIONS_CONFIG.map(conf => (
+                                <option key={conf.id} value={conf.id}>{conf.name}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>URL базового сервиса</label>
+                        <input
+                            className={styles.input}
+                            value={formData.baseUrl}
+                            onChange={(e) => handleChange('baseUrl', e.target.value)}
+                        />
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>Описание</label>
                         <textarea
                             className={styles.textarea}
                             value={formData.description}
                             onChange={(e) => handleChange('description', e.target.value)}
                             rows={3}
-                            placeholder="Краткое описание назначения интеграции..."
                         />
                     </div>
                 </div>
 
                 {/* --- 2. АУТЕНТИФИКАЦИЯ --- */}
                 <div className={styles.sectionGroup}>
-                    <div className={styles.sectionTitle}>Аутентификация</div>
+                    <div className={styles.sectionTitle}>2. Аутентификация</div>
 
                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>МЕТОД АУТЕНТИФИКАЦИИ</label>
+                        <label className={styles.label}>Метод аутентификации</label>
                         <div className={styles.authToggleGroup}>
                             {AUTH_METHODS.map(method => (
                                 <button
@@ -196,6 +224,7 @@ useEffect(() => {
                                     className={`${styles.authButton} ${formData.authMethod === method.id ? styles.active : ''}`}
                                     onClick={() => handleChange('authMethod', method.id)}
                                 >
+                                    {formData.authMethod === method.id && <CheckCircle2 size={14} style={{marginRight:'0.5rem'}} />}
                                     {method.label}
                                 </button>
                             ))}
@@ -203,68 +232,59 @@ useEffect(() => {
                     </div>
 
                     {formData.authMethod !== 'NONE' && (
-                        <>
+                        <div className={styles.gridRow}>
                             <div className={styles.fieldGroup}>
-                                <label className={styles.label}>ИМЯ ПОЛЬЗОВАТЕЛЯ / EMAIL</label>
+                                <label className={styles.label}>Имя пользователя</label>
                                 <input
                                     className={styles.input}
                                     value={formData.username}
                                     onChange={(e) => handleChange('username', e.target.value)}
-                                    placeholder="user@example.com"
                                 />
                             </div>
-
                             <div className={styles.fieldGroup}>
-                                <label className={styles.label}>
-                                    {formData.authMethod === 'BASIC' ? 'ПАРОЛЬ' : 'API-КЛЮЧ / ТОКЕН'}
-                                </label>
-                                <div className={styles.apiKeyRow}>
-                                    <input
-                                        className={styles.input}
-                                        type="password"
-                                        value={formData.token}
-                                        onChange={(e) => handleChange('token', e.target.value)}
-                                        placeholder={formData.token ? "********" : "Введите новый токен"}
-                                    />
-                                    <button
-                                        className={styles.checkButton}
-                                        onClick={handleCheckConnection}
-                                        disabled={isChecking || !formData.baseUrl}
-                                    >
-                                        {isChecking ? <Loader2 size={16} className="animate-spin" /> : 'Проверить'}
-                                    </button>
-                                </div>
+                                <label className={styles.label}>Пароль / API Токен</label>
+                                <input
+                                    className={styles.input}
+                                    type="password"
+                                    value={formData.token}
+                                    onChange={(e) => handleChange('token', e.target.value)}
+                                    placeholder={formData.token ? "••••••••" : ""}
+                                />
                             </div>
-                        </>
+                        </div>
                     )}
                 </div>
 
                 {/* --- 3. СИНХРОНИЗАЦИЯ --- */}
                 <div className={styles.sectionGroup}>
-                    <div className={styles.sectionTitle}>Синхронизация данных</div>
+                    <div className={styles.sectionTitle}>3. Синхронизация данных</div>
 
-                    <div className={styles.gridRow}>
-                         <div className={styles.fieldGroup}>
-                            <label className={styles.label}>ЧАСТОТА (CRON)</label>
-                            <input
-                                className={styles.input}
-                                value={formData.syncFrequency}
-                                onChange={(e) => handleChange('syncFrequency', e.target.value)}
-                                placeholder="0 0 * * * *"
-                            />
-                        </div>
-                        <div className={styles.fieldGroup}>
-                            <label className={styles.label}>МАКС. АРТЕФАКТОВ</label>
-                            <input
-                                type="number"
-                                className={styles.input}
-                                value={formData.maxArtifacts}
-                                onChange={(e) => handleChange('maxArtifacts', Number(e.target.value))}
-                            />
-                        </div>
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>Частота синхронизации</label>
+                        <select
+                            className={styles.select}
+                            value={formData.syncFrequency}
+                            onChange={(e) => handleChange('syncFrequency', e.target.value)}
+                        >
+                            <option value="Ежедневно">Ежедневно</option>
+                            <option value="Ежечасно">Ежечасно</option>
+                            <option value="Еженедельно">Еженедельно</option>
+                            <option value="Ручной запуск">Ручной запуск</option>
+                        </select>
                     </div>
-                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>ДАТА НАЧАЛА</label>
+
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>Максимальное количество артефактов</label>
+                        <input
+                            type="number"
+                            className={styles.input}
+                            value={formData.maxArtifacts}
+                            onChange={(e) => handleChange('maxArtifacts', Number(e.target.value))}
+                        />
+                    </div>
+
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>Дата начала синхронизации</label>
                         <input
                             type="date"
                             className={styles.input}
@@ -274,36 +294,77 @@ useEffect(() => {
                     </div>
                 </div>
 
-                 {/* --- 4. СПЕЦИФИЧЕСКИЕ --- */}
+                {/* --- 4. СПЕЦИФИЧЕСКИЕ ПАРАМЕТРЫ --- */}
+                {specificFields.length > 0 ? (
+                    <div className={styles.sectionGroup}>
+                        <div className={styles.sectionTitle}>4. Специфические параметры (для {currentConfigDef?.name})</div>
+                        {specificFields.map(field => (
+                            <div key={field.id} className={styles.fieldGroup}>
+                                <label className={styles.label}>{field.label}</label>
+                                <input
+                                    className={styles.input}
+                                    value={customParamsState[field.id] || ''}
+                                    onChange={(e) => handleCustomParamChange(field.id, e.target.value)}
+                                    placeholder={field.placeholder}
+                                />
+                                {field.description && (
+                                    <p className={styles.helperText} style={{marginTop: '0.25rem', fontSize:'0.8rem', opacity: 0.7}}>
+                                        {field.description}
+                                    </p>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                     <div className={styles.sectionGroup}>
+                        <div className={styles.sectionTitle}>4. Специфические параметры</div>
+                         <div className={styles.fieldGroup}>
+                            <label className={styles.label}>JSON КОНФИГУРАЦИЯ</label>
+                            <textarea
+                                className={styles.textarea}
+                                value={formData.customParams}
+                                onChange={(e) => handleChange('customParams', e.target.value)}
+                                rows={3}
+                                style={{fontFamily: 'monospace'}}
+                            />
+                        </div>
+                    </div>
+                )}
+
+                {/* --- 5. ДОСТУП --- */}
                 <div className={styles.sectionGroup}>
-                    <div className={styles.sectionTitle}>Специфические параметры</div>
-                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>JSON КОНФИГУРАЦИЯ</label>
-                        <textarea
-                            className={styles.textarea}
-                            value={formData.customParams}
-                            onChange={(e) => handleChange('customParams', e.target.value)}
-                            rows={3}
-                            placeholder="{}"
-                            style={{fontFamily: 'monospace'}}
+                    <div className={styles.sectionTitle}>5. Управление доступом</div>
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>Ограничение доступа к данным</label>
+                        <input
+                            className={styles.input}
+                            value={formData.accessRoles}
+                            onChange={(e) => handleChange('accessRoles', e.target.value)}
+                            placeholder="Например: Все сотрудники, Отдел разработки"
                         />
                     </div>
                 </div>
 
-                <div className={styles.footer}>
-                     {integrationId && (
-                        <button className={styles.deleteButton} title="Удалить интеграцию" onClick={handleDelete}>
-                            <Trash2 size={20} />
-                        </button>
-                     )}
+                {/* Footer Buttons */}
+                <div className={styles.footer} style={{marginTop: '2rem'}}>
+                     <button
+                        className={styles.deleteButton}
+                        onClick={handleDelete}
+                        style={{backgroundColor:'hsl(var(--destructive))', color:'white', width: 'auto', padding: '0.75rem 1.5rem'}}
+                    >
+                        Удалить интеграцию
+                    </button>
 
-                    <div className={styles.rightActions} style={{marginLeft: 'auto'}}>
-                        <span className={styles.cancelLink} onClick={() => navigate('/integrations')}>Отмена</span>
+                    <div className={styles.rightActions}>
+                        <button className={styles.checkButton} onClick={handleCheckConnection} style={{marginRight: '1rem'}}>
+                            {isChecking ? 'Проверка...' : 'Проверить соединение'}
+                        </button>
                         <button className={styles.submitButton} onClick={handleSave} disabled={isSaving}>
-                            {isSaving ? (integrationId ? 'Обновление...' : 'Создание...') : (integrationId ? 'Обновить' : 'Создать')}
+                            {isSaving ? 'Сохранение...' : 'Сохранить изменения'}
                         </button>
                     </div>
                 </div>
+
             </div>
         </div>
     );

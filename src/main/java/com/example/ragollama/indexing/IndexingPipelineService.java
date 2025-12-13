@@ -73,10 +73,8 @@ public class IndexingPipelineService {
                     Optional.ofNullable(request.metadata()).ifPresent(baseMetadata::putAll);
 
                     // === Security Metadata Enhancement ===
-                    // Гарантируем наличие полей для RBAC фильтрации
                     baseMetadata.putIfAbsent("is_public", false);
                     if (!baseMetadata.containsKey("owner")) {
-                        // Если владелец не передан явно, используем system или warning
                         log.warn("Документ '{}' индексируется без указания владельца (owner). Устанавливается 'system'.", request.sourceName());
                         baseMetadata.put("owner", "system");
                     }
@@ -95,8 +93,6 @@ public class IndexingPipelineService {
                         return Mono.empty();
                     }
 
-                    // Spring AI VectorStore операции часто блокирующие, оборачиваем при необходимости,
-                    // но здесь оставим Mono.fromRunnable для реактивной цепочки.
                     return Mono.fromRunnable(() -> {
                                 vectorStore.add(chunks);
                                 vectorCacheService.evictAll();
@@ -105,10 +101,8 @@ public class IndexingPipelineService {
                             })
                             .thenMany(Flux.fromIterable(chunks))
                             .flatMap(chunk ->
-                                    // Асинхронный вызов агента экстракции графа (параллельно для чанков)
                                     knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
                                             .doOnNext(result -> {
-                                                // Обработка результата графа (fire-and-forget в рамках потока)
                                                 KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
                                                 if (graph == null) return;
 
@@ -161,5 +155,17 @@ public class IndexingPipelineService {
                         log.info("Удалено {} чанков. Кэш поиска очищен.", deletedCount);
                     }
                 });
+    }
+
+    /**
+     * Находит все ID документов в векторном хранилище, соответствующие заданному критерию метаданных.
+     *
+     * @param key   Ключ метаданных (например, "space_key").
+     * @param value Значение метаданных (например, "DS").
+     * @return Mono со списком ID документов.
+     */
+    public Mono<List<String>> findDocumentIdsByMetadata(String key, String value) {
+        return vectorStoreRepository.findDocumentIdsByMetadata(key, value)
+                .collectList();
     }
 }

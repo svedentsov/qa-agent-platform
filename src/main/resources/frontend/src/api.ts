@@ -161,6 +161,10 @@ export const api = {
   saveIntegration: (data: IntegrationDto) => handleApi(() => apiClient<IntegrationDto>('/integrations-config', { method: 'POST', body: JSON.stringify(data) })),
   deleteIntegration: (id: string) => handleApi(() => apiClientVoid(`/integrations-config/${id}`, { method: 'DELETE' })),
   checkIntegrationConnection: (data: IntegrationDto) => handleApi(() => apiClientVoid('/integrations-config/check', { method: 'POST', body: JSON.stringify(data) })),
+
+  // Triggers for Integrations
+  triggerConfluenceSync: (spaceKey: string, integrationId?: string) =>
+      handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, { method: 'POST' })),
 };
 
 export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {

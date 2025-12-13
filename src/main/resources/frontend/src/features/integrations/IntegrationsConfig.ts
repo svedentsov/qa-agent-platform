@@ -1,107 +1,157 @@
-/**
- * Описание поля настройки интеграции.
- */
-export interface IntegrationFieldDef {
-    key: string;
-    label: string;
-    description?: string;
-    type?: 'text' | 'password' | 'url';
-    placeholder?: string;
-}
+import { Github, Server, Plug, Box, Code2, Trello, MessageSquare, Share2 } from 'lucide-react';
+import React from 'react';
+
+export type IntegrationTypeId = 'JIRA' | 'GITHUB' | 'CONFLUENCE' | 'JENKINS' | 'ACCESSIBILITY' | 'NEO4J' | 'CUSTOM' | 'SONARQUBE';
 
 /**
- * Описание самой интеграции.
+ * Ключи DTO, куда можно маппить поля формы.
+ * 'custom' означает, что поле попадет в JSON-объект customParams.
  */
+export type DtoMappingKey = 'baseUrl' | 'username' | 'token' | 'syncFrequency' | 'custom';
+
+export interface IntegrationFieldDef {
+    id: string;          // Уникальный ID поля (ключ в JSON для customParams)
+    label: string;
+    description?: string;
+    type: 'text' | 'password' | 'url' | 'number' | 'multiselect'; // Добавил multiselect (пока рендерится как text для простоты)
+    placeholder?: string;
+    dtoKey: DtoMappingKey; // Куда сохранять значение
+    defaultValue?: string;
+}
+
 export interface IntegrationDef {
-    id: string;
-    title: string;
-    type: string;
+    id: IntegrationTypeId;
+    name: string;
+    category: string;
     description: string;
-    iconName: 'jira' | 'github' | 'confluence' | 'ci' | 'accessibility' | 'neo4j';
-    checkKey: string;
+    icon: React.ElementType;
     fields: IntegrationFieldDef[];
 }
 
 export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
     {
-        id: 'jira',
-        title: 'Jira Software',
-        type: 'Issue Tracker',
+        id: 'GITHUB',
+        name: 'GitHub',
+        category: 'Developer Tools',
+        description: 'Анализ кода, вебхуки Pull Request и управление версиями.',
+        icon: Github,
+        fields: [
+            { id: 'url', label: 'Repository URL', type: 'url', placeholder: 'https://github.com/org/repo.git', dtoKey: 'baseUrl', description: 'HTTP ссылка на репозиторий' },
+            { id: 'token', label: 'Personal Access Token', type: 'password', placeholder: 'ghp_...', dtoKey: 'token', description: 'Токен с правами repo и read:user' },
+            { id: 'webhookSecret', label: 'Webhook Secret', type: 'password', placeholder: 'random_string', dtoKey: 'custom', description: 'Секрет для проверки подписи вебхуков (X-Hub-Signature)' }
+        ]
+    },
+    {
+        id: 'JENKINS',
+        name: 'Jenkins',
+        category: 'CI/CD',
+        description: 'Управление пайплайнами сборки и деплоя.',
+        icon: Server,
+        fields: [
+            { id: 'url', label: 'Jenkins Base URL', type: 'url', placeholder: 'http://jenkins.internal:8080', dtoKey: 'baseUrl' },
+            { id: 'user', label: 'Username', type: 'text', placeholder: 'admin', dtoKey: 'username' },
+            { id: 'token', label: 'API Token', type: 'password', placeholder: 'TOKEN', dtoKey: 'token', description: 'Сгенерируйте токен в профиле пользователя Jenkins' },
+            { id: 'rollbackJob', label: 'Rollback Job Name', type: 'text', placeholder: 'deploy-rollback', dtoKey: 'custom', description: 'Имя Job-ы для экстренного отката' }
+        ]
+    },
+    {
+        id: 'SONARQUBE',
+        name: 'SonarQube',
+        category: 'Developer Tools',
+        description: 'Импорт метрик качества кода и технического долга.',
+        icon: Code2,
+        fields: [
+            { id: 'url', label: 'SonarQube URL', type: 'url', placeholder: 'https://sonar.internal', dtoKey: 'baseUrl' },
+            { id: 'token', label: 'Auth Token', type: 'password', placeholder: 'sqp_...', dtoKey: 'token' },
+            { id: 'projectKey', label: 'Project Key', type: 'text', placeholder: 'my-project', dtoKey: 'custom', description: 'Ключ проекта в SonarQube' }
+        ]
+    },
+    {
+        id: 'CUSTOM',
+        name: 'Custom Webhook',
+        category: 'Developer Tools',
+        description: 'Универсальная интеграция через входящие/исходящие вебхуки.',
+        icon: Box,
+        fields: [
+            { id: 'url', label: 'Target URL', type: 'url', placeholder: 'https://api.external.com/webhook', dtoKey: 'baseUrl' },
+            { id: 'authHeader', label: 'Auth Header Name', type: 'text', placeholder: 'Authorization', dtoKey: 'custom', defaultValue: 'Authorization' },
+            { id: 'token', label: 'Header Value (Token)', type: 'password', placeholder: 'Bearer ...', dtoKey: 'token' }
+        ]
+    },
+    {
+        id: 'JIRA',
+        name: 'Jira Software',
+        category: 'Project Management',
         description: 'Синхронизация задач и баг-репортов.',
-        iconName: 'jira',
-        checkKey: 'app.integrations.jira.base-url',
+        icon: Trello,
         fields: [
-            { key: 'app.integrations.jira.base-url', label: 'Base URL', type: 'url', placeholder: 'https://your-domain.atlassian.net' },
-            { key: 'app.integrations.jira.api-user', label: 'Email / Username', type: 'text' },
-            { key: 'app.integrations.jira.api-token', label: 'API Token', type: 'password' },
-            { key: 'app.integrations.jira.webhook-secret-token', label: 'Webhook Secret', type: 'password' }
+            { id: 'url', label: 'Base URL', type: 'url', placeholder: 'https://company.atlassian.net', dtoKey: 'baseUrl' },
+            { id: 'user', label: 'Email', type: 'text', placeholder: 'user@example.com', dtoKey: 'username' },
+            { id: 'token', label: 'API Token', type: 'password', dtoKey: 'token' },
+            { id: 'jqlFilter', label: 'JQL Filter', type: 'text', placeholder: 'project = PROJ AND status != Done', dtoKey: 'custom', description: 'JQL для фильтрации задач при синхронизации' }
         ]
     },
     {
-        id: 'confluence',
-        title: 'Confluence',
-        type: 'Knowledge Base',
-        description: 'Индексация документации для RAG.',
-        iconName: 'confluence',
-        checkKey: 'app.integrations.confluence.base-url',
+        id: 'CONFLUENCE',
+        name: 'Confluence',
+        category: 'Knowledge Base',
+        description: 'Индексация документации для базы знаний.',
+        icon: MessageSquare,
         fields: [
-            { key: 'app.integrations.confluence.base-url', label: 'Base URL', type: 'url', placeholder: 'https://your-domain.atlassian.net/wiki' },
-            { key: 'app.integrations.confluence.api-user', label: 'Email / Username', type: 'text' },
-            { key: 'app.integrations.confluence.api-token', label: 'API Token', type: 'password' }
+            { id: 'url', label: 'Base URL', type: 'url', placeholder: 'https://wiki.my-company.com', dtoKey: 'baseUrl' },
+            { id: 'user', label: 'Имя пользователя / Email', type: 'text', dtoKey: 'username', placeholder: 'integration_user' },
+            { id: 'token', label: 'Пароль / API Token', type: 'password', dtoKey: 'token' },
+
+            // --- Specific Parameters based on Image ---
+            {
+                id: 'spaces',
+                label: 'Выбор пространств (Spaces)',
+                type: 'text',
+                placeholder: 'PRODUCTX, TEAM_DOCS, KNOWLEDGE_BASE',
+                dtoKey: 'custom',
+                description: 'Коды пространств для индексации через запятую'
+            },
+            {
+                id: 'contentTypes',
+                label: 'Типы контента',
+                type: 'text',
+                placeholder: 'page,blogpost,comment,attachment',
+                dtoKey: 'custom',
+                defaultValue: 'page,blogpost',
+                description: 'Типы сущностей для синхронизации'
+            },
+            {
+                id: 'cqlLabel',
+                label: 'Фильтр по меткам (Labels)',
+                type: 'text',
+                placeholder: 'label in ("product-x", "api-docs")',
+                dtoKey: 'custom',
+                description: 'CQL фильтр для уточнения выборки страниц'
+            }
         ]
     },
     {
-        id: 'git',
-        title: 'Git & GitHub',
-        type: 'VCS',
-        description: 'Репозиторий кода, анализ diff и API для PR.',
-        iconName: 'github',
-        checkKey: 'app.integrations.git.repository-url',
+        id: 'NEO4J',
+        name: 'Neo4j',
+        category: 'Database',
+        description: 'Графовая база знаний.',
+        icon: Share2,
         fields: [
-            // Настройки JGit (клонирование)
-            { key: 'app.integrations.git.repository-url', label: 'Git Repository URL', type: 'url', description: 'URL для клонирования (JGit).' },
-            { key: 'app.integrations.git.personal-access-token', label: 'Git Personal Access Token', type: 'password', description: 'Токен для операций с Git (Clone/Fetch).' },
-            // Настройки GitHub API (комментарии, вебхуки)
-            { key: 'app.integrations.github.api-token', label: 'GitHub API Token', type: 'password', description: 'Токен для работы с GitHub API (PR comments).' },
-            { key: 'app.integrations.github.webhook-secret', label: 'Webhook Secret', type: 'password', description: 'Секрет для валидации входящих вебхуков.' }
+            { id: 'url', label: 'Bolt URI', type: 'url', placeholder: 'bolt://localhost:7687', dtoKey: 'baseUrl' },
+            { id: 'user', label: 'Username', type: 'text', placeholder: 'neo4j', dtoKey: 'username' },
+            { id: 'pass', label: 'Password', type: 'password', dtoKey: 'token' }
         ]
     },
     {
-        id: 'neo4j',
-        title: 'Neo4j Graph DB',
-        type: 'Database',
-        description: 'Граф знаний для сложных когнитивных операций.',
-        iconName: 'neo4j',
-        checkKey: 'app.integrations.neo4j.uri',
+        id: 'ACCESSIBILITY',
+        name: 'Accessibility Scanner',
+        category: 'Developer Tools',
+        description: 'Инструмент аудита доступности.',
+        icon: Plug,
         fields: [
-            { key: 'app.integrations.neo4j.uri', label: 'Bolt URI', type: 'url', placeholder: 'bolt://localhost:7687' },
-            { key: 'app.integrations.neo4j.username', label: 'Username', type: 'text', placeholder: 'neo4j' },
-            { key: 'app.integrations.neo4j.password', label: 'Password', type: 'password' }
-        ]
-    },
-    {
-        id: 'ci',
-        title: 'Jenkins CI',
-        type: 'CI/CD',
-        description: 'Управление пайплайнами и деплоем.',
-        iconName: 'ci',
-        checkKey: 'app.integrations.ci.base-url',
-        fields: [
-            { key: 'app.integrations.ci.base-url', label: 'Jenkins URL', type: 'url' },
-            { key: 'app.integrations.ci.username', label: 'Username', type: 'text' },
-            { key: 'app.integrations.ci.api-token', label: 'API Token / Password', type: 'password' },
-            { key: 'app.integrations.ci.rollback-job-name', label: 'Rollback Job Name', type: 'text' }
-        ]
-    },
-    {
-        id: 'accessibility',
-        title: 'Accessibility Scanner',
-        type: 'Audit Tool',
-        description: 'Внешний сервис для аудита a11y.',
-        iconName: 'accessibility',
-        checkKey: 'app.integrations.accessibility-scanner.base-url',
-        fields: [
-            { key: 'app.integrations.accessibility-scanner.base-url', label: 'Scanner URL', type: 'url' }
+            { id: 'url', label: 'Scanner URL', type: 'url', placeholder: 'http://localhost:8081', dtoKey: 'baseUrl' }
         ]
     }
 ];
+
+export const CATEGORIES = ['All', 'Project Management', 'Developer Tools', 'Knowledge Base', 'CI/CD', 'Database'];

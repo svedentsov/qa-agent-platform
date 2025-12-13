@@ -38,7 +38,6 @@ public class BeliefStateMonitor {
                 ))
                 .collectList();
 
-        // НОВОЕ: Загружаем последние 10 значимых событий
         Mono<List<EmotionEventLog>> recentEventsMono = eventLogRepository
                 .findAllByOrderByCreatedAtDesc(PageRequest.of(0, 10))
                 .collectList();
