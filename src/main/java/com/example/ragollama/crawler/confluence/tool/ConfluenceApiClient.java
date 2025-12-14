@@ -10,18 +10,17 @@ import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.net.URLEncoder;
+import java.net.URI;
+import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Реактивный клиент для Confluence Cloud REST API v1.
- * Поддерживает пагинацию, CQL-поиск и Resilience-паттерны.
- */
 @Slf4j
 @Service
 public class ConfluenceApiClient {
@@ -33,6 +32,9 @@ public class ConfluenceApiClient {
     private CircuitBreaker circuitBreaker;
     private Retry retry;
 
+    // Увеличиваем лимит буфера до 16 МБ (для обработки больших JSON с контентом страниц)
+    private static final int MAX_IN_MEMORY_SIZE = 16 * 1024 * 1024;
+
     public ConfluenceApiClient(WebClient.Builder webClientBuilder,
                                CircuitBreakerRegistry circuitBreakerRegistry,
                                RetryRegistry retryRegistry) {
@@ -43,89 +45,101 @@ public class ConfluenceApiClient {
 
     @PostConstruct
     public void init() {
-        // Загружаем настройки из application.yml (resilience4j.instances.confluence)
         this.circuitBreaker = circuitBreakerRegistry.circuitBreaker("confluence");
         this.retry = retryRegistry.retry("confluence");
     }
 
-    /**
-     * Создает WebClient с базовой аутентификацией для конкретного запроса.
-     */
     private WebClient createClient(String baseUrl, String username, String token) {
+        // Нормализация URL
+        String cleanBaseUrl = baseUrl;
+        if (cleanBaseUrl.endsWith("/")) {
+            cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 1);
+        }
+        if (cleanBaseUrl.endsWith("/wiki")) {
+            cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 5);
+        }
+
+        // Ручное формирование Basic Auth
+        String authString = username + ":" + token;
+        String authHeader = "Basic " + Base64.getEncoder().encodeToString(authString.getBytes(StandardCharsets.UTF_8));
+
         return webClientBuilder
-                .baseUrl(baseUrl)
-                .defaultHeaders(h -> h.setBasicAuth(username, token))
+                .baseUrl(cleanBaseUrl)
+                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .defaultHeader(HttpHeaders.AUTHORIZATION, authHeader)
+                .defaultHeader(HttpHeaders.USER_AGENT, "RAGOllama-Crawler/1.0")
+                .defaultHeader("X-Atlassian-Token", "no-check")
+                // ВАЖНО: Увеличиваем лимит буфера памяти
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(MAX_IN_MEMORY_SIZE))
                 .build();
     }
 
     /**
-     * Выполняет поиск страниц с использованием Confluence Query Language (CQL).
-     * Используется для инкрементальной синхронизации.
-     *
-     * @param cql Строка запроса CQL (например: "space = 'DS' AND lastModified > '2023-01-01'").
+     * Основной метод поиска. Использует queryParam для корректного кодирования CQL.
      */
     public Flux<ConfluencePageDto> searchPages(String baseUrl, String username, String token, String cql) {
         WebClient client = createClient(baseUrl, username, token);
-        String encodedCql = URLEncoder.encode(cql, StandardCharsets.UTF_8);
 
-        // expand:
-        // - body.storage: для получения контента в формате XHTML
-        // - version: для метаданных версии
-        // - space: для информации о пространстве
-        // - ancestors: для построения хлебных крошек
-        String uri = String.format("/wiki/rest/api/content/search?cql=%s&expand=body.storage,version,space,ancestors&limit=25", encodedCql);
-
-        return fetchPaginated(client, uri, baseUrl);
+        return fetchPaginated(client, baseUrl, uriBuilder -> uriBuilder
+                .path("/wiki/rest/api/content/search")
+                .queryParam("cql", cql)
+                .queryParam("expand", "body.storage,version,space,ancestors")
+                .queryParam("limit", 25)
+                .build());
     }
 
-    /**
-     * Скачивает все страницы из пространства (Legacy метод, лучше использовать searchPages).
-     */
     public Flux<ConfluencePageDto> fetchPagesInSpace(String baseUrl, String username, String token, String spaceKey) {
-        // Конвертируем в CQL для унификации
         String cql = String.format("space = \"%s\" AND type = \"page\"", spaceKey);
         return searchPages(baseUrl, username, token, cql);
     }
 
-    /**
-     * Получает детальный контент одной страницы по ID.
-     */
     public Mono<ConfluencePageDto> getPage(String baseUrl, String username, String token, String pageId) {
         WebClient client = createClient(baseUrl, username, token);
         return client.get()
-                .uri("/wiki/rest/api/content/{id}?expand=body.storage,version,space,ancestors", pageId)
+                .uri(uriBuilder -> uriBuilder
+                        .path("/wiki/rest/api/content/{id}")
+                        .queryParam("expand", "body.storage,version,space,ancestors")
+                        .build(pageId))
                 .retrieve()
                 .bodyToMono(ConfluencePageDto.class)
                 .transformDeferred(RetryOperator.of(retry))
                 .transformDeferred(CircuitBreakerOperator.of(circuitBreaker));
     }
 
-    /**
-     * Получает список ID всех страниц в пространстве.
-     * Используется для Garbage Collection (обнаружения удаленных страниц).
-     * Запрашивает минимальный набор полей для скорости.
-     */
     public Flux<String> getAllPageIds(String baseUrl, String username, String token, String spaceKey) {
         WebClient client = createClient(baseUrl, username, token);
         String cql = String.format("space = \"%s\" AND type = \"page\"", spaceKey);
-        String encodedCql = URLEncoder.encode(cql, StandardCharsets.UTF_8);
 
-        // Запрашиваем только id и version (минимальный payload)
-        String uri = String.format("/wiki/rest/api/content/search?cql=%s&limit=100&expand=version", encodedCql);
-
-        return fetchPaginated(client, uri, baseUrl)
+        return fetchPaginated(client, baseUrl, uriBuilder -> uriBuilder
+                .path("/wiki/rest/api/content/search")
+                .queryParam("cql", cql)
+                .queryParam("limit", 100)
+                .queryParam("expand", "version")
+                .build())
                 .map(ConfluencePageDto::id);
     }
 
     /**
-     * Универсальный метод для обработки пагинации Confluence API.
-     * Рекурсивно переходит по ссылкам `_links.next`.
+     * Перегруженный метод для поддержки URI (для первичного запроса) и String (для next links).
      */
-    private Flux<ConfluencePageDto> fetchPaginated(WebClient client, String uri, String baseUrl) {
+    private Flux<ConfluencePageDto> fetchPaginated(WebClient client, String baseUrl, java.util.function.Function<org.springframework.web.util.UriBuilder, URI> uriFunction) {
         return client.get()
-                .uri(uri)
-                .retrieve()
-                .bodyToMono(ConfluenceSearchResponse.class)
+                .uri(uriFunction)
+                .exchangeToMono(response -> {
+                    if (response.statusCode().isError()) {
+                        if (response.statusCode().value() == 403) {
+                            return response.releaseBody().then(Mono.error(new RuntimeException("403 Forbidden. Проверьте Email и API Token.")));
+                        }
+                        if (response.statusCode().value() == 400) {
+                            return response.bodyToMono(String.class).flatMap(body ->
+                                    Mono.error(new RuntimeException("400 Bad Request от Confluence. Тело ответа: " + body))
+                            );
+                        }
+                        return response.createException().flatMap(Mono::error);
+                    }
+                    return response.bodyToMono(ConfluenceSearchResponse.class);
+                })
                 .transformDeferred(RetryOperator.of(retry))
                 .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
                 .flatMapMany(response -> {
@@ -133,8 +147,25 @@ public class ConfluenceApiClient {
 
                     if (response.links() != null && response.links().next() != null) {
                         String nextUrl = response.links().next();
-                        log.debug("Confluence API: загрузка следующей страницы: {}", nextUrl);
-                        return Flux.concat(currentBatch, fetchPaginated(client, nextUrl, baseUrl));
+
+                        return Flux.concat(currentBatch, fetchPaginatedUrlString(client, nextUrl));
+                    }
+                    return currentBatch;
+                });
+    }
+
+    // Вспомогательный метод для рекурсии по строковому URL
+    private Flux<ConfluencePageDto> fetchPaginatedUrlString(WebClient client, String uriStr) {
+        return client.get()
+                .uri(uriStr)
+                .retrieve()
+                .bodyToMono(ConfluenceSearchResponse.class)
+                .transformDeferred(RetryOperator.of(retry))
+                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
+                .flatMapMany(response -> {
+                    Flux<ConfluencePageDto> currentBatch = Flux.fromIterable(response.results());
+                    if (response.links() != null && response.links().next() != null) {
+                        return Flux.concat(currentBatch, fetchPaginatedUrlString(client, response.links().next()));
                     }
                     return currentBatch;
                 });

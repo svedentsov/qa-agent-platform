@@ -4,14 +4,14 @@
     background-color: hsla(0, 0%, 0%, 0.3);
     z-index: 19;
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
     backdrop-filter: blur(2px);
 }
 
 .overlay.visible {
     opacity: 1;
-    pointer-events: auto;
+    visibility: visible;
 }
 
 .panel {
@@ -27,7 +27,8 @@
     display: flex;
     flex-direction: column;
     transform: translateX(100%);
-    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: transform;
 }
 
 .panel.open {
@@ -100,7 +101,6 @@
     color: hsl(var(--destructive));
 }
 
-/* Body & Form */
 .body {
     flex-grow: 1;
     overflow-y: auto;
@@ -110,14 +110,13 @@
 .formContent {
     display: flex;
     flex-direction: column;
-    /* gap: 1.25rem; -- УДАЛЕНО */
 }
 
 .fieldGroup {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
-    margin-bottom: 1.25rem; /* Добавляем отступ снизу для каждого поля, чтобы компенсировать удаление gap */
+    margin-bottom: 1.25rem;
 }
 
 .label {
@@ -155,7 +154,7 @@
     font-size: 0.9rem;
     font-weight: 600;
     color: hsl(var(--foreground));
-    margin: 0.5rem 0 1rem 0; /* Немного увеличили отступ снизу */
+    margin: 0.5rem 0 1rem 0;
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -164,17 +163,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1rem;
-}
-
-.authOption:hover:not(.active) {
-    color: hsl(var(--foreground));
-}
-
-.authOption.active {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-    font-weight: 600;
 }
 
 .credentialsBox {
@@ -212,7 +200,6 @@
     color: hsl(var(--muted-foreground));
 }
 
-/* Footer */
 .footer {
     padding: 1.25rem 1.5rem;
     border-top: 1px solid hsl(var(--border));

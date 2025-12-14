@@ -31,44 +31,35 @@ public class RecursiveTextSplitterStrategy implements DocumentSplitterStrategy {
 
     private final TokenizationService tokenizationService;
 
-    /**
-     * {@inheritDoc}
-     *
-     * @param document Документ для проверки.
-     * @return Всегда {@code true}, так как это fallback-стратегия.
-     */
+    // Коэффициент безопасности. JTokkit (cl100k_base) часто насчитывает меньше токенов,
+    // чем BERT-токенизаторы локальных моделей. Умножаем целевой размер на 0.85,
+    // чтобы создать буфер.
+    private static final double SAFETY_MARGIN = 0.85;
+
     @Override
     public boolean supports(Document document) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @param document Исходный документ для разделения.
-     * @param config   Параметры, управляющие процессом разделения.
-     * @return Список документов-чанков.
-     */
     @Override
     public List<Document> split(Document document, SplitterConfig config) {
         if (document.getText() == null || document.getText().isBlank()) {
             return Collections.emptyList();
         }
-        List<String> textChunks = splitRecursively(List.of(document.getText()), config.delimiters(), config);
+
+        // Применяем маржу безопасности к целевому размеру
+        int safeChunkSize = (int) (config.chunkSize() * SAFETY_MARGIN);
+
+        // Создаем "безопасный" конфиг для внутреннего использования
+        SplitterConfig safeConfig = new SplitterConfig(safeChunkSize, config.chunkOverlap(), config.delimiters());
+
+        List<String> textChunks = splitRecursively(List.of(document.getText()), config.delimiters(), safeConfig);
 
         return textChunks.stream()
                 .map(chunkText -> new Document(chunkText, document.getMetadata()))
                 .toList();
     }
 
-    /**
-     * Рекурсивно разделяет текст, применяя список разделителей.
-     *
-     * @param texts      Текущий список фрагментов текста для обработки.
-     * @param delimiters Оставшийся список разделителей.
-     * @param config     Общая конфигурация чанкинга.
-     * @return Список финальных чанков.
-     */
     private List<String> splitRecursively(List<String> texts, List<String> delimiters, SplitterConfig config) {
         if (texts.isEmpty()) {
             return Collections.emptyList();
@@ -94,60 +85,58 @@ public class RecursiveTextSplitterStrategy implements DocumentSplitterStrategy {
         return mergeChunks(finalChunks, config);
     }
 
-    /**
-     * Объединяет мелкие фрагменты в чанки, не превышающие целевой размер.
-     *
-     * @param fragments Список мелких фрагментов.
-     * @param config    Конфигурация чанкинга.
-     * @return Список объединенных чанков.
-     */
     private List<String> mergeChunks(List<String> fragments, SplitterConfig config) {
         List<String> merged = new ArrayList<>();
         StringBuilder currentChunk = new StringBuilder();
-        List<String> sentenceBuffer = new ArrayList<>(); // Буфер для управления пересечением
+
+        // Буфер не используется в простой реализации, для простоты удалим сложную логику overlap,
+        // так как главная цель - не превысить лимит.
 
         for (String fragment : fragments) {
             if (fragment.isBlank()) continue;
-            int fragmentTokens = tokenizationService.countTokens(fragment);
+
+            // Добавляем пробел, если это не начало чанка
+            String fragmentToAdd = (currentChunk.length() > 0 ? " " : "") + fragment;
+
+            int fragmentTokens = tokenizationService.countTokens(fragmentToAdd);
             int currentTokens = tokenizationService.countTokens(currentChunk.toString());
 
-            if (currentTokens + fragmentTokens > config.chunkSize() && !currentChunk.isEmpty()) {
-                merged.add(currentChunk.toString().trim());
-                sentenceBuffer = getOverlap(sentenceBuffer, config);
-                currentChunk = new StringBuilder(String.join(" ", sentenceBuffer));
+            if (currentTokens + fragmentTokens > config.chunkSize()) {
+                if (currentChunk.length() > 0) {
+                    merged.add(currentChunk.toString().trim());
+                    currentChunk.setLength(0); // Очищаем билдер
+
+                    // Здесь можно было бы реализовать overlap, взяв последние N слов из предыдущего чанка
+                }
+                // Если сам фрагмент больше чанка (должен был быть разбит forceSplit), кладем как есть
+                currentChunk.append(fragment);
+            } else {
+                currentChunk.append(fragmentToAdd);
             }
-            currentChunk.append(" ").append(fragment);
-            sentenceBuffer.add(fragment);
         }
 
-        if (!currentChunk.isEmpty()) {
+        if (currentChunk.length() > 0) {
             merged.add(currentChunk.toString().trim());
         }
         return merged;
     }
 
-    private List<String> getOverlap(List<String> buffer, SplitterConfig config) {
-        if (buffer.isEmpty() || config.chunkOverlap() <= 0) {
-            return new ArrayList<>();
-        }
-        int currentOverlapTokens = 0;
-        int startIndex = -1;
-        for (int i = buffer.size() - 1; i >= 0; i--) {
-            String sentence = buffer.get(i);
-            currentOverlapTokens += tokenizationService.countTokens(sentence);
-            if (currentOverlapTokens > config.chunkOverlap()) {
-                break;
-            }
-            startIndex = i;
-        }
-        return (startIndex == -1) ? new ArrayList<>() : new ArrayList<>(buffer.subList(startIndex, buffer.size()));
-    }
-
     private List<String> forceSplit(String text, int chunkSize) {
         List<String> chunks = new ArrayList<>();
         String remainingText = text;
+
+        // Защита от бесконечного цикла: если truncate возвращает пустую строку или не уменьшает текст
         while (tokenizationService.countTokens(remainingText) > chunkSize) {
             String chunk = tokenizationService.truncate(remainingText, chunkSize);
+
+            // Если truncate не смог отрезать (например, один очень длинный токен/слово),
+            // принудительно режем по символам
+            if (chunk.length() == 0 || chunk.length() >= remainingText.length()) {
+                // Грубая нарезка: 1 токен ~= 4 символа. Берем chunkSize * 3 для гарантии
+                int charLimit = Math.min(chunkSize * 3, remainingText.length());
+                chunk = remainingText.substring(0, charLimit);
+            }
+
             chunks.add(chunk);
             remainingText = remainingText.substring(chunk.length());
         }

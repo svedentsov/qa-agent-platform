@@ -8,9 +8,7 @@ import styles from './IntegrationConfigPanel.module.css';
 interface IntegrationConfigPanelProps {
     isOpen: boolean;
     onClose: () => void;
-    // Если передан ID - режим редактирования
     integrationId?: string | null;
-    // Если передан Type - режим создания
     initialType?: IntegrationTypeId | null;
     onSuccess: () => void;
 }
@@ -52,14 +50,12 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     const [isSaving, setIsSaving] = useState(false);
     const [isChecking, setIsChecking] = useState(false);
 
-    // Определяем конфигурацию UI на основе типа интеграции
     const configDef = useMemo(() =>
         INTEGRATIONS_CONFIG.find(c => c.id === formData.type),
     [formData.type]);
 
     const Icon = configDef?.icon;
 
-    // Инициализация при открытии
     useEffect(() => {
         if (!isOpen) return;
 
@@ -94,7 +90,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                         description: def.description
                     });
 
-                    // Дефолтные значения для custom полей
                     const defaults: Record<string, string> = {};
                     def.fields.forEach(f => {
                         if (f.dtoKey === 'custom' && f.defaultValue) {
@@ -109,7 +104,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         init();
     }, [isOpen, integrationId, initialType]);
 
-    // Синхронизация customParamsState -> formData.customParams
     useEffect(() => {
         setFormData(prev => ({
             ...prev,
@@ -163,18 +157,60 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         }
     };
 
-    // Фильтрация специфических полей для текущей интеграции
     const specificFields = configDef?.fields.filter(f => f.dtoKey === 'custom') || [];
 
-    if (!isOpen) return null;
+    const renderAuthFields = () => {
+        const method = formData.authMethod;
+        if (method === 'NONE') return null;
 
+        const integrationNeedsUser = configDef?.fields.some(f => f.dtoKey === 'username');
+        const showUsername = method === 'BASIC' || integrationNeedsUser;
+
+        const userLabel = method === 'BASIC' ? 'Логин' : 'ID / Email';
+        const tokenLabel = method === 'BASIC' ? 'Пароль' : (method === 'OAUTH2' ? 'Access Token' : 'API-ключ');
+
+        return (
+            <div className={styles.credentialsBox}>
+                {showUsername && (
+                    <div className={styles.fieldGroup}>
+                        <label className={styles.label}>{userLabel}</label>
+                        <input
+                            className={styles.input}
+                            value={formData.username}
+                            onChange={(e) => handleChange('username', e.target.value)}
+                            autoComplete="off"
+                        />
+                    </div>
+                )}
+                <div className={styles.fieldGroup}>
+                    <label className={styles.label}>{tokenLabel}</label>
+                    <input
+                        type="password"
+                        className={styles.input}
+                        value={formData.token}
+                        onChange={(e) => handleChange('token', e.target.value)}
+                        placeholder="********"
+                        autoComplete="new-password"
+                    />
+                </div>
+                <button
+                    className={styles.checkBtn}
+                    onClick={handleCheckConnection}
+                    disabled={isChecking || !formData.baseUrl}
+                >
+                    {isChecking ? <Loader2 size={14} className="animate-spin"/> : <Activity size={14}/>}
+                    Проверить соединение
+                </button>
+            </div>
+        );
+    };
+
+    // Компонент теперь рендерится всегда, но скрыт CSS
     return (
         <>
-            {/* Overlay */}
             <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
 
             <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-                {/* Header */}
                 <div className={styles.header}>
                     <div className={styles.headerLeft}>
                         <div className={styles.iconBox}>
@@ -199,15 +235,12 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                     </div>
                 </div>
 
-                {/* Body: Единая форма без вкладок */}
                 <div className={`${styles.body} customScrollbar`}>
                     {isLoading ? (
                         <div className={styles.loadingState}><Loader2 className="animate-spin" size={32}/></div>
                     ) : (
                         <div className={styles.formContent}>
 
-                            {/* 1. Общие параметры */}
-                            <h4 className={styles.subTitle}>Общие параметры</h4>
                             <div className={styles.fieldGroup}>
                                 <label className={styles.label}>Название</label>
                                 <input
@@ -230,17 +263,16 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
 
                             <div className={styles.fieldGroup}>
                                 <label className={styles.label}>Описание</label>
-                                <textarea
-                                    className={styles.textarea}
-                                    rows={2}
+                                <input
+                                    className={styles.input}
                                     value={formData.description}
                                     onChange={(e) => handleChange('description', e.target.value)}
+                                    placeholder="Краткое описание"
                                 />
                             </div>
 
-                            {/* 2. Аутентификация (Теперь выпадающий список) */}
-                            <h4 className={styles.subTitle}>Аутентификация</h4>
                             <div className={styles.fieldGroup}>
+                                <label className={styles.label}>Метод аутентификации</label>
                                 <select
                                     className={styles.select}
                                     value={formData.authMethod}
@@ -254,58 +286,22 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                                 </select>
                             </div>
 
-                            {formData.authMethod !== 'NONE' && (
-                                <div className={styles.credentialsBox}>
-                                    <div className={styles.fieldGroup}>
-                                        <label className={styles.label}>Логин / Email</label>
-                                        <input
-                                            className={styles.input}
-                                            value={formData.username}
-                                            onChange={(e) => handleChange('username', e.target.value)}
-                                        />
-                                    </div>
-                                    <div className={styles.fieldGroup}>
-                                        <label className={styles.label}>Токен / Пароль</label>
-                                        <input
-                                            type="password"
-                                            className={styles.input}
-                                            value={formData.token}
-                                            onChange={(e) => handleChange('token', e.target.value)}
-                                            placeholder={formData.token ? "********" : ""}
-                                        />
-                                    </div>
-                                    <button
-                                        className={styles.checkBtn}
-                                        onClick={handleCheckConnection}
-                                        disabled={isChecking || !formData.baseUrl}
-                                    >
-                                        {isChecking ? <Loader2 size={14} className="animate-spin"/> : <Activity size={14}/>}
-                                        Проверить соединение
-                                    </button>
+                            {renderAuthFields()}
+
+                            {/* Специфические поля */}
+                            {specificFields.map(field => (
+                                <div key={field.id} className={styles.fieldGroup}>
+                                    <label className={styles.label}>{field.label}</label>
+                                    <input
+                                        className={styles.input}
+                                        value={customParamsState[field.id] || ''}
+                                        onChange={(e) => handleCustomParamChange(field.id, e.target.value)}
+                                        placeholder={field.placeholder}
+                                    />
+                                    {field.description && <p className={styles.helperText} style={{marginTop:'0.25rem', opacity:0.7}}>{field.description}</p>}
                                 </div>
-                            )}
+                            ))}
 
-                            {/* 3. Специфические параметры (если есть) */}
-                            {specificFields.length > 0 && (
-                                <>
-                                    <h4 className={styles.subTitle}>Параметры {configDef?.name}</h4>
-                                    {specificFields.map(field => (
-                                        <div key={field.id} className={styles.fieldGroup}>
-                                            <label className={styles.label}>{field.label}</label>
-                                            <input
-                                                className={styles.input}
-                                                value={customParamsState[field.id] || ''}
-                                                onChange={(e) => handleCustomParamChange(field.id, e.target.value)}
-                                                placeholder={field.placeholder}
-                                            />
-                                            {field.description && <p className={styles.helperText} style={{marginTop:'0.25rem', opacity:0.7}}>{field.description}</p>}
-                                        </div>
-                                    ))}
-                                </>
-                            )}
-
-                            {/* 4. Синхронизация и доступ */}
-                            <h4 className={styles.subTitle}>Синхронизация и Доступ</h4>
                             <div className={styles.row}>
                                 <div className={styles.fieldGroup}>
                                     <label className={styles.label}>Частота</label>
@@ -330,6 +326,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                                     />
                                 </div>
                             </div>
+
                             <div className={styles.fieldGroup}>
                                 <label className={styles.label}>Доступ (Роли)</label>
                                 <input
@@ -356,7 +353,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                     )}
                 </div>
 
-                {/* Footer */}
                 <div className={styles.footer}>
                     <button
                         className={styles.submitButton}

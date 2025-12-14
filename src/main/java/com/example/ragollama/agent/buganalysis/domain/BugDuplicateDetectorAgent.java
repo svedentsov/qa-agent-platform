@@ -9,6 +9,7 @@ import com.example.ragollama.rag.retrieval.HybridRetrievalStrategy;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -32,6 +33,7 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final DuplicateAnalysisParser duplicateAnalysisParser;
+    private final ObjectMapper objectMapper; // Добавляем ObjectMapper для конвертации
 
     @Override
     public String getName() {
@@ -45,7 +47,8 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("bugReportSummary") instanceof BugReportSummary;
+        // Проверяем наличие ключа, а не тип, так как тип может быть Map после десериализации
+        return context.payload().containsKey("bugReportSummary");
     }
 
     /**
@@ -56,13 +59,31 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
      */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        BugReportSummary summary = (BugReportSummary) context.payload().get("bugReportSummary");
+        // Безопасное извлечение и конвертация данных
+        Object rawSummary = context.payload().get("bugReportSummary");
+        BugReportSummary summary;
+
+        try {
+            if (rawSummary instanceof BugReportSummary s) {
+                summary = s;
+            } else {
+                // Если данные пришли как Map (из JSON/DB), конвертируем их в DTO
+                summary = objectMapper.convertValue(rawSummary, BugReportSummary.class);
+            }
+        } catch (Exception e) {
+            log.error("Ошибка конвертации данных для агента {}: {}", getName(), e.getMessage());
+            return Mono.error(new IllegalArgumentException("Неверный формат данных для 'bugReportSummary'", e));
+        }
+
         String searchQuery = summary.title();
+
+        // Используем final переменную для лямбды
+        BugReportSummary finalSummary = summary;
 
         return findSimilarBugReports(searchQuery)
                 .flatMap(candidateDocs -> {
                     String contextBugs = formatCandidatesForPrompt(candidateDocs);
-                    String draftReport = summaryToText(summary);
+                    String draftReport = summaryToText(finalSummary);
                     return promptService.renderAsync("bugAnalysisPrompt", Map.of(
                             "draft_report", draftReport,
                             "context_bugs", contextBugs

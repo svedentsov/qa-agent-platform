@@ -33,16 +33,38 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
         e.stopPropagation();
         if (integration.type === 'CONFLUENCE') {
             let spaceKey = '';
-            try { spaceKey = JSON.parse(integration.customParams || '{}').spaceKey; } catch(e) {}
-            if (!spaceKey) spaceKey = prompt("Введите Space Key:", "DS") || '';
+
+            // 1. Пытаемся извлечь Space Key из сохраненных настроек
+            try {
+                const params = JSON.parse(integration.customParams || '{}');
+                // Проверяем приоритетные поля: spaceKey (новое), spaces (старое), или просто первый ключ
+                spaceKey = params.spaceKey || params.spaces || '';
+            } catch(e) {
+                console.error("Ошибка парсинга параметров интеграции", e);
+            }
+
+            // Если в поле несколько ключей через запятую (например "DS, ENG"), берем первый
+            if (spaceKey.includes(',')) {
+                spaceKey = spaceKey.split(',')[0].trim();
+            }
+
+            // 2. Если в настройках пусто, запрашиваем у пользователя
+            if (!spaceKey) {
+                spaceKey = prompt("Ключ пространства (Space Key) не найден в настройках. Введите его вручную для запуска:", "DS") || '';
+            }
+
+            // 3. Если ключ есть (из настроек или от пользователя), запускаем
             if (spaceKey) {
+                const toastId = toast.loading(`Запуск индексации пространства ${spaceKey}...`);
                 try {
                     await api.triggerConfluenceSync(spaceKey, integration.id);
-                    toast.success(`Индексация ${spaceKey} запущена`);
-                } catch (e: any) { toast.error(e.message); }
+                    toast.success(`Индексация ${spaceKey} успешно запущена`, { id: toastId });
+                } catch (e: any) {
+                    toast.error(`Ошибка запуска: ${e.message}`, { id: toastId });
+                }
             }
         } else {
-            toast('Синхронизация пока не доступна', { icon: 'ℹ️' });
+            toast('Синхронизация для этого типа пока не реализована', { icon: 'ℹ️' });
         }
     };
 
@@ -64,7 +86,7 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
             <td className={`${styles.cell} ${styles.metricCell}`}>0</td>
             <td className={styles.cell}>
                  <div style={{display:'flex', gap:'0.5rem'}}>
-                     <button className={styles.expandButton} onClick={handleSync} style={{color: 'hsl(var(--primary))'}}><Play size={16} /></button>
+                     <button className={styles.expandButton} onClick={handleSync} title="Запустить синхронизацию" style={{color: 'hsl(var(--primary))'}}><Play size={16} /></button>
                      <button className={styles.expandButton} onClick={(e) => { e.stopPropagation(); onEdit(); }}><Pencil size={16} /></button>
                      <button className={styles.expandButton} onClick={(e) => { e.stopPropagation(); onDelete(); }} style={{color:'hsl(var(--destructive))'}}><Trash2 size={16} /></button>
                  </div>
