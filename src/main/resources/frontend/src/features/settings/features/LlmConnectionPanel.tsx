@@ -30,7 +30,6 @@ export const LlmConnectionPanel = () => {
 
     // Мутация для быстрой проверки доступности LLM через новый легковесный эндпоинт
     const testLlmMutation = useMutation({
-        // ИСПРАВЛЕНО: Используем api.checkLlmHealth вместо заглушки с testAgent
         mutationFn: api.checkLlmHealth,
         onSuccess: () => {
              toast.success('Связь с LLM установлена успешно!', { icon: <CheckCircle color="hsl(142.1 76.2% 36.3%)" /> });

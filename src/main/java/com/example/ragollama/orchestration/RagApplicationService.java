@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
+import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,6 @@ import java.util.UUID;
 
 /**
  * Сервис-фасад для RAG, адаптированный для реактивного стека.
- * Включает семантическое кеширование.
  */
 @Service
 @Slf4j
@@ -44,10 +44,10 @@ public class RagApplicationService {
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session -> {
-                    // 1. Проверяем семантический кеш ПЕРЕД выполнением дорогостоящего пайплайна
+                    // 1. Проверяем семантический кеш
                     return semanticCacheService.findCachedAnswer(request.query())
                             .flatMap(cachedAnswer -> {
-                                // Если нашли в кеше - сохраняем в историю и возвращаем
+                                log.info("Cache Hit для запроса: {}", request.query());
                                 return dialogManager.saveTurn(session, request.query(), cachedAnswer.answer(), taskId, "FROM_CACHE")
                                         .thenReturn(new RagQueryResponse(
                                                 cachedAnswer.answer(),
@@ -59,7 +59,7 @@ public class RagApplicationService {
                                         ));
                             })
                             .switchIfEmpty(Mono.defer(() ->
-                                    // Если в кеше нет - идем по стандартному пути
+                                    // 2. Cache Miss - выполняем RAG
                                     getHistoryForLlm(session.getSessionId())
                                             .flatMap(history -> {
                                                 List<Message> messagesForLlm = new ArrayList<>(history);
@@ -74,13 +74,14 @@ public class RagApplicationService {
                                                                 taskId
                                                         )
                                                         .flatMap(ragAnswer -> {
-                                                            // Сохраняем в историю чата
+                                                            // Сохраняем в историю чата (критично для UX, делаем в цепочке)
                                                             Mono<Void> saveHistoryMono = dialogManager.saveTurn(session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt());
 
-                                                            // Асинхронно сохраняем в семантический кеш (не блокируем возврат ответа)
-                                                            Mono<Void> cacheMono = semanticCacheService.cacheResponse(request.query(), ragAnswer).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+                                                            // Инициируем асинхронное кэширование (Fire-and-Forget)
+                                                            // Не блокируем возврат ответа пользователю
+                                                            triggerBackgroundCaching(request.query(), ragAnswer);
 
-                                                            return saveHistoryMono.then(cacheMono).thenReturn(new RagQueryResponse(
+                                                            return saveHistoryMono.thenReturn(new RagQueryResponse(
                                                                     ragAnswer.answer(),
                                                                     ragAnswer.sourceCitations(),
                                                                     session.getSessionId(),
@@ -97,25 +98,22 @@ public class RagApplicationService {
 
     /**
      * Обрабатывает RAG-запрос в потоковом режиме.
-     * Для потока кеширование работает так: если есть в кеше, отдаем сразу весь текст как один чанк.
      */
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMapMany(session -> {
-                    // 1. Проверка кеша
                     return semanticCacheService.findCachedAnswer(request.query())
                             .flatMapMany(cachedAnswer -> {
+                                log.info("Stream Cache Hit для запроса: {}", request.query());
                                 return Flux.<StreamingResponsePart>concat(
                                         Flux.just(new StreamingResponsePart.Content(cachedAnswer.answer())),
                                         Flux.just(new StreamingResponsePart.Sources(cachedAnswer.sourceCitations(), List.of(), "FROM_CACHE")),
                                         Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
                                 ).doOnComplete(() -> {
-                                    // Сохраняем в историю
                                     dialogManager.saveTurn(session, request.query(), cachedAnswer.answer(), taskId, "FROM_CACHE").subscribe();
                                 });
                             })
                             .switchIfEmpty(Flux.defer(() -> {
-                                // Стандартный поток (Cache Miss)
                                 final StringBuilder fullResponseBuilder = new StringBuilder();
 
                                 return getHistoryForLlm(session.getSessionId())
@@ -143,13 +141,27 @@ public class RagApplicationService {
                                                         String rawResponse = fullResponseBuilder.toString();
                                                         String cleanResponse = extractFinalAnswer(rawResponse);
 
-                                                        // Сохраняем ход диалога
                                                         dialogManager.saveTurn(session, request.query(), cleanResponse, taskId, null)
                                                                 .subscribe(null, error -> log.error("Ошибка при сохранении RAG-ответа", error));
+
+                                                        // TODO: Можно добавить кэширование и для стриминга,
+                                                        // если собрать полный ответ и метаданные из стрима.
                                                     });
                                         });
                             }));
                 });
+    }
+
+    /**
+     * Запускает сохранение в кэш в фоновом режиме.
+     */
+    private void triggerBackgroundCaching(String query, com.example.ragollama.rag.domain.model.RagAnswer answer) {
+        semanticCacheService.cacheResponse(query, answer)
+                .subscribeOn(Schedulers.boundedElastic())
+                .subscribe(
+                        null,
+                        error -> log.warn("Не удалось сохранить ответ в семантический кэш: {}", error.getMessage())
+                );
     }
 
     private Mono<List<Message>> getHistoryForLlm(UUID sessionId) {

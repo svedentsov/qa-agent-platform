@@ -5,7 +5,6 @@ import {
 } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { SettingsShell, NavItemDef } from './layouts/SettingsShell';
-import { SettingsProvider } from './SettingsContext';
 import { SettingsActions } from './SettingsActions';
 
 import { UiSettingsPanel } from './features/UiSettingsPanel';
@@ -28,76 +27,16 @@ const NAV_ITEMS: NavItemDef[] = [
         category: 'Внешний вид',
         description: 'Настройка темы оформления, цветовой схемы, скругления углов и макета приложения.'
     },
-    {
-        id: 'llm',
-        label: 'Подключение к LLM',
-        icon: Cpu,
-        category: 'Система & AI',
-        description: 'Параметры подключения к серверу Ollama, выбор моделей для чата и эмбеддингов.'
-    },
-    {
-        id: 'rag',
-        label: 'Поиск (RAG)',
-        icon: Settings2,
-        category: 'Система & AI',
-        description: 'Тонкая настройка параметров поиска: баланс гибридного поиска, Top-K и порог схожести.'
-    },
-    {
-        id: 'ingest',
-        label: 'Индексация',
-        icon: FileText,
-        category: 'Система & AI',
-        description: 'Управление параметрами разбиения текста на чанки (Chunking) и стратегиями загрузки данных.'
-    },
-    {
-        id: 'agents',
-        label: 'Конфиг Агентов',
-        icon: Bot,
-        category: 'Система & AI',
-        description: 'Настройка порогов срабатывания и параметров для аналитических AI-агентов.'
-    },
-    {
-        id: 'db',
-        label: 'База данных',
-        icon: Database,
-        category: 'Система & AI',
-        description: 'Параметры подключения к PostgreSQL (R2DBC) и настройки векторного индекса HNSW.'
-    },
-    {
-        id: 'logs',
-        label: 'Логирование',
-        icon: ScrollText,
-        category: 'Система & AI',
-        description: 'Управление уровнями логирования системы для отладки и мониторинга.'
-    },
-    {
-        id: 'maintenance',
-        label: 'Обслуживание',
-        icon: Wrench,
-        category: 'Администрирование',
-        description: 'Ручной запуск задач очистки, оптимизации индекса и сброса кэшей.'
-    },
-    {
-        id: 'sec',
-        label: 'Безопасность',
-        icon: ShieldCheck,
-        category: 'Администрирование',
-        description: 'Политики безопасности данных, маскирование PII и ограничения загрузки файлов.'
-    },
-    {
-        id: 'int',
-        label: 'Интеграции',
-        icon: Plug,
-        category: 'Администрирование',
-        description: 'Настройка подключений к внешним системам: Jira, Confluence, Git.'
-    },
-    {
-        id: 'gen',
-        label: 'Общие',
-        icon: Activity,
-        category: 'Администрирование',
-        description: 'Глобальные настройки системы, управление квотами (FinOps) и расписания фоновых задач.'
-    },
+    { id: 'llm', label: 'Подключение к LLM', icon: Cpu, category: 'Система & AI' },
+    { id: 'rag', label: 'Поиск (RAG)', icon: Settings2, category: 'Система & AI' },
+    { id: 'ingest', label: 'Индексация', icon: FileText, category: 'Система & AI' },
+    { id: 'agents', label: 'Конфиг Агентов', icon: Bot, category: 'Система & AI' },
+    { id: 'db', label: 'База данных', icon: Database, category: 'Система & AI' },
+    { id: 'logs', label: 'Логирование', icon: ScrollText, category: 'Система & AI' },
+    { id: 'maintenance', label: 'Обслуживание', icon: Wrench, category: 'Администрирование' },
+    { id: 'sec', label: 'Безопасность', icon: ShieldCheck, category: 'Администрирование' },
+    { id: 'int', label: 'Интеграции', icon: Plug, category: 'Администрирование' },
+    { id: 'gen', label: 'Общие', icon: Activity, category: 'Администрирование' },
 ];
 
 export const SettingsPage: FC = () => {
@@ -128,18 +67,17 @@ export const SettingsPage: FC = () => {
         }
     };
 
+    // Убрали <SettingsProvider>
     return (
-        <SettingsProvider>
-            <SettingsShell
-                navItems={NAV_ITEMS}
-                activeTabId={activeTab}
-                onTabChange={setActiveTab}
-                pageTitle={activeItem?.label || 'Настройки'}
-                pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
-            >
-                {renderContent()}
-                <SettingsActions />
-            </SettingsShell>
-        </SettingsProvider>
+        <SettingsShell
+            navItems={NAV_ITEMS}
+            activeTabId={activeTab}
+            onTabChange={setActiveTab}
+            pageTitle={activeItem?.label || 'Настройки'}
+            pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
+        >
+            {renderContent()}
+            <SettingsActions />
+        </SettingsShell>
     );
 };

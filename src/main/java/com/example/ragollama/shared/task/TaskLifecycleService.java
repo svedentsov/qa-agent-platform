@@ -22,9 +22,6 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Сервис-реестр для управления жизненным циклом асинхронных, отменяемых задач.
- * <p>
- * Хранит в памяти активные задачи и связанные с ними потоки событий (Sinks),
- * позволяя асинхронным компонентам отправлять обновления статуса клиенту.
  */
 @Slf4j
 @Service
@@ -43,26 +40,14 @@ public class TaskLifecycleService {
 
         TaskRecord(CompletableFuture<?> future) {
             this.future = future;
-            this.sink = Sinks.many().multicast().onBackpressureBuffer();
+            this.sink = Sinks.many().replay().latest();
         }
     }
 
-    /**
-     * In-memory кэш для хранения активных задач. Задачи автоматически удаляются
-     * через 30 минут неактивности для предотвращения утечек памяти.
-     */
     private final Cache<UUID, TaskRecord> runningTasks = CacheBuilder.newBuilder()
             .expireAfterWrite(Duration.ofMinutes(30))
             .build();
 
-    /**
-     * Регистрирует новую асинхронную задачу, предварительно отменяя любую
-     * существующую активную задачу для той же сессии.
-     *
-     * @param taskFuture {@link CompletableFuture}, представляющий выполнение задачи.
-     * @param sessionId  ID сессии, к которой привязана задача.
-     * @return {@link Mono} с ID созданной задачи.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public <T> Mono<UUID> register(CompletableFuture<T> taskFuture, UUID sessionId) {
         // Шаг 1: Найти и отменить любую предыдущую активную задачу для этой сессии
@@ -94,13 +79,6 @@ public class TaskLifecycleService {
         }));
     }
 
-    /**
-     * Обновляет статус задачи в БД по ее завершении (успешном или с ошибкой).
-     *
-     * @param taskId    ID задачи.
-     * @param throwable Исключение, если задача завершилась с ошибкой, иначе null.
-     * @return {@link Mono<Void>}, завершающийся после обновления.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Mono<Void> updateTaskStatusOnCompletion(UUID taskId, Throwable throwable) {
         return taskRepository.findById(taskId)
@@ -127,12 +105,6 @@ public class TaskLifecycleService {
                 }).then();
     }
 
-    /**
-     * Запрашивает отмену выполняющейся задачи.
-     *
-     * @param taskId ID задачи.
-     * @return {@link Mono<Void>}, завершающийся после запроса на отмену.
-     */
     @Transactional
     public Mono<Void> cancel(UUID taskId) {
         return taskRepository.findById(taskId)
@@ -147,58 +119,33 @@ public class TaskLifecycleService {
                         if (taskRecord != null) {
                             log.warn("Запрошена отмена для задачи {}. Попытка прервать future.", taskId);
                             taskRecord.getFuture().cancel(true);
+                            // Явно эмитим ошибку в sink, чтобы подписчики узнали об отмене
+                            taskRecord.getSink().tryEmitError(new CancellationException("Задача была отменена пользователем."));
                         }
                     }
                 }).then();
     }
 
-    /**
-     * Получает статус задачи из базы данных.
-     *
-     * @param taskId ID задачи.
-     * @return {@link Mono} со статусом задачи.
-     */
     @Transactional(readOnly = true)
     public Mono<TaskStatus> getStatus(UUID taskId) {
         return taskRepository.findById(taskId).map(AsyncTask::getStatus);
     }
 
-    /**
-     * Находит активную (в статусе RUNNING) задачу для указанной сессии.
-     *
-     * @param sessionId ID сессии.
-     * @return {@link Mono} с найденной задачей или пустой Mono.
-     */
     @Transactional(readOnly = true)
     public Mono<AsyncTask> getActiveTaskForSession(UUID sessionId) {
         return taskRepository.findBySessionIdAndStatus(sessionId, TaskStatus.RUNNING);
     }
 
-    /**
-     * Возвращает поток событий (Flux) для указанной задачи, если он существует.
-     *
-     * @param taskId ID задачи.
-     * @return Optional, содержащий {@link Flux} или пустой.
-     */
     public Optional<Flux<UniversalResponse>> getTaskStream(UUID taskId) {
         return Optional.ofNullable(runningTasks.getIfPresent(taskId))
                 .map(record -> record.getSink().asFlux());
     }
 
-    /**
-     * Отправляет событие в поток указанной задачи.
-     *
-     * @param taskId ID задачи.
-     * @param event  Событие для отправки.
-     */
     public void emitEvent(UUID taskId, UniversalResponse event) {
         Optional.ofNullable(runningTasks.getIfPresent(taskId))
                 .ifPresent(record -> record.getSink().tryEmitNext(event));
     }
 
-    /**
-     * "Разворачивает" CompletionException, чтобы получить исходную причину.
-     */
     private static Throwable unwrapCompletionException(Throwable t) {
         if (t == null) return null;
         return (t instanceof java.util.concurrent.CompletionException && t.getCause() != null) ? t.getCause() : t;

@@ -28,15 +28,10 @@ import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 /**
- * Глобальный обработчик исключений для Spring WebFlux, обеспечивающий
- * возврат ошибок в стандартизированном формате RFC 7807 (ProblemDetail).
- * <p>
- * Этот компонент перехватывает все исключения, возникшие в приложении,
- * преобразует их в семантически корректные HTTP-статусы и сериализует
- * тело ответа в валидный JSON, соблюдая контракт `application/problem+json`.
+ * Глобальный обработчик исключений для Spring WebFlux.
  */
 @Component
-@Order(-2) // Высокий приоритет, чтобы перехватывать ошибки раньше стандартных обработчиков Spring
+@Order(-2)
 @Slf4j
 @RequiredArgsConstructor
 public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
@@ -44,56 +39,46 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
     private final MetricService metricService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Обрабатывает любое исключение, возникшее в цепочке обработки запроса.
-     *
-     * @param exchange Объект, инкапсулирующий запрос и ответ.
-     * @param ex       Перехваченное исключение.
-     * @return {@link Mono<Void>}, сигнализирующий о завершении записи ответа.
-     */
     @Override
     @NonNull
     public Mono<Void> handle(@NonNull ServerWebExchange exchange, @NonNull Throwable ex) {
+        // 1. Критическая проверка: если ответ уже ушел (например, в середине SSE стрима),
+        // мы не можем изменить статус или заголовки. Просто логируем и закрываем поток.
+        if (exchange.getResponse().isCommitted()) {
+            if (!isClientAbortException(ex)) {
+                log.warn("Ошибка возникла после начала отправки ответа (Response Committed). Невозможно отправить JSON с ошибкой. Причина: {}", ex.getMessage());
+            }
+            return Mono.error(ex); // Позволяем Reactor корректно закрыть соединение
+        }
+
         ProblemDetail problemDetail = createProblemDetailForException(ex);
 
-        // Логируем ошибку и инкрементируем метрики
         if (problemDetail.getStatus() >= 500) {
             log.error("Произошла внутренняя ошибка сервера ({}):", problemDetail.getTitle(), ex);
         } else if (!isClientAbortException(ex)) {
             log.warn("Ошибка обработки запроса ({}): {}", problemDetail.getTitle(), ex.getMessage());
         } else {
-            // Не логируем разрыв соединения клиентом как ошибку
             log.info("Клиент разорвал соединение: {}", ex.getMessage());
             return Mono.empty();
         }
 
         metricService.incrementApiError(problemDetail.getStatus());
 
-        // Устанавливаем статус и заголовки
         exchange.getResponse().setStatusCode(HttpStatus.valueOf(problemDetail.getStatus()));
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_PROBLEM_JSON);
 
-        // Сериализуем ProblemDetail в JSON и записываем в тело ответа
         return exchange.getResponse().writeWith(Mono.fromCallable(() -> {
                     try {
                         byte[] body = objectMapper.writeValueAsBytes(problemDetail);
-                        DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(body);
-                        return buffer;
+                        return exchange.getResponse().bufferFactory().wrap(body);
                     } catch (JsonProcessingException e) {
                         log.error("Критическая ошибка: не удалось сериализовать ProblemDetail в JSON", e);
-                        // Fallback на простой текст в случае ошибки сериализации
                         return exchange.getResponse().bufferFactory().wrap("Internal Server Error".getBytes(StandardCharsets.UTF_8));
                     }
                 })
         );
     }
 
-    /**
-     * Создает объект {@link ProblemDetail} на основе типа исключения.
-     *
-     * @param ex Исключение.
-     * @return Сконфигурированный объект ProblemDetail.
-     */
     private ProblemDetail createProblemDetailForException(Throwable ex) {
         if (ex instanceof WebExchangeBindException e) {
             String errors = e.getBindingResult().getFieldErrors().stream()

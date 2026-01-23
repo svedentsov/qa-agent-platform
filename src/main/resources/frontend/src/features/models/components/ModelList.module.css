@@ -1,0 +1,70 @@
+.grid {
+    display: grid;
+    /*
+       Настройка колонок:
+       1. Модель (Имя + Тег) - занимает все свободное место (min 200px)
+       2. Параметры - 100px
+       3. Квантование - 110px
+       4. Размер - 110px
+       5. Дата обновления - 180px
+       6. Действия - 100px (Увеличено с 80px, чтобы слово "Действия" влезало полностью)
+    */
+    grid-template-columns: minmax(200px, 1fr) 100px 110px 110px 180px 100px;
+    width: 100%;
+    min-width: 900px; /* Гарантируем, что таблица не сожмется слишком сильно */
+    align-items: center;
+}
+
+.headerRow {
+    display: contents;
+}
+
+.headerCell {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    /* Паддинг синхронизирован с заголовком страницы (1.5rem по бокам) */
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.headerCell:hover {
+    color: hsl(var(--foreground));
+}
+
+.headerCell.noSort {
+    cursor: default;
+}
+.headerCell.noSort:hover {
+    color: hsl(var(--muted-foreground));
+}
+
+.actionsHeader {
+    text-align: right;
+    justify-content: flex-end;
+    cursor: default;
+}
+
+.sortDesc { transform: rotate(0deg); transition: transform 0.2s; }
+.sortAsc { transform: rotate(180deg); transition: transform 0.2s; }
+
+.empty {
+    padding: 3rem;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+}

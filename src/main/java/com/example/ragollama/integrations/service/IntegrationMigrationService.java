@@ -146,7 +146,6 @@ public class IntegrationMigrationService {
     }
 
     private boolean isEmpty(String str) {
-        // ИСПРАВЛЕНО: Убрана проверка str.contains("your-"), чтобы тестовые данные тоже сохранялись
         return str == null || str.isBlank();
     }
 }

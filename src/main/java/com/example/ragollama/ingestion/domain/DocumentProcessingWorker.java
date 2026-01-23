@@ -8,6 +8,11 @@ import com.example.ragollama.ingestion.domain.model.DocumentJob;
 import com.example.ragollama.optimization.DocumentEnhancerAgent;
 import com.example.ragollama.optimization.model.EnhancedMetadata;
 import com.example.ragollama.shared.exception.ProcessingException;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadConfig;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
+import io.github.resilience4j.reactor.bulkhead.operator.BulkheadOperator;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -15,10 +20,10 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.util.context.Context;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
 
 /**
  * Асинхронный воркер для обработки и индексации документов.
@@ -31,62 +36,70 @@ public class DocumentProcessingWorker {
     private final DocumentJobRepository jobRepository;
     private final IndexingPipelineService indexingPipelineService;
     private final DocumentEnhancerAgent enhancerAgent;
+    private final BulkheadRegistry bulkheadRegistry;
 
     private static final String MDC_REQUEST_ID_KEY = "requestId";
+    private static final String BULKHEAD_NAME = "documentIngestion";
+    private static final int MAX_CONCURRENT_JOBS = 3;
+    private static final int MAX_WAIT_DURATION_MILLIS = 5000;
 
-    // Ограничиваем количество одновременных обработок документов до 3
-    // Это защищает Ollama и БД от перегрузки.
-    private final Semaphore processingSemaphore = new Semaphore(3);
+    private Bulkhead bulkhead;
+
+    /**
+     * Инициализация конфигурации Bulkhead программно, если она не задана в application.yml.
+     */
+    @PostConstruct
+    public void init() {
+        BulkheadConfig config = BulkheadConfig.custom()
+                .maxConcurrentCalls(MAX_CONCURRENT_JOBS)
+                .maxWaitDuration(Duration.ofMillis(MAX_WAIT_DURATION_MILLIS))
+                .build();
+        this.bulkhead = bulkheadRegistry.bulkhead(BULKHEAD_NAME, config);
+        this.bulkhead.getEventPublisher()
+                .onCallRejected(event -> log.warn("Ingestion job rejected by bulkhead: {}", event));
+    }
 
     /**
      * Асинхронно обрабатывает и индексирует один документ с контролем конкурентности.
      *
      * @param jobId ID задачи для обработки.
-     * @return {@link Mono<Void>}, завершающийся после выполнения всех операций.
+     * @return {@link Mono}, завершающийся после выполнения всех операций.
      */
     public Mono<Void> processDocument(UUID jobId) {
-        return Mono.defer(() -> {
-            try {
-                // Пытаемся захватить семафор. Если нет мест, поток заблокируется (в рамках boundedElastic это допустимо)
-                // Для production-high-load лучше использовать реактивный RateLimiter, но для гибридного RAG семафор надежнее.
-                processingSemaphore.acquire();
-                log.debug("Семафор захвачен для Job {}. Активных задач: {}", jobId, 3 - processingSemaphore.availablePermits());
-
-                return executeProcessing(jobId)
-                        .doFinally(signal -> {
-                            processingSemaphore.release();
-                            log.debug("Семафор освобожден Job {}.", jobId);
-                        });
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return Mono.error(e);
-            }
-        }).subscribeOn(Schedulers.boundedElastic());
+        // Оборачиваем весь процесс в Bulkhead
+        return Mono.defer(() -> executeProcessing(jobId))
+                .transformDeferred(BulkheadOperator.of(bulkhead))
+                .subscribeOn(Schedulers.boundedElastic())
+                .onErrorResume(e -> {
+                    // Если Bulkhead полон или таймаут истек
+                    log.error("Не удалось запустить обработку документа {} (Bulkhead rejection/timeout): {}", jobId, e.getMessage());
+                    return Mono.empty();
+                });
     }
 
     private Mono<Void> executeProcessing(UUID jobId) {
         String requestId = "ingest-" + jobId.toString().substring(0, 8);
         log.info("Начата обработка документа. Job ID: {}", jobId);
-        // Шаг 1: Загрузка данных (атомарное чтение)
+
+        // Шаг 1: Загрузка данных
         return jobRepository.findById(jobId)
                 .switchIfEmpty(Mono.error(new ProcessingException("Задача с ID " + jobId + " не найдена.")))
                 .flatMap(job -> processJobLogic(job)
-                        // Шаг 3: Атомарное обновление статуса (успех)
+                        // Шаг 3: Обновление статуса (успех)
                         .then(updateJobStatus(jobId, null))
                         .doOnSuccess(v -> log.info("Обработка документа завершена успешно. Job ID: {}", jobId))
                 )
-                // Шаг 4: Атомарное обновление статуса (ошибка)
+                // Шаг 4: Обновление статуса (ошибка)
                 .onErrorResume(e -> {
                     log.error("Критическая ошибка при обработке документа. Job ID: {}", jobId, e);
                     return updateJobStatus(jobId, e.getMessage());
                 })
-                // Пробрасываем контекст для логгера (micrometer-tracing)
+                // Пробрасываем контекст для логгера
                 .contextWrite(Context.of(MDC_REQUEST_ID_KEY, requestId));
     }
 
     /**
      * Основная бизнес-логика: вызов AI и индексация.
-     * Выполняется БЕЗ транзакции БД.
      */
     private Mono<Void> processJobLogic(DocumentJob job) {
         log.debug("Запуск AI-агента для обогащения метаданных...");
@@ -109,10 +122,6 @@ public class DocumentProcessingWorker {
                 });
     }
 
-    /**
-     * Изолированный транзакционный метод для обновления статуса.
-     * Выполняется быстро, удерживая соединение минимальное время.
-     */
     private Mono<Void> updateJobStatus(UUID jobId, String errorMessage) {
         return jobRepository.findById(jobId)
                 .flatMap(job -> {

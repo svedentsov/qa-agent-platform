@@ -1,0 +1,130 @@
+.row {
+    display: contents;
+    cursor: default;
+}
+
+/* Общие стили ячеек */
+.row > div {
+    /* Паддинг синхронизирован с заголовком (1.5rem) */
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.15s ease;
+    color: hsl(var(--foreground));
+    height: 100%; /* Чтобы ячейки были одинаковой высоты */
+    box-sizing: border-box;
+}
+
+.row:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
+}
+
+/* --- Колонка 1: Имя Модели --- */
+.cellName {
+    gap: 0.75rem;
+    overflow: hidden;
+}
+
+.iconWrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--primary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.nameContent {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.modelName {
+    font-weight: 600;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.modelTag {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    font-family: var(--font-family-mono);
+}
+
+.defaultBadge {
+    margin-left: 0.5rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    background-color: hsl(142.1 76.2% 36.3% / 0.1);
+    color: hsl(142.1 70.6% 45.3%);
+    padding: 0.15rem 0.4rem;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+/* --- Общие стили информации --- */
+.cellInfo {
+    font-size: 0.85rem;
+    color: hsl(var(--muted-foreground));
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.cellIcon {
+    opacity: 0.7;
+    flex-shrink: 0;
+}
+
+/* --- Колонка 2: Параметры --- */
+.paramSize {
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--secondary));
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-family: var(--font-family-mono);
+}
+
+/* --- Колонка 6: Действия --- */
+.cellActions {
+    justify-content: flex-end;
+}
+
+.actionBtn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.actionBtn:hover {
+    background-color: hsl(var(--background));
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+}
+
+.deleteBtn:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: transparent;
+}

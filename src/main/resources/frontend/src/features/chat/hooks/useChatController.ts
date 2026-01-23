@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef, useLayoutEffect, DragEvent } from 'react';
+import { useCallback, useState, useRef, useLayoutEffect } from 'react';
 import { useChatMessages } from '../../../hooks/useChatMessages';
 import { useChatSessions } from '../../../hooks/useChatSessions';
 import { useChatInteraction } from '../../../hooks/useChatInteraction';
@@ -7,42 +7,47 @@ import { useFeedback } from '../../../hooks/useFeedback';
 import { useScrollManager } from '../../../hooks/useScrollManager';
 import { useScrollPositionStore } from '../../../state/useScrollPositionStore';
 import { useVisibleMessages } from '../../../hooks/useVisibleMessages';
+import { useChatDragAndDrop } from './useChatDragAndDrop';
 
 interface ChatControllerProps {
     sessionId: string;
 }
 
 /**
- * Контроллер чата. Инкапсулирует всю бизнес-логику, связывая разрозненные хуки.
+ * Контроллер чата (Facade Hook).
+ * Координирует работу специализированных хуков для управления состоянием,
+ * взаимодействием, скроллом и Drag-and-Drop.
  */
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
-    // 1. Data Fetching & State
+    // 1. Управление данными и состоянием (Server State)
     const { sessions, isLoading: isSessionsLoading, setActiveBranch } = useChatSessions();
     const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
     const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
 
-    // 2. Interaction Logic
+    // 2. Логика взаимодействия (Interaction Logic)
     const interaction = useChatInteraction(sessionId, messages);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-    const [isDragging, setIsDragging] = useState(false); // Локальное состояние для DnD в чате
 
-    // 3. File Selection
+    // 3. Выбор файлов (Client State)
     const { getSelectedIds, clearSelection } = useFileSelectionStore();
     const selectedFileIds = getSelectedIds(sessionId);
 
-    // 4. Message Visibility Logic
+    // 4. Логика Drag-and-Drop (UI Logic)
+    const { isDragging, ...dndHandlers } = useChatDragAndDrop(interaction.handleUploadAndAttach);
+
+    // 5. Логика видимости сообщений (ветвление)
     const currentSessionData = sessions.find(s => s.sessionId === sessionId);
     const activeBranches = currentSessionData?.activeBranches || {};
     const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
 
-    // 5. Scroll Management
+    // 6. Управление прокруткой (Scroll Management)
     const scrollManager = useScrollManager([visibleMessages, interaction.isStreaming]);
     const { setScrollPosition, getScrollPosition } = useScrollPositionStore();
     const prevSessionIdRef = useRef<string | null>(null);
 
     const { containerRef, scrollToBottom } = scrollManager;
 
-    // Restore scroll position logic
+    // Восстановление позиции скролла при смене сессии
     useLayoutEffect(() => {
         const container = containerRef.current;
         if (!container || isLoadingHistory) return;
@@ -64,7 +69,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
         };
     }, [sessionId, isLoadingHistory, containerRef, scrollToBottom, getScrollPosition, setScrollPosition]);
 
-    // 6. Action Handlers
+    // 7. Обработчики действий (Action Handlers)
     const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
         updateMessage({ messageId, newContent });
         setEditingMessageId(null);
@@ -82,44 +87,6 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
         clearSelection(sessionId);
     }, [clearSelection, sessionId]);
 
-    // --- Drag and Drop Handlers ---
-    const handleDragEnter = useCallback((e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(true);
-    }, []);
-
-    const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!isDragging) setIsDragging(true);
-    }, [isDragging]);
-
-    const handleDragLeave = useCallback((e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        // Проверяем, действительно ли курсор покинул контейнер, а не просто перешел на дочерний элемент
-        if (e.currentTarget.contains(e.relatedTarget as Node)) {
-            return;
-        }
-        setIsDragging(false);
-    }, []);
-
-    const handleDrop = useCallback((e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setIsDragging(false);
-
-        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            // Загружаем файлы по одному (т.к. наш текущий API взаимодействия рассчитан на один файл за раз,
-            // либо можно доработать useChatInteraction для массива)
-            Array.from(e.dataTransfer.files).forEach(file => {
-                interaction.handleUploadAndAttach(file);
-            });
-        }
-    }, [interaction]);
-
     return {
         state: {
             sessionId,
@@ -132,7 +99,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             editingMessageId,
             selectedFileIds,
             isFeedbackSending,
-            isDragging // Экспортируем состояние перетаскивания
+            isDragging
         },
         actions: {
             setEditingMessageId,
@@ -147,11 +114,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             sendFeedback,
             clearFileSelection: handleClearSelection,
             scrollToBottom: scrollManager.scrollToBottom,
-            // Экспортируем DnD обработчики
-            handleDragEnter,
-            handleDragOver,
-            handleDragLeave,
-            handleDrop
+            ...dndHandlers
         },
         refs: {
             containerRef: scrollManager.containerRef,

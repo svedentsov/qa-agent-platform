@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, SimulationResult, PromptSummary } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, SimulationResult, PromptSummary, OllamaModel, OllamaModelDetails } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -130,6 +130,43 @@ export const api = {
   getPromptContent: (name: string) => handleApi(() => apiClientText(`/prompts/${name}`)),
   savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'PUT', body: JSON.stringify({ content }) })),
   resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'DELETE' })),
+
+  // Models (Ollama)
+  getModels: () => handleApi(() => apiClient<OllamaModel[]>('/models')),
+  getModelDetails: (name: string) => handleApi(() => apiClient<OllamaModelDetails>(`/models/${name}`)),
+  deleteModel: (name: string) => handleApi(() => apiClientVoid(`/models/${name}`, { method: 'DELETE' })),
+  pullModel: (name: string) => handleApi(() => apiClient<{ taskId: string }>('/models/pull', { method: 'POST', body: JSON.stringify({ name }) })),
+  cancelPullTask: (taskId: string) => handleApi(() => apiClientVoid(`/models/tasks/${taskId}`, { method: 'DELETE' })),
+
+  trackTaskStream: async function* (taskId: string): AsyncGenerator<UniversalStreamResponse, void, undefined> {
+        const response = await fetch(`${API_BASE_URL}/models/tasks/${taskId}/stream`, {
+            headers: { 'Accept': 'text/event-stream' },
+        });
+        if (!response.body) throw new Error('Stream body is missing');
+        if (!response.ok) {
+             const errorText = await response.text();
+             throw new Error(`HTTP error! Status: ${response.status}, message: ${errorText}`);
+        }
+
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = '';
+        try {
+          while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += value;
+              const lines = buffer.split('\n\n');
+              buffer = lines.pop() || '';
+              for (const line of lines) {
+                  if (line.startsWith('data:')) {
+                      const jsonData = line.substring(5).trim();
+                      if (!jsonData) continue;
+                      try { yield JSON.parse(jsonData) as UniversalStreamResponse; } catch (e) { console.error('Failed to parse SSE data chunk:', jsonData, e); }
+                  }
+              }
+          }
+        } finally { reader.releaseLock(); }
+  },
 
   // Settings
   getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
