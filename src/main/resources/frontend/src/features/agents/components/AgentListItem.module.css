@@ -1,34 +1,35 @@
-.agentRowButton {
-    display: grid;
-    grid-template-columns: 1.5fr 3fr 0.5fr;
-    gap: 1.5rem;
-    width: 100%;
-    align-items: center;
-    padding: 0 1.5rem;
-    height: 64px;
-    box-sizing: border-box;
-    border: none;
-    border-bottom: 1px solid hsl(var(--border));
-    background-color: transparent;
-    text-align: left;
+.row {
+    display: contents;
     cursor: pointer;
-    transition: background-color 0.2s ease-in-out;
 }
 
-.agentRowButton:last-child {
-    border-bottom: none;
+/* Общие стили ячеек */
+.row > div {
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.15s ease;
+    color: hsl(var(--foreground));
+    height: 100%;
+    box-sizing: border-box;
 }
 
-.agentRowButton:hover {
-    background-color: hsl(var(--accent));
+.row:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
 }
 
-.agentRowButton:focus-visible {
+.row:focus-visible {
+    outline: none;
+}
+.row:focus-visible > div {
     outline: 2px solid hsl(var(--ring));
     outline-offset: -2px;
     z-index: 1;
 }
 
+/* --- Колонка 1: Имя Агента --- */
 .mainInfo {
     display: flex;
     align-items: center;
@@ -38,22 +39,14 @@
 
 .iconWrapper {
     flex-shrink: 0;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
+    border-radius: 8px;
     background-color: hsl(var(--secondary));
     color: hsl(var(--primary));
-    border: 1px solid hsl(var(--border));
-}
-
-.textInfo {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    min-width: 0;
 }
 
 .agentName {
@@ -66,8 +59,9 @@
     text-overflow: ellipsis;
 }
 
+/* --- Колонка 2: Описание --- */
 .agentDescription {
-    font-size: var(--font-size-sm);
+    font-size: 0.85rem;
     color: hsl(var(--muted-foreground));
     margin: 0;
     white-space: normal;
@@ -76,10 +70,10 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.4;
 }
 
+/* --- Колонка 3: Уровень --- */
 .levelCell {
-    display: flex;
-    align-items: center;
     justify-content: flex-start;
 }

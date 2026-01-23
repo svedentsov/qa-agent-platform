@@ -1,27 +1,54 @@
 .fileGrid {
     display: grid;
-    /* Определяем колонки: имя файла занимает все доступное пространство, остальные - фиксированные */
-    grid-template-columns: 1fr 120px 180px 100px;
+    /*
+       Настройка колонок (аналогично ModelsPage):
+       1. Имя файла - занимает все свободное место (min 200px)
+       2. Размер - 120px
+       3. Дата загрузки - 180px
+       4. Действия - 100px
+    */
+    grid-template-columns: minmax(200px, 1fr) 120px 180px 100px;
     width: 100%;
-    font-size: var(--font-size-sm);
+    min-width: 600px;
+    align-items: center;
 }
 
-.gridHeader {
-    font-weight: 600;
+.headerRow {
+    display: contents;
+}
+
+.headerCell {
+    background-color: hsl(var(--background));
     color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
     text-transform: uppercase;
-    font-size: var(--font-size-xs);
+    letter-spacing: 0.05em;
+    /* Паддинг синхронизирован с ModelsPage (1.5rem по бокам) */
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
     position: sticky;
     top: 0;
-    background-color: hsl(var(--background));
     z-index: 1;
-    padding: 0.75rem 1rem;
-    text-align: left;
-    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.2s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.headerCell:hover {
+    color: hsl(var(--foreground));
 }
 
 .actionsColumn {
-    text-align: right !important;
+    text-align: right;
+    justify-content: flex-end;
+    cursor: default;
 }
 
 .sortButton {
@@ -41,8 +68,7 @@
 }
 
 .emptyState {
+    padding: 3rem;
     text-align: center;
     color: hsl(var(--muted-foreground));
-    margin-top: 4rem;
-    font-size: 1.125rem;
 }

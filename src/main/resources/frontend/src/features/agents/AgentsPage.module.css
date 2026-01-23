@@ -5,46 +5,67 @@
     width: 100%;
     background-color: hsl(var(--background));
     overflow: hidden;
+    padding: 0;
+    box-sizing: border-box;
 }
 
 .centeredLayout {
-    max-width: 1280px;
+    max-width: 1400px;
     margin: 0 auto;
+    border-left: 1px solid hsl(var(--border));
+    border-right: 1px solid hsl(var(--border));
 }
 
 .agentListContainer {
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    overflow-y: auto;
     flex-grow: 1;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    margin: 1.5rem;
-    box-sizing: border-box;
+    border: none;
+    margin: 0;
+    background-color: hsl(var(--background));
     scrollbar-gutter: stable;
 }
 
-.listHeader {
+/* Сетка для таблицы агентов:
+   1. Имя агента - min 250px
+   2. Описание - занимает всё свободное место
+   3. Уровень (Слой) - 150px
+*/
+.grid {
     display: grid;
-    grid-template-columns: 1.5fr 3fr 0.5fr;
-    gap: 1.5rem;
-    font-weight: 600;
-    color: hsl(var(--muted-foreground));
-    text-transform: none;
-    font-size: var(--font-size-sm);
-    background-color: hsl(var(--secondary));
-    padding: 0 1.5rem;
-    height: 64px;
+    grid-template-columns: minmax(250px, 1fr) 2fr 150px;
+    width: 100%;
+    min-width: 800px;
     align-items: center;
+}
+
+.listHeader {
+    display: contents; /* Используем Grid родителя */
+}
+
+.headerCell {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     position: sticky;
     top: 0;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: default;
+    user-select: none;
+    white-space: nowrap;
 }
 
 .agentList {
-    display: flex;
-    flex-direction: column;
+    display: contents; /* Используем Grid родителя */
 }
 
 .centered {
@@ -52,6 +73,7 @@
     justify-content: center;
     align-items: center;
     height: 100%;
+    flex-grow: 1;
 }
 
 .spinner {

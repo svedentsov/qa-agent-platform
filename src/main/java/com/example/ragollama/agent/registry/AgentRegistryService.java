@@ -47,7 +47,7 @@ public class AgentRegistryService {
         }
         agentMap.put(definition.name(), agentBean);
         definitionMap.put(definition.name(), definition);
-        log.info("Агент зарегистрирован '{}'.", definition.name());
+        log.info("Агент зарегистрирован: {}", definition.name());
     }
 
     /**

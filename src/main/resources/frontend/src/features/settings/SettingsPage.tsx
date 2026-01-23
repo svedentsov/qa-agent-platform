@@ -1,6 +1,6 @@
 import React, { FC, useState, useEffect } from 'react';
 import {
-    Palette, Settings2, Database, Cpu, ShieldCheck, Plug,
+    Palette, Settings2, Database, Cpu, ShieldCheck,
     ScrollText, Bot, FileText, Activity, Wrench
 } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
@@ -15,7 +15,6 @@ import { RagSettingsPanel } from './features/RagSettingsPanel';
 import { IngestionPanel } from './features/IngestionPanel';
 import { AgentConfigPanel } from './features/AgentConfigPanel';
 import { SecurityPanel } from './features/SecurityPanel';
-import { IntegrationsPanel } from './features/IntegrationsPanel';
 import { GeneralSettingsPanel } from './features/GeneralSettingsPanel';
 import { MaintenancePanel } from './features/MaintenancePanel';
 
@@ -35,7 +34,7 @@ const NAV_ITEMS: NavItemDef[] = [
     { id: 'logs', label: 'Логирование', icon: ScrollText, category: 'Система & AI' },
     { id: 'maintenance', label: 'Обслуживание', icon: Wrench, category: 'Администрирование' },
     { id: 'sec', label: 'Безопасность', icon: ShieldCheck, category: 'Администрирование' },
-    { id: 'int', label: 'Интеграции', icon: Plug, category: 'Администрирование' },
+    // Раздел "Интеграции" удален
     { id: 'gen', label: 'Общие', icon: Activity, category: 'Администрирование' },
 ];
 
@@ -61,13 +60,12 @@ export const SettingsPage: FC = () => {
             case 'agents': return <AgentConfigPanel />;
             case 'maintenance': return <MaintenancePanel />;
             case 'sec': return <SecurityPanel />;
-            case 'int': return <IntegrationsPanel />;
+            // Кейс 'int' удален
             case 'gen': return <GeneralSettingsPanel />;
             default: return <div>Раздел в разработке</div>;
         }
     };
 
-    // Убрали <SettingsProvider>
     return (
         <SettingsShell
             navItems={NAV_ITEMS}

@@ -10,10 +10,6 @@ import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import styles from './AgentsPage.module.css';
 
-/**
- * Компонент-страница для раздела "Управление Агентами".
- * @returns {React.ReactElement}
- */
 export const AgentsPage: FC = () => {
   const queryClient = useQueryClient();
   const fetchAgents = useAgentsPageStore(state => state.fetchAgents);
@@ -28,7 +24,7 @@ export const AgentsPage: FC = () => {
     fetchAgents();
     return () => {
       resetFilters();
-      setTitle(null); // Очищаем заголовок при уходе со страницы
+      setTitle(null);
     };
   }, [fetchAgents, resetFilters, setTitle]);
 
@@ -36,23 +32,6 @@ export const AgentsPage: FC = () => {
     const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`;
     setTitle(`Каталог агентов${countSuffix}`);
   }, [totalCount, filteredCount, isLevelFilterActive, setTitle]);
-
-  const deleteMutation = useMutation({
-    mutationFn: (agentName: string) => api.testAgent(agentName, {}), // Заглушка, т.к. API удаления нет
-    onSuccess: (_, agentName) => {
-      toast.success(`Агент "${agentName}" удален.`);
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-    },
-    onError: (err: Error, agentName) => {
-      toast.error(`Не удалось удалить агента "${agentName}": ${err.message}`);
-    },
-  });
-
-  const handleDelete = (agent: AgentDefinition) => {
-    if (window.confirm(`Вы уверены, что хотите удалить агента "${agent.name}"?`)) {
-      deleteMutation.mutate(agent.name);
-    }
-  };
 
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
@@ -67,19 +46,21 @@ export const AgentsPage: FC = () => {
 
     return (
       <div className={styles.agentListContainer}>
-        <div className={styles.listHeader}>
-          <div>Название</div>
-          <div>Описание</div>
-          <div>Слой</div>
-        </div>
-        <div className={styles.agentList}>
-          {filteredAgents.map(agent => (
-            <AgentListItem
-              key={agent.name}
-              agent={agent}
-              onTest={() => setTestingAgent(agent)}
-            />
-          ))}
+        <div role="grid" className={styles.grid}>
+            <div role="row" className={styles.listHeader}>
+              <div role="columnheader" className={styles.headerCell}>Название</div>
+              <div role="columnheader" className={styles.headerCell}>Описание</div>
+              <div role="columnheader" className={styles.headerCell}>Слой</div>
+            </div>
+            <div className={styles.agentList}>
+              {filteredAgents.map(agent => (
+                <AgentListItem
+                  key={agent.name}
+                  agent={agent}
+                  onTest={() => setTestingAgent(agent)}
+                />
+              ))}
+            </div>
         </div>
       </div>
     );

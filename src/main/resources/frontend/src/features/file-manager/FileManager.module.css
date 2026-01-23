@@ -5,13 +5,16 @@
     width: 100%;
     background-color: hsl(var(--background));
     overflow: hidden;
-    padding: 1.5rem;
+    /* Убран глобальный паддинг */
+    padding: 0;
     box-sizing: border-box;
 }
 
 .centeredLayout {
-    max-width: 1280px;
+    max-width: 1400px; /* Синхронизировано с ModelsPage */
     margin: 0 auto;
+    border-left: 1px solid hsl(var(--border));
+    border-right: 1px solid hsl(var(--border));
 }
 
 .pageHeader {
@@ -19,7 +22,12 @@
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
-    margin-bottom: 1.5rem;
+    /* Добавлены отступы и граница, как в ModelsPage */
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    /* Убран margin-bottom, так как теперь есть border */
+    margin-bottom: 0;
 }
 
 .pageTitle {
@@ -33,16 +41,19 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    border-style: solid;
-    transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out;
+    /* Убраны границы, так как теперь это часть скроллируемой области на всю ширину */
+    border: none;
+    border-radius: 0;
+    background-color: hsl(var(--background));
+    transition: background-color 0.2s ease-in-out;
 }
 
 .fileListContainer.dragging {
-    border-color: hsl(var(--primary));
-    border-style: dashed;
+    /* Стиль для drag-n-drop остается, но теперь он накладывается на весь контент */
     background-color: hsl(var(--primary) / 0.05);
+    border: 2px dashed hsl(var(--primary));
+    margin: 1rem; /* Добавляем отступ только при перетаскивании */
+    border-radius: var(--radius);
 }
 
 .centered {
