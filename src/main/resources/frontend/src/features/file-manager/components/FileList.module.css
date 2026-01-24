@@ -1,15 +1,8 @@
 .fileGrid {
     display: grid;
-    /*
-       Настройка колонок (аналогично ModelsPage):
-       1. Имя файла - занимает все свободное место (min 200px)
-       2. Размер - 120px
-       3. Дата загрузки - 180px
-       4. Действия - 100px
-    */
-    grid-template-columns: minmax(200px, 1fr) 120px 180px 100px;
+    grid-template-columns: minmax(200px, 1fr) 120px 180px 160px;
     width: 100%;
-    min-width: 600px;
+    min-width: 700px;
     align-items: center;
 }
 
@@ -24,7 +17,6 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    /* Паддинг синхронизирован с ModelsPage (1.5rem по бокам) */
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     position: sticky;
@@ -46,8 +38,8 @@
 }
 
 .actionsColumn {
-    text-align: right;
-    justify-content: flex-end;
+    text-align: left;
+    justify-content: flex-start;
     cursor: default;
 }
 

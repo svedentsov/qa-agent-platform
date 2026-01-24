@@ -1,4 +1,4 @@
-import React, { FC, useState, useEffect } from 'react';
+import React, { FC, useState, useEffect, useCallback } from 'react';
 import { Plus, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,94 +9,83 @@ import { Modal } from '../../../components/Modal';
 import styles from './ModelsPageToolbar.module.css';
 
 export const ModelsPageToolbar: FC = () => {
-    const { searchTerm, setSearchTerm, isPulling, pullProgress, setPullState, activePullTaskId, setActivePullTaskId } = useModelsStore();
-    const queryClient = useQueryClient();
+    const {
+        searchTerm, setSearchTerm,
+        isPulling, pullProgress, setPullState,
+        activePullTaskId, setActivePullTaskId
+    } = useModelsStore();
 
+    const queryClient = useQueryClient();
     const [isPullModalOpen, setIsPullModalOpen] = useState(false);
     const [pullModelName, setPullModelName] = useState('');
 
-    // Функция завершения процесса: сбрасывает состояние (кеш) и обновляет список
-    const finishPull = () => {
+    const finishPull = useCallback((success: boolean = true) => {
         setPullState(false, null);
         setActivePullTaskId(null);
         setPullModelName('');
         queryClient.invalidateQueries({ queryKey: ['models'] });
-    }
+    }, [queryClient, setPullState, setActivePullTaskId]);
 
-    const subscribeToProgress = async (taskId: string) => {
-        // Устанавливаем начальное состояние, если его нет
-        if (!isPulling) {
-            setPullState(true, pullProgress || "Подключение к задаче...");
-        }
+    const subscribeToProgress = useCallback(async (taskId: string) => {
+        setPullState(true, pullProgress || "Инициализация...");
 
         try {
             for await (const event of api.trackTaskStream(taskId)) {
                 if (event.type === 'status_update') {
+                    // Здесь получаем от бэкенда строку: "name | speed | %"
                     setPullState(true, event.text);
                 } else if (event.type === 'done') {
                     toast.success(event.message);
-                    finishPull();
+                    finishPull(true);
                     return;
                 } else if (event.type === 'error') {
-                    toast.error(event.message);
-                    finishPull();
+                    // Если ошибка "задача не найдена", значит она завершилась пока мы были оффлайн
+                    if (event.message.includes("не найдена")) {
+                        finishPull(false);
+                    } else {
+                        toast.error(event.message);
+                        finishPull(false);
+                    }
                     return;
                 }
             }
         } catch (e: any) {
-            console.error("Stream error:", e);
-            // Не сбрасываем состояние при ошибке сети (например, при релоаде страницы),
-            // чтобы пользователь видел, что процесс идет (или висел)
+            // Ошибка сети или разрыв стрима. Стор сохранит ID задачи,
+            // и при следующем рендере useEffect попытается переподключиться.
+            console.error("SSE Stream connection lost:", e);
         }
-    };
+    }, [finishPull, pullProgress, setPullState]);
 
     useEffect(() => {
-        if (activePullTaskId) {
+        if (activePullTaskId && !isPulling) {
+            log.info("Обнаружена активная задача загрузки. Восстановление подписки...");
             subscribeToProgress(activePullTaskId);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [activePullTaskId, isPulling, subscribeToProgress]);
 
     const handlePull = async () => {
         if (!pullModelName) return;
-
         setIsPullModalOpen(false);
-        setPullState(true, "Запуск задачи...");
 
         try {
             const response = await api.pullModel(pullModelName);
-            const taskId = response.taskId;
-
-            setActivePullTaskId(taskId);
-            subscribeToProgress(taskId);
-
+            setActivePullTaskId(response.taskId);
+            subscribeToProgress(response.taskId);
         } catch (e: any) {
-            toast.error(`Не удалось запустить загрузку: ${e.message}`);
-            setPullState(false, null);
+            toast.error(`Ошибка запуска: ${e.message}`);
+            finishPull(false);
         }
     };
 
     const handleCancelPull = async () => {
         if (!activePullTaskId) return;
-        if (!confirm('Остановить скачивание? Частично скачанные данные могут остаться в кэше Ollama.')) return;
+        if (!confirm('Прервать загрузку модели?')) return;
 
         try {
             await api.cancelPullTask(activePullTaskId);
-            toast.success('Скачивание отменено');
-        } catch (e: any) {
-            // Даже если сервер вернул ошибку (например, задача уже завершилась),
-            // мы все равно должны очистить UI
-            console.error("Cancel task error:", e);
+            toast.success('Загрузка отменена');
         } finally {
-            // Очищаем кеш состояния в любом случае
-            finishPull();
-        }
-    };
-
-    const onKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            handlePull();
+            finishPull(false);
         }
     };
 
@@ -104,17 +93,17 @@ export const ModelsPageToolbar: FC = () => {
         <>
             <div className={styles.toolbar}>
                 {isPulling && (
-                    <div className={styles.pullStatusContainer} title={pullProgress || 'Загрузка...'}>
-                        <div className={styles.pullContent}>
-                            <Loader2 className="animate-spin" size={14} />
+                    <div className={styles.pullStatusContainer}>
+                        <div className={styles.pullContent} title={pullProgress || ''}>
+                            <Loader2 className={styles.spinnerIcon} size={16} />
                             <span>{pullProgress}</span>
                         </div>
                         <button
                             className={styles.cancelPullBtn}
                             onClick={handleCancelPull}
-                            title="Отменить скачивание"
+                            title="Отменить загрузку"
                         >
-                            <X size={14} />
+                            <X size={16} />
                         </button>
                     </div>
                 )}
@@ -123,7 +112,7 @@ export const ModelsPageToolbar: FC = () => {
                     <SearchInput
                         value={searchTerm}
                         onChange={setSearchTerm}
-                        placeholder="Поиск моделей..."
+                        placeholder="Найти модель..."
                         isAlwaysHighlighted={!!searchTerm}
                     />
                 </div>
@@ -134,33 +123,32 @@ export const ModelsPageToolbar: FC = () => {
                         onClick={() => setIsPullModalOpen(true)}
                         disabled={isPulling}
                     >
-                        <Plus size={16} />
+                        <Plus size={18} />
                         <span>Скачать модель</span>
                     </button>
                 </div>
             </div>
 
-            <Modal isOpen={isPullModalOpen} onClose={() => setIsPullModalOpen(false)} title="Скачать модель">
+            <Modal isOpen={isPullModalOpen} onClose={() => setIsPullModalOpen(false)} title="Скачать новую модель">
                 <div className={styles.pullForm}>
                     <p className={styles.pullHint}>
-                        Имя модели из <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama Library</a> (напр. <code>llama3</code>)
+                        Введите название из библиотеки <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama</a>
                     </p>
                     <input
                         className={styles.pullInput}
                         value={pullModelName}
                         onChange={e => setPullModelName(e.target.value)}
-                        placeholder="Имя модели..."
+                        placeholder="например: codellama:7b"
                         autoFocus
-                        onKeyDown={onKeyDown}
+                        onKeyDown={(e) => e.key === 'Enter' && handlePull()}
                     />
                     <div className={styles.pullActions}>
                         <button
                             className={styles.submitBtn}
                             onClick={handlePull}
                             disabled={!pullModelName}
-                            type="button"
                         >
-                            Скачать
+                            Начать загрузку
                         </button>
                     </div>
                 </div>

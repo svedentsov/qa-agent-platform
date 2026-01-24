@@ -50,7 +50,7 @@
 }
 
 .agentName {
-    font-size: 0.9rem;
+    font-size: var(--font-size-sm);
     font-weight: 600;
     color: hsl(var(--card-foreground));
     margin: 0;
@@ -61,7 +61,7 @@
 
 /* --- Колонка 2: Описание --- */
 .agentDescription {
-    font-size: 0.85rem;
+    font-size: 0.75rem;
     color: hsl(var(--muted-foreground));
     margin: 0;
     white-space: normal;

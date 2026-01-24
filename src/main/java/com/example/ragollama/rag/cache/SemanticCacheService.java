@@ -1,6 +1,7 @@
 package com.example.ragollama.rag.cache;
 
 import com.example.ragollama.rag.domain.model.RagAnswer;
+import com.example.ragollama.shared.caching.VectorCacheService;
 import com.example.ragollama.shared.config.properties.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,13 +20,10 @@ public class SemanticCacheService {
     private final SemanticCacheRepository repository;
     private final EmbeddingModel embeddingModel;
     private final AppProperties appProperties;
-    private final com.example.ragollama.shared.caching.VectorCacheService springCacheService; // Для очистки Spring Cache
+    private final VectorCacheService springCacheService;
 
     /**
      * Пытается найти ответ в кеше по семантической схожести.
-     *
-     * @param query Запрос пользователя.
-     * @return Mono с {@link RagAnswer}, если найдено совпадение, иначе пустой Mono.
      */
     public Mono<RagAnswer> findCachedAnswer(String query) {
         if (!appProperties.rag().cache().enabled()) return Mono.empty();
@@ -53,13 +51,8 @@ public class SemanticCacheService {
                 .onErrorResume(e -> Mono.empty());
     }
 
-    /**
-     * Полностью очищает семантический кэш (таблицу semantic_cache) и
-     * кэш уровня приложения (Caffeine/Redis).
-     */
     public Mono<Void> clearAll() {
-        log.info("Ручная очистка семантического кэша инициирована.");
-        springCacheService.evictAll(); // Чистим @Cacheable кэши
-        return repository.deleteAll(); // Чистим таблицу БД
+        springCacheService.evictAll();
+        return repository.deleteAll();
     }
 }

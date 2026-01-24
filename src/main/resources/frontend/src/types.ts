@@ -83,6 +83,7 @@ export interface TrustScoreReport {
 export interface ValidationReport {
     isValid: boolean;
     findings: Array<{ type: string; description: string }>;
+    wasRefined?: boolean;
 }
 
 export interface QueryFormationStep {
@@ -146,9 +147,9 @@ export type UniversalStreamResponse =
   | { type: 'status_update'; text: string }
   | { type: 'thinking_thought'; stepName: string; status: 'RUNNING' | 'COMPLETED' }
   | { type: 'content'; text: string }
-  | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport }
+  | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport, validationReport?: ValidationReport }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
-  | { type: 'bugAnalysis', analysis: any } // Упрощено для примера
+  | { type: 'bugAnalysis', analysis: any }
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
 

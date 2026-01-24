@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { MessageSquare, Files, Shapes, BookText, Terminal, Brain, Settings, Plug } from 'lucide-react'; // <--- Добавлена Plug
+import React, { useRef } from 'react';
+import { MessageSquare, Files, Shapes, Terminal, Brain, Settings, Plug } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
@@ -21,7 +21,6 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
-
     if (href === '/chat' && lastActiveSessionId) {
         navigate(`/chat?sessionId=${lastActiveSessionId}`);
     } else {
@@ -41,25 +40,22 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   );
 };
 
-/**
- * Глобальная боковая панель навигации.
- */
 export const RootSidebar: React.FC = () => {
     const { pathname } = useRouter();
     const navRef = useRef<HTMLUListElement>(null);
-
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/files", label: "Файлы", icon: <Files size={20} /> },
-        { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
+        { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },
+        { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> }, // Перемещено сюда
         { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
-        { href: "/docs", label: "Документация", icon: <BookText size={20} /> },
-        { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> }, // <--- Новый пункт
         { href: "/settings", label: "Настройки", icon: <Settings size={20} /> },
     ];
 
-    const activeNavId = navItems.find(item => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
+    const activeNavId = navItems.find(item =>
+        pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat')
+    )?.href ?? null;
 
     const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' });
 
@@ -69,7 +65,7 @@ export const RootSidebar: React.FC = () => {
 
             <nav className={styles.nav}>
                 <ul ref={navRef} className={styles.navList}>
-                    {/* Подсветка перенесена внутрь списка для корректного позиционирования */}
+                    {/* Визуальный индикатор активного состояния (Slider) */}
                     <div className={styles.highlight} style={highlightStyle} />
 
                     {navItems.map(item => (

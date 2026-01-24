@@ -1,0 +1,50 @@
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    cursor: help;
+    user-select: none;
+    transition: background-color 0.2s;
+    margin-top: 0.5rem;
+    width: fit-content;
+}
+
+.valid {
+    background-color: hsl(142.1 76.2% 36.3% / 0.1);
+    color: hsl(142.1 70.6% 45.3%);
+    border: 1px solid hsl(142.1 76.2% 36.3% / 0.2);
+}
+
+.refined {
+    background-color: hsl(47.9 95.8% 53.1% / 0.15);
+    color: hsl(38 92% 50%);
+    border: 1px solid hsl(47.9 95.8% 53.1% / 0.3);
+}
+
+.invalid {
+    background-color: hsl(0 84.2% 60.2% / 0.1);
+    color: hsl(0 72% 51%);
+    border: 1px solid hsl(0 84.2% 60.2% / 0.2);
+}
+
+.tooltip {
+    max-width: 300px;
+    font-weight: normal;
+    text-transform: none;
+}
+.tooltip h4 {
+    margin: 0 0 0.25rem 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+.tooltip ul {
+    margin: 0;
+    padding-left: 1rem;
+    list-style-type: disc;
+}

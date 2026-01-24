@@ -3,21 +3,21 @@
     align-items: center;
     gap: 1rem;
     height: 100%;
-    width: 100%; /* Гарантируем ширину */
+    width: 100%;
+    box-sizing: border-box;
 }
 
-/* Статус загрузки */
 .pullStatusContainer {
     display: flex;
     align-items: center;
-    background-color: hsl(var(--accent));
-    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--primary) / 0.05);
+    border: 1px solid hsl(var(--primary) / 0.2);
     border-radius: 999px;
-    padding-left: 0.75rem;
-    padding-right: 0.25rem;
-    max-width: 250px; /* Ограничиваем ширину */
-    height: 32px;
-    flex-shrink: 0; /* Не сжимать */
+    padding: 0 0.5rem 0 1rem;
+    max-width: 320px;
+    height: 36px;
+    flex-shrink: 0;
+    animation: fadeIn 0.3s ease-out;
 }
 
 .pullContent {
@@ -25,27 +25,33 @@
     align-items: center;
     gap: 0.5rem;
     color: hsl(var(--primary));
-    font-size: 0.75rem;
-    font-family: var(--font-family-mono);
+    font-size: 0.85rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-right: 0.5rem;
-    flex-grow: 1; /* Текст занимает доступное место */
+    flex-grow: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.spinnerIcon {
+    color: hsl(var(--primary));
+    animation: spinner-border .75s linear infinite;
+    flex-shrink: 0;
 }
 
 .cancelPullBtn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: none;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all 0.2s ease;
     padding: 0;
     flex-shrink: 0;
 }
@@ -55,23 +61,12 @@
     color: hsl(var(--destructive));
 }
 
-/* Поиск */
 .searchWrapper {
-    flex-grow: 1; /* Занимает все свободное место */
-    min-width: 200px;
+    flex-grow: 1;
     max-width: 400px;
-    transition: width 0.2s ease;
-    margin-left: auto; /* Прижимаем вправо, если слева пусто */
+    margin-left: auto;
 }
 
-@media (max-width: 1000px) {
-    .searchWrapper {
-        width: 150px;
-        min-width: 150px;
-    }
-}
-
-/* Кнопки действий */
 .actions {
     display: flex;
     align-items: center;
@@ -79,33 +74,12 @@
     flex-shrink: 0;
 }
 
-.iconButton {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    border-radius: var(--radius);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.iconButton:hover:not(:disabled) {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--foreground));
-    border-color: hsl(var(--border));
-}
-
-/* Кнопка "Скачать модель" в тулбаре */
 .primaryButton {
     display: inline-flex;
     align-items: center;
-    justify-content: center; /* Центрируем контент */
+    justify-content: center;
     gap: 0.5rem;
-    padding: 0 1rem;
+    padding: 0 1.25rem;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
     border: none;
@@ -113,66 +87,95 @@
     font-size: var(--font-size-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: opacity 0.2s;
-    height: 40px; /* Фиксированная высота */
+    transition: opacity 0.2s ease, transform 0.1s ease;
+    height: 40px;
     white-space: nowrap;
-    flex-shrink: 0; /* Не сжимать */
 }
 
 .primaryButton:hover:not(:disabled) {
     opacity: 0.9;
 }
 
-.primaryButton:disabled, .iconButton:disabled {
-    opacity: 0.6;
+.primaryButton:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.primaryButton:disabled {
+    opacity: 0.5;
     cursor: not-allowed;
 }
 
-/* Modal styles */
-.pullForm { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 0; }
-.pullHint { margin: 0; color: hsl(var(--muted-foreground)); font-size: 0.9rem; }
-.pullHint a { color: hsl(var(--primary)); text-decoration: none; }
-.pullHint code { background-color: hsl(var(--muted)); padding: 0.1rem 0.3rem; border-radius: 4px; }
+/* --- Стили для модального окна скачивания --- */
+.pullForm {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 0.5rem 0;
+}
+
+.pullHint {
+    margin: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.pullHint code {
+    background-color: hsl(var(--muted));
+    padding: 0.15rem 0.35rem;
+    border-radius: 4px;
+    font-family: var(--font-family-mono);
+}
 
 .pullInput {
-    padding: 0.75rem;
+    width: 100%;
+    padding: 0.75rem 1rem;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-size: 1rem;
-    width: 100%; /* Растянуть на всю ширину */
     box-sizing: border-box;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
+
 .pullInput:focus {
-    outline: 2px solid hsl(var(--ring));
-    border-color: transparent;
+    outline: none;
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.1);
 }
 
-.pullActions { display: flex; justify-content: flex-end; margin-top: 0.5rem; }
+.pullActions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+}
 
-/* Кнопка "Скачать" внутри модального окна */
 .submitBtn {
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
     border: none;
-    padding: 0.75rem 1.5rem; /* Немного больше паддинга */
+    padding: 0.6rem 1.5rem;
     border-radius: var(--radius);
     font-weight: 600;
     cursor: pointer;
-    font-size: 0.95rem;
-    transition: opacity 0.2s, transform 0.1s;
+    transition: opacity 0.2s;
 }
 
 .submitBtn:hover:not(:disabled) {
     opacity: 0.9;
 }
 
-.submitBtn:active:not(:disabled) {
-    transform: scale(0.98);
-}
-
 .submitBtn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.98) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes spinner-border {
+    to { transform: rotate(360deg); }
 }

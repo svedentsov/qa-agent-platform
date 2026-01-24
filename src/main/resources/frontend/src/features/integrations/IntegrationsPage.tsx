@@ -1,9 +1,10 @@
-import React, { FC, useEffect, useState } from 'react';
+import React, { FC, useEffect, useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useThemeStore } from '../../state/useThemeStore';
+import { useIntegrationsStore } from './useIntegrationsStore';
 import { api, IntegrationDto } from '../../api';
 import { IntegrationTypeModal } from './components/IntegrationTypeModal';
 import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
@@ -26,9 +27,9 @@ interface IntegrationRowProps {
 const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete }) => {
     const typeKey = integration.type?.toUpperCase() || 'CUSTOM';
     const Icon = ICONS[typeKey] || Box;
-    const mockLastSync = formatDateTimeFull(new Date().toISOString());
+    const mockLastSync = formatDateTimeFull(integration.syncStartDate || new Date().toISOString());
 
-    const handleSync = async (e: React.MouseEvent) => {
+    const handleSync = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (integration.type === 'CONFLUENCE') {
             let spaceKey = '';
@@ -36,21 +37,17 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
                 const params = JSON.parse(integration.customParams || '{}');
                 spaceKey = params.spaceKey || params.spaces || '';
             } catch(e) {}
-
             if (spaceKey.includes(',')) spaceKey = spaceKey.split(',')[0].trim();
-            if (!spaceKey) spaceKey = prompt("Ключ пространства (Space Key) не найден. Введите его вручную:", "DS") || '';
-
+            if (!spaceKey) spaceKey = prompt("Введите Space Key:", "DS") || '';
             if (spaceKey) {
-                const toastId = toast.loading(`Запуск индексации ${spaceKey}...`);
-                try {
-                    await api.triggerConfluenceSync(spaceKey, integration.id);
-                    toast.success(`Индексация ${spaceKey} запущена`, { id: toastId });
-                } catch (e: any) {
-                    toast.error(`Ошибка: ${e.message}`, { id: toastId });
-                }
+                toast.promise(api.triggerConfluenceSync(spaceKey, integration.id), {
+                    loading: `Запуск индексации ${spaceKey}...`,
+                    success: `Индексация ${spaceKey} запущена`,
+                    error: (err) => `Ошибка: ${err.message}`
+                });
             }
         } else {
-            toast('Синхронизация пока недоступна', { icon: 'ℹ️' });
+            toast('Синхронизация недоступна для этого типа', { icon: 'ℹ️' });
         }
     };
 
@@ -59,11 +56,11 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
             <div role="gridcell">
                 <div className={styles.integrationCell}>
                     <div className={`${styles.iconWrapper} ${styles.activeIcon}`}><Icon size={18} /></div>
-                    <div className={styles.info}>
-                        <span className={styles.title} title={integration.name}>{integration.name}</span>
-                        <span className={styles.desc} title={integration.description || integration.baseUrl}>{integration.description || integration.baseUrl}</span>
-                    </div>
+                    <span className={styles.title}>{integration.name}</span>
                 </div>
+            </div>
+            <div role="gridcell">
+                <span className={styles.desc}>{integration.description || integration.baseUrl}</span>
             </div>
             <div role="gridcell" className={styles.metricCell}>{integration.type}</div>
             <div role="gridcell" className={styles.metricCell}>{mockLastSync}</div>
@@ -75,10 +72,10 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
             <div role="gridcell" className={styles.metricCell}>—</div>
             <div role="gridcell" className={styles.metricCell}>0</div>
             <div role="gridcell" className={styles.cellActions}>
-                 <button className={`${styles.actionBtn} ${styles.primaryAction}`} onClick={handleSync} title="Запустить синхронизацию">
+                 <button className={`${styles.actionBtn} ${styles.primaryAction}`} onClick={handleSync} title="Запустить">
                     <Play size={16} />
                  </button>
-                 <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); onEdit(); }} title="Редактировать">
+                 <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); onEdit(); }} title="Правка">
                     <Pencil size={16} />
                  </button>
                  <button className={`${styles.actionBtn} ${styles.deleteBtn}`} onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Удалить">
@@ -91,19 +88,35 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
 
 export const IntegrationsPage: FC = () => {
     const { pathname, navigate } = useRouter();
+    const { searchTerm } = useIntegrationsStore();
     const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
     const [panelState, setPanelState] = useState<{ isOpen: boolean; integrationId?: string | null; initialType?: IntegrationTypeId | null; }>({ isOpen: false });
 
-    useEffect(() => {
-        if (pathname === '/integrations/add') setIsTypeModalOpen(true);
-    }, [pathname]);
+    useEffect(() => { if (pathname === '/integrations/add') setIsTypeModalOpen(true); }, [pathname]);
 
     const setTitle = usePageTitleStore(state => state.setTitle);
     useEffect(() => { setTitle('Внешние интеграции'); return () => setTitle(null); }, [setTitle]);
 
-    const { data: integrations, isLoading, refetch } = useQuery({ queryKey: ['integrations'], queryFn: api.getIntegrations });
+    const { data: integrations = [], isLoading, refetch } = useQuery({
+        queryKey: ['integrations'],
+        queryFn: api.getIntegrations
+    });
+
     const queryClient = useQueryClient();
     const contentLayout = useThemeStore(state => state.contentLayout);
+
+    /**
+     * Мемоизированная фильтрация списка на основе поискового запроса.
+     */
+    const filteredIntegrations = useMemo(() => {
+        if (!searchTerm.trim()) return integrations;
+        const lowTerm = searchTerm.toLowerCase();
+        return integrations.filter(item =>
+            item.name.toLowerCase().includes(lowTerm) ||
+            item.type.toLowerCase().includes(lowTerm) ||
+            (item.description && item.description.toLowerCase().includes(lowTerm))
+        );
+    }, [integrations, searchTerm]);
 
     const deleteMutation = useMutation({
         mutationFn: api.deleteIntegration,
@@ -114,7 +127,11 @@ export const IntegrationsPage: FC = () => {
     });
 
     const handleEdit = (id: string) => setPanelState({ isOpen: true, integrationId: id });
-    const handleClosePanel = () => { setPanelState({ isOpen: false, integrationId: null, initialType: null }); if (pathname === '/integrations/add') navigate('/integrations'); };
+    const handleClosePanel = () => {
+        setPanelState({ isOpen: false, integrationId: null, initialType: null });
+        if (pathname === '/integrations/add') navigate('/integrations');
+    };
+
     const containerClass = `${styles.container} ${contentLayout === 'centered' ? styles.centered : ''}`;
 
     return (
@@ -122,7 +139,8 @@ export const IntegrationsPage: FC = () => {
             <div className={containerClass}>
                 <div role="grid" className={styles.grid}>
                     <div role="row" className={styles.headerRow}>
-                        <div role="columnheader" className={styles.headerCell}>Интеграция</div>
+                        <div role="columnheader" className={styles.headerCell}>Название</div>
+                        <div role="columnheader" className={styles.headerCell}>Описание</div>
                         <div role="columnheader" className={styles.headerCell}>Тип</div>
                         <div role="columnheader" className={styles.headerCell}>Посл. синх.</div>
                         <div role="columnheader" className={styles.headerCell}>Статус</div>
@@ -131,19 +149,21 @@ export const IntegrationsPage: FC = () => {
                         <div role="columnheader" className={`${styles.headerCell} ${styles.actionsHeader}`}>Действия</div>
                     </div>
 
-                    {isLoading && <div className={styles.loading}>Загрузка...</div>}
-
-                    {!isLoading && integrations?.map(integration => (
-                        <IntegrationRow
-                            key={integration.id}
-                            integration={integration}
-                            onEdit={() => handleEdit(integration.id!)}
-                            onDelete={() => { if(confirm('Удалить?')) deleteMutation.mutate(integration.id!); }}
-                        />
-                    ))}
-
-                    {!isLoading && (!integrations || integrations.length === 0) && (
-                        <div className={styles.empty}>Нет активных интеграций</div>
+                    {isLoading ? (
+                        <div className={styles.loading}>Загрузка...</div>
+                    ) : filteredIntegrations.length > 0 ? (
+                        filteredIntegrations.map(item => (
+                            <IntegrationRow
+                                key={item.id}
+                                integration={item}
+                                onEdit={() => handleEdit(item.id!)}
+                                onDelete={() => { if(confirm('Удалить?')) deleteMutation.mutate(item.id!); }}
+                            />
+                        ))
+                    ) : (
+                        <div className={styles.empty}>
+                            {searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
+                        </div>
                     )}
                 </div>
             </div>

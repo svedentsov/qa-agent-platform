@@ -1,6 +1,6 @@
 import React, { FC, useState } from 'react';
 import { Message, SourceCitation } from '../../../types';
-import { useStreamingStore } from '../../../state/streamingStore'; // Импортируем новый стор
+import { useStreamingStore } from '../../../state/streamingStore';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
 import { BranchControls } from './BranchControls';
@@ -8,6 +8,7 @@ import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
+import { ValidationBadge } from './ValidationBadge'; // Импорт нового компонента
 import styles from './ChatMessage.module.css';
 
 export interface ChatMessageProps {
@@ -28,14 +29,6 @@ export interface ChatMessageProps {
   isFeedbackSending: boolean;
 }
 
-/**
- * Компонент-оркестратор для одного сообщения в чате.
- * Собирает все дочерние компоненты: контент, источники, мета-информацию и действия.
- * Теперь использует `useStreamingStore` для получения живых обновлений контента во время стриминга.
- *
- * @param {ChatMessageProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент сообщения.
- */
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   sessionId, message, isLastInTurn, branchInfo, isEditing, highlightTerm,
   onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop, onSelectBranch, onSendFeedback, isFeedbackSending
@@ -43,7 +36,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   const [viewingSource, setViewingSource] = useState<SourceCitation | null>(null);
   const isUser = message.type === 'user';
 
-  // Подписываемся на живые обновления из Zustand-стора для стриминга
   const streamState = useStreamingStore(state => state.activeStreams.get(message.id));
   const liveText = streamState?.text || message.text;
 
@@ -61,7 +53,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     );
   }
 
-  // Создаем актуальный объект сообщения с живым текстом для передачи дочерним компонентам
   const liveMessage = { ...message, text: liveText };
 
   return (
@@ -69,7 +60,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
       <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
         <div className={styles.contentWrapper}>
           <MessageContent
-            message={liveMessage} // Передаем живое сообщение
+            message={liveMessage}
             isEditing={isEditing}
             highlightTerm={highlightTerm}
             onSave={(newContent) => onUpdateContent(message.id, newContent)}
@@ -77,8 +68,12 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
           />
           {!isEditing && !isUser && (
             <>
+              {/* Блок метаданных ответа */}
+              <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap'}}>
+                  {liveMessage.validationReport && <ValidationBadge report={liveMessage.validationReport} />}
+                  {liveMessage.trustScoreReport && <TrustScoreIndicator report={liveMessage.trustScoreReport} />}
+              </div>
               <Sources message={liveMessage} onViewSource={setViewingSource} />
-              {liveMessage.trustScoreReport && <TrustScoreIndicator report={liveMessage.trustScoreReport} />}
             </>
           )}
           <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
@@ -93,7 +88,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
                 )}
                 {!isEditing && (
                    <MessageActions
-                      message={liveMessage} // Передаем живое сообщение
+                      message={liveMessage}
                       isLastInTurn={isLastInTurn}
                       isFeedbackSending={isFeedbackSending}
                       onRegenerate={onRegenerate}

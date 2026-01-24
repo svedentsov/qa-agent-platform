@@ -19,10 +19,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Обработчик намерения для скачивания моделей (Ollama Pull).
- * <p>
- * Отвечает за оркестрацию процесса скачивания, парсинг событий прогресса от Ollama API
- * и трансляцию их в унифицированные события системы для UI.
+ * Обработчик для скачивания моделей Ollama.
  */
 @Slf4j
 @Service
@@ -34,7 +31,7 @@ public class PullModelHandler implements IntentHandler {
     private final TaskLifecycleService taskLifecycleService;
 
     /**
-     * Внутренний DTO для типизированного парсинга JSON-стрима от Ollama.
+     * Внутренний DTO для десериализации ответа от Ollama API.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record OllamaProgressResponse(
@@ -45,37 +42,33 @@ public class PullModelHandler implements IntentHandler {
     ) {
     }
 
-    /**
-     * Этот обработчик не вызывается через NLP-маршрутизатор, а используется напрямую.
-     * Поэтому возвращаем null.
-     */
     @Override
     public QueryIntent canHandle() {
         return null;
     }
 
     /**
-     * Выполняет синхронную (блокирующую для клиента, но асинхронную внутри) задачу скачивания.
+     * Запускает асинхронную задачу скачивания модели.
      *
-     * @param request Запрос, где query содержит имя модели.
-     * @param taskId  ID задачи для публикации событий.
-     * @return CompletableFuture с результатом.
+     * @param request Универсальный запрос, где query содержит имя модели.
+     * @param taskId  ID задачи для публикации событий в UI.
+     * @return CompletableFuture с финальным результатом.
      */
     @Override
     public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         String modelName = request.query();
         log.info("Запуск задачи скачивания модели: {} (Task ID: {})", modelName, taskId);
 
-        taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate("Инициализация загрузки..."));
+        taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate("Подготовка: " + modelName));
 
         return ollamaService.pullModel(modelName)
-                .doOnNext(jsonChunk -> processProgressChunk(jsonChunk, taskId))
-                .doOnCancel(() -> handleCancellation(modelName, taskId))
-                .doOnError(e -> handleError(modelName, taskId, e))
+                .doOnNext(jsonChunk -> processProgressChunk(jsonChunk, taskId, modelName))
+                .doOnCancel(() -> log.warn("Задача {} ({}): отменена пользователем.", taskId, modelName))
+                .doOnError(e -> log.error("Ошибка при скачивании модели {}: {}", modelName, e.getMessage()))
                 .then(Mono.fromCallable(() -> {
                     taskLifecycleService.emitEvent(taskId, new UniversalResponse.Done("Загрузка успешно завершена"));
                     return new UniversalSyncResponse(
-                            "Модель " + modelName + " успешно загружена и готова к использованию.",
+                            "Модель " + modelName + " успешно загружена.",
                             null, null, null, null, null, null, null, null
                     );
                 }))
@@ -83,55 +76,43 @@ public class PullModelHandler implements IntentHandler {
     }
 
     /**
-     * Обрабатывает один JSON-фрагмент из потока Ollama.
+     * Парсит фрагмент прогресса и отправляет упрощенное обновление статуса в UI.
      */
-    private void processProgressChunk(String jsonChunk, UUID taskId) {
+    private void processProgressChunk(String jsonChunk, UUID taskId, String modelName) {
         try {
             OllamaProgressResponse progress = objectMapper.readValue(jsonChunk, OllamaProgressResponse.class);
-            String statusDisplay = translateStatus(progress.status());
 
             if (progress.total() != null && progress.completed() != null && progress.total() > 0) {
                 int percent = (int) ((progress.completed() * 100) / progress.total());
-                taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate(
-                        String.format("%s %d%%", statusDisplay, percent)
-                ));
+
+                // Упрощенный формат: Имя модели | Процент
+                String statusMessage = String.format("%s | %d%%", modelName, percent);
+                taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate(statusMessage));
             } else {
-                taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate(statusDisplay));
+                // Если данные о байтах еще недоступны, переводим технический статус
+                String friendlyStatus = translateStatus(progress.status());
+                taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate(modelName + ": " + friendlyStatus));
             }
         } catch (IOException e) {
-            log.warn("Ошибка парсинга прогресса от Ollama: {}", e.getMessage());
+            log.warn("Ошибка парсинга JSON прогресса от Ollama: {}", e.getMessage());
         }
     }
 
     /**
-     * Переводит технические статусы Ollama на понятный язык.
+     * Переводит технические сообщения Ollama на человекочитаемый русский язык.
      */
     private String translateStatus(String rawStatus) {
         if (rawStatus == null) return "";
-        return switch (rawStatus.toLowerCase()) {
-            case "pulling manifest" -> "Получение манифеста";
-            case "pulling" -> "Скачивание слоя";
-            case "verifying sha256 digest" -> "Проверка целостности";
-            case "writing manifest" -> "Запись на диск";
-            case "removing unused layers" -> "Очистка";
-            case "success" -> "Успех";
-            default -> rawStatus;
-        };
-    }
-
-    private void handleCancellation(String modelName, UUID taskId) {
-        log.warn("Скачивание модели {} отменено пользователем.", modelName);
-        taskLifecycleService.emitEvent(taskId, new UniversalResponse.Error("Скачивание отменено пользователем"));
-    }
-
-    private void handleError(String modelName, UUID taskId, Throwable e) {
-        log.error("Ошибка при скачивании модели {}: {}", modelName, e.getMessage());
-        taskLifecycleService.emitEvent(taskId, new UniversalResponse.Error("Ошибка скачивания: " + e.getMessage()));
+        String lower = rawStatus.toLowerCase();
+        if (lower.startsWith("pulling")) return "Загрузка слоев";
+        if (lower.contains("verifying")) return "Проверка хеша";
+        if (lower.contains("writing")) return "Запись на диск";
+        if (lower.equals("success")) return "Готово";
+        return rawStatus;
     }
 
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        // Данный метод не используется для этой задачи, так как поток событий управляется через TaskLifecycleService
         return Flux.empty();
     }
 }

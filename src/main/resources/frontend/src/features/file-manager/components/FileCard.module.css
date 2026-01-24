@@ -3,9 +3,7 @@
     cursor: pointer;
 }
 
-/* Общие стили ячеек */
 .row > div {
-    /* Паддинг синхронизирован с заголовком (1.5rem) */
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     display: flex;
@@ -13,7 +11,7 @@
     background-color: transparent;
     transition: background-color 0.15s ease;
     color: hsl(var(--foreground));
-    height: 100%; /* Чтобы ячейки были одинаковой высоты */
+    height: 100%;
     box-sizing: border-box;
 }
 
@@ -30,37 +28,33 @@
     z-index: 1;
 }
 
-/* --- Колонка 1: Имя Файла --- */
 .fileNameCell {
     gap: 0.75rem;
     overflow: hidden;
     font-weight: 500;
+    font-size: var(--font-size-sm);
 }
 
-/* Стилизация иконки как на странице моделей */
 .iconWrapper {
     width: 32px;
     height: 32px;
     border-radius: 8px;
     background-color: hsl(var(--secondary));
-    color: hsl(var(--primary)); /* Или hsl(var(--muted-foreground)) если нужно более тускло */
+    color: hsl(var(--primary));
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    /* Убираем цвет самой иконки внутри FileTypeIcon, чтобы он наследовался */
 }
 
-/* --- Общие стили информации --- */
 .fileDetailCell {
-    font-size: 0.85rem;
+    font-size: 0.75rem;
     color: hsl(var(--muted-foreground));
     white-space: nowrap;
 }
 
-/* --- Колонка 4: Действия --- */
 .actionsCell {
-    justify-content: flex-end;
+    justify-content: flex-start;
 }
 
 .actionButton {

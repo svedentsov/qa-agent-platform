@@ -1,17 +1,8 @@
 .grid {
     display: grid;
-    /*
-       Настройка колонок:
-       1. Модель (Имя + Тег) - занимает все свободное место (min 200px)
-       2. Параметры - 100px
-       3. Квантование - 110px
-       4. Размер - 110px
-       5. Дата обновления - 180px
-       6. Действия - 100px (Увеличено с 80px, чтобы слово "Действия" влезало полностью)
-    */
-    grid-template-columns: minmax(200px, 1fr) 100px 110px 110px 180px 100px;
+    grid-template-columns: minmax(200px, 1fr) 100px 110px 110px 180px 160px;
     width: 100%;
-    min-width: 900px; /* Гарантируем, что таблица не сожмется слишком сильно */
+    min-width: 900px;
     align-items: center;
 }
 
@@ -26,7 +17,6 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    /* Паддинг синхронизирован с заголовком страницы (1.5rem по бокам) */
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     position: sticky;
@@ -55,8 +45,8 @@
 }
 
 .actionsHeader {
-    text-align: right;
-    justify-content: flex-end;
+    text-align: left;
+    justify-content: flex-start;
     cursor: default;
 }
 
