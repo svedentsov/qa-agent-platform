@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { RotateCcw, Moon, Sun, LayoutTemplate, Monitor } from 'lucide-react';
+import { RotateCcw, Moon, Sun, LayoutTemplate, Monitor, Eye, EyeOff } from 'lucide-react'; // Добавил иконки Eye
 import { useThemeStore, Theme, Radius } from '../../../state/useThemeStore';
 import { themes } from '../../../components/themes';
 import { ToggleGroup } from '../composites/ToggleGroup';
@@ -23,8 +23,17 @@ const LAYOUT_OPTIONS = [
     { value: 'centered', label: 'По центру', icon: <LayoutTemplate size={16} /> },
 ];
 
+const METRICS_OPTIONS = [
+    { value: true, label: 'Показывать', icon: <Eye size={16} /> },
+    { value: false, label: 'Скрывать', icon: <EyeOff size={16} /> },
+];
+
 export const UiSettingsPanel: FC = () => {
-    const { theme, radius, colorMode, contentLayout, setTheme, setRadius, setColorMode, setContentLayout, reset } = useThemeStore();
+    const {
+        theme, radius, colorMode, contentLayout, showGenerationMetrics,
+        setTheme, setRadius, setColorMode, setContentLayout, setShowGenerationMetrics,
+        reset
+    } = useThemeStore();
 
     const handlePreview = (attr: string, val: string | number | null) => {
         const root = document.documentElement;
@@ -88,6 +97,19 @@ export const UiSettingsPanel: FC = () => {
              <div className={styles.section}>
                 <h3 className={styles.sectionTitle}>Макет</h3>
                 <ToggleGroup options={LAYOUT_OPTIONS} value={contentLayout} onChange={(v) => setContentLayout(v as any)} />
+            </div>
+
+            {/* --- НОВАЯ СЕКЦИЯ: МЕТРИКИ --- */}
+            <div className={styles.section}>
+                <h3 className={styles.sectionTitle}>Метрики генерации</h3>
+                <p style={{ fontSize: '0.8rem', color: 'hsl(var(--muted-foreground))', margin: '0 0 0.5rem 0' }}>
+                    Отображать время выполнения, скорость (токены/сек) и название модели под сообщениями.
+                </p>
+                <ToggleGroup
+                    options={METRICS_OPTIONS}
+                    value={showGenerationMetrics}
+                    onChange={(v) => setShowGenerationMetrics(v as boolean)}
+                />
             </div>
         </div>
     );

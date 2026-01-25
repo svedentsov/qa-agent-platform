@@ -2,11 +2,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { Message, ServerMessageDto } from '../types';
 
-/**
- * Чистая функция-маппер для преобразования серверного DTO в клиентскую модель сообщения.
- * @param {ServerMessageDto} dto - Data Transfer Object с сервера.
- * @returns {Message} Клиентская модель сообщения.
- */
 const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   id: dto.id,
   taskId: dto.taskId,
@@ -18,19 +13,11 @@ const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   queryFormationHistory: dto.queryFormationHistory,
   finalPrompt: dto.finalPrompt,
   trustScoreReport: dto.trustScoreReport,
+  validationReport: dto.validationReport,
+  generationStats: dto.generationStats,
   isStreaming: false,
 });
 
-/**
- * Хук для управления сообщениями в конкретной сессии чата.
- * Инкапсулирует логику получения, трансформации, оптимистичного обновления и удаления сообщений.
- * @param {string} sessionId - ID сессии чата, для которой нужно управлять сообщениями.
- * @returns {object} Объект, содержащий:
- * - `messages`: Массив сообщений в клиентском формате.
- * - `...queryInfo`: Остальные свойства из `useQuery` (isLoading, error и т.д.).
- * - `updateMessage`: Функция-мутация для обновления сообщения.
- * - `deleteMessage`: Функция-мутация для удаления сообщения.
- */
 export function useChatMessages(sessionId: string) {
     const queryClient = useQueryClient();
     const queryKey = ['messages', sessionId];

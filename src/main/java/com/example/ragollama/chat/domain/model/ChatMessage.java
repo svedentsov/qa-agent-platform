@@ -11,14 +11,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность, представляющая одно сообщение в диалоге, адаптированная для R2DBC.
- * <p>
- * В эту версию добавлены поля для хранения полного контекста генерации:
- * <ul>
- *     <li>{@code finalPrompt}: для полной воспроизводимости и отладки.</li>
- * </ul>
- */
 @Getter
 @Setter
 @Builder
@@ -49,12 +41,17 @@ public class ChatMessage {
     @Column("content")
     private String content;
 
-    /**
-     * Финальный промпт, который был отправлен в LLM для генерации этого сообщения.
-     * Сохраняется для обеспечения полной наблюдаемости и возможности отладки.
-     */
     @Column("final_prompt")
     private String finalPrompt;
+
+    @Column("model_name")
+    private String modelName;
+
+    @Column("total_tokens")
+    private Integer totalTokens;
+
+    @Column("duration_ms")
+    private Long durationMs;
 
     @NotNull
     @CreatedDate

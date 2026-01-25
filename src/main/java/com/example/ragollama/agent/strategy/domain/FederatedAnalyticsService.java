@@ -13,11 +13,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Сервис для выполнения сложных аналитических SQL-запросов на уровне
- * всех проектов (федерации).
- * <p>
- * Инкапсулирует логику доступа к данным, предоставляя вышестоящим агентам
- * готовые, пред-агрегированные DTO.
+ * Сервис для выполнения сложных аналитических SQL-запросов на уровне всех проектов (федерации).
  */
 @Service
 @RequiredArgsConstructor
@@ -53,11 +49,11 @@ public class FederatedAnalyticsService {
                 String projectId = rs.getString("project_id");
                 ProjectHealthSummary summary = new ProjectHealthSummary(
                         projectId,
-                        "Unknown", // Имя будет добавлено позже из конфига
-                        0, // Score будет рассчитан позже
+                        "Unknown",
+                        0,
                         rs.getDouble("pass_rate"),
-                        5.0, // Mocked complexity score
-                        (int) rs.getLong("total_failures") // Используем total_failures как proxy для critical alerts
+                        5.0,
+                        (int) rs.getLong("total_failures")
                 );
                 results.put(projectId, summary);
             }

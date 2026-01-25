@@ -12,7 +12,6 @@ import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.shared.config.properties.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.messages.Message;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
@@ -130,5 +129,48 @@ public class DialogManager {
                         .map(m -> new MessageDto(m.getMessageType().name(), m.getText()))
                         .collect(Collectors.toList())
                 );
+    }
+
+    /**
+     * Сохраняет ход диалога, включая метрики генерации.
+     */
+    @Transactional
+    public Mono<Void> saveTurnWithMetrics(
+            ChatSession session,
+            String userContent,
+            String assistantContent,
+            UUID taskId,
+            String finalPrompt,
+            String modelName,
+            Integer totalTokens,
+            Long durationMs
+    ) {
+        return chatSessionService.findAndVerifyOwnership(session.getSessionId())
+                .flatMap(managedSession -> {
+                    // 1. Сохраняем сообщение пользователя
+                    ChatMessage userMessage = chatHistoryMapper.toChatMessageEntity(
+                            managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null
+                    );
+                    return chatMessageRepository.save(userMessage)
+                            .flatMap(savedUserMessage -> {
+                                if (assistantContent != null && !assistantContent.isBlank()) {
+                                    // 2. Сохраняем сообщение ассистента с метриками
+                                    ChatMessage assistantMessage = chatHistoryMapper.toChatMessageEntity(
+                                            managedSession.getSessionId(), MessageRole.ASSISTANT, assistantContent,
+                                            savedUserMessage.getId(), taskId, finalPrompt
+                                    );
+
+                                    // Заполняем новые поля
+                                    assistantMessage.setModelName(modelName);
+                                    assistantMessage.setTotalTokens(totalTokens);
+                                    assistantMessage.setDurationMs(durationMs);
+
+                                    return chatMessageRepository.save(assistantMessage);
+                                }
+                                return Mono.empty();
+                            });
+                })
+                .then()
+                .doOnSuccess(v -> log.debug("Ход диалога с метриками для сессии {} сохранен.", session.getSessionId()));
     }
 }

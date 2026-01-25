@@ -2,6 +2,7 @@ package com.example.ragollama.shared.llm;
 
 import com.example.ragollama.agent.finops.domain.LlmUsageTracker;
 import com.example.ragollama.consciousness.SystemPromptAdvisor;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.api.OllamaOptions;
 import org.springframework.stereotype.Component;
@@ -100,6 +101,28 @@ public class LlmClient {
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options))
                             .map(chatResponse -> chatResponse.getResult().getOutput().getText());
+                });
+    }
+
+    /**
+     * Потоковый чат с возвратом полного объекта ChatResponse (включая метаданные),
+     * а не просто строки.
+     */
+    public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability, boolean applySystemPrompt) {
+        Mono<String> systemInstructionMono = applySystemPrompt
+                ? systemPromptAdvisor.getPersonalityInjection()
+                : Mono.just("");
+
+        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+                .flatMapMany(tuple -> {
+                    String modelName = tuple.getT1();
+                    String systemInstruction = tuple.getT2();
+
+                    Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
+                    OllamaOptions options = buildOptions(modelName, false);
+
+                    // Возвращаем поток ChatResponse, чтобы вызывающий код мог извлечь Usage
+                    return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options));
                 });
     }
 

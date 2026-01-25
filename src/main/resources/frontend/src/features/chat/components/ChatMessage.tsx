@@ -1,6 +1,7 @@
 import React, { FC, useState } from 'react';
 import { Message, SourceCitation } from '../../../types';
 import { useStreamingStore } from '../../../state/streamingStore';
+import { useThemeStore } from '../../../state/useThemeStore';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
 import { BranchControls } from './BranchControls';
@@ -8,7 +9,8 @@ import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
-import { ValidationBadge } from './ValidationBadge'; // Импорт нового компонента
+import { ValidationBadge } from './ValidationBadge';
+import { GenerationMetrics } from './GenerationMetrics';
 import styles from './ChatMessage.module.css';
 
 export interface ChatMessageProps {
@@ -35,10 +37,9 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
 }) => {
   const [viewingSource, setViewingSource] = useState<SourceCitation | null>(null);
   const isUser = message.type === 'user';
-
+  const showGenerationMetrics = useThemeStore(state => state.showGenerationMetrics);
   const streamState = useStreamingStore(state => state.activeStreams.get(message.id));
   const liveText = streamState?.text || message.text;
-
   const handleSelectBranch = (newChildId: string) => {
     if (message.parentId) {
       onSelectBranch(newChildId);
@@ -69,10 +70,16 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
           {!isEditing && !isUser && (
             <>
               {/* Блок метаданных ответа */}
-              <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap'}}>
+              <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem'}}>
                   {liveMessage.validationReport && <ValidationBadge report={liveMessage.validationReport} />}
                   {liveMessage.trustScoreReport && <TrustScoreIndicator report={liveMessage.trustScoreReport} />}
               </div>
+
+              {/* Отображение метрик генерации с учетом настройки */}
+              {liveMessage.generationStats && !liveMessage.isStreaming && showGenerationMetrics && (
+                  <GenerationMetrics stats={liveMessage.generationStats} />
+              )}
+
               <Sources message={liveMessage} onViewSource={setViewingSource} />
             </>
           )}

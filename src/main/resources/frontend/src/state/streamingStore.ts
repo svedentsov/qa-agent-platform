@@ -3,7 +3,7 @@ import { ThinkingStep } from '../types';
 
 export interface TaskState {
   taskId: string | null;
-  sessionId: string; // Добавлено поле sessionId
+  sessionId: string;
   statusText: string | null;
   thinkingSteps: Map<string, ThinkingStep>;
   startTime: number | null;

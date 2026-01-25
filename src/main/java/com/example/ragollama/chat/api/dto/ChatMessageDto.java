@@ -27,7 +27,7 @@ public record ChatMessageDto(
         String content,
 
         @Schema(description = "Дата создания сообщения", type = "string", format = "date-time")
-        @JsonFormat(shape = JsonFormat.Shape.STRING) // ПРИНУДИТЕЛЬНО ISO-8601
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
         OffsetDateTime createdAt,
 
         UUID taskId,
@@ -35,9 +35,52 @@ public record ChatMessageDto(
         List<QueryFormationStep> queryFormationHistory,
         String finalPrompt,
         TrustScoreReport trustScoreReport,
-        ValidationReport validationReport
+        ValidationReport validationReport,
+        GenerationStatsDto generationStats
 ) {
+    @Schema(description = "Метрики генерации ответа")
+    public record GenerationStatsDto(
+            String model,
+            int totalTokens,
+            long durationMs,
+            double tokensPerSecond
+    ) {}
+
     public static ChatMessageDto fromEntity(ChatMessage entity) {
+        return createDto(entity, null, null, null, null, null);
+    }
+
+    public static ChatMessageDto fromEntityWithAudit(ChatMessage message, RagAuditLog auditLog) {
+        return createDto(
+                message,
+                auditLog.getSourceCitations(),
+                auditLog.getQueryFormationHistory(),
+                auditLog.getFinalPrompt(),
+                null,
+                null
+        );
+    }
+
+    private static ChatMessageDto createDto(
+            ChatMessage entity,
+            List<SourceCitation> citations,
+            List<QueryFormationStep> history,
+            String auditPrompt,
+            TrustScoreReport trustReport,
+            ValidationReport validationReport
+    ) {
+        // Логика формирования статистики
+        GenerationStatsDto stats = null;
+        if (entity.getTotalTokens() != null && entity.getDurationMs() != null && entity.getDurationMs() > 0) {
+            double speed = (double) entity.getTotalTokens() / (entity.getDurationMs() / 1000.0);
+            stats = new GenerationStatsDto(
+                    entity.getModelName() != null ? entity.getModelName() : "unknown",
+                    entity.getTotalTokens(),
+                    entity.getDurationMs(),
+                    speed
+            );
+        }
+        String finalPromptToUse = auditPrompt != null ? auditPrompt : entity.getFinalPrompt();
         return new ChatMessageDto(
                 entity.getId(),
                 entity.getParentId(),
@@ -45,23 +88,12 @@ public record ChatMessageDto(
                 entity.getContent(),
                 entity.getCreatedAt(),
                 entity.getTaskId(),
-                null, null, entity.getFinalPrompt(), null, null
-        );
-    }
-
-    public static ChatMessageDto fromEntityWithAudit(ChatMessage message, RagAuditLog auditLog) {
-        return new ChatMessageDto(
-                message.getId(),
-                message.getParentId(),
-                message.getRole(),
-                message.getContent(),
-                message.getCreatedAt(),
-                message.getTaskId(),
-                auditLog.getSourceCitations(),
-                auditLog.getQueryFormationHistory(),
-                auditLog.getFinalPrompt(),
-                null,
-                null
+                citations,
+                history,
+                finalPromptToUse,
+                trustReport,
+                validationReport,
+                stats
         );
     }
 }

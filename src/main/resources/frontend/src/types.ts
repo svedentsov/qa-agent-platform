@@ -106,6 +106,16 @@ export interface ThinkingStep {
 }
 
 /**
+ * Метрики генерации ответа LLM.
+ */
+export interface GenerationStats {
+    model: string;
+    totalTokens: number;
+    durationMs: number;
+    tokensPerSecond: number;
+}
+
+/**
  * DTO с сервера.
  */
 export interface ServerMessageDto {
@@ -120,6 +130,7 @@ export interface ServerMessageDto {
   finalPrompt?: string;
   trustScoreReport?: TrustScoreReport;
   validationReport?: ValidationReport;
+  generationStats?: GenerationStats;
 }
 
 /**
@@ -137,6 +148,7 @@ export interface Message {
   finalPrompt?: string;
   trustScoreReport?: TrustScoreReport;
   validationReport?: ValidationReport;
+  generationStats?: GenerationStats;
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];
@@ -150,6 +162,7 @@ export type UniversalStreamResponse =
   | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport, validationReport?: ValidationReport }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
   | { type: 'bugAnalysis', analysis: any }
+  | { type: 'stats', model: string, totalTokens: number, durationMs: number, tokensPerSecond: number } // Добавлено событие статистики
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
 

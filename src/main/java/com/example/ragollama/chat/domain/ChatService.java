@@ -5,6 +5,7 @@ import com.example.ragollama.shared.llm.ModelCapability;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -52,5 +53,13 @@ public class ChatService {
     public Flux<String> processChatRequestStream(Prompt prompt) {
         log.info("Обработка 'чистого' потокового запроса в чат.");
         return llmClient.streamChat(prompt, ModelCapability.BALANCED, false);
+    }
+
+    /**
+     * Обрабатывает чат-запрос в потоковом режиме, возвращая полные объекты ответа (с метаданными).
+     */
+    public Flux<ChatResponse> processChatRequestStreamFullResponse(Prompt prompt) {
+        log.info("Обработка 'чистого' потокового запроса в чат с метаданными.");
+        return llmClient.streamChatResponse(prompt, ModelCapability.BALANCED, true);
     }
 }

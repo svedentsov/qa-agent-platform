@@ -16,10 +16,12 @@ interface ThemeState {
   radius: Radius;
   colorMode: ColorMode;
   contentLayout: ContentLayout;
+  showGenerationMetrics: boolean;
   setTheme: (theme: Theme) => void;
   setRadius: (radius: Radius) => void;
   setColorMode: (mode: ColorMode) => void;
   setContentLayout: (layout: ContentLayout) => void;
+  setShowGenerationMetrics: (show: boolean) => void;
   reset: () => void;
 }
 
@@ -28,6 +30,7 @@ const initialState = {
     radius: 0.5 as Radius,
     colorMode: 'light' as ColorMode,
     contentLayout: 'full' as ContentLayout,
+    showGenerationMetrics: true,
 };
 
 export const useThemeStore = create<ThemeState>()(
@@ -38,6 +41,7 @@ export const useThemeStore = create<ThemeState>()(
       setRadius: (radius) => set({ radius }),
       setColorMode: (mode) => set({ colorMode: mode }),
       setContentLayout: (layout) => set({ contentLayout: layout }),
+      setShowGenerationMetrics: (show) => set({ showGenerationMetrics: show }),
       reset: () => set(initialState),
     }),
     {

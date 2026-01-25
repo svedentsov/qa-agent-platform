@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, UniversalStreamResponse, ThinkingStep, ChatSession } from '../types';
+import { Message, ThinkingStep, ChatSession } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
@@ -63,11 +63,22 @@ export function useStreamManager() {
                 finalMessage.queryFormationHistory = event.queryFormationHistory;
                 finalMessage.finalPrompt = event.finalPrompt;
                 finalMessage.trustScoreReport = event.trustScoreReport;
+                finalMessage.validationReport = event.validationReport;
                 break;
             case 'code':
                 finalMessage.text = event.generatedCode;
                 finalMessage.finalPrompt = event.finalPrompt;
                 break;
+            case 'stats':
+                finalMessage.generationStats = {
+                    model: event.model,
+                    totalTokens: event.totalTokens,
+                    durationMs: event.durationMs,
+                    tokensPerSecond: event.tokensPerSecond
+                };
+                break;
+            // ----------------------------------------
+
             case 'error':
                 finalMessage.error = event.message;
                 break;
@@ -85,7 +96,7 @@ export function useStreamManager() {
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
-      // 1. Обновляем список СООБЩЕНИЙ в текущем чате (убираем флаг стриминга)
+      // 1. Обновляем список СООБЩЕНИЙ в текущем чате (убираем флаг стриминга и добавляем статистику)
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
