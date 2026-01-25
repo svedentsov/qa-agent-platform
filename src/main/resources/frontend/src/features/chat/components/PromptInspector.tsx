@@ -1,23 +1,26 @@
 import React, { FC, useState } from 'react';
 import { FileText } from 'lucide-react';
-import { PromptInspectorModal } from './PromptInspectorModal';
+import { Modal } from '../../../components/Modal';
+import { CodeBlock } from './CodeBlock';
 import { ActionButton } from './ActionButton';
 
 /**
  * @interface PromptInspectorProps
- * @description Пропсы для компонента PromptInspector.
+ * @description Пропсы для компонента инспектора промптов.
  */
 interface PromptInspectorProps {
-  /** @param {string} prompt - Полный текст промпта для отображения. */
+  /** @param {string} prompt - Полный текст промпта, отправленного в LLM. */
   prompt: string;
 }
 
 /**
- * Компонент-кнопка, который открывает модальное окно для просмотра
- * финального промпта, отправленного в LLM.
+ * Компонент-инспектор для просмотра финального промпта.
+ *
+ * ИЗМЕНЕНИЕ: Теперь использует универсальный компонент Modal напрямую,
+ * что позволило удалить файл PromptInspectorModal.tsx.
  *
  * @param {PromptInspectorProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
+ * @returns {React.ReactElement}
  */
 export const PromptInspector: FC<PromptInspectorProps> = ({ prompt }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,16 +29,24 @@ export const PromptInspector: FC<PromptInspectorProps> = ({ prompt }) => {
     <>
       <ActionButton
         onClick={() => setIsModalOpen(true)}
-        tooltip="Показать промпт"
-        aria-label="Показать финальный промпт"
+        tooltip="Просмотреть промпт"
+        aria-label="Открыть окно с текстом промпта"
       >
         <FileText size={18} />
       </ActionButton>
-      <PromptInspectorModal
+
+      {/* Инлайновое использование модального окна для уменьшения количества файлов */}
+      <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        prompt={prompt}
-      />
+        title="Финальный промпт системы"
+      >
+        <div style={{ marginTop: '0.5rem' }}>
+            <CodeBlock language="markdown">
+                {prompt}
+            </CodeBlock>
+        </div>
+      </Modal>
     </>
   );
 };

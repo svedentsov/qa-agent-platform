@@ -5,9 +5,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SearchInput } from '../../../components/SearchInput';
 import { useModelsStore } from '../useModelsStore';
 import { api } from '../../../api';
-import { Modal } from '../../../components/Modal';
+import { PullModelPanel } from './PullModelPanel';
 import styles from './ModelsPageToolbar.module.css';
 
+/**
+ * Панель инструментов для управления моделями.
+ *
+ * ИЗМЕНЕНИЕ: Убедились, что кнопка использует className={styles.primaryButton},
+ * который теперь полностью определен в локальном CSS модуле.
+ */
 export const ModelsPageToolbar: FC = () => {
     const {
         searchTerm, setSearchTerm,
@@ -16,65 +22,52 @@ export const ModelsPageToolbar: FC = () => {
     } = useModelsStore();
 
     const queryClient = useQueryClient();
-    const [isPullModalOpen, setIsPullModalOpen] = useState(false);
-    const [pullModelName, setPullModelName] = useState('');
+    const [isPanelOpen, setIsPanelOpen] = useState(false);
 
-    const finishPull = useCallback((success: boolean = true) => {
+    const finishPull = useCallback(() => {
         setPullState(false, null);
         setActivePullTaskId(null);
-        setPullModelName('');
         queryClient.invalidateQueries({ queryKey: ['models'] });
     }, [queryClient, setPullState, setActivePullTaskId]);
 
     const subscribeToProgress = useCallback(async (taskId: string) => {
-        setPullState(true, pullProgress || "Инициализация...");
+        if (!pullProgress) {
+            setPullState(true, "Инициализация...");
+        }
 
         try {
             for await (const event of api.trackTaskStream(taskId)) {
                 if (event.type === 'status_update') {
-                    // Здесь получаем от бэкенда строку: "name | speed | %"
                     setPullState(true, event.text);
                 } else if (event.type === 'done') {
                     toast.success(event.message);
-                    finishPull(true);
+                    finishPull();
                     return;
                 } else if (event.type === 'error') {
-                    // Если ошибка "задача не найдена", значит она завершилась пока мы были оффлайн
                     if (event.message.includes("не найдена")) {
-                        finishPull(false);
+                        finishPull();
                     } else {
                         toast.error(event.message);
-                        finishPull(false);
+                        finishPull();
                     }
                     return;
                 }
             }
         } catch (e: any) {
-            // Ошибка сети или разрыв стрима. Стор сохранит ID задачи,
-            // и при следующем рендере useEffect попытается переподключиться.
             console.error("SSE Stream connection lost:", e);
         }
     }, [finishPull, pullProgress, setPullState]);
 
     useEffect(() => {
         if (activePullTaskId && !isPulling) {
-            log.info("Обнаружена активная задача загрузки. Восстановление подписки...");
             subscribeToProgress(activePullTaskId);
         }
     }, [activePullTaskId, isPulling, subscribeToProgress]);
 
-    const handlePull = async () => {
-        if (!pullModelName) return;
-        setIsPullModalOpen(false);
-
-        try {
-            const response = await api.pullModel(pullModelName);
-            setActivePullTaskId(response.taskId);
-            subscribeToProgress(response.taskId);
-        } catch (e: any) {
-            toast.error(`Ошибка запуска: ${e.message}`);
-            finishPull(false);
-        }
+    const handlePullStarted = (taskId: string, modelName: string) => {
+        setActivePullTaskId(taskId);
+        setPullState(true, `Загрузка ${modelName}...`);
+        subscribeToProgress(taskId);
     };
 
     const handleCancelPull = async () => {
@@ -85,7 +78,7 @@ export const ModelsPageToolbar: FC = () => {
             await api.cancelPullTask(activePullTaskId);
             toast.success('Загрузка отменена');
         } finally {
-            finishPull(false);
+            finishPull();
         }
     };
 
@@ -118,9 +111,10 @@ export const ModelsPageToolbar: FC = () => {
                 </div>
 
                 <div className={styles.actions}>
+                    {/* Кнопка с восстановленной версткой */}
                     <button
                         className={styles.primaryButton}
-                        onClick={() => setIsPullModalOpen(true)}
+                        onClick={() => setIsPanelOpen(true)}
                         disabled={isPulling}
                     >
                         <Plus size={18} />
@@ -129,30 +123,11 @@ export const ModelsPageToolbar: FC = () => {
                 </div>
             </div>
 
-            <Modal isOpen={isPullModalOpen} onClose={() => setIsPullModalOpen(false)} title="Скачать новую модель">
-                <div className={styles.pullForm}>
-                    <p className={styles.pullHint}>
-                        Введите название из библиотеки <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama</a>
-                    </p>
-                    <input
-                        className={styles.pullInput}
-                        value={pullModelName}
-                        onChange={e => setPullModelName(e.target.value)}
-                        placeholder="например: codellama:7b"
-                        autoFocus
-                        onKeyDown={(e) => e.key === 'Enter' && handlePull()}
-                    />
-                    <div className={styles.pullActions}>
-                        <button
-                            className={styles.submitBtn}
-                            onClick={handlePull}
-                            disabled={!pullModelName}
-                        >
-                            Начать загрузку
-                        </button>
-                    </div>
-                </div>
-            </Modal>
+            <PullModelPanel
+                isOpen={isPanelOpen}
+                onClose={() => setIsPanelOpen(false)}
+                onPullStarted={handlePullStarted}
+            />
         </>
     );
 };

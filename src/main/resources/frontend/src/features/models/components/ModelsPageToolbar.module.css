@@ -1,3 +1,7 @@
+/**
+ * Стили панели инструментов для страницы моделей.
+ * Все стили кнопки инкапсулированы здесь для предотвращения регрессий.
+ */
 .toolbar {
     display: flex;
     align-items: center;
@@ -7,6 +11,7 @@
     box-sizing: border-box;
 }
 
+/* Контейнер статуса загрузки (появляется при активном pull) */
 .pullStatusContainer {
     display: flex;
     align-items: center;
@@ -61,12 +66,14 @@
     color: hsl(var(--destructive));
 }
 
+/* Обертка для поиска */
 .searchWrapper {
     flex-grow: 1;
     max-width: 400px;
     margin-left: auto;
 }
 
+/* Группа действий справа */
 .actions {
     display: flex;
     align-items: center;
@@ -74,22 +81,35 @@
     flex-shrink: 0;
 }
 
+/* 
+ * ФИНАЛЬНЫЕ СТИЛИ КНОПКИ "СКАЧАТЬ МОДЕЛЬ" 
+ * Используем переменные темы для консистентности.
+ */
 .primaryButton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    /* Явные размеры и отступы */
+    height: 40px;
     padding: 0 1.25rem;
+    
+    /* Цвета из дизайн-системы */
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
+    
+    /* Границы и скругления */
     border: none;
     border-radius: var(--radius);
+    
+    /* Типографика */
     font-size: var(--font-size-sm);
     font-weight: 500;
+    white-space: nowrap;
+    
+    /* Интерактив */
     cursor: pointer;
     transition: opacity 0.2s ease, transform 0.1s ease;
-    height: 40px;
-    white-space: nowrap;
 }
 
 .primaryButton:hover:not(:disabled) {
@@ -103,72 +123,7 @@
 .primaryButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-}
-
-/* --- Стили для модального окна скачивания --- */
-.pullForm {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    padding: 0.5rem 0;
-}
-
-.pullHint {
-    margin: 0;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-.pullHint code {
     background-color: hsl(var(--muted));
-    padding: 0.15rem 0.35rem;
-    border-radius: 4px;
-    font-family: var(--font-family-mono);
-}
-
-.pullInput {
-    width: 100%;
-    padding: 0.75rem 1rem;
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    font-size: 1rem;
-    box-sizing: border-box;
-    transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.pullInput:focus {
-    outline: none;
-    border-color: hsl(var(--ring));
-    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.1);
-}
-
-.pullActions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 0.5rem;
-}
-
-.submitBtn {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    padding: 0.6rem 1.5rem;
-    border-radius: var(--radius);
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.2s;
-}
-
-.submitBtn:hover:not(:disabled) {
-    opacity: 0.9;
-}
-
-.submitBtn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
 }
 
 @keyframes fadeIn {
