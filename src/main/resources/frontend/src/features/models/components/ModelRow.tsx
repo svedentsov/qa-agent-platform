@@ -5,17 +5,18 @@ import { formatFileSize } from '../../../utils/formatters';
 import styles from './ModelRow.module.css';
 
 interface ModelRowProps {
-    model: OllamaModel;
-    isDefault: boolean;
+    model: OllamaModel & { activeRoles?: string[] };
+    isDefault?: boolean;
     onDelete: () => void;
 }
 
-export const ModelRow: FC<ModelRowProps> = ({ model, isDefault, onDelete }) => {
-    // Extract only the name part, ignoring the tag for display
+export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
+    // Extract only the name part for clean display
     const [name] = (model.name || 'Unknown').split(':');
 
     const quantization = model.details?.quantization_level || '-';
     const paramSize = model.details?.parameter_size || '-';
+    const hasActiveRoles = model.activeRoles && model.activeRoles.length > 0;
 
     // Date formatting
     let dateStr = '-';
@@ -30,16 +31,44 @@ export const ModelRow: FC<ModelRowProps> = ({ model, isDefault, onDelete }) => {
         } catch (e) {}
     }
 
+    const handleDeleteClick = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (hasActiveRoles) {
+            alert(`Невозможно удалить модель "${model.name}", так как она используется в настройках для ролей: ${model.activeRoles?.join(', ')}. \n\nПожалуйста, измените настройки в разделе "Система & AI" -> "Подключение к LLM" перед удалением.`);
+            return;
+        }
+        onDelete();
+    };
+
     return (
         <div role="row" className={styles.row}>
-            {/* 1. Model Name */}
+            {/* 1. Model Name + Roles */}
             <div role="gridcell" className={styles.cellName}>
                 <div className={styles.iconWrapper}>
                     <Cpu size={18} />
                 </div>
                 <div className={styles.nameContent}>
-                    <span className={styles.modelName} title={model.name}>{name}</span>
-                    {/* Tag and Default badge removed as requested */}
+                    {/* Убрали flexWrap и добавили overflow для гарантии одной строки */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                        <span className={styles.modelName} title={model.name}>{name}</span>
+
+                        {/* Бейджи активных ролей */}
+                        {model.activeRoles?.map(role => (
+                            <span key={role} style={{
+                                fontSize: '0.65rem',
+                                padding: '0.1rem 0.4rem',
+                                borderRadius: '4px',
+                                backgroundColor: 'hsl(var(--primary) / 0.1)',
+                                color: 'hsl(var(--primary))',
+                                fontWeight: 600,
+                                border: '1px solid hsl(var(--primary) / 0.2)',
+                                flexShrink: 0 // Бейджи не сжимаются
+                            }}>
+                                {role}
+                            </span>
+                        ))}
+                    </div>
+                    {/* УДАЛЕНО: <span className={styles.modelTag}>{model.name}</span> */}
                 </div>
             </div>
 
@@ -71,8 +100,12 @@ export const ModelRow: FC<ModelRowProps> = ({ model, isDefault, onDelete }) => {
             <div role="gridcell" className={styles.cellActions}>
                 <button
                     className={`${styles.actionBtn} ${styles.deleteBtn}`}
-                    onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                    title="Delete"
+                    onClick={handleDeleteClick}
+                    title={hasActiveRoles ? "Модель используется системой (удаление запрещено)" : "Удалить модель"}
+                    style={{
+                        opacity: hasActiveRoles ? 0.3 : 1,
+                        cursor: hasActiveRoles ? 'not-allowed' : 'pointer'
+                    }}
                 >
                     <Trash2 size={16} />
                 </button>

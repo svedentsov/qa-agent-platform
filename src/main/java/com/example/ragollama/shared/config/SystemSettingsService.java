@@ -54,6 +54,16 @@ public class SystemSettingsService {
                     // --- Defaults from YAML (Core) ---
                     merged.put("app.llm.fallback-model", llmProperties.getFallbackModel());
 
+                    // === LLM Models Mapping (Capabilities) ===
+                    // Прокидываем дефолтные модели для каждой способности из YAML,
+                    // чтобы UI знал исходное состояние системы.
+                    if (llmProperties.getModels() != null) {
+                        llmProperties.getModels().forEach((capability, modelName) -> {
+                            String key = "app.llm.models." + capability.name();
+                            merged.put(key, modelName);
+                        });
+                    }
+
                     // RAG & Retrieval
                     merged.put("app.rag.retrieval.hybrid.vector-search.top-k", String.valueOf(retrievalProperties.hybrid().vectorSearch().topK()));
                     merged.put("app.rag.retrieval.hybrid.vector-search.similarity-threshold", String.valueOf(retrievalProperties.hybrid().vectorSearch().similarityThreshold()));
