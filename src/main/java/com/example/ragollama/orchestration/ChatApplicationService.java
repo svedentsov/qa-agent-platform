@@ -25,11 +25,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Сервис-фасад для чата, адаптированный для работы с реактивным DialogManager.
- * <p>
- * Отвечает за координацию между управлением диалогом и непосредственным
- * вызовом языковой модели для генерации ответов в режиме чата. В этой версии
- * сервис делегирует всю сложную логику форматирования истории специализированному
- * компоненту {@link ChatHistoryFormatter}.
  */
 @Service
 @Slf4j
@@ -58,7 +53,14 @@ public class ChatApplicationService {
                                             .flatMap(tuple -> {
                                                 String llmAnswer = tuple.getT1();
                                                 String finalPrompt = tuple.getT2().getContents();
-                                                return dialogManager.saveTurn(session, request.message(), llmAnswer, taskId, finalPrompt)
+                                                return dialogManager.saveTurn(
+                                                                session,
+                                                                request.message(),
+                                                                llmAnswer,
+                                                                taskId,
+                                                                finalPrompt,
+                                                                request.parentMessageId()
+                                                        )
                                                         .thenReturn(new ChatResponse(llmAnswer, session.getSessionId(), finalPrompt));
                                             });
                                 })
@@ -66,20 +68,16 @@ public class ChatApplicationService {
     }
 
     /**
-     * Обрабатывает запрос в чат в потоковом режиме с гарантированным сохранением
-     * и корректной обработкой отмены.
+     * Обрабатывает запрос в чат в потоковом режиме.
      */
     public Flux<UniversalResponse> processChatRequestStream(ChatRequest request, UUID taskId) {
         long startTime = System.currentTimeMillis();
-        // Сначала определяем, какая модель будет использоваться для чата
         return llmRouterService.getModelFor(ModelCapability.BALANCED)
                 .flatMapMany(resolvedModelName -> {
                     return dialogManager.findOrCreateSession(request.sessionId())
                             .flatMapMany(session -> {
                                 final StringBuilder fullResponseBuilder = new StringBuilder();
-                                // Используем AtomicReference для хранения метаданных
                                 final AtomicReference<org.springframework.ai.chat.metadata.Usage> usageRef = new AtomicReference<>();
-                                // Инициализируем именем модели, полученным от роутера
                                 final AtomicReference<String> modelNameRef = new AtomicReference<>(resolvedModelName);
 
                                 return chatHistoryService.getFullLastNMessages(session.getSessionId(), 10)
@@ -92,13 +90,9 @@ public class ChatApplicationService {
 
                                             return chatService.processChatRequestStreamFullResponse(prompt)
                                                     .flatMap(chatResponse -> {
-                                                        // 1. Сохраняем метаданные по мере их поступления
-                                                        if (chatResponse.getMetadata() != null) {
-                                                            if (chatResponse.getMetadata().getUsage() != null) {
-                                                                usageRef.set(chatResponse.getMetadata().getUsage());
-                                                            }
+                                                        if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
+                                                            usageRef.set(chatResponse.getMetadata().getUsage());
                                                         }
-                                                        // 2. Извлекаем и возвращаем контент
                                                         if (chatResponse.getResult() != null && chatResponse.getResult().getOutput() != null) {
                                                             String content = chatResponse.getResult().getOutput().getText();
                                                             if (content != null) {
@@ -108,33 +102,24 @@ public class ChatApplicationService {
                                                         }
                                                         return Flux.empty();
                                                     })
-                                                    // В конце потока отправляем статистику
                                                     .concatWith(Mono.defer(() -> {
                                                         long durationMs = System.currentTimeMillis() - startTime;
-                                                        int tokens = 0;
-                                                        if (usageRef.get() != null) {
-                                                            tokens = usageRef.get().getTotalTokens().intValue();
-                                                        } else {
-                                                            tokens = fullResponseBuilder.length() / 3;
-                                                        }
+                                                        int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : fullResponseBuilder.length() / 3;
                                                         double tps = durationMs > 0 ? (double) tokens / (durationMs / 1000.0) : 0.0;
-                                                        String modelName = modelNameRef.get();
                                                         return Mono.just(new UniversalResponse.Statistics(
-                                                                modelName,
+                                                                modelNameRef.get(),
                                                                 tokens,
                                                                 durationMs,
                                                                 tps
                                                         ));
                                                     }))
-                                                    // Затем отправляем источники
                                                     .concatWith(Mono.just(new UniversalResponse.Sources(
                                                             List.of(), List.of(), finalPromptContent
                                                     )))
-                                                    // И сигнал завершения
                                                     .doFinally(signalType -> {
                                                         long durationMs = System.currentTimeMillis() - startTime;
                                                         int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : 0;
-                                                        String modelName = modelNameRef.get();
+
                                                         if (signalType == SignalType.CANCEL) {
                                                             log.warn("Поток чата для задачи {} был отменен клиентом.", taskId);
                                                         }
@@ -146,9 +131,10 @@ public class ChatApplicationService {
                                                                     fullResponse,
                                                                     taskId,
                                                                     finalPromptContent,
-                                                                    modelName,
+                                                                    modelNameRef.get(),
                                                                     tokens,
-                                                                    durationMs
+                                                                    durationMs,
+                                                                    request.parentMessageId()
                                                             ).subscribe(null, error -> log.error("Ошибка при сохранении Chat-ответа", error));
                                                         }
                                                     });

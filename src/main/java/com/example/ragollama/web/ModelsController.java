@@ -25,9 +25,6 @@ import java.util.concurrent.CancellationException;
 
 /**
  * REST-контроллер для управления моделями Ollama.
- * <p>
- * Предоставляет API для листинга, просмотра деталей и управления жизненным циклом моделей
- * (скачивание, удаление). Интегрирован с системой асинхронных задач для длительных операций.
  */
 @Slf4j
 @RestController
@@ -41,56 +38,32 @@ public class ModelsController {
     private final PullModelHandler pullModelHandler;
     private final TaskLifecycleService taskLifecycleService;
 
-    /**
-     * Получает список всех доступных локальных моделей.
-     *
-     * @return Mono со списком моделей.
-     */
     @GetMapping
     @Operation(summary = "Получить список доступных моделей")
     public Mono<List<OllamaManagementService.ModelInfo>> list() {
         return ollamaService.listModels();
     }
 
-    /**
-     * Удаляет модель из локального хранилища.
-     *
-     * @param name Имя модели для удаления.
-     * @return Mono завершения.
-     */
     @DeleteMapping("/{name}")
     @Operation(summary = "Удалить модель")
     public Mono<Void> delete(@PathVariable String name) {
         return ollamaService.deleteModel(name);
     }
 
-    /**
-     * Инициирует фоновую задачу на скачивание модели.
-     *
-     * @param request DTO с именем модели.
-     * @return ResponseEntity с ID задачи для отслеживания.
-     */
     @PostMapping("/pull")
-    @Operation(summary = "Скачать новую модель (Запуск задачи)",
-            description = "Запускает фоновую задачу. Прогресс доступен через /api/v1/models/tasks/{taskId}/stream")
+    @Operation(summary = "Скачать новую модель (Запуск задачи)")
     public Mono<ResponseEntity<TaskSubmissionResponse>> pull(@Valid @RequestBody PullModelRequest request) {
-        // Создаем универсальный запрос для оркестратора, так как PullModelHandler реализует IntentHandler
+        // Создаем универсальный запрос для оркестратора
         UniversalRequest universalRequest = new UniversalRequest(
                 request.name(),
                 UUID.randomUUID(),
-                null, null, null, null, null
+                null, null, null, null, null, null
         );
 
         return taskOrchestrator.executeAsync(universalRequest, pullModelHandler)
                 .map(ResponseEntity::ok);
     }
 
-    /**
-     * Предоставляет поток событий (SSE) для отслеживания прогресса задачи.
-     *
-     * @param taskId ID задачи.
-     * @return Flux событий UniversalResponse.
-     */
     @GetMapping(value = "/tasks/{taskId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Отслеживать прогресс задачи (SSE)")
     public Flux<UniversalResponse> trackTask(@PathVariable UUID taskId) {
@@ -106,12 +79,6 @@ public class ModelsController {
                 });
     }
 
-    /**
-     * Принудительно отменяет выполняющуюся задачу.
-     *
-     * @param taskId ID задачи.
-     * @return ResponseEntity.
-     */
     @DeleteMapping("/tasks/{taskId}")
     @Operation(summary = "Отменить задачу скачивания")
     public Mono<ResponseEntity<Void>> cancelTask(@PathVariable UUID taskId) {

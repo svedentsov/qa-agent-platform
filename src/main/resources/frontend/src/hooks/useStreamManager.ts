@@ -18,7 +18,8 @@ export function useStreamManager() {
     query: string,
     assistantMessageId: string,
     historyForContext: Message[],
-    fileIds?: string[]
+    fileIds?: string[],
+    parentMessageId?: string
   ) => {
     // Передаем sessionId в стор
     const abortController = startStreamInStore(assistantMessageId, sessionId);
@@ -29,11 +30,11 @@ export function useStreamManager() {
       text: '',
       createdAt: new Date().toISOString(),
       isStreaming: false,
-      parentId: historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined,
+      parentId: parentMessageId ? parentMessageId : (historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined),
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, parentMessageId)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
@@ -78,6 +79,14 @@ export function useStreamManager() {
                 };
                 break;
             // ----------------------------------------
+
+            case 'bugAnalysis':
+                // Пока не сохраняем в Message
+                break;
+
+            case 'done':
+                // Поток завершен успешно
+                break;
 
             case 'error':
                 finalMessage.error = event.message;

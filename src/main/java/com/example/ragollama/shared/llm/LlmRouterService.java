@@ -28,23 +28,18 @@ public class LlmRouterService {
      * Асинхронно выбирает наиболее подходящую и доступную модель.
      * <p>
      * Порядок разрешения:
-     * 1. Настройка в БД (ключ `app.llm.models.<CAPABILITY>`).
-     * 2. Настройка в application.yml.
-     * 3. Fallback-модель из application.yml.
-     *
-     * @param capability Требуемый уровень возможностей модели.
-     * @return {@link Mono} с именем доступной модели.
+     * 1. Настройка в БД.
+     * 2. Настройка в YAML.
+     * 3. Fallback из YAML.
+     * 4. <b>Emergency:</b> Любая доступная модель в Ollama.
      */
     public Mono<String> getModelFor(ModelCapability capability) {
-        // Формируем ключ настройки, например: app.llm.models.BALANCED
         String settingKey = "app.llm.models." + capability.name();
-
-        // Значение по умолчанию из YAML
         String defaultModel = llmProperties.getModels().getOrDefault(capability, llmProperties.getFallbackModel());
 
         return settingsRepository.findById(settingKey)
-                .map(SystemSetting::getValue) // 1. Берем из БД
-                .defaultIfEmpty(defaultModel) // 2. Или берем дефолт
+                .map(SystemSetting::getValue)
+                .defaultIfEmpty(defaultModel)
                 .flatMap(targetModel -> validateAndResolve(targetModel, capability));
     }
 
@@ -53,29 +48,47 @@ public class LlmRouterService {
 
         return ollamaModelManager.getAvailableModels()
                 .flatMap(availableModels -> {
-                    // Проверяем, существует ли целевая модель в Ollama
+                    // 1. Точное совпадение целевой модели
                     if (availableModels.contains(targetModel)) {
-                        log.trace("Для '{}' выбрана модель '{}' (доступна).", capability, targetModel);
                         return Mono.just(targetModel);
                     }
 
-                    log.warn("Модель '{}', назначенная для '{}', недоступна в Ollama. Попытка использовать fallback '{}'.",
+                    // 2. Нечеткое совпадение (например, настройка "llama3", а в Ollama "llama3:latest")
+                    String partialMatch = availableModels.stream()
+                            .filter(m -> m.startsWith(targetModel + ":"))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (partialMatch != null) {
+                        log.debug("Найдено нечеткое совпадение модели: '{}' -> '{}'", targetModel, partialMatch);
+                        return Mono.just(partialMatch);
+                    }
+
+                    log.warn("Модель '{}' (для '{}') недоступна. Попытка fallback: '{}'.",
                             targetModel, capability, fallbackModel);
 
+                    // 3. Fallback модель
                     if (availableModels.contains(fallbackModel)) {
                         return Mono.just(fallbackModel);
                     }
 
-                    // Если совсем всё плохо
-                    log.error("Критическая ошибка: ни целевая '{}', ни fallback '{}' модели недоступны. Доступные: {}",
-                            targetModel, fallbackModel, availableModels);
-                    return Mono.error(new IllegalStateException("Нет доступных LLM для обработки запроса. Проверьте настройки Ollama."));
+                    // 4. Emergency Mode (Аварийный режим)
+                    // Если у нас есть хоть какие-то модели, берем первую попавшуюся, чтобы не валить приложение 500-й ошибкой.
+                    if (!availableModels.isEmpty()) {
+                        String emergencyModel = availableModels.iterator().next();
+                        log.warn("!!! EMERGENCY MODE !!! Ни целевая '{}', ни fallback '{}' не найдены. " +
+                                        "Используется первая доступная модель: '{}'. Пожалуйста, настройте модели в UI.",
+                                targetModel, fallbackModel, emergencyModel);
+                        return Mono.just(emergencyModel);
+                    }
+
+                    // 5. Полный крах (Ollama пуста или недоступна)
+                    log.error("Критическая ошибка: в Ollama нет доступных моделей. Target: {}, Fallback: {}",
+                            targetModel, fallbackModel);
+                    return Mono.error(new IllegalStateException("Нет доступных LLM моделей. Пожалуйста, скачайте модель через меню 'Модели'."));
                 });
     }
 
-    /**
-     * Типобезопасная конфигурация для маппинга возможностей на имена моделей.
-     */
     @Getter
     @Setter
     @ConfigurationProperties(prefix = "app.llm")

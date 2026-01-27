@@ -4,8 +4,6 @@
     gap: 0.5rem;
     margin-top: 0.5rem;
     align-items: center;
-    opacity: 0;
-    animation: fadeIn 0.5s ease-out forwards;
 }
 
 .badge {
@@ -20,7 +18,7 @@
     color: hsl(var(--muted-foreground));
     font-family: var(--font-family-mono);
     user-select: none;
-    cursor: default;
+    cursor: pointer;
     white-space: nowrap;
     transition: all 0.2s;
 }
@@ -31,13 +29,13 @@
     border-color: hsl(var(--primary) / 0.3);
 }
 
+.badge:active {
+    transform: scale(0.96);
+    background-color: hsl(var(--accent));
+}
+
 .icon {
     width: 12px;
     height: 12px;
     opacity: 0.7;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(2px); }
-    to { opacity: 1; transform: translateY(0); }
 }

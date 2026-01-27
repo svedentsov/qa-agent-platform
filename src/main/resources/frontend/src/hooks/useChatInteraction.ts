@@ -63,7 +63,6 @@ const useMessageSender = (sessionId: string) => {
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);
 
         // 2. Оптимистичное обновление САЙДБАРА (списка сессий)
-        // Используем setQueriesData, чтобы обновить все вариации кэша (например, с фильтрами поиска)
         queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
             if (!oldSessions) return [];
 
@@ -86,24 +85,47 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []), userMessage], fileIds);
+        // Запуск стрима. Передаем историю без assistantMessage, так как он еще пуст
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
         let userMessage: Message | undefined;
         let historySlice: Message[];
+        let parentMessageId: string | undefined;
 
         // Определение контекста для регенерации
         if (messageToRegenerate.type === 'assistant') {
-            if (!messageToRegenerate.parentId) return;
-            const parentIndex = currentMessages.findIndex(m => m.id === messageToRegenerate.parentId);
-            if (parentIndex === -1) return;
-            userMessage = currentMessages[parentIndex];
-            historySlice = currentMessages.slice(0, parentIndex + 1);
+            if (!messageToRegenerate.parentId) {
+                // Если у ассистента нет родителя (очень старые чаты), берем предыдущее сообщение как родителя
+                const index = currentMessages.findIndex(m => m.id === messageToRegenerate.id);
+                if (index > 0) {
+                     userMessage = currentMessages[index - 1];
+                     parentMessageId = userMessage.id;
+                     historySlice = currentMessages.slice(0, index);
+                } else {
+                    return; // Невозможно определить контекст
+                }
+            } else {
+                const parentIndex = currentMessages.findIndex(m => m.id === messageToRegenerate.parentId);
+                if (parentIndex === -1) return;
+
+                userMessage = currentMessages[parentIndex];
+                // Ищем родителя - это и есть ID сообщения пользователя, на которое мы отвечаем.
+                // Это КЛЮЧЕВОЙ момент для избежания дубликатов на бэкенде.
+                parentMessageId = userMessage.id;
+
+                // История для контекста: все сообщения ДО сообщения пользователя + само сообщение пользователя
+                historySlice = currentMessages.slice(0, parentIndex + 1);
+            }
         } else {
+            // Регенерация ответа на сообщение пользователя (нажата кнопка на сообщении юзера)
             userMessage = messageToRegenerate;
+            parentMessageId = userMessage.id;
+
             const messageIndex = currentMessages.findIndex(m => m.id === userMessage.id);
             if (messageIndex === -1) return;
+
             historySlice = currentMessages.slice(0, messageIndex + 1);
         }
 
@@ -116,13 +138,17 @@ const useMessageSender = (sessionId: string) => {
             id: uuidv4(),
             type: 'assistant',
             text: '',
-            parentId: userMessage.id,
+            parentId: parentMessageId, // Явно связываем на клиенте
             isStreaming: true,
             createdAt: new Date().toISOString(),
         };
 
+        // Оптимистичное обновление: добавляем новое сообщение в конец списка.
+        // Реальное положение будет определено сервером и логикой ветвления при следующей загрузке.
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds);
+
+        // Запуск стрима с передачей parentMessageId
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, parentMessageId);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

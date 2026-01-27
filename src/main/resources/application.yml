@@ -10,7 +10,14 @@ spring:
   application:
     name: rag-ollama-service
   lifecycle:
-    timeout-per-shutdown-phase: 30s
+    timeout-per-shutdown-phase: 20s
+  reactor:
+    netty:
+      resources:
+        loop-resources:
+          create: true # Создаем свои ресурсы, а не глобальные
+          select-count: 1
+          worker-count: 4 # Ограничиваем кол-во IO потоков
 
   # --- R2DBC (Reactive Database Connectivity) ---
   r2dbc:

@@ -18,6 +18,9 @@ public record RagQueryRequest(
         @Schema(description = "Опциональный ID сессии для продолжения диалога")
         UUID sessionId,
 
+        @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
+        UUID parentMessageId,
+
         @Schema(description = "Количество извлекаемых чанков", defaultValue = "4")
         Integer topK,
 
@@ -34,6 +37,6 @@ public record RagQueryRequest(
 
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, null, null, ragOptions, null, this.fileIds);
+        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds);
     }
 }

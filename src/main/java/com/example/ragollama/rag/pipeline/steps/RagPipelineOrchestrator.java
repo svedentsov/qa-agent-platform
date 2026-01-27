@@ -3,7 +3,6 @@ package com.example.ragollama.rag.pipeline.steps;
 import com.example.ragollama.monitoring.AuditLoggingService.AuditLoggingService;
 import com.example.ragollama.rag.api.dto.StreamingResponsePart;
 import com.example.ragollama.rag.domain.RagResponseProcessor;
-import com.example.ragollama.rag.domain.generation.RagAnswerRefinerAgent;
 import com.example.ragollama.rag.domain.model.QueryFormationStep;
 import com.example.ragollama.rag.domain.model.RagAnswer;
 import com.example.ragollama.rag.domain.model.SourceCitation;
@@ -16,6 +15,7 @@ import com.example.ragollama.shared.task.TaskLifecycleService;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -25,108 +25,103 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Главный сервис-оркестратор, управляющий выполнением RAG-конвейера.
- */
 @Slf4j
 @Service
 public class RagPipelineOrchestrator {
 
     private final RagPostProcessingOrchestrator postProcessingOrchestrator;
-    private final List<RagPipelineStep> preGenerationSteps;
-    private final GenerationStep generationStep;
-    private final ResponseValidationStep validationStep;
-    private final RagAnswerRefinerAgent refinerAgent;
     private final AuditLoggingService auditLoggingService;
     private final TaskLifecycleService taskLifecycleService;
     private final MetricService metricService;
     private final RagResponseProcessor responseProcessor;
+    private final GenerationStep generationStep;
+    private final List<RagPipelineStep> pipelineSteps;
 
     public RagPipelineOrchestrator(List<RagPipelineStep> allPipelineSteps,
                                    RagPostProcessingOrchestrator postProcessingOrchestrator,
                                    AuditLoggingService auditLoggingService,
                                    TaskLifecycleService taskLifecycleService,
                                    MetricService metricService,
-                                   RagResponseProcessor responseProcessor,
-                                   RagAnswerRefinerAgent refinerAgent) {
+                                   RagResponseProcessor responseProcessor) {
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
         this.metricService = metricService;
         this.responseProcessor = responseProcessor;
-        this.refinerAgent = refinerAgent;
 
-        // Явное извлечение ключевых шагов для управления потоком
-        this.generationStep = (GenerationStep) allPipelineSteps.stream()
-                .filter(GenerationStep.class::isInstance).findFirst()
-                .orElseThrow(() -> new IllegalStateException("GenerationStep not found"));
-
-        this.validationStep = (ResponseValidationStep) allPipelineSteps.stream()
-                .filter(ResponseValidationStep.class::isInstance).findFirst()
-                .orElseThrow(() -> new IllegalStateException("ResponseValidationStep not found"));
-        this.preGenerationSteps = allPipelineSteps.stream()
+        List<RagPipelineStep> sortedSteps = new ArrayList<>(allPipelineSteps);
+        AnnotationAwareOrderComparator.sort(sortedSteps);
+        this.pipelineSteps = sortedSteps.stream()
                 .filter(step -> !(step instanceof GenerationStep) && !(step instanceof ResponseValidationStep))
                 .toList();
+        this.generationStep = (GenerationStep) allPipelineSteps.stream()
+                .filter(GenerationStep.class::isInstance).findFirst()
+                .orElseThrow(() -> new IllegalStateException("GenerationStep not found required for streaming"));
     }
 
     /**
-     * Асинхронный RAG с поддержкой самокоррекции.
+     * Асинхронный RAG. Выполняет шаги конвейера линейно.
      */
     public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
-            return executePreGenerationPipeline(initialContext)
-                    // 1. Генерация ответа
-                    .flatMap(context -> metricService.recordTimer("rag.step.generation", () -> generationStep.process(context)))
-                    // 2. Валидация ответа (AI-Критик)
-                    .flatMap(context -> metricService.recordTimer("rag.step.validation", () -> validationStep.process(context)))
-                    // 3. Самокоррекция (Self-Correction Loop)
-                    .flatMap(context -> {
-                        RagAnswer answer = context.finalAnswer();
-                        if (answer != null && answer.validationReport() != null && !answer.validationReport().isValid()) {
-                            // Если валидатор нашел проблемы, запускаем "Редактора"
-                            return refinerAgent.refine(answer, context.originalQuery(), context.rerankedDocuments())
-                                    .map(context::withFinalAnswer);
+            return executePipeline(initialContext)
+                    .doOnNext(finalContext -> {
+                        if (finalContext.finalAnswer() != null) {
+                            triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
+                                    finalContext.finalAnswer(), finalContext.rerankedDocuments(),
+                                    finalContext.finalPrompt() != null ? finalContext.finalPrompt().getContents() : "");
                         }
-                        return Mono.just(context);
                     })
-                    .map(finalContext -> {
-                        // Финальная очистка текста
-                        RagAnswer answer = finalContext.finalAnswer();
-                        String cleanText = responseProcessor.extractFinalAnswer(answer.answer());
-
-                        // Собираем итоговый объект
-                        RagAnswer cleanedAnswer = new RagAnswer(
-                                cleanText,
-                                answer.sourceCitations(),
-                                answer.queryFormationHistory(),
-                                answer.finalPrompt(),
-                                answer.trustScoreReport(),
-                                answer.validationReport()
-                        );
-                        return finalContext.withFinalAnswer(cleanedAnswer);
-                    })
-                    .doOnNext(finalContext -> triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
-                            finalContext.finalAnswer(), finalContext.rerankedDocuments(), finalContext.finalPrompt().getContents()))
                     .map(RagFlowContext::finalAnswer);
         });
     }
 
-    // Для стриминга логика самокоррекции сложнее (нужно стримить, потом валидировать, потом посылать исправление).
-    // В текущем MVP стриминг остается линейным, так как мы не можем "отменить" уже отправленные токены.
-    // Однако, мы можем добавить постобработку (уведомление), если ответ оказался плохим.
+    /**
+     * Выполняет все шаги конвейера последовательно.
+     */
+    private Mono<RagFlowContext> executePipeline(RagFlowContext initialContext) {
+        // Flux.fromIterable + reduce = Линейное выполнение асинхронных задач
+        return Flux.fromIterable(pipelineSteps)
+                .reduce(Mono.just(initialContext), (contextMono, step) ->
+                        contextMono.flatMap(ctx ->
+                                metricService.recordTimer(
+                                        "rag.step." + step.getClass().getSimpleName(),
+                                        () -> step.process(ctx)
+                                )
+                        )
+                )
+                .flatMap(mono -> mono);
+    }
+
+    /**
+     * Обработка RAG в потоковом режиме.
+     * <p>
+     * Примечание: Стриминг по своей природе сложнее для композиции, так как требует
+     * возврата Flux<Chunk> вместо Mono<Context>. Здесь мы пока оставляем специализированную
+     * логику, но выполняем Pre-Generation шаги через общий механизм.
+     */
     public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
         return Flux.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
 
-            return executePreGenerationPipeline(initialContext).flatMapMany(context -> {
+            // Выполняем все шаги ДО генерации (Pre-Generation), используя общий пайплайн.
+            // Нам нужно отфильтровать CompositeStep, так как он не поддерживает стриминг,
+            // и выполнить шаги до Order(40).
+            List<RagPipelineStep> preGenSteps = pipelineSteps.stream()
+                    .filter(step -> !(step instanceof RobustGenerationCompositeStep))
+                    // Пропускаем шаги, которые должны идти после генерации (если такие будут)
+                    // В текущей конфигурации Generation - это Order(40), все что меньше - pre-gen.
+                    .toList();
+
+            return executeSteps(initialContext, preGenSteps).flatMapMany(context -> {
                 ResponseAccumulator accumulator = new ResponseAccumulator();
 
                 return generationStep.generateStructuredStream(
-                                context.finalPrompt(),
+                                context.finalPrompt(), // Note: AugmentationStep (Order 38) уже должен заполнить это
                                 context.rerankedDocuments(),
                                 extractQueryHistory(context)
                         )
@@ -136,15 +131,10 @@ public class RagPipelineOrchestrator {
         });
     }
 
-    private Mono<RagFlowContext> executePreGenerationPipeline(RagFlowContext initialContext) {
-        return Flux.fromIterable(preGenerationSteps)
-                .reduce(Mono.just(initialContext), (contextMono, step) ->
-                        contextMono.flatMap(ctx ->
-                                metricService.recordTimer(
-                                        "rag.step." + step.getClass().getSimpleName(),
-                                        () -> step.process(ctx)
-                                )
-                        )
+    private Mono<RagFlowContext> executeSteps(RagFlowContext initial, List<RagPipelineStep> steps) {
+        return Flux.fromIterable(steps)
+                .reduce(Mono.just(initial), (contextMono, step) ->
+                        contextMono.flatMap(step::process)
                 )
                 .flatMap(mono -> mono);
     }
@@ -165,7 +155,7 @@ public class RagPipelineOrchestrator {
                 extractQueryHistory(context),
                 finalPrompt
         );
-        // Запускаем пост-процессинг (логирование, асинхронная проверка grounding)
+        // Запускаем пост-процессинг
         triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.rerankedDocuments(), finalPrompt);
     }
 

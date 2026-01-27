@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -44,7 +46,7 @@ public class ChatSessionService {
      * В противном случае возвращаются все чаты пользователя.
      *
      * @param searchTerm Опциональный поисковый запрос.
-     * @return {@link Flux} с DTO сессий чата, обогащенных последним сообщением.
+     * @return {@link Flux} с сущностями сессий чата, обогащенных последним сообщением.
      */
     @Transactional(readOnly = true)
     public Flux<ChatSession> searchChatsForCurrentUser(String searchTerm) {
@@ -150,6 +152,7 @@ public class ChatSessionService {
 
     /**
      * Удаляет сессию чата и все связанные с ней сообщения.
+     * Также отменяет любые активные асинхронные задачи, связанные с этой сессией.
      *
      * @param sessionId ID сессии для удаления.
      * @return {@link Mono}, завершающийся после удаления.
@@ -167,49 +170,54 @@ public class ChatSessionService {
                 );
     }
 
-    /**
-     * Получает историю сообщений для указанной сессии, эффективно обогащая RAG-ответами.
-     *
-     * @param sessionId ID сессии.
-     * @return {@link Flux} обогащенных DTO сообщений.
-     */
     @Transactional(readOnly = true)
-    public Flux<ChatMessageDto> getMessagesForSession(UUID sessionId) {
+    public Flux<ChatMessageDto> getMessagesForSessionPaged(UUID sessionId, OffsetDateTime before, int limit) {
+        int effectiveLimit = Math.min(Math.max(1, limit), 100); // Ограничиваем лимит (1..100)
+
         return findAndVerifyOwnership(sessionId)
                 .thenMany(Flux.defer(() -> {
-                    int historySize = appProperties.chat().history().maxMessages();
-                    return chatMessageRepository.findRecentMessages(sessionId, historySize).collectList();
-                }))
-                .flatMap(messages -> {
-                    List<UUID> taskIdsToFetch = messages.stream()
-                            .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getTaskId() != null)
-                            .map(ChatMessage::getTaskId)
-                            .distinct()
-                            .toList();
-
-                    if (taskIdsToFetch.isEmpty()) {
-                        return Flux.fromIterable(messages).map(ChatMessageDto::fromEntity);
+                    if (before == null) {
+                        // Загрузка первой страницы (самые новые сообщения)
+                        return chatMessageRepository.findLatestBySessionId(sessionId, effectiveLimit);
+                    } else {
+                        // Загрузка предыдущих страниц (scroll up)
+                        return chatMessageRepository.findBySessionIdAndCreatedAtBefore(sessionId, before, effectiveLimit);
                     }
-
-                    return ragAuditLogRepository.findByTaskIdIn(taskIdsToFetch)
-                            .collectMap(RagAuditLog::getTaskId, Function.identity())
-                            .flatMapMany(auditLogsMap -> Flux.fromIterable(messages)
-                                    .map(message -> {
-                                        if (message.getTaskId() != null && auditLogsMap.containsKey(message.getTaskId())) {
-                                            return ChatMessageDto.fromEntityWithAudit(message, auditLogsMap.get(message.getTaskId()));
-                                        }
-                                        return ChatMessageDto.fromEntity(message);
-                                    })
-                            );
-                });
+                }))
+                // Репозиторий возвращает ORDER BY created_at DESC (для корректного среза limit).
+                // Сортируем обратно в ASC для консистентности DTO (старые -> новые).
+                .sort(Comparator.comparing(ChatMessage::getCreatedAt))
+                .collectList()
+                .flatMapMany(this::enrichMessagesWithAuditLogs);
     }
 
-    /**
-     * Находит сессию по ID и проверяет, что она принадлежит текущему пользователю.
-     *
-     * @param sessionId ID сессии.
-     * @return {@link Mono} с сущностью сессии.
-     */
+    private Flux<ChatMessageDto> enrichMessagesWithAuditLogs(List<ChatMessage> messages) {
+        if (messages.isEmpty()) {
+            return Flux.empty();
+        }
+
+        // Собираем ID задач только для сообщений ассистента, у которых есть taskId
+        List<UUID> taskIdsToFetch = messages.stream()
+                .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getTaskId() != null)
+                .map(ChatMessage::getTaskId)
+                .distinct()
+                .toList();
+        if (taskIdsToFetch.isEmpty()) {
+            return Flux.fromIterable(messages).map(ChatMessageDto::fromEntity);
+        }
+        return ragAuditLogRepository.findByTaskIdIn(taskIdsToFetch)
+                .collectMap(RagAuditLog::getTaskId, Function.identity())
+                .flatMapMany(auditLogsMap -> Flux.fromIterable(messages)
+                        .map(message -> {
+                            // Если для сообщения есть лог аудита, используем расширенный маппер
+                            if (message.getTaskId() != null && auditLogsMap.containsKey(message.getTaskId())) {
+                                return ChatMessageDto.fromEntityWithAudit(message, auditLogsMap.get(message.getTaskId()));
+                            }
+                            return ChatMessageDto.fromEntity(message);
+                        })
+                );
+    }
+
     public Mono<ChatSession> findAndVerifyOwnership(UUID sessionId) {
         return chatSessionRepository.findById(sessionId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Чат с ID " + sessionId + " не найден.")))

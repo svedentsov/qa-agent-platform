@@ -38,17 +38,20 @@ public class RagApplicationService {
     private final ObjectMapper objectMapper;
     private final SemanticCacheService semanticCacheService;
 
-    /**
-     * Асинхронно обрабатывает RAG-запрос в режиме "запрос-ответ".
-     */
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session -> {
-                    // 1. Проверяем семантический кеш
                     return semanticCacheService.findCachedAnswer(request.query())
                             .flatMap(cachedAnswer -> {
                                 log.info("Cache Hit для запроса: {}", request.query());
-                                return dialogManager.saveTurn(session, request.query(), cachedAnswer.answer(), taskId, "FROM_CACHE")
+                                return dialogManager.saveTurn(
+                                                session,
+                                                request.query(),
+                                                cachedAnswer.answer(),
+                                                taskId,
+                                                "FROM_CACHE",
+                                                request.parentMessageId()
+                                        )
                                         .thenReturn(new RagQueryResponse(
                                                 cachedAnswer.answer(),
                                                 cachedAnswer.sourceCitations(),
@@ -59,7 +62,6 @@ public class RagApplicationService {
                                         ));
                             })
                             .switchIfEmpty(Mono.defer(() ->
-                                    // 2. Cache Miss - выполняем RAG
                                     getHistoryForLlm(session.getSessionId())
                                             .flatMap(history -> {
                                                 List<Message> messagesForLlm = new ArrayList<>(history);
@@ -74,11 +76,15 @@ public class RagApplicationService {
                                                                 taskId
                                                         )
                                                         .flatMap(ragAnswer -> {
-                                                            // Сохраняем в историю чата (критично для UX, делаем в цепочке)
-                                                            Mono<Void> saveHistoryMono = dialogManager.saveTurn(session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt());
+                                                            Mono<Void> saveHistoryMono = dialogManager.saveTurn(
+                                                                    session,
+                                                                    request.query(),
+                                                                    ragAnswer.answer(),
+                                                                    taskId,
+                                                                    ragAnswer.finalPrompt(),
+                                                                    request.parentMessageId()
+                                                            );
 
-                                                            // Инициируем асинхронное кэширование (Fire-and-Forget)
-                                                            // Не блокируем возврат ответа пользователю
                                                             triggerBackgroundCaching(request.query(), ragAnswer);
 
                                                             return saveHistoryMono.thenReturn(new RagQueryResponse(
@@ -96,9 +102,6 @@ public class RagApplicationService {
                 });
     }
 
-    /**
-     * Обрабатывает RAG-запрос в потоковом режиме.
-     */
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMapMany(session -> {
@@ -110,7 +113,14 @@ public class RagApplicationService {
                                         Flux.just(new StreamingResponsePart.Sources(cachedAnswer.sourceCitations(), List.of(), "FROM_CACHE")),
                                         Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
                                 ).doOnComplete(() -> {
-                                    dialogManager.saveTurn(session, request.query(), cachedAnswer.answer(), taskId, "FROM_CACHE").subscribe();
+                                    dialogManager.saveTurn(
+                                            session,
+                                            request.query(),
+                                            cachedAnswer.answer(),
+                                            taskId,
+                                            "FROM_CACHE",
+                                            request.parentMessageId()
+                                    ).subscribe();
                                 });
                             })
                             .switchIfEmpty(Flux.defer(() -> {
@@ -141,27 +151,25 @@ public class RagApplicationService {
                                                         String rawResponse = fullResponseBuilder.toString();
                                                         String cleanResponse = extractFinalAnswer(rawResponse);
 
-                                                        dialogManager.saveTurn(session, request.query(), cleanResponse, taskId, null)
-                                                                .subscribe(null, error -> log.error("Ошибка при сохранении RAG-ответа", error));
-
-                                                        // TODO: Можно добавить кэширование и для стриминга,
-                                                        // если собрать полный ответ и метаданные из стрима.
+                                                        dialogManager.saveTurn(
+                                                                session,
+                                                                request.query(),
+                                                                cleanResponse,
+                                                                taskId,
+                                                                null,
+                                                                request.parentMessageId()
+                                                        ).subscribe(null, error -> log.error("Ошибка при сохранении RAG-ответа", error));
                                                     });
                                         });
                             }));
                 });
     }
 
-    /**
-     * Запускает сохранение в кэш в фоновом режиме.
-     */
+    // ... helper methods ...
     private void triggerBackgroundCaching(String query, com.example.ragollama.rag.domain.model.RagAnswer answer) {
         semanticCacheService.cacheResponse(query, answer)
                 .subscribeOn(Schedulers.boundedElastic())
-                .subscribe(
-                        null,
-                        error -> log.warn("Не удалось сохранить ответ в семантический кэш: {}", error.getMessage())
-                );
+                .subscribe(null, error -> log.warn("Не удалось сохранить ответ в семантический кэш: {}", error.getMessage()));
     }
 
     private Mono<List<Message>> getHistoryForLlm(UUID sessionId) {
@@ -170,18 +178,21 @@ public class RagApplicationService {
 
     private String extractFinalAnswer(String rawText) {
         if (rawText == null || rawText.isBlank()) return "";
-        if (!rawText.trim().startsWith("{")) return rawText;
+        if (!rawText.trim().startsWith("{") && !rawText.contains("```json")) {
+            return rawText;
+        }
 
-        try {
-            String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
-            if (jsonBlock.isEmpty()) return rawText;
+        String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
 
-            JsonNode rootNode = objectMapper.readTree(jsonBlock);
-            if (rootNode.has("finalAnswer")) {
-                return rootNode.get("finalAnswer").asText();
+        if (!jsonBlock.isEmpty()) {
+            try {
+                JsonNode rootNode = objectMapper.readTree(jsonBlock);
+                if (rootNode.has("finalAnswer")) {
+                    return rootNode.get("finalAnswer").asText();
+                }
+            } catch (Exception e) {
+                log.warn("Не удалось распарсить извлеченный JSON блок. Возвращается сырой текст. Ошибка: {}", e.getMessage());
             }
-        } catch (Exception e) {
-            log.warn("Не удалось извлечь finalAnswer из JSON-ответа LLM.", e);
         }
         return rawText;
     }

@@ -15,7 +15,10 @@ public record ChatRequest(
         String message,
 
         @Schema(description = "Опциональный ID сессии для продолжения диалога", example = "123e4567-e89b-12d3-a456-426614174000")
-        UUID sessionId
+        UUID sessionId,
+
+        @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
+        UUID parentMessageId
 ) {
     /**
      * Преобразует ChatRequest в универсальный UniversalRequest.
@@ -23,6 +26,6 @@ public record ChatRequest(
      * @return Экземпляр UniversalRequest.
      */
     public UniversalRequest toUniversalRequest() {
-        return new UniversalRequest(this.message, this.sessionId, null, null, null, null, null);
+        return new UniversalRequest(this.message, this.sessionId, this.parentMessageId, null, null, null, null, null);
     }
 }

@@ -165,7 +165,7 @@ export const api = {
                   }
               }
           }
-        } finally { reader.releaseLock(); }
+      } finally { reader.releaseLock(); }
   },
 
   // Settings
@@ -204,7 +204,18 @@ export const api = {
       handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, { method: 'POST' })),
 };
 
-export async function* streamChatResponse(query: string, sessionId: string, signal: AbortSignal, history: Message[], fileIds?: string[]): AsyncGenerator<UniversalStreamResponse, void, undefined> {
+/**
+ * Асинхронный генератор для получения потокового ответа (SSE).
+ * Поддерживает передачу ID родительского сообщения для корректной регенерации.
+ */
+export async function* streamChatResponse(
+    query: string,
+    sessionId: string,
+    signal: AbortSignal,
+    history: Message[],
+    fileIds?: string[],
+    parentMessageId?: string // Добавлен параметр для регенерации
+): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
         .map(m => ({ type: m.type.toUpperCase(), content: m.text }));
@@ -212,9 +223,16 @@ export async function* streamChatResponse(query: string, sessionId: string, sign
     const response = await fetch('/api/v1/orchestrator/ask-stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
-        body: JSON.stringify({ query, sessionId, history: historyDto, fileIds }),
+        body: JSON.stringify({
+            query,
+            sessionId,
+            history: historyDto,
+            fileIds,
+            parentMessageId // Передаем на сервер
+        }),
         signal,
     });
+
     if (!response.body) throw new Error('Stream body is missing');
     if (!response.ok) {
         const errorText = await response.text();
@@ -222,6 +240,7 @@ export async function* streamChatResponse(query: string, sessionId: string, sign
         try { errorJson = JSON.parse(errorText); } catch { errorJson = { detail: errorText }; }
         throw new Error(`HTTP error! Status: ${response.status}, message: ${errorJson.detail || errorText}`);
     }
+
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     try {

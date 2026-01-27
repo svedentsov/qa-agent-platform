@@ -19,7 +19,6 @@ import java.util.Map;
 
 /**
  * Высокоуровневый фасад, являющийся единой точкой входа для всех универсальных запросов.
- * Теперь он также отвечает за выбор правильного обработчика и обогащение запроса историей.
  */
 @Slf4j
 @Service
@@ -30,12 +29,9 @@ public class UniversalFacade {
     private final TaskOrchestrator taskOrchestrator;
     private final List<IntentHandler> handlers;
     private final ConversationContinuityHandler continuityHandler;
-    private final DialogManager dialogManager; // Добавлена зависимость
+    private final DialogManager dialogManager;
     private final Map<QueryIntent, IntentHandler> handlerMap = new EnumMap<>(QueryIntent.class);
 
-    /**
-     * Инициализирует сервис, создавая карту обработчиков для быстрого доступа.
-     */
     @PostConstruct
     public void init() {
         handlers.forEach(handler -> {
@@ -50,24 +46,12 @@ public class UniversalFacade {
     }
 
 
-    /**
-     * Обрабатывает запрос в асинхронном режиме "запрос-ответ", возвращая Mono.
-     *
-     * @param request Универсальный запрос от пользователя.
-     * @return {@link Mono} с ответом, содержащим ID созданной задачи для отслеживания.
-     */
     public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
         log.info("UniversalFacade: получен асинхронный запрос.");
         return findHandler(request)
                 .flatMap(handler -> taskOrchestrator.executeAsync(request, handler));
     }
 
-    /**
-     * Обрабатывает запрос в потоковом режиме (SSE).
-     *
-     * @param request Универсальный запрос от пользователя.
-     * @return Поток событий с ответом.
-     */
     public Flux<UniversalResponse> processStream(UniversalRequest request) {
         log.info("UniversalFacade: получен потоковый запрос.");
         return findHandler(request)
@@ -80,11 +64,17 @@ public class UniversalFacade {
                 .flatMap(history -> {
                     // Создаем новый, обогащенный запрос с историей
                     UniversalRequest enrichedRequest = new UniversalRequest(
-                            request.query(), request.sessionId(), request.context(), history,
-                            request.ragOptions(), request.openApiSource(), request.fileIds()
+                            request.query(),
+                            request.sessionId(),
+                            request.parentMessageId(),
+                            request.context(),
+                            history,
+                            request.ragOptions(),
+                            request.openApiSource(),
+                            request.fileIds()
                     );
 
-                    // Шаг 2: Приоритетная проверка на продолжение диалога с использованием AI-классификатора
+                    // Шаг 2: Приоритетная проверка на продолжение диалога
                     return continuityHandler.isConversational(enrichedRequest)
                             .flatMap(isConversational -> {
                                 if (isConversational) {

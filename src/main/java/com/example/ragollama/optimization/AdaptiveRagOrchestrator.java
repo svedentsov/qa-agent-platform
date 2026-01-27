@@ -15,7 +15,6 @@ import java.util.UUID;
 
 /**
  * Оркестратор для адаптивного RAG.
- * Сначала запускает профилирование, затем корректирует параметры запроса (topK, threshold) и вызывает основной RAG-сервис.
  */
 @Slf4j
 @Service
@@ -25,9 +24,6 @@ public class AdaptiveRagOrchestrator {
     private final QueryProfilerAgent profilerAgent;
     private final RagApplicationService ragApplicationService;
 
-    /**
-     * Выполняет адаптивный RAG-запрос.
-     */
     public Mono<RagQueryResponse> processAdaptive(RagQueryRequest request, UUID taskId) {
         return profilerAgent.execute(new AgentContext(Map.of("query", request.query())))
                 .flatMap(profilerResult -> {
@@ -43,6 +39,7 @@ public class AdaptiveRagOrchestrator {
             return new RagQueryRequest(
                     originalRequest.query(),
                     originalRequest.sessionId(),
+                    originalRequest.parentMessageId(),
                     Math.max(1, originalRequest.topK() - 2), // Уменьшаем шум
                     Math.min(1.0, originalRequest.similarityThreshold() + 0.05), // Требуем большей точности
                     originalRequest.fileIds()
@@ -54,7 +51,8 @@ public class AdaptiveRagOrchestrator {
             return new RagQueryRequest(
                     originalRequest.query(),
                     originalRequest.sessionId(),
-                    originalRequest.topK() + 3, // Больше контекста для анализа
+                    originalRequest.parentMessageId(),
+                    originalRequest.topK() + 3,
                     originalRequest.similarityThreshold(),
                     originalRequest.fileIds()
             );

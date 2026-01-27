@@ -40,14 +40,11 @@ public class DocumentProcessingWorker {
 
     private static final String MDC_REQUEST_ID_KEY = "requestId";
     private static final String BULKHEAD_NAME = "documentIngestion";
-    private static final int MAX_CONCURRENT_JOBS = 3;
+    private static final int MAX_CONCURRENT_JOBS = 2;
     private static final int MAX_WAIT_DURATION_MILLIS = 5000;
 
     private Bulkhead bulkhead;
 
-    /**
-     * Инициализация конфигурации Bulkhead программно, если она не задана в application.yml.
-     */
     @PostConstruct
     public void init() {
         BulkheadConfig config = BulkheadConfig.custom()
@@ -59,19 +56,11 @@ public class DocumentProcessingWorker {
                 .onCallRejected(event -> log.warn("Ingestion job rejected by bulkhead: {}", event));
     }
 
-    /**
-     * Асинхронно обрабатывает и индексирует один документ с контролем конкурентности.
-     *
-     * @param jobId ID задачи для обработки.
-     * @return {@link Mono}, завершающийся после выполнения всех операций.
-     */
     public Mono<Void> processDocument(UUID jobId) {
-        // Оборачиваем весь процесс в Bulkhead
         return Mono.defer(() -> executeProcessing(jobId))
                 .transformDeferred(BulkheadOperator.of(bulkhead))
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(e -> {
-                    // Если Bulkhead полон или таймаут истек
                     log.error("Не удалось запустить обработку документа {} (Bulkhead rejection/timeout): {}", jobId, e.getMessage());
                     return Mono.empty();
                 });
@@ -81,30 +70,26 @@ public class DocumentProcessingWorker {
         String requestId = "ingest-" + jobId.toString().substring(0, 8);
         log.info("Начата обработка документа. Job ID: {}", jobId);
 
-        // Шаг 1: Загрузка данных
         return jobRepository.findById(jobId)
                 .switchIfEmpty(Mono.error(new ProcessingException("Задача с ID " + jobId + " не найдена.")))
                 .flatMap(job -> processJobLogic(job)
-                        // Шаг 3: Обновление статуса (успех)
                         .then(updateJobStatus(jobId, null))
                         .doOnSuccess(v -> log.info("Обработка документа завершена успешно. Job ID: {}", jobId))
                 )
-                // Шаг 4: Обновление статуса (ошибка)
                 .onErrorResume(e -> {
                     log.error("Критическая ошибка при обработке документа. Job ID: {}", jobId, e);
                     return updateJobStatus(jobId, e.getMessage());
                 })
-                // Пробрасываем контекст для логгера
+                .doFinally(signal -> {
+                    System.gc();
+                })
                 .contextWrite(Context.of(MDC_REQUEST_ID_KEY, requestId));
     }
 
-    /**
-     * Основная бизнес-логика: вызов AI и индексация.
-     */
     private Mono<Void> processJobLogic(DocumentJob job) {
         log.debug("Запуск AI-агента для обогащения метаданных...");
-
-        return enhancerAgent.execute(new AgentContext(Map.of("document_text", job.getTextContent())))
+        String textForAgent = truncateText(job.getTextContent(), 100_000); // Ограничим 100к символов для анализа
+        return enhancerAgent.execute(new AgentContext(Map.of("document_text", textForAgent)))
                 .map(this::extractEnhancedMetadata)
                 .flatMap(enhancedMetadata -> {
                     Map<String, Object> finalMetadata = new HashMap<>(job.getMetadata());
@@ -114,12 +99,19 @@ public class DocumentProcessingWorker {
                     IndexingRequest indexingRequest = new IndexingRequest(
                             job.getId().toString(),
                             job.getSourceName(),
-                            job.getTextContent(),
+                            job.getTextContent(), // В индекс кладем полный текст
                             finalMetadata
                     );
                     log.debug("Запуск конвейера индексации...");
                     return indexingPipelineService.process(indexingRequest);
                 });
+    }
+
+    private String truncateText(String text, int maxLength) {
+        if (text == null || text.length() <= maxLength) {
+            return text;
+        }
+        return text.substring(0, maxLength);
     }
 
     private Mono<Void> updateJobStatus(UUID jobId, String errorMessage) {
