@@ -1,6 +1,7 @@
 package com.example.ragollama.agent.knowledgegraph.domain;
 
 import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
+import com.example.ragollama.shared.aop.ResilientDatabaseOperation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.neo4j.core.ReactiveNeo4jClient;
@@ -28,6 +29,7 @@ public class GraphStorageService {
      * @param node Узел для создания/обновления.
      * @return {@link Mono<Void>}
      */
+    @ResilientDatabaseOperation
     public Mono<Void> createNode(GraphNode node) {
         String primaryKey = "entityId";
         if (node.properties() == null || !node.properties().containsKey(primaryKey)) {
@@ -60,6 +62,7 @@ public class GraphStorageService {
      * @param relationshipType Тип отношения.
      * @return {@link Mono<Void>}
      */
+    @ResilientDatabaseOperation
     public Mono<Void> createRelationship(GraphNode source, GraphNode target, String relationshipType) {
         if (!isValidIdentifier(source.type()) || !isValidIdentifier(target.type()) || !isValidIdentifier(relationshipType)) {
             log.error("Security Alert: Недопустимые идентификаторы в запросе на создание связи. Src: {}, Tgt: {}, Rel: {}",
@@ -100,11 +103,9 @@ public class GraphStorageService {
         if (primaryType == null || "Unknown".equalsIgnoreCase(primaryType)) {
             return ":Entity";
         }
-        // Двойная защита: валидация уже прошла, но здесь мы еще раз гарантируем корректность
         if (!isValidIdentifier(primaryType)) {
             return ":Entity";
         }
-
         if ("Concept".equalsIgnoreCase(primaryType)) {
             return ":" + primaryType;
         }

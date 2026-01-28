@@ -1,85 +1,85 @@
-import React, { FC } from 'react';
+import React, { FC, useMemo, memo } from 'react';
 import { AgentLevel } from '../../../types';
 import { Tooltip } from '../../../components/Tooltip';
 import styles from './AgentLevelIndicator.module.css';
 
 /**
- * @interface AgentLevelIndicatorProps
- * @description Пропсы для компонента индикатора уровня агента.
+ * Пропсы компонента индикатора уровня.
  */
 interface AgentLevelIndicatorProps {
-  /** @param {AgentLevel} level - Уровень агента (L2-L6). */
+  /** Уровень агента (L2-L6). */
   level: AgentLevel;
 }
 
-const LEVEL_CONFIG: Record<AgentLevel, { count: number; description: React.ReactNode }> = {
-    'L2': { count: 2, description: (
-        <>
-            <h4>Уровень L2: Инструменты (Tools)</h4>
-            <p>Атомарные, детерминированные или AI-управляемые "инструменты", выполняющие одну простую, четко определенную функцию (например, получить diff из Git, создать тикет в Jira).</p>
-        </>
-    )},
-    'L3': { count: 3, description: (
-        <>
-            <h4>Уровень L3: Специалисты (Specialists)</h4>
-            <p>Агенты, обладающие глубокой экспертизой в одной узкой области (например, анализ безопасности, оценка производительности). Они выполняют сложный анализ и генерируют отчеты или артефакты.</p>
-        </>
-    )},
-    'L4': { count: 4, description: (
-        <>
-            <h4>Уровень L4: Оркестраторы (Orchestrators)</h4>
-            <p>Мета-агенты, отвечающие за решение одной сложной, многоэтапной задачи. Они декомпозируют цель, строят динамический план (DAG) из L2/L3-агентов и контролируют его выполнение.</p>
-        </>
-    )},
-    'L5': { count: 5, description: (
-        <>
-            <h4>Уровень L5: Губернаторы (Governors)</h4>
-            <p>Стратегические мета-агенты, оперирующие на уровне всего портфеля проектов. Они принимают бизнес-цели, анализируют сводные данные и формируют высокоуровневые роадмапы.</p>
-        </>
-    )},
-    'L6': { count: 6, description: (
-        <>
-            <h4>Уровень L6: Ядро Сознания (Core)</h4>
-            <p>Мета-когнитивный слой, отвечающий за саморефлексию, автономную постановку целей и управление "эмоциональным" состоянием всей системы.</p>
-        </>
-    )},
+interface LevelConfig {
+  count: number;
+  title: string;
+  description: string;
+}
+
+const LEVEL_MAP: Record<AgentLevel, LevelConfig> = {
+  'L2': {
+    count: 2,
+    title: 'Уровень L2: Инструменты (Tools)',
+    description: 'Атомарные, детерминированные или AI-управляемые "инструменты", выполняющие одну простую, четко определенную функцию (например, получить diff из Git, создать тикет в Jira).'
+  },
+  'L3': {
+    count: 3,
+    title: 'Уровень L3: Специалисты (Specialists)',
+    description: 'Агенты, обладающие глубокой экспертизой в одной узкой области (например, анализ безопасности, оценка производительности). Выполняют сложный анализ и генерируют отчеты.'
+  },
+  'L4': {
+    count: 4,
+    title: 'Уровень L4: Оркестраторы (Orchestrators)',
+    description: 'Мета-агенты, отвечающие за решение одной сложной, многоэтапной задачи. Декомпозируют цель, строят динамический план (DAG) и контролируют его выполнение.'
+  },
+  'L5': {
+    count: 5,
+    title: 'Уровень L5: Губернаторы (Governors)',
+    description: 'Стратегические мета-агенты, оперирующие на уровне всего портфеля проектов. Анализируют сводные данные и формируют высокоуровневые роадмапы.'
+  },
+  'L6': {
+    count: 6,
+    title: 'Уровень L6: Ядро Сознания (Core)',
+    description: 'Мета-когнитивный слой, отвечающий за саморефлексию, автономную постановку целей и управление состоянием всей системы.'
+  },
 };
 
-/**
- * @description Внутренний компонент для одного сегмента индикатора.
- */
-const Segment: FC<{ isActive: boolean; levelIndex: number }> = ({ isActive, levelIndex }) => {
-    return (
-        <div
-            className={`${styles.segment} ${isActive ? styles.active : ''}`}
-            style={{ '--level-index': levelIndex } as React.CSSProperties}
-        />
-    );
-};
+const SEGMENTS = Array.from({ length: 6 }, (_, i) => i);
 
+const Segment = memo(({ isActive, levelIndex }: { isActive: boolean; levelIndex: number }) => (
+  <div
+    className={`${styles.segment} ${isActive ? styles.active : ''}`}
+    style={{ '--level-index': levelIndex } as React.CSSProperties}
+    aria-hidden="true"
+  />
+));
 
-/**
- * Атомарный компонент для визуального отображения иерархического уровня агента.
- * Использует шкалу из сегментов с цветовой градацией для интуитивного восприятия.
- *
- * @param {AgentLevelIndicatorProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
-export const AgentLevelIndicator: FC<AgentLevelIndicatorProps> = ({ level }) => {
-    const config = LEVEL_CONFIG[level] || LEVEL_CONFIG['L2'];
-    const segments = Array.from({ length: 6 }, (_, i) => i);
+export const AgentLevelIndicator: FC<AgentLevelIndicatorProps> = memo(({ level }) => {
+  const config = LEVEL_MAP[level] || LEVEL_MAP['L2'];
 
-    return (
-        <Tooltip content={<div className={styles.tooltipContent}>{config.description}</div>} position="top">
-            <div className={styles.indicatorContainer} aria-label={`Уровень ${level}`}>
-                {segments.map(index => (
-                    <Segment
-                        key={index}
-                        isActive={index < config.count}
-                        levelIndex={index}
-                    />
-                ))}
-            </div>
-        </Tooltip>
-    );
-};
+  const tooltipContent = useMemo(() => (
+    <div className={styles.tooltipContent}>
+      <h4>{config.title}</h4>
+      <p>{config.description}</p>
+    </div>
+  ), [config]);
+
+  return (
+    <Tooltip content={tooltipContent} position="top">
+      <div
+        className={styles.indicatorContainer}
+        role="img"
+        aria-label={`Уровень агента: ${level}. ${config.title}`}
+      >
+        {SEGMENTS.map(index => (
+          <Segment
+            key={index}
+            isActive={index < config.count}
+            levelIndex={index}
+          />
+        ))}
+      </div>
+    </Tooltip>
+  );
+});

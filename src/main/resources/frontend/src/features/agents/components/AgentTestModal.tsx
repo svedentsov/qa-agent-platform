@@ -1,4 +1,4 @@
-import React, { FC, useState } from 'react';
+import React, { FC, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../../api';
@@ -13,105 +13,156 @@ interface AgentTestModalProps {
   agent: AgentDefinition | null;
 }
 
-/**
- * Проверяет, является ли значение объектом с полями fileName и content.
- */
-const isGeneratedFile = (value: any): value is { fileName: string; content: string } => {
-    return value && typeof value === 'object' && 'fileName' in value && 'content' in value;
+interface GeneratedFileContent {
+    fileName: string;
+    content: string;
 }
 
+const isGeneratedFile = (value: unknown): value is GeneratedFileContent => {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'fileName' in value &&
+        'content' in value &&
+        typeof (value as GeneratedFileContent).fileName === 'string' &&
+        typeof (value as GeneratedFileContent).content === 'string'
+    );
+};
+
 /**
- * Рендерит результаты работы агента, распознавая сгенерированный код.
+ * Компонент для отображения результатов выполнения агента.
+ * Автоматически определяет формат (код, файлы или JSON) и выбирает способ отображения.
  */
 const ResultRenderer: FC<{ result: AgentResult | { error: string } }> = ({ result }) => {
     if ('error' in result) {
-        return <CodeBlock language="text">{result.error}</CodeBlock>;
+        return <div className={styles.errorResult}>Ошибка: {result.error}</div>;
     }
 
     const { details } = result;
-    const generatedFile = details?.generatedTestFile || details?.codePatch;
+
+    // Эвристики для определения типа контента
+    const generatedTestFile = details?.generatedTestFile;
+    const codePatch = details?.codePatch;
     const generatedFilesMap = details?.generated_files;
 
-    if (isGeneratedFile(generatedFile)) {
-        return <CodeBlock language="java" filePath={generatedFile.fileName}>{generatedFile.content}</CodeBlock>;
+    // 1. Одиночный сгенерированный файл (например, TestGenerator)
+    if (isGeneratedFile(generatedTestFile)) {
+        return <CodeBlock language="java" filePath={generatedTestFile.fileName}>{generatedTestFile.content}</CodeBlock>;
     }
 
+    // 2. Патч кода (например, Refactoring)
+    if (isGeneratedFile(codePatch)) {
+         // codePatch может быть объектом CodePatch, который имеет другую структуру,
+         // но здесь мы предполагаем унификацию. Если CodePatch это record,
+         // то лучше вывести его JSON или адаптировать.
+         // Для простоты выводим JSON, если структура не совпадает с GeneratedFileContent
+         return <CodeBlock language="json">{JSON.stringify(codePatch, null, 2)}</CodeBlock>;
+    }
+
+    // 3. Множество файлов (например, Scaffolding)
     if (generatedFilesMap && typeof generatedFilesMap === 'object') {
         return (
-            <>
+            <div className={styles.multiFileResult}>
                 {Object.entries(generatedFilesMap).map(([fileName, content]) => (
-                    <CodeBlock key={fileName} language={fileName.split('.').pop() || 'text'} filePath={fileName}>
-                        {content as string}
-                    </CodeBlock>
+                    <div key={fileName} className={styles.fileItem}>
+                        <CodeBlock
+                            language={fileName.split('.').pop() || 'text'}
+                            filePath={fileName}
+                        >
+                            {String(content)}
+                        </CodeBlock>
+                    </div>
                 ))}
-            </>
+            </div>
         );
     }
 
+    // 4. Fallback: JSON представление результата
     return <CodeBlock language="json">{JSON.stringify(result, null, 2)}</CodeBlock>;
-}
+};
 
 
-/**
- * Модальное окно для интерактивного тестирования одного агента.
- * @param {AgentTestModalProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent }) => {
   const [args, setArgs] = useState('{}');
   const [result, setResult] = useState<AgentResult | { error: string } | null>(null);
+
+  useEffect(() => {
+      if (isOpen) {
+          setArgs('{}');
+          setResult(null);
+      }
+  }, [isOpen, agent?.name]);
 
   const testMutation = useMutation<AgentResult, Error, { agentName: string; args: Record<string, any> }>({
     mutationFn: (variables) => api.testAgent(variables.agentName, variables.args),
     onSuccess: (data) => {
       setResult(data);
-      toast.success(`Агент ${agent?.name} успешно выполнен.`);
+      toast.success(`Агент ${agent?.name} выполнен успешно`);
     },
     onError: (error: Error) => {
       setResult({ error: error.message });
-      toast.error(`Ошибка выполнения: ${error.message}`);
+      toast.error(`Ошибка: ${error.message}`);
     },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!agent) return;
+
+    let parsedArgs: Record<string, any>;
     try {
-      const parsedArgs = JSON.parse(args);
-      setResult(null);
-      testMutation.mutate({ agentName: agent.name, args: parsedArgs });
+      parsedArgs = JSON.parse(args);
     } catch (error) {
-      toast.error('Невалидный JSON в аргументах.');
+      toast.error('Ошибка в JSON аргументов. Проверьте синтаксис.');
+      return;
     }
+
+    setResult(null);
+    testMutation.mutate({ agentName: agent.name, args: parsedArgs });
   };
 
   if (!agent) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Тестирование агента: ${agent.name}`}>
+    <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={`Тестирование: ${agent.name}`}
+        maxWidth="800px"
+    >
       <div className={styles.agentInfo}>
         <p className={styles.agentDescription}>{agent.description}</p>
         <code className={styles.agentClass}>{agent.implementationClass}</code>
       </div>
+
       <form onSubmit={handleSubmit} className={styles.form}>
         <div className={styles.formGroup}>
-          <label htmlFor="agent-args" className={styles.label}>Аргументы (JSON):</label>
+          <label htmlFor="agent-args" className={styles.label}>
+            Аргументы (JSON)
+          </label>
           <textarea
             id="agent-args"
             value={args}
             onChange={(e) => setArgs(e.target.value)}
-            className={styles.textarea}
+            className={`${styles.textarea} customScrollbar`}
             rows={5}
             placeholder='{ "key": "value" }'
+            spellCheck={false}
           />
         </div>
-        <button type="submit" disabled={testMutation.isPending} className={styles.submitButton}>
+
+        <button
+            type="submit"
+            disabled={testMutation.isPending}
+            className={styles.submitButton}
+        >
           {testMutation.isPending ? 'Выполнение...' : 'Запустить'}
         </button>
       </form>
+
       {(result || testMutation.isPending) && (
-        <div className={styles.resultContainer}>
-            {testMutation.isPending && <p>Ожидание результата...</p>}
+        <div className={styles.resultContainer} aria-live="polite">
+            {testMutation.isPending && <p className={styles.loadingText}>Агент работает...</p>}
             {result && <ResultRenderer result={result} />}
         </div>
       )}

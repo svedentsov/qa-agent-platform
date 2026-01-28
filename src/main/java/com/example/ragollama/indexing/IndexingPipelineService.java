@@ -27,7 +27,6 @@ import java.util.Optional;
 
 /**
  * Сервис, реализующий унифицированный и версионируемый конвейер для индексации.
- * Обеспечивает заполнение метаданных безопасности для RBAC.
  */
 @Slf4j
 @Service
@@ -43,16 +42,10 @@ public class IndexingPipelineService {
     private final KnowledgeGraphExtractorAgent knowledgeGraphExtractor;
     private final GraphStorageService graphStorageService;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
-
     @Value("${spring.ai.ollama.embedding.options.model-version:1.0.0}")
     private String embeddingModelVersion;
+    private static final int GRAPH_EXTRACTION_CONCURRENCY = 2;
 
-    /**
-     * Выполняет полный, транзакционный и версионируемый процесс индексации документа.
-     *
-     * @param request DTO с данными для индексации.
-     * @return {@link Mono<Void>}, завершающийся после выполнения индексации.
-     */
     @Transactional
     public Mono<Void> process(IndexingRequest request) {
         log.info("Запуск версионируемого конвейера индексации для источника: '{}', ID: {}",
@@ -72,13 +65,11 @@ public class IndexingPipelineService {
                     Map<String, Object> baseMetadata = new HashMap<>();
                     Optional.ofNullable(request.metadata()).ifPresent(baseMetadata::putAll);
 
-                    // === Security Metadata Enhancement ===
                     baseMetadata.putIfAbsent("is_public", false);
                     if (!baseMetadata.containsKey("owner")) {
                         log.warn("Документ '{}' индексируется без указания владельца (owner). Устанавливается 'system'.", request.sourceName());
                         baseMetadata.put("owner", "system");
                     }
-                    // ======================================
 
                     baseMetadata.put("source", request.sourceName());
                     baseMetadata.put("documentId", request.documentId());
@@ -93,40 +84,48 @@ public class IndexingPipelineService {
                         return Mono.empty();
                     }
 
-                    return Mono.fromRunnable(() -> {
-                                vectorStore.add(chunks);
-                                vectorCacheService.evictAll();
-                                log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
-                                        request.sourceName(), savedVersion.getId(), chunks.size());
-                            })
-                            .thenMany(Flux.fromIterable(chunks))
-                            .flatMap(chunk ->
-                                    knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
-                                            .doOnNext(result -> {
-                                                KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
-                                                if (graph == null) return;
+                    // 1. Индексация в Vector Store (быстро)
+                    Mono<Void> vectorIndexing = Mono.fromRunnable(() -> {
+                        vectorStore.add(chunks);
+                        vectorCacheService.evictAll();
+                        log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
+                                request.sourceName(), savedVersion.getId(), chunks.size());
+                    });
 
-                                                if (graph.nodes() != null) {
-                                                    graph.nodes().forEach(node ->
-                                                            graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe()
-                                                    );
-                                                }
-                                                if (graph.relationships() != null) {
-                                                    graph.relationships().forEach(rel -> {
-                                                        GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
-                                                        GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
-                                                        graphStorageService.createRelationship(sourceNode, targetNode, rel.type()).subscribe();
-                                                    });
-                                                }
-                                            })
+                    // 2. Извлечение Графа Знаний (медленно, требует LLM и Neo4j)
+                    // Используем flatMap с параметром concurrency для ограничения нагрузки
+                    Mono<Void> graphExtraction = Flux.fromIterable(chunks)
+                            .flatMap(chunk ->
+                                            knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
+                                                    .doOnNext(result -> {
+                                                        KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
+                                                        if (graph == null) return;
+
+                                                        if (graph.nodes() != null) {
+                                                            graph.nodes().forEach(node ->
+                                                                    graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe()
+                                                            );
+                                                        }
+                                                        if (graph.relationships() != null) {
+                                                            graph.relationships().forEach(rel -> {
+                                                                GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
+                                                                GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
+                                                                graphStorageService.createRelationship(sourceNode, targetNode, rel.type()).subscribe();
+                                                            });
+                                                        }
+                                                    }),
+                                    GRAPH_EXTRACTION_CONCURRENCY // Ограничение параллелизма
                             )
                             .then();
+                    return vectorIndexing
+                            .then(graphExtraction)
+                            .onErrorResume(e -> {
+                                log.error("Ошибка при построении графа знаний для документа '{}'. Векторный индекс сохранен.", request.sourceName(), e);
+                                return Mono.empty();
+                            });
                 });
     }
 
-    /**
-     * Асинхронно удаляет все чанки, связанные с документом.
-     */
     @Transactional
     public Mono<Void> delete(IndexingRequest request) {
         log.info("Запуск удаления чанков для документа ID: {}", request.documentId());
@@ -142,9 +141,6 @@ public class IndexingPipelineService {
                 .then();
     }
 
-    /**
-     * Асинхронно удаляет все чанки для списка идентификаторов документов.
-     */
     @Transactional
     public Mono<Long> delete(List<String> documentIds) {
         log.info("Запуск удаления чанков для {} документов.", documentIds.size());
@@ -157,13 +153,6 @@ public class IndexingPipelineService {
                 });
     }
 
-    /**
-     * Находит все ID документов в векторном хранилище, соответствующие заданному критерию метаданных.
-     *
-     * @param key   Ключ метаданных (например, "space_key").
-     * @param value Значение метаданных (например, "DS").
-     * @return Mono со списком ID документов.
-     */
     public Mono<List<String>> findDocumentIdsByMetadata(String key, String value) {
         return vectorStoreRepository.findDocumentIdsByMetadata(key, value)
                 .collectList();

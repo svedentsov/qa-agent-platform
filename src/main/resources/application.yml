@@ -236,7 +236,10 @@ app:
       - "text/xml"
       - "application/pdf"
       - "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      - "application/msword"
       - "text/x-java-source"
+      - "text/yaml"
+      - "application/yaml"
 
   llm:
     fallback-model: "phi3"
@@ -332,8 +335,8 @@ app:
 
   ingestion:
     chunking:
-      default-chunk-size: 350
-      chunk-overlap: 50
+      default-chunk-size: 256
+      chunk-overlap: 40
 
   rag:
     no-context-strategy: fixed

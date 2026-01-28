@@ -55,7 +55,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         isUploading
     });
 
-    // Логика таймера (можно было бы вынести выше, но для UI допустимо здесь)
+    // Логика таймера
     const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
     const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
 
@@ -131,7 +131,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileInputChange}
-                accept=".txt,.md,.json,.java,.log,.xml,.yaml,.yml"
+                accept=".txt,.md,.json,.java,.log,.xml,.yaml,.yml,.pdf,.docx,.doc"
                 style={{ display: 'none' }}
                 disabled={isLoading || isUploading}
                 aria-hidden="true"

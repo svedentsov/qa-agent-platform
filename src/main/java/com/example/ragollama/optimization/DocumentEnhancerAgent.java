@@ -8,6 +8,7 @@ import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
+import com.example.ragollama.shared.tokenization.TokenizationService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,9 +30,6 @@ import java.util.UUID;
 
 /**
  * Агент для обогащения документов метаданными (summary, keywords, KVI).
- * <p>
- * Выполняет ресурсоемкие операции по анализу и оценке документов в фоновом режиме,
- * предвычисляя метаданные для ускорения RAG-конвейера в реальном времени.
  */
 @Slf4j
 @Component
@@ -46,34 +44,26 @@ public class DocumentEnhancerAgent implements ToolAgent {
     private final JsonExtractorUtil jsonExtractorUtil;
     private final KnowledgeValueAssessorAgent valueAssessorAgent;
     private final VectorStore vectorStore;
+    private final TokenizationService tokenizationService;
 
-    /**
-     * {@inheritDoc}
-     */
+    // Снижаем лимит до 2048 токенов. Это безопасно даже для моделей с окном 4k.
+    private static final int MAX_ANALYSIS_TOKENS = 2048;
+
     @Override
     public String getName() {
         return "document-enhancer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Для документа генерирует саммари, ключевые слова и KVI, обновляя его метаданные.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("candidateChunkIds") || context.payload().containsKey("document_text");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
@@ -104,7 +94,6 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     private Mono<String> enhanceDocumentInDb(UUID chunkId) {
-        // Оборачиваем блокирующий similaritySearch
         return Mono.fromCallable(() -> {
                     Filter.Expression filter = new Filter.Expression(Filter.ExpressionType.EQ, new Filter.Key("id"), new Filter.Value(chunkId.toString()));
                     SearchRequest request = SearchRequest.builder()
@@ -148,7 +137,16 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     private Mono<EnhancedMetadata> generateSummaryAndKeywords(String text) {
-        return promptService.renderAsync("documentEnhancerPrompt", Map.of("document_text", text))
+        // Логируем размер до и после обрезки
+        int originalTokens = tokenizationService.countTokens(text);
+        String safeText = tokenizationService.truncate(text, MAX_ANALYSIS_TOKENS);
+        int safeTokens = tokenizationService.countTokens(safeText);
+
+        if (originalTokens > MAX_ANALYSIS_TOKENS) {
+            log.info("Текст для DocumentEnhancer обрезан: {} -> {} токенов.", originalTokens, safeTokens);
+        }
+
+        return promptService.renderAsync("documentEnhancerPrompt", Map.of("document_text", safeText))
                 .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()));
     }

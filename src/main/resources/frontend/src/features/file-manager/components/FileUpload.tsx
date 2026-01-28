@@ -46,7 +46,7 @@ export const FileUpload: FC<FileUploadProps> = ({ onUpload, isUploading, isDragg
         ref={fileInputRef}
         onChange={handleFileChange}
         style={{ display: 'none' }}
-        accept=".txt,.md,.json,.csv,.pdf,.docx,.java,.log,.xml,.yaml,.yml"
+        accept=".txt,.md,.json,.csv,.pdf,.docx,.doc,.java,.log,.xml,.yaml,.yml"
         disabled={isUploading}
       />
       <div className={`${styles.dropzone} ${isDragging ? styles.dragging : ''}`}>

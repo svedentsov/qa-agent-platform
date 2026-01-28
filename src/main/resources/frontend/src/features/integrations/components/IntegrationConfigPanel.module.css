@@ -22,7 +22,6 @@
     width: 500px;
     background-color: hsl(var(--background));
     border-left: 1px solid hsl(var(--border));
-    /* ИЗМЕНЕНИЕ: Убираем тень слева */
     box-shadow: none;
     z-index: 20;
     display: flex;

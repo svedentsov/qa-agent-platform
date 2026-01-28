@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import React, { FC, memo, KeyboardEvent } from 'react';
 import { Cpu } from 'lucide-react';
 import { AgentDefinition } from '../../../types';
 import { AgentLevelIndicator } from './AgentLevelIndicator';
@@ -9,10 +9,15 @@ interface AgentListItemProps {
   onTest: () => void;
 }
 
-/**
- * Строка таблицы агентов.
- */
-export const AgentListItem: FC<AgentListItemProps> = ({ agent, onTest }) => {
+export const AgentListItem: FC<AgentListItemProps> = memo(({ agent, onTest }) => {
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onTest();
+    }
+  };
+
   return (
       <div
         role="row"
@@ -20,11 +25,12 @@ export const AgentListItem: FC<AgentListItemProps> = ({ agent, onTest }) => {
         onClick={onTest}
         title={`Нажмите для тестирования агента ${agent.name}`}
         tabIndex={0}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onTest()}
+        onKeyDown={handleKeyDown}
+        aria-label={`${agent.name}, уровень ${agent.level}`}
       >
         <div role="gridcell">
             <div className={styles.mainInfo}>
-              <div className={styles.iconWrapper}>
+              <div className={styles.iconWrapper} aria-hidden="true">
                 <Cpu size={18} />
               </div>
               <h3 className={styles.agentName}>{agent.name}</h3>
@@ -40,4 +46,6 @@ export const AgentListItem: FC<AgentListItemProps> = ({ agent, onTest }) => {
         </div>
       </div>
   );
-};
+});
+
+AgentListItem.displayName = 'AgentListItem';

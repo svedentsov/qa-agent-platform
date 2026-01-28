@@ -15,6 +15,9 @@ import java.util.List;
  * @param finalPrompt           Полный текст промпта, отправленного в LLM.
  * @param trustScoreReport      Отчет об оценке доверия к ответу.
  * @param validationReport      Отчет от AI-критика о качестве ответа.
+ * @param totalTokens           Количество использованных токенов (опционально).
+ * @param durationMs            Время генерации в мс (опционально).
+ * @param modelName             Имя модели (опционально).
  */
 @Schema(description = "Результат работы RAG-сервиса")
 public record RagAnswer(
@@ -23,16 +26,16 @@ public record RagAnswer(
         List<QueryFormationStep> queryFormationHistory,
         String finalPrompt,
         TrustScoreReport trustScoreReport,
-        ValidationReport validationReport
+        ValidationReport validationReport,
+        Integer totalTokens,
+        Long durationMs,
+        String modelName
 ) {
-    /**
-     * Конструктор для создания ответа без отчетов о качестве.
-     * @param answer                Финальный текстовый ответ.
-     * @param sourceCitations       Список использованных источников.
-     * @param queryFormationHistory История трансформации исходного запроса пользователя.
-     * @param finalPrompt           Полный текст промпта, отправленного в LLM.
-     */
     public RagAnswer(String answer, List<SourceCitation> sourceCitations, List<QueryFormationStep> queryFormationHistory, String finalPrompt) {
-        this(answer, sourceCitations, queryFormationHistory, finalPrompt, null, null);
+        this(answer, sourceCitations, queryFormationHistory, finalPrompt, null, null, null, null, null);
+    }
+
+    public RagAnswer(String answer, List<SourceCitation> sourceCitations, List<QueryFormationStep> queryFormationHistory, String finalPrompt, TrustScoreReport trustScoreReport, ValidationReport validationReport) {
+        this(answer, sourceCitations, queryFormationHistory, finalPrompt, trustScoreReport, validationReport, null, null, null);
     }
 }

@@ -2,6 +2,7 @@ package com.example.ragollama.web;
 
 import com.example.ragollama.indexing.IndexingPipelineService;
 import com.example.ragollama.indexing.IndexingRequest;
+import com.example.ragollama.ingestion.ContentExtractionService;
 import com.example.ragollama.shared.exception.AccessDeniedException;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
@@ -20,7 +21,6 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -32,9 +32,6 @@ import java.util.UUID;
 
 /**
  * Сервисный слой для инкапсуляции бизнес-логики управления файлами.
- * <p>
- * Метод `uploadFile` теперь является идемпотентным: он обновляет существующий
- * файл или создает новый, если он не существует, предотвращая ошибки дубликатов.
  */
 @Service
 @Slf4j
@@ -45,6 +42,7 @@ public class FileManagerService {
     private final FileManagerProperties properties;
     private final IndexingPipelineService indexingPipelineService;
     private final DatabaseClient databaseClient;
+    private final ContentExtractionService contentExtractionService; // Внедряем новый сервис
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -62,15 +60,6 @@ public class FileManagerService {
         }
     }
 
-    /**
-     * Идемпотентно загружает или обновляет файл.
-     * <p>
-     * Сначала ищет файл по имени и пользователю. Если файл найден, он обновляется.
-     * Если нет — создается новая запись. Все операции выполняются в одной транзакции.
-     *
-     * @param filePart Загружаемый файл.
-     * @return Mono с метаданными сохраненного или обновленного файла.
-     */
     @Transactional
     public Mono<FileMetadata> uploadFile(FilePart filePart) {
         String username = getCurrentUsername();
@@ -106,21 +95,28 @@ public class FileManagerService {
     }
 
     private Mono<FileMetadata> saveAndIndexFile(FilePart filePart, Path destination, FileMetadata metadata) {
+        // 1. Сохраняем файл на диск
         return filePart.transferTo(destination)
-                .then(Mono.fromCallable(() -> Files.readString(destination, StandardCharsets.UTF_8))
+                // 2. Считываем и извлекаем текст (даже из PDF/Word)
+                .then(Mono.fromCallable(() -> contentExtractionService.extractContent(destination, metadata.getMimeType()))
                         .subscribeOn(Schedulers.boundedElastic())
                 )
                 .flatMap(fileContent -> {
-                    metadata.setFileSize((long) fileContent.getBytes(StandardCharsets.UTF_8).length);
-                    // updatedAt будет обновлен автоматически через @LastModifiedDate
+                    // Обновляем размер файла на основе того, что реально записалось на диск (бинарный размер)
+                    try {
+                        metadata.setFileSize(Files.size(destination));
+                    } catch (IOException e) {
+                        log.warn("Не удалось получить размер файла", e);
+                        metadata.setFileSize(0L);
+                    }
 
                     return fileMetadataRepository.save(metadata)
                             .doOnSuccess(savedMetadata -> {
-                                log.info("Файл {} сохранен/обновлен на диске и в БД. Запуск переиндексации...", savedMetadata.getFileName());
+                                log.info("Файл {} сохранен. Запуск индексации...", savedMetadata.getFileName());
                                 IndexingRequest indexingRequest = new IndexingRequest(
                                         savedMetadata.getId().toString(),
                                         savedMetadata.getFileName(),
-                                        fileContent,
+                                        fileContent, // Передаем извлеченный текст
                                         Map.of("doc_type", "user_file", "user", savedMetadata.getUserName())
                                 );
                                 indexingPipelineService.process(indexingRequest).subscribe(
@@ -130,6 +126,8 @@ public class FileManagerService {
                             });
                 });
     }
+
+    // ... методы getFilesForUser, deleteFiles без изменений ...
 
     @Transactional(readOnly = true)
     public Mono<Page<FileMetadata>> getFilesForUser(Pageable pageable, String query) {
@@ -212,7 +210,10 @@ public class FileManagerService {
                     if (!metadata.getUserName().equals(username)) {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
-                    return readFileContent(Path.of(metadata.getFilePath()));
+                    // Используем экстрактор для получения читаемого текста (например, из PDF)
+                    return Mono.fromCallable(() ->
+                            contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
+                    ).subscribeOn(Schedulers.boundedElastic());
                 });
     }
 
@@ -221,17 +222,6 @@ public class FileManagerService {
         if (!properties.getAllowedMimeTypes().contains(mimeType)) {
             throw new IllegalArgumentException("Недопустимый тип файла: " + mimeType);
         }
-    }
-
-    private Mono<String> readFileContent(Path path) {
-        return Mono.fromCallable(() -> {
-            try {
-                return Files.readString(path);
-            } catch (IOException e) {
-                log.error("Не удалось прочитать файл: {}", path, e);
-                throw new RuntimeException("Ошибка чтения файла: " + path.getFileName(), e);
-            }
-        }).subscribeOn(Schedulers.boundedElastic());
     }
 
     private String getCurrentUsername() {

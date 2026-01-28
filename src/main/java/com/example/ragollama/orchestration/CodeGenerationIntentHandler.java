@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 
 /**
  * Обработчик для намерения "Генерация кода".
- * Адаптирован для поддержки любого языка программирования и неблокирующего создания промптов.
  */
 @Service
 @Slf4j
@@ -32,7 +31,6 @@ public class CodeGenerationIntentHandler implements IntentHandler {
     private final DialogManager dialogManager;
     private final ChatHistoryService chatHistoryService;
 
-    // Регулярка для поиска языка в начале markdown блока: ```python
     private static final Pattern CODE_BLOCK_LANGUAGE_PATTERN = Pattern.compile("^\\s*```(\\w+)");
 
     @Override
@@ -47,9 +45,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                         chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                                 .flatMap(history -> codeGenerationService.generateCode(request.toCodeGenerationRequest())
                                         .flatMap(response -> {
-                                            // Пытаемся определить язык из сгенерированного контента
                                             String detectedLang = detectLanguage(response.generatedCode());
-
                                             return dialogManager.saveTurn(
                                                     session,
                                                     request.query(),
@@ -59,10 +55,11 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                                             ).thenReturn(new UniversalSyncResponse(
                                                     null,
                                                     response.generatedCode(),
-                                                    detectedLang, // Используем определенный язык
+                                                    detectedLang,
                                                     null, null,
                                                     response.finalPrompt(),
-                                                    null, canHandle(), null
+                                                    null, canHandle(), null,
+                                                    null, null, null
                                             ));
                                         }))
                 ).toFuture();
@@ -107,16 +104,12 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                 );
     }
 
-    /**
-     * Извлекает название языка из первой строки markdown блока.
-     * Пример: ```python -> python
-     */
     private String detectLanguage(String code) {
-        if (code == null || code.isBlank()) return "java"; // Fallback по умолчанию
+        if (code == null || code.isBlank()) return "java";
         Matcher matcher = CODE_BLOCK_LANGUAGE_PATTERN.matcher(code);
         if (matcher.find()) {
             return matcher.group(1).toLowerCase();
         }
-        return "java"; // Fallback если язык не указан
+        return "java";
     }
 }

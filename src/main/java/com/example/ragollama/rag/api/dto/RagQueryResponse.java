@@ -11,14 +11,6 @@ import java.util.UUID;
 
 /**
  * DTO для полного (не-потокового) ответа на RAG-запрос.
- *
- * @param answer                Финальный текстовый ответ, сгенерированный LLM.
- * @param sourceCitations       Список структурированных цитат, подтверждающих ответ.
- * @param sessionId             Идентификатор сессии для продолжения диалога.
- * @param queryFormationHistory Детальная история шагов обработки исходного запроса.
- * @param finalPrompt           Полный текст промпта, отправленного в LLM.
- * @param trustScoreReport      Отчет об оценке доверия к ответу.
- * @param validationReport      Отчет от AI-критика о качестве ответа.
  */
 @Schema(description = "DTO ответа на RAG-запрос")
 public record RagQueryResponse(
@@ -28,6 +20,9 @@ public record RagQueryResponse(
         List<QueryFormationStep> queryFormationHistory,
         String finalPrompt,
         TrustScoreReport trustScoreReport,
-        ValidationReport validationReport
+        ValidationReport validationReport,
+        Integer totalTokens,
+        Long durationMs,
+        String modelName
 ) {
 }

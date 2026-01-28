@@ -12,9 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 
 /**
- * Типобезопасная конфигурация для файлового менеджера и связанных с файлами операций.
- * Этот класс является "чистым" DTO. Его регистрация как Spring-бина
- * управляется централизованно через @EnableConfigurationProperties.
+ * Типобезопасная конфигурация для файлового менеджера.
  */
 @ConfigurationProperties(prefix = "app.file-storage")
 @Validated
@@ -29,8 +27,7 @@ public class FileManagerProperties {
     private String uploadDir;
 
     /**
-     * Корневая директория, в рамках которой разрешены операции
-     * агента FileSystemAgent. По умолчанию - корень проекта.
+     * Корневая директория проекта (для агентов, работающих с кодом).
      */
     @NotBlank
     private String projectRootDir = ".";

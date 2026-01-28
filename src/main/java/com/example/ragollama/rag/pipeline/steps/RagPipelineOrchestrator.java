@@ -59,13 +59,10 @@ public class RagPipelineOrchestrator {
                 .orElseThrow(() -> new IllegalStateException("GenerationStep not found required for streaming"));
     }
 
-    /**
-     * Асинхронный RAG. Выполняет шаги конвейера линейно.
-     */
-    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
+    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds) {
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds);
 
             return executePipeline(initialContext)
                     .doOnNext(finalContext -> {
@@ -79,11 +76,7 @@ public class RagPipelineOrchestrator {
         });
     }
 
-    /**
-     * Выполняет все шаги конвейера последовательно.
-     */
     private Mono<RagFlowContext> executePipeline(RagFlowContext initialContext) {
-        // Flux.fromIterable + reduce = Линейное выполнение асинхронных задач
         return Flux.fromIterable(pipelineSteps)
                 .reduce(Mono.just(initialContext), (contextMono, step) ->
                         contextMono.flatMap(ctx ->
@@ -96,32 +89,20 @@ public class RagPipelineOrchestrator {
                 .flatMap(mono -> mono);
     }
 
-    /**
-     * Обработка RAG в потоковом режиме.
-     * <p>
-     * Примечание: Стриминг по своей природе сложнее для композиции, так как требует
-     * возврата Flux<Chunk> вместо Mono<Context>. Здесь мы пока оставляем специализированную
-     * логику, но выполняем Pre-Generation шаги через общий механизм.
-     */
-    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId) {
+    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds) {
         return Flux.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId);
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds);
 
-            // Выполняем все шаги ДО генерации (Pre-Generation), используя общий пайплайн.
-            // Нам нужно отфильтровать CompositeStep, так как он не поддерживает стриминг,
-            // и выполнить шаги до Order(40).
             List<RagPipelineStep> preGenSteps = pipelineSteps.stream()
                     .filter(step -> !(step instanceof RobustGenerationCompositeStep))
-                    // Пропускаем шаги, которые должны идти после генерации (если такие будут)
-                    // В текущей конфигурации Generation - это Order(40), все что меньше - pre-gen.
                     .toList();
 
             return executeSteps(initialContext, preGenSteps).flatMapMany(context -> {
                 ResponseAccumulator accumulator = new ResponseAccumulator();
 
                 return generationStep.generateStructuredStream(
-                                context.finalPrompt(), // Note: AugmentationStep (Order 38) уже должен заполнить это
+                                context.finalPrompt(),
                                 context.rerankedDocuments(),
                                 extractQueryHistory(context)
                         )
@@ -153,9 +134,12 @@ public class RagPipelineOrchestrator {
                 cleanAnswer,
                 accumulator.getCitations(),
                 extractQueryHistory(context),
-                finalPrompt
+                finalPrompt,
+                null, null, // Trust/Validation reports skipped for stream
+                accumulator.getTotalTokens(), // <--- NEW
+                accumulator.getDurationMs(),  // <--- NEW
+                accumulator.getModelName()    // <--- NEW
         );
-        // Запускаем пост-процессинг
         triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.rerankedDocuments(), finalPrompt);
     }
 
@@ -182,6 +166,11 @@ public class RagPipelineOrchestrator {
         private final List<SourceCitation> citations = new ArrayList<>();
         private String finalPrompt;
 
+        // Новые поля для метрик
+        private Integer totalTokens;
+        private Long durationMs;
+        private String modelName;
+
         void append(StreamingResponsePart part) {
             if (part instanceof StreamingResponsePart.Content content) {
                 textBuilder.append(content.text());
@@ -190,6 +179,11 @@ public class RagPipelineOrchestrator {
                 if (sources.finalPrompt() != null) {
                     this.finalPrompt = sources.finalPrompt();
                 }
+            } else if (part instanceof StreamingResponsePart.Statistics stats) {
+                // Захватываем статистику
+                this.totalTokens = stats.totalTokens();
+                this.durationMs = stats.durationMs();
+                this.modelName = stats.model();
             }
         }
 

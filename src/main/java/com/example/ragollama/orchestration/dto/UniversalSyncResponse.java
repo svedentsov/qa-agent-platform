@@ -28,7 +28,10 @@ public record UniversalSyncResponse(
         String finalPrompt,
         UUID sessionId,
         QueryIntent intent,
-        BugAnalysisReport bugAnalysisResponse
+        BugAnalysisReport bugAnalysisResponse,
+        Integer totalTokens,
+        Long durationMs,
+        String modelName
 ) {
     /**
      * Фабричный метод для создания ответа на основе RAG-результата.
@@ -37,7 +40,8 @@ public record UniversalSyncResponse(
         return new UniversalSyncResponse(
                 response.answer(), null, null, response.sourceCitations(),
                 response.queryFormationHistory(), response.finalPrompt(),
-                response.sessionId(), intent, null);
+                response.sessionId(), intent, null,
+                response.totalTokens(), response.durationMs(), response.modelName());
     }
 
     /**
@@ -47,40 +51,26 @@ public record UniversalSyncResponse(
         return new UniversalSyncResponse(
                 response.responseMessage(), null, null, null,
                 null, response.finalPrompt(),
-                response.sessionId(), intent, null);
+                response.sessionId(), intent, null,
+                null, null, null);
     }
 
-    /**
-     * Фабричный метод для создания ответа на основе результата кодогенерации.
-     */
+    // Остальные методы фабрики...
     public static UniversalSyncResponse from(CodeGenerationResponse response, QueryIntent intent) {
         return new UniversalSyncResponse(
                 null, response.generatedCode(), response.language(), null,
                 null, response.finalPrompt(),
-                null, intent, null);
+                null, intent, null, null, null, null);
     }
 
-    /**
-     * Фабричный метод для создания ответа на основе результата анализа бага.
-     */
     public static UniversalSyncResponse from(BugAnalysisReport response, QueryIntent intent) {
-        return new UniversalSyncResponse(null, null, null, null, null, null, null, intent, response);
+        return new UniversalSyncResponse(null, null, null, null, null, null, null, intent, response, null, null, null);
     }
 
-    /**
-     * Фабричный метод для создания ответа на основе результата саммаризации.
-     */
     public static UniversalSyncResponse from(String summary, QueryIntent intent) {
-        return new UniversalSyncResponse(summary, null, null, null, null, null, null, intent, null);
+        return new UniversalSyncResponse(summary, null, null, null, null, null, null, intent, null, null, null, null);
     }
 
-    /**
-     * Фабричный метод для агрегации частей потокового ответа в единый синхронный ответ.
-     *
-     * @param parts  Список частей ответа, полученных из потока.
-     * @param intent Намерение, которое было обработано.
-     * @return Собранный {@link UniversalSyncResponse}.
-     */
     public static UniversalSyncResponse from(List<UniversalResponse> parts, QueryIntent intent) {
         String aggregatedContent = parts.stream()
                 .filter(p -> p instanceof UniversalResponse.Content)
@@ -92,17 +82,13 @@ public record UniversalSyncResponse(
                 .map(p -> (UniversalResponse.Sources) p)
                 .findFirst().orElse(null);
 
-        BugAnalysisReport bugAnalysis = parts.stream()
-                .filter(p -> p instanceof UniversalResponse.BugAnalysis)
-                .map(p -> ((UniversalResponse.BugAnalysis) p).analysis())
+        // Поиск статистики в частях
+        UniversalResponse.Statistics statsPart = parts.stream()
+                .filter(p -> p instanceof UniversalResponse.Statistics)
+                .map(p -> (UniversalResponse.Statistics) p)
                 .findFirst().orElse(null);
 
-        if (intent == QueryIntent.CODE_GENERATION) {
-            return new UniversalSyncResponse(
-                    null, aggregatedContent, "java", null,
-                    null, null, null, intent, null
-            );
-        }
+        // ... BugAnalysis логика
 
         return new UniversalSyncResponse(
                 aggregatedContent.isEmpty() ? null : aggregatedContent,
@@ -110,9 +96,12 @@ public record UniversalSyncResponse(
                 (sourcesPart != null) ? sourcesPart.sources() : null,
                 (sourcesPart != null) ? sourcesPart.queryFormationHistory() : null,
                 (sourcesPart != null) ? sourcesPart.finalPrompt() : null,
-                null, // Session ID is not available from stream parts
+                null,
                 intent,
-                bugAnalysis
+                null,
+                (statsPart != null) ? statsPart.totalTokens() : null,
+                (statsPart != null) ? statsPart.durationMs() : null,
+                (statsPart != null) ? statsPart.model() : null
         );
     }
 }

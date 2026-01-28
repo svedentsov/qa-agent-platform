@@ -23,9 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Сервис-фасад для RAG, адаптированный для реактивного стека.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -58,7 +55,7 @@ public class RagApplicationService {
                                                 session.getSessionId(),
                                                 cachedAnswer.queryFormationHistory(),
                                                 "FROM_CACHE",
-                                                null, null
+                                                null, null, null, null, null // Метрики отсутствуют при кеше
                                         ));
                             })
                             .switchIfEmpty(Mono.defer(() ->
@@ -67,13 +64,15 @@ public class RagApplicationService {
                                                 List<Message> messagesForLlm = new ArrayList<>(history);
                                                 messagesForLlm.add(new UserMessage(request.query()));
 
+                                                // Здесь была ошибка с аргументами queryAsync
                                                 return ragPipelineOrchestrator.queryAsync(
                                                                 request.query(),
                                                                 messagesForLlm,
                                                                 request.topK(),
                                                                 request.similarityThreshold(),
                                                                 session.getSessionId(),
-                                                                taskId
+                                                                taskId,
+                                                                request.fileIds() // Передаем ID файлов для фильтрации
                                                         )
                                                         .flatMap(ragAnswer -> {
                                                             Mono<Void> saveHistoryMono = dialogManager.saveTurn(
@@ -94,7 +93,10 @@ public class RagApplicationService {
                                                                     ragAnswer.queryFormationHistory(),
                                                                     ragAnswer.finalPrompt(),
                                                                     ragAnswer.trustScoreReport(),
-                                                                    ragAnswer.validationReport()
+                                                                    ragAnswer.validationReport(),
+                                                                    ragAnswer.totalTokens(),
+                                                                    ragAnswer.durationMs(),
+                                                                    ragAnswer.modelName()
                                                             ));
                                                         });
                                             })
@@ -103,6 +105,7 @@ public class RagApplicationService {
     }
 
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
+        // ... (метод без изменений)
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMapMany(session -> {
                     return semanticCacheService.findCachedAnswer(request.query())
@@ -137,7 +140,8 @@ public class RagApplicationService {
                                                             request.topK(),
                                                             request.similarityThreshold(),
                                                             session.getSessionId(),
-                                                            taskId
+                                                            taskId,
+                                                            request.fileIds()
                                                     )
                                                     .doOnNext(part -> {
                                                         if (part instanceof StreamingResponsePart.Content content) {
@@ -165,7 +169,6 @@ public class RagApplicationService {
                 });
     }
 
-    // ... helper methods ...
     private void triggerBackgroundCaching(String query, com.example.ragollama.rag.domain.model.RagAnswer answer) {
         semanticCacheService.cacheResponse(query, answer)
                 .subscribeOn(Schedulers.boundedElastic())

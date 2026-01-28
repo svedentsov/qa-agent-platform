@@ -34,6 +34,7 @@ ext {
     jsoupVersion = '1.17.2'
     javaDiffUtilsVersion = '4.12'
     apacheHttpClient5Version = '5.3.1'
+    tikaVersion = '2.9.2'
 }
 
 repositories {
@@ -71,6 +72,10 @@ dependencies {
     // Локальные ML модели для Reranking (Cross-Encoder)
     implementation "ai.djl.pytorch:pytorch-engine:0.29.0"
     implementation "ai.djl.huggingface:tokenizers:${djlVersion}"
+
+    // Apache Tika для парсинга документов (PDF, DOCX)
+    implementation "org.apache.tika:tika-core:${tikaVersion}"
+    implementation "org.apache.tika:tika-parsers-standard-package:${tikaVersion}"
 
     // Database & Persistence
     runtimeOnly "org.postgresql:postgresql"

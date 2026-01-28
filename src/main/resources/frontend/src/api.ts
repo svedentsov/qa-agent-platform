@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, SimulationResult, PromptSummary, OllamaModel, OllamaModelDetails } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, PromptSummary, OllamaModel, OllamaModelDetails } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -214,7 +214,7 @@ export async function* streamChatResponse(
     signal: AbortSignal,
     history: Message[],
     fileIds?: string[],
-    parentMessageId?: string // Добавлен параметр для регенерации
+    parentMessageId?: string
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
@@ -227,8 +227,8 @@ export async function* streamChatResponse(
             query,
             sessionId,
             history: historyDto,
-            fileIds,
-            parentMessageId // Передаем на сервер
+            fileIds, // Убеждаемся, что передаем их в теле
+            parentMessageId
         }),
         signal,
     });

@@ -24,8 +24,7 @@ import java.util.UUID;
         @JsonSubTypes.Type(value = UniversalResponse.Done.class, name = "done"),
         @JsonSubTypes.Type(value = UniversalResponse.Error.class, name = "error"),
         @JsonSubTypes.Type(value = UniversalResponse.BugAnalysis.class, name = "bugAnalysis"),
-        @JsonSubTypes.Type(value = UniversalResponse.Statistics.class, name = "stats")
-})
+        @JsonSubTypes.Type(value = UniversalResponse.Statistics.class, name = "stats")})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public sealed interface UniversalResponse {
 
@@ -51,10 +50,10 @@ public sealed interface UniversalResponse {
     static UniversalResponse from(StreamingResponsePart part) {
         return switch (part) {
             case StreamingResponsePart.Content c -> new Content(c.text());
-            case StreamingResponsePart.Sources s ->
-                    new Sources(s.sources(), s.queryFormationHistory(), s.finalPrompt());
+            case StreamingResponsePart.Sources s -> new Sources(s.sources(), s.queryFormationHistory(), s.finalPrompt());
             case StreamingResponsePart.Done d -> new Done(d.message());
             case StreamingResponsePart.Error e -> new Error(e.message());
+            case StreamingResponsePart.Statistics s -> new Statistics(s.model(), s.totalTokens(), s.durationMs(), s.tokensPerSecond());
         };
     }
 

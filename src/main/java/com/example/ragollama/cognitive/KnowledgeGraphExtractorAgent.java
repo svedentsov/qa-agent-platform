@@ -5,6 +5,7 @@ import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
+import com.example.ragollama.shared.tokenization.TokenizationService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,8 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * L3 Агент-Специалист, который извлекает из текста структурированные знания
- * в виде графа (сущности и связи) для загрузки в Neo4j.
+ * L3 Агент-Специалист, который извлекает из текста структурированные знания.
  */
 @Slf4j
 @Component
@@ -34,71 +34,47 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
+    private final TokenizationService tokenizationService;
+    private static final int MAX_INPUT_TOKENS = 1024;
 
-    /**
-     * DTO для представления графа знаний, извлеченного из текста.
-     *
-     * @param nodes         Список узлов (сущностей).
-     * @param relationships Список связей между узлами.
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record KnowledgeGraph(List<GraphNode> nodes, List<GraphRelationship> relationships) {
     }
 
-    /**
-     * DTO для одного узла в графе.
-     *
-     * @param id         Уникальный идентификатор узла.
-     * @param label      Тип узла (e.g., "Component").
-     * @param properties Карта свойств узла.
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GraphNode(String id, String label, Map<String, Object> properties) {
     }
 
-    /**
-     * DTO для одной связи в графе.
-     *
-     * @param source ID исходного узла.
-     * @param target ID целевого узла.
-     * @param type   Тип связи (e.g., "USES").
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GraphRelationship(String source, String target, String type) {
     }
 
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-graph-extractor";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Извлекает из текста сущности и связи для построения графа знаний.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("text_content");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String textContent = (String) context.payload().get("text_content");
-        return promptService.renderAsync("knowledgeGraphExtractorPrompt", Map.of("text_content", textContent))
+        int originalTokens = tokenizationService.countTokens(textContent);
+        String safeText = tokenizationService.truncate(textContent, MAX_INPUT_TOKENS);
+        int safeTokens = tokenizationService.countTokens(safeText);
+        if (originalTokens > MAX_INPUT_TOKENS) {
+            log.info("Текст для KnowledgeGraphExtractor обрезан: {} -> {} токенов.", originalTokens, safeTokens);
+        }
+        return promptService.renderAsync("knowledgeGraphExtractorPrompt", Map.of("text_content", safeText))
                 .flatMap(promptString -> {
                     return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
                 })

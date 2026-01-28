@@ -59,10 +59,10 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString()
         };
 
-        // 1. Оптимистичное обновление списка СООБЩЕНИЙ в текущем чате
+        // 1. Оптимистичное обновление списка СООБЩЕНИЙ
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);
 
-        // 2. Оптимистичное обновление САЙДБАРА (списка сессий)
+        // 2. Оптимистичное обновление САЙДБАРА
         queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
             if (!oldSessions) return [];
 
@@ -70,14 +70,13 @@ const useMessageSender = (sessionId: string) => {
                 if (session.sessionId === sessionId) {
                     return {
                         ...session,
-                        lastMessageContent: inputText, // Сразу показываем текст пользователя
-                        lastMessageTimestamp: new Date().toISOString() // Обновляем время
+                        lastMessageContent: inputText,
+                        lastMessageTimestamp: new Date().toISOString()
                     };
                 }
                 return session;
             });
 
-            // Сортируем, чтобы активный чат прыгнул вверх
             return updatedSessions.sort((a, b) => {
                 const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
                 const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
@@ -85,7 +84,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        // Запуск стрима. Передаем историю без assistantMessage, так как он еще пуст
+        // Запуск стрима. Передаем fileIds!
         startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds);
     }, [queryClient, sessionId, startStream]);
 
@@ -97,35 +96,27 @@ const useMessageSender = (sessionId: string) => {
         // Определение контекста для регенерации
         if (messageToRegenerate.type === 'assistant') {
             if (!messageToRegenerate.parentId) {
-                // Если у ассистента нет родителя (очень старые чаты), берем предыдущее сообщение как родителя
                 const index = currentMessages.findIndex(m => m.id === messageToRegenerate.id);
                 if (index > 0) {
                      userMessage = currentMessages[index - 1];
                      parentMessageId = userMessage.id;
                      historySlice = currentMessages.slice(0, index);
                 } else {
-                    return; // Невозможно определить контекст
+                    return;
                 }
             } else {
                 const parentIndex = currentMessages.findIndex(m => m.id === messageToRegenerate.parentId);
                 if (parentIndex === -1) return;
 
                 userMessage = currentMessages[parentIndex];
-                // Ищем родителя - это и есть ID сообщения пользователя, на которое мы отвечаем.
-                // Это КЛЮЧЕВОЙ момент для избежания дубликатов на бэкенде.
                 parentMessageId = userMessage.id;
-
-                // История для контекста: все сообщения ДО сообщения пользователя + само сообщение пользователя
                 historySlice = currentMessages.slice(0, parentIndex + 1);
             }
         } else {
-            // Регенерация ответа на сообщение пользователя (нажата кнопка на сообщении юзера)
             userMessage = messageToRegenerate;
             parentMessageId = userMessage.id;
-
             const messageIndex = currentMessages.findIndex(m => m.id === userMessage.id);
             if (messageIndex === -1) return;
-
             historySlice = currentMessages.slice(0, messageIndex + 1);
         }
 
@@ -138,16 +129,14 @@ const useMessageSender = (sessionId: string) => {
             id: uuidv4(),
             type: 'assistant',
             text: '',
-            parentId: parentMessageId, // Явно связываем на клиенте
+            parentId: parentMessageId,
             isStreaming: true,
             createdAt: new Date().toISOString(),
         };
 
-        // Оптимистичное обновление: добавляем новое сообщение в конец списка.
-        // Реальное положение будет определено сервером и логикой ветвления при следующей загрузке.
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
-        // Запуск стрима с передачей parentMessageId
+        // ИЗМЕНЕНИЕ: Передаем userMessage.fileIds при регенерации
         startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, parentMessageId);
     }, [queryClient, sessionId, startStream]);
 
@@ -156,10 +145,6 @@ const useMessageSender = (sessionId: string) => {
 
 /**
  * Фасадный хук, объединяющий логику отправки сообщений и работы с файлами.
- * Предоставляет единый интерфейс для компонента ChatApp.
- *
- * @param {string} sessionId - ID текущей сессии.
- * @param {Message[]} messages - Список сообщений для вычисления состояния стриминга.
  */
 export function useChatInteraction(sessionId: string, messages: Message[]) {
     const queryClient = useQueryClient();
@@ -167,7 +152,6 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
     const { handleUploadAndAttach, isUploading } = useFileAttachment(sessionId);
     const activeStreams = useStreamingStore((state) => state.activeStreams);
 
-    // Локальное вычисляемое свойство: стримится ли что-то в ДАННОЙ сессии
     const isStreaming = useMemo(() => {
         return messages.some(m => m.isStreaming && activeStreams.has(m.id));
     }, [messages, activeStreams]);
