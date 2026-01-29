@@ -2,42 +2,35 @@ import { create } from 'zustand';
 import { AgentDefinition, AgentLevel } from '../../types';
 import { api } from '../../api';
 
-/**
- * @interface AgentsPageState
- * @description Определяет состояние и действия для страницы управления агентами.
- */
 interface AgentsPageState {
   searchTerm: string;
   levelFilter: AgentLevel | 'ALL';
   allAgents: AgentDefinition[];
   isLoading: boolean;
   error: Error | null;
-  
+  selectedAgent: AgentDefinition | null;
+
   // Actions
   setSearchTerm: (term: string) => void;
   setLevelFilter: (level: AgentLevel | 'ALL') => void;
-  /** Асинхронное действие для загрузки агентов с сервера. */
+  selectAgent: (agent: AgentDefinition | null) => void;
   fetchAgents: () => Promise<void>;
-  /** Действие для сброса состояния фильтров. */
   resetFilters: () => void;
 }
 
-/**
- * Глобальный стор Zustand для управления состоянием UI страницы "Каталог агентов".
- * Теперь инкапсулирует всю логику загрузки, фильтрации и подсчета.
- */
 export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
   searchTerm: '',
   levelFilter: 'ALL',
   allAgents: [],
   isLoading: false,
   error: null,
+  selectedAgent: null,
 
   setSearchTerm: (term) => set({ searchTerm: term }),
   setLevelFilter: (level) => set({ levelFilter: level }),
-  
+  selectAgent: (agent) => set({ selectedAgent: agent }),
+
   fetchAgents: async () => {
-    // Предотвращаем повторную загрузку, если данные уже есть
     if (get().allAgents.length > 0) return;
 
     set({ isLoading: true, error: null });
@@ -49,13 +42,9 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
     }
   },
 
-  resetFilters: () => set({ searchTerm: '', levelFilter: 'ALL' }),
+  resetFilters: () => set({ searchTerm: '', levelFilter: 'ALL', selectedAgent: null }),
 }));
 
-/**
- * Селектор для получения отфильтрованных агентов и их количества.
- * Мемоизируется Zustand'ом.
- */
 export const useFilteredAgents = () => {
     return useAgentsPageStore(state => {
         let filtered = state.allAgents;
@@ -75,7 +64,7 @@ export const useFilteredAgents = () => {
         }
 
         const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
-        
+
         return {
             filteredAgents: sorted,
             totalCount: state.allAgents.length,

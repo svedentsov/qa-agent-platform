@@ -1,0 +1,499 @@
+.container {
+    display: flex;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+}
+
+.sidebar {
+    width: 240px;
+    border-right: 1px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    background-color: hsl(var(--background));
+}
+
+.menuList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: transparent;
+    text-align: left;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.menuItem.active {
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    font-weight: 600;
+}
+
+.menuIcon {
+    width: 18px;
+    height: 18px;
+    opacity: 0.8;
+}
+
+/* --- Main Content Area --- */
+.content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 1.25rem 2rem;
+    border-bottom: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    gap: 2rem;
+    flex-shrink: 0;
+}
+
+.headerLeft {
+    display: flex;
+    gap: 1rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.backButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    cursor: pointer;
+    color: hsl(var(--muted-foreground));
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    margin-top: 4px;
+}
+
+.backButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--accent));
+}
+
+.agentAvatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid hsl(var(--primary) / 0.2);
+    flex-shrink: 0;
+}
+
+.agentMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.agentName {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin: 0;
+    color: hsl(var(--foreground));
+    line-height: 1.2;
+}
+
+.agentRoleBadge {
+    font-size: 0.7rem;
+    font-family: var(--font-family-mono);
+    color: hsl(var(--muted-foreground));
+    background-color: hsl(var(--secondary));
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+.agentDescription {
+    font-size: 0.9rem;
+    color: hsl(var(--muted-foreground));
+    margin: 0;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.headerActions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.toggleGroup {
+    background-color: hsl(var(--secondary));
+    padding: 0.25rem;
+    border-radius: 8px;
+    display: flex;
+    border: 1px solid hsl(var(--border));
+}
+
+.toggleButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 1rem;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.toggleButton:hover {
+    color: hsl(var(--foreground));
+}
+
+.toggleButton.active {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+.modelSelect {
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid hsl(var(--border));
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    cursor: pointer;
+    width: 100%;
+    text-align: right;
+}
+
+.scrollArea {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 2rem;
+    scrollbar-gutter: stable;
+}
+
+.section {
+    margin-bottom: 2.5rem;
+    max-width: 800px;
+}
+
+.sectionTitle {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem 0;
+    color: hsl(var(--foreground));
+}
+
+.descriptionText {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: hsl(var(--muted-foreground));
+}
+
+.promptContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-width: 800px;
+}
+
+.promptEditor {
+    width: 100%;
+    min-height: 300px;
+    padding: 1rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--secondary) / 0.3);
+    color: hsl(var(--foreground));
+    font-family: var(--font-family-mono);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    resize: vertical;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+}
+
+.promptEditor:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+.savePanel {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1rem;
+}
+
+.primaryButton {
+    padding: 0.6rem 1.5rem;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: var(--radius);
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+.primaryButton:hover { opacity: 0.9; }
+
+.toolsGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.toolCard {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.75rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background-color: hsl(var(--card));
+    transition: border-color 0.2s;
+}
+
+.toolCard:hover {
+    border-color: hsl(var(--primary) / 0.5);
+}
+
+.toolIconBox {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background-color: hsl(var(--secondary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--foreground));
+    flex-shrink: 0;
+}
+
+.toolContent {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.toolHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.toolName {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: hsl(var(--card-foreground));
+}
+
+.toolBadge {
+    font-size: 0.65rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+    font-family: var(--font-family-mono);
+    border: 1px solid hsl(var(--border));
+}
+
+.toolDesc {
+    font-size: 0.85rem;
+    color: hsl(var(--muted-foreground));
+    line-height: 1.4;
+    margin: 0;
+}
+
+/* --- Knowledge Tab --- */
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem;
+    border: 2px dashed hsl(var(--border));
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    text-align: center;
+    gap: 1rem;
+}
+
+.emptyIcon {
+    width: 48px;
+    height: 48px;
+    opacity: 0.5;
+}
+
+/* --- Run Mode (Playground) --- */
+.runContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: hsl(var(--background));
+}
+
+.chatArea {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.chatMessage {
+    display: flex;
+    gap: 1rem;
+    max-width: 800px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.chatMessage.user {
+    justify-content: flex-end;
+}
+
+.chatAvatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.chatAvatar.ai { background-color: hsl(var(--primary)); color: white; }
+.chatAvatar.user { background-color: hsl(var(--secondary)); color: hsl(var(--foreground)); }
+
+.chatBubble {
+    background-color: hsl(var(--secondary) / 0.5);
+    padding: 1rem;
+    border-radius: var(--radius);
+    line-height: 1.5;
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+    border: 1px solid hsl(var(--border));
+}
+
+.user .chatBubble {
+    background-color: hsl(var(--accent));
+    border-color: transparent;
+}
+
+.inputArea {
+    padding: 1.5rem 2rem;
+    border-top: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    display: flex;
+    justify-content: center;
+}
+
+.inputWrapper {
+    max-width: 800px;
+    width: 100%;
+    position: relative;
+    display: flex;
+    gap: 1rem;
+}
+
+.runInput {
+    width: 100%;
+    padding: 1rem;
+    padding-right: 3rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+    background-color: hsl(var(--secondary) / 0.3);
+    color: hsl(var(--foreground));
+    font-family: var(--font-family-mono);
+    font-size: 0.9rem;
+    resize: none;
+    min-height: 60px;
+}
+
+.runInput:focus {
+    outline: none;
+    border-color: hsl(var(--ring));
+}
+
+.runButton {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: 6px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s;
+}
+.runButton:hover { transform: scale(1.05); }
+.runButton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.jsonResult {
+    font-family: var(--font-family-mono);
+    font-size: 0.85rem;
+    background-color: hsl(var(--background));
+    padding: 0.5rem;
+    border-radius: 4px;
+    overflow-x: auto;
+    border: 1px solid hsl(var(--border));
+    margin-top: 0.5rem;
+}

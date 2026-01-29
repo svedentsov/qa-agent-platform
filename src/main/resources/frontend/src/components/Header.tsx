@@ -2,26 +2,24 @@ import React, { FC } from 'react';
 import { usePageTitleStore } from '../state/usePageTitleStore';
 import styles from './Header.module.css';
 
-/**
- * @interface HeaderProps
- * @description Пропсы для компонента Header.
- */
 interface HeaderProps {
-  /** @param {FC | null} Toolbar - Компонент панели инструментов, может быть null. */
-  Toolbar: FC | null;
+  DefaultToolbar: FC | null;
 }
 
-/**
- * Глобальный компонент заголовка приложения.
- * Отображает заголовок и панель инструментов, специфичную для текущей страницы.
- * Теперь является полностью "глупым" компонентом, получая заголовок из глобального стора.
- * @param {HeaderProps} props - Пропсы компонента.
- * @returns {React.ReactElement | null}
- */
-export const Header: FC<HeaderProps> = ({ Toolbar }) => {
+export const Header: FC<HeaderProps> = ({ DefaultToolbar }) => {
     const title = usePageTitleStore(state => state.title);
+    const CustomToolbar = usePageTitleStore(state => state.toolbarComponent);
+    if (CustomToolbar) {
+        return (
+            <header className={styles.header}>
+                <div className={styles.headerContent} style={{ width: '100%' }}>
+                    {CustomToolbar}
+                </div>
+            </header>
+        );
+    }
 
-    if (!title && !Toolbar) {
+    if (!title && !DefaultToolbar) {
         return null;
     }
 
@@ -31,7 +29,7 @@ export const Header: FC<HeaderProps> = ({ Toolbar }) => {
                 {title && <h1 className={styles.title}>{title}</h1>}
             </div>
             <div className={styles.rightActions}>
-                {Toolbar && <Toolbar />}
+                {DefaultToolbar && <DefaultToolbar />}
             </div>
         </header>
     );

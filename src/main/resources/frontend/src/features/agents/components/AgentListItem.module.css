@@ -73,7 +73,14 @@
     line-height: 1.4;
 }
 
-/* --- Колонка 3: Уровень --- */
+.dateText {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    font-family: var(--font-family-mono);
+}
+
+/* --- Колонка 6: Уровень --- */
 .levelCell {
     justify-content: flex-start;
 }

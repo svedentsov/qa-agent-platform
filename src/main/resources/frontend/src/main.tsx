@@ -83,7 +83,7 @@ const AppLayout = () => {
             <RootSidebar />
             <div className="main-content-area">
                 <Header
-                    Toolbar={route?.ToolbarComponent ?? null}
+                    DefaultToolbar={route?.ToolbarComponent ?? null}
                 />
                 <main className="page-content">
                     <PageRouter />

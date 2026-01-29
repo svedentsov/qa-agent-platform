@@ -13,10 +13,8 @@
 .headerCell {
     background-color: hsl(var(--background));
     color: hsl(var(--muted-foreground));
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     position: sticky;
@@ -56,7 +54,7 @@
     cursor: pointer;
     width: 100%;
     text-align: left;
-    text-transform: uppercase;
+    text-transform: none;
 }
 
 .emptyState {

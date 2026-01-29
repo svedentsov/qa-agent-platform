@@ -1,4 +1,4 @@
-import React, { FC, useState } from 'react';
+import React, { FC, useState, useMemo } from 'react';
 import { Message, SourceCitation } from '../../../types';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { useThemeStore } from '../../../state/useThemeStore';
@@ -31,6 +31,39 @@ export interface ChatMessageProps {
   isFeedbackSending: boolean;
 }
 
+const LiveMessageContent = React.memo(({
+    message,
+    isEditing,
+    highlightTerm,
+    onUpdateContent,
+    onCancelEdit
+}: {
+    message: Message;
+    isEditing: boolean;
+    highlightTerm: string;
+    onUpdateContent: (id: string, content: string) => void;
+    onCancelEdit: () => void;
+}) => {
+    const liveText = useStreamingStore(state => {
+        const stream = state.activeStreams.get(message.id);
+        return stream ? stream.text : null;
+    });
+    const textToDisplay = liveText !== null ? liveText : message.text;
+    const displayMessage = useMemo(() => ({
+        ...message,
+        text: textToDisplay
+    }), [message, textToDisplay]);
+    return (
+        <MessageContent
+            message={displayMessage}
+            isEditing={isEditing}
+            highlightTerm={highlightTerm}
+            onSave={(newContent) => onUpdateContent(message.id, newContent)}
+            onCancel={onCancelEdit}
+        />
+    );
+});
+
 export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   sessionId, message, isLastInTurn, branchInfo, isEditing, highlightTerm,
   onStartEdit, onCancelEdit, onRegenerate, onUpdateContent, onDelete, onStop, onSelectBranch, onSendFeedback, isFeedbackSending
@@ -38,15 +71,18 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
   const [viewingSource, setViewingSource] = useState<SourceCitation | null>(null);
   const isUser = message.type === 'user';
   const showGenerationMetrics = useThemeStore(state => state.showGenerationMetrics);
-  const streamState = useStreamingStore(state => state.activeStreams.get(message.id));
-  const liveText = streamState?.text || message.text;
+  const isThinkingOnly = useStreamingStore(state => {
+      const stream = state.activeStreams.get(message.id);
+      return message.isStreaming && (!stream || !stream.text);
+  });
+
   const handleSelectBranch = (newChildId: string) => {
     if (message.parentId) {
       onSelectBranch(newChildId);
     }
   };
 
-  if (message.isStreaming && !liveText) {
+  if (isThinkingOnly) {
     return (
         <div className={`${styles.messageWrapper} ${styles.assistant}`}>
             <ThinkingThoughts assistantMessageId={message.id} />
@@ -54,33 +90,30 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     );
   }
 
-  const liveMessage = { ...message, text: liveText };
-
   return (
     <>
       <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
         <div className={styles.contentWrapper}>
-          <MessageContent
-            message={liveMessage}
+          <LiveMessageContent
+            message={message}
             isEditing={isEditing}
             highlightTerm={highlightTerm}
-            onSave={(newContent) => onUpdateContent(message.id, newContent)}
-            onCancel={onCancelEdit}
+            onUpdateContent={onUpdateContent}
+            onCancelEdit={onCancelEdit}
           />
           {!isEditing && !isUser && (
             <>
-              {/* Блок метаданных ответа */}
               <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem'}}>
-                  {liveMessage.validationReport && <ValidationBadge report={liveMessage.validationReport} />}
-                  {liveMessage.trustScoreReport && <TrustScoreIndicator report={liveMessage.trustScoreReport} />}
+                  {message.validationReport && <ValidationBadge report={message.validationReport} />}
+                  {message.trustScoreReport && <TrustScoreIndicator report={message.trustScoreReport} />}
               </div>
 
-              {/* Отображение метрик генерации с учетом настройки */}
-              {liveMessage.generationStats && !liveMessage.isStreaming && showGenerationMetrics && (
-                  <GenerationMetrics stats={liveMessage.generationStats} />
+              {/* Метрики показываем только для завершенных сообщений */}
+              {message.generationStats && !message.isStreaming && showGenerationMetrics && (
+                  <GenerationMetrics stats={message.generationStats} />
               )}
 
-              <Sources message={liveMessage} onViewSource={setViewingSource} />
+              <Sources message={message} onViewSource={setViewingSource} />
             </>
           )}
           <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
@@ -95,7 +128,7 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
                 )}
                 {!isEditing && (
                    <MessageActions
-                      message={liveMessage}
+                      message={message}
                       isLastInTurn={isLastInTurn}
                       isFeedbackSending={isFeedbackSending}
                       onRegenerate={onRegenerate}

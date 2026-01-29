@@ -215,6 +215,9 @@ export interface AgentDefinition {
   description: string;
   implementationClass: string;
   level: AgentLevel;
+  lastRunAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AgentResult {

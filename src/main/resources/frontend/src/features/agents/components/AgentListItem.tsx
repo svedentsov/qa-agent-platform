@@ -2,6 +2,7 @@ import React, { FC, memo, KeyboardEvent } from 'react';
 import { Cpu } from 'lucide-react';
 import { AgentDefinition } from '../../../types';
 import { AgentLevelIndicator } from './AgentLevelIndicator';
+import { formatDate } from '../../../utils/formatters';
 import styles from './AgentListItem.module.css';
 
 interface AgentListItemProps {
@@ -39,6 +40,25 @@ export const AgentListItem: FC<AgentListItemProps> = memo(({ agent, onTest }) =>
 
         <div role="gridcell">
             <p className={styles.agentDescription}>{agent.description}</p>
+        </div>
+
+        {/* Новые колонки с датами */}
+        <div role="gridcell">
+            <span className={styles.dateText}>
+                {agent.lastRunAt ? formatDate(agent.lastRunAt) : '—'}
+            </span>
+        </div>
+
+        <div role="gridcell">
+             <span className={styles.dateText}>
+                 {agent.updatedAt ? formatDate(agent.updatedAt) : '—'}
+             </span>
+        </div>
+
+        <div role="gridcell">
+             <span className={styles.dateText}>
+                 {agent.createdAt ? formatDate(agent.createdAt) : '—'}
+             </span>
         </div>
 
         <div role="gridcell" className={styles.levelCell}>
