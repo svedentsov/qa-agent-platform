@@ -1,33 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useSessionStore } from '../state/sessionStore';
 
-/**
- * @interface RouterContextType
- * @description Определяет контракт для контекста роутера.
- */
 interface RouterContextType {
-  /** @property {string} pathname - Текущий путь в URL (например, "/chat" или "/files"). */
   pathname: string;
-  /** @property {string | null} sessionId - ID текущей активной сессии из URL. */
   sessionId: string | null;
-  /**
-   * @function navigate
-   * @description Функция для программной навигации, которая обновляет URL и состояние.
-   * @param {string | null} path - Целевой путь. Если `null`, переходит на главную.
-   */
   navigate: (path: string | null) => void;
 }
 
 const RouterContext = createContext<RouterContextType | null>(null);
 
-/**
- * @description Хук для получения текущего состояния URL.
- * @returns {{ pathname: string, sessionId: string | null }}
- */
 const useLocationState = () => {
     const [state, setState] = useState(() => {
         const params = new URLSearchParams(window.location.search);
-        // По умолчанию перенаправляем на /chat
         const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
         return {
             pathname,
@@ -60,10 +44,6 @@ const useLocationState = () => {
     return { ...state, setLocation };
 };
 
-/**
- * Провайдер, который инкапсулирует всю логику легковесного роутера.
- * @param {{ children: ReactNode }} props - Дочерние компоненты.
- */
 export const RouterProvider = ({ children }: { children: ReactNode }) => {
   const setCurrentSessionIdInStore = useSessionStore((state) => state.setCurrentSessionId);
   const { pathname, sessionId, setLocation } = useLocationState();
@@ -91,14 +71,10 @@ export const RouterProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/**
- * Хук для удобного доступа к состоянию и функциям роутера из любого компонента.
- * @returns {RouterContextType} Объект с `pathname`, `sessionId` и функцией `navigate`.
- */
 export const useRouter = (): RouterContextType => {
   const context = useContext(RouterContext);
   if (!context) {
-    throw new Error('Хук useRouter должен использоваться внутри компонента RouterProvider');
+    throw new Error('useRouter must be used within a RouterProvider');
   }
   return context;
 };

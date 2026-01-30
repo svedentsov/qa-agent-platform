@@ -7,13 +7,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на комплексную оценку готовности релиза.
- *
- * @param oldRef              Исходная Git-ссылка.
- * @param newRef              Конечная Git-ссылка.
- * @param jacocoReportContent Содержимое JaCoCo XML отчета.
- */
 @Schema(description = "DTO для запроса на оценку готовности релиза")
 public record ReleaseReadinessRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
@@ -28,11 +21,6 @@ public record ReleaseReadinessRequest(
         @NotBlank
         String jacocoReportContent
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска конвейера.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "oldRef", oldRef,

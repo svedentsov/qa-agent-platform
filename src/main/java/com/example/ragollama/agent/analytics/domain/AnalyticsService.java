@@ -8,25 +8,12 @@ import reactor.core.publisher.Flux;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/**
- * Сервис для выполнения сложных аналитических SQL-запросов и агрегации данных
- * в полностью неблокирующем, реактивном стиле.
- */
 @Service
 @RequiredArgsConstructor
 public class AnalyticsService {
 
     private final DatabaseClient databaseClient;
 
-    /**
-     * DTO для хранения агрегированных метрик за один день.
-     *
-     * @param date          Дата.
-     * @param totalRuns     Общее количество запусков сьютов.
-     * @param totalTests    Общее количество выполненных тестов.
-     * @param totalFailures Общее количество падений.
-     * @param passRate      Процент успешно пройденных тестов.
-     */
     public record DailyTestMetrics(
             LocalDate date,
             long totalRuns,
@@ -36,22 +23,9 @@ public class AnalyticsService {
     ) {
     }
 
-    /**
-     * DTO для хранения информации о медленных тестах.
-     *
-     * @param className         Имя класса теста.
-     * @param testName          Имя метода теста.
-     * @param averageDurationMs Среднее время выполнения в миллисекундах.
-     */
     public record SlowTestInfo(String className, String testName, double averageDurationMs) {
     }
 
-    /**
-     * Асинхронно извлекает и агрегирует ежедневные метрики тестовых прогонов.
-     *
-     * @param days Количество последних дней для анализа.
-     * @return {@link Flux} с {@link DailyTestMetrics}, отсортированный по дате.
-     */
     public Flux<DailyTestMetrics> getDailyTestMetrics(int days) {
         OffsetDateTime since = OffsetDateTime.now().minusDays(days);
         String sql = """
@@ -83,12 +57,6 @@ public class AnalyticsService {
                 .all();
     }
 
-    /**
-     * Асинхронно находит N самых медленных тестов по среднему времени выполнения.
-     *
-     * @param limit Количество самых медленных тестов для возврата.
-     * @return {@link Flux} с {@link SlowTestInfo}, отсортированный по убыванию среднего времени.
-     */
     public Flux<SlowTestInfo> findSlowestTests(int limit) {
         String sql = """
                 SELECT class_name, test_name, AVG(duration_ms) as avg_duration

@@ -16,8 +16,8 @@
     font-weight: 500;
     cursor: pointer;
     border: 1px solid hsl(var(--border));
-    background-color: hsl(var(--background)); /* Дефолтный фон */
-    color: hsl(var(--foreground)); /* Дефолтный текст */
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     transition: all 0.2s;
     height: 36px;
 }

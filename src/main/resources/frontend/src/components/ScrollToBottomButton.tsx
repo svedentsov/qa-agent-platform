@@ -6,11 +6,6 @@ interface ScrollToBottomButtonProps {
     onClick: () => void;
 }
 
-/**
- * @description Кнопка для быстрой прокрутки к последнему сообщению в чате.
- * @param {ScrollToBottomButtonProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 export const ScrollToBottomButton: React.FC<ScrollToBottomButtonProps> = ({ onClick }) => {
     return (
         <button

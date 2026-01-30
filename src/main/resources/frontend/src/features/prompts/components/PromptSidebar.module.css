@@ -48,8 +48,6 @@
     box-sizing: border-box;
     position: relative;
     overflow: hidden;
-
-    /* ИЗМЕНЕНИЕ: Убираем transition для мгновенного отклика */
     transition: none;
 }
 

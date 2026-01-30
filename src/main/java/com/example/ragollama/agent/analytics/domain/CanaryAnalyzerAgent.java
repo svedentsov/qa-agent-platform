@@ -24,9 +24,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, который анализирует метрики канареечного развертывания.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

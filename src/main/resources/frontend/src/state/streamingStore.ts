@@ -13,8 +13,7 @@ export interface TaskState {
 interface StreamingState {
   activeStreams: Map<string, TaskState>;
   abortControllers: Map<string, AbortController>;
-
-  startStream: (assistantMessageId: string, sessionId: string) => AbortController; // Обновлена сигнатура
+  startStream: (assistantMessageId: string, sessionId: string) => AbortController;
   stopStream: (assistantMessageId: string) => void;
   updateStreamState: (assistantMessageId: string, updates: Partial<TaskState> | ((prevState: TaskState) => Partial<TaskState>)) => void;
   getAbortController: (assistantMessageId: string) => AbortController | undefined;
@@ -31,7 +30,7 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
       const newStreams = new Map(state.activeStreams);
       newStreams.set(assistantMessageId, {
         taskId: null,
-        sessionId: sessionId, // Сохраняем ID сессии
+        sessionId: sessionId,
         statusText: "Анализирую ваш запрос...",
         thinkingSteps: new Map(),
         startTime: Date.now(),

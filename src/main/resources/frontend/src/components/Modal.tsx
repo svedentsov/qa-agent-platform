@@ -8,12 +8,10 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   maxWidth?: string;
-  /** Убирает внутренние отступы и скролл у тела модалки. Полезно для полноразмерных макетов (split-view). */
   noPadding?: boolean;
 }
 
 export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidth, noPadding = false }) => {
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

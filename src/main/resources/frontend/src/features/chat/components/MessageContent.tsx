@@ -1,5 +1,5 @@
 import React, { FC, useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Message } from '../../../types';
 import { CodeBlock } from './CodeBlock';
@@ -16,39 +16,38 @@ interface MessageContentProps {
   onCancel: () => void;
 }
 
-const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = ({ children, highlightTerm }) => {
+const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = React.memo(({ children, highlightTerm }) => {
     return (
         <code className={styles.inlineCode}>
             <TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter>
         </code>
     );
-};
+});
 
-export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, highlightTerm, onSave, onCancel }) => {
+export const MessageContent: FC<MessageContentProps> = React.memo(({ message, isEditing, highlightTerm, onSave, onCancel }) => {
   const isUser = message.type === 'user';
 
-  // Используем утилиту для очистки текста
   const displayContent = useMemo(() => {
       return isUser ? message.text : cleanLlmResponse(message.text);
   }, [message.text, isUser]);
 
-  const markdownComponents = useMemo(() => ({
-      p: ({ children }: { children?: React.ReactNode }) => (
+  const markdownComponents: Components = useMemo(() => ({
+      p: ({ children }) => (
         <p><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></p>
       ),
-      li: ({ children }: { children?: React.ReactNode }) => (
+      li: ({ children }) => (
         <li><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></li>
       ),
-      h1: ({ children }: { children?: React.ReactNode }) => <h1><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h1>,
-      h2: ({ children }: { children?: React.ReactNode }) => <h2><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h2>,
-      h3: ({ children }: { children?: React.ReactNode }) => <h3><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h3>,
-      code: ({ node, className, children, ...props }: any) => {
+      h1: ({ children }) => <h1><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h1>,
+      h2: ({ children }) => <h2><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h2>,
+      h3: ({ children }) => <h3><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h3>,
+      code: ({ className, children, ...props }) => {
         const match = /language-(\w+)/.exec(className || '');
         return match
             ? <CodeBlock language={match[1]} highlightTerm={highlightTerm}>{String(children).replace(/\n$/, '')}</CodeBlock>
             : <InlineCode highlightTerm={highlightTerm}>{children}</InlineCode>;
       },
-      table: ({ node, ...props }: any) => <table className={styles.markdownTable} {...props} />,
+      table: (props) => <table className={styles.markdownTable} {...props} />,
   }), [highlightTerm]);
 
   if (isEditing) {
@@ -65,4 +64,11 @@ export const MessageContent: FC<MessageContentProps> = ({ message, isEditing, hi
         </ReactMarkdown>
       </div>
   );
-};
+}, (prevProps, nextProps) => {
+    return (
+        prevProps.message.text === nextProps.message.text &&
+        prevProps.message.error === nextProps.message.error &&
+        prevProps.isEditing === nextProps.isEditing &&
+        prevProps.highlightTerm === nextProps.highlightTerm
+    );
+});

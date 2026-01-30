@@ -10,37 +10,14 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Утилитарный компонент для надежного извлечения JSON-блоков из текста,
- * который может содержать артефакты Markdown или другие посторонние символы.
- * <p>
- * Реализует несколько эвристик для повышения надежности парсинга:
- * <ol>
- *     <li>Поиск JSON-блоков внутри Markdown-разметки (```json ... ```).</li>
- *     <li>Поиск всех потенциальных JSON-объектов и массивов путем балансировки скобок.</li>
- *     <li>Проверка каждого кандидата на валидность с помощью "снисходительного" парсера.</li>
- * </ol>
- * Использование в качестве Spring-компонента гарантирует, что для парсинга
- * будет использован корректно сконфигурированный {@link ObjectMapper}.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class JsonExtractorUtil {
 
-    /**
-     * "Снисходительный" ObjectMapper, который допускает некоторые отклонения от стандарта JSON.
-     * Внедряется из AppConfig.
-     */
     @Qualifier("permissiveObjectMapper")
     private final ObjectMapper permissiveMapper;
 
-    /**
-     * Извлекает первый валидный JSON-блок (объект или массив) из текста.
-     *
-     * @param text Ответ от LLM, потенциально содержащий "мусор".
-     * @return Строка с валидным JSON или пустая строка, если JSON не найден.
-     */
     public String extractJsonBlock(String text) {
         if (text == null || text.isBlank()) {
             return "";
@@ -66,8 +43,6 @@ public class JsonExtractorUtil {
             }
         }
 
-        log.warn("JsonExtractorUtil: не удалось извлечь валидный JSON из ответа LLM. Отрезок (макс 1000): {}",
-                StringUtils.left(text, 1000));
         return "";
     }
 

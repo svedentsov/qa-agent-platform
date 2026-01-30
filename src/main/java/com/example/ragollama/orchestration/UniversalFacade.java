@@ -17,9 +17,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Высокоуровневый фасад, являющийся единой точкой входа для всех универсальных запросов.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -42,27 +39,21 @@ public class UniversalFacade {
                 handlerMap.put(handler.fallbackIntent(), handler);
             }
         });
-        log.info("UniversalFacade: {} обработчиков намерений зарегистрировано.", handlerMap.size());
     }
 
-
     public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
-        log.info("UniversalFacade: получен асинхронный запрос.");
         return findHandler(request)
                 .flatMap(handler -> taskOrchestrator.executeAsync(request, handler));
     }
 
     public Flux<UniversalResponse> processStream(UniversalRequest request) {
-        log.info("UniversalFacade: получен потоковый запрос.");
         return findHandler(request)
                 .flatMapMany(handler -> taskOrchestrator.executeStream(request, handler));
     }
 
     private Mono<IntentHandler> findHandler(UniversalRequest request) {
-        // Шаг 1: Обогащаем запрос историей сообщений
         return dialogManager.getHistoryForRequest(request)
                 .flatMap(history -> {
-                    // Создаем новый, обогащенный запрос с историей
                     UniversalRequest enrichedRequest = new UniversalRequest(
                             request.query(),
                             request.sessionId(),
@@ -74,26 +65,18 @@ public class UniversalFacade {
                             request.fileIds()
                     );
 
-                    // Шаг 2: Приоритетная проверка на продолжение диалога
                     return continuityHandler.isConversational(enrichedRequest)
-                            .flatMap(isConversational -> {
-                                if (isConversational) {
-                                    return Mono.just(continuityHandler);
-                                }
-                                // Шаг 3: Если не продолжение, запускаем стандартную маршрутизацию
-                                return intentRouter.determineIntent(enrichedRequest)
-                                        .map(this::getHandlerForIntent);
-                            });
+                            .flatMap(isConversational -> isConversational
+                                    ? Mono.just(continuityHandler)
+                                    : intentRouter.determineIntent(enrichedRequest).map(this::getHandlerForIntent));
                 });
     }
 
     private IntentHandler getHandlerForIntent(QueryIntent intent) {
         IntentHandler handler = handlerMap.get(intent);
         if (handler == null) {
-            log.error("Для намерения '{}' не найден обработчик.", intent);
-            throw new IllegalStateException("Нет обработчика для: " + intent);
+            throw new IllegalStateException("No handler for intent: " + intent);
         }
-        log.info("Маршрутизация запроса с намерением: {}. Выбран обработчик: {}", intent, handler.getClass().getSimpleName());
         return handler;
     }
 }

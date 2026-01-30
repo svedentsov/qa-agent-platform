@@ -19,13 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI Architecture Governor".
- * <p>
- * Агрегирует отчеты от всех аналитических агентов (архитектура, качество тестов,
- * производительность, приватность) и синтезирует из них единый,
- * исчерпывающий отчет-ревью для Pull Request.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,34 +29,22 @@ public class ArchitectureReviewSynthesizerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "architecture-review-synthesizer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Агрегирует все отчеты по качеству в единый архитектурный вердикт.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         // Запускается как финальный агент в конвейере, если есть хоть какие-то данные для анализа
         return context.payload().containsKey("changedFiles");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         try {
@@ -83,13 +64,6 @@ public class ArchitectureReviewSynthesizerAgent implements ToolAgent {
         }
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM в {@link ArchitecturalReviewReport}.
-     *
-     * @param jsonResponse Ответ от LLM.
-     * @return Десериализованный объект {@link ArchitecturalReviewReport}.
-     * @throws ProcessingException если парсинг не удался.
-     */
     private ArchitecturalReviewReport parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

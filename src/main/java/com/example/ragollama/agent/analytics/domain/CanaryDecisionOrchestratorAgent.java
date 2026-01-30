@@ -23,10 +23,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который принимает отчет о канареечном анализе и политику,
- * а затем генерирует и выполняет план действий.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

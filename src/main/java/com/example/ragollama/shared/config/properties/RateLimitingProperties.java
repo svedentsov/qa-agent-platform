@@ -10,22 +10,16 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
-/**
- * Типобезопасная конфигурация для сервиса ограничения частоты запросов.
- */
 @Validated
 @ConfigurationProperties(prefix = "app.rate-limiting")
 @Getter
-@Setter // Используем Getter/Setter, чтобы Spring мог заполнить поля
+@Setter
 public class RateLimitingProperties {
 
     private boolean enabled;
     @NotEmpty
     private List<Limit> limits;
 
-    /**
-     * Конфигурация одного лимита.
-     */
     @Getter
     @Setter
     public static class Limit {

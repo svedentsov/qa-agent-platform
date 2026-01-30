@@ -4,6 +4,7 @@ import com.example.ragollama.agent.finops.domain.LlmUsageTracker;
 import com.example.ragollama.consciousness.SystemPromptAdvisor;
 import com.example.ragollama.rag.embedding.NormalizingEmbeddingModel;
 import com.example.ragollama.shared.config.properties.AppProperties;
+import com.example.ragollama.shared.config.properties.ExecutorProperties;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.LlmGateway;
 import com.example.ragollama.shared.llm.LlmRouterService;
@@ -26,26 +27,24 @@ import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestClient;
 
-/**
- * Конфигурационный класс для централизованного создания и настройки бинов, связанных с AI.
- */
 @Configuration
 @RequiredArgsConstructor
 public class AiConfig {
     private final AppProperties appProperties;
+    private final ExecutorProperties executorProperties;
 
     @Bean
     @Primary
     public OllamaApi ollamaApi(@Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
         var ollamaHttpClientProps = appProperties.httpClient().ollama();
+        int maxConnections = executorProperties.llm().maxPoolSize() + 50;
+        var connectionManager = new PoolingHttpClientConnectionManager();
+        connectionManager.setDefaultMaxPerRoute(maxConnections);
+        connectionManager.setMaxTotal(maxConnections);
         var requestConfig = RequestConfig.custom()
                 .setConnectionRequestTimeout(Timeout.of(appProperties.httpClient().connectTimeout()))
                 .setResponseTimeout(Timeout.of(ollamaHttpClientProps.responseTimeout()))
                 .build();
-
-        var connectionManager = new PoolingHttpClientConnectionManager();
-        connectionManager.setDefaultMaxPerRoute(100);
-        connectionManager.setMaxTotal(200);
 
         var httpClient = HttpClients.custom()
                 .setDefaultRequestConfig(requestConfig)
@@ -76,17 +75,6 @@ public class AiConfig {
         return ChatClient.builder(ollamaChatModel).build();
     }
 
-    /**
-     * Создает и предоставляет наш кастомный фасад {@link LlmClient}, который является
-     * единой точкой входа для всех LLM-вызовов в приложении.
-     *
-     * @param llmGateway          Низкоуровневый шлюз для прямого вызова LLM.
-     * @param llmRouterService    Сервис-роутер для выбора оптимальной модели.
-     * @param resilientExecutor   Декоратор для обеспечения отказоустойчивости.
-     * @param systemPromptAdvisor Сервис для динамического внедрения "личности" в промпты.
-     * @param usageTracker        Сервис для асинхронной записи использования токенов.
-     * @return Полностью сконфигурированный и готовый к использованию {@link LlmClient}.
-     */
     @Bean
     public LlmClient llmClient(
             LlmGateway llmGateway,

@@ -25,9 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Сервис, реализующий унифицированный и версионируемый конвейер для индексации.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -42,14 +39,14 @@ public class IndexingPipelineService {
     private final KnowledgeGraphExtractorAgent knowledgeGraphExtractor;
     private final GraphStorageService graphStorageService;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
+
     @Value("${spring.ai.ollama.embedding.options.model-version:1.0.0}")
     private String embeddingModelVersion;
     private static final int GRAPH_EXTRACTION_CONCURRENCY = 2;
 
     @Transactional
     public Mono<Void> process(IndexingRequest request) {
-        log.info("Запуск версионируемого конвейера индексации для источника: '{}', ID: {}",
-                request.sourceName(), request.documentId());
+        log.info("Indexing source: '{}', ID: {}", request.sourceName(), request.documentId());
 
         KnowledgeSourceVersion version = KnowledgeSourceVersion.builder()
                 .documentId(request.documentId())
@@ -67,7 +64,6 @@ public class IndexingPipelineService {
 
                     baseMetadata.putIfAbsent("is_public", false);
                     if (!baseMetadata.containsKey("owner")) {
-                        log.warn("Документ '{}' индексируется без указания владельца (owner). Устанавливается 'system'.", request.sourceName());
                         baseMetadata.put("owner", "system");
                     }
 
@@ -80,20 +76,15 @@ public class IndexingPipelineService {
                     List<Document> chunks = textSplitterService.split(documentToSplit);
 
                     if (chunks.isEmpty()) {
-                        log.warn("Для документа '{}' не было создано ни одного чанка.", request.sourceName());
                         return Mono.empty();
                     }
 
-                    // 1. Индексация в Vector Store (быстро)
                     Mono<Void> vectorIndexing = Mono.fromRunnable(() -> {
                         vectorStore.add(chunks);
                         vectorCacheService.evictAll();
-                        log.info("Документ '{}', версия {} успешно проиндексирован в VectorStore ({} чанков).",
-                                request.sourceName(), savedVersion.getId(), chunks.size());
+                        log.info("Document '{}' indexed ({} chunks).", request.sourceName(), chunks.size());
                     });
 
-                    // 2. Извлечение Графа Знаний (медленно, требует LLM и Neo4j)
-                    // Используем flatMap с параметром concurrency для ограничения нагрузки
                     Mono<Void> graphExtraction = Flux.fromIterable(chunks)
                             .flatMap(chunk ->
                                             knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
@@ -114,13 +105,14 @@ public class IndexingPipelineService {
                                                             });
                                                         }
                                                     }),
-                                    GRAPH_EXTRACTION_CONCURRENCY // Ограничение параллелизма
+                                    GRAPH_EXTRACTION_CONCURRENCY
                             )
                             .then();
+
                     return vectorIndexing
                             .then(graphExtraction)
                             .onErrorResume(e -> {
-                                log.error("Ошибка при построении графа знаний для документа '{}'. Векторный индекс сохранен.", request.sourceName(), e);
+                                log.error("Failed to build knowledge graph for '{}'. Vector index saved.", request.sourceName(), e);
                                 return Mono.empty();
                             });
                 });
@@ -128,14 +120,10 @@ public class IndexingPipelineService {
 
     @Transactional
     public Mono<Void> delete(IndexingRequest request) {
-        log.info("Запуск удаления чанков для документа ID: {}", request.documentId());
         return vectorStoreRepository.deleteByDocumentId(request.documentId())
                 .doOnSuccess(deletedCount -> {
                     if (deletedCount > 0) {
                         vectorCacheService.evictAll();
-                        log.info("Удалено {} чанков для документа '{}'. Кэш поиска очищен.", deletedCount, request.documentId());
-                    } else {
-                        log.warn("Не найдено чанков для удаления по документу ID: {}", request.documentId());
                     }
                 })
                 .then();
@@ -143,12 +131,10 @@ public class IndexingPipelineService {
 
     @Transactional
     public Mono<Long> delete(List<String> documentIds) {
-        log.info("Запуск удаления чанков для {} документов.", documentIds.size());
         return vectorStoreRepository.deleteByDocumentIds(documentIds)
                 .doOnSuccess(deletedCount -> {
                     if (deletedCount > 0) {
                         vectorCacheService.evictAll();
-                        log.info("Удалено {} чанков. Кэш поиска очищен.", deletedCount);
                     }
                 });
     }

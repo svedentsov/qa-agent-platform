@@ -6,24 +6,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/**
- * Сервис-инструмент, инкапсулирующий вызов внешней библиотеки для анализа доступности.
- */
 @Slf4j
 @Service
 public class AccessibilityScannerService {
 
-    /**
-     * Сканирует предоставленный HTML-код на предмет нарушений доступности.
-     *
-     * @param htmlContent HTML-код страницы для анализа.
-     * @return Список обнаруженных нарушений.
-     */
     public List<AccessibilityViolation> scan(String htmlContent) {
         log.info("Запуск mock-сканера доступности...");
-        // В реальном приложении здесь будет сложная логика с WebDriver и Axe-core.
-        // Для демонстрации мы возвращаем предопределенный набор нарушений,
-        // если в HTML есть тег <img> без атрибута alt.
         if (htmlContent != null && htmlContent.contains("<img src=")) {
             if (!htmlContent.matches(".*<img[^>]+alt=.*")) {
                 return List.of(

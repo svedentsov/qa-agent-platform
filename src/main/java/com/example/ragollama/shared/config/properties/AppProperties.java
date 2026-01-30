@@ -9,9 +9,6 @@ import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 
-/**
- * Главный класс для кастомных настроек приложения.
- */
 @Validated
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(
@@ -71,12 +68,6 @@ public record AppProperties(
             @NotNull Validation validation,
             @NotNull Cache cache // Новая секция
     ) {
-        /**
-         * Настройки семантического кеша.
-         *
-         * @param enabled             Включен ли кеш.
-         * @param similarityThreshold Порог схожести (0.0-1.0). Для кеша нужен высокий порог (например, 0.95).
-         */
         public record Cache(boolean enabled, double similarityThreshold) {
         }
     }

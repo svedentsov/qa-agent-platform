@@ -8,10 +8,6 @@ import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
 import { useFileUpload } from '../features/file-manager/useFileUpload';
 
-/**
- * Хук для управления логикой прикрепления файлов к чату.
- * Инкапсулирует взаимодействие с API загрузки и обновлением стора выбора.
- */
 const useFileAttachment = (sessionId: string) => {
     const { uploadFilesAsync, isUploading } = useFileUpload();
     const { toggleSelection } = useFileSelectionStore();
@@ -33,10 +29,6 @@ const useFileAttachment = (sessionId: string) => {
     return { handleUploadAndAttach, isUploading };
 };
 
-/**
- * Хук для отправки и регенерации сообщений.
- * Изолирует логику манипуляции с кэшем React Query и запуском стрима.
- */
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
@@ -59,10 +51,8 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString()
         };
 
-        // 1. Оптимистичное обновление списка СООБЩЕНИЙ
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);
 
-        // 2. Оптимистичное обновление САЙДБАРА
         queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
             if (!oldSessions) return [];
 
@@ -84,7 +74,6 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        // Запуск стрима. Передаем fileIds!
         startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds);
     }, [queryClient, sessionId, startStream]);
 
@@ -93,7 +82,6 @@ const useMessageSender = (sessionId: string) => {
         let historySlice: Message[];
         let parentMessageId: string | undefined;
 
-        // Определение контекста для регенерации
         if (messageToRegenerate.type === 'assistant') {
             if (!messageToRegenerate.parentId) {
                 const index = currentMessages.findIndex(m => m.id === messageToRegenerate.id);
@@ -136,16 +124,12 @@ const useMessageSender = (sessionId: string) => {
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
-        // ИЗМЕНЕНИЕ: Передаем userMessage.fileIds при регенерации
         startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, parentMessageId);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };
 };
 
-/**
- * Фасадный хук, объединяющий логику отправки сообщений и работы с файлами.
- */
 export function useChatInteraction(sessionId: string, messages: Message[]) {
     const queryClient = useQueryClient();
     const { sendMessage, regenerateMessage, stopStream } = useMessageSender(sessionId);

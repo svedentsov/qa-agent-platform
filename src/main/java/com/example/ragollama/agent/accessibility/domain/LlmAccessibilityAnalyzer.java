@@ -19,13 +19,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Специализированный сервис, инкапсулирующий логику анализа нарушений
- * доступности (a11y) с помощью языковой модели (LLM).
- * <p>
- * Этот класс является примером эталонной интеграции CPU-bound операций (сериализация JSON)
- * и I/O-bound операций (вызов LLM) в реактивный конвейер, не блокируя основной event loop.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -36,47 +29,27 @@ public class LlmAccessibilityAnalyzer {
     private final ObjectMapper objectMapper;
     private final AccessibilityReportParser reportParser;
 
-    /**
-     * Асинхронно анализирует список технических нарушений доступности с помощью LLM.
-     * <p>
-     * Если список нарушений пуст, возвращает отчет об успехе без вызова LLM.
-     * В противном случае, выполняет следующие шаги:
-     * <ol>
-     *     <li>Асинхронно сериализует список нарушений в JSON на отдельном планировщике,
-     *     чтобы не блокировать event loop.</li>
-     *     <li>Формирует промпт для LLM, используя сгенерированный JSON.</li>
-     *     <li>Вызывает LLM для анализа и получения резюме и рекомендаций.</li>
-     *     <li>Парсит ответ LLM и объединяет его с исходными данными о нарушениях,
-     *     создавая финальный, обогащенный отчет.</li>
-     * </ol>
-     *
-     * @param violations Список технических нарушений, обнаруженных сканером.
-     * @return {@link Mono}, который по завершении будет содержать
-     * полностью сформированный {@link AccessibilityReport}.
-     * @throws ProcessingException если происходит критическая ошибка при сериализации данных в JSON.
-     */
     public Mono<AccessibilityReport> analyze(List<AccessibilityViolation> violations) {
         if (violations == null || violations.isEmpty()) {
-            String summary = "Аудит завершен. Нарушений доступности не найдено.";
+            String summary = "Audit completed. No violations found.";
             log.info(summary);
             return Mono.just(new AccessibilityReport(summary, Collections.emptyList(), Collections.emptyList()));
         }
-        // Сериализация на эластичном пуле
+
         return Mono.fromCallable(() -> {
                     try {
                         return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(violations);
                     } catch (JsonProcessingException e) {
-                        log.error("Критическая ошибка: не удалось сериализовать список нарушений a11y в JSON.", e);
-                        throw new ProcessingException("Ошибка сериализации нарушений a11y", e);
+                        log.error("Critical error: failed to serialize a11y violations.", e);
+                        throw new ProcessingException("A11y serialization error", e);
                     }
                 })
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(violationsJson ->
-                        // Асинхронный рендеринг промпта
                         promptService.renderAsync("accessibilityAudit", Map.of("violationsJson", violationsJson))
                 )
                 .flatMap(promptString -> {
-                    log.debug("Отправка запроса к LLM для анализа {} нарушений доступности.", violations.size());
+                    log.debug("Calling LLM for a11y analysis of {} violations.", violations.size());
                     return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
                 })
                 .map(tuple -> reportParser.parse(tuple.getT1(), violations));

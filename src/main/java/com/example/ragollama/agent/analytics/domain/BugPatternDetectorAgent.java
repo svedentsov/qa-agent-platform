@@ -26,10 +26,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который анализирует историю баг-репортов, кластеризует их
- * и выявляет повторяющиеся системные проблемы (паттерны).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

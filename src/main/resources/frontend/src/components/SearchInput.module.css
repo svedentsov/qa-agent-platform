@@ -13,7 +13,6 @@
     transition: color 0.2s ease-in-out;
 }
 
-/* Стили при фокусе */
 .searchWrapper:focus-within .searchIcon {
     color: hsl(var(--ring));
 }
@@ -37,7 +36,6 @@
     border-color: hsl(var(--ring));
 }
 
-/* Стили для постоянной подсветки, когда есть значение */
 .wrapperHighlighted .searchIcon {
     color: hsl(var(--ring));
 }

@@ -5,16 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального, обогащенного AI отчета об аудите доступности (a11y).
- * <p>
- * Этот объект агрегирует как "сырые" данные от сканера, так и
- * человекочитаемое резюме и рекомендации, сгенерированные LLM.
- *
- * @param summary            Высокоуровневое резюме, сгенерированное LLM.
- * @param topRecommendations Список наиболее приоритетных рекомендаций от LLM.
- * @param violations         Полный список технических нарушений, обнаруженных сканером.
- */
 @Schema(description = "Финальный отчет об аудите доступности (a11y)")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AccessibilityReport(

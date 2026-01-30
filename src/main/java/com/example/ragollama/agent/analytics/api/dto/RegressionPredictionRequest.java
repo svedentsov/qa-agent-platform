@@ -7,13 +7,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на прогнозирование регрессионных рисков.
- *
- * @param oldRef              Исходная Git-ссылка.
- * @param newRef              Конечная Git-ссылка.
- * @param jacocoReportContent Содержимое JaCoCo XML отчета.
- */
 @Schema(description = "DTO для запроса на прогнозирование регрессионных рисков")
 public record RegressionPredictionRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
@@ -28,11 +21,6 @@ public record RegressionPredictionRequest(
         @NotBlank
         String jacocoReportContent
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска конвейера.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "oldRef", oldRef,

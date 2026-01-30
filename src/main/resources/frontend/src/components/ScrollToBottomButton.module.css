@@ -1,6 +1,6 @@
 .scrollButton {
     position: absolute;
-    bottom: 5.25rem; /* Скорректировано для выравнивания */
+    bottom: 5.25rem;
     right: 1rem;
     z-index: 10;
 

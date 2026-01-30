@@ -1,9 +1,5 @@
 import { useState, useLayoutEffect, RefObject, useCallback } from 'react';
 
-/**
- * @interface HighlightStyle
- * @description Стиль для позиционирования и размера анимированного элемента.
- */
 interface HighlightStyle {
   transform: string;
   width?: string;
@@ -12,25 +8,10 @@ interface HighlightStyle {
   transition?: string;
 }
 
-/**
- * @interface SlidingHighlightOptions
- * @description Опции для хука useSlidingHighlight.
- */
 interface SlidingHighlightOptions {
   direction?: 'horizontal' | 'vertical';
 }
 
-/**
- * Кастомный хук для вычисления стилей анимированного "ползунка" (highlight).
- * Он отслеживает активный элемент внутри контейнера и возвращает CSS-трансформации
- * для плавного перемещения и изменения размера элемента-подсветки.
- *
- * @param containerRef Ref-объект на родительский flex-контейнер.
- * @param activeItemId Уникальный идентификатор активного дочернего элемента.
- * @param options Опции для настройки направления анимации.
- * @param dependencies Дополнительный массив зависимостей, изменение которых должно триггерить пересчет позиции.
- * @returns {HighlightStyle} Объект со стилями для элемента-подсветки.
- */
 export function useSlidingHighlight(
   containerRef: RefObject<HTMLElement>,
   activeItemId: string | null,
@@ -42,8 +23,6 @@ export function useSlidingHighlight(
   const [style, setStyle] = useState<HighlightStyle>({ transform: '', opacity: 0 });
 
   const recalculatePosition = useCallback(() => {
-    // Используем requestAnimationFrame для гарантии того, что DOM уже отрисован
-    // Это критично при F5, когда список появляется асинхронно после загрузки данных
     requestAnimationFrame(() => {
         const container = containerRef.current;
         if (!container || !activeItemId) {
@@ -51,7 +30,6 @@ export function useSlidingHighlight(
           return;
         }
 
-        // Ищем элемент, соответствующий activeItemId
         const activeButton = container.querySelector(`[data-highlight-id="${activeItemId}"]`) as HTMLElement;
 
         if (activeButton) {
@@ -65,9 +43,7 @@ export function useSlidingHighlight(
           };
 
           if (isInitialLoad) {
-            // При первой загрузке (или появлении после F5) отключаем анимацию
             setStyle({ ...newStyle, transition: 'none' });
-            // Даем небольшую задержку перед включением анимаций
             setTimeout(() => setIsInitialLoad(false), 50);
           } else {
             const transitionProperty = direction === 'horizontal' ? 'width' : 'height';
@@ -77,7 +53,6 @@ export function useSlidingHighlight(
             });
           }
         } else {
-          // Если активный элемент не найден в DOM (например, при фильтрации), скрываем подсветку
           setStyle(s => ({ ...s, opacity: 0 }));
         }
     });
@@ -85,8 +60,6 @@ export function useSlidingHighlight(
 
   useLayoutEffect(() => {
     recalculatePosition();
-
-    // Добавляем ResizeObserver для отслеживания изменений размеров контейнера (например, при загрузке шрифтов)
     const container = containerRef.current;
     let resizeObserver: ResizeObserver | null = null;
 

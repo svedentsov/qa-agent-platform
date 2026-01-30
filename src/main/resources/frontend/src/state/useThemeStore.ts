@@ -1,12 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-/**
- * @typedef Theme
- * @description Определяет допустимые ключи для тем оформления.
- */
 export type Theme = 'default' | 'sunrise' | 'emerald' | 'impulse' | 'cobalt' | 'celestial' | 'industrial' | 'evolution';
-
 export type ColorMode = 'light' | 'dark';
 export type Radius = number;
 export type ContentLayout = 'full' | 'centered';

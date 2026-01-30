@@ -11,9 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для запуска аналитических AI-агентов.
- */
 @RestController
 @RequestMapping("/api/v1/analysis")
 @RequiredArgsConstructor
@@ -23,12 +20,6 @@ public class AnalyticsController {
     private final AgentOrchestratorService orchestratorService;
     private final AgentResultMapper agentResultMapper;
 
-    /**
-     * Запускает анализ исторических метрик тестов и генерирует отчет о трендах.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @GetMapping("/test-trends")
     @Operation(summary = "Проанализировать тренды в метриках тестов",
             description = "Анализирует сохраненные результаты за период, вычисляет KPI и генерирует выводы и рекомендации с помощью LLM.")
@@ -37,12 +28,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает анализ трендов в дефектах.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @GetMapping("/defect-trends")
     @Operation(summary = "Проанализировать и сгруппировать тренды в дефектах")
     public Mono<List<AgentExecutionResponse>> analyzeDefectTrends(@Valid DefectTrendAnalysisRequest request) {
@@ -50,12 +35,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает прогнозирование риска регрессии.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/predict-regression")
     @Operation(summary = "Спрогнозировать риск регрессии для изменений в коде")
     public Mono<List<AgentExecutionResponse>> predictRegressionRisk(@Valid @RequestBody RegressionPredictionRequest request) {
@@ -63,12 +42,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает анализ влияния на пользователей.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/customer-impact")
     @Operation(summary = "Проанализировать влияние изменений на пользователей (Customer Impact)")
     public Mono<List<AgentExecutionResponse>> analyzeCustomerImpact(@Valid @RequestBody CustomerImpactAnalysisRequest request) {
@@ -76,12 +49,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает оценку готовности релиза.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/release-readiness")
     @Operation(summary = "Получить комплексную оценку готовности релиза")
     public Mono<List<AgentExecutionResponse>> assessReleaseReadiness(@Valid @RequestBody ReleaseReadinessRequest request) {
@@ -89,12 +56,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает канареечный анализ.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/canary")
     @Operation(summary = "Провести канареечный анализ (Kayenta-like)")
     public Mono<List<AgentExecutionResponse>> analyzeCanaryDeployment(@Valid @RequestBody CanaryAnalysisRequest request) {
@@ -102,12 +63,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает анализ паттернов багов.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/bug-patterns")
     @Operation(summary = "Проанализировать историю багов и выявить системные паттерны")
     public Mono<List<AgentExecutionResponse>> detectBugPatterns(@Valid @RequestBody BugPatternRequest request) {
@@ -115,12 +70,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает генерацию отчета о тестовом долге.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/test-debt-report")
     @Operation(summary = "Получить отчет о тестовом техническом долге")
     public Mono<List<AgentExecutionResponse>> getTestDebtReport(@Valid @RequestBody TestDebtReportRequest request) {
@@ -128,12 +77,6 @@ public class AnalyticsController {
                 .map(agentResultMapper::toDto);
     }
 
-    /**
-     * Запускает оркестрацию решения по canary-развертыванию.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @PostMapping("/canary/orchestrate-decision")
     @Operation(summary = "Провести анализ и оркестровать решение по canary-развертыванию")
     public Mono<List<AgentExecutionResponse>> orchestrateCanaryDecision(@Valid @RequestBody CanaryDecisionRequest request) {

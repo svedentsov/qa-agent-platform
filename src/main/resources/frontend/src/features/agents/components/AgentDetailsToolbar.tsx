@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { ArrowLeft, Bot, Play, Hammer, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Bot, Play, Hammer, Save } from 'lucide-react';
 import { AgentDefinition } from '../../../types';
 import styles from './AgentDetailsToolbar.module.css';
 
@@ -59,7 +59,8 @@ export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({ agent, onBac
                         </select>
 
                         <button className={styles.publishButton}>
-                            Публиковать
+                            <Save size={16} />
+                            <span>Сохранить</span>
                         </button>
                     </>
                 )}

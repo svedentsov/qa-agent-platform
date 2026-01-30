@@ -48,7 +48,7 @@ export const RootSidebar: React.FC = () => {
         { href: "/files", label: "Файлы", icon: <Files size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },
-        { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> }, // Перемещено сюда
+        { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },
         { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
         { href: "/settings", label: "Настройки", icon: <Settings size={20} /> },
     ];
@@ -62,12 +62,9 @@ export const RootSidebar: React.FC = () => {
     return (
         <aside className={styles.rootSidebar}>
             <SidebarHeader />
-
             <nav className={styles.nav}>
                 <ul ref={navRef} className={styles.navList}>
-                    {/* Визуальный индикатор активного состояния (Slider) */}
                     <div className={styles.highlight} style={highlightStyle} />
-
                     {navItems.map(item => (
                        <NavItem
                            key={item.href}
@@ -79,7 +76,6 @@ export const RootSidebar: React.FC = () => {
                     ))}
                 </ul>
             </nav>
-
             <div className={styles.sidebarFooter}>
                 <UserMenu />
             </div>

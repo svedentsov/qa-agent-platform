@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который объясняет решения и результаты работы других агентов.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -28,33 +25,21 @@ public class ExplainerAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "explainer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Объясняет предоставленный технический контекст (например, отчет другого агента) в ответ на вопрос пользователя.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("userQuestion") && context.payload().containsKey("technicalContext");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userQuestion = (String) context.payload().get("userQuestion");

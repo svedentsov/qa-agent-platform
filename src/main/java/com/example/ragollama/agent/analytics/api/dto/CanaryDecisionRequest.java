@@ -9,12 +9,6 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса к оркестратору принятия решений по канареечным развертываниям.
- *
- * @param metricsData    Данные метрик для анализа.
- * @param decisionPolicy Политика принятия решений на естественном языке.
- */
 @Schema(description = "DTO для запроса к Canary Decision Orchestrator")
 public record CanaryDecisionRequest(
         @Schema(description = "Данные метрик для сравнения")
@@ -26,11 +20,6 @@ public record CanaryDecisionRequest(
         @NotBlank @Length(min = 20)
         String decisionPolicy
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "metricsData", this.metricsData,

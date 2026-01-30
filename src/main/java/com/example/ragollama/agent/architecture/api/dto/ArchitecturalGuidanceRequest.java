@@ -7,14 +7,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на проведение полного архитектурного ревью.
- *
- * @param oldRef                 Исходная Git-ссылка.
- * @param newRef                 Конечная Git-ссылка.
- * @param architecturePrinciples Описание эталонной архитектуры.
- * @param privacyPolicy          Политика конфиденциальности.
- */
 @Schema(description = "DTO для запроса на полный архитектурный аудит")
 public record ArchitecturalGuidanceRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
@@ -33,9 +25,6 @@ public record ArchitecturalGuidanceRequest(
         @NotBlank
         String privacyPolicy
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "oldRef", this.oldRef,

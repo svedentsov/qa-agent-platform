@@ -75,7 +75,7 @@ export const PromptWorkspace: FC = () => {
                     <DiffViewer
                         original={activeTab.originalContent}
                         modified={activeTab.content}
-                        onModifiedChange={updateActiveTabContent} // Передаем функцию обновления
+                        onModifiedChange={updateActiveTabContent}
                     />
                 ) : (
                     <CodeEditor

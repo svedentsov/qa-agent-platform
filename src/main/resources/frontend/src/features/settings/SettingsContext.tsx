@@ -14,10 +14,6 @@ interface SettingsContextType {
 
 const SettingsContext = createContext<SettingsContextType | null>(null);
 
-/**
- * Провайдер контекста настроек.
- * Теперь он максимально прост и делегирует всю логику хуку useSettingsLogic.
- */
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     const settingsLogic = useSettingsLogic();
 

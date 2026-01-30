@@ -22,9 +22,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 
-/**
- * AI-агент, который моделирует экономические последствия технического долга и дефектов.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

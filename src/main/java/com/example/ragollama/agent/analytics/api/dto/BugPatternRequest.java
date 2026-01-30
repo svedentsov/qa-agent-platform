@@ -8,22 +8,12 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на анализ паттернов багов.
- *
- * @param analysisPeriodDays Период для анализа в днях.
- */
 @Schema(description = "DTO для запроса на анализ паттернов багов")
 public record BugPatternRequest(
         @Schema(description = "Период для анализа в днях", requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "90")
         @NotNull @Min(7) @Max(365)
         Integer analysisPeriodDays
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of("analysisPeriodDays", this.analysisPeriodDays));
     }

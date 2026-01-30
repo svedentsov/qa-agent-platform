@@ -1,11 +1,11 @@
 package com.example.ragollama.orchestration.dto;
 
 import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.codegeneration.api.dto.CodeGenerationRequest;
 import com.example.ragollama.agent.openapi.api.dto.OpenApiSourceRequest;
 import com.example.ragollama.chat.api.dto.ChatRequest;
 import com.example.ragollama.orchestration.validation.ValidRequestPayload;
 import com.example.ragollama.rag.api.dto.RagQueryRequest;
+import com.example.ragollama.agent.codegeneration.api.dto.CodeGenerationRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -15,10 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Универсальный DTO для всех входящих запросов к оркестратору.
- * Валидируется с помощью кастомной аннотации {@link ValidRequestPayload}.
- */
 @Schema(description = "Универсальный DTO для запросов к AI-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
@@ -51,11 +47,6 @@ public record UniversalRequest(
         List<UUID> fileIds
 ) {
 
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска.
-     */
     public AgentContext toAgentContext() {
         Map<String, Object> payload = new HashMap<>();
         if (query != null) payload.put("query", query);
@@ -68,9 +59,6 @@ public record UniversalRequest(
         return new AgentContext(payload);
     }
 
-    /**
-     * Вложенный record для инкапсуляции и валидации RAG-параметров.
-     */
     @Schema(description = "Параметры для RAG-поиска")
     public record RagOptions(
             @Schema(description = "Количество извлекаемых чанков", defaultValue = "4", example = "3")

@@ -8,12 +8,6 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на анализ трендов в дефектах.
- *
- * @param days             Период для анализа в днях.
- * @param clusterThreshold Порог схожести для включения бага в кластер.
- */
 @Schema(description = "DTO для запроса на анализ трендов в дефектах")
 public record DefectTrendAnalysisRequest(
         @Schema(description = "Количество последних дней для анализа", requiredMode = Schema.RequiredMode.REQUIRED, defaultValue = "30")
@@ -24,11 +18,6 @@ public record DefectTrendAnalysisRequest(
         @Min(0) @Max(1)
         Double clusterThreshold
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "days", days,

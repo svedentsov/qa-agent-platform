@@ -21,12 +21,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, который строит интеллектуальную матрицу рисков.
- * <p>
- * Является "мета-агентом", который синтезирует результаты работы других
- * аналитических агентов для создания единой, приоритизированной картины рисков.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

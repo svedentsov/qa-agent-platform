@@ -11,24 +11,12 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для запроса на проведение канареечного анализа.
- *
- * @param metricsData Карта, где ключ - имя метрики, а значение - объект с данными
- *                    для baseline и canary версий.
- */
 @Schema(description = "DTO для запроса на канареечный анализ")
 public record CanaryAnalysisRequest(
         @Schema(description = "Данные метрик для сравнения")
         @NotEmpty
         Map<String, @Valid MetricData> metricsData
 ) {
-    /**
-     * DTO для хранения данных одной метрики.
-     *
-     * @param baselineValues Список значений для baseline (контрольной) версии.
-     * @param canaryValues   Список значений для canary (экспериментальной) версии.
-     */
     @Schema(description = "Данные одной метрики для baseline и canary")
     public record MetricData(
             @ArraySchema(schema = @Schema(type = "number"), minItems = 5, uniqueItems = false)
@@ -41,11 +29,6 @@ public record CanaryAnalysisRequest(
     ) {
     }
 
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of("metricsData", this.metricsData));
     }

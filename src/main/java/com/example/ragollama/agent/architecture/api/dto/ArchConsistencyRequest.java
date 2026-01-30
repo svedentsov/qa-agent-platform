@@ -8,12 +8,6 @@ import org.hibernate.validator.constraints.Length;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для запроса на проверку архитектурной консистентности.
- *
- * @param architecturePrinciples Описание эталонной архитектуры на естественном языке.
- * @param changedFiles           Список путей к измененным файлам для анализа.
- */
 @Schema(description = "DTO для запроса на проверку архитектурной консистентности")
 public record ArchConsistencyRequest(
         @Schema(description = "Описание эталонной архитектуры", requiredMode = Schema.RequiredMode.REQUIRED,
@@ -25,11 +19,6 @@ public record ArchConsistencyRequest(
         @NotEmpty
         List<String> changedFiles
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "architecturePrinciples", this.architecturePrinciples,

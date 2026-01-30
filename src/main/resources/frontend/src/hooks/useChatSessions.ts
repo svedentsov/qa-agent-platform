@@ -7,18 +7,11 @@ import { useSessionStore } from '../state/sessionStore';
 
 const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 
-/**
- * Хук для управления сессиями чата с поддержкой поиска на стороне сервера.
- * @param {string} [searchTerm] - Поисковый запрос для фильтрации.
- * @returns Объект с данными о сессиях и отказоустойчивыми функциями-мутациями.
- */
 export function useChatSessions(searchTerm?: string) {
     const queryClient = useQueryClient();
     const { sessionId: currentSessionId } = useRouter();
-    // Подключаем стор для очистки сессии при удалении
     const clearSessionFromStore = useSessionStore(state => state.clearSession);
 
-    // Единый ключ для всех запросов сессий, фильтрация передается как параметр
     const queryKey = searchTerm ? [...CHAT_SESSIONS_QUERY_KEY, searchTerm] : CHAT_SESSIONS_QUERY_KEY;
 
     const { data, ...queryInfo } = useQuery<ChatSession[]>({
@@ -42,15 +35,10 @@ export function useChatSessions(searchTerm?: string) {
     const deleteChatMutation = useMutation({
         mutationFn: api.deleteChatSession,
         onSuccess: (_, sessionIdToDelete) => {
-            // 1. Очищаем сессию из глобального стора (если она была активной или последней активной)
             clearSessionFromStore(sessionIdToDelete);
-
-            // 2. Оптимистично удаляем из кэша React Query
             queryClient.setQueriesData<ChatSession[]>({ queryKey: CHAT_SESSIONS_QUERY_KEY }, (oldData) =>
                 oldData?.filter(session => session.sessionId !== sessionIdToDelete) ?? []
             );
-
-            // 3. Инвалидируем для синхронизации
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
         },
         onError: (error: Error) => {

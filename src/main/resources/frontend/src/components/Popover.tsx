@@ -8,10 +8,7 @@ interface PopoverProps {
   children: ReactNode;
   isOpen: boolean;
   onClose: () => void;
-  triggerRef: React.RefObject<HTMLDivElement | HTMLButtonElement>; // Расширил тип Ref
-  /**
-   * 'right-end' выравнивает нижний левый угол поповера с нижним правым углом триггера
-   */
+  triggerRef: React.RefObject<HTMLDivElement | HTMLButtonElement>;
   position?: 'top' | 'bottom' | 'left' | 'right' | 'right-end';
 }
 
@@ -48,12 +45,10 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
         newPos.left = triggerRect.left + triggerRect.width / 2 - contentRect.width / 2;
         break;
       case 'right':
-        // Центрирование по вертикали
         newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
         newPos.left = triggerRect.right + space;
         break;
       case 'right-end':
-        // Выравнивание низа меню по низу триггера
         newPos.top = triggerRect.bottom - contentRect.height;
         newPos.left = triggerRect.right + space;
         break;
@@ -61,7 +56,7 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
         newPos.top = triggerRect.top + triggerRect.height / 2 - contentRect.height / 2;
         newPos.left = triggerRect.left - contentRect.width - space;
         break;
-      default: // bottom
+      default:
         newPos.top = triggerRect.bottom + space;
         newPos.left = triggerRect.right - contentRect.width;
         break;

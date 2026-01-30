@@ -22,10 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который проверяет соответствие измененного кода
- * предопределенным архитектурным принципам.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -59,7 +55,6 @@ public class ArchConsistencyMapperAgent implements ToolAgent {
         String principles = (String) context.payload().get("architecturePrinciples");
         List<String> changedFiles = (List<String>) context.payload().get("changedFiles");
         String ref = (String) context.payload().getOrDefault("newRef", "main");
-        // Асинхронно получаем контент всех измененных файлов
         return Flux.fromIterable(changedFiles)
                 .filter(file -> file.endsWith(".java"))
                 .flatMap(file -> gitApiClient.getFileContent(file, ref)

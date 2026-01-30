@@ -6,11 +6,6 @@ interface BufferedInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>,
     onCommit: (val: string) => void;
 }
 
-/**
- * Композит: Поле ввода с буферизацией.
- * Обновляет внешнее состояние только при потере фокуса (blur) или нажатии Enter.
- * Позволяет свободно печатать без триггера API-запросов.
- */
 export const BufferedInput: React.FC<BufferedInputProps> = ({ value, onCommit, ...props }) => {
     const [localValue, setLocalValue] = useState(value);
 

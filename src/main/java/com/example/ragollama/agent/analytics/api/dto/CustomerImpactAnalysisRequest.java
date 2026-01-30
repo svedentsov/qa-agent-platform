@@ -7,12 +7,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на анализ влияния на конечных пользователей.
- *
- * @param oldRef Исходная Git-ссылка.
- * @param newRef Конечная Git-ссылка.
- */
 @Schema(description = "DTO для запроса на анализ влияния на пользователей")
 public record CustomerImpactAnalysisRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
@@ -23,11 +17,6 @@ public record CustomerImpactAnalysisRequest(
         @NotBlank @Pattern(regexp = "^[\\w\\-./]+$")
         String newRef
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "oldRef", oldRef,

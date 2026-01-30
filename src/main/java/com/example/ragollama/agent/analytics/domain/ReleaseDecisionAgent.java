@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, выступающий в роли "AI Release Governor".
- * <p>
- * Принимает на вход сводный отчет о качестве релиза и, на основе политики,
- * выносит финальное Go/No-Go решение.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

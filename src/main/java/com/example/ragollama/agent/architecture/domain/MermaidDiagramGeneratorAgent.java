@@ -13,42 +13,26 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-инструмент, который преобразует структурированное представление графа
- * в синтаксис диаграмм Mermaid.js.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class MermaidDiagramGeneratorAgent implements ToolAgent {
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "mermaid-diagram-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует код диаграммы Mermaid.js из структурированного графа зависимостей.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("dependencyGraph");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

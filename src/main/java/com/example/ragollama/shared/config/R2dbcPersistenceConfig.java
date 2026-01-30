@@ -34,13 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Централизованная и единственная конфигурация для персистентности R2DBC.
- * <p>
- * Обеспечивает настройку транзакций, аудита и кастомных конвертеров
- * для корректной работы с типами данных PostgreSQL, такими как JSONB,
- * в реактивном стеке.
- */
 @Slf4j
 @Configuration
 @EnableR2dbcRepositories(basePackages = {
@@ -66,34 +59,17 @@ public class R2dbcPersistenceConfig {
 
     private final ObjectMapper objectMapper;
 
-    /**
-     * Предоставляет основной менеджер транзакций для реактивного стека.
-     *
-     * @param connectionFactory Фабрика соединений R2DBC.
-     * @return Сконфигурированный менеджер транзакций.
-     */
     @Bean
     @Primary
     public ReactiveTransactionManager r2dbcTransactionManager(ConnectionFactory connectionFactory) {
         return new R2dbcTransactionManager(connectionFactory);
     }
 
-    /**
-     * Провайдер для автоматического проставления временных меток в полях,
-     * аннотированных {@code @CreatedDate} и {@code @LastModifiedDate}.
-     *
-     * @return Провайдер, возвращающий текущее время как {@link OffsetDateTime}.
-     */
     @Bean(name = "offsetDateTimeProvider")
     public DateTimeProvider dateTimeProvider() {
         return () -> Optional.of(OffsetDateTime.now());
     }
 
-    /**
-     * Регистрирует все кастомные конвертеры типов для R2DBC.
-     *
-     * @return Бин {@link R2dbcCustomConversions} с набором конвертеров.
-     */
     @Bean
     public R2dbcCustomConversions r2dbcCustomConversions() {
         List<Converter<?, ?>> converters = List.of(
@@ -113,7 +89,6 @@ public class R2dbcPersistenceConfig {
         return R2dbcCustomConversions.of(PostgresDialect.INSTANCE, converters);
     }
 
-    // --- Converters for Map<String, Object> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class MapToJsonConverter implements Converter<Map<String, Object>, Json> {
@@ -124,8 +99,8 @@ public class R2dbcPersistenceConfig {
             try {
                 return source.isEmpty() ? Json.of("{}") : Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                log.error("Не удалось сериализовать Map в JSONB", e);
-                throw new IllegalStateException("Ошибка сериализации в JSONB", e);
+                log.error("Failed to serialize Map to JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -145,13 +120,12 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Не удалось десериализовать JSONB в Map<String, Object>", e);
+                log.error("Failed to deserialize JSONB to Map", e);
                 return Collections.emptyMap();
             }
         }
     }
 
-    // --- Converters for Map<String, Double> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class MapStringDoubleToJsonConverter implements Converter<Map<String, Double>, Json> {
@@ -162,7 +136,7 @@ public class R2dbcPersistenceConfig {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Ошибка сериализации Map<String, Double> в JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -178,14 +152,12 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(source.asString(), new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Не удалось десериализовать JSONB в Map<String, Double>", e);
+                log.error("Failed to deserialize JSONB to Map<String, Double>", e);
                 return Collections.emptyMap();
             }
         }
     }
 
-
-    // --- Converters for List<SourceCitation> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListSourceCitationToJsonConverter implements Converter<List<SourceCitation>, Json> {
@@ -196,7 +168,7 @@ public class R2dbcPersistenceConfig {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Ошибка сериализации List<SourceCitation> в JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -217,7 +189,6 @@ public class R2dbcPersistenceConfig {
         }
     }
 
-    // --- Converters for List<QueryFormationStep> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListQueryFormationStepToJsonConverter implements Converter<List<QueryFormationStep>, Json> {
@@ -228,7 +199,7 @@ public class R2dbcPersistenceConfig {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Ошибка сериализации List<QueryFormationStep> в JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -249,7 +220,6 @@ public class R2dbcPersistenceConfig {
         }
     }
 
-    // --- Converters for List<AgentResult> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListAgentResultToJsonConverter implements Converter<List<AgentResult>, Json> {
@@ -260,7 +230,7 @@ public class R2dbcPersistenceConfig {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Ошибка сериализации List<AgentResult> в JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -280,13 +250,12 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Не удалось десериализовать JSONB в List<AgentResult>", e);
+                log.error("Failed to deserialize JSONB to List<AgentResult>", e);
                 return Collections.emptyList();
             }
         }
     }
 
-    // --- Converters for List<ComputableGraph.Node> <-> JSONB ---
     @WritingConverter
     @RequiredArgsConstructor
     private static class ListComputableGraphNodeToJsonConverter implements Converter<List<ComputableGraph.Node>, Json> {
@@ -297,7 +266,7 @@ public class R2dbcPersistenceConfig {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Ошибка сериализации List<ComputableGraph.Node> в JSONB", e);
+                throw new IllegalStateException("Serialization error", e);
             }
         }
     }
@@ -317,7 +286,7 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Не удалось десериализовать JSONB в List<ComputableGraph.Node>", e);
+                log.error("Failed to deserialize JSONB to List<ComputableGraph.Node>", e);
                 return Collections.emptyList();
             }
         }

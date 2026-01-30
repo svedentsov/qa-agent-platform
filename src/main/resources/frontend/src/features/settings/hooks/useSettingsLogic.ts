@@ -3,24 +3,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, SystemSettingsMap } from '../../../api';
 
-/**
- * Хук, инкапсулирующий логику управления системными настройками.
- * Реализует паттерн "Черновик" (Draft State) с отслеживанием изменений (Dirty Checking).
- */
 export function useSettingsLogic() {
     const queryClient = useQueryClient();
     const [draftSettings, setDraftSettings] = useState<SystemSettingsMap>({});
     const [isDirty, setIsDirty] = useState(false);
 
-    // 1. Загрузка данных с сервера
     const { data: serverSettings, isLoading } = useQuery({
         queryKey: ['systemSettings'],
         queryFn: api.getSystemSettings,
-        // Важно: не кешируем агрессивно при маунте, чтобы иметь актуальный эталон
         staleTime: 0,
     });
 
-    // 2. Инициализация черновика при получении данных
     useEffect(() => {
         if (serverSettings) {
             setDraftSettings(serverSettings);
@@ -28,7 +21,6 @@ export function useSettingsLogic() {
         }
     }, [serverSettings]);
 
-    // 3. Мутация для сохранения
     const saveMutation = useMutation({
         mutationFn: async (changes: SystemSettingsMap) => {
             const promises = Object.entries(changes).map(([key, value]) =>
@@ -45,13 +37,11 @@ export function useSettingsLogic() {
         }
     });
 
-    // 4. Локальное обновление значения (Business Logic)
     const updateLocalSetting = useCallback((key: string, value: string) => {
         if (!serverSettings) return;
 
         setDraftSettings(prev => {
             const newState = { ...prev, [key]: value };
-            // Dirty checking: сравниваем каждый ключ с оригиналом
             const hasChanges = Object.keys(newState).some(
                 k => newState[k] !== serverSettings[k]
             );
@@ -60,11 +50,9 @@ export function useSettingsLogic() {
         });
     }, [serverSettings]);
 
-    // 5. Сохранение изменений
     const saveChanges = useCallback(() => {
         if (!serverSettings) return;
 
-        // Вычисляем дифф: отправляем только то, что реально изменилось
         const changes: SystemSettingsMap = {};
         Object.keys(draftSettings).forEach(key => {
             if (draftSettings[key] !== serverSettings[key]) {
@@ -79,7 +67,6 @@ export function useSettingsLogic() {
         }
     }, [draftSettings, serverSettings, saveMutation]);
 
-    // 6. Отмена изменений
     const cancelChanges = useCallback(() => {
         if (serverSettings) {
             setDraftSettings(serverSettings);

@@ -13,41 +13,29 @@ interface ChatControllerProps {
     sessionId: string;
 }
 
-/**
- * Контроллер чата (Facade Hook).
- * Координирует работу специализированных хуков для управления состоянием,
- * взаимодействием, скроллом и Drag-and-Drop.
- */
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
-    // 1. Управление данными и состоянием (Server State)
     const { sessions, isLoading: isSessionsLoading, setActiveBranch } = useChatSessions();
     const { messages, isLoading: isLoadingHistory, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
     const { mutate: sendFeedback, isPending: isFeedbackSending } = useFeedback();
 
-    // 2. Логика взаимодействия (Interaction Logic)
     const interaction = useChatInteraction(sessionId, messages);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 
-    // 3. Выбор файлов (Client State)
     const { getSelectedIds, clearSelection } = useFileSelectionStore();
     const selectedFileIds = getSelectedIds(sessionId);
 
-    // 4. Логика Drag-and-Drop (UI Logic)
     const { isDragging, ...dndHandlers } = useChatDragAndDrop(interaction.handleUploadAndAttach);
 
-    // 5. Логика видимости сообщений (ветвление)
     const currentSessionData = sessions.find(s => s.sessionId === sessionId);
     const activeBranches = currentSessionData?.activeBranches || {};
     const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, activeBranches);
 
-    // 6. Управление прокруткой (Scroll Management)
     const scrollManager = useScrollManager([visibleMessages, interaction.isStreaming]);
     const { setScrollPosition, getScrollPosition } = useScrollPositionStore();
     const prevSessionIdRef = useRef<string | null>(null);
 
     const { containerRef, scrollToBottom } = scrollManager;
 
-    // Восстановление позиции скролла при смене сессии
     useLayoutEffect(() => {
         const container = containerRef.current;
         if (!container || isLoadingHistory) return;
@@ -69,7 +57,6 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
         };
     }, [sessionId, isLoadingHistory, containerRef, scrollToBottom, getScrollPosition, setScrollPosition]);
 
-    // 7. Обработчики действий (Action Handlers)
     const handleUpdateMessage = useCallback((messageId: string, newContent: string) => {
         updateMessage({ messageId, newContent });
         setEditingMessageId(null);

@@ -10,13 +10,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Сервис-фасад, предоставляющий единую точку входа для запуска
- * автономных, высокоуровневых задач.
- * <p>
- * Делегирует всю работу по планированию и выполнению унифицированному
- * {@link AgentOrchestratorService}.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,13 +17,6 @@ public class AutonomousGoalExecutor {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает высокоуровневую цель, планирует и асинхронно выполняет ее.
-     *
-     * @param goal           Задача на естественном языке от L5-агента.
-     * @param initialContext Начальный контекст с данными для выполнения.
-     * @return {@link Mono} со списком финальных результатов.
-     */
     public Mono<List<AgentResult>> executeGoal(String goal, AgentContext initialContext) {
         log.info("Автономный исполнитель получил новую цель: '{}'", goal);
 

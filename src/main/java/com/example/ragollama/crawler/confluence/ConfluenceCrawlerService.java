@@ -29,11 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-/**
- * Оркестратор процесса краулинга Confluence.
- * Управляет инкрементальной синхронизацией, блокировками пространств,
- * обработкой контента и очисткой удаленных страниц.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -46,227 +41,115 @@ public class ConfluenceCrawlerService {
     private final ConfluenceToMarkdownConverter markdownConverter;
     private final ObjectMapper objectMapper;
 
-    // Формат даты, который понимает CQL (без T и таймзоны)
     private static final DateTimeFormatter CQL_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    // Блокировка по ключу пространства, чтобы избежать двойного запуска
     private final Map<String, AtomicBoolean> spaceLocks = new ConcurrentHashMap<>();
 
-    /**
-     * Запускает асинхронный процесс синхронизации для указанного пространства.
-     *
-     * @param spaceKey      Ключ пространства (например, "DS").
-     * @param category      Категория документа (например, "docs").
-     * @param integrationId ID интеграции в БД. Если null, ищется первая активная.
-     * @return Mono<Boolean>: true, если задача запущена; false, если уже выполняется.
-     */
     public Mono<Boolean> crawlSpaceAsync(String spaceKey, String category, UUID integrationId) {
         return Mono.fromCallable(() -> {
             AtomicBoolean lock = spaceLocks.computeIfAbsent(spaceKey, k -> new AtomicBoolean(false));
             return lock.compareAndSet(false, true);
         }).flatMap(acquired -> {
             if (!acquired) {
-                log.warn("Краулинг для пространства '{}' уже выполняется. Запрос проигнорирован.", spaceKey);
+                log.warn("Crawling for space '{}' is already in progress.", spaceKey);
                 return Mono.just(false);
             }
 
-            // Ищем конфиг интеграции
-            Mono<IntegrationConfig> configMono;
-            if (integrationId != null) {
-                configMono = integrationRepository.findById(integrationId);
-            } else {
-                configMono = integrationRepository.findByType(IntegrationConfig.IntegrationType.CONFLUENCE)
-                        .filter(IntegrationConfig::isActive)
-                        .next();
-            }
+            Mono<IntegrationConfig> configMono = (integrationId != null)
+                    ? integrationRepository.findById(integrationId)
+                    : integrationRepository.findByType(IntegrationConfig.IntegrationType.CONFLUENCE)
+                    .filter(IntegrationConfig::isActive)
+                    .next();
 
             configMono
-                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Активная интеграция Confluence не найдена")))
+                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Active Confluence integration not found")))
                     .flatMap(config -> executeSmartCrawling(config, spaceKey, category))
-                    .subscribeOn(Schedulers.boundedElastic()) // Выносим долгий процесс в отдельный пул
-                    .doFinally(sig -> {
-                        spaceLocks.get(spaceKey).set(false);
-                        log.info("Блокировка для пространства '{}' снята.", spaceKey);
-                    })
-                    .subscribe(
-                            null, // Успешное завершение логируется внутри методов
-                            err -> log.error("Критическая ошибка при краулинге Confluence (Space: {}): {}", spaceKey, err.getMessage(), err)
-                    );
+                    .subscribeOn(Schedulers.boundedElastic())
+                    .doFinally(sig -> spaceLocks.get(spaceKey).set(false))
+                    .subscribe(null, err -> log.error("Error crawling space {}: {}", spaceKey, err.getMessage()));
 
-            return Mono.just(true); // Сообщаем контроллеру, что процесс запущен
+            return Mono.just(true);
         });
     }
 
-    /**
-     * Основная логика: определение типа синка (Full/Delta), загрузка, обработка и очистка.
-     */
     private Mono<Void> executeSmartCrawling(IntegrationConfig config, String spaceKey, String category) {
         String decryptedToken = encryptionService.decrypt(config.getEncryptedToken());
         String baseUrl = config.getBaseUrl();
-        String username = config.getUsername();
-
-        // 1. Определение CQL запроса (Инкрементальность)
         String lastSyncDateStr = extractLastSyncDate(config);
-        String cql;
-
-        if (lastSyncDateStr != null && !lastSyncDateStr.isBlank()) {
-            try {
-                // Парсим ISO дату из БД
-                OffsetDateTime lastSyncDate = OffsetDateTime.parse(lastSyncDateStr, DateTimeFormatter.ISO_OFFSET_DATE_TIME);
-                // Форматируем в простой вид для CQL
-                String cqlDate = lastSyncDate.format(CQL_DATE_FORMATTER);
-
-                log.info("Инкрементальная синхронизация Confluence Space '{}' с даты {} (CQL date: {})", spaceKey, lastSyncDateStr, cqlDate);
-
-                // ВАЖНО: Дату берем в кавычки. Ищем страницы ИЗМЕНЕННЫЕ после последнего синка.
-                cql = String.format("space = \"%s\" AND type = \"page\" AND lastModified > \"%s\"", spaceKey, cqlDate);
-            } catch (Exception e) {
-                log.warn("Ошибка парсинга даты последней синхронизации '{}'. Будет выполнена полная синхронизация.", lastSyncDateStr);
-                cql = String.format("space = \"%s\" AND type = \"page\"", spaceKey);
-            }
-        } else {
-            log.info("Полная синхронизация Confluence Space '{}'", spaceKey);
-            cql = String.format("space = \"%s\" AND type = \"page\"", spaceKey);
-        }
-
-        // Запоминаем время начала процесса (в ISO для БД)
+        String cql = buildCql(spaceKey, lastSyncDateStr);
         String newSyncTime = OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
 
-        // 2. Загрузка и индексация страниц
-        return confluenceApiClient.searchPages(baseUrl, username, decryptedToken, cql)
-                .flatMap(page ->
-                        // ИЗОЛЯЦИЯ ОШИБОК: Если одна страница падает (например, слишком большая), процесс не останавливается
-                        ingestPage(page, baseUrl, category, spaceKey)
-                                .onErrorResume(e -> {
-                                    log.error("Ошибка при обработке страницы '{}' (ID: {}). Страница пропущена.", page.title(), page.id(), e);
-                                    return Mono.empty();
-                                })
-                )
-                // 3. Запуск Garbage Collection (очистка удаленных страниц)
+        return confluenceApiClient.searchPages(baseUrl, config.getUsername(), decryptedToken, cql)
+                .flatMap(page -> ingestPage(page, baseUrl, category, spaceKey)
+                        .onErrorResume(e -> Mono.empty()))
                 .then(Mono.defer(() -> cleanupDeletedPages(config, spaceKey, decryptedToken)))
-                // 4. Обновление даты синхронизации в БД
-                .then(updateLastSyncDate(config, newSyncTime))
-                .doOnSuccess(v -> log.info("Синхронизация пространства {} полностью завершена.", spaceKey));
+                .then(updateLastSyncDate(config, newSyncTime));
     }
 
-    /**
-     * Обработка одной страницы: конвертация, обогащение контекстом и отправка в пайплайн.
-     */
+    private String buildCql(String spaceKey, String lastSyncDateStr) {
+        if (lastSyncDateStr != null && !lastSyncDateStr.isBlank()) {
+            try {
+                String cqlDate = OffsetDateTime.parse(lastSyncDateStr, DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                        .format(CQL_DATE_FORMATTER);
+                return String.format("space = \"%s\" AND type = \"page\" AND lastModified > \"%s\"", spaceKey, cqlDate);
+            } catch (Exception e) {
+                log.warn("Invalid sync date: {}", lastSyncDateStr);
+            }
+        }
+        return String.format("space = \"%s\" AND type = \"page\"", spaceKey);
+    }
+
     private Mono<Void> ingestPage(ConfluencePageDto page, String baseUrl, String category, String spaceKey) {
-        if (page.body() == null || page.body().storage() == null || page.body().storage().value() == null) {
-            return Mono.empty();
-        }
+        if (page.body() == null || page.body().storage() == null) return Mono.empty();
 
-        // 1. Конвертация XHTML в Markdown
         String markdownContent = markdownConverter.convert(page.body().storage().value());
+        String breadcrumbs = page.ancestors() == null ? "" : page.ancestors().stream()
+                .map(ConfluencePageDto.Ancestor::title)
+                .collect(Collectors.joining(" > "));
 
-        // 2. Построение хлебных крошек (Иерархия)
-        String breadcrumbs = "";
-        if (page.ancestors() != null) {
-            breadcrumbs = page.ancestors().stream()
-                    .map(ConfluencePageDto.Ancestor::title)
-                    .collect(Collectors.joining(" > "));
-        }
+        String enrichedText = String.format("Source: Confluence | Space: %s\nPath: %s\nTitle: %s\n\n%s",
+                spaceKey, breadcrumbs, page.title(), markdownContent);
 
-        // 3. Обогащение текста для LLM (добавляем контекст в начало)
-        String enrichedText = String.format(
-                "Source: Confluence | Space: %s\nPath: %s\nTitle: %s\n\n%s",
-                spaceKey, breadcrumbs, page.title(), markdownContent
-        );
-
-        String fullWebUrl = baseUrl + (page.links() != null ? page.links().webui() : "");
-        // Формат ID документа в векторной базе: "confluence::<pageId>"
-        String docId = "confluence::" + page.id();
-
-        // 4. Сборка метаданных
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("doc_type", "confluence_page");
         metadata.put("doc_category", category);
-        metadata.put("source_id", page.id());
         metadata.put("space_key", spaceKey);
-        metadata.put("url", fullWebUrl);
+        metadata.put("url", baseUrl + (page.links() != null ? page.links().webui() : ""));
         metadata.put("title", page.title());
-        metadata.put("breadcrumbs", breadcrumbs);
 
-        if (page.version() != null) {
-            metadata.put("last_modified", page.version().when());
-            metadata.put("version", page.version().number());
-        }
-
-        IndexingRequest request = new IndexingRequest(
-                docId,
-                "Confluence: " + page.title(),
-                enrichedText,
-                metadata
-        );
-
-        return indexingPipelineService.process(request);
+        return indexingPipelineService.process(new IndexingRequest("confluence::" + page.id(), page.title(), enrichedText, metadata));
     }
 
-    /**
-     * Garbage Collection: Удаление страниц из индекса, которые были удалены в Confluence.
-     */
     private Mono<Void> cleanupDeletedPages(IntegrationConfig config, String spaceKey, String decryptedToken) {
-        log.info("Запуск очистки удаленных страниц (Garbage Collection) для пространства '{}'", spaceKey);
-
-        // 1. Получаем все актуальные ID страниц из Confluence (легковесный запрос, только ID)
         Mono<Set<String>> remoteIdsMono = confluenceApiClient
                 .getAllPageIds(config.getBaseUrl(), config.getUsername(), decryptedToken, spaceKey)
-                .map(id -> "confluence::" + id) // Приводим к формату ID в БД
+                .map(id -> "confluence::" + id)
                 .collect(Collectors.toSet());
 
-        // 2. Получаем все ID, хранящиеся у нас в базе для этого space_key
         Mono<List<String>> storedIdsMono = indexingPipelineService.findDocumentIdsByMetadata("space_key", spaceKey);
 
         return Mono.zip(remoteIdsMono, storedIdsMono)
                 .flatMap(tuple -> {
-                    var remoteIds = tuple.getT1();
-                    var storedIds = tuple.getT2();
-
-                    // 3. Вычисляем разницу: Stored - Remote = Deleted
-                    List<String> toDelete = storedIds.stream()
-                            .filter(id -> !remoteIds.contains(id))
+                    List<String> toDelete = tuple.getT2().stream()
+                            .filter(id -> !tuple.getT1().contains(id))
                             .collect(Collectors.toList());
-
-                    if (toDelete.isEmpty()) {
-                        log.info("Удаленных страниц не найдено.");
-                        return Mono.empty();
-                    }
-
-                    log.warn("Обнаружено {} удаленных страниц в Confluence. Удаление из индекса...", toDelete.size());
-
-                    // 4. Удаляем из Vector Store и БД
-                    return indexingPipelineService.delete(toDelete)
-                            .doOnSuccess(count -> log.info("Успешно удалено {} чанков устаревших страниц.", count))
-                            .then();
-                })
-                .onErrorResume(e -> {
-                    log.error("Ошибка при очистке удаленных страниц. Этот шаг пропущен.", e);
-                    return Mono.empty();
+                    return toDelete.isEmpty() ? Mono.empty() : indexingPipelineService.delete(toDelete).then();
                 });
     }
-
-    // --- Утилиты для работы с JSON-параметрами ---
 
     private String extractLastSyncDate(IntegrationConfig config) {
         if (config.getCustomParams() == null) return null;
         try {
-            String jsonStr = config.getCustomParams().asString();
-            Map<String, Object> params = objectMapper.readValue(jsonStr, new TypeReference<>() {});
+            Map<String, Object> params = objectMapper.readValue(config.getCustomParams().asString(), new TypeReference<>() {});
             return (String) params.get("lastSyncDate");
         } catch (Exception e) {
-            log.warn("Не удалось извлечь lastSyncDate из customParams: {}", e.getMessage());
             return null;
         }
     }
 
     private Mono<Void> updateLastSyncDate(IntegrationConfig config, String newDate) {
         return Mono.fromCallable(() -> {
-            String jsonStr = config.getCustomParams() != null ? config.getCustomParams().asString() : "{}";
-            Map<String, Object> params = objectMapper.readValue(jsonStr, new TypeReference<>() {});
+            Map<String, Object> params = objectMapper.readValue(config.getCustomParams() != null ? config.getCustomParams().asString() : "{}", new TypeReference<>() {});
             params.put("lastSyncDate", newDate);
-
-            // Обновляем JSON и дату обновления записи
             config.setCustomParams(Json.of(objectMapper.writeValueAsString(params)));
             config.setUpdatedAt(OffsetDateTime.now());
             return config;

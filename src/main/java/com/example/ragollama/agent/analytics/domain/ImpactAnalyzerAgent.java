@@ -22,9 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент для проведения анализа влияния (Impact Analysis) изменений в коде.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -21,7 +21,6 @@ export function useStreamManager() {
     fileIds?: string[],
     parentMessageId?: string
   ) => {
-    // Передаем sessionId в стор
     const abortController = startStreamInStore(assistantMessageId, sessionId);
 
     const finalMessage: Message = {
@@ -78,16 +77,6 @@ export function useStreamManager() {
                     tokensPerSecond: event.tokensPerSecond
                 };
                 break;
-            // ----------------------------------------
-
-            case 'bugAnalysis':
-                // Пока не сохраняем в Message
-                break;
-
-            case 'done':
-                // Поток завершен успешно
-                break;
-
             case 'error':
                 finalMessage.error = event.message;
                 break;
@@ -96,34 +85,29 @@ export function useStreamManager() {
     } catch (error) {
         const err = error as Error;
         if (err.name !== 'AbortError') {
-            toast.error(err.message || 'Произошла неизвестная ошибка в потоке.');
+            toast.error(err.message || 'Произошла ошибка в потоке.');
             finalMessage.error = err.message;
-        } else {
-            console.log(`Поток для сообщения ${assistantMessageId} был прерван пользователем.`);
         }
     } finally {
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
 
-      // 1. Обновляем список СООБЩЕНИЙ в текущем чате (убираем флаг стриминга и добавляем статистику)
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
 
-      // 2. Обновляем список ЧАТОВ в сайдбаре (превью и время)
       queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
           if (!oldSessions) return [];
           const updatedSessions = oldSessions.map(session => {
               if (session.sessionId === sessionId) {
                   return {
                       ...session,
-                      lastMessageContent: cleanLlmResponse(finalMessage.text), // Чистим от JSON
+                      lastMessageContent: cleanLlmResponse(finalMessage.text),
                       lastMessageTimestamp: new Date().toISOString()
                   };
               }
               return session;
           });
-          // Сортируем: самый свежий чат вверх
           return updatedSessions.sort((a, b) => {
                const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
                const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
@@ -136,7 +120,6 @@ export function useStreamManager() {
         addNotification(sessionId);
       }
 
-      // Инвалидируем кэш для синхронизации с сервером
       await queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);

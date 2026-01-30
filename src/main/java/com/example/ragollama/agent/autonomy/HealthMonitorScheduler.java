@@ -10,14 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/**
- * Планировщик, отвечающий за периодический запуск проактивного
- * агента-монитора {@link AutonomousMaintenanceAgent}.
- * <p>
- * Этот компонент отделен от основной логики агента и занимается
- * исключительно запуском задачи по расписанию, заданному в {@code application.yml}.
- * Активируется свойством {@code app.health-monitor.scheduler.enabled=true}.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -26,11 +18,6 @@ public class HealthMonitorScheduler {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный цикл автономного анализа и создания задач по расписанию.
-     * Расписание настраивается в {@code application.yml} через свойство
-     * {@code app.health-monitor.scheduler.cron}.
-     */
     @Scheduled(cron = "${app.health-monitor.scheduler.cron}")
     public void runAutonomousHealthCheck() {
         log.info("Планировщик запускает автономный аудит здоровья проекта...");

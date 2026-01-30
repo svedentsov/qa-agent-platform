@@ -34,7 +34,6 @@ const NAV_ITEMS: NavItemDef[] = [
     { id: 'logs', label: 'Логирование', icon: ScrollText, category: 'Система & AI' },
     { id: 'maintenance', label: 'Обслуживание', icon: Wrench, category: 'Администрирование' },
     { id: 'sec', label: 'Безопасность', icon: ShieldCheck, category: 'Администрирование' },
-    // Раздел "Интеграции" удален
     { id: 'gen', label: 'Общие', icon: Activity, category: 'Администрирование' },
 ];
 
@@ -60,7 +59,6 @@ export const SettingsPage: FC = () => {
             case 'agents': return <AgentConfigPanel />;
             case 'maintenance': return <MaintenancePanel />;
             case 'sec': return <SecurityPanel />;
-            // Кейс 'int' удален
             case 'gen': return <GeneralSettingsPanel />;
             default: return <div>Раздел в разработке</div>;
         }

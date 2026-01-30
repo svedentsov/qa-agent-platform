@@ -63,11 +63,10 @@
     padding: 1.5rem;
     overflow-y: auto;
     flex-grow: 1;
-    display: flex; /* Чтобы child мог растянуться */
+    display: flex;
     flex-direction: column;
 }
 
-/* Модификатор для сброса отступов и скролла */
 .noPadding {
     padding: 0;
     overflow-y: hidden;

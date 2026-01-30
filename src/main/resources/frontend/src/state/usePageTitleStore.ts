@@ -4,7 +4,6 @@ import { ReactNode } from 'react';
 interface PageTitleState {
   title: string | null;
   toolbarComponent: ReactNode | null;
-
   setTitle: (title: string | null) => void;
   setToolbar: (component: ReactNode | null) => void;
 }

@@ -3,9 +3,9 @@ package com.example.ragollama.agent.architecture.domain;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
-import com.example.ragollama.agent.git.tools.GitApiClient;
 import com.example.ragollama.agent.architecture.model.ComponentNode;
 import com.example.ragollama.agent.architecture.model.DependencyLink;
+import com.example.ragollama.agent.git.tools.GitApiClient;
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
 import lombok.RequiredArgsConstructor;
@@ -18,9 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, который анализирует исходный код и строит граф зависимостей между компонентами.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -29,33 +26,21 @@ public class ComponentDependencyExtractorAgent implements ToolAgent {
     private final GitApiClient gitApiClient;
     private final JavaParser javaParser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "component-dependency-extractor";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Парсит Java-файлы и извлекает зависимости между ними на основе импортов.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
@@ -76,7 +61,8 @@ public class ComponentDependencyExtractorAgent implements ToolAgent {
                 ));
     }
 
-    private record ParsedFile(ComponentNode node, List<String> dependencies) {}
+    private record ParsedFile(ComponentNode node, List<String> dependencies) {
+    }
 
     private ParsedFile parseDependencies(String filePath, String content) {
         String className = filePath.substring(filePath.lastIndexOf('/') + 1).replace(".java", "");

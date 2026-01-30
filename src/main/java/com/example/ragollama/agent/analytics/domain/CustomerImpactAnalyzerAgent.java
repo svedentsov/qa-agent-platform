@@ -18,10 +18,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который анализирует изменения в коде и их историю для оценки
- * влияния на конечных пользователей.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

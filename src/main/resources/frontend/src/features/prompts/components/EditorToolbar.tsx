@@ -84,7 +84,6 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
                     <button
                         className={`${styles.btn} ${activeTab?.isDirty ? styles.primary : ''}`}
                         onClick={onSave}
-                        // ИЗМЕНЕНИЕ: Кнопка доступна всегда, кроме момента сохранения
                         disabled={isSaving}
                         aria-label="Сохранить"
                     >

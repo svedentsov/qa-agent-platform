@@ -63,6 +63,15 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     const formClasses = `${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`;
     const submitBtnClasses = `${styles.submitButton} ${isLoading ? styles.stopState : ''} ${isLoading ? styles.pulsing : ''}`;
 
+    const sendTooltipContent = (
+        <div style={{ textAlign: 'center', lineHeight: '1.4' }}>
+            Отправить сообщение (Enter)
+            <div style={{ opacity: 0.7, fontSize: '0.85em', marginTop: '2px' }}>
+                Новая строка (Shift + Enter)
+            </div>
+        </div>
+    );
+
     return (
         <div className={containerClasses}>
             {showScrollButton && <ScrollToBottomButton onClick={onScrollToBottom} />}
@@ -104,7 +113,10 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                         </Tooltip>
                     </div>
 
-                    <Tooltip content={isLoading ? "Остановить" : "Отправить"} position="top">
+                    <Tooltip
+                        content={isLoading ? "Остановить" : sendTooltipContent}
+                        position="top"
+                    >
                         <button
                             type="button"
                             onClick={isLoading ? onStopGenerating : submitMessage}

@@ -20,9 +20,6 @@ interface MenuItemProps {
     onClick: () => void;
 }
 
-/**
- * Атомарный компонент пункта меню.
- */
 const MenuItem: FC<MenuItemProps> = ({ icon: Icon, label, onClick }) => (
     <button className={styles.menuItem} role="menuitem" onClick={onClick}>
         <Icon className={styles.menuItemIcon} />
@@ -80,29 +77,17 @@ export const UserMenu: FC = memo(() => {
                     <span className={styles.userEmail}>{user.email}</span>
                 </div>
             </div>
-
             <div role="group">
                 <MenuItem icon={Sparkles} label="Перейти на Pro" onClick={() => setIsOpen(false)} />
             </div>
-
             <div className={styles.menuSeparator} />
-
             <div role="group">
                 <MenuItem icon={BadgeCheck} label="Аккаунт" onClick={() => setIsOpen(false)} />
                 <MenuItem icon={CreditCard} label="Оплата" onClick={() => setIsOpen(false)} />
                 <MenuItem icon={Bell} label="Уведомления" onClick={() => setIsOpen(false)} />
-                <MenuItem
-                    icon={BookText}
-                    label="Документация"
-                    onClick={() => {
-                        navigate('/docs');
-                        setIsOpen(false);
-                    }}
-                />
+                <MenuItem icon={BookText} label="Документация" onClick={() => { navigate('/docs'); setIsOpen(false); }} />
             </div>
-
             <div className={styles.menuSeparator} />
-
             <div role="group">
                 <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
             </div>

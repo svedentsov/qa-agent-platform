@@ -26,13 +26,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, который автономно анализирует состояние проекта, проводит триаж
- * проблем и создает план по их устранению в виде задач в Jira.
- * <p>
- * Этот агент является вершиной аналитической системы, действуя как
- * проактивный AI Team Lead, который следит за здоровьем кодовой базы.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -45,33 +38,21 @@ public class AutonomousMaintenanceAgent implements QaAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "autonomous-maintenance";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Автономно анализирует состояние проекта, выявляет техдолг и создает задачи на его устранение.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.info("Запуск автономного агента по обслуживанию...");
@@ -109,13 +90,6 @@ public class AutonomousMaintenanceAgent implements QaAgent {
                 });
     }
 
-    /**
-     * Преобразует список запросов на создание тикетов в исполняемый граф.
-     * В данном случае, это параллельное выполнение независимых задач.
-     *
-     * @param tickets Список запросов.
-     * @return Объект {@link ComputableGraph}.
-     */
     private ComputableGraph buildGraphFromJiraRequests(List<JiraTicketRequest> tickets) {
         AtomicInteger counter = new AtomicInteger(0);
         List<ComputableGraph.Node> nodes = tickets.stream()

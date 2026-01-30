@@ -9,10 +9,6 @@ import { PromptSummary } from '../../../types';
 import { useDebounce } from '../../../hooks/useDebounce';
 import styles from './PromptSidebar.module.css';
 
-/**
- * Организм: Сайдбар для выбора промптов.
- * Отвечает за загрузку списка, фильтрацию и навигацию.
- */
 export const PromptSidebar: FC = () => {
     const { activeTabId, searchTerm, setSearchTerm, openTab, setActiveTab, tabs } = usePromptStore();
     const queryClient = useQueryClient();

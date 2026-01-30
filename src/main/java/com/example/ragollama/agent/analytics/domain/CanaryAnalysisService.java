@@ -11,13 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Детерминированный сервис для выполнения статистического анализа метрик.
- * <p>
- * Использует тест Манна-Уитни для сравнения распределений метрик baseline и canary,
- * что позволяет сделать математически обоснованный вывод о наличии или отсутствии
- * статистически значимых различий.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,9 +18,6 @@ public class CanaryAnalysisService {
 
     private static final double SIGNIFICANCE_LEVEL_ALPHA = 0.05;
 
-    /**
-     * Результат статистического сравнения.
-     */
     public enum StatisticalResult {
         NO_SIGNIFICANT_DIFFERENCE,
         SIGNIFICANTLY_WORSE,
@@ -35,12 +25,6 @@ public class CanaryAnalysisService {
         INSUFFICIENT_DATA
     }
 
-    /**
-     * Выполняет статистический анализ для всех предоставленных метрик.
-     *
-     * @param metricsData Карта с данными метрик для baseline и canary.
-     * @return Список объектов {@link MetricJudgement} с результатами тестов.
-     */
     public List<MetricJudgement> performStatisticalAnalysis(Map<String, CanaryAnalysisRequest.MetricData> metricsData) {
         return metricsData.entrySet().stream()
                 .map(entry -> {
@@ -72,7 +56,7 @@ public class CanaryAnalysisService {
         }
 
         log.info("Статистический анализ для '{}': p-value={}, результат={}", metricName, pValue, result);
-        return new MetricJudgement(metricName, result, pValue, ""); // Интерпретация будет добавлена LLM
+        return new MetricJudgement(metricName, result, pValue, "");
     }
 
     private double calculateMedian(double[] data) {

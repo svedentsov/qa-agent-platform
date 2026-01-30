@@ -6,9 +6,6 @@ import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 
-/**
- * DTO для представления одного кластера семантически похожих дефектов.
- */
 @Schema(description = "Кластер семантически похожих дефектов")
 @Data
 @RequiredArgsConstructor

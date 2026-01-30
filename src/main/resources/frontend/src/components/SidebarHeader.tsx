@@ -3,16 +3,11 @@ import { Bot } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import styles from './SidebarHeader.module.css';
 
-/**
- * Компонент заголовка боковой панели.
- * Отображает название продукта и ведет на главную страницу при клике.
- */
 export const SidebarHeader: FC = () => {
     const { navigate } = useRouter();
 
     const handleClick = (e: React.MouseEvent) => {
         e.preventDefault();
-        // Переход на главную страницу (обычно это чат)
         navigate('/chat');
     };
 

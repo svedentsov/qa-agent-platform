@@ -24,10 +24,6 @@ import reactor.core.publisher.Mono;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который анализирует исторические данные о дефектах,
- * кластеризует их по семантической схожести и генерирует отчет о трендах.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -40,33 +36,21 @@ public class DefectTrendMinerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "defect-trend-miner";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Кластеризует баг-репорты по семантической схожести и определяет общие темы/первопричины.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("days");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Integer days = (Integer) context.payload().get("days");

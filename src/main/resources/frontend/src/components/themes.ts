@@ -2,10 +2,6 @@ import { Theme } from '../../../state/useThemeStore';
 
 type Palette = Record<string, string>;
 
-/**
- * @interface ThemeDefinition
- * @description Определяет полную структуру одной темы, включая ключ, имя, цвет для превью и палитры для светлого/темного режимов.
- */
 export interface ThemeDefinition {
   key: Theme;
   name: string;
@@ -14,7 +10,6 @@ export interface ThemeDefinition {
   dark: Palette;
 }
 
-// Базовая палитра (Default/Zinc)
 const defaultLight: Palette = {
     '--background': '0 0% 100%', '--foreground': '222.2 84% 4.9%', '--card': '0 0% 100%',
     '--card-foreground': '222.2 84% 4.9%', '--popover': '0 0% 100%', '--popover-foreground': '222.2 84% 4.9%',
@@ -32,11 +27,6 @@ const defaultDark: Palette = {
     '--destructive-foreground': '210 40% 98%', '--border': '217.2 32.6% 17.5%', '--input': '217.2 32.6% 17.5%', '--ring': '212.7 26.8% 83.9%',
 };
 
-/**
- * @description Централизованный каталог всех доступных тем приложения.
- * Каждая тема содержит ключ, отображаемое имя, цвет для превью и палитры.
- * Темы, кроме 'default', переопределяют только ключевые цвета, наследуя остальные.
- */
 export const themes: Record<Theme, Omit<ThemeDefinition, 'key'>> = {
     default: {
         name: 'По умолчанию', previewColor: 'hsl(222.2, 47.4%, 11.2%)',

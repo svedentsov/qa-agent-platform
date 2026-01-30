@@ -12,9 +12,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Сервис для создания краткого содержания (summary) текста.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -23,13 +20,6 @@ public class SummarizationService {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * Асинхронно создает краткое содержание для предоставленного текста.
-     *
-     * @param text    Текст для анализа.
-     * @param options Опции, управляющие стилем и форматом резюме.
-     * @return {@link Mono}, который по завершении будет содержать строку с резюме.
-     */
     public Mono<String> summarizeAsync(String text, SummaryOptions options) {
         if (text == null || text.isBlank()) {
             return Mono.just("Текст для анализа не предоставлен.");
