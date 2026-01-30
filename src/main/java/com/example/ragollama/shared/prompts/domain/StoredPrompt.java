@@ -27,11 +27,11 @@ public class StoredPrompt implements Persistable<String> {
     private OffsetDateTime updatedAt;
 
     @Transient
-    @JsonIgnore
     @Builder.Default
-    private boolean isNew = false; // По умолчанию считаем существующим, если загружаем из БД
+    private boolean isNew = false;
 
     @Override
+    @JsonIgnore
     public String getId() {
         return name;
     }
@@ -42,21 +42,19 @@ public class StoredPrompt implements Persistable<String> {
         return isNew;
     }
 
-    // Статический метод-фабрика для создания новой сущности, которая должна быть вставлена (INSERT)
     public static StoredPrompt createNew(String name, String content) {
-        StoredPrompt prompt = new StoredPrompt();
-        prompt.setName(name);
-        prompt.setContent(content);
-        prompt.setNew(true);
-        return prompt;
+        return StoredPrompt.builder()
+                .name(name)
+                .content(content)
+                .isNew(true)
+                .build();
     }
 
-    // Статический метод для обновления
     public static StoredPrompt forUpdate(String name, String content) {
-        StoredPrompt prompt = new StoredPrompt();
-        prompt.setName(name);
-        prompt.setContent(content);
-        prompt.setNew(false);
-        return prompt;
+        return StoredPrompt.builder()
+                .name(name)
+                .content(content)
+                .isNew(false)
+                .build();
     }
 }

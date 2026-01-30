@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { ArrowLeft, Bot, Play, Hammer, Save } from 'lucide-react';
+import { ArrowLeft, Bot, Play, Hammer, Save, RotateCcw, Loader2 } from 'lucide-react';
 import { AgentDefinition } from '../../../types';
 import styles from './AgentDetailsToolbar.module.css';
 
@@ -8,29 +8,35 @@ interface AgentDetailsToolbarProps {
     onBack: () => void;
     viewMode: 'run' | 'build';
     setViewMode: (mode: 'run' | 'build') => void;
+    activeTab: string;
+    isDirty?: boolean;
+    isSaving?: boolean;
+    onSave?: () => void;
+    onReset?: () => void;
 }
 
-export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({ agent, onBack, viewMode, setViewMode }) => {
+export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({
+    agent,
+    onBack,
+    viewMode,
+    setViewMode,
+    activeTab,
+    isDirty,
+    isSaving,
+    onSave,
+    onReset
+}) => {
     return (
         <div className={styles.toolbarContainer}>
             <div className={styles.leftSection}>
-                <button
-                    className={styles.backButton}
-                    onClick={onBack}
-                    title="Назад к списку"
-                >
-                    <ArrowLeft size={18} strokeWidth={2} />
+                <button className={styles.backButton} onClick={onBack} title="Назад">
+                    <ArrowLeft size={18} />
                 </button>
-
                 <div className={styles.agentInfo}>
-                    <div className={styles.agentAvatar}>
-                        <Bot size={20} strokeWidth={2} />
-                    </div>
+                    <div className={styles.agentAvatar}><Bot size={20} /></div>
                     <div className={styles.textInfo}>
                         <h2 className={styles.agentName}>{agent.name}</h2>
-                        <span className={styles.agentRole} title={agent.description}>
-                            {agent.description}
-                        </span>
+                        <span className={styles.agentRole}>{agent.description}</span>
                     </div>
                 </div>
             </div>
@@ -51,15 +57,22 @@ export const AgentDetailsToolbar: FC<AgentDetailsToolbarProps> = ({ agent, onBac
                     </button>
                 </div>
 
-                {viewMode === 'build' && (
+                {viewMode === 'build' && activeTab === 'prompt' && (
                     <>
-                        <select className={styles.modelSelect} defaultValue="gpt4">
-                            <option value="gpt4">GPT 4o mini (latest)</option>
-                            <option value="llama3">Llama 3 70b</option>
-                        </select>
-
-                        <button className={styles.publishButton}>
-                            <Save size={16} />
+                        <button
+                            className={styles.secondaryButton}
+                            onClick={onReset}
+                            title="Сбросить к дефолту"
+                        >
+                            <RotateCcw size={16} />
+                            <span>Сбросить</span>
+                        </button>
+                        <button
+                            className={styles.saveButton}
+                            onClick={onSave}
+                            disabled={!isDirty || isSaving}
+                        >
+                            {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                             <span>Сохранить</span>
                         </button>
                     </>

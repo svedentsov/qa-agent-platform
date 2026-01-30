@@ -42,105 +42,68 @@ public class IndexingPipelineService {
 
     @Value("${spring.ai.ollama.embedding.options.model-version:1.0.0}")
     private String embeddingModelVersion;
-    private static final int GRAPH_EXTRACTION_CONCURRENCY = 2;
 
     @Transactional
     public Mono<Void> process(IndexingRequest request) {
-        log.info("Indexing source: '{}', ID: {}", request.sourceName(), request.documentId());
+        return knowledgeVersionRepository.save(
+                KnowledgeSourceVersion.builder()
+                        .documentId(request.documentId())
+                        .sourceName(request.sourceName())
+                        .sourceMetadata(request.metadata())
+                        .build()
+        ).flatMap(savedVersion -> {
+            String redacted = piiRedactionService.redact(request.textContent());
+            String cleanText = dataCleaningService.cleanDocumentText(redacted);
 
-        KnowledgeSourceVersion version = KnowledgeSourceVersion.builder()
-                .documentId(request.documentId())
-                .sourceName(request.sourceName())
-                .sourceMetadata(request.metadata())
-                .build();
+            Map<String, Object> baseMetadata = new HashMap<>();
+            Optional.ofNullable(request.metadata()).ifPresent(baseMetadata::putAll);
+            baseMetadata.put("source", request.sourceName());
+            baseMetadata.put("documentId", request.documentId());
+            baseMetadata.put("version_id", savedVersion.getId());
 
-        return knowledgeVersionRepository.save(version)
-                .flatMap(savedVersion -> {
-                    String redactedText = piiRedactionService.redact(request.textContent());
-                    String cleanedText = dataCleaningService.cleanDocumentText(redactedText);
+            List<Document> chunks = textSplitterService.split(new Document(cleanText, baseMetadata));
+            if (chunks.isEmpty()) return Mono.empty();
 
-                    Map<String, Object> baseMetadata = new HashMap<>();
-                    Optional.ofNullable(request.metadata()).ifPresent(baseMetadata::putAll);
-
-                    baseMetadata.putIfAbsent("is_public", false);
-                    if (!baseMetadata.containsKey("owner")) {
-                        baseMetadata.put("owner", "system");
-                    }
-
-                    baseMetadata.put("source", request.sourceName());
-                    baseMetadata.put("documentId", request.documentId());
-                    baseMetadata.put("embedding_model_version", this.embeddingModelVersion);
-                    baseMetadata.put("version_id", savedVersion.getId());
-
-                    Document documentToSplit = new Document("passage: " + cleanedText, baseMetadata);
-                    List<Document> chunks = textSplitterService.split(documentToSplit);
-
-                    if (chunks.isEmpty()) {
-                        return Mono.empty();
-                    }
-
-                    Mono<Void> vectorIndexing = Mono.fromRunnable(() -> {
-                        vectorStore.add(chunks);
-                        vectorCacheService.evictAll();
-                        log.info("Document '{}' indexed ({} chunks).", request.sourceName(), chunks.size());
-                    });
-
-                    Mono<Void> graphExtraction = Flux.fromIterable(chunks)
-                            .flatMap(chunk ->
-                                            knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText())))
-                                                    .doOnNext(result -> {
-                                                        KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
-                                                        if (graph == null) return;
-
-                                                        if (graph.nodes() != null) {
-                                                            graph.nodes().forEach(node ->
-                                                                    graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())).subscribe()
-                                                            );
-                                                        }
-                                                        if (graph.relationships() != null) {
-                                                            graph.relationships().forEach(rel -> {
-                                                                GraphNode sourceNode = new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source()));
-                                                                GraphNode targetNode = new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target()));
-                                                                graphStorageService.createRelationship(sourceNode, targetNode, rel.type()).subscribe();
-                                                            });
-                                                        }
-                                                    }),
-                                    GRAPH_EXTRACTION_CONCURRENCY
-                            )
-                            .then();
-
-                    return vectorIndexing
-                            .then(graphExtraction)
-                            .onErrorResume(e -> {
-                                log.error("Failed to build knowledge graph for '{}'. Vector index saved.", request.sourceName(), e);
-                                return Mono.empty();
-                            });
-                });
+            return Mono.fromRunnable(() -> {
+                vectorStore.add(chunks);
+                vectorCacheService.evictAll();
+            }).then(processGraphExtraction(chunks));
+        }).then();
     }
 
-    @Transactional
-    public Mono<Void> delete(IndexingRequest request) {
-        return vectorStoreRepository.deleteByDocumentId(request.documentId())
-                .doOnSuccess(deletedCount -> {
-                    if (deletedCount > 0) {
-                        vectorCacheService.evictAll();
-                    }
+    private Mono<Void> processGraphExtraction(List<Document> chunks) {
+        return Flux.fromIterable(chunks)
+                .flatMap(chunk -> knowledgeGraphExtractor.execute(new AgentContext(Map.of("text_content", chunk.getText()))), 1)
+                .flatMap(result -> {
+                    KnowledgeGraphExtractorAgent.KnowledgeGraph graph = (KnowledgeGraphExtractorAgent.KnowledgeGraph) result.details().get("knowledgeGraph");
+                    if (graph == null) return Mono.empty();
+
+                    Mono<Void> nodesMono = Flux.fromIterable(graph.nodes() != null ? graph.nodes() : List.<KnowledgeGraphExtractorAgent.GraphNode>of())
+                            .concatMap(node -> graphStorageService.createNode(new GraphNode(node.id(), node.label(), node.properties())))
+                            .then();
+
+                    Mono<Void> relsMono = Flux.fromIterable(graph.relationships() != null ? graph.relationships() : List.<KnowledgeGraphExtractorAgent.GraphRelationship>of())
+                            .concatMap(rel -> graphStorageService.createRelationship(
+                                    new GraphNode(rel.source(), "Unknown", Map.of("entityId", rel.source())),
+                                    new GraphNode(rel.target(), "Unknown", Map.of("entityId", rel.target())),
+                                    rel.type()
+                            ))
+                            .then();
+
+                    return nodesMono.then(relsMono);
                 })
                 .then();
+    }
+
+    public Mono<List<String>> findDocumentIdsByMetadata(String key, String value) {
+        return vectorStoreRepository.findDocumentIdsByMetadata(key, value).collectList();
     }
 
     @Transactional
     public Mono<Long> delete(List<String> documentIds) {
         return vectorStoreRepository.deleteByDocumentIds(documentIds)
-                .doOnSuccess(deletedCount -> {
-                    if (deletedCount > 0) {
-                        vectorCacheService.evictAll();
-                    }
+                .doOnSuccess(count -> {
+                    if (count > 0) vectorCacheService.evictAll();
                 });
-    }
-
-    public Mono<List<String>> findDocumentIdsByMetadata(String key, String value) {
-        return vectorStoreRepository.findDocumentIdsByMetadata(key, value)
-                .collectList();
     }
 }

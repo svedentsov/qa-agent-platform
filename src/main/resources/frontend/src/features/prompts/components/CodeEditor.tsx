@@ -7,9 +7,10 @@ import styles from './CodeEditor.module.css';
 interface CodeEditorProps {
     content: string;
     onChange: (val: string) => void;
+    hideLineNumbers?: boolean;
 }
 
-export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange }) => {
+export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange, hideLineNumbers = false }) => {
     const { searchTerm } = usePromptStore();
     const debouncedSearch = useDebounce(searchTerm, 300);
 
@@ -23,14 +24,18 @@ export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange }) => {
         isScrollingRef.current = true;
 
         const { scrollTop, scrollLeft } = e.currentTarget;
-        const refs = [textareaRef, backdropRef, lineNumsRef];
 
-        refs.forEach(ref => {
-            if (ref.current && ref.current !== e.target) {
-                ref.current.scrollTop = scrollTop;
-                if (ref !== lineNumsRef) ref.current.scrollLeft = scrollLeft;
-            }
-        });
+        if (textareaRef.current && textareaRef.current !== e.target) {
+            textareaRef.current.scrollTop = scrollTop;
+            textareaRef.current.scrollLeft = scrollLeft;
+        }
+        if (backdropRef.current && backdropRef.current !== e.target) {
+            backdropRef.current.scrollTop = scrollTop;
+            backdropRef.current.scrollLeft = scrollLeft;
+        }
+        if (lineNumsRef.current && lineNumsRef.current !== e.target) {
+            lineNumsRef.current.scrollTop = scrollTop;
+        }
 
         requestAnimationFrame(() => { isScrollingRef.current = false; });
     };
@@ -39,10 +44,12 @@ export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange }) => {
     const lineNumbers = Array.from({ length: Math.max(1, lines) }, (_, i) => i + 1);
 
     return (
-        <div className={styles.container}>
-            <div ref={lineNumsRef} className={styles.lineNumbers} onScroll={handleScroll}>
-                {lineNumbers.map(n => <div key={n}>{n}</div>)}
-            </div>
+        <div className={`${styles.container} ${hideLineNumbers ? styles.noBorder : ''}`}>
+            {!hideLineNumbers && (
+                <div ref={lineNumsRef} className={styles.lineNumbers} onScroll={handleScroll}>
+                    {lineNumbers.map(n => <div key={n}>{n}</div>)}
+                </div>
+            )}
 
             <div className={styles.editorWrapper}>
                 <div
@@ -59,7 +66,6 @@ export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange }) => {
                     onChange={e => onChange(e.target.value)}
                     onScroll={handleScroll}
                     spellCheck={false}
-                    placeholder="Введите текст промпта..."
                 />
             </div>
         </div>

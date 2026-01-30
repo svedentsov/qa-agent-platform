@@ -15,13 +15,25 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для DocumentJob.
- */
 @Repository
 public interface DocumentJobRepository extends ReactiveCrudRepository<DocumentJob, UUID> {
 
     Flux<DocumentJob> findByStatusOrderByCreatedAt(JobStatus status, Pageable pageable);
+
+    @Query("""
+        UPDATE document_jobs
+        SET status = 'PROCESSING', updated_at = NOW()
+        WHERE id IN (
+            SELECT id
+            FROM document_jobs
+            WHERE status = 'PENDING'
+            ORDER BY created_at ASC
+            LIMIT :limit
+            FOR UPDATE SKIP LOCKED
+        )
+        RETURNING *
+    """)
+    Flux<DocumentJob> claimJobs(@Param("limit") int limit);
 
     @Modifying
     @Query("UPDATE document_jobs SET status = :status WHERE id IN (:ids)")

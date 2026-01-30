@@ -4,19 +4,14 @@ import com.example.ragollama.ingestion.domain.model.DocumentJob;
 import com.example.ragollama.ingestion.domain.model.JobStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Сервис для управления жизненным циклом задач, адаптированный для R2DBC.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -24,18 +19,16 @@ public class DocumentJobService {
 
     private final DocumentJobRepository jobRepository;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public Mono<List<DocumentJob>> claimNextPendingJobBatch(int batchSize) {
-        return jobRepository.findByStatusOrderByCreatedAt(JobStatus.PENDING, PageRequest.of(0, batchSize))
+        return jobRepository.claimJobs(batchSize)
                 .collectList()
-                .flatMap(pendingJobs -> {
-                    if (pendingJobs.isEmpty()) {
-                        return Mono.just(List.of());
+                .doOnNext(jobs -> {
+                    if (!jobs.isEmpty()) {
+                        log.info("Атомарно захвачен пакет из {} задач. IDs: {}",
+                                jobs.size(),
+                                jobs.stream().map(DocumentJob::getId).toList());
                     }
-                    List<UUID> jobIds = pendingJobs.stream().map(DocumentJob::getId).toList();
-                    log.info("Захват пакета из {} задач. IDs: {}", pendingJobs.size(), jobIds);
-                    return jobRepository.updateStatusForIds(jobIds, JobStatus.PROCESSING)
-                            .then(jobRepository.findAllById(jobIds).collectList());
                 });
     }
 

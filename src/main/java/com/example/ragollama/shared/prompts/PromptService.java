@@ -10,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -25,155 +24,102 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Сервис для управления и рендеринга промптов.
- * <p>
- * Поддерживает загрузку из файлов, БД и динамическое переопределение
- * через Reactor Context (для A/B тестирования).
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PromptService {
 
-    /**
-     * Ключ для хранения переопределений промптов в Reactor Context.
-     * Значение должно быть типа Map<String, String>.
-     */
     public static final String PROMPT_OVERRIDE_CONTEXT_KEY = "PROMPT_OVERRIDES";
+    private static final String PROMPT_SUFFIX = "-prompt.ftl";
 
     private final freemarker.template.Configuration freemarkerConfig;
     private final StoredPromptRepository promptRepository;
-
-    // Кэш контента дефолтных промптов: Имя файла -> Текст промпта
     private final Map<String, String> defaultPromptContentCache = new ConcurrentHashMap<>();
 
     @PostConstruct
     public void init() {
-        log.info("Инициализация PromptService. Сканирование шаблонов...");
         try {
-            ResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
-            Resource[] resources = resolver.getResources("classpath*:/prompts/*.ftl");
+            Resource[] resources = new PathMatchingResourcePatternResolver().getResources("classpath*:/prompts/*.ftl");
             for (Resource resource : resources) {
                 String filename = resource.getFilename();
                 if (filename != null) {
-                    try {
-                        String content = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                        defaultPromptContentCache.put(filename, content);
-                    } catch (IOException e) {
-                        log.warn("Не удалось прочитать файл шаблона: {}", filename, e);
+                    String content = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                    defaultPromptContentCache.put(filename, content);
+
+                    String baseName = filename.replace(PROMPT_SUFFIX, "").replace(".ftl", "");
+                    defaultPromptContentCache.put(baseName, content);
+                    defaultPromptContentCache.put(toCamelCase(baseName), content);
+
+                    if (baseName.equals("accessibility-audit")) {
+                        defaultPromptContentCache.put("accessibility-auditor", content);
                     }
                 }
             }
-            log.info("Автоматически обнаружено и закэшировано {} шаблонов.", defaultPromptContentCache.size());
+            log.info("Prompt cache initialized with {} keys", defaultPromptContentCache.size());
         } catch (IOException e) {
-            log.error("Критическая ошибка при сканировании папки prompts", e);
+            log.error("Failed to load default prompts", e);
         }
     }
 
-    /**
-     * Возвращает список имен промптов (имена файлов).
-     */
-    public Flux<String> getAllPromptNames() {
-        Flux<String> defaults = Flux.fromIterable(defaultPromptContentCache.keySet());
-        return promptRepository.findAll()
-                .map(StoredPrompt::getName)
-                .onErrorResume(e -> Flux.empty())
-                .mergeWith(defaults)
-                .distinct()
-                .sort();
-    }
-
-    /**
-     * Возвращает DTO с именем и контентом для ВСЕХ промптов.
-     */
-    public Flux<PromptSummaryDto> getAllPromptsWithContent() {
-        return promptRepository.findAll()
-                .map(stored -> new PromptSummaryDto(stored.getName(), stored.getContent()))
-                .collectMap(PromptSummaryDto::name)
-                .flatMapMany(dbPromptsMap -> {
-                    List<PromptSummaryDto> result = new ArrayList<>(dbPromptsMap.values());
-                    defaultPromptContentCache.forEach((name, content) -> {
-                        if (!dbPromptsMap.containsKey(name)) {
-                            result.add(new PromptSummaryDto(name, content));
-                        }
-                    });
-                    return Flux.fromIterable(result)
-                            .sort((p1, p2) -> p1.name().compareToIgnoreCase(p2.name()));
-                });
-    }
-
-    /**
-     * Получает контент промпта асинхронно.
-     */
     public Mono<String> getPromptSource(String templateName) {
-        String resolvedName = resolveTemplateName(templateName);
-        return promptRepository.findById(resolvedName)
+        return promptRepository.findById(templateName)
                 .map(StoredPrompt::getContent)
-                .switchIfEmpty(Mono.defer(() -> {
-                    String cachedContent = defaultPromptContentCache.get(resolvedName);
-                    if (cachedContent != null) {
-                        return Mono.just(cachedContent);
-                    }
-                    return Mono.error(new IllegalArgumentException("Промпт не найден: " + resolvedName));
-                }));
+                .switchIfEmpty(resolveDefaultPrompt(templateName))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Prompt not found for: " + templateName)));
     }
 
-    /**
-     * Рендерит промпт асинхронно с поддержкой переопределений из контекста.
-     *
-     * @param templateName Имя шаблона.
-     * @param model        Данные для подстановки.
-     * @return Mono со строкой отрендеренного промпта.
-     */
-    public Mono<String> renderAsync(String templateName, Map<String, Object> model) {
-        String resolvedName = resolveTemplateName(templateName);
+    private Mono<String> resolveDefaultPrompt(String name) {
+        if (defaultPromptContentCache.containsKey(name)) {
+            return Mono.just(defaultPromptContentCache.get(name));
+        }
 
-        return Mono.deferContextual(ctx -> {
-            // 1. Проверяем Reactor Context на наличие переопределений (A/B тесты)
-            if (ctx.hasKey(PROMPT_OVERRIDE_CONTEXT_KEY)) {
-                Map<String, String> overrides = ctx.get(PROMPT_OVERRIDE_CONTEXT_KEY);
-                if (overrides != null && overrides.containsKey(resolvedName)) {
-                    String overrideContent = overrides.get(resolvedName);
-                    log.debug("Используется override для промпта '{}' из контекста.", resolvedName);
-                    return Mono.fromCallable(() -> renderString(resolvedName, overrideContent, model));
-                }
-            }
+        String kebab = toKebabCase(name);
+        if (defaultPromptContentCache.containsKey(kebab)) {
+            return Mono.just(defaultPromptContentCache.get(kebab));
+        }
 
-            // 2. Если переопределений нет, берем из БД или кэша
-            return getPromptSource(resolvedName)
-                    .flatMap(content -> Mono.fromCallable(() -> renderString(resolvedName, content, model)))
-                    .subscribeOn(Schedulers.boundedElastic());
-        });
+        String withSuffix = kebab + (kebab.endsWith("-prompt") ? ".ftl" : PROMPT_SUFFIX);
+        return Mono.justOrEmpty(defaultPromptContentCache.get(withSuffix));
     }
 
     public Mono<Void> savePrompt(String name, String content) {
-        String resolvedName = resolveTemplateName(name);
-        return promptRepository.findById(resolvedName)
-                .flatMap(existing -> promptRepository.save(StoredPrompt.forUpdate(resolvedName, content)))
-                .switchIfEmpty(Mono.defer(() -> promptRepository.save(StoredPrompt.createNew(resolvedName, content))))
+        return promptRepository.findById(name)
+                .flatMap(existing -> promptRepository.save(StoredPrompt.forUpdate(name, content)))
+                .switchIfEmpty(Mono.defer(() -> promptRepository.save(StoredPrompt.createNew(name, content))))
                 .then();
     }
 
     public Mono<Void> resetPrompt(String name) {
-        return promptRepository.deleteById(resolveTemplateName(name));
+        return promptRepository.deleteById(name);
     }
 
-    // --- Helpers ---
+    public Mono<String> renderAsync(String templateName, Map<String, Object> model) {
+        return Mono.deferContextual(ctx -> {
+            if (ctx.hasKey(PROMPT_OVERRIDE_CONTEXT_KEY)) {
+                Map<String, String> overrides = ctx.get(PROMPT_OVERRIDE_CONTEXT_KEY);
+                if (overrides != null && overrides.containsKey(templateName)) {
+                    return Mono.fromCallable(() -> renderString(templateName, overrides.get(templateName), model));
+                }
+            }
+            return getPromptSource(templateName)
+                    .flatMap(content -> Mono.fromCallable(() -> renderString(templateName, content, model)))
+                    .subscribeOn(Schedulers.boundedElastic());
+        });
+    }
 
-    /**
-     * Умное разрешение имени шаблона для поддержки legacy-кода.
-     * Если передан `agentRouter` (camelCase), пытается найти `agent-router-prompt.ftl` или `agent-router.ftl`.
-     */
-    private String resolveTemplateName(String inputName) {
-        if (defaultPromptContentCache.containsKey(inputName)) return inputName;
-        if (inputName.endsWith(".ftl")) return inputName;
-        String kebab = toKebabCase(inputName);
-        String withPromptSuffix = kebab + "-prompt.ftl";
-        if (defaultPromptContentCache.containsKey(withPromptSuffix)) return withPromptSuffix;
-        String simpleSuffix = kebab + ".ftl";
-        if (defaultPromptContentCache.containsKey(simpleSuffix)) return simpleSuffix;
-        return withPromptSuffix;
+    public Flux<PromptSummaryDto> getAllPromptsWithContent() {
+        return promptRepository.findAll()
+                .map(p -> new PromptSummaryDto(p.getName(), p.getContent()))
+                .collectMap(PromptSummaryDto::name)
+                .flatMapMany(dbMap -> {
+                    List<PromptSummaryDto> result = new ArrayList<>(dbMap.values());
+                    defaultPromptContentCache.forEach((name, content) -> {
+                        if (!dbMap.containsKey(name) && name.endsWith(".ftl")) {
+                            result.add(new PromptSummaryDto(name, content));
+                        }
+                    });
+                    return Flux.fromIterable(result).sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
+                });
     }
 
     private String renderString(String name, String content, Map<String, Object> model) throws IOException, TemplateException {
@@ -184,8 +130,20 @@ public class PromptService {
         }
     }
 
-    private String toKebabCase(String camelCase) {
-        if (camelCase == null) return "";
-        return camelCase.replaceAll("([a-z])([A-Z]+)", "$1-$2").toLowerCase();
+    private String toCamelCase(String kebab) {
+        StringBuilder sb = new StringBuilder();
+        boolean nextUpper = false;
+        for (char c : kebab.toCharArray()) {
+            if (c == '-') nextUpper = true;
+            else {
+                sb.append(nextUpper ? Character.toUpperCase(c) : c);
+                nextUpper = false;
+            }
+        }
+        return sb.toString();
+    }
+
+    private String toKebabCase(String camel) {
+        return camel.replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase();
     }
 }
