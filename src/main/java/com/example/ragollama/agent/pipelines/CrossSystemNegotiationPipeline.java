@@ -8,26 +8,17 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер-фасад для запуска кросс-системного агента-переговорщика.
- */
 @Component
 @RequiredArgsConstructor
 public class CrossSystemNegotiationPipeline implements AgentPipeline {
 
     private final CrossSystemNegotiatorAgent negotiatorAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "cross-system-negotiation-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

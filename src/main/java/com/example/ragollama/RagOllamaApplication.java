@@ -18,12 +18,6 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/**
- * Главный класс приложения Spring Boot.
- * <p>
- * Активирует все основные возможности фреймворка и регистрирует все
- * классы, управляемые через {@code @ConfigurationProperties}.
- */
 @SpringBootApplication
 @EnableCaching
 @EnableAsync
@@ -53,11 +47,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         RateLimitingProperties.class,
         AccessibilityScannerProperties.class})
 public class RagOllamaApplication {
-    /**
-     * Точка входа в приложение.
-     *
-     * @param args Аргументы командной строки.
-     */
     public static void main(String[] args) {
         SpringApplication.run(RagOllamaApplication.class, args);
     }

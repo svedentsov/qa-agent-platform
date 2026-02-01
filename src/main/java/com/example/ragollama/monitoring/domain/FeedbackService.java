@@ -9,9 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
-/**
- * Сервис-оркестратор для обработки входящей обратной связи, адаптированный для R2DBC.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -21,12 +18,6 @@ public class FeedbackService {
     private final RagAuditLogRepository auditLogRepository;
     private final FeedbackHandlerService feedbackHandlerService;
 
-    /**
-     * Обрабатывает запрос на обратную связь.
-     *
-     * @param request DTO с данными от пользователя.
-     * @return {@link Mono}, завершающийся после сохранения.
-     */
     @Transactional
     public Mono<Void> processFeedback(FeedbackRequest request) {
         return auditLogRepository.existsByRequestId(request.requestId())

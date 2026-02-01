@@ -8,22 +8,12 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на планирование спринта.
- *
- * @param analysisPeriodDays Период для анализа исторических данных о багах.
- */
 @Schema(description = "DTO для запроса на планирование спринта")
 public record SprintPlanningRequest(
         @Schema(description = "Период для анализа истории багов в днях", defaultValue = "90")
         @NotNull @Min(30) @Max(365)
         Integer analysisPeriodDays
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of("analysisPeriodDays", this.analysisPeriodDays));
     }

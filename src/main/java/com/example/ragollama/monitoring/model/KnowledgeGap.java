@@ -13,9 +13,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность KnowledgeGap, адаптированная для R2DBC.
- */
 @Getter
 @Builder
 @NoArgsConstructor

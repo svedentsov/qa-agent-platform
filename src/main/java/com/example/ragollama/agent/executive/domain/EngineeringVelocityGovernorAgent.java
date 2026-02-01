@@ -17,12 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент "AI VP of Engineering".
- * <p>
- * Синтезирует данные от различных сборщиков метрик (CI/CD, Git, Jira)
- * для формирования стратегического отчета об эффективности инженерных процессов.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L5)

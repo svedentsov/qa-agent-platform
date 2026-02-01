@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI On-Call Engineer".
- * <p>
- * Агрегирует информацию о недавних изменениях и логи, чтобы
- * предоставить дежурному инженеру сводный отчет об инциденте.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,33 +29,21 @@ public class IncidentSummarizerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "incident-summarizer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует данные об инциденте и формирует сводный отчет с гипотезой о причине.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("alertName") && context.payload().containsKey("changedFiles");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         try {

@@ -22,13 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который выполняет аудит безопасности и комплаенса для измененного кода.
- * <p>
- * Синтезирует информацию об изменениях в коде и правилах доступа, чтобы
- * выявить потенциальные уязвимости, такие как утечки PII, нарушения OWASP Top 10
- * и проблемы с контролем доступа.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

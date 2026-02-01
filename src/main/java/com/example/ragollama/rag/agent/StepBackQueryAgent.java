@@ -13,10 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, реализующий стратегию "Step-Back Prompting".
- * Генерирует более общий, концептуальный вопрос на основе исходного.
- */
 @Slf4j
 @Component
 @Order(30)

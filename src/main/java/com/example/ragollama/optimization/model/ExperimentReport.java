@@ -6,12 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.Map;
 
-/**
- * DTO для финального, структурированного отчета от ExperimentAnalysisAgent.
- * <p>
- * Этот объект агрегирует результаты A/B-тестирования различных конфигураций
- * и представляет их в удобном для анализа виде, включая вердикт от AI-аналитика.
- */
 @Schema(description = "Финальный отчет о результатах эксперимента")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ExperimentReport(

@@ -13,13 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-ассистент, который помогает тестировщику в создании баг-репорта.
- * <p>
- * Этот агент является оркестратором, который использует результаты
- * других, более атомарных агентов (`BugReportSummarizerAgent` и
- * `BugDuplicateDetectorAgent`) для создания единого, обогащенного отчета.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

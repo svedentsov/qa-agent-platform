@@ -11,10 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, который генерирует интеграционные тесты для
- * нового API на основе артефактов, созданных другими агентами.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
@@ -23,25 +19,16 @@ public class AutoTestGeneratorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "auto-test-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует интеграционный тест (WebTestClient) для нового API эндпоинта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("user_story")
@@ -49,9 +36,6 @@ public class AutoTestGeneratorAgent implements ToolAgent {
                 && context.payload().containsKey("service_code");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");

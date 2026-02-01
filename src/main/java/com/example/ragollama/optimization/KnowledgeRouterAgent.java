@@ -19,13 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, выполняющий роль "маршрутизатора знаний".
- * <p>
- * Его задача — проанализировать запрос пользователя и, на основе
- * каталога доступных доменов знаний, выбрать наиболее подходящий
- * для поиска ответа.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -41,33 +34,21 @@ public class KnowledgeRouterAgent implements ToolAgent {
     private record SelectedDomains(List<String> domains) {
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-router";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует запрос и выбирает наиболее релевантный домен(ы) знаний для поиска.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("query");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String query = (String) context.payload().get("query");

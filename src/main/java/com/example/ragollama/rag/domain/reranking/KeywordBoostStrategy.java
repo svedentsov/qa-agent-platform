@@ -12,14 +12,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Стратегия переранжирования, которая повышает оценку документов, содержащих
- * точные ключевые слова из оригинального запроса.
- * <p>
- * Эта стратегия полезна для "гибридизации" семантического поиска, добавляя
- * к нему элемент лексического (keyword) соответствия.
- * Активируется свойством {@code app.reranking.strategies.keyword-boost.enabled=true}.
- */
 @Slf4j
 @Component
 @Order(10)
@@ -29,9 +21,6 @@ public class KeywordBoostStrategy implements RerankingStrategy {
 
     private final RerankingProperties properties;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<Document> apply(List<Document> documents, String originalQuery) {
         final double boostFactor = properties.strategies().keywordBoost().boostFactor();
@@ -40,7 +29,7 @@ public class KeywordBoostStrategy implements RerankingStrategy {
         }
 
         Set<String> queryKeywords = Arrays.stream(originalQuery.toLowerCase().split("\\s+"))
-                .filter(kw -> kw.length() > 2) // Игнорируем короткие слова (предлоги, союзы)
+                .filter(kw -> kw.length() > 2)
                 .collect(Collectors.toSet());
 
         if (queryKeywords.isEmpty()) {

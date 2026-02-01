@@ -21,13 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Сервис-оркестратор для QA Copilot.
- * <p>
- * Является stateful-компонентом, который управляет диалоговыми сессиями,
- * вызывает унифицированный оркестратор для выполнения задач и суммирует
- * результаты для предоставления человекочитаемого ответа.
- */
 @Slf4j
 @Service
 @AgentMetadata(level = AgentLevel.L4)
@@ -40,12 +33,6 @@ public class QaCopilotService {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Обрабатывает сообщение от пользователя в рамках сессии.
-     *
-     * @param request DTO с запросом от пользователя.
-     * @return {@link Mono} с ответом копайлота.
-     */
     public Mono<CopilotResponse> processUserMessage(CopilotRequest request) {
         UUID sessionId = sessionService.getOrCreateSessionId(request.sessionId());
         CopilotSession session = sessionService.getSession(sessionId);
@@ -67,13 +54,6 @@ public class QaCopilotService {
                 .map(summary -> new CopilotResponse(summary, sessionId));
     }
 
-    /**
-     * Преобразует технические результаты работы агентов в человекочитаемый ответ.
-     *
-     * @param userQuery Запрос пользователя.
-     * @param results   Список результатов от агентов.
-     * @return {@link Mono} со строкой ответа в формате Markdown.
-     */
     private Mono<String> summarizeResults(String userQuery, List<AgentResult> results) {
         if (results.isEmpty()) {
             return Mono.just("Я не смог выполнить эту задачу, так как не нашел подходящих инструментов или план выполнения был пуст.");

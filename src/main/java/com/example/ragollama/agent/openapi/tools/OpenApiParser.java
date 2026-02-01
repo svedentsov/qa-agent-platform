@@ -13,23 +13,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
-/**
- * Утилитарный сервис для парсинга OpenAPI/Swagger спецификаций.
- * <p>
- * Использует библиотеку `swagger-parser` для надежного разбора
- * спецификаций и извлечения детальной информации об эндпоинтах.
- */
 @Slf4j
 @Service
 public class OpenApiParser {
 
-    /**
-     * Извлекает детали указанного эндпоинта из спецификации.
-     *
-     * @param openApi      Распарсенный объект OpenAPI.
-     * @param endpointName Имя эндпоинта для анализа (например, "GET /api/v1/users/{id}").
-     * @return Человекочитаемое описание эндпоинта для передачи в LLM.
-     */
     public String extractEndpointDetails(OpenAPI openApi, String endpointName) {
         String[] parts = endpointName.split("\\s+", 2);
         if (parts.length != 2) {
@@ -51,13 +38,6 @@ public class OpenApiParser {
         return formatOperation(path, method, operation);
     }
 
-    /**
-     * Парсит спецификацию из строки.
-     *
-     * @param specContent Содержимое спецификации в виде YAML или JSON.
-     * @return Распарсенный объект {@link OpenAPI}.
-     * @throws ProcessingException если парсинг не удался.
-     */
     public OpenAPI parseFromContent(String specContent) {
         ParseOptions options = new ParseOptions();
         options.setResolve(true); // Разрешать $ref ссылки
@@ -69,13 +49,6 @@ public class OpenApiParser {
         return openAPI;
     }
 
-    /**
-     * Загружает и парсит спецификацию по URL.
-     *
-     * @param url URL для загрузки спецификации.
-     * @return Распарсенный объект {@link OpenAPI}.
-     * @throws ProcessingException если загрузка или парсинг не удались.
-     */
     public OpenAPI parseFromUrl(String url) {
         ParseOptions options = new ParseOptions();
         options.setResolve(true);

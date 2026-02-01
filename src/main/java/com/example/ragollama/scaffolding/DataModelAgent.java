@@ -13,10 +13,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, отвечающий за генерацию кода для модели данных
- * и соответствующей SQL-миграции.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor

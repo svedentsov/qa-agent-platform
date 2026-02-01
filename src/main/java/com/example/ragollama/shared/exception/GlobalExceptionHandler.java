@@ -27,9 +27,6 @@ import java.time.Instant;
 import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
-/**
- * Глобальный обработчик исключений для Spring WebFlux.
- */
 @Component
 @Order(-2)
 @Slf4j

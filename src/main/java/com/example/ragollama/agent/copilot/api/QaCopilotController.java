@@ -13,12 +13,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
-/**
- * Контроллер для stateful-взаимодействия с QA Copilot.
- * <p>
- * Предоставляет чат-интерфейс для выполнения сложных, многошаговых
- * задач с помощью динамических конвейеров агентов.
- */
 @RestController
 @RequestMapping("/api/v1/copilot")
 @RequiredArgsConstructor
@@ -27,12 +21,6 @@ public class QaCopilotController {
 
     private final QaCopilotService qaCopilotService;
 
-    /**
-     * Отправляет сообщение в диалоговую сессию с QA Copilot.
-     *
-     * @param request DTO с сообщением пользователя и опциональным ID сессии.
-     * @return {@link Mono} с ответом от ассистента.
-     */
     @PostMapping("/chat")
     @Operation(summary = "Отправить сообщение в чат с QA Copilot",
             description = "Продолжает существующий диалог или начинает новый. Копайлот сохраняет контекст между сообщениями.")

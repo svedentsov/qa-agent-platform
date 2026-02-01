@@ -11,27 +11,19 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L6 Сервис-сенсор, отвечающий за сбор и агрегацию "Убеждений" (Beliefs) системы.
- */
 @Service
 @RequiredArgsConstructor
 public class BeliefStateMonitor {
 
     private final CoreEmotionStateService emotionStateService;
     private final ExecutionStateRepository executionStateRepository;
-    private final EmotionEventLogRepository eventLogRepository; // Новая зависимость
+    private final EmotionEventLogRepository eventLogRepository;
 
-    /**
-     * Асинхронно собирает полный снимок текущих убеждений системы.
-     *
-     * @return {@link Mono} с объектом {@link Beliefs}.
-     */
     public Mono<Beliefs> getCurrentBeliefs() {
         Mono<AiEmotionState> stateMono = emotionStateService.getCurrentState();
 
         Mono<List<Map<String, Object>>> memoriesMono = executionStateRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
-                .take(5) // Сокращаем количество для экономии
+                .take(5)
                 .map(exec -> Map.<String, Object>of(
                         "goal", exec.getAccumulatedContext().getOrDefault("business_goal", "N/A"),
                         "status", exec.getStatus()
@@ -52,7 +44,7 @@ public class BeliefStateMonitor {
                         .emotionState(tuple.getT1())
                         .recentMemories(tuple.getT2())
                         .systemMetrics(tuple.getT3())
-                        .recentEvents(tuple.getT4()) // Добавляем события в "Убеждения"
+                        .recentEvents(tuple.getT4())
                         .build());
     }
 }

@@ -12,9 +12,6 @@ import reactor.core.publisher.Flux;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Обработчик для намерения "Чат", адаптированный для реактивного стека.
- */
 @Service
 @RequiredArgsConstructor
 public class ChatIntentHandler implements IntentHandler {

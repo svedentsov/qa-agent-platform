@@ -32,7 +32,6 @@ public class ConfluenceApiClient {
     private CircuitBreaker circuitBreaker;
     private Retry retry;
 
-    // Увеличиваем лимит буфера до 16 МБ (для обработки больших JSON с контентом страниц)
     private static final int MAX_IN_MEMORY_SIZE = 16 * 1024 * 1024;
 
     public ConfluenceApiClient(WebClient.Builder webClientBuilder,
@@ -50,7 +49,6 @@ public class ConfluenceApiClient {
     }
 
     private WebClient createClient(String baseUrl, String username, String token) {
-        // Нормализация URL
         String cleanBaseUrl = baseUrl;
         if (cleanBaseUrl.endsWith("/")) {
             cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 1);
@@ -59,7 +57,6 @@ public class ConfluenceApiClient {
             cleanBaseUrl = cleanBaseUrl.substring(0, cleanBaseUrl.length() - 5);
         }
 
-        // Ручное формирование Basic Auth
         String authString = username + ":" + token;
         String authHeader = "Basic " + Base64.getEncoder().encodeToString(authString.getBytes(StandardCharsets.UTF_8));
 
@@ -70,14 +67,10 @@ public class ConfluenceApiClient {
                 .defaultHeader(HttpHeaders.AUTHORIZATION, authHeader)
                 .defaultHeader(HttpHeaders.USER_AGENT, "RAGOllama-Crawler/1.0")
                 .defaultHeader("X-Atlassian-Token", "no-check")
-                // ВАЖНО: Увеличиваем лимит буфера памяти
                 .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(MAX_IN_MEMORY_SIZE))
                 .build();
     }
 
-    /**
-     * Основной метод поиска. Использует queryParam для корректного кодирования CQL.
-     */
     public Flux<ConfluencePageDto> searchPages(String baseUrl, String username, String token, String cql) {
         WebClient client = createClient(baseUrl, username, token);
 
@@ -120,9 +113,6 @@ public class ConfluenceApiClient {
                 .map(ConfluencePageDto::id);
     }
 
-    /**
-     * Перегруженный метод для поддержки URI (для первичного запроса) и String (для next links).
-     */
     private Flux<ConfluencePageDto> fetchPaginated(WebClient client, String baseUrl, java.util.function.Function<org.springframework.web.util.UriBuilder, URI> uriFunction) {
         return client.get()
                 .uri(uriFunction)
@@ -154,7 +144,6 @@ public class ConfluenceApiClient {
                 });
     }
 
-    // Вспомогательный метод для рекурсии по строковому URL
     private Flux<ConfluencePageDto> fetchPaginatedUrlString(WebClient client, String uriStr) {
         return client.get()
                 .uri(uriStr)

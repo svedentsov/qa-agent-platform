@@ -26,7 +26,6 @@ public class OllamaManagementService {
         this.webClient = builder.baseUrl(baseUrl).build();
     }
 
-    // --- DTOs ---
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record OllamaModelList(List<ModelInfo> models) {}
 
@@ -59,9 +58,6 @@ public class OllamaManagementService {
             Map<String, Object> details
     ) {}
 
-    /**
-     * Получить список локальных моделей с деталями.
-     */
     public Mono<List<ModelInfo>> listModels() {
         return webClient.get().uri("/api/tags")
                 .retrieve()
@@ -70,9 +66,6 @@ public class OllamaManagementService {
                 .doOnError(e -> log.error("Ошибка при получении списка моделей из Ollama", e));
     }
 
-    /**
-     * Получить детальную информацию о модели (Modelfile, template и т.д.).
-     */
     public Mono<ModelDetailsResponse> showModel(String name) {
         return webClient.post().uri("/api/show")
                 .bodyValue(Map.of("name", name))
@@ -81,9 +74,6 @@ public class OllamaManagementService {
                 .doOnError(e -> log.error("Ошибка при получении деталей модели {}", name, e));
     }
 
-    /**
-     * Удалить модель.
-     */
     public Mono<Void> deleteModel(String name) {
         return webClient.method(HttpMethod.DELETE)
                 .uri("/api/delete")
@@ -93,9 +83,6 @@ public class OllamaManagementService {
                 .then();
     }
 
-    /**
-     * Скачать (Pull) модель. Возвращает поток статусов.
-     */
     public Flux<String> pullModel(String name) {
         return webClient.post().uri("/api/pull")
                 .bodyValue(Map.of("name", name, "stream", true)) // Включаем стриминг

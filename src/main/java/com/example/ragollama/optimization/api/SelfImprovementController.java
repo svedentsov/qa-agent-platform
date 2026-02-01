@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для запуска конвейера самосовершенствования AI-агентов.
- */
 @RestController
 @RequestMapping("/api/v1/self-improvement")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class SelfImprovementController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер для анализа работы агентов и генерации предложений по улучшению промптов.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с результатом, содержащим diff для улучшения промпта.
-     */
     @PostMapping("/analyze-and-suggest")
     @Operation(summary = "Проанализировать работу агентов и предложить улучшения промптов")
     public Mono<List<AgentResult>> analyzeAndSuggest(@Valid @RequestBody SelfImprovementRequest request) {

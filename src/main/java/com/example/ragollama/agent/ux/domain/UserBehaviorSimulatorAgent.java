@@ -24,9 +24,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Автономный AI-агент, который симулирует поведение пользователя в веб-браузере.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

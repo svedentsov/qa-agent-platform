@@ -15,7 +15,6 @@ public class EncryptionService {
     private static final String ALGORITHM = "AES";
 
     public EncryptionService(@Value("${app.security.encryption-key:DefaultSecretKey12345678}") String key) {
-        // Ключ должен быть 16, 24 или 32 байта. Добиваем или обрезаем для простоты демо.
         byte[] keyBytes = new byte[16];
         byte[] providedBytes = key.getBytes(StandardCharsets.UTF_8);
         System.arraycopy(providedBytes, 0, keyBytes, 0, Math.min(providedBytes.length, 16));

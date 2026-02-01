@@ -8,52 +8,32 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L2 Агент-инструмент (часть Вектора "Гермес") для отправки сообщений в Slack.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class SlackNotifierAgent implements ToolAgent {
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "slack-notifier";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Отправляет личное сообщение пользователю в Slack.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("user_email") && context.payload().containsKey("message");
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Отправка уведомлений является безопасной операцией и не требует утверждения.
-     */
     @Override
     public boolean requiresApproval() {
         return false;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

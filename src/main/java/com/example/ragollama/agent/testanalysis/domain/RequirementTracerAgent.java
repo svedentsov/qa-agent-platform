@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, выступающий в роли "Трассировщика Требований" с возможностями объяснения (XAI).
- * <p>
- * Анализирует набор сгенерированных тестов и исходные требования, чтобы
- * построить матрицу трассируемости и выявить пробелы в покрытии.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

@@ -21,9 +21,6 @@ public class PromptManagementController {
 
     private final PromptService promptService;
 
-    /**
-     * Возвращает список промптов с их содержимым для поиска на клиенте.
-     */
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Получить список всех доступных промптов с контентом")
     public Mono<List<PromptSummaryDto>> listPrompts() {

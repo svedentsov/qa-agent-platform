@@ -21,10 +21,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Продвинутый AI-агент-планировщик, который декомпозирует сложную задачу
- * в граф зависимостей (DAG), а не в простую линейную последовательность.
- */
 @Slf4j
 @Service
 @AgentMetadata(level = AgentLevel.L4)
@@ -37,13 +33,6 @@ public class WorkflowPlannerAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * Асинхронно создает граф выполнения (DAG) на основе цели пользователя.
-     *
-     * @param goal    Задача на естественном языке.
-     * @param context Начальные данные.
-     * @return {@link Mono} со списком узлов {@link WorkflowNode}, представляющих граф.
-     */
     public Mono<List<WorkflowNode>> createWorkflow(String goal, Map<String, Object> context) {
         String availableToolsJson = toolRegistryService.getToolDescriptionsAsJson();
         String contextAsJson;

@@ -17,11 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Центральный сервис-оркестратор для IDE-Симбиота.
- * Выполняет несколько видов анализа параллельно, запуская их на
- * отдельных планировщиках и объединяя результаты с помощью `Flux.merge`.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,18 +29,10 @@ public class SymbioteCoreService {
     private final ConceptExtractorAgent conceptExtractorAgent;
     private final TestScenarioGeneratorAgent testScenarioGeneratorAgent;
 
-    /**
-     * Анализирует код, запуская параллельно два типа анализа:
-     * на соответствие архитектуре и на генерацию тестовых предложений.
-     *
-     * @param request Запрос с кодом и контекстом.
-     * @return Поток с результатами обоих видов анализа.
-     */
     public Flux<SymbioteResponse> analyze(AdherenceAnalysisRequest request) {
         Flux<SymbioteResponse> adherenceFlux = analyzeAdherence(request).subscribeOn(Schedulers.parallel());
         Flux<SymbioteResponse> testSuggestionFlux = analyzeForTestSuggestions(request).subscribeOn(Schedulers.parallel());
 
-        // Объединяем результаты из двух параллельных потоков анализа
         return Flux.merge(adherenceFlux, testSuggestionFlux);
     }
 
@@ -98,10 +85,8 @@ public class SymbioteCoreService {
 
 
     private Flux<SymbioteResponse> analyzeForTestSuggestions(AdherenceAnalysisRequest request) {
-        // 1. Извлекаем концепты из кода
         return conceptExtractorAgent.execute(new AgentContext(Map.of("text_content", request.codeContent(), "entity_id", "temp_code_id")))
                 .flatMapMany(conceptResult -> {
-                    // --- БЕЗОПАСНОЕ ИЗВЛЕЧЕНИЕ ДАННЫХ ---
                     Object conceptsObject = conceptResult.details().get("extracted_concepts");
                     if (!(conceptsObject instanceof List<?> conceptsList)) {
                         log.warn("ConceptExtractorAgent вернул некорректный тип для 'extracted_concepts'. Ожидался List, получен {}.",
@@ -111,12 +96,10 @@ public class SymbioteCoreService {
                     List<String> concepts = conceptsList.stream()
                             .map(Object::toString)
                             .toList();
-                    // --- КОНЕЦ БЕЗОПАСНОГО ИЗВЛЕЧЕНИЯ ---
 
                     if (concepts.isEmpty()) {
                         return Flux.empty();
                     }
-                    // 2. Для каждого концепта ищем "концепты-отказы" по аналогии
                     return Flux.fromIterable(concepts)
                             .flatMap(this::findFailureModesForConcept);
                 });
@@ -128,7 +111,6 @@ public class SymbioteCoreService {
         return analogyEngineAgent.execute(new AgentContext(Map.of("problem_description", problemForAnalogy)))
                 .map(result -> (String) result.details().get("analogies_found"))
                 .flatMapMany(analogies -> {
-                    // 3. Для каждого найденного "режима отказа" генерируем тестовый сценарий
                     return Flux.fromArray(analogies.split(", "))
                             .flatMap(failureConcept -> generateTestScenario(codeConcept, failureConcept.trim()));
                 });

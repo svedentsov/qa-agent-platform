@@ -12,9 +12,6 @@ import org.springframework.web.reactive.socket.server.support.WebSocketHandlerAd
 
 import java.util.Map;
 
-/**
- * Конфигурация для WebSocket-эндпоинтов.
- */
 @Configuration
 @RequiredArgsConstructor
 public class WebSocketConfig {
@@ -23,11 +20,6 @@ public class WebSocketConfig {
     @Qualifier("systemStateWebSocketHandler")
     private final WebSocketHandler systemStateWebSocketHandler;
 
-    /**
-     * Регистрирует обработчики WebSocket и их пути.
-     *
-     * @return {@link HandlerMapping} для WebSocket.
-     */
     @Bean
     public HandlerMapping handlerMapping() {
         SimpleUrlHandlerMapping mapping = new SimpleUrlHandlerMapping();
@@ -39,11 +31,6 @@ public class WebSocketConfig {
         return mapping;
     }
 
-    /**
-     * Адаптер, который позволяет Spring обрабатывать WebSocket-хендлеры.
-     *
-     * @return {@link WebSocketHandlerAdapter}.
-     */
     @Bean
     public WebSocketHandlerAdapter handlerAdapter() {
         return new WebSocketHandlerAdapter();

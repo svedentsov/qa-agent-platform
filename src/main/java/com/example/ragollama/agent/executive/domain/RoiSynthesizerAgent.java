@@ -18,12 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Финальный мета-агент "AI CFO".
- *
- * <p>Синтезирует все финансовые, инженерные и продуктовые данные в единый,
- * стратегический отчет о рентабельности инвестиций (ROI).
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L5)
@@ -35,25 +29,16 @@ public class RoiSynthesizerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "roi-synthesizer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Агрегирует все финансовые, инженерные и продуктовые метрики для расчета ROI и формирования рекомендаций.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("cloudCosts") &&
@@ -61,9 +46,6 @@ public class RoiSynthesizerAgent implements ToolAgent {
                 context.payload().containsKey("jiraMetrics");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.info("RoiSynthesizerAgent: Начало синтеза финансового отчета...");

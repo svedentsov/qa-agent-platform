@@ -25,9 +25,6 @@ public class KnowledgeCiCdPipeline implements AgentPipeline {
         return "knowledge-ci-cd-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         QaAgent evaluationStep = new QaAgent() {

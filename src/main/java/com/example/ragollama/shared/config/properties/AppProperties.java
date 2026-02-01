@@ -66,7 +66,7 @@ public record AppProperties(
             @NotBlank String arrangementStrategy,
             @NotNull Summarizer summarizer,
             @NotNull Validation validation,
-            @NotNull Cache cache // Новая секция
+            @NotNull Cache cache
     ) {
         public record Cache(boolean enabled, double similarityThreshold) {
         }

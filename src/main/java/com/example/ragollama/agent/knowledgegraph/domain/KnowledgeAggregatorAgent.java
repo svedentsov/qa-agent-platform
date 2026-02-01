@@ -19,13 +19,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 
-/**
- * Мета-агент "Агрегатор Знаний".
- * <p>
- * Является финальным шагом в конвейере. Он принимает "сырые" данные,
- * полученные из графа знаний, и использует LLM для их интерпретации и
- * синтеза человекочитаемого ответа на исходный вопрос пользователя.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,33 +29,21 @@ public class KnowledgeAggregatorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-aggregator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Интерпретирует результаты Cypher-запроса и генерирует ответ на естественном языке.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("cypherQuery");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String question = (String) context.payload().get("question");

@@ -16,12 +16,6 @@ import java.io.IOException;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Сервис, отвечающий за механику выполнения асинхронных и потоковых задач.
- * <p>
- * Он принимает запрос и уже определенный обработчик, управляет жизненным
- * циклом задачи через {@link TaskLifecycleService} и обрабатывает ошибки.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -29,13 +23,6 @@ public class TaskOrchestrator {
 
     private final TaskLifecycleService taskService;
 
-    /**
-     * Выполняет задачу в асинхронном режиме "запрос-ответ", возвращая Mono.
-     *
-     * @param request Запрос пользователя.
-     * @param handler Обработчик, выбранный маршрутизатором.
-     * @return {@link Mono} с ответом, содержащим ID созданной задачи.
-     */
     public Mono<TaskSubmissionResponse> executeAsync(UniversalRequest request, IntentHandler handler) {
         CompletableFuture<UniversalSyncResponse> taskFuture = new CompletableFuture<>();
 
@@ -49,13 +36,6 @@ public class TaskOrchestrator {
                 .map(TaskSubmissionResponse::new);
     }
 
-    /**
-     * Выполняет задачу в потоковом режиме (SSE).
-     *
-     * @param request Запрос пользователя.
-     * @param handler Обработчик, выбранный маршрутизатором.
-     * @return Поток событий с ответом.
-     */
     public Flux<UniversalResponse> executeStream(UniversalRequest request, IntentHandler handler) {
         return taskService.register(new CompletableFuture<Void>(), request.sessionId())
                 .flatMapMany(taskId -> {

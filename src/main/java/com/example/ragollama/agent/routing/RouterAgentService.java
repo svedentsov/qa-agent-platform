@@ -18,10 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Сервис, реализующий логику "Router Agent".
- * Обновлен для использования асинхронного рендеринга промптов.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -32,9 +28,6 @@ public class RouterAgentService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * Набор однозначных разговорных фраз для быстрой детерминированной проверки.
-     */
     private static final Set<String> FAST_PATH_CHITCHAT = Set.of(
             "привет", "здравствуй", "hello", "hi", "hey",
             "добрый день", "доброе утро", "добрый вечер",
@@ -47,22 +40,15 @@ public class RouterAgentService {
     private record IntentResponse(String intent) {
     }
 
-    /**
-     * Асинхронно определяет намерение пользователя, используя гибридную стратегию.
-     */
     public Mono<QueryIntent> route(UniversalRequest request) {
         String query = request.query();
         if (query == null || query.isBlank()) {
             return Mono.just(QueryIntent.CHITCHAT);
         }
-
-        // --- Уровень 1: Fast Path ---
         if (FAST_PATH_CHITCHAT.contains(query.trim().toLowerCase())) {
             log.info("Быстрая маршрутизация: запрос '{}' классифицирован как CHITCHAT.", query);
             return Mono.just(QueryIntent.CHITCHAT);
         }
-
-        // --- Уровень 2: LLM Fallback ---
         log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
         return promptService.renderAsync("routerAgentPrompt", Map.of("query", query))
                 .flatMap(promptString -> {
@@ -77,13 +63,6 @@ public class RouterAgentService {
                 });
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM-классификатора.
-     *
-     * @param jsonResponse Сырой JSON-ответ от языковой модели.
-     * @return Определенное намерение {@link QueryIntent} или {@code QueryIntent.UNKNOWN} в случае ошибки.
-     * @throws LlmJsonResponseParseException если парсинг JSON завершился критической ошибкой.
-     */
     private QueryIntent parseIntentFromLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

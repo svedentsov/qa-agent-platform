@@ -17,10 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который генерирует чек-лист для ручного тестирования
- * на основе описания функциональности.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,36 +27,21 @@ public class ChecklistGeneratorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "checklist-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует чек-лист для ручного тестирования по описанию функциональности.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey(FEATURE_DESCRIPTION_KEY);
     }
 
-    /**
-     * Асинхронно выполняет генерацию чек-листа.
-     *
-     * @param context Контекст, содержащий описание функциональности.
-     * @return {@link Mono} с результатом, содержащим сгенерированный чек-лист.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String featureDescription = (String) context.payload().get(FEATURE_DESCRIPTION_KEY);

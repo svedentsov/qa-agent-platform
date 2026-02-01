@@ -10,13 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/**
- * Планировщик для периодического запуска задачи проактивного курирования базы знаний.
- * <p>
- * Активируется свойством {@code app.curation.scheduler.enabled=true}.
- * В периоды низкой нагрузки запускает конвейер, который находит "сырые"
- * документы и обогащает их метаданными (summary, keywords, KVI score).
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -24,10 +17,6 @@ import java.util.Map;
 public class KnowledgeCurationScheduler {
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает конвейер `knowledge-curation-pipeline` по расписанию,
-     * заданному в `application.yml` через свойство `app.curation.scheduler.cron`.
-     */
     @Scheduled(cron = "${app.curation.scheduler.cron}")
     public void runScheduledCuration() {
         log.info("Планировщик запускает фоновую задачу курирования базы знаний...");

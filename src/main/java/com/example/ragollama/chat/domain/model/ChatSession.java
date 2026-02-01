@@ -13,9 +13,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Сущность JPA, представляющая одну сессию чата.
- */
 @Getter
 @Setter
 @Builder

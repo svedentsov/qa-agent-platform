@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L4 Агент-Оркестратор, реализующий "Движок Аналогий" для творческого решения проблем.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -27,41 +24,27 @@ public class AnalogyEngineAgent implements QaAgent {
     private final PromptService promptService;
     private final GraphQueryService graphQueryService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "analogy-engine";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Ищет аналогии для заданной проблемы в других областях знаний и предлагает творческие решения.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("problem_description");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String problem = (String) context.payload().get("problem_description");
 
-        // Этап 1: Извлечение ключевого концепта из проблемы
         return extractCoreConcept(problem)
                 .flatMap(coreConcept -> {
-                    // Этап 2: Поиск аналогий в графе
                     return findAnalogiesInGraph(coreConcept)
                             .collectList()
                             .flatMap(analogies -> {
@@ -69,7 +52,6 @@ public class AnalogyEngineAgent implements QaAgent {
                                     return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS,
                                             "Не удалось найти аналогии для концепта: " + coreConcept, Map.of("core_concept", coreConcept)));
                                 }
-                                // Этап 3: Синтез ответа на основе аналогии
                                 String analogyContext = String.join(", ", analogies);
                                 return synthesizeSolution(problem, coreConcept, analogyContext);
                             });

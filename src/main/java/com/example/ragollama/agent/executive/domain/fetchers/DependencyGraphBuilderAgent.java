@@ -10,9 +10,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-инструмент, имитирующий парсинг файлов сборки для построения графа зависимостей.
- */
 @Slf4j
 @Component
 public class DependencyGraphBuilderAgent implements ToolAgent {

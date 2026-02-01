@@ -11,10 +11,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
 
-/**
- * Сервис для защиты приложения от перегрузки по памяти.
- * Работает как программный Circuit Breaker для тяжелых задач.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -22,16 +18,8 @@ public class ResourceGuardService {
 
     private final MeterRegistry meterRegistry;
     private final MemoryMXBean memoryBean = ManagementFactory.getMemoryMXBean();
-
-    // Порог свободной памяти в процентах, ниже которого задачи отклоняются
     private static final double CRITICAL_HEAP_FREE_PERCENTAGE = 0.15;
 
-    /**
-     * Проверяет доступность ресурсов перед запуском задачи.
-     *
-     * @param taskName Имя задачи для логирования.
-     * @throws ProcessingException если ресурсов недостаточно.
-     */
     public void checkResources(String taskName) {
         MemoryUsage heapUsage = memoryBean.getHeapMemoryUsage();
         long max = heapUsage.getMax();
@@ -47,7 +35,6 @@ public class ResourceGuardService {
                     taskName, freePercentage * 100, CRITICAL_HEAP_FREE_PERCENTAGE * 100
             );
             log.error(message);
-            // Опционально: System.gc();
             throw new ProcessingException(message);
         }
     }

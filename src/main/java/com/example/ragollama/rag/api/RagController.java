@@ -23,7 +23,7 @@ import reactor.core.publisher.Mono;
 public class RagController {
 
     private final OrchestrationService orchestrationService;
-    private final SemanticCacheService semanticCacheService; // Внедряем сервис кэша
+    private final SemanticCacheService semanticCacheService;
 
     @PostMapping("/query")
     @Operation(summary = "Задать вопрос к базе знаний (асинхронный запуск)")

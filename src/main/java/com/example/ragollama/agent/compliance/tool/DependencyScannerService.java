@@ -9,23 +9,13 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Сервис-инструмент, имитирующий работу сканера зависимостей (SCA tool).
- */
 @Slf4j
 @Service
 public class DependencyScannerService {
 
-    // Паттерн для извлечения 'group:name:version' из строки implementation
     private static final Pattern DEPENDENCY_PATTERN =
             Pattern.compile("\\b(implementation|api|compileOnly|runtimeOnly)\\s*['\"]([^:'\"]+):([^:'\"]+):([^:'\"]+)['\"]");
 
-    /**
-     * Сканирует содержимое файла сборки и извлекает список зависимостей.
-     *
-     * @param buildFileContent Содержимое файла `build.gradle`.
-     * @return Список обнаруженных зависимостей с mock-лицензиями.
-     */
     public List<ScannedDependency> scan(String buildFileContent) {
         log.info("Запуск mock-сканера зависимостей...");
         List<ScannedDependency> dependencies = new ArrayList<>();
@@ -35,7 +25,6 @@ public class DependencyScannerService {
             String group = matcher.group(2);
             String name = matcher.group(3);
             String version = matcher.group(4);
-            // Mock-логика для определения лицензии
             String license = getMockLicenseFor(name);
             dependencies.add(new ScannedDependency(group, name, version, license));
         }
@@ -43,9 +32,6 @@ public class DependencyScannerService {
         return dependencies;
     }
 
-    /**
-     * Возвращает предопределенную лицензию для демонстрации.
-     */
     private String getMockLicenseFor(String name) {
         if (name.contains("spring-boot-starter")) {
             return "Apache 2.0";
@@ -54,9 +40,8 @@ public class DependencyScannerService {
             return "MIT";
         }
         if (name.contains("jgit")) {
-            return "EDL-1.0"; // Eclipse Distribution License
+            return "EDL-1.0";
         }
-        // Симулируем "проблемную" зависимость
         if (name.contains("some-problematic-library")) {
             return "GPL-3.0";
         }

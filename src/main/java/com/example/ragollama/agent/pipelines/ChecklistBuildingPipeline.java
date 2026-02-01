@@ -10,16 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Реализация конвейера для построения иерархического чек-листа.
- * <p>
- * Конвейер демонстрирует параллельный сбор данных с последующей агрегацией:
- * <ol>
- *     <li><b>Этап 1 (Параллельный):</b> Запускаются {@link GitInspectorAgent} и {@link ImpactAnalyzerAgent}.</li>
- *     <li><b>Этап 2 (Последовательный):</b> {@link ChecklistBuilderAgent}
- *     принимает собранные данные и формирует финальный чек-лист.</li>
- * </ol>
- */
 @Component
 @RequiredArgsConstructor
 public class ChecklistBuildingPipeline implements AgentPipeline {
@@ -28,17 +18,11 @@ public class ChecklistBuildingPipeline implements AgentPipeline {
     private final ImpactAnalyzerAgent impactAnalyzer;
     private final ChecklistBuilderAgent checklistBuilder;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "checklist-building-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

@@ -24,9 +24,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Шаг RAG-конвейера, вычисляющий многофакторную Оценку Доверия (Trust Score).
- */
 @Slf4j
 @Component
 @Order(60)
@@ -40,12 +37,6 @@ public class TrustScoringStep implements RagPipelineStep {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * Выполняет полный цикл вычисления Trust Score.
-     *
-     * @param context Текущий контекст RAG-конвейера.
-     * @return {@link Mono} с обновленным контекстом, содержащим отчет об оценке.
-     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("Шаг [60] Trust Scoring: вычисление оценки доверия...");
@@ -57,7 +48,6 @@ public class TrustScoringStep implements RagPipelineStep {
             return Mono.just(context.withFinalAnswer(new RagAnswer(answer.answer(), answer.sourceCitations(), answer.queryFormationHistory(), answer.finalPrompt(), emptyReport, answer.validationReport())));
         }
 
-        // 1. Детерминированная оценка источников
         int recencyScore = sourceAnalyzer.analyzeRecency(context.rerankedDocuments());
         int authorityScore = sourceAnalyzer.analyzeAuthority(context.rerankedDocuments());
 
@@ -71,12 +61,10 @@ public class TrustScoringStep implements RagPipelineStep {
                 "question", context.originalQuery(),
                 "answer", context.finalAnswer().answer()
         )).flatMap(promptString -> {
-            // 2. Оценка от AI-критика
             return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)
                     .map(tuple -> {
                         String llmResponse = tuple.getT1();
                         TrustScoreReport partialReport = parseLlmResponse(llmResponse);
-                        // 3. Вычисление финальной оценки
                         int finalScore = calculateFinalScore(partialReport.confidenceScore(), recencyScore, authorityScore);
                         TrustScoreReport fullReport = new TrustScoreReport(
                                 finalScore, partialReport.confidenceScore(), recencyScore,
@@ -86,7 +74,6 @@ public class TrustScoringStep implements RagPipelineStep {
                         log.info("Оценка доверия для запроса '{}': {}", context.originalQuery(), fullReport);
                         metricService.recordTrustScore(finalScore);
 
-                        // 4. Обогащение финального ответа
                         RagAnswer originalAnswer = context.finalAnswer();
                         RagAnswer answerWithScore = new RagAnswer(originalAnswer.answer(), originalAnswer.sourceCitations(), originalAnswer.queryFormationHistory(), originalAnswer.finalPrompt(), fullReport, originalAnswer.validationReport());
 
@@ -102,16 +89,7 @@ public class TrustScoringStep implements RagPipelineStep {
         });
     }
 
-    /**
-     * Вычисляет финальную оценку как взвешенное среднее.
-     *
-     * @param confidence Оценка от AI-критика (0-100).
-     * @param recency    Оценка актуальности (0-100).
-     * @param authority  Оценка авторитетности (0-100).
-     * @return Финальная оценка (0-100).
-     */
     private int calculateFinalScore(int confidence, int recency, int authority) {
-        // Веса: 60% - уверенность LLM, 20% - актуальность, 20% - авторитетность
         return (int) (confidence * 0.6 + recency * 0.2 + authority * 0.2);
     }
 

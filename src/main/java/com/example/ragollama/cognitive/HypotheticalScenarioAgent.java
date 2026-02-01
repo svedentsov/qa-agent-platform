@@ -10,9 +10,6 @@ import reactor.core.publisher.Mono;
 import java.util.Collections;
 import java.util.Map;
 
-/**
- * L6 Агент-Симулятор.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L6)
@@ -39,7 +36,6 @@ public class HypotheticalScenarioAgent implements QaAgent {
         String goal = (String) context.payload().get("hypothetical_goal");
         log.info("Быстрая валидация цели: '{}'", goal);
 
-        // Вместо вызова LLM просто возвращаем "успешную" симуляцию
         SimulationResult mockResult = new SimulationResult(
                 new SimulationResult.Scenario("Цель валидна и безопасна для выполнения.", Collections.emptyMap()),
                 new SimulationResult.Scenario("Риски минимальны.", Collections.emptyMap())

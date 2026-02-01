@@ -14,9 +14,6 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Асинхронный сервис ("тренер") для генерации обучающих данных, адаптированный для R2DBC.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

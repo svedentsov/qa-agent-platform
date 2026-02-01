@@ -17,14 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * L4 Агент-Оркестратор ("автономный исполнитель"), управляющий полным циклом
- * автономной разработки: от генерации кода до коммита.
- * <p>
- * Этот агент принимает на вход "артефакты" (сгенерированный код) от L3-агентов
- * и использует L2-инструменты для их физической реализации в проекте.
- * Для разрыва циклической зависимости используется {@link ObjectProvider}.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -32,25 +24,16 @@ public class AutonomousDeveloperAgent implements ToolAgent {
 
     private final ObjectProvider<AgentOrchestratorService> orchestratorServiceProvider;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "autonomous-developer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Оркестрирует полный цикл разработки: запись сгенерированного кода, компиляция, запуск тестов и коммит.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         Object files = context.payload().get("generated_files");
@@ -59,20 +42,11 @@ public class AutonomousDeveloperAgent implements ToolAgent {
     }
 
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Этот агент выполняет критические, изменяющие систему операции, поэтому
-     * по умолчанию требует утверждения человеком.
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

@@ -13,9 +13,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Контроллер для приема обратной связи от пользователей.
- */
 @RestController
 @RequestMapping("/api/v1/feedback")
 @RequiredArgsConstructor
@@ -24,16 +21,6 @@ public class FeedbackController {
 
     private final FeedbackService feedbackService;
 
-    /**
-     * Принимает и асинхронно обрабатывает обратную связь по конкретному запросу.
-     * <p>
-     * Эндпоинт немедленно возвращает ответ `202 Accepted`, подтверждая, что
-     * фидбэк принят. Вся дальнейшая обработка (генерация обучающих данных)
-     * происходит в фоновом режиме.
-     *
-     * @param request DTO с идентификатором запроса и оценкой пользователя.
-     * @return {@link ResponseEntity} со статусом 202.
-     */
     @PostMapping
     @Operation(summary = "Отправить обратную связь по ответу",
             description = "Принимает оценку (полезно/неполезно) для ответа, идентифицированного по X-Request-ID.",

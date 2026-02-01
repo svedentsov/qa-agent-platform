@@ -18,12 +18,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент ("фиксатор" Гефеста) для взаимодействия с локальным Git-репозиторием.
- * <p>
- * Выполняет операции по созданию веток, добавлению файлов и созданию коммитов,
- * позволяя системе сохранять результаты своей работы в системе контроля версий.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -32,25 +26,16 @@ public class GitCommitAgent implements ToolAgent {
 
     private final FileManagerProperties properties;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "git-commit";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Создает новую ветку, добавляет указанные файлы и делает коммит с заданным сообщением.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("branch_name") &&
@@ -58,20 +43,11 @@ public class GitCommitAgent implements ToolAgent {
                 context.payload().containsKey("file_paths");
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Создание коммитов является операцией, изменяющей состояние репозитория,
-     * и по умолчанию должно требовать утверждения.
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
@@ -87,7 +63,6 @@ public class GitCommitAgent implements ToolAgent {
 
                 log.info("Добавление {} файлов в индекс...", filePaths.size());
                 for (String filePath : filePaths) {
-                    // JGit требует пути относительно корня репозитория
                     String relativePath = projectRoot.relativize(Path.of(filePath).toAbsolutePath()).toString().replace('\\', '/');
                     git.add().addFilepattern(relativePath).call();
                 }
@@ -96,7 +71,6 @@ public class GitCommitAgent implements ToolAgent {
                 RevCommit commit = git.commit().setMessage(commitMessage).call();
                 String commitHash = commit.getId().getName();
 
-                // Возвращаемся на основную ветку (опционально, но хорошая практика)
                 git.checkout().setName("main").call();
 
                 String summary = "Коммит " + commitHash.substring(0, 7) + " успешно создан в ветке " + branchName;

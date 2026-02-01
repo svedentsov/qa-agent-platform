@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, обеспечивающих соблюдение контрактов данных.
- */
 @RestController
 @RequestMapping("/api/v1/agents/contracts")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class DataContractAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для проверки обратной совместимости изменений в DTO.
-     *
-     * @param request DTO с Git-ссылками и путем к файлу DTO.
-     * @return {@link Mono} с результатом анализа.
-     */
     @PostMapping("/enforce")
     @Operation(summary = "Проверить DTO на наличие ломающих изменений")
     public Mono<List<AgentResult>> enforceDataContract(@Valid @RequestBody DataContractRequest request) {

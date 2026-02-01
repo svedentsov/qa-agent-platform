@@ -10,10 +10,6 @@ import reactor.core.publisher.Mono;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Сервис, реализующий последовательный конвейер для обработки и улучшения
- * пользовательского запроса перед этапом извлечения.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,19 +20,11 @@ public class QueryProcessingPipeline {
     private final MultiQueryGeneratorAgent multiQueryGeneratorAgent;
     private final StepBackQueryAgent stepBackQueryAgent;
 
-    /**
-     * Выполняет полную цепочку обработки запроса и возвращает результат вместе с историей.
-     *
-     * @param query Исходный запрос пользователя.
-     * @return {@link Mono} с объектом {@link ProcessedQueries}, содержащим финальные
-     *         запросы для поиска и историю их формирования.
-     */
     public Mono<ProcessedQueries> process(String query) {
         log.info("Запуск конвейера обработки запроса для: '{}'", query);
         List<QueryFormationStep> history = new ArrayList<>();
         List<String> expansionQueries = new ArrayList<>();
 
-        // Этап 1: HyDE - самый мощный, запускаем его первым для определения основного вектора поиска.
         return hydeAgent.enhance(query)
                 .flatMap(hydeResult -> {
                     String primaryQuery = hydeResult.isEmpty() ? query : hydeResult.get(0);
@@ -46,7 +34,6 @@ public class QueryProcessingPipeline {
                             primaryQuery
                     ));
 
-                    // Этап 2: Трансформация - для извлечения ключевых слов.
                     return transformationAgent.enhance(query)
                             .flatMap(transformedResult -> {
                                 expansionQueries.addAll(transformedResult);
@@ -56,8 +43,6 @@ public class QueryProcessingPipeline {
                                         String.join(", ", transformedResult)
                                 ));
 
-                                // Этап 3 (опциональный): Если трансформация не дала хороших результатов,
-                                // запускаем MultiQuery и StepBack для генерации альтернативных формулировок.
                                 if (isTransformationIneffective(query, transformedResult)) {
                                     log.debug("Трансформация не дала результата, запускаем MultiQuery и StepBack.");
                                     Mono<List<String>> multiQueryMono = multiQueryGeneratorAgent.enhance(query);

@@ -4,19 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/**
- * DTO для запроса на сбор метрик тестового прогона из CI/CD.
- * <p>
- * Этот объект является "контрактом" для внешних систем, которые хотят
- * отправлять данные о результатах тестов в нашу аналитическую платформу.
- * Он включает как сам отчет, так и необходимый контекст (проект, коммит).
- *
- * @param projectId       Уникальный идентификатор проекта, из которого пришли метрики.
- *                        Ключевое поле для поддержки федеративного (multi-tenant) анализа.
- * @param junitXmlContent Содержимое JUnit XML отчета в виде строки.
- * @param commitHash      SHA-хэш коммита, для которого выполнялся прогон.
- * @param branchName      Имя ветки, для которой выполнялся прогон.
- */
 @Schema(description = "DTO для отправки результатов тестового прогона из CI/CD")
 public record TestMetricsCollectionRequest(
         @Schema(description = "Уникальный ID проекта, из которого пришли метрики", requiredMode = Schema.RequiredMode.REQUIRED, example = "phoenix-backend")

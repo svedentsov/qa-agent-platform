@@ -11,12 +11,6 @@ import org.hibernate.validator.constraints.URL;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для запроса на генерацию продуктовой стратегии.
- *
- * @param competitorUrls     Список URL сайтов конкурентов для анализа.
- * @param analysisPeriodDays Период для анализа обратной связи от пользователей.
- */
 @Schema(description = "DTO для запроса на генерацию продуктовой стратегии")
 public record ProductStrategyRequest(
         @Schema(description = "Список URL сайтов конкурентов для анализа", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -27,11 +21,6 @@ public record ProductStrategyRequest(
         @NotNull @Min(30) @Max(365)
         Integer analysisPeriodDays
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в планировщик.
-     *
-     * @return Контекст для запуска.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "competitorUrls", this.competitorUrls,

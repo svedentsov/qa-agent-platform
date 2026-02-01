@@ -22,9 +22,6 @@ public class SemanticCacheService {
     private final AppProperties appProperties;
     private final VectorCacheService springCacheService;
 
-    /**
-     * Пытается найти ответ в кеше по семантической схожести.
-     */
     public Mono<RagAnswer> findCachedAnswer(String query) {
         if (!appProperties.rag().cache().enabled()) return Mono.empty();
         return Mono.fromCallable(() -> embeddingModel.embed(query))

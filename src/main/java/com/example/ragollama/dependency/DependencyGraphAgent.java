@@ -18,10 +18,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * L3 Агент-Специалист, который анализирует `pom.xml` и строит
- * граф зависимостей проекта в Neo4j.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -31,34 +27,21 @@ public class DependencyGraphAgent implements ToolAgent {
     private final GraphStorageService graphStorageService;
     private final static Pattern DEP_PATTERN = Pattern.compile("([^:]+):([^:]+):([^:]+):([^:]+):([^:]+)");
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "dependency-graph";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует pom.xml, строит граф зависимостей проекта в Neo4j.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
-        // В реальной системе мы бы получали путь к файлу
         return context.payload().containsKey("project_path");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String projectPath = (String) context.payload().get("project_path");

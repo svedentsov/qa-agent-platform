@@ -16,9 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Репозиторий для выполнения нативных SQL-запросов полнотекстового поиска (FTS) с использованием R2DBC.
- */
 @Repository
 @Slf4j
 @RequiredArgsConstructor
@@ -27,13 +24,6 @@ public class DocumentFtsRepository {
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Выполняет полнотекстовый поиск по ключевым словам.
-     *
-     * @param keywords Текст запроса.
-     * @param limit    Максимальное количество возвращаемых документов.
-     * @return {@link Mono} со списком найденных {@link Document}.
-     */
     public Mono<List<Document>> searchByKeywords(String keywords, int limit) {
         String tsQueryString = String.join(" | ", keywords.trim().split("\\s+"));
         log.debug("Выполнение FTS-поиска с запросом: {}", tsQueryString);

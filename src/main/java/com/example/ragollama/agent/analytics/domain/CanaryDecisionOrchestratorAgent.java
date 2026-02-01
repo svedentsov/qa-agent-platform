@@ -34,34 +34,22 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "canary-decision-orchestrator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Принимает отчет о канареечном анализе и политику, а затем генерирует и выполняет план действий.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("canaryReport") instanceof CanaryAnalysisReport &&
                 context.payload().containsKey("decisionPolicy");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         CanaryAnalysisReport report = (CanaryAnalysisReport) context.payload().get("canaryReport");

@@ -13,10 +13,6 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
-/**
- * Сервис для детерминированного вычисления "Индекса Ценности Знаний" (KVI)
- * на основе многофакторного анализа.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -32,12 +28,6 @@ public class KnowledgeValueScoringService {
     );
     private static final int DEFAULT_AUTHORITY = 50;
 
-    /**
-     * Асинхронно вычисляет полный KVI для документа.
-     *
-     * @param document Документ для оценки.
-     * @return Mono с результатом оценки.
-     */
     public Mono<ValueAssessmentResult> calculateValueScore(Document document) {
         Mono<Integer> connectivityMono = getConnectivityScore(document);
         Mono<Integer> recencyMono = Mono.just(getRecencyScore(document));

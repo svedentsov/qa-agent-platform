@@ -15,13 +15,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 
-/**
- * QA-агент, который связывает тесты с производственным кодом.
- * <p>
- * Анализирует AST (Abstract Syntax Tree) тестовых файлов для определения,
- * какие классы производственного кода они используют, и создает
- * соответствующие связи `TESTS` в графе знаний.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

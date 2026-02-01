@@ -11,13 +11,6 @@ import org.hibernate.validator.constraints.URL;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для инкапсуляции параметров запроса на генерацию Executive Dashboard.
- * Используется для валидации @RequestParam в GET-эндпоинте.
- *
- * @param analysisPeriodDays Период для анализа исторических данных.
- * @param competitorUrls     Список URL конкурентов для анализа рынка.
- */
 @Schema(description = "Параметры запроса для генерации Executive Dashboard")
 public record ExecutiveDashboardRequest(
         @Schema(description = "Период для анализа исторических данных в днях", defaultValue = "90")
@@ -28,11 +21,6 @@ public record ExecutiveDashboardRequest(
         @NotEmpty
         List<@URL String> competitorUrls
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейеры.
-     *
-     * @return Контекст для запуска.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "analysisPeriodDays", this.analysisPeriodDays,

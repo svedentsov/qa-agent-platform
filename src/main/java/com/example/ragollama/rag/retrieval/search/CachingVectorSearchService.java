@@ -12,9 +12,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Декоратор, добавляющий кэширование к сервису векторного поиска, адаптированный для реактивного стека.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -28,7 +25,6 @@ public class CachingVectorSearchService implements VectorSearchService {
     public Mono<List<Document>> search(List<String> queries, int topK, double similarityThreshold, @Nullable Filter.Expression filter, @Nullable Integer efSearch) {
         log.warn("ПРОМАХ КЭША: Выполнение реального векторного поиска для запроса: '{}' с efSearch={}", queries.get(0), efSearch);
         metricService.incrementCacheMiss();
-        // Делегируем выполнение и позволяем @Cacheable обернуть результат в Mono
         return delegate.search(queries, topK, similarityThreshold, filter, efSearch);
     }
 }

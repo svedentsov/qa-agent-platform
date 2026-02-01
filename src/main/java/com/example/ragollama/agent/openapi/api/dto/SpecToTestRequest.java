@@ -10,13 +10,6 @@ import org.hibernate.validator.constraints.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * DTO для запроса на генерацию кода API-теста из OpenAPI спецификации.
- *
- * @param specUrl        URL для загрузки OpenAPI спецификации.
- * @param specContent    Содержимое OpenAPI спецификации в виде строки.
- * @param targetEndpoint Идентификатор целевого эндпоинта в формате "METHOD /path".
- */
 @Schema(description = "DTO для запроса на генерацию кода API-теста из спецификации")
 public record SpecToTestRequest(
         @Schema(description = "URL для загрузки OpenAPI спецификации", example = "https://petstore3.swagger.io/api/v3/openapi.json")
@@ -31,11 +24,6 @@ public record SpecToTestRequest(
         @Pattern(regexp = "^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\\s[/\\w\\-_{}]+$", message = "Неверный формат эндпоинта. Пример: 'POST /api/v1/users'")
         String targetEndpoint
 ) {
-    /**
-     * Валидатор, проверяющий, что предоставлен ровно один источник спецификации.
-     *
-     * @return {@code true}, если валидация пройдена.
-     */
     @AssertTrue(message = "Необходимо указать либо specUrl, либо specContent, но не оба одновременно")
     private boolean isSourceProvided() {
         boolean urlProvided = specUrl != null && !specUrl.isBlank();
@@ -43,11 +31,6 @@ public record SpecToTestRequest(
         return urlProvided ^ contentProvided; // XOR
     }
 
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер агентов.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         Map<String, Object> payload = new HashMap<>();
         payload.put("endpointName", targetEndpoint);

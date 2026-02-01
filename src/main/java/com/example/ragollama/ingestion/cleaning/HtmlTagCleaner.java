@@ -4,12 +4,8 @@ import org.jsoup.Jsoup;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/**
- * Стратегия, удаляющая все HTML-теги из текста.
- * Использует библиотеку Jsoup для надежного и безопасного парсинга.
- */
 @Component
-@Order(10) // Должна выполняться одной из первых
+@Order(10)
 public class HtmlTagCleaner implements TextCleaner {
     @Override
     public String clean(String text) {

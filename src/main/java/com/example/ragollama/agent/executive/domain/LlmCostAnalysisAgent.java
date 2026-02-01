@@ -14,15 +14,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-аналитик, рассчитывающий финансовую стоимость использования LLM.
- * <p>
- * Этот агент является примером "инструмента", который выполняет детерминированную
- * бизнес-логику. Он выполняет прямой SQL-запрос к таблице `llm_usage_log` для
- * агрегации данных об использовании токенов и рассчитывает их стоимость на основе
- * тарифов, заданных в типобезопасной конфигурации {@link QuotaProperties}.
- * Все блокирующие I/O операции с базой данных выполняются на отдельном пуле потоков.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,36 +21,21 @@ public class LlmCostAnalysisAgent implements ToolAgent {
     private final JdbcTemplate jdbcTemplate;
     private final QuotaProperties quotaProperties;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "llm-cost-analyzer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Рассчитывает стоимость использования LLM на основе логов.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true; // Агент не требует специфических входных данных
     }
 
-    /**
-     * Асинхронно выполняет SQL-запрос и рассчитывает стоимость.
-     *
-     * @param context Контекст выполнения (не используется).
-     * @return {@link Mono} с результатом, содержащим общую стоимость.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

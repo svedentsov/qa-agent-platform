@@ -20,10 +20,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Аспект для применения сквозных задач (проверка квот, логирование)
- * к вызовам LLM-шлюза в реактивном стиле.
- */
 @Aspect
 @Component
 @Slf4j
@@ -33,14 +29,6 @@ public class LlmGatewayAspect {
     private final LlmUsageTracker usageTracker;
     private final TokenizationService tokenizationService;
 
-    /**
-     * Совет, который оборачивает вызов LLM для проверки квоты пользователя.
-     * Корректно работает как с {@link Mono}, так и с {@link Flux}.
-     *
-     * @param joinPoint Точка соединения.
-     * @return Результат выполнения метода (Mono или Flux).
-     * @throws Throwable если выполнение завершилось исключением.
-     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmQuotaCheck)")
     public Object checkQuota(ProceedingJoinPoint joinPoint) throws Throwable {
         String username = "anonymous_user";
@@ -76,27 +64,11 @@ public class LlmGatewayAspect {
         }
     }
 
-    /**
-     * Совет, который оборачивает вызов LLM для асинхронного логирования использования токенов.
-     * <p>
-     * Эталонная реализация для реактивного стека:
-     * <ul>
-     *     <li>Для {@link Mono} используется оператор {@code doOnSuccess}.</li>
-     *     <li>Для {@link Flux} используется {@code doOnNext} для захвата последнего чанка
-     *     и {@code doFinally} для гарантированного выполнения логирования после любого
-     *     завершения потока (включая отмену).</li>
-     * </ul>
-     *
-     * @param joinPoint Точка соединения.
-     * @return Результат выполнения метода (Mono или Flux).
-     * @throws Throwable если выполнение завершилось исключением.
-     */
     @Around("@annotation(com.example.ragollama.shared.llm.aop.LlmUsageTracking)")
     public Object trackUsage(ProceedingJoinPoint joinPoint) throws Throwable {
         OllamaOptions options = (OllamaOptions) joinPoint.getArgs()[1];
         String modelName = options.getModel();
         Object returnValue = joinPoint.proceed();
-
         if (returnValue instanceof Mono<?> mono) {
             return mono.doOnSuccess(response -> {
                 if (response instanceof ChatResponse chatResponse) {
@@ -104,12 +76,10 @@ public class LlmGatewayAspect {
                 }
             });
         }
-
         if (returnValue instanceof Flux<?> flux) {
             @SuppressWarnings("unchecked")
             Flux<ChatResponse> chatResponseFlux = (Flux<ChatResponse>) flux;
             final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
-
             return chatResponseFlux
                     .doOnNext(lastResponseRef::set) // Сохраняем каждый чанк, последний останется
                     .doFinally(signalType -> {
@@ -119,7 +89,6 @@ public class LlmGatewayAspect {
                         }
                     });
         }
-
         return returnValue;
     }
 

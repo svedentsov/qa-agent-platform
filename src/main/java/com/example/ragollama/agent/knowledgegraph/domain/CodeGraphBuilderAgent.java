@@ -14,11 +14,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 
-/**
- * QA-агент, который строит подграф знаний на основе структурного анализа кода.
- * <p>Этот агент является "строителем". Он принимает на вход результат работы
- * {@link CodeParserAgent} и преобразует его в узлы и связи в графовой базе данных.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -26,33 +21,21 @@ public class CodeGraphBuilderAgent implements ToolAgent {
 
     private final GraphStorageService graphStorageService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "code-graph-builder";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Обновляет граф знаний узлами и связями на основе анализа кода (файлы, методы, коммиты).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("codeAnalysis");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

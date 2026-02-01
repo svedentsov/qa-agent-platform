@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для "Губернатора Архитектурной Эволюции".
- */
 @RestController
 @RequestMapping("/api/v1/architecture")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ArchitectureController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает "AI Chief Architect" для анализа долгосрочного здоровья архитектуры.
-     *
-     * @param request DTO с параметрами запроса.
-     * @return {@link Mono} с финальным стратегическим отчетом.
-     */
     @PostMapping("/analyze-health")
     @Operation(summary = "Проанализировать долгосрочное здоровье архитектуры (AI Chief Architect)")
     public Mono<List<AgentResult>> analyzeArchitecturalHealth(@Valid @RequestBody ArchitecturalHealthRequest request) {

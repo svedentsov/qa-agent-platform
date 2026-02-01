@@ -13,9 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Оркестратор для адаптивного RAG.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,8 +37,8 @@ public class AdaptiveRagOrchestrator {
                     originalRequest.query(),
                     originalRequest.sessionId(),
                     originalRequest.parentMessageId(),
-                    Math.max(1, originalRequest.topK() - 2), // Уменьшаем шум
-                    Math.min(1.0, originalRequest.similarityThreshold() + 0.05), // Требуем большей точности
+                    Math.max(1, originalRequest.topK() - 2),
+                    Math.min(1.0, originalRequest.similarityThreshold() + 0.05),
                     originalRequest.fileIds()
             );
         }

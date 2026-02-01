@@ -20,13 +20,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент ("руки" Гефеста) для безопасного взаимодействия с файловой системой.
- * <p>
- * Предоставляет атомарные операции для чтения и записи файлов, обеспечивая
- * защиту от атак "Path Traversal" путем валидации всех путей относительно
- * сконфигурированной корневой директории проекта.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,53 +28,31 @@ public class FileSystemAgent implements ToolAgent {
     private final FileManagerProperties properties;
     private Path projectRoot;
 
-    /**
-     * Инициализирует сервис после внедрения зависимостей.
-     * Определяет и нормализует корневую директорию проекта для обеспечения безопасности.
-     */
     @PostConstruct
     public void init() {
         this.projectRoot = Paths.get(properties.getProjectRootDir()).toAbsolutePath().normalize();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "file-system";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Выполняет безопасные операции чтения и записи файлов в рамках директории проекта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("operation");
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Выполнение файловых операций требует утверждения человеком, так как
-     * является потенциально деструктивным действием.
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String operation = (String) context.payload().get("operation");

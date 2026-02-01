@@ -22,10 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который генерирует структурированные тест-кейсы
- * на основе текстового описания требований.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

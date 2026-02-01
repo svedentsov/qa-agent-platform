@@ -17,10 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который оценивает HTML-код на соответствие 10 эвристикам
- * юзабилити Якоба Нильсена.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

@@ -10,22 +10,14 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Компонент, отвечающий за первоначальную регистрацию всех агентов,
- * которые являются Spring-бинами, при старте приложения.
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
 public class AgentRegistryInitializer {
 
     private final ObjectProvider<List<QaAgent>> allAgentsProvider;
-    private final AgentRegistryService registryService; // Используем новый универсальный реестр
+    private final AgentRegistryService registryService;
 
-    /**
-     * Выполняется после полного запуска приложения. Сканирует все бины
-     * типа {@link QaAgent} и регистрирует их в динамическом реестре.
-     */
     @EventListener(ApplicationReadyEvent.class)
     public void initializeRegistry() {
         log.info("Запуск первоначальной регистрации всех агентов...");

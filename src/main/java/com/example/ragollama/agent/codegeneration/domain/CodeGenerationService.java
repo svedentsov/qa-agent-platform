@@ -16,10 +16,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Сервис, реализующий логику агента для генерации кода.
- * Обновлен для использования полностью неблокирующего API.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -28,15 +24,8 @@ public class CodeGenerationService {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    // Регулярка для поиска языка в начале markdown блока: ```python
     private static final Pattern CODE_BLOCK_LANGUAGE_PATTERN = Pattern.compile("^\\s*```(\\w+)");
 
-    /**
-     * Асинхронно создает объект Prompt на основе запроса.
-     *
-     * @param request DTO запроса.
-     * @return Mono с готовым объектом Prompt.
-     */
     public Mono<Prompt> createPrompt(CodeGenerationRequest request) {
         return promptService.renderAsync("codeGenerationPrompt", Map.of(
                 "instruction", request.instruction(),
@@ -44,19 +33,11 @@ public class CodeGenerationService {
         )).map(Prompt::new);
     }
 
-    /**
-     * Асинхронно генерирует фрагмент кода на основе запроса.
-     * Автоматически определяет язык программирования из ответа LLM.
-     *
-     * @param request DTO с инструкцией и контекстом для генерации.
-     * @return {@link Mono}, который по завершении будет содержать
-     * {@link CodeGenerationResponse} со сгенерированным кодом и определенным языком.
-     */
     public Mono<CodeGenerationResponse> generateCode(CodeGenerationRequest request) {
         log.info("CodeGenerationAgent: получен запрос на генерацию кода.");
 
         return createPrompt(request)
-                .flatMap(prompt -> llmClient.callChat(prompt, ModelCapability.BALANCED, false) // isJson = false
+                .flatMap(prompt -> llmClient.callChat(prompt, ModelCapability.BALANCED, false)
                         .map(tuple -> {
                             String content = tuple.getT1();
                             String finalPrompt = tuple.getT2().getContents();
@@ -66,34 +47,16 @@ public class CodeGenerationService {
                         }));
     }
 
-    /**
-     * Асинхронно генерирует фрагмент кода в потоковом режиме.
-     *
-     * @param request DTO с инструкцией.
-     * @return Flux с токенами.
-     */
     public Flux<String> generateCodeStream(CodeGenerationRequest request) {
         return createPrompt(request)
                 .flatMapMany(this::generateCodeStream);
     }
 
-    /**
-     * Асинхронно генерирует фрагмент кода в потоковом режиме на основе готового промпта.
-     *
-     * @param prompt Готовый промпт.
-     * @return {@link Flux}, который по мере генерации будет передавать
-     * фрагменты (токены) сгенерированного кода.
-     */
     public Flux<String> generateCodeStream(Prompt prompt) {
         log.info("CodeGenerationAgent: получен потоковый запрос на генерацию кода.");
         return llmClient.streamChat(prompt, ModelCapability.BALANCED);
     }
 
-    /**
-     * Извлекает название языка из первой строки markdown блока.
-     * Пример: ```python -> python
-     * Если язык не указан, возвращает "java" как дефолтное значение.
-     */
     private String detectLanguage(String code) {
         if (code == null || code.isBlank()) return "java";
         Matcher matcher = CODE_BLOCK_LANGUAGE_PATTERN.matcher(code);

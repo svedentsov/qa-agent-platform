@@ -14,14 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент для семантического анализа OpenAPI спецификаций.
- * <p>
- * Этот агент является фасадом над {@link OpenApiQueryService}. Он извлекает
- * источник спецификации (полиморфный DTO) и вопрос пользователя из
- * {@link AgentContext} и делегирует выполнение RAG-конвейера "на лету"
- * специализированному сервису.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -29,37 +21,21 @@ public class OpenApiAgent implements ToolAgent {
 
     private final OpenApiQueryService openApiQueryService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "openapi";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Отвечает на вопросы по OpenAPI спецификации, используя динамический RAG-конвейер.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("source") && context.payload().containsKey("query");
     }
 
-    /**
-     * Асинхронно выполняет RAG-запрос к OpenAPI спецификации.
-     *
-     * @param context Контекст, содержащий {@link OpenApiSourceRequest} и `query`.
-     * @return {@link Mono} с результатом, содержащим текстовый ответ.
-     * @throws ProcessingException если тип источника в контексте некорректен.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Object sourceObject = context.payload().get("source");

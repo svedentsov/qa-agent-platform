@@ -19,9 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер и Actuator-эндпоинт для управления оценкой RAG-системы.
- */
 @Component
 @RestController
 @RequestMapping("/api/v1/evaluation")
@@ -33,23 +30,12 @@ public class RagEvaluationController {
     private final RagEvaluationService evaluationService;
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает процесс оценки через Actuator и возвращает результаты.
-     *
-     * @return {@link Mono} с объектом {@link EvaluationResult}.
-     */
     @ReadOperation
     @Operation(summary = "Запустить оценку RAG по 'золотому датасету' (Actuator)")
     public Mono<EvaluationResult> evaluate() {
         return evaluationService.evaluate();
     }
 
-    /**
-     * Запускает конвейер для анализа фидбэка и автоматического создания нового теста.
-     *
-     * @param request DTO с ID фидбэка для анализа.
-     * @return {@link Mono} с результатом, содержащим информацию о созданном тесте.
-     */
     @PostMapping("/generate-test-from-feedback")
     @Operation(summary = "Сгенерировать тест для 'золотого датасета' из фидбэка пользователя")
     public Mono<List<AgentResult>> generateTestFromFeedback(@Valid @RequestBody FeedbackToTestRequest request) {

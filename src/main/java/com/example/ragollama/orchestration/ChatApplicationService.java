@@ -23,9 +23,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Сервис-фасад для чата, адаптированный для работы с реактивным DialogManager.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -37,9 +34,6 @@ public class ChatApplicationService {
     private final ChatHistoryFormatter chatHistoryFormatter;
     private final LlmRouterService llmRouterService;
 
-    /**
-     * Асинхронно обрабатывает запрос в чат и возвращает полный ответ.
-     */
     public Mono<ChatResponse> processChatRequestAsync(ChatRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session ->
@@ -67,9 +61,6 @@ public class ChatApplicationService {
                 );
     }
 
-    /**
-     * Обрабатывает запрос в чат в потоковом режиме.
-     */
     public Flux<UniversalResponse> processChatRequestStream(ChatRequest request, UUID taskId) {
         long startTime = System.currentTimeMillis();
         return llmRouterService.getModelFor(ModelCapability.BALANCED)

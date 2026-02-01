@@ -15,9 +15,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * DTO для одного сообщения в чате, обогащенного полным контекстом RAG-взаимодействия.
- */
 @Schema(description = "DTO для одного сообщения в чате с полным RAG-контекстом")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ChatMessageDto(
@@ -69,7 +66,6 @@ public record ChatMessageDto(
             TrustScoreReport trustReport,
             ValidationReport validationReport
     ) {
-        // Логика формирования статистики
         GenerationStatsDto stats = null;
         if (entity.getTotalTokens() != null && entity.getDurationMs() != null && entity.getDurationMs() > 0) {
             double speed = (double) entity.getTotalTokens() / (entity.getDurationMs() / 1000.0);

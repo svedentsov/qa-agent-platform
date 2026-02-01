@@ -9,9 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Контроллер-шлюз для приема входящих веб-хуков от внешних систем.
- */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/webhooks")
@@ -24,14 +21,6 @@ public class WebhookController {
     @Value("${app.integrations.jira.webhook-secret-token}")
     private String jiraSecretToken;
 
-    /**
-     * Принимает веб-хуки от GitHub.
-     *
-     * @param signature Заголовок с подписью 'X-Hub-Signature-256'.
-     * @param eventType Заголовок с типом события 'X-GitHub-Event'.
-     * @param payload   Тело запроса.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted) или 401 (Unauthorized).
-     */
     @PostMapping("/github")
     public ResponseEntity<Void> handleGitHubWebhook(
             @RequestHeader("X-Hub-Signature-256") String signature,
@@ -47,13 +36,6 @@ public class WebhookController {
         return ResponseEntity.accepted().build();
     }
 
-    /**
-     * Принимает веб-хуки от Jira.
-     *
-     * @param authToken Токен для простой проверки аутентичности.
-     * @param payload   Тело запроса.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted) или 401 (Unauthorized).
-     */
     @PostMapping("/jira")
     public ResponseEntity<Void> handleJiraWebhook(
             @RequestParam("token") String authToken,

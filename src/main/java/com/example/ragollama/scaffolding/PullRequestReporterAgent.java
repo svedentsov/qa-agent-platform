@@ -15,14 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист ("агент-документатор"), отвечающий за генерацию
- * описания для Pull Request.
- * <p>
- * Собирает всю контекстную информацию о сгенерированной фиче (User Story,
- * список измененных файлов) и синтезирует из нее человекочитаемый
- * отчет в формате Markdown.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -33,34 +25,22 @@ public class PullRequestReporterAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "pull-request-reporter";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует описание для Pull Request на основе User Story и списка измененных файлов.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("user_story") &&
                 context.payload().containsKey("generated_files");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.info("PullRequestReporterAgent: генерация описания для PR...");

@@ -15,9 +15,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Доменный сервис для сбора контекста по ID фидбэка, адаптированный для R2DBC.
- */
 @Service
 @RequiredArgsConstructor
 public class FeedbackAnalysisService {
@@ -25,14 +22,6 @@ public class FeedbackAnalysisService {
     private final FeedbackLogRepository feedbackLogRepository;
     private final RagAuditLogRepository ragAuditLogRepository;
 
-    /**
-     * DTO для передачи полного контекста фидбэка агенту-аналитику.
-     *
-     * @param originalQuery        Исходный запрос пользователя.
-     * @param badAnswer            Неверный ответ, сгенерированный AI.
-     * @param userComment          Комментарий пользователя, объясняющий проблему.
-     * @param retrievedDocumentIds Список ID чанков, которые были использованы для генерации неверного ответа.
-     */
     @Builder
     public record FeedbackContext(
             String originalQuery,
@@ -42,12 +31,6 @@ public class FeedbackAnalysisService {
     ) {
     }
 
-    /**
-     * Асинхронно собирает полный контекст, связанный с записью в логе обратной связи.
-     *
-     * @param feedbackId Уникальный идентификатор записи в `feedback_log`.
-     * @return {@link Mono} с {@link FeedbackContext}, содержащим всю необходимую информацию для анализа.
-     */
     @Transactional(readOnly = true)
     public Mono<FeedbackContext> getContextForFeedback(UUID feedbackId) {
         return feedbackLogRepository.findById(feedbackId)

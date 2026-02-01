@@ -8,9 +8,6 @@ import reactor.core.publisher.Flux;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для TestRunMetric.
- */
 @Repository
 public interface TestMetricsRepository extends ReactiveCrudRepository<TestRunMetric, UUID> {
     Flux<TestRunMetric> findByRunTimestampAfterOrderByRunTimestampAsc(OffsetDateTime since);

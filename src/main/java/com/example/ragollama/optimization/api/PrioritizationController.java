@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента, отвечающего за автоматическую приоритизацию задач.
- */
 @RestController
 @RequestMapping("/api/v1/prioritization")
 @RequiredArgsConstructor
@@ -26,14 +23,6 @@ public class PrioritizationController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер для анализа состояния проекта и генерации
-     * приоритизированного бэклога на спринт.
-     *
-     * @param request DTO с бизнес-целью спринта и периодом для анализа.
-     * @return {@link Mono} с финальным отчетом, содержащим
-     * приоритизированный список задач.
-     */
     @PostMapping("/plan-sprint")
     @Operation(summary = "Сгенерировать приоритизированный план на спринт")
     public Mono<List<AgentResult>> prioritizeBacklog(@Valid @RequestBody PrioritizationRequest request) {

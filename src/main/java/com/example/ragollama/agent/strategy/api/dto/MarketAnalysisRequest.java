@@ -8,11 +8,6 @@ import org.hibernate.validator.constraints.URL;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на анализ рыночных возможностей.
- *
- * @param competitorUrl URL сайта или документации конкурента для анализа.
- */
 @Schema(description = "DTO для запроса на анализ рыночных возможностей")
 public record MarketAnalysisRequest(
         @Schema(description = "URL сайта или документации конкурента", requiredMode = Schema.RequiredMode.REQUIRED, example = "https://competitor.com/features")
@@ -20,11 +15,6 @@ public record MarketAnalysisRequest(
         @URL
         String competitorUrl
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(WebCrawlerAgent.URL_KEY, this.competitorUrl));
     }

@@ -15,9 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Сущность, представляющая полное состояние выполнения одного динамического конвейера.
- */
 @Table("pipeline_executions")
 @Getter
 @Setter
@@ -60,9 +57,6 @@ public class ExecutionState {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
-    /**
-     * Перечисление возможных статусов выполнения конвейера.
-     */
     public enum Status {
         RUNNING, PENDING_APPROVAL, COMPLETED, FAILED
     }

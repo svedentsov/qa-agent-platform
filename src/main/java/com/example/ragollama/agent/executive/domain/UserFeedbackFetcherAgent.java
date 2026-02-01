@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-инструмент для сбора "сырой" обратной связи от пользователей, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

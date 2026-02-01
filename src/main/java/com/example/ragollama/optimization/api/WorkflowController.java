@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента, оркестрирующего сложные, нелинейные рабочие процессы.
- */
 @RestController
 @RequestMapping("/api/v1/workflows")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class WorkflowController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает высокоуровневую цель, строит граф выполнения (DAG) и асинхронно выполняет его.
-     *
-     * @param request DTO с описанием цели и начальным контекстом.
-     * @return {@link Mono} с финальным списком результатов всех выполненных агентов.
-     */
     @PostMapping("/execute")
     @Operation(summary = "Выполнить сложный рабочий процесс (workflow) по его описанию")
     public Mono<List<AgentResult>> executeWorkflow(@Valid @RequestBody WorkflowRequest request) {

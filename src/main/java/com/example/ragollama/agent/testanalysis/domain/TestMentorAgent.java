@@ -17,12 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, выступающий в роли "Наставника по Тестированию".
- * <p>
- * Проводит глубокое, многоаспектное ревью кода автотеста, сопоставляя его
- * с исходными требованиями и лучшими практиками разработки.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

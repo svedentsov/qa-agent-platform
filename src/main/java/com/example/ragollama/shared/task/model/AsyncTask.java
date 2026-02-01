@@ -12,9 +12,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность AsyncTask, адаптированная для R2DBC.
- */
 @Getter
 @Setter
 @Builder

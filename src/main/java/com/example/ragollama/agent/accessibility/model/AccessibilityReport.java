@@ -10,8 +10,10 @@ import java.util.List;
 public record AccessibilityReport(
         @Schema(description = "Резюме и общая оценка от AI")
         String summary,
+
         @Schema(description = "Список приоритетных рекомендаций по исправлению")
         List<String> topRecommendations,
+
         @Schema(description = "Полный список технических нарушений")
         List<AccessibilityViolation> violations
 ) {

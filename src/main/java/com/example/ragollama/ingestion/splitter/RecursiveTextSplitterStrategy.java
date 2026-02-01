@@ -77,7 +77,6 @@ public class RecursiveTextSplitterStrategy implements DocumentSplitterStrategy {
             }
             String chunk = tokenizationService.truncate(remainingText, chunkSize);
             if (chunk.isEmpty()) {
-                // Режем жестко по символам (1 токен ~ 4 символа, берем с запасом 2 символа на токен)
                 int charLimit = Math.min(remainingText.length(), chunkSize * 2);
                 chunk = remainingText.substring(0, charLimit);
             }

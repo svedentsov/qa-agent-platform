@@ -12,9 +12,6 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для управления сущностями {@link ChatMessage}.
- */
 @Repository
 public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessage, UUID> {
 

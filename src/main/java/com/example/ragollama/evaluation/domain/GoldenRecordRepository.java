@@ -17,9 +17,6 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Репозиторий для управления "золотым датасетом".
- */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -29,12 +26,6 @@ public class GoldenRecordRepository {
     private final ResourceLoader resourceLoader;
     private final ObjectMapper objectMapper = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
 
-    /**
-     * Добавляет новую запись в "золотой датасет".
-     *
-     * @param newRecord Новая запись для добавления.
-     * @throws IOException если произошла ошибка при чтении или записи файла.
-     */
     public synchronized void save(GoldenRecord newRecord) throws IOException {
         Resource resource = resourceLoader.getResource(GOLDEN_DATASET_PATH);
         List<GoldenRecord> records;

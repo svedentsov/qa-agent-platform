@@ -5,12 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального отчета от агента-оптимизатора.
- *
- * @param summary         Высокоуровневое резюме анализа от AI.
- * @param recommendations Список конкретных, приоритизированных рекомендаций по улучшению.
- */
 @Schema(description = "Отчет с рекомендациями по оптимизации RAG-конвейера")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record OptimizationReport(

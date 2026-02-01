@@ -12,20 +12,9 @@ import reactor.core.publisher.Flux;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для TestCaseRunResult.
- */
 @Repository
 public interface TestCaseRunResultRepository extends ReactiveCrudRepository<TestCaseRunResult, UUID> {
 
-    /**
-     * Находит нестабильные тесты (адаптированный нативный запрос для R2DBC).
-     *
-     * @param since     Начальная дата.
-     * @param threshold Порог.
-     * @param minRuns   Минимальное количество запусков.
-     * @return Поток информации о нестабильных тестах.
-     */
     @Query("""
         SELECT
             t.class_name as className,

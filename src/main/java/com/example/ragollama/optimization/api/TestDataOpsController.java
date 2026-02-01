@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента, оркестрирующего операции с тестовыми данными.
- */
 @RestController
 @RequestMapping("/api/v1/test-data")
 @RequiredArgsConstructor
@@ -26,13 +23,6 @@ public class TestDataOpsController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает высокоуровневый запрос на тестовые данные и запускает
-     * конвейер для их генерации.
-     *
-     * @param request DTO с целью и контекстом.
-     * @return {@link Mono} с результатом, содержащим сгенерированные данные.
-     */
     @PostMapping("/request")
     @Operation(summary = "Запросить тестовые данные на естественном языке")
     public Mono<List<AgentResult>> requestTestData(@Valid @RequestBody TestDataRequest request) {

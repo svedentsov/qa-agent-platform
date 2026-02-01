@@ -13,45 +13,22 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для "Губернатора Политик и Безопасности".
- * <p>
- * Оркестрирует полный, многовекторный аудит изменений в коде.
- */
 @Component
 @RequiredArgsConstructor
 public class PolicyAndSafetyGovernorPipeline implements AgentPipeline {
 
-    // Шаг 1: Сбор контекста
     private final GitInspectorAgent gitInspector;
-
-    // Шаг 2: Параллельные проверки
     private final SastAgent sastAgent;
     private final ArchConsistencyMapperAgent archConsistencyMapper;
     private final PrivacyComplianceAgent privacyComplianceAgent;
     private final ScaComplianceAgent scaComplianceAgent;
-
-    // Шаг 3: Синтез и вердикт
     private final PolicyGuardianAgent policyGuardianAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "policy-and-safety-governor-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет три этапа:
-     * 1. Получение измененных файлов.
-     * 2. Параллельный запуск всех анализаторов политик (SAST, архитектура, приватность, лицензии).
-     * 3. Агрегация всех отчетов и вынесение финального вердикта.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

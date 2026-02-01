@@ -21,10 +21,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, извлекающий абстрактные концепты из текста
- * и связывающий их с сущностями в Графе Знаний.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

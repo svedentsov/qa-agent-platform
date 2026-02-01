@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, анализирующих инженерные процессы и производительность.
- */
 @RestController
 @RequestMapping("/api/v1/engineering")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class EngineeringController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает "Губернатора Инженерной Производительности" для анализа SDLC.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с финальным отчетом об эффективности.
-     */
     @PostMapping("/analyze-velocity")
     @Operation(summary = "Проанализировать производительность SDLC (AI VP of Engineering)")
     public Mono<List<AgentResult>> analyzeEngineeringVelocity(@Valid @RequestBody EngineeringVelocityRequest request) {

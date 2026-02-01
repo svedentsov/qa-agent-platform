@@ -13,11 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Простой агент-агрегатор, который собирает все сгенерированные фрагменты
- * кода из контекста и преобразует их в единый, структурированный список
- * для передачи в `AutonomousDeveloperAgent`.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -9,9 +9,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-сборщик, имитирующий сканирование на предмет устаревших зависимостей.
- */
 @Slf4j
 @Component
 public class TechDebtScannerAgent implements ToolAgent {

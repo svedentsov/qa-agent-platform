@@ -11,10 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, который предлагает исправления для фрагментов кода,
- * нарушающих архитектурные принципы.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor

@@ -23,10 +23,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который генерирует большие объемы статистически-релевантных,
- * но полностью синтетических данных.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -58,7 +54,6 @@ public class DataGeneratorAgent implements ToolAgent {
         String sql = (String) context.payload().get("sourceSqlQuery");
         Integer count = (Integer) context.payload().get("recordCount");
 
-        // Шаг 1: Детерминированно строим точный статистический профиль (блокирующая JDBC операция)
         return Mono.fromCallable(() -> profilerService.profile(sql))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(sourceProfile -> {

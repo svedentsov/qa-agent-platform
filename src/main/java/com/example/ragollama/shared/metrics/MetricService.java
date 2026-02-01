@@ -10,10 +10,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.function.Supplier;
 
-/**
- * Сервис для централизованного управления метриками.
- * Поддерживает реактивные таймеры для Mono и Flux, а также синхронные вызовы.
- */
 @Service
 public class MetricService {
 
@@ -43,9 +39,6 @@ public class MetricService {
         this.verificationFailedCounter = Counter.builder("rag.verification.checks").tag("result", "failed").register(meterRegistry);
     }
 
-    /**
-     * Реактивный таймер для Mono.
-     */
     public <T> Mono<T> recordTimer(String metricName, Supplier<Mono<T>> operation) {
         return Mono.defer(() -> {
             Timer.Sample sample = Timer.start(meterRegistry);
@@ -54,10 +47,6 @@ public class MetricService {
         });
     }
 
-    /**
-     * Реактивный таймер для Flux.
-     * Замеряет время от подписки до завершения (complete или error).
-     */
     public <T> Flux<T> recordTimerFlux(String metricName, Supplier<Flux<T>> operation) {
         return Flux.defer(() -> {
             Timer.Sample sample = Timer.start(meterRegistry);
@@ -66,9 +55,6 @@ public class MetricService {
         });
     }
 
-    /**
-     * Синхронный таймер для блокирующих вызовов.
-     */
     public <T> T recordTimerSync(String metricName, Supplier<T> supplier) {
         Timer.Sample sample = Timer.start(meterRegistry);
         try {

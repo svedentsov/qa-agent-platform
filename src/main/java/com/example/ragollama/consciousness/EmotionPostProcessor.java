@@ -11,12 +11,8 @@ import reactor.core.publisher.Mono;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Постпроцессор, отвечающий за обновление эмоционального состояния AI
- * на основе результатов RAG-взаимодействия и фидбэка.
- */
 @Component
-@Order(10) // Должен выполняться одним из первых
+@Order(10)
 @Slf4j
 @RequiredArgsConstructor
 public class EmotionPostProcessor implements RagPostProcessor {
@@ -24,17 +20,12 @@ public class EmotionPostProcessor implements RagPostProcessor {
     private final CoreEmotionStateService emotionStateService;
     private final FeedbackLogRepository feedbackLogRepository;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public CompletableFuture<Void> process(RagProcessingContext context) {
-        // 1. Проверяем, были ли найдены документы
         if (context.documents() == null || context.documents().isEmpty()) {
             emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.KNOWLEDGE_GAP).subscribe();
         }
 
-        // 2. Ищем фидбэк для данного запроса и реагируем на него
         Mono<Void> feedbackMono = feedbackLogRepository.findByRequestId(context.requestId())
                 .flatMap(feedback -> {
                     log.debug("Найден фидбэк для requestId {}: isHelpful={}", context.requestId(), feedback.getIsHelpful());
@@ -44,7 +35,6 @@ public class EmotionPostProcessor implements RagPostProcessor {
                     return emotionStateService.recordEvent(event);
                 });
 
-        // Запускаем асинхронную операцию и возвращаем CompletableFuture
         return feedbackMono.toFuture().thenAccept(v -> {
         });
     }

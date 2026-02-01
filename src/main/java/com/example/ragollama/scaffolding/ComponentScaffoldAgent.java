@@ -14,10 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, который генерирует каркас React-компонента
- * для новой фичи.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor
@@ -27,33 +23,21 @@ public class ComponentScaffoldAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "component-scaffold";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует каркас React-компонента (TSX, hook, types, css) на основе User Story.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("user_story") && context.payload().containsKey("dto_code");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");

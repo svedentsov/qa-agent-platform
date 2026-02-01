@@ -11,9 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Детерминированный сервис для сбора статистического профиля из набора данных.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -21,12 +18,6 @@ public class DataProfilerService {
 
     private final JdbcTemplate jdbcTemplate;
 
-    /**
-     * Выполняет SQL-запрос и строит статистический профиль для результата.
-     *
-     * @param sqlQuery SQL-запрос для выборки данных.
-     * @return Объект {@link DataProfile}, содержащий агрегированную статистику.
-     */
     public DataProfile profile(String sqlQuery) {
         log.info("Профилирование данных для SQL-запроса...");
         List<Map<String, Object>> data = jdbcTemplate.queryForList(sqlQuery);

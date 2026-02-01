@@ -15,13 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.*;
 
-/**
- * QA-агент, который выступает в роли "стража спецификации".
- * <p>
- * Он сравнивает эндпоинты, определенные в OpenAPI спецификации, с эндпоинтами,
- * фактически реализованными в коде, и сообщает о любых расхождениях (дрифте).
- * Этот агент работает полностью детерминированно, без использования LLM.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,33 +23,21 @@ public class SpecDriftSentinelAgent implements ToolAgent {
     private final OpenApiSpecParser specParser;
     private final SpringEndpointInspector endpointInspector;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "spec-drift-sentinel";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Обнаруживает расхождения между OpenAPI спецификацией и реализованными в коде эндпоинтами.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("specUrl") || context.payload().containsKey("specContent");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

@@ -18,9 +18,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для управления AI-агентами, генерирующими данные.
- */
 @RestController
 @RequestMapping("/api/v1/agents/data")
 @RequiredArgsConstructor
@@ -29,12 +26,6 @@ public class DataGenerationController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для генерации синтетических данных.
-     *
-     * @param request DTO с определением Java-класса и количеством моков.
-     * @return {@link Mono} с результатом, содержащим сгенерированный JSON.
-     */
     @PostMapping("/generate-mock")
     @Operation(summary = "Сгенерировать моковые данные для Java-класса",
             description = "Принимает исходный код Java DTO или Entity и генерирует " +
@@ -45,12 +36,6 @@ public class DataGenerationController {
         );
     }
 
-    /**
-     * Запускает агента для создания подмножества данных из БД с маскированием PII.
-     *
-     * @param request DTO со схемой таблицы и целью выборки.
-     * @return {@link Mono} с результатом, содержащим сгенерированный SQL и замаскированные данные.
-     */
     @PostMapping("/create-subset")
     @Operation(summary = "Создать и замаскировать подмножество данных из БД",
             description = "Принимает DDL таблицы и цель на естественном языке. AI генерирует SQL, " +
@@ -59,24 +44,12 @@ public class DataGenerationController {
         return orchestratorService.invoke("data-subset-masking-pipeline", request.toAgentContext());
     }
 
-    /**
-     * Запускает конвейер для создания синтетических данных с дифференциальной приватностью.
-     *
-     * @param request DTO с SQL-запросом для исходных данных и параметрами генерации.
-     * @return {@link Mono} с финальным отчетом, содержащим данные.
-     */
     @PostMapping("/create-dp-subset")
     @Operation(summary = "Создать синтетические данные с дифференциальной приватностью (DP)")
     public Mono<List<AgentResult>> createDpDataSubset(@Valid @RequestBody SyntheticDataDpRequest request) {
         return orchestratorService.invoke("dp-synthetic-data-pipeline", request.toAgentContext());
     }
 
-    /**
-     * Запускает агента для генерации статистически-релевантных синтетических данных.
-     *
-     * @param request DTO с SQL-запросом для исходных данных и количеством записей.
-     * @return {@link Mono} с отчетом, содержащим сгенерированные данные.
-     */
     @PostMapping("/generate-statistical-data")
     @Operation(summary = "Сгенерировать статистически-релевантные данные")
     public Mono<List<AgentResult>> generateStatisticalData(@Valid @RequestBody DataGenerationRequest request) {

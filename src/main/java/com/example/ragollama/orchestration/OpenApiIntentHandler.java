@@ -13,30 +13,17 @@ import reactor.core.publisher.Flux;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Обработчик для намерения "OPENAPI_QUERY".
- * <p>
- * Этот обработчик является мостом между универсальным оркестратором и
- * специализированным конвейером для анализа OpenAPI. Он принимает
- * универсальный запрос и делегирует его выполнение `openapi-pipeline`.
- */
 @Service
 @RequiredArgsConstructor
 public class OpenApiIntentHandler implements IntentHandler {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public QueryIntent canHandle() {
         return QueryIntent.OPENAPI_QUERY;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         return orchestratorService.invoke("openapi-pipeline", request.toAgentContext())
@@ -47,12 +34,6 @@ public class OpenApiIntentHandler implements IntentHandler {
                 .toFuture();
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Потоковая обработка для OpenAPI RAG не имеет смысла, так как ответ
-     * генерируется целиком. Поэтому мы эмулируем поток из одного элемента.
-     */
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
         return orchestratorService.invoke("openapi-pipeline", request.toAgentContext())

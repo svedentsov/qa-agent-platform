@@ -16,14 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, анализирующих баг-репорты.
- * <p>
- * Предоставляет API для выполнения сложных, многоэтапных бизнес-процессов,
- * таких как структурирование отчета с последующим поиском дубликатов или
- * генерация скрипта для воспроизведения. Вся логика оркестрации делегируется
- * {@link AgentOrchestratorService}.
- */
 @RestController
 @RequestMapping("/api/v1/agents/bug-analyzer")
 @RequiredArgsConstructor
@@ -32,13 +24,6 @@ public class BugAnalysisController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает "сырой" текст баг-репорта, запускает конвейер для его
-     * структурирования и проверки на дубликаты.
-     *
-     * @param request DTO с текстом отчета от пользователя.
-     * @return {@link Mono} с результатом, содержащим структурированный отчет и список дубликатов.
-     */
     @PostMapping("/summarize-and-check")
     @Operation(summary = "Структурировать отчет и проверить на дубликаты",
             description = "Принимает неструктурированный текст, описывающий проблему, использует LLM для " +
@@ -48,13 +33,6 @@ public class BugAnalysisController {
         return orchestratorService.invoke("bug-report-analysis-pipeline", context);
     }
 
-    /**
-     * Принимает "сырой" текст бага и запускает конвейер для генерации
-     * исполняемого API-теста для его воспроизведения.
-     *
-     * @param request DTO с текстом отчета от пользователя.
-     * @return {@link Mono} с результатом, содержащим сгенерированный Java-код.
-     */
     @PostMapping("/generate-repro-script")
     @Operation(summary = "Сгенерировать скрипт для воспроизведения бага",
             description = "Принимает неструктурированный текст, описывающий проблему, структурирует его " +

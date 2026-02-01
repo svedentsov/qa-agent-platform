@@ -12,9 +12,6 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.util.Map;
 
-/**
- * QA-агент для отслеживания "плавающих" тестов, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)

@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, отвечающий за управляемое извлечение сущностей из запроса.
- */
 @Slf4j
 @Component
 @Order(10)

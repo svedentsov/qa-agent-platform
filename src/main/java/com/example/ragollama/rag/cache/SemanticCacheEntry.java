@@ -12,9 +12,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Сущность для записи в семантическом кеше.
- */
 @Table("semantic_cache")
 @Getter
 @Setter

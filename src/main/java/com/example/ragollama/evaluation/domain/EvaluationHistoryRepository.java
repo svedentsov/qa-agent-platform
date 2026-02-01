@@ -8,17 +8,8 @@ import reactor.core.publisher.Flux;
 
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для EvaluationHistory.
- */
 @Repository
 public interface EvaluationHistoryRepository extends ReactiveCrudRepository<EvaluationHistory, UUID> {
 
-    /**
-     * Находит последние записи истории.
-     *
-     * @param pageable Сортировка и ограничение.
-     * @return Поток записей.
-     */
     Flux<EvaluationHistory> findAllBy(Pageable pageable);
 }

@@ -5,13 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального отчета от XAI Test Oracle.
- *
- * @param traceabilityMatrix Список связей между сгенерированными тестами и требованиями.
- * @param coverageGaps       Список требований, которые не были покрыты тестами.
- * @param overallAssessment  Общая оценка полноты и качества тестового набора от AI.
- */
 @Schema(description = "Отчет от XAI Test Oracle с анализом тестового покрытия")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TestOracleReport(

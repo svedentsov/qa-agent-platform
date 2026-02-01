@@ -17,10 +17,8 @@ public class EmbeddingDriftDetectorService {
     private final EmbeddingModel embeddingModel;
     private final MeterRegistry meterRegistry;
 
-    // Порог, при превышении которого будет зафиксирован дрейф
     private static final double DRIFT_THRESHOLD = 0.05;
 
-    // Эталонные данные. В реальной системе они бы загружались из файла/БД.
     private static final List<String> REFERENCE_DOCUMENTS = List.of(
             "Что такое Spring AI?",
             "Как работает pgvector?",
@@ -63,9 +61,6 @@ public class EmbeddingDriftDetectorService {
         }
     }
 
-    /**
-     * Метод теперь принимает массивы примитивов float[]
-     */
     private double calculateCosineDistance(float[] v1, float[] v2) {
         if (v1.length != v2.length) {
             throw new IllegalArgumentException("Векторы должны иметь одинаковую размерность");
@@ -78,9 +73,8 @@ public class EmbeddingDriftDetectorService {
             normA += Math.pow(v1[i], 2);
             normB += Math.pow(v2[i], 2);
         }
-        // Защита от деления на ноль, если один из векторов нулевой
         if (normA == 0 || normB == 0) {
-            return 1.0; // Максимальное расстояние
+            return 1.0;
         }
         double similarity = dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
         return 1 - similarity;

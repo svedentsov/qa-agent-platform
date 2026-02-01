@@ -7,12 +7,6 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на A/B-тестирование промпта.
- *
- * @param promptName       Имя шаблона промпта в camelCase (например, "ragPrompt").
- * @param newPromptContent Полное новое содержимое шаблона для варианта B.
- */
 @Schema(description = "DTO для запроса на A/B-тестирование промпта")
 public record PromptTestRequest(
         @Schema(description = "Имя шаблона в camelCase (например, 'ragPrompt')", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -23,11 +17,6 @@ public record PromptTestRequest(
         @NotBlank @Length(min = 50)
         String newPromptContent
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "promptName", this.promptName,

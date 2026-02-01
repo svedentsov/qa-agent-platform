@@ -19,10 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Продвинутый AI-агент, который строит иерархические, контекстно-богатые
- * планы тестирования (чек-листы).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

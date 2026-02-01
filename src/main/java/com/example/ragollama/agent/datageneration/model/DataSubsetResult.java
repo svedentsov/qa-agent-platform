@@ -6,15 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для результата работы агента по созданию подмножества данных.
- *
- * @param generatedSql SQL-запрос, сгенерированный LLM для выборки данных.
- * @param maskedData   Список карт, где каждая карта представляет одну строку
- *                     из базы данных с замаскированными PII.
- * @param rowsSelected Количество строк, выбранных из БД до маскирования.
- * @param rowsReturned Количество строк, возвращенных в ответе.
- */
 @Schema(description = "Результат работы агента по созданию подмножества данных")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DataSubsetResult(

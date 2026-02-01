@@ -22,10 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который проверяет измененный код на соответствие
- * гео-специфичным юридическим нормам (например, GDPR, CCPA).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -37,34 +33,22 @@ public class GeoLegalNavigatorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "geo-legal-navigator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Проверяет код на соответствие гео-специфичным юридическим нормам (GDPR, CCPA).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("jurisdiction") &&
                 context.payload().containsKey("changedFiles");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

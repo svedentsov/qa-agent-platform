@@ -18,10 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который генерирует код тестов безопасности (авторизации)
- * на основе извлеченных правил RBAC/ACL.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

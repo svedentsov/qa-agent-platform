@@ -13,10 +13,6 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Агент, который группирует (кластеризует) падения тестов по схожим стек-трейсам.
- * Не использует LLM, полагаясь на эвристики и регулярные выражения.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -13,8 +13,7 @@ public record ResourceAllocationRequest(
         @NotBlank
         String serviceName,
 
-        @Schema(description = "Текущая конфигурация ресурсов в формате YAML", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "resources:\n  requests:\n    cpu: '500m'\n    memory: '1Gi'\n  limits:\n    cpu: '1000m'\n    memory: '2Gi'")
+        @Schema(description = "Текущая конфигурация ресурсов в формате YAML", requiredMode = Schema.RequiredMode.REQUIRED, example = "resources:\n  requests:\n    cpu: '500m'\n    memory: '1Gi'\n  limits:\n    cpu: '1000m'\n    memory: '2Gi'")
         @NotBlank @Length(min = 20)
         String currentConfigYaml
 ) {

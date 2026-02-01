@@ -11,37 +11,22 @@ import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
-/**
- * Типобезопасная конфигурация для файлового менеджера.
- */
 @ConfigurationProperties(prefix = "app.file-storage")
 @Validated
 @Getter
 @Setter
 public class FileManagerProperties {
 
-    /**
-     * Корневая директория для загрузки пользовательских файлов.
-     */
     @NotBlank
     private String uploadDir;
 
-    /**
-     * Корневая директория проекта (для агентов, работающих с кодом).
-     */
     @NotBlank
     private String projectRootDir = ".";
 
-    /**
-     * Максимальный размер загружаемого файла в мегабайтах.
-     */
     @Min(1)
     @Max(100)
     private int maxFileSizeMb = 10;
 
-    /**
-     * Список разрешенных MIME-типов для загрузки.
-     */
     @NotEmpty
     private List<String> allowedMimeTypes;
 }

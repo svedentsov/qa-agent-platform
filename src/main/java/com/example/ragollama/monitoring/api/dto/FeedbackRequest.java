@@ -5,14 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/**
- * DTO для запроса на отправку обратной связи.
- *
- * @param requestId Уникальный идентификатор запроса (полученный из заголовка X-Request-ID),
- *                  на который дается обратная связь.
- * @param isHelpful Оценка ответа: {@code true} - полезный, {@code false} - не полезный.
- * @param comment   Опциональный текстовый комментарий от пользователя.
- */
 @Schema(description = "DTO для отправки обратной связи по RAG-ответу")
 public record FeedbackRequest(
         @Schema(description = "ID запроса из заголовка X-Request-ID", requiredMode = Schema.RequiredMode.REQUIRED)

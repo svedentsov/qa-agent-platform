@@ -8,28 +8,17 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для проактивного агента-монитора здоровья.
- */
 @Component
 @RequiredArgsConstructor
 public class HealthMonitorPipeline implements AgentPipeline {
 
     private final AutonomousMaintenanceAgent maintenanceAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "health-monitor-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @return Список, содержащий один этап с одним агентом.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

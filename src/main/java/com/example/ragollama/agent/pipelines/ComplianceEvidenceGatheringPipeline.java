@@ -12,10 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер, реализующий полный цикл сбора доказательств и генерации
- * аудиторского отчета о соответствии (compliance).
- */
 @Component
 @RequiredArgsConstructor
 public class ComplianceEvidenceGatheringPipeline implements AgentPipeline {
@@ -26,24 +22,11 @@ public class ComplianceEvidenceGatheringPipeline implements AgentPipeline {
     private final TestGapAnalyzerAgent testGapAnalyzer;
     private final ComplianceReportGeneratorAgent reportGenerator;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "compliance-evidence-gathering-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет три этапа:
-     * 1. Сбор измененных файлов.
-     * 2. Параллельный запуск анализаторов (связь с требованиями, SAST, пробелы в тестах).
-     * 3. Генерация финального отчета.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

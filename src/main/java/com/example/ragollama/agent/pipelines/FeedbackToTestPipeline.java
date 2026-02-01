@@ -8,9 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для преобразования пользовательского фидбэка в регрессионный тест.
- */
 @Component
 @RequiredArgsConstructor
 public class FeedbackToTestPipeline implements AgentPipeline {
@@ -22,11 +19,6 @@ public class FeedbackToTestPipeline implements AgentPipeline {
         return "feedback-to-test-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @return Список, содержащий один этап с одним агентом.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

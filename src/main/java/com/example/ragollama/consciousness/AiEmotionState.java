@@ -9,9 +9,6 @@ import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.OffsetDateTime;
 
-/**
- * Сущность, хранящая текущий психологический портрет системы.
- */
 @Getter
 @Setter
 @Builder
@@ -25,24 +22,24 @@ public class AiEmotionState {
     private String personalityId;
 
     @NotNull
-    private Double confidence; // Уверенность
+    private Double confidence;
 
     @NotNull
-    private Double curiosity; // Любопытство (триггер для RAG)
+    private Double curiosity;
 
     @NotNull
-    private Double fatigue; // Усталость (триггер для кратких ответов)
+    private Double fatigue;
 
     @NotNull
-    private Double satisfaction; // Удовлетворение (награда)
+    private Double satisfaction;
 
     @NotNull
     @Column("boredom")
-    private Double boredom; // Скука (триггер для самообучения)
+    private Double boredom;
 
     @NotNull
     @Column("growth")
-    private Double growth; // Стремление к росту (триггер для рефакторинга)
+    private Double growth;
 
     @LastModifiedDate
     @Column("updated_at")

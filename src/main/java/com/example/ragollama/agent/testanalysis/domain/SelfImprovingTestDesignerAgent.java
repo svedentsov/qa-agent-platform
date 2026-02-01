@@ -19,10 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Продвинутый AI-агент, который генерирует unit-тесты, обучаясь на
- * существующих примерах из кодовой базы проекта.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

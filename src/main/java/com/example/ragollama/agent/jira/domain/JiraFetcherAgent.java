@@ -10,14 +10,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, отвечающий за извлечение детальной информации о задаче из Jira API.
- * <p>
- * Этот агент является первым шагом во многих конвейерах, которые начинаются
- * с события, содержащего только идентификатор задачи (например, обновление тикета).
- * Он обогащает {@link AgentContext} данными, необходимыми для последующих
- * аналитических агентов.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -28,37 +20,22 @@ public class JiraFetcherAgent implements ToolAgent {
 
     private final JiraApiClient jiraApiClient;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "jira-fetcher";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Извлекает детали задачи (summary, description, status) из Jira по ее ключу.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         Object issueKey = context.payload().get(JIRA_ISSUE_KEY);
         return issueKey instanceof String && !((String) issueKey).isBlank();
     }
 
-    /**
-     * Асинхронно выполняет запрос к Jira API для получения деталей задачи.
-     *
-     * @param context Контекст, содержащий ключ задачи в {@code payload} по ключу {@code JIRA_ISSUE_KEY}.
-     * @return {@link Mono} с результатом, содержащим детали задачи.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String issueKey = (String) context.payload().get(JIRA_ISSUE_KEY);

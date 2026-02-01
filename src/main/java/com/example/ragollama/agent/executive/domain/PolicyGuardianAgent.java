@@ -17,12 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "Губернатора Политик и Безопасности".
- * <p>
- * Агрегирует отчеты от всех агентов-валидаторов, приоритизирует их
- * и выносит финальный вердикт о соответствии изменений.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -34,33 +28,21 @@ public class PolicyGuardianAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "policy-guardian";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Агрегирует все отчеты о нарушениях и выносит финальный вердикт о соответствии.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         try {

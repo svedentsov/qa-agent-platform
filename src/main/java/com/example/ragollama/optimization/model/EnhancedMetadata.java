@@ -4,10 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для структурированного вывода от DocumentEnhancerAgent.
- * Содержит обогащенные метаданные для документа.
- */
 @Schema(description = "Обогащенные метаданные для документа")
 public record EnhancedMetadata(
         @Schema(description = "Краткое саммари всего документа, сгенерированное AI")

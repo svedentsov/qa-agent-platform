@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента, синтезирующего E2E-тесты.
- */
 @RestController
 @RequestMapping("/api/v1/agents/e2e")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class E2eFlowSynthesizerController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает описание пользовательского сценария и запускает конвейер для синтеза E2E-теста.
-     *
-     * @param request DTO с описанием сценария.
-     * @return {@link Mono} с результатом, содержащим сгенерированный код.
-     */
     @PostMapping("/synthesize")
     @Operation(summary = "Синтезировать E2E-тест из описания пользовательского сценария")
     public Mono<List<AgentResult>> synthesizeE2eFlow(@Valid @RequestBody E2eFlowSynthesizerRequest request) {

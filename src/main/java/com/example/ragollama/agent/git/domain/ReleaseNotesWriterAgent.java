@@ -16,17 +16,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который автоматически генерирует заметки о выпуске (release notes)
- * на основе истории коммитов между двумя Git-ссылками.
- * <p>
- * Этот агент инкапсулирует двухэтапный процесс:
- * <ol>
- *     <li>Извлечение "сырых" сообщений коммитов с помощью {@link GitApiClient}.</li>
- *     <li>Передача этих сообщений в LLM для их семантической группировки,
- *     очистки и преобразования в человекочитаемый Markdown-отчет.</li>
- * </ol>
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,36 +25,21 @@ public class ReleaseNotesWriterAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "release-notes-writer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует заметки о выпуске (release notes) из истории коммитов Git.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("oldRef") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * Асинхронно выполняет полный процесс генерации заметок о выпуске.
-     *
-     * @param context Контекст, содержащий `oldRef` и `newRef`.
-     * @return {@link Mono} с результатом, содержащим сгенерированный Markdown.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String oldRef = (String) context.payload().get("oldRef");

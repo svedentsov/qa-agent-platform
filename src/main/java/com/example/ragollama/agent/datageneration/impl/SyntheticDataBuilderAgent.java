@@ -19,10 +19,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент для генерации синтетических (моковых) данных на основе
- * определения Java-класса.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)

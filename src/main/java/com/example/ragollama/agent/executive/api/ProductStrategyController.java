@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента "Product Portfolio Strategist".
- */
 @RestController
 @RequestMapping("/api/v1/strategy")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ProductStrategyController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает "Продуктового Стратега" для анализа рынка и фидбэка.
-     *
-     * @param request DTO с URL конкурентов и периодом анализа.
-     * @return {@link Mono} с финальным стратегическим отчетом.
-     */
     @PostMapping("/product-portfolio")
     @Operation(summary = "Сформировать продуктовую стратегию на основе анализа рынка и фидбэка (AI CPO)")
     public Mono<List<AgentResult>> generateProductStrategy(@Valid @RequestBody ProductStrategyRequest request) {

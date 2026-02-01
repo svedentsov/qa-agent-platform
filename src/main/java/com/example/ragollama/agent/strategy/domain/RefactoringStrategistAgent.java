@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI Tech Lead".
- * <p>
- * Агрегирует отчеты о техдолге, паттернах багов и производительности,
- * чтобы синтезировать высокоуровневую стратегию рефакторинга.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,33 +29,21 @@ public class RefactoringStrategistAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "refactoring-strategist";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует отчеты о здоровье репозитория и предлагает стратегические инициативы по рефакторингу.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("testDebtReport") || context.payload().containsKey("bugPatternReport");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         try {

@@ -12,13 +12,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/**
- * Контроллер для управления отдельными сообщениями в чате.
- * <p>
- * Предоставляет эндпоинты для редактирования и удаления сообщений,
- * делегируя всю бизнес-логику и проверку прав доступа
- * специализированному сервису {@link ChatMessageService}.
- */
 @RestController
 @RequestMapping("/api/v1/messages")
 @RequiredArgsConstructor
@@ -27,18 +20,6 @@ public class ChatMessageController {
 
     private final ChatMessageService chatMessageService;
 
-    /**
-     * Асинхронно обновляет текст существующего сообщения.
-     * <p>
-     * Этот метод возвращает {@link Mono}, что позволяет Spring WebFlux
-     * дождаться завершения асинхронной операции в базе данных перед
-     * отправкой HTTP-ответа клиенту.
-     *
-     * @param messageId ID сообщения для обновления.
-     * @param request   DTO с новым содержимым сообщения.
-     * @return {@link Mono}, который по успешному завершению эммитит
-     *         {@link ResponseEntity} со статусом 200 OK.
-     */
     @PutMapping("/{messageId}")
     @Operation(summary = "Обновить сообщение пользователя")
     public Mono<ResponseEntity<Void>> updateMessage(
@@ -48,16 +29,6 @@ public class ChatMessageController {
                 .thenReturn(ResponseEntity.ok().build());
     }
 
-    /**
-     * Асинхронно удаляет существующее сообщение.
-     * <p>
-     * Возвращает {@link Mono} для корректной интеграции с реактивным
-     * конвейером Spring WebFlux.
-     *
-     * @param messageId ID сообщения для удаления.
-     * @return {@link Mono}, который по успешному завершению эммитит
-     *         {@link ResponseEntity} со статусом 204 No Content.
-     */
     @DeleteMapping("/{messageId}")
     @Operation(summary = "Удалить сообщение пользователя")
     public Mono<ResponseEntity<Void>> deleteMessage(@PathVariable UUID messageId) {

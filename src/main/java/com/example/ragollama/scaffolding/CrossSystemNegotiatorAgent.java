@@ -12,13 +12,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L4 Агент-Оркестратор ("посол" Гермеса), управляющий кросс-системными диалогами.
- * <p>
- * Этот агент способен собирать информацию из разных систем (Git, Jira) для
- * принятия контекстно-зависимых решений и инициирования коммуникации с
- * пользователями через другие системы (Slack).
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -28,25 +21,16 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
     private final GitApiClient gitApiClient;
     private final ObjectProvider<SlackNotifierAgent> slackNotifierProvider;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "cross-system-negotiator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Оркестрирует сложные кросс-системные взаимодействия, например, уведомляет автора коммита о регрессии.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("culprit_file") &&
@@ -54,9 +38,6 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
                 context.payload().containsKey("regression_summary");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String culpritFile = (String) context.payload().get("culprit_file");

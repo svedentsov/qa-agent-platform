@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, анализирующих пробелы в базе знаний.
- */
 @RestController
 @RequestMapping("/api/v1/knowledge-gaps")
 @RequiredArgsConstructor
@@ -25,12 +22,6 @@ public class KnowledgeGapsController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает конвейер для анализа и кластеризации пробелов в знаниях.
-     *
-     * @param request DTO с параметрами анализа (например, период в днях).
-     * @return {@link Mono} с отчетом, содержащим приоритизированные темы для документации.
-     */
     @GetMapping("/analyze")
     @Operation(summary = "Проанализировать и сгруппировать пробелы в базе знаний")
     public Mono<List<AgentResult>> analyzeKnowledgeGaps(@Valid KnowledgeGapAnalysisRequest request) {

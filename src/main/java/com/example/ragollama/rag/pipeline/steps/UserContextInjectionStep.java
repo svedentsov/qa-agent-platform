@@ -12,11 +12,8 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Шаг конвейера, который внедряет контекст из файлов, предоставленных пользователем.
- */
 @Component
-@Order(5) // Выполняется очень рано, до обработки запроса и поиска
+@Order(5)
 @Slf4j
 @RequiredArgsConstructor
 public class UserContextInjectionStep implements RagPipelineStep {

@@ -15,45 +15,29 @@ import reactor.core.publisher.Mono;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * L2 Детерминированный агент-инспектор, который валидирует синтаксическую
- * и семантическую корректность сгенерированного плана (DAG).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class PlanValidatorAgent implements ToolAgent {
 
     private final ToolRegistryService toolRegistry;
-    private final ObjectMapper objectMapper; // Добавлена зависимость
+    private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "plan-validator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Проверяет сгенерированный workflow DAG на корректность: существование агентов, валидность зависимостей, отсутствие циклов.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("plan") instanceof List;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
@@ -75,7 +59,6 @@ public class PlanValidatorAgent implements ToolAgent {
                     }
                 }
             }
-            // TODO: Добавить проверку на цикличность графа
 
             if (errors.isEmpty()) {
                 return new AgentResult(getName(), AgentResult.Status.SUCCESS, "План успешно прошел валидацию.", Map.of("isValid", true, "errors", Collections.emptyList()));

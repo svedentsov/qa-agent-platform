@@ -18,11 +18,6 @@ import reactor.core.publisher.Flux;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-/**
- * Сервис, который при старте приложения проверяет наличие интеграций в БД.
- * Если база пуста, он мигрирует настройки из application.yml в базу данных,
- * чтобы их можно было редактировать через UI.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,8 +25,6 @@ public class IntegrationMigrationService {
 
     private final IntegrationRepository repository;
     private final EncryptionService encryptionService;
-
-    // Иньектим существующие properties бины
     private final JiraProperties jiraProperties;
     private final ConfluenceProperties confluenceProperties;
     private final GitProperties gitProperties;

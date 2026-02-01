@@ -9,17 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Реализация конвейера для глубокого аудита безопасности, сфокусированного
- * на контроле доступа (RBAC).
- * <p>
- * Конвейер выполняет два последовательных шага:
- * <ol>
- *     <li>{@link RbacExtractorAgent} извлекает правила контроля доступа из кода.</li>
- *     <li>{@link AuthRiskDetectorAgent} анализирует эти правила на предмет
- *     потенциальных уязвимостей.</li>
- * </ol>
- */
 @Component
 @RequiredArgsConstructor
 public class DeepSecurityAuditPipeline implements AgentPipeline {
@@ -27,19 +16,11 @@ public class DeepSecurityAuditPipeline implements AgentPipeline {
     private final RbacExtractorAgent rbacExtractor;
     private final AuthRiskDetectorAgent riskDetector;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "deep-security-audit-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @return Список из двух последовательных этапов.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

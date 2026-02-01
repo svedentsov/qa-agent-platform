@@ -18,10 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для автоматической генерации Markdown-документации на основе
- * интроспекции Spring-бинов AI-агентов.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,21 +26,6 @@ public class DocumentationGeneratorService {
     private final AgentRegistryService agentRegistryService;
     private final freemarker.template.Configuration freemarkerConfig;
 
-    /**
-     * Асинхронно генерирует полный каталог агентов в формате Markdown.
-     * <p>
-     * Метод выполняет следующие шаги:
-     * <ol>
-     *     <li>Получает список всех зарегистрированных агентов из {@link AgentRegistryService}.</li>
-     *     <li>Преобразует их в DTO {@link AgentDocInfo}, извлекая метаданные.</li>
-     *     <li>Группирует агентов по их иерархическому уровню (L2-L6).</li>
-     *     <li>Сортирует агентов внутри каждой группы по имени для консистентности.</li>
-     *     <li>Передает сгруппированные данные в шаблон FreeMarker для рендеринга.</li>
-     * </ol>
-     * Вся ресурсоемкая работа выполняется на отдельном планировщике, чтобы не блокировать основной event loop.
-     *
-     * @return {@link Mono}, содержащий сгенерированную документацию в виде строки.
-     */
     public Mono<String> generateAgentsMarkdown() {
         return Mono.fromCallable(() -> {
                     log.info("Запуск генерации Markdown-каталога для {} агентов...", agentRegistryService.getAllAgents().size());
@@ -82,17 +63,6 @@ public class DocumentationGeneratorService {
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * DTO для передачи данных об агенте в шаблон FreeMarker.
-     * <p>
-     * Этот record является частью внутреннего контракта между сервисом генерации
-     * и шаблонизатором.
-     *
-     * @param name             Имя агента.
-     * @param description      Описание.
-     * @param level            Иерархический уровень.
-     * @param requiresApproval Требует ли агент утверждения человеком.
-     */
     public record AgentDocInfo(String name, String description, AgentLevel level, boolean requiresApproval) {
     }
 }

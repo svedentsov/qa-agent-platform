@@ -5,13 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального отчета от "Executive Portfolio Governor".
- * Представляет собой высокоуровневый стратегический план.
- *
- * @param quarterlyGoal Главная инженерная цель на следующий квартал.
- * @param initiatives   Список ключевых стратегических инициатив для достижения цели.
- */
 @Schema(description = "Стратегический план по портфелю проектов")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PortfolioStrategyReport(

@@ -15,9 +15,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Динамический реестр для ВСЕХ агентов в системе (L2-L6).
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -26,16 +23,6 @@ public class AgentRegistryService {
     private final Map<String, QaAgent> agentMap = new ConcurrentHashMap<>();
     private final Map<String, AgentDefinition> definitionMap = new ConcurrentHashMap<>();
 
-    /**
-     * Регистрирует новый агент на основе его бина, корректно обрабатывая AOP-прокси.
-     * <p>
-     * Этот метод использует {@link AopUtils#getTargetClass(Object)} для получения
-     * исходного класса агента, минуя прокси-обертку Spring. Это гарантирует,
-     * что аннотация {@link AgentMetadata} будет найдена и уровень агента
-     * определен правильно.
-     *
-     * @param agentBean Бин агента (может быть прокси).
-     */
     public void register(QaAgent agentBean) {
         Class<?> targetClass = AopUtils.getTargetClass(agentBean);
         AgentMetadata metadata = targetClass.getAnnotation(AgentMetadata.class);
@@ -50,30 +37,14 @@ public class AgentRegistryService {
         log.info("Агент зарегистрирован: {}", definition.name());
     }
 
-    /**
-     * Находит агента по имени.
-     *
-     * @param agentName Имя агента.
-     * @return {@link Optional} с агентом.
-     */
     public Optional<QaAgent> getAgent(String agentName) {
         return Optional.ofNullable(agentMap.get(agentName));
     }
 
-    /**
-     * Возвращает список определений всех зарегистрированных агентов.
-     *
-     * @return Коллекция определений агентов.
-     */
     public Collection<AgentDefinition> getAllAgents() {
         return Collections.unmodifiableCollection(definitionMap.values());
     }
 
-    /**
-     * Возвращает все определения агентов.
-     *
-     * @return Неизменяемая карта определений агентов.
-     */
     public Map<String, AgentDefinition> getDefinitionMap() {
         return Collections.unmodifiableMap(definitionMap);
     }

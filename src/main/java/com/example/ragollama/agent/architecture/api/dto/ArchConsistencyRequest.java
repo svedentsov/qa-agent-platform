@@ -10,8 +10,7 @@ import java.util.Map;
 
 @Schema(description = "DTO для запроса на проверку архитектурной консистентности")
 public record ArchConsistencyRequest(
-        @Schema(description = "Описание эталонной архитектуры", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "Мы используем трехслойную архитектуру: Controller -> Service -> Repository. Контроллеры не должны содержать бизнес-логику и не могут вызывать репозитории напрямую.")
+        @Schema(description = "Описание эталонной архитектуры", requiredMode = Schema.RequiredMode.REQUIRED, example = "Мы используем трехслойную архитектуру: Controller -> Service -> Repository. Контроллеры не должны содержать бизнес-логику и не могут вызывать репозитории напрямую.")
         @NotEmpty @Length(min = 50)
         String architecturePrinciples,
 

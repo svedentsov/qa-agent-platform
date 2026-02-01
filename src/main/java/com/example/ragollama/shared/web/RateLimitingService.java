@@ -10,9 +10,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Сервис для управления ограничением частоты запросов (rate limiting).
- */
 @Service
 @RequiredArgsConstructor
 public class RateLimitingService {
@@ -20,12 +17,6 @@ public class RateLimitingService {
     private final RateLimitingProperties properties;
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
 
-    /**
-     * Находит или создает "ведро" для заданного эндпоинта.
-     *
-     * @param endpoint URI эндпоинта.
-     * @return {@link Bucket} или {@code null}, если лимит не настроен или сервис выключен.
-     */
     public Bucket resolveBucket(String endpoint) {
         if (!properties.isEnabled()) {
             return null;

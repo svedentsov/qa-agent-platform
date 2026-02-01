@@ -17,11 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-"Строитель" в паре.
- * Его задача - сгенерировать качественный позитивный тест ("happy path")
- * на основе предоставленных требований.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

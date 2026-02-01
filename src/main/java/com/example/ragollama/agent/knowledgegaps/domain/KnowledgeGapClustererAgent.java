@@ -18,10 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который кластеризует запросы пользователей по темам и предлагает
- * темы для новой документации.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -33,33 +29,21 @@ public class KnowledgeGapClustererAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-gap-clusterer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Кластеризует запросы, на которые не нашлось ответа, и предлагает темы для документации.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("gapQueries");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

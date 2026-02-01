@@ -20,9 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Сервис-реестр для управления жизненным циклом асинхронных, отменяемых задач.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -30,9 +27,6 @@ public class TaskLifecycleService {
 
     private final AsyncTaskRepository taskRepository;
 
-    /**
-     * Внутренний record для хранения активной задачи и ее потока событий.
-     */
     @Getter
     private static class TaskRecord {
         private final CompletableFuture<?> future;

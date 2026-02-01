@@ -12,13 +12,6 @@ import org.springframework.context.annotation.Configuration;
 @Slf4j
 public class Neo4jConfig {
 
-    /**
-     * Создает единственный, централизованный бин Neo4j Driver для всего приложения.
-     * Этот бин будет автоматически внедряться во все сервисы, которым он необходим.
-     *
-     * @param properties Типобезопасная конфигурация с учетными данными.
-     * @return Сконфигурированный экземпляр драйвера.
-     */
     @Bean(destroyMethod = "close")
     public Driver neo4jDriver(Neo4jProperties properties) {
         log.info("Конфигурирование бина Neo4j Driver для URI: {}", properties.uri());

@@ -13,9 +13,6 @@ import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Formatter;
 
-/**
- * Сервис для проверки подписей входящих веб-хуков от GitHub.
- */
 @Service
 @RequiredArgsConstructor
 public class WebhookSecurityService {
@@ -24,13 +21,6 @@ public class WebhookSecurityService {
 
     private static final String HMAC_SHA256 = "HmacSHA256";
 
-    /**
-     * Проверяет подпись GitHub веб-хука.
-     *
-     * @param payload   Тело запроса в виде сырой строки.
-     * @param signature Заголовок 'X-Hub-Signature-256' из запроса.
-     * @return `true`, если подпись верна, иначе `false`.
-     */
     public boolean isValidGitHubSignature(String payload, String signature) {
         if (!StringUtils.hasText(signature) || !signature.startsWith("sha256=")) {
             return false;
@@ -39,12 +29,6 @@ public class WebhookSecurityService {
         return signature.equals(expectedSignature);
     }
 
-    /**
-     * Вычисляет HMAC-SHA256 для строки данных.
-     *
-     * @param data Данные для хеширования (тело запроса).
-     * @return Шестнадцатеричное представление хеша.
-     */
     private String calculateHmac(@NotNull String data) {
         try {
             SecretKeySpec secretKeySpec = new SecretKeySpec(gitHubProperties.webhookSecret().getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
@@ -57,12 +41,6 @@ public class WebhookSecurityService {
         }
     }
 
-    /**
-     * Преобразует массив байт в строку hex.
-     *
-     * @param bytes Массив байт.
-     * @return Строка в шестнадцатеричном формате.
-     */
     private String toHexString(byte[] bytes) {
         try (Formatter formatter = new Formatter()) {
             for (byte b : bytes) {

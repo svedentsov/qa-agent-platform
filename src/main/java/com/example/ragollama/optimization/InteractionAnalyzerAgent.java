@@ -17,9 +17,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Агент-аналитик для логов выполнения, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -27,33 +24,21 @@ public class InteractionAnalyzerAgent implements ToolAgent {
 
     private final ExecutionStateRepository executionStateRepository;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "interaction-analyzer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует логи выполнения и находит паттерны неэффективности.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return executionStateRepository.findAll().collectList()

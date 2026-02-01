@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент (L4), выступающий в роли "AI Observability Director".
- * <p>
- * Анализирует "сырые" данные распределенной трассировки, находит
- * узкие места и генерирует отчет с выводами и рекомендациями.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,33 +29,21 @@ public class ObservabilityDirectorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "observability-director";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует данные распределенной трассировки и находит узкие места.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("traceData");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Object traceData = context.payload().get("traceData");

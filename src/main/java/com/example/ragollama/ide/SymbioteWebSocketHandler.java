@@ -11,9 +11,6 @@ import org.springframework.web.reactive.socket.WebSocketMessage;
 import org.springframework.web.reactive.socket.WebSocketSession;
 import reactor.core.publisher.Mono;
 
-/**
- * Обработчик WebSocket-соединений для IDE-Симбиота.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

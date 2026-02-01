@@ -9,13 +9,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L2 Агент-инструмент, который выбирает случайную, еще не связанную
- * пару концептов из графа знаний Neo4j.
- * <p>
- * Является источником "случайности" для механизма "Интеллектуального Хаоса"
- * в рамках Вектора "Дельфи".
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -24,34 +17,21 @@ public class ConceptPairSamplerAgent implements ToolAgent {
 
     private final GraphQueryService graphQueryService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "concept-pair-sampler";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Выбирает случайную пару несвязанных концептов из графа знаний.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
-        // Не требует специфического контекста для работы
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.debug("ConceptPairSamplerAgent: поиск случайной пары концептов...");
@@ -64,7 +44,7 @@ public class ConceptPairSamplerAgent implements ToolAgent {
                 """;
 
         return graphQueryService.executeQuery(cypher)
-                .next() // Берем только первый результат из потока
+                .next()
                 .map(row -> {
                     String conceptA = row.get("conceptA").toString();
                     String conceptB = row.get("conceptB").toString();

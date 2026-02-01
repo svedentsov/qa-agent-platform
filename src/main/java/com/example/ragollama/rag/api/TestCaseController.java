@@ -19,9 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер, предоставляющий API для специализированного поиска и индексации тест-кейсов.
- */
 @RestController
 @RequestMapping("/api/v1/test-cases")
 @RequiredArgsConstructor
@@ -31,24 +28,12 @@ public class TestCaseController {
     private final TestCaseService testCaseService;
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Выполняет семантический поиск по базе проиндексированных тест-кейсов.
-     *
-     * @param query Запрос на естественном языке.
-     * @return {@link Mono} со списком найденных документов-тест-кейсов.
-     */
     @GetMapping("/search")
     @Operation(summary = "Найти релевантные тест-кейсы по описанию (Finder)")
     public Mono<List<Document>> searchTestCases(@RequestParam @NotBlank String query) {
         return testCaseService.findRelevantTestCases(query);
     }
 
-    /**
-     * Принимает один тест-кейс и запускает его немедленную индексацию.
-     *
-     * @param request DTO с путем к файлу и его содержимым.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted).
-     */
     @PostMapping("/index-manual")
     @Operation(summary = "Проиндексировать один тест-кейс вручную (Indexer)")
     @ApiResponse(responseCode = "202", description = "Задача на индексацию принята.")
@@ -57,12 +42,6 @@ public class TestCaseController {
         return ResponseEntity.status(HttpStatus.ACCEPTED).build();
     }
 
-    /**
-     * Запускает конвейер для поиска семантических дубликатов для заданного тест-кейса.
-     *
-     * @param request DTO с ID и контентом тест-кейса для анализа.
-     * @return {@link Mono} с результатом, содержащим список найденных дубликатов.
-     */
     @PostMapping("/find-duplicates")
     @Operation(summary = "Найти дубликаты для заданного тест-кейса")
     public Mono<List<AgentResult>> findDuplicates(@Valid @RequestBody DeduplicationRequest request) {

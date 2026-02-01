@@ -15,8 +15,7 @@ public record CanaryDecisionRequest(
         @NotEmpty
         Map<String, CanaryAnalysisRequest.@Valid MetricData> metricsData,
 
-        @Schema(description = "Политика принятия решений на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "Продвигай, если нет значительных ухудшений. Откатывай при любом ухудшении метрик ошибок или p99 задержки. В остальных случаях - продолжай наблюдение.")
+        @Schema(description = "Политика принятия решений на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED, example = "Продвигай, если нет значительных ухудшений. Откатывай при любом ухудшении метрик ошибок или p99 задержки. В остальных случаях - продолжай наблюдение.")
         @NotBlank @Length(min = 20)
         String decisionPolicy
 ) {

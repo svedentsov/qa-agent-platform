@@ -6,9 +6,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для TrainingDataPair.
- */
 @Repository
 public interface TrainingDataRepository extends ReactiveCrudRepository<TrainingDataPair, UUID> {
 }

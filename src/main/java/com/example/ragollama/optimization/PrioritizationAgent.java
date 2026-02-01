@@ -17,15 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI Tech Lead / Product Manager".
- * <p>
- * Его задача — не выполнять атомарные действия, а принимать стратегические
- * решения. Он инкапсулирует сложную логику: сначала самостоятельно инициирует
- * сбор полной информации о состоянии проекта с помощью {@link ProjectHealthAggregatorService},
- * а затем использует LLM для анализа этих данных и формирования
- * приоритизированного бэклога в соответствии с бизнес-целями.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -38,33 +29,21 @@ public class PrioritizationAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "prioritization";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует комплексные отчеты о здоровье проекта и генерирует приоритизированный бэклог.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("goal");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String goal = (String) context.payload().get("goal");

@@ -28,9 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Агент для обогащения документов метаданными (summary, keywords, KVI).
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -46,7 +43,6 @@ public class DocumentEnhancerAgent implements ToolAgent {
     private final VectorStore vectorStore;
     private final TokenizationService tokenizationService;
 
-    // Снижаем лимит до 2048 токенов. Это безопасно даже для моделей с окном 4k.
     private static final int MAX_ANALYSIS_TOKENS = 2048;
 
     @Override
@@ -137,7 +133,6 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     private Mono<EnhancedMetadata> generateSummaryAndKeywords(String text) {
-        // Логируем размер до и после обрезки
         int originalTokens = tokenizationService.countTokens(text);
         String safeText = tokenizationService.truncate(text, MAX_ANALYSIS_TOKENS);
         int safeTokens = tokenizationService.countTokens(safeText);

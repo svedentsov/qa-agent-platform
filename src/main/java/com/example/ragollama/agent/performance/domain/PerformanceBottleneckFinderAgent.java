@@ -25,15 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, который анализирует код на предмет потенциальных узких мест в производительности.
- * <p>
- * Этот агент реализует гибридный подход:
- * 1. Детерминированный AST-анализатор (`PerformanceAntiPatternDetector`) находит известные
- * анти-паттерны (например, N+1 запросы).
- * 2. LLM используется для экспертной оценки найденных проблем, объяснения их влияния
- * и предложения конкретных вариантов исправления кода.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -46,33 +37,21 @@ public class PerformanceBottleneckFinderAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "performance-bottleneck-finder";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует код на известные анти-паттерны производительности (например, N+1 запросы).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

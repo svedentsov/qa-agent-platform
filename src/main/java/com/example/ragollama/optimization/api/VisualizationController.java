@@ -23,11 +23,6 @@ public class VisualizationController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает конвейер для генерации визуализации.
-     * @param request DTO с данными и инструкциями.
-     * @return {@link Mono} с результатом, содержащим код диаграммы.
-     */
     @PostMapping("/generate")
     @Operation(summary = "Сгенерировать код визуализации из данных")
     public Mono<List<AgentResult>> generateVisualization(@Valid @RequestBody VisualizationRequest request) {

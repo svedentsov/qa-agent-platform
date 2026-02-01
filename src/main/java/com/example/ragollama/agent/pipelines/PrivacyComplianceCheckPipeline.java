@@ -10,9 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для проверки на соответствие политикам конфиденциальности.
- */
 @Component
 @RequiredArgsConstructor
 public class PrivacyComplianceCheckPipeline implements AgentPipeline {
@@ -21,25 +18,11 @@ public class PrivacyComplianceCheckPipeline implements AgentPipeline {
     private final PrivacyComplianceAgent privacyComplianceAgent;
     private final GeoLegalNavigatorAgent geoLegalNavigatorAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "privacy-compliance-check-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет два этапа:
-     * <ol>
-     *     <li>Сбор измененных файлов.</li>
-     *     <li>Параллельный запуск двух анализаторов: общей политики и гео-специфичной.</li>
-     * </ol>
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

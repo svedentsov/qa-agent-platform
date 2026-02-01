@@ -14,24 +14,12 @@ import java.io.StringReader;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Инфраструктурный сервис для парсинга XML-отчетов JaCoCo.
- * <p>
- * Преобразует сложный XML-формат в простую карту, сопоставляющую
- * путь к файлу с процентом покрытия его методов.
- */
 @Slf4j
 @Service
 public class JacocoReportParser {
 
     private final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 
-    /**
-     * Парсит XML-отчет JaCoCo.
-     *
-     * @param xmlContent Строка с содержимым отчета.
-     * @return Карта, где ключ - путь к Java-файлу, а значение - процент покрытия методов.
-     */
     public Map<String, Double> parse(String xmlContent) {
         Map<String, Double> coverageData = new HashMap<>();
         try {
@@ -41,7 +29,7 @@ public class JacocoReportParser {
 
             for (int i = 0; i < classNodes.getLength(); i++) {
                 Element classElement = (Element) classNodes.item(i);
-                String className = classElement.getAttribute("name"); // e.g., com/example/ragollama/MyClass
+                String className = classElement.getAttribute("name");
                 String filePath = "src/main/java/" + className + ".java";
 
                 NodeList counterNodes = classElement.getElementsByTagName("counter");

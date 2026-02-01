@@ -18,13 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Финальный агент-агрегатор в конвейере безопасности ("AI CISO").
- * <p>
- * Собирает результаты от всех сканеров (SAST, RBAC, PII),
- * дедуплицирует их, приоритизирует и формирует единый отчет,
- * используя LLM для интеллектуального синтеза.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -36,25 +29,16 @@ public class SecurityReportAggregatorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "security-report-aggregator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Агрегирует отчеты от всех сканеров безопасности в единый, приоритизированный отчет.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("sastFindings") ||
@@ -62,9 +46,6 @@ public class SecurityReportAggregatorAgent implements ToolAgent {
                 context.payload().containsKey("privacyReport");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Map<String, Object> allFindings = new HashMap<>();

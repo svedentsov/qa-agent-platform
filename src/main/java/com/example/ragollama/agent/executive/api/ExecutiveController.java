@@ -15,11 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для высокоуровневых, стратегических AI-агентов ("Губернаторов").
- * <p>
- * Предоставляет API для получения стратегических инсайтов по всему портфелю проектов, включая агрегированный дашборд для руководства.
- */
 @RestController
 @RequestMapping("/api/v1/executive")
 @RequiredArgsConstructor
@@ -29,13 +24,6 @@ public class ExecutiveController {
     private final AgentOrchestratorService orchestratorService;
     private final ExecutiveDashboardService dashboardService;
 
-    /**
-     * Запускает мета-агента "AI CTO" для анализа технического здоровья всех проектов
-     * и формирования стратегического плана по его улучшению.
-     *
-     * @param request DTO с периодом анализа.
-     * @return {@link Mono} с результатом, содержащим отчет.
-     */
     @PostMapping("/portfolio-strategy")
     @Operation(summary = "Сформировать стратегический план по портфелю проектов (AI CTO)",
             description = "Запускает конвейер 'executive-governor-pipeline' для анализа технического здоровья и рисков всех проектов.")
@@ -43,14 +31,6 @@ public class ExecutiveController {
         return orchestratorService.invoke("executive-governor-pipeline", request.toAgentContext());
     }
 
-    /**
-     * Собирает и возвращает полную, на 360 градусов, сводку о состоянии всех
-     * инженерных процессов в виде единого дашборда для руководства.
-     *
-     * @param request DTO-объект, который Spring автоматически создает из параметров запроса.
-     * @return {@link Mono}, который по завершении будет содержать
-     * полностью собранный {@link ExecutiveDashboard}.
-     */
     @GetMapping("/dashboard")
     @Operation(summary = "Получить сводный дашборд для руководства (Executive Command Center)",
             description = "Асинхронно запускает всех AI-губернаторов и агрегирует их отчеты в единую панель управления.")

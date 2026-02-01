@@ -57,7 +57,7 @@ public class PullModelHandler implements IntentHandler {
                     return new UniversalSyncResponse(
                             "Модель " + modelName + " успешно загружена.",
                             null, null, null, null, null, null, null, null,
-                            null, null, null // <-- Исправлено: null для метрик
+                            null, null, null
                     );
                 }))
                 .toFuture();

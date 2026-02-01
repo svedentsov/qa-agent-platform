@@ -19,10 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который анализирует результаты A/B-тестирования,
- * определяет конфигурацию-победителя и генерирует отчет.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -33,33 +29,21 @@ public class ExperimentAnalysisAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "experiment-analysis";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует результаты A/B-теста и объявляет победителя.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("experimentResults");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Object resultsObject = context.payload().get("experimentResults");

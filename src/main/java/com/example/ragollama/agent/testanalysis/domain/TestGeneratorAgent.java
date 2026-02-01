@@ -20,10 +20,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который автоматически генерирует unit-тесты для нового
- * или измененного производственного кода.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

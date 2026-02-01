@@ -16,13 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Контроллер, предоставляющий доступ к сводным дашбордам состояния QA.
- * <p>
- * Является единой точкой входа для получения холистической картины
- * качества, рисков и технического долга как для отдельных изменений,
- * так и для всей совокупности отслеживаемых проектов.
- */
 @RestController
 @RequestMapping("/api/v1/dashboard")
 @RequiredArgsConstructor
@@ -32,15 +25,6 @@ public class DashboardController {
     private final QaCommandCenterService commandCenterService;
     private final FederatedInsightsAgent federatedInsightsAgent;
 
-    /**
-     * Собирает и возвращает полную сводку о состоянии QA-процессов для
-     * анализа изменений между двумя Git-ссылками.
-     *
-     * @param baseRef Исходная Git-ссылка для анализа (например, 'main').
-     * @param headRef Конечная Git-ссылка для анализа (например, 'feature/new-logic').
-     * @return {@link Mono}, который по завершении будет содержать
-     * полностью собранный дашборд.
-     */
     @GetMapping("/qa-overview")
     @Operation(summary = "Получить сводный QA-дашборд для изменений")
     public Mono<QaDashboard> getQaOverview(
@@ -49,12 +33,6 @@ public class DashboardController {
         return commandCenterService.generateDashboard(baseRef, headRef);
     }
 
-    /**
-     * Запускает федеративный анализ по всем проектам и возвращает стратегический отчет.
-     *
-     * @return {@link Mono}, который по завершении будет содержать
-     * отчет с выводами и рекомендациями от AI-стратега.
-     */
     @GetMapping("/federated-overview")
     @Operation(summary = "Получить сводный стратегический отчет по всем проектам (Federated)")
     public Mono<AgentResult> getFederatedOverview() {

@@ -8,13 +8,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Специализированный агент-шлюз, реализующий механизм Human-in-the-Loop.
- * <p>
- * Его единственная задача — приостановить выполнение конвейера и вернуть
- * информацию о том, какое действие требует утверждения. Этот агент не выполняет
- * никакой полезной работы сам, а служит "точкой останова" в плане.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -36,9 +29,6 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
         return context.payload().containsKey("actionToApprove");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String action = (String) context.payload().getOrDefault("actionToApprove", "неизвестное действие");
@@ -53,9 +43,6 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
         );
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean requiresApproval() {
         return true;

@@ -15,9 +15,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для безопасного чтения содержимого файлов.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -25,11 +22,6 @@ public class FileContentService {
 
     private final FileMetadataRepository fileMetadataRepository;
 
-    /**
-     * Асинхронно извлекает содержимое нескольких файлов и объединяет его в одну строку.
-     * @param fileIds Список ID файлов.
-     * @return Mono с объединенным текстовым содержимым.
-     */
     public Mono<String> getAggregatedContent(List<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return Mono.empty();

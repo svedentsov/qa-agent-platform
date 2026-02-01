@@ -9,9 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
-/**
- * Асинхронный сервис для записи логов использования LLM в базу данных.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -19,14 +16,6 @@ public class LlmUsageTracker {
 
     private final LlmUsageLogRepository usageLogRepository;
 
-    /**
-     * Асинхронно сохраняет запись об использовании LLM в новой транзакции.
-     *
-     * @param modelName Имя использованной модели.
-     * @param response  Объект ответа от LLM, содержащий метаданные об использовании.
-     * @return {@link Mono<Void>}, который завершается после успешного сохранения.
-     *         Для запуска операции необходимо подписаться на этот Mono.
-     */
     @Transactional
     public Mono<Void> trackUsage(String modelName, LlmResponse response) {
         Usage usage = response.usage();
@@ -48,13 +37,6 @@ public class LlmUsageTracker {
                 .then();
     }
 
-    /**
-     * Возвращает имя пользователя для логирования.
-     * Поскольку аутентификация удалена из проекта, все действия
-     * считаются анонимными.
-     *
-     * @return Статическое имя "anonymous_user".
-     */
     private String getAuthenticatedUsername() {
         return "anonymous_user";
     }

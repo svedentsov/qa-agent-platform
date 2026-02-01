@@ -18,11 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Финальный мета-агент "AI CPO".
- * Синтезирует все данные (анализ конкурентов, фидбэк пользователей)
- * в единую продуктовую стратегию.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L5)
@@ -34,34 +29,22 @@ public class ProductPortfolioStrategistAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "product-portfolio-strategist";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Агрегирует анализ рынка и фидбэка в единую продуктовую стратегию.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("clusteredFeedback") &&
                 context.payload().entrySet().stream().anyMatch(e -> e.getKey().startsWith("featureGapReport_"));
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Map<String, Object> strategicInputs = context.payload().entrySet().stream()

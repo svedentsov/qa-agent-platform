@@ -20,11 +20,6 @@ public record ChatRequest(
         @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
         UUID parentMessageId
 ) {
-    /**
-     * Преобразует ChatRequest в универсальный UniversalRequest.
-     *
-     * @return Экземпляр UniversalRequest.
-     */
     public UniversalRequest toUniversalRequest() {
         return new UniversalRequest(this.message, this.sessionId, this.parentMessageId, null, null, null, null, null);
     }

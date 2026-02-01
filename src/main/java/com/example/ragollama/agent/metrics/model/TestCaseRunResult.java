@@ -9,9 +9,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность TestCaseRunResult, адаптированная для R2DBC.
- */
 @Table("test_case_run_results")
 @Getter
 @Setter
@@ -19,6 +16,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TestCaseRunResult {
+
     @Id
     private UUID id;
 

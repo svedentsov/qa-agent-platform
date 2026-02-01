@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Сервис-ядро для IDE-Симбиота, дополненный возможностью генерации diff-патчей.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,12 +24,6 @@ public class ArchitecturalAdherenceService {
     private final SuggestionAgent suggestionAgent;
     private final CodeRefactoringAgent refactoringAgent;
 
-    /**
-     * Анализирует фрагмент кода на предмет соответствия архитектурным правилам.
-     *
-     * @param request Запрос с кодом и контекстом.
-     * @return Поток с ответами-рекомендациями.
-     */
     public Flux<MentoringAnalysisResponse> analyze(AdherenceAnalysisRequest request) {
         String cypher = "MATCH (l:Layer {name: $currentLayer})-[:ALLOWED_TO_CALL]->(allowed:Layer) RETURN allowed.packagePrefix AS allowedPackage";
         return graphQueryService.executeQuery(cypher, Map.of("currentLayer", request.layer()))

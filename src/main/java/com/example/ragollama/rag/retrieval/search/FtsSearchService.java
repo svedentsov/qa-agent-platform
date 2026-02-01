@@ -13,9 +13,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 
-/**
- * Сервис FTS, адаптированный для работы с реактивным репозиторием.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,27 +21,11 @@ public class FtsSearchService {
     private final DocumentFtsRepository ftsRepository;
     private final RetrievalProperties retrievalProperties;
 
-    /**
-     * Асинхронно выполняет полнотекстовый поиск.
-     *
-     * @param query Текст запроса.
-     * @return {@link Mono} со списком найденных документов.
-     */
     public Mono<List<Document>> search(String query) {
         return searchAsync(query)
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Синхронный, кэшируемый и отказоустойчивый метод для выполнения FTS.
-     * *
-     * <p>Этот метод является "ядром" сервиса. Аннотации {@code @Cacheable} и
-     * {@code @ResilientDatabaseOperation} декларативно добавляют необходимую
-     * функциональность без усложнения бизнес-логики.
-     *
-     * @param query Текст запроса.
-     * @return Список найденных документов.
-     */
     @Cacheable("fts_search_results")
     @ResilientDatabaseOperation
     public Mono<List<Document>> searchAsync(String query) {

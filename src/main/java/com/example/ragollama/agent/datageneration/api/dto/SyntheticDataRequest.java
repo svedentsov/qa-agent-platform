@@ -8,16 +8,9 @@ import jakarta.validation.constraints.NotBlank;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на генерацию синтетических данных.
- *
- * @param classDefinition Исходный код Java-класса (DTO, Entity) в виде строки.
- * @param count           Количество мок-объектов, которое необходимо сгенерировать.
- */
 @Schema(description = "DTO для запроса на генерацию синтетических данных")
 public record SyntheticDataRequest(
-        @Schema(description = "Исходный код Java-класса (DTO или Entity)", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "public record UserDto(UUID id, String name, String email) {}")
+        @Schema(description = "Исходный код Java-класса (DTO или Entity)", requiredMode = Schema.RequiredMode.REQUIRED, example = "public record UserDto(UUID id, String name, String email) {}")
         @NotBlank(message = "Определение класса не может быть пустым")
         String classDefinition,
 
@@ -27,7 +20,6 @@ public record SyntheticDataRequest(
         Integer count
 ) {
     public AgentContext toAgentContext() {
-        // Обеспечиваем значение по умолчанию, если count не передан
         int finalCount = (count != null) ? count : 3;
         return new AgentContext(Map.of(
                 "classDefinition", classDefinition,

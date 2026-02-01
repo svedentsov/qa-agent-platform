@@ -15,13 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, который генерирует исполняемый скрипт для воспроизведения бага.
- * <p>
- * Этот агент принимает на вход *структурированное* описание бага
- * (полученное от {@link BugReportSummarizerAgent}) и использует LLM для
- * генерации кода API-теста, который должен падать, подтверждая наличие бага.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,36 +23,21 @@ public class BugReproScriptGeneratorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "bug-repro-script-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует Java/RestAssured код API-теста для воспроизведения бага.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("bugReportSummary") instanceof BugReportSummary;
     }
 
-    /**
-     * Асинхронно выполняет генерацию кода теста.
-     *
-     * @param context Контекст, содержащий структурированный {@link BugReportSummary}.
-     * @return {@link Mono} с результатом, содержащим сгенерированный Java-код.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         BugReportSummary summary = (BugReportSummary) context.payload().get("bugReportSummary");

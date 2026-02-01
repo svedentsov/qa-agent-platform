@@ -9,9 +9,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, выполняющий "действие" - создание тикета в Jira.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -20,41 +17,26 @@ public class JiraTicketCreatorAgent implements ToolAgent {
 
     private final JiraApiClient jiraApiClient;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "jira-ticket-creator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Создает новый тикет в Jira с заданными параметрами (заголовок, описание, метки).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("title") && context.payload().containsKey("description");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String title = (String) context.payload().get("title");

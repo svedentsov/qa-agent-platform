@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, отвечающих за анализ данных наблюдаемости.
- */
 @RestController
 @RequestMapping("/api/v1/observability")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ObservabilityController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает конвейер для сбора и анализа данных распределенной трассировки.
-     *
-     * @param request DTO с ID запроса для анализа.
-     * @return {@link Mono} с финальным отчетом о производительности.
-     */
     @PostMapping("/analyze-trace")
     @Operation(summary = "Проанализировать распределенный трейс для запроса")
     public Mono<List<AgentResult>> analyzeTrace(@Valid @RequestBody TraceAnalysisRequest request) {

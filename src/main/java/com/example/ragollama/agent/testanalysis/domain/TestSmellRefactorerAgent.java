@@ -19,10 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, который анализирует код автотеста на предмет "запахов" (smells)
- * и предлагает улучшенную, отрефакторенную версию.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -33,36 +29,21 @@ public class TestSmellRefactorerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "test-smell-refactorer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует код автотеста на 'запахи' и предлагает отрефакторенную версию.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("testCode");
     }
 
-    /**
-     * Асинхронно выполняет анализ и рефакторинг кода.
-     *
-     * @param context Контекст, содержащий исходный код теста.
-     * @return {@link Mono} с результатом, содержащим отчет о рефакторинге.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String testCode = (String) context.payload().get("testCode");

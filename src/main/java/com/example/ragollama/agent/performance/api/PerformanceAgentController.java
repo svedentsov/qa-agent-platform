@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, выполняющих анализ производительности.
- */
 @RestController
 @RequestMapping("/api/v1/agents/performance")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class PerformanceAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает конвейер для прогнозирования влияния изменений на производительность.
-     *
-     * @param request DTO с Git-ссылками, определяющими диапазон анализа.
-     * @return {@link Mono} с результатом, содержащим отчет о потенциальных рисках.
-     */
     @PostMapping("/predict-impact")
     @Operation(summary = "Спрогнозировать влияние изменений на производительность")
     public Mono<List<AgentResult>> predictPerformanceImpact(@Valid @RequestBody PerformancePredictionRequest request) {

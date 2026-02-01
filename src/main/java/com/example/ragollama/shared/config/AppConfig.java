@@ -36,10 +36,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Основной конфигурационный класс приложения.
- * Отвечает за создание и настройку ключевых бинов, таких как пулы потоков, HTTP-клиенты и JSON-мапперы.
- */
 @Configuration
 @RequiredArgsConstructor
 public class AppConfig {
@@ -53,11 +49,6 @@ public class AppConfig {
         Hooks.enableAutomaticContextPropagation();
     }
 
-    /**
-     * Создает основной, строго типизированный ObjectMapper для всего приложения.
-     *
-     * @return Основной бин ObjectMapper.
-     */
     @Bean
     @Primary
     public ObjectMapper objectMapper() {
@@ -67,12 +58,6 @@ public class AppConfig {
                 .findAndRegisterModules();
     }
 
-    /**
-     * Создает "снисходительный" ObjectMapper для парсинга потенциально невалидного JSON от LLM.
-     *
-     * @param primaryObjectMapper Основной ObjectMapper для копирования настроек.
-     * @return Вторичный бин ObjectMapper.
-     */
     @Bean
     @Qualifier("permissiveObjectMapper")
     public ObjectMapper permissiveObjectMapper(ObjectMapper primaryObjectMapper) {
@@ -83,12 +68,6 @@ public class AppConfig {
                 .enable(JsonParser.Feature.ALLOW_TRAILING_COMMA);
     }
 
-    /**
-     * Создает и настраивает глобальный WebClient.Builder с общими таймаутами.
-     *
-     * @param objectMapper Основной ObjectMapper для сериализации/десериализации.
-     * @return Глобальный бин WebClient.Builder.
-     */
     @Bean
     @Primary
     public WebClient.Builder webClientBuilder(ObjectMapper objectMapper) {
@@ -107,11 +86,6 @@ public class AppConfig {
                 });
     }
 
-    /**
-     * Создает DataSource для компонентов, использующих JDBC (Flyway, JdbcTemplate).
-     *
-     * @return Бин DataSource.
-     */
     @Bean
     public DataSource dataSource() {
         return DataSourceBuilder.create()
@@ -122,53 +96,27 @@ public class AppConfig {
                 .build();
     }
 
-    /**
-     * Создает JdbcTemplate для выполнения прямых SQL-запросов.
-     *
-     * @param dataSource Источник данных.
-     * @return Бин JdbcTemplate.
-     */
     @Bean
     public JdbcTemplate jdbcTemplate(DataSource dataSource) {
         return new JdbcTemplate(dataSource);
     }
 
-    /**
-     * Создает основной пул потоков для асинхронных задач приложения.
-     *
-     * @return Бин AsyncTaskExecutor.
-     */
     @Bean
     @Primary
     public AsyncTaskExecutor applicationTaskExecutor() {
         return createExecutor(executorProperties.application());
     }
 
-    /**
-     * Создает выделенный пул потоков для блокирующих вызовов к LLM.
-     *
-     * @return Бин AsyncTaskExecutor.
-     */
     @Bean
     public AsyncTaskExecutor llmTaskExecutor() {
         return createExecutor(executorProperties.llm());
     }
 
-    /**
-     * Создает выделенный пул потоков для блокирующих вызовов к БД через JDBC.
-     *
-     * @return Бин AsyncTaskExecutor.
-     */
     @Bean
     public AsyncTaskExecutor databaseTaskExecutor() {
         return createExecutor(executorProperties.database());
     }
 
-    /**
-     * Создает и настраивает выделенный пул потоков для задач индексации и краулинга.
-     *
-     * @return Сконфигурированный {@link AsyncTaskExecutor}.
-     */
     @Bean
     public AsyncTaskExecutor indexingTaskExecutor() {
         return createExecutor(executorProperties.indexing());
@@ -203,11 +151,6 @@ public class AppConfig {
         }
     }
 
-    /**
-     * Создает планировщик для использования в Resilience4j TimeLimiter.
-     *
-     * @return Бин ScheduledExecutorService.
-     */
     @Bean(name = "resilience4jScheduler", destroyMethod = "shutdown")
     public ScheduledExecutorService resilience4jScheduler() {
         return Executors.newSingleThreadScheduledExecutor(r -> {

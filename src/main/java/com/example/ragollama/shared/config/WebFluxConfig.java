@@ -6,18 +6,10 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.reactive.config.CorsRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
-/**
- * Централизованная конфигурация для Spring WebFlux.
- */
 @Configuration
 @RequiredArgsConstructor
 public class WebFluxConfig implements WebFluxConfigurer {
 
-    /**
-     * Настраивает глобальную политику CORS для всех публичных эндпоинтов приложения.
-     *
-     * @param registry Реестр для регистрации правил CORS.
-     */
     @Override
     public void addCorsMappings(@NonNull CorsRegistry registry) {
         registry.addMapping("/**")

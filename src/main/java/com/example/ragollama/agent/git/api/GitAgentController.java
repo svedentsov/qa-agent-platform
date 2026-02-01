@@ -18,9 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Контроллер для управления AI-агентами, взаимодействующими с Git.
- */
 @RestController
 @RequestMapping("/api/v1/agents/git")
 @RequiredArgsConstructor
@@ -29,12 +26,6 @@ public class GitAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для анализа изменений между двумя Git-ссылками.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с результатом работы агента.
-     */
     @PostMapping("/inspect")
     @Operation(summary = "Проанализировать изменения между двумя Git-ссылками",
             description = "Запускает 'git-inspector-pipeline' для получения списка измененных файлов.")
@@ -46,12 +37,6 @@ public class GitAgentController {
         return orchestratorService.invoke("git-inspector-pipeline", context);
     }
 
-    /**
-     * Запускает конвейер для поиска пробелов в тестовом покрытии.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с результатами, включая список пробелов.
-     */
     @PostMapping("/analyze-test-gaps")
     @Operation(summary = "Найти пробелы в тестовом покрытии для изменений",
             description = "Запускает 'test-coverage-pipeline', который сначала находит измененные файлы, " +
@@ -64,12 +49,6 @@ public class GitAgentController {
         return orchestratorService.invoke("test-coverage-pipeline", context);
     }
 
-    /**
-     * Запускает полный, глубокий аудит безопасности для изменений в коде.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с результатами, включая список найденных рисков.
-     */
     @PostMapping("/deep-security-audit")
     @Operation(summary = "Провести глубокий аудит безопасности изменений",
             description = "Запускает 'deep-security-audit-pipeline', который находит измененные файлы, " +
@@ -82,12 +61,6 @@ public class GitAgentController {
         return orchestratorService.invoke("deep-security-audit-pipeline", context);
     }
 
-    /**
-     * Запускает конвейер для анализа влияния изменений в коде.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с отчетом о потенциальном влиянии.
-     */
     @PostMapping("/analyze-impact")
     @Operation(summary = "Проанализировать влияние изменений в коде",
             description = "Запускает 'impact-analysis-pipeline', который сначала находит измененные файлы, " +
@@ -100,12 +73,6 @@ public class GitAgentController {
         return orchestratorService.invoke("impact-analysis-pipeline", context);
     }
 
-    /**
-     * Запускает полный конвейер для генерации тестов безопасности.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с результатом, содержащим сгенерированный код тестов.
-     */
     @PostMapping("/generate-auth-tests")
     @Operation(summary = "Сгенерировать тесты безопасности для измененных правил",
             description = "Запускает 'auth-test-generation-pipeline', который находит изменения, " +
@@ -118,12 +85,6 @@ public class GitAgentController {
         return orchestratorService.invoke("auth-test-generation-pipeline", context);
     }
 
-    /**
-     * Запускает конвейер для генерации заметок о выпуске.
-     *
-     * @param request DTO с `oldRef` и `newRef`.
-     * @return {@link Mono} с результатом, содержащим Markdown с заметками.
-     */
     @PostMapping("/generate-release-notes")
     @Operation(summary = "Сгенерировать заметки о выпуске (release notes)",
             description = "Запускает 'release-notes-generation-pipeline', который анализирует " +

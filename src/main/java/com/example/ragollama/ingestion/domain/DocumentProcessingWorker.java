@@ -25,9 +25,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Асинхронный воркер для обработки и индексации документов.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -88,7 +85,7 @@ public class DocumentProcessingWorker {
 
     private Mono<Void> processJobLogic(DocumentJob job) {
         log.debug("Запуск AI-агента для обогащения метаданных...");
-        String textForAgent = truncateText(job.getTextContent(), 100_000); // Ограничим 100к символов для анализа
+        String textForAgent = truncateText(job.getTextContent(), 100_000);
         return enhancerAgent.execute(new AgentContext(Map.of("document_text", textForAgent)))
                 .map(this::extractEnhancedMetadata)
                 .flatMap(enhancedMetadata -> {
@@ -99,7 +96,7 @@ public class DocumentProcessingWorker {
                     IndexingRequest indexingRequest = new IndexingRequest(
                             job.getId().toString(),
                             job.getSourceName(),
-                            job.getTextContent(), // В индекс кладем полный текст
+                            job.getTextContent(),
                             finalMetadata
                     );
                     log.debug("Запуск конвейера индексации...");

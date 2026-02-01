@@ -15,14 +15,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.StringJoiner;
 
-/**
- * Стандартная реализация {@link LlmGateway}, использующая Spring AI {@link ChatClient}.
- * <p>
- * Этот компонент отвечает исключительно за прямое, "сырое" взаимодействие с LLM.
- * Он выполняется в выделенном пуле потоков для I/O-операций и включает
- * детализированное логирование параметров вызова для улучшения наблюдаемости.
- * <p> Методы этого класса аннотированы для активации AOP-аспектов.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,9 +22,6 @@ public class DefaultLlmGateway implements LlmGateway {
 
     private final ChatClient chatClient;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @LlmQuotaCheck
     @LlmUsageTracking
@@ -45,9 +34,6 @@ public class DefaultLlmGateway implements LlmGateway {
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @LlmQuotaCheck
     @LlmUsageTracking
@@ -60,15 +46,6 @@ public class DefaultLlmGateway implements LlmGateway {
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Форматирует объект {@link OllamaOptions} в читаемую строку для логирования.
-     * <p> Этот метод решает проблему неинформативного стандартного `toString()`
-     * и позволяет видеть в логах все ключевые параметры, с которыми
-     * был выполнен вызов к LLM.
-     *
-     * @param options Объект с опциями для модели.
-     * @return Строка вида "Параметры: [model=llama3, temperature=0.7, format=json]".
-     */
     private String formatOptionsForLogging(OllamaOptions options) {
         if (options == null) {
             return "Параметры: []";

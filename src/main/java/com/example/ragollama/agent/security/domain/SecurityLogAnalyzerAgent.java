@@ -21,9 +21,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, выполняющий анализ логов на предмет аномалий безопасности (IAST-like).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

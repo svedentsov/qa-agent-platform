@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для "Финансового Губернатора".
- */
 @RestController
 @RequestMapping("/api/v1/governance")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class FinancialGovernorController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает "AI CFO" для анализа затрат и ROI.
-     *
-     * @param request DTO с параметрами анализа.
-     * @return {@link Mono} с финальным финансовым отчетом.
-     */
     @PostMapping("/analyze-roi")
     @Operation(summary = "Проанализировать затраты и ROI инженерных инициатив (AI CFO)")
     public Mono<List<AgentResult>> analyzeFinancials(@Valid @RequestBody FinancialAnalysisRequest request) {

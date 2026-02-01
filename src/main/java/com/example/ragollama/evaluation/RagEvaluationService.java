@@ -22,9 +22,6 @@ import java.io.InputStream;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Сервис для выполнения оффлайн-оценки качества RAG-системы по "золотому датасету".
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -38,11 +35,6 @@ public class RagEvaluationService {
 
     private static final String GOLDEN_DATASET_PATH = "classpath:evaluation/golden-dataset.json";
 
-    /**
-     * Запускает полный прогон оценки по "золотому датасету".
-     *
-     * @return {@link Mono} с агрегированными результатами оценки.
-     */
     public Mono<EvaluationResult> evaluate() {
         try {
             List<GoldenRecord> dataset = loadGoldenDataset();
@@ -63,7 +55,7 @@ public class RagEvaluationService {
                                         failures.add(record.queryId());
                                     })
                                     .onErrorResume(e -> Mono.empty()),
-                            concurrency) // Ограничиваем параллелизм
+                            concurrency)
                     .then(Mono.fromCallable(() -> calculateFinalResults(dataset.size(), details, failures)));
         } catch (IOException e) {
             log.error("Не удалось загрузить 'золотой датасет' из {}", GOLDEN_DATASET_PATH, e);
@@ -145,7 +137,7 @@ public class RagEvaluationService {
         double dcg = 0.0;
         for (int i = 0; i < Math.min(retrieved.size(), k); i++) {
             if (expected.contains(retrieved.get(i))) {
-                dcg += 1.0 / (Math.log(i + 2) / Math.log(2)); // log base 2
+                dcg += 1.0 / (Math.log(i + 2) / Math.log(2));
             }
         }
         return dcg;

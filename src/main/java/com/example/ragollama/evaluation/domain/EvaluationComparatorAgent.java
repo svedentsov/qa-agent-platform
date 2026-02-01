@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-компаратор, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

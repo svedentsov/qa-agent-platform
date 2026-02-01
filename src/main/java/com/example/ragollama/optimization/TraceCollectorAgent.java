@@ -11,42 +11,26 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-инструмент (L2), имитирующий сбор данных из системы
- * распределенной трассировки (например, Jaeger, Zipkin).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class TraceCollectorAgent implements ToolAgent {
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "trace-collector";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Собирает (имитирует) данные распределенной трассировки для заданного requestId.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("requestId");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

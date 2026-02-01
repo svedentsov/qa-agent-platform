@@ -8,12 +8,6 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/**
- * Кастомная аннотация валидации, которая проверяет, что в запросе присутствует
- * либо текстовый запрос (query), либо контекст (например, содержимое файла).
- * <p>
- * Применяется на уровне класса к DTO {@link com.example.ragollama.orchestration.dto.UniversalRequest}.
- */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = UniversalRequestValidator.class)

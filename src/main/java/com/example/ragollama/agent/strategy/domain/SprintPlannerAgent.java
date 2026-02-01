@@ -20,12 +20,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI Product Manager".
- * <p>
- * Анализирует отчет о паттернах багов и формирует на его основе
- * приоритизированный план на следующий спринт.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,33 +30,21 @@ public class SprintPlannerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "sprint-planner";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует паттерны багов и формирует план на спринт.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("bugPatternReport");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         BugPatternReport bugPatternReport = (BugPatternReport) context.payload().get("bugPatternReport");

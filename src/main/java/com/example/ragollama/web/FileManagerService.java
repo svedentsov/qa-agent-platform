@@ -30,9 +30,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Сервисный слой для инкапсуляции бизнес-логики управления файлами.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -42,7 +39,7 @@ public class FileManagerService {
     private final FileManagerProperties properties;
     private final IndexingPipelineService indexingPipelineService;
     private final DatabaseClient databaseClient;
-    private final ContentExtractionService contentExtractionService; // Внедряем новый сервис
+    private final ContentExtractionService contentExtractionService;
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -95,14 +92,11 @@ public class FileManagerService {
     }
 
     private Mono<FileMetadata> saveAndIndexFile(FilePart filePart, Path destination, FileMetadata metadata) {
-        // 1. Сохраняем файл на диск
         return filePart.transferTo(destination)
-                // 2. Считываем и извлекаем текст (даже из PDF/Word)
                 .then(Mono.fromCallable(() -> contentExtractionService.extractContent(destination, metadata.getMimeType()))
                         .subscribeOn(Schedulers.boundedElastic())
                 )
                 .flatMap(fileContent -> {
-                    // Обновляем размер файла на основе того, что реально записалось на диск (бинарный размер)
                     try {
                         metadata.setFileSize(Files.size(destination));
                     } catch (IOException e) {
@@ -116,7 +110,7 @@ public class FileManagerService {
                                 IndexingRequest indexingRequest = new IndexingRequest(
                                         savedMetadata.getId().toString(),
                                         savedMetadata.getFileName(),
-                                        fileContent, // Передаем извлеченный текст
+                                        fileContent,
                                         Map.of("doc_type", "user_file", "user", savedMetadata.getUserName())
                                 );
                                 indexingPipelineService.process(indexingRequest).subscribe(
@@ -126,8 +120,6 @@ public class FileManagerService {
                             });
                 });
     }
-
-    // ... методы getFilesForUser, deleteFiles без изменений ...
 
     @Transactional(readOnly = true)
     public Mono<Page<FileMetadata>> getFilesForUser(Pageable pageable, String query) {
@@ -210,7 +202,6 @@ public class FileManagerService {
                     if (!metadata.getUserName().equals(username)) {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
-                    // Используем экстрактор для получения читаемого текста (например, из PDF)
                     return Mono.fromCallable(() ->
                             contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
                     ).subscribeOn(Schedulers.boundedElastic());

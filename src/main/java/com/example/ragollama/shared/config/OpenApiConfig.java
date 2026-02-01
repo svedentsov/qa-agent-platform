@@ -6,17 +6,9 @@ import io.swagger.v3.oas.models.info.License;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Конфигурация для OpenAPI (Swagger) документации.
- */
 @Configuration
 public class OpenApiConfig {
 
-    /**
-     * Создает и настраивает главный бин {@link OpenAPI}.
-     *
-     * @return Настроенный экземпляр {@link OpenAPI}.
-     */
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()

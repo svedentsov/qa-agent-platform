@@ -3,12 +3,6 @@ package com.example.ragollama.optimization.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * DTO для финального, структурированного отчета от ResourceAllocatorAgent.
- * <p>
- * Этот объект агрегирует результаты анализа использования ресурсов и
- * представляет их в удобном для анализа и применения виде.
- */
 @Schema(description = "Отчет с рекомендациями по оптимизации ресурсов")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ResourceAllocationReport(
@@ -27,9 +21,6 @@ public record ResourceAllocationReport(
         @Schema(description = "Предлагаемая новая конфигурация ресурсов в формате YAML")
         String suggestedConfigYaml
 ) {
-    /**
-     * Перечисление возможных статусов утилизации ресурсов.
-     */
     public enum AnalysisStatus {
         OPTIMAL,
         OVER_PROVISIONED,

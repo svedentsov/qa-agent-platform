@@ -26,13 +26,6 @@ public class ContextCompressionService {
     private final TokenizationService tokenizationService;
     private final AppProperties appProperties;
 
-    /**
-     * Сжимает список документов, если их общий объем превышает лимит токенов.
-     *
-     * @param documents Исходный список документов.
-     * @param query     Запрос пользователя для определения релевантности.
-     * @return Mono со списком документов (оригинальных или сжатых).
-     */
     public Mono<List<Document>> compress(List<Document> documents, String query) {
         int totalTokens = documents.stream()
                 .mapToInt(doc -> tokenizationService.countTokens(doc.getText()))

@@ -20,10 +20,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Мета-агент, который анализирует доказательства, собранные
- * {@link ConsistencyCheckerAgent}, и выносит вердикт о наличии противоречий.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -34,33 +30,21 @@ public class CrossValidatorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "cross-validator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Сравнивает доказательства из разных источников и находит противоречия.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("allEvidence");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String claim = (String) context.payload().get("claim");

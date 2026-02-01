@@ -12,8 +12,7 @@ import java.util.List;
 @JsonTypeInfo(
         use = JsonTypeInfo.Id.NAME,
         include = JsonTypeInfo.As.PROPERTY,
-        property = "type"
-)
+        property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = StreamingResponsePart.Content.class, name = "content"),
         @JsonSubTypes.Type(value = StreamingResponsePart.Sources.class, name = "sources"),
@@ -25,8 +24,7 @@ public sealed interface StreamingResponsePart {
 
     record Content(String text) implements StreamingResponsePart {}
 
-    record Sources(List<SourceCitation> sources, List<QueryFormationStep> queryFormationHistory,
-                   String finalPrompt) implements StreamingResponsePart {}
+    record Sources(List<SourceCitation> sources, List<QueryFormationStep> queryFormationHistory, String finalPrompt) implements StreamingResponsePart {}
 
     record Done(String message) implements StreamingResponsePart {}
 

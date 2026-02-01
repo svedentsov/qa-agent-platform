@@ -6,8 +6,7 @@ import org.hibernate.validator.constraints.Length;
 
 @Schema(description = "DTO для запроса на аудит доступности (a11y)")
 public record AccessibilityAuditRequest(
-        @Schema(description = "Полный HTML-код страницы для анализа", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "<html><body><img src='logo.png'></body></html>")
+        @Schema(description = "Полный HTML-код страницы для анализа", requiredMode = Schema.RequiredMode.REQUIRED, example = "<html><body><img src='logo.png'></body></html>")
         @NotBlank(message = "HTML-контент не может быть пустым")
         @Length(min = 20, message = "HTML-контент слишком короткий для полноценного анализа")
         String htmlContent

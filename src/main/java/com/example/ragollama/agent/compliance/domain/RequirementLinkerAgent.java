@@ -15,13 +15,6 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * QA-агент, который связывает коммиты с требованиями или задачами в трекере.
- * <p>
- * Этот детерминированный агент анализирует сообщения коммитов на предмет
- * наличия идентификаторов задач (например, JIRA-123) и извлекает эти
- * связи, создавая "доказательства" для аудита трассируемости.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -30,33 +23,21 @@ public class RequirementLinkerAgent implements ToolAgent {
     private final GitApiClient gitApiClient;
     private static final Pattern TICKET_ID_PATTERN = Pattern.compile("([A-Z]{2,}-\\d+)");
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "requirement-linker";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует коммиты и связывает их с задачами (требованиями).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("oldRef") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String oldRef = (String) context.payload().get("oldRef");

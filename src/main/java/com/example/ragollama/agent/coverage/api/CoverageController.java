@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, связанных с анализом покрытия кода.
- */
 @RestController
 @RequestMapping("/api/v1/agents/coverage")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class CoverageController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер аудита тестового покрытия для изменений.
-     *
-     * @param request DTO с Git-ссылками и JaCoCo-отчетом.
-     * @return {@link Mono} со структурированным отчетом о рисках.
-     */
     @PostMapping("/audit")
     @Operation(summary = "Провести аудит тестового покрытия для изменений в коде")
     public Mono<List<AgentResult>> auditCoverage(@Valid @RequestBody CoverageAuditRequest request) {

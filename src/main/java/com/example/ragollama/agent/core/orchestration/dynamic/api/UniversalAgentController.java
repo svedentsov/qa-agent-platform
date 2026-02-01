@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Универсальный контроллер для динамического выполнения задач с помощью AI-агентов.
- */
 @RestController
 @RequestMapping("/api/v1/agents")
 @RequiredArgsConstructor
@@ -26,16 +23,6 @@ public class UniversalAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает задачу на естественном языке, строит и выполняет план по ее решению.
-     * <p>
-     * Этот эндпоинт является stateless и предназначен для выполнения
-     * изолированных, одноразовых задач. Вся логика планирования и выполнения
-     * делегируется унифицированному оркестратору.
-     *
-     * @param request DTO с описанием задачи от пользователя.
-     * @return {@link Mono} с финальным списком результатов от всех выполненных агентов.
-     */
     @PostMapping("/execute-task")
     @Operation(summary = "Выполнить сложную задачу с помощью AI-планировщика",
             description = "Принимает задачу на естественном языке. LLM-планировщик создает план из доступных " +

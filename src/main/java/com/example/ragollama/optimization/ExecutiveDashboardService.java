@@ -12,34 +12,16 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Сервис-агрегатор, который строит дашборд "Executive Command Center".
- * <p>
- * Оркестрирует асинхронный и параллельный запуск всех L5-конвейеров ("губернаторов")
- * и собирает их результаты в единую, целостную панель управления для принятия стратегических решений.
- */
 @Slf4j
 @Service
 public class ExecutiveDashboardService {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Конструктор для внедрения зависимостей с использованием {@code @Lazy}
-     * для разрыва циклической зависимости при старте приложения.
-     *
-     * @param orchestratorService прокси-объект для сервиса-оркестратора.
-     */
     public ExecutiveDashboardService(@Lazy AgentOrchestratorService orchestratorService) {
         this.orchestratorService = orchestratorService;
     }
 
-    /**
-     * Асинхронно генерирует полный дашборд для руководства.
-     *
-     * @param context Контекст с параметрами для всех анализов.
-     * @return {@link Mono} с дашбордом.
-     */
     public Mono<ExecutiveDashboard> generateDashboard(AgentContext context) {
         log.info("Запуск генерации полного Executive Dashboard...");
 
@@ -63,15 +45,6 @@ public class ExecutiveDashboardService {
                 });
     }
 
-    /**
-     * Безопасно извлекает и приводит тип отчета из результатов работы конвейера.
-     *
-     * @param results   Результаты работы конвейера.
-     * @param detailKey Ключ, по которому хранится отчет.
-     * @param clazz     Ожидаемый класс отчета.
-     * @param <T>       Тип отчета.
-     * @return Экземпляр отчета или `null` в случае ошибки или отсутствия данных.
-     */
     private <T> T extractReport(List<AgentResult> results, String detailKey, Class<T> clazz) {
         try {
             if (results == null || results.isEmpty() || results.getLast().details() == null) {

@@ -8,22 +8,10 @@ import reactor.core.publisher.Mono;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Простой советник, который добавляет текущую дату в модель промпта.
- * <p>
- * Реализует асинхронный интерфейс {@link RagAdvisor} и работает с
- * унифицированным контекстом {@link RagFlowContext}.
- */
 @Component
-@Order(10) // Задаем порядок выполнения
+@Order(10)
 public class CurrentDateAdvisor implements RagAdvisor {
 
-    /**
-     * Добавляет текущую дату в модель промпта, находящуюся в контексте.
-     *
-     * @param context Текущий контекст RAG-конвейера.
-     * @return {@link Mono}, немедленно завершающийся с обновленным контекстом.
-     */
     @Override
     public Mono<RagFlowContext> advise(RagFlowContext context) {
         context.promptModel()

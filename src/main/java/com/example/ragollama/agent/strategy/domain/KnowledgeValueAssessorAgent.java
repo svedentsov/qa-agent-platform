@@ -16,10 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-специалист, который вычисляет "Индекс Ценности Знаний" (KVI)
- * для документа и генерирует человекочитаемое обоснование.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

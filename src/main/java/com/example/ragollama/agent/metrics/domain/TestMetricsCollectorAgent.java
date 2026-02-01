@@ -16,9 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * QA-агент для сбора метрик, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)

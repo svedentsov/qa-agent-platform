@@ -8,22 +8,12 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на финансовый анализ и расчет ROI.
- *
- * @param analysisPeriodDays Период для анализа метрик в днях.
- */
 @Schema(description = "DTO для запроса на финансовый анализ")
 public record FinancialAnalysisRequest(
         @Schema(description = "Период для анализа метрик в днях", defaultValue = "90")
         @NotNull @Min(30) @Max(365)
         Integer analysisPeriodDays
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of("analysisPeriodDays", this.analysisPeriodDays));
     }

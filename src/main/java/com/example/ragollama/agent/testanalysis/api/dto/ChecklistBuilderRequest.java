@@ -8,17 +8,9 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на создание комплексного чек-листа.
- *
- * @param goal   Высокоуровневая цель (например, "регрессионное тестирование").
- * @param oldRef Исходная Git-ссылка для определения контекста изменений.
- * @param newRef Конечная Git-ссылка.
- */
 @Schema(description = "DTO для запроса на создание комплексного чек-листа")
 public record ChecklistBuilderRequest(
-        @Schema(description = "Высокоуровневая цель", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "Создать полный регрессионный чек-лист для следующих изменений")
+        @Schema(description = "Высокоуровневая цель", requiredMode = Schema.RequiredMode.REQUIRED, example = "Создать полный регрессионный чек-лист для следующих изменений")
         @NotBlank @Length(min = 10)
         String goal,
 
@@ -30,11 +22,6 @@ public record ChecklistBuilderRequest(
         @NotBlank @Pattern(regexp = "^[\\w\\-./]+$")
         String newRef
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "goal", this.goal,

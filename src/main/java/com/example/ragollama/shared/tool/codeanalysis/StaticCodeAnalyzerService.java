@@ -14,9 +14,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Сервис-инструмент для выполнения статического анализа Java-кода с помощью PMD.
- */
 @Slf4j
 @Service
 public class StaticCodeAnalyzerService {

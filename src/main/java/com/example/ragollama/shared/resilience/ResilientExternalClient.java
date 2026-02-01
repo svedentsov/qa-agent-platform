@@ -16,12 +16,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Универсальный декоратор для обеспечения отказоустойчивости внешних вызовов.
- * <p>
- * Позволяет обернуть любой реактивный вызов (Mono) в цепочку Retry -> TimeLimiter -> CircuitBreaker.
- * Конфигурации загружаются динамически по имени сервиса.
- */
 @Component
 @RequiredArgsConstructor
 public class ResilientExternalClient {
@@ -29,24 +23,14 @@ public class ResilientExternalClient {
     private final CircuitBreakerRegistry circuitBreakerRegistry;
     private final RetryRegistry retryRegistry;
     private final TimeLimiterRegistry timeLimiterRegistry;
-
-    // Кэш операторов для повышения производительности
     private final Map<String, ResilienceOperators> operatorsCache = new ConcurrentHashMap<>();
 
     private record ResilienceOperators(
             Retry retry,
             TimeLimiter timeLimiter,
-            CircuitBreaker circuitBreaker
-    ) {}
+            CircuitBreaker circuitBreaker) {
+    }
 
-    /**
-     * Выполняет внешний вызов с применением политик отказоустойчивости.
-     *
-     * @param serviceName Имя сервиса (ключ в application.yml, например, "jira").
-     * @param operation   Поставщик Mono с вызовом.
-     * @param <T>         Тип возвращаемого значения.
-     * @return Mono с результатом или ошибкой (если все попытки исчерпаны).
-     */
     public <T> Mono<T> execute(String serviceName, Mono<T> operation) {
         ResilienceOperators ops = operatorsCache.computeIfAbsent(serviceName, this::createOperators);
 

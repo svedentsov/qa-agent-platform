@@ -21,14 +21,6 @@ public class ResourceAllocationPipeline implements AgentPipeline {
         return "resource-allocation-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет два последовательных этапа: сначала сбор метрик,
-     * затем их анализ для выработки рекомендаций.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

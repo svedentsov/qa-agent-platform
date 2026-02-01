@@ -15,23 +15,10 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Инфраструктурный сервис, инкапсулирующий логику парсинга OpenAPI спецификаций.
- * <p>
- * Использует библиотеку {@code swagger-parser} для надежного разбора
- * спецификаций из различных источников (URL, текст) в структурированный
- * Java-объект {@link OpenAPI}.
- */
 @Slf4j
 @Service
 public class OpenApiSpecParser {
 
-    /**
-     * Универсальный метод для парсинга спецификации из полиморфного источника.
-     *
-     * @param source DTO с источником (URL или контент).
-     * @return Распарсенный объект {@link OpenAPI}.
-     */
     public OpenAPI parse(OpenApiSourceRequest source) {
         return switch (source) {
             case OpenApiSourceRequest.ByUrl byUrl -> parseFromUrl(byUrl.value());
@@ -39,13 +26,6 @@ public class OpenApiSpecParser {
         };
     }
 
-    /**
-     * Парсит спецификацию из строки.
-     *
-     * @param specContent Содержимое спецификации в виде YAML или JSON.
-     * @return Распарсенный объект {@link OpenAPI}.
-     * @throws ProcessingException если парсинг не удался.
-     */
     public OpenAPI parseFromContent(String specContent) {
         ParseOptions options = new ParseOptions();
         options.setResolve(true); // Разрешать $ref ссылки
@@ -57,13 +37,6 @@ public class OpenApiSpecParser {
         return openAPI;
     }
 
-    /**
-     * Загружает и парсит спецификацию по URL.
-     *
-     * @param url URL для загрузки спецификации.
-     * @return Распарсенный объект {@link OpenAPI}.
-     * @throws ProcessingException если загрузка или парсинг не удались.
-     */
     public OpenAPI parseFromUrl(String url) {
         ParseOptions options = new ParseOptions();
         options.setResolve(true);
@@ -75,12 +48,6 @@ public class OpenApiSpecParser {
         return openAPI;
     }
 
-    /**
-     * Извлекает все определения эндпоинтов из объекта OpenAPI.
-     *
-     * @param openApi Распарсенный объект спецификации.
-     * @return Список объектов {@link EndpointInfo}.
-     */
     public List<EndpointInfo> extractEndpoints(OpenAPI openApi) {
         if (openApi == null || openApi.getPaths() == null) {
             return List.of();
@@ -94,14 +61,6 @@ public class OpenApiSpecParser {
                 .toList();
     }
 
-    /**
-     * Находит операцию по ее идентификатору и форматирует ее детали в
-     * человекочитаемую строку для передачи в LLM.
-     *
-     * @param openApi            Распарсенный объект спецификации.
-     * @param endpointIdentifier Идентификатор в формате "METHOD /path".
-     * @return {@link Optional} с отформатированной строкой или пустой, если эндпоинт не найден.
-     */
     public Optional<String> formatOperationDetails(OpenAPI openApi, String endpointIdentifier) {
         String[] parts = endpointIdentifier.split("\\s+", 2);
         if (parts.length != 2) {
@@ -117,14 +76,6 @@ public class OpenApiSpecParser {
                 .map(operation -> formatOperation(path, method.name(), operation));
     }
 
-    /**
-     * Вспомогательный метод для форматирования деталей операции в текстовый вид.
-     *
-     * @param path      Путь эндпоинта.
-     * @param method    HTTP-метод.
-     * @param operation Объект операции из спецификации.
-     * @return Строка с описанием.
-     */
     private String formatOperation(String path, String method, Operation operation) {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("Endpoint: %s %s\n", method.toUpperCase(), path));

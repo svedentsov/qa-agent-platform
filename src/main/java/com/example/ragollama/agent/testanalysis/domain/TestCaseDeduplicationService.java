@@ -25,12 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Сервис-ядро, реализующий двухступенчатый конвейер для обнаружения дубликатов тест-кейсов.
- * <p>
- * Сначала использует быстрый семантический поиск для нахождения кандидатов,
- * а затем выполняет точную верификацию каждой пары с помощью LLM.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -48,13 +42,6 @@ public class TestCaseDeduplicationService {
     private record VerificationResponse(boolean isDuplicate, String justification) {
     }
 
-    /**
-     * Асинхронно находит дубликаты для предоставленного текста тест-кейса.
-     *
-     * @param sourceId      Уникальный идентификатор исходного теста (для исключения из поиска).
-     * @param sourceContent Текст исходного тест-кейса для анализа.
-     * @return {@link Mono} со списком подтвержденных дубликатов {@link DeduplicationResult}.
-     */
     public Mono<List<DeduplicationResult>> findDuplicates(String sourceId, String sourceContent) {
         log.info("Запуск поиска дубликатов для тест-кейса ID: {}", sourceId);
 

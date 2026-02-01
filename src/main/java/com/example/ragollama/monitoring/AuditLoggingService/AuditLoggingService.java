@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Сервис для асинхронной записи аудиторских логов RAG-взаимодействий.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -24,19 +21,6 @@ public class AuditLoggingService {
 
     private final RagAuditLogRepository auditLogRepository;
 
-    /**
-     * Асинхронно сохраняет полную запись о RAG-взаимодействии в новой транзакции.
-     *
-     * @param requestId             Уникальный идентификатор HTTP-запроса.
-     * @param taskId                ID асинхронной задачи.
-     * @param sessionId             Идентификатор сессии диалога.
-     * @param originalQuery         Исходный запрос пользователя.
-     * @param sourceCitations       Список структурированных цитат.
-     * @param finalPrompt           Финальный промпт, отправленный в LLM.
-     * @param llmAnswer             Ответ, сгенерированный LLM.
-     * @param queryFormationHistory История трансформации запроса.
-     * @return {@link Mono<Void>}, который завершается после успешного сохранения.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Mono<Void> logInteraction(
             String requestId,
@@ -48,7 +32,7 @@ public class AuditLoggingService {
             String llmAnswer,
             List<QueryFormationStep> queryFormationHistory
     ) {
-        String username = "anonymous"; // Заглушка, пока нет аутентификации
+        String username = "anonymous";
 
         RagAuditLog auditLog = RagAuditLog.builder()
                 .requestId(requestId)

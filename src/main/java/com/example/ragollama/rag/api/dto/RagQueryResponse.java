@@ -9,9 +9,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * DTO для полного (не-потокового) ответа на RAG-запрос.
- */
 @Schema(description = "DTO ответа на RAG-запрос")
 public record RagQueryResponse(
         String answer,

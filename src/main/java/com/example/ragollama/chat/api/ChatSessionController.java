@@ -18,9 +18,6 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Контроллер для управления жизненным циклом сессий чата.
- */
 @RestController
 @RequestMapping("/api/v1/chats")
 @RequiredArgsConstructor
@@ -29,12 +26,6 @@ public class ChatSessionController {
 
     private final ChatSessionService chatSessionService;
 
-    /**
-     * Получает список сессий чата для текущего пользователя с возможностью полнотекстового поиска.
-     *
-     * @param query Опциональный поисковый запрос для фильтрации чатов по имени и содержимому.
-     * @return {@link Flux} с DTO сессий чата.
-     */
     @GetMapping
     public Flux<ChatSessionDto> getUserChats(@RequestParam(required = false) String query) {
         return chatSessionService.searchChatsForCurrentUser(query).map(ChatSessionDto::fromEntity);

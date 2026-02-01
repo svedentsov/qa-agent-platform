@@ -17,9 +17,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Планировщик автоматического обслуживания системы.
- */
 @Slf4j
 @Component("systemMaintenanceOrchestrator")
 @RequiredArgsConstructor
@@ -54,7 +51,6 @@ public class CognitiveCycleOrchestrator {
                                 ));
                                 Map<String, Object> ctx = new HashMap<>(goal.context());
                                 ctx.put("executionId", executionId);
-                                // Запускаем выполнение без лишних симуляций
                                 return orchestratorService.invokeWorkflow(goal.goal(), new AgentContext(ctx))
                                         .onErrorResume(e -> {
                                             log.error("Ошибка при выполнении авто-задачи '{}'", goal.goal(), e);

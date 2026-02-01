@@ -21,9 +21,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, который извлекает из текста структурированные знания.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

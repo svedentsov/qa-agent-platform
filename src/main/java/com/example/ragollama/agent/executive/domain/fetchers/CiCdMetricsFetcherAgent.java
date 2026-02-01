@@ -8,9 +8,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-сборщик, имитирующий получение DORA метрик из CI/CD системы.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)

@@ -16,10 +16,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который создает безопасные, репрезентативные подмножества
- * производственных данных для использования в тестовых окружениях.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -30,44 +26,26 @@ public class DataSubsetMaskerAgent implements ToolAgent {
     private final PromptService promptService;
     private final DataSubsetService dataSubsetService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "data-subset-masker";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует SQL для создания репрезентативного подмножества данных и маскирует в нем PII.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("tableSchema") && context.payload().containsKey("goal");
     }
 
-    /**
-     * Асинхронно выполняет создание подмножества данных.
-     *
-     * @param context Контекст, содержащий схему таблицы и цель.
-     * @return {@link Mono} с результатом, содержащим сгенерированный SQL и замаскированные данные.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String tableSchema = (String) context.payload().get("tableSchema");
@@ -76,7 +54,6 @@ public class DataSubsetMaskerAgent implements ToolAgent {
 
         return generateSql(tableSchema, goal, limit)
                 .flatMap(generatedSql -> Mono.fromCallable(() -> {
-                            // Выполняем блокирующую JDBC-операцию на отдельном потоке
                             List<Map<String, Object>> maskedData = dataSubsetService.executeAndMask(generatedSql);
                             int rowsSelected = maskedData.size();
                             List<Map<String, Object>> returnedData = maskedData.stream().limit(limit).toList();

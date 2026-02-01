@@ -11,10 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L3 Агент-Специалист, отвечающий за генерацию кода для сервисного слоя
- * на основе пользовательской истории.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L3)
 @RequiredArgsConstructor

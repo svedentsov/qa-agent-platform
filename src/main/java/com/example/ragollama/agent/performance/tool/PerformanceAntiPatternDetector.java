@@ -13,18 +13,11 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Сервис для детерминированного поиска известных анти-паттернов производительности
- * в Java-коде с использованием AST-анализа.
- */
 @Service
 public class PerformanceAntiPatternDetector {
 
     private final JavaParser javaParser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
 
-    /**
-     * DTO для представления одного найденного анти-паттерна.
-     */
     @Getter
     @RequiredArgsConstructor
     public static class AntiPatternOccurrence {
@@ -34,12 +27,6 @@ public class PerformanceAntiPatternDetector {
         private final String codeSnippet;
     }
 
-    /**
-     * Обнаруживает вызовы к репозиториям внутри циклов (проблема N+1).
-     *
-     * @param javaCode Исходный код для анализа.
-     * @return Список найденных проблем.
-     */
     public List<AntiPatternOccurrence> detectDbCallsInLoops(String javaCode) {
         List<AntiPatternOccurrence> occurrences = new ArrayList<>();
         javaParser.parse(javaCode).getResult().ifPresent(cu -> {

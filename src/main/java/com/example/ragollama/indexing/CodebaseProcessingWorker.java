@@ -12,12 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-/**
- * Реактивный воркер для обработки файлов исходного кода.
- * <p>
- * Выполняет чтение файла в неблокирующем стиле (через эластичный пул)
- * и инициирует процесс индексации через конвейер.
- */
 @Component
 @Slf4j
 @RequiredArgsConstructor
@@ -25,17 +19,10 @@ public class CodebaseProcessingWorker {
 
     private final IndexingPipelineService indexingPipelineService;
 
-    /**
-     * Асинхронно обрабатывает один файл: читает его содержимое и отправляет на индексацию.
-     *
-     * @param path Путь к файлу для обработки.
-     * @return {@link Mono<Void>} который завершается после успешной отправки в пайплайн.
-     */
     public Mono<Void> processFile(Path path) {
         return Mono.fromCallable(() -> readFileContent(path))
-                .subscribeOn(Schedulers.boundedElastic()) // Изолируем блокирующий I/O
+                .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(content -> {
-                    // Используем относительный путь для стабильности ID документа
                     String documentId = "codebase:" + path.toString().replace('\\', '/');
                     String sourceName = path.getFileName().toString();
 
@@ -50,12 +37,11 @@ public class CodebaseProcessingWorker {
                             )
                     );
 
-                    // Возвращаем Mono от пайплайна, чтобы вызывающий сервис мог отследить завершение
                     return indexingPipelineService.process(request);
                 })
                 .onErrorResume(e -> {
                     log.error("Ошибка при обработке файла кодовой базы: {}", path, e);
-                    return Mono.empty(); // Пропускаем ошибочный файл, не прерывая весь процесс
+                    return Mono.empty();
                 });
     }
 

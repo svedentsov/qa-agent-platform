@@ -9,12 +9,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, выполняющий "действие" - запуск задачи в CI/CD системе.
- * <p>
- * Этот агент является финальным шагом во многих автоматизированных конвейерах.
- * По умолчанию, его выполнение требует утверждения человеком.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -35,16 +29,9 @@ public class CiTriggerAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        // Ожидает, что в контексте будет как минимум имя CI-задачи.
         return context.payload().containsKey("jobName");
     }
 
-    /**
-     * По умолчанию, запуск внешних задач является рискованной операцией
-     * и требует утверждения человеком.
-     *
-     * @return {@code true}
-     */
     @Override
     public boolean requiresApproval() {
         return true;

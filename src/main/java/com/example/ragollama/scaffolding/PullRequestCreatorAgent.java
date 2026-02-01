@@ -10,53 +10,35 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент (часть вектора CI/CD интеграции) для создания Pull Request.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class PullRequestCreatorAgent implements ToolAgent {
 
-    private final GitHubApiClient gitHubApiClient; // Зависимость для будущей реализации
+    private final GitHubApiClient gitHubApiClient;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "pull-request-creator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Создает Pull Request в GitHub из указанной ветки в 'main'.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("gitCommitResult") &&
                 context.payload().containsKey("pullRequestDescription");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean requiresApproval() {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         // --- ЛОГИКА-ЗАГЛУШКА ---

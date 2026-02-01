@@ -55,7 +55,7 @@ public class RagApplicationService {
                                                 session.getSessionId(),
                                                 cachedAnswer.queryFormationHistory(),
                                                 "FROM_CACHE",
-                                                null, null, null, null, null // Метрики отсутствуют при кеше
+                                                null, null, null, null, null
                                         ));
                             })
                             .switchIfEmpty(Mono.defer(() ->
@@ -63,8 +63,6 @@ public class RagApplicationService {
                                             .flatMap(history -> {
                                                 List<Message> messagesForLlm = new ArrayList<>(history);
                                                 messagesForLlm.add(new UserMessage(request.query()));
-
-                                                // Здесь была ошибка с аргументами queryAsync
                                                 return ragPipelineOrchestrator.queryAsync(
                                                                 request.query(),
                                                                 messagesForLlm,
@@ -72,7 +70,7 @@ public class RagApplicationService {
                                                                 request.similarityThreshold(),
                                                                 session.getSessionId(),
                                                                 taskId,
-                                                                request.fileIds() // Передаем ID файлов для фильтрации
+                                                                request.fileIds()
                                                         )
                                                         .flatMap(ragAnswer -> {
                                                             Mono<Void> saveHistoryMono = dialogManager.saveTurn(
@@ -83,9 +81,7 @@ public class RagApplicationService {
                                                                     ragAnswer.finalPrompt(),
                                                                     request.parentMessageId()
                                                             );
-
                                                             triggerBackgroundCaching(request.query(), ragAnswer);
-
                                                             return saveHistoryMono.thenReturn(new RagQueryResponse(
                                                                     ragAnswer.answer(),
                                                                     ragAnswer.sourceCitations(),
@@ -105,7 +101,6 @@ public class RagApplicationService {
     }
 
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
-        // ... (метод без изменений)
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMapMany(session -> {
                     return semanticCacheService.findCachedAnswer(request.query())
@@ -184,9 +179,7 @@ public class RagApplicationService {
         if (!rawText.trim().startsWith("{") && !rawText.contains("```json")) {
             return rawText;
         }
-
         String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
-
         if (!jsonBlock.isEmpty()) {
             try {
                 JsonNode rootNode = objectMapper.readTree(jsonBlock);

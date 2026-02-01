@@ -5,13 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального отчета от Test Mentor Bot.
- *
- * @param overallFeedback  Общий фидбэк и высокоуровневые выводы от AI-наставника.
- * @param detailedFindings Список детальных замечаний и похвал по конкретным аспектам кода.
- * @param suggestedCode    Полностью отрефакторенная, эталонная версия тестового класса.
- */
 @Schema(description = "Полный отчет-ревью от AI-наставника по тестированию")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record MentorshipReport(

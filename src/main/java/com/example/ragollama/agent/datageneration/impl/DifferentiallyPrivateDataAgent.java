@@ -25,9 +25,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который генерирует синтетические данные с гарантиями дифференциальной приватности.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

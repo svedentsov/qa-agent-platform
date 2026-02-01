@@ -15,13 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Контроллер для сбора и анализа метрик процесса тестирования.
- * <p>
- * Предоставляет API для внешних систем (например, CI/CD) для отправки
- * результатов тестовых прогонов и для пользователей (QA-инженеров, менеджеров)
- * для запроса аналитических отчетов по этим данным.
- */
 @RestController
 @RequestMapping("/api/v1/metrics")
 @RequiredArgsConstructor
@@ -31,12 +24,6 @@ public class TestMetricsController {
     private final TestMetricsCollectorAgent collectorAgent;
     private final TestMetricsAnalyzerAgent analyzerAgent;
 
-    /**
-     * Принимает результаты тестового прогона из CI/CD для последующего сохранения.
-     *
-     * @param request DTO с XML-отчетом и метаданными сборки.
-     * @return {@link Mono} с результатом операции.
-     */
     @PostMapping("/test-runs")
     @Operation(summary = "Сохранить результаты тестового прогона",
             description = "Принимает JUnit XML отчет из CI/CD и сохраняет агрегированные метрики в БД.")
@@ -49,12 +36,6 @@ public class TestMetricsController {
         return collectorAgent.execute(context);
     }
 
-    /**
-     * Запускает анализ исторических метрик и генерирует отчет на естественном языке.
-     *
-     * @param request DTO с параметрами анализа (например, период в днях).
-     * @return {@link Mono} с аналитическим отчетом.
-     */
     @GetMapping("/analysis")
     @Operation(summary = "Проанализировать исторические метрики тестов",
             description = "Анализирует сохраненные результаты за период, вычисляет KPI и генерирует выводы с помощью LLM.")

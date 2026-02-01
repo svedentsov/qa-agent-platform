@@ -17,12 +17,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который генерирует код для негативных API-тестов (DAST-like).
- * <p>
- * Анализирует измененные контроллеры и создает тесты, которые пытаются
- * эксплуатировать потенциальные уязвимости (невалидный ввод, обход авторизации).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

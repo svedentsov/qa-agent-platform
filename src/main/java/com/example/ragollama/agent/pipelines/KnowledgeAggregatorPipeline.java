@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер, реализующий полный цикл запроса к Графу Знаний.
- */
 @Component
 @RequiredArgsConstructor
 public class KnowledgeAggregatorPipeline implements AgentPipeline {
@@ -19,22 +16,11 @@ public class KnowledgeAggregatorPipeline implements AgentPipeline {
     private final CypherQueryGeneratorAgent cypherQueryGeneratorAgent;
     private final KnowledgeAggregatorAgent knowledgeAggregatorAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-aggregator-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>Определяет два последовательных этапа: сначала генерация Cypher-запроса,
-     * затем его выполнение и синтез ответа.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

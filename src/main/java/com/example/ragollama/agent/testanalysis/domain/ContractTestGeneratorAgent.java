@@ -15,13 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент, который генерирует API-тест на основе OpenAPI спецификации.
- * <p>
- * Реализует гибридный подход: сначала детерминированно парсит спецификацию
- * для извлечения точных деталей эндпоинта, а затем использует LLM для
- * генерации кода теста на основе этих деталей.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,37 +24,22 @@ public class ContractTestGeneratorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "contract-test-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует Java/RestAssured API-тест на основе OpenAPI спецификации.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return (context.payload().containsKey("openApiContent") || context.payload().containsKey("specUrl"))
                 && context.payload().containsKey("endpointName");
     }
 
-    /**
-     * Асинхронно выполняет генерацию теста.
-     *
-     * @param context Контекст, содержащий источник спецификации и имя целевого эндпоинта.
-     * @return {@link Mono} с результатом, содержащим сгенерированный код.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String openApiContent = (String) context.payload().get("openApiContent");

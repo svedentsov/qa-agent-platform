@@ -7,12 +7,6 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на помощь в создании баг-репорта.
- *
- * @param rawDescription "Сырое" описание проблемы от тестировщика.
- * @param testingContext Контекст, в котором был найден баг (например, какой шаг чек-листа выполнялся).
- */
 @Schema(description = "DTO для запроса на помощь в создании баг-репорта")
 public record BugReportAssistanceRequest(
         @Schema(description = "Сырое описание проблемы", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -23,11 +17,6 @@ public record BugReportAssistanceRequest(
         @NotBlank
         String testingContext
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext}.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "rawReportText", this.rawDescription,

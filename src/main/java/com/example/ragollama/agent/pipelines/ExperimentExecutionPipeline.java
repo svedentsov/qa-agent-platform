@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для проведения A/B-тестирования RAG-конфигураций.
- */
 @Component
 @RequiredArgsConstructor
 public class ExperimentExecutionPipeline implements AgentPipeline {
@@ -19,22 +16,11 @@ public class ExperimentExecutionPipeline implements AgentPipeline {
     private final ExperimentManagerAgent managerAgent;
     private final ExperimentAnalysisAgent analysisAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "experiment-execution-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет два последовательных этапа: сначала запуск эксперимента,
-     * затем анализ его результатов.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

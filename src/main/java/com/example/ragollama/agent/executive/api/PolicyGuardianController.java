@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для "Губернатора Политик и Безопасности".
- */
 @RestController
 @RequestMapping("/api/v1/governance")
 @RequiredArgsConstructor
@@ -26,13 +23,6 @@ public class PolicyGuardianController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер для проверки изменений на соответствие всем
-     * ключевым политикам компании.
-     *
-     * @param request DTO с Git-ссылками и текстами политик.
-     * @return {@link Mono} с финальным отчетом и вердиктом.
-     */
     @PostMapping("/enforce-policies")
     @Operation(summary = "Проверить изменения на соответствие всем политикам (Quality Gate)")
     public Mono<List<AgentResult>> enforcePolicies(@Valid @RequestBody PolicyGuardianRequest request) {

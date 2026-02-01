@@ -18,13 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который проводит комплексный анализ тестового технического долга.
- * <p>
- * Он оркестрирует сбор данных от других агентов и сервисов (для flaky-тестов,
- * медленных тестов и т.д.), агрегирует их и использует LLM для генерации
- * стратегического резюме и рекомендаций.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -101,12 +94,6 @@ public class TestDebtAnalyzerAgent implements ToolAgent {
                 });
     }
 
-    /**
-     * Асинхронно получает список медленных тестов и преобразует его в список
-     * элементов технического долга. Использует реактивные операторы для обработки Flux.
-     *
-     * @return {@code Mono<List<TestDebtItem>>} с результатами.
-     */
     private Mono<List<TestDebtItem>> findSlowTests() {
         return analyticsService.findSlowestTests(5)
                 .map(st -> new TestDebtItem(

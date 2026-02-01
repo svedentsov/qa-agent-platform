@@ -10,28 +10,16 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на генерацию статистически-релевантных синтетических данных.
- *
- * @param sourceSqlQuery SQL-запрос, который выбирает исходный набор данных для профилирования.
- * @param recordCount    Количество синтетических записей, которое необходимо сгенерировать.
- */
 @Schema(description = "DTO для запроса на генерацию статистически-релевантных данных")
 public record DataGenerationRequest(
-        @Schema(description = "SQL-запрос для выборки исходных данных для профилирования", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "SELECT region, subscription_plan, age FROM users LIMIT 1000")
+        @Schema(description = "SQL-запрос для выборки исходных данных для профилирования", requiredMode = Schema.RequiredMode.REQUIRED, example = "SELECT region, subscription_plan, age FROM users LIMIT 1000")
         @NotBlank @Length(min = 20)
         String sourceSqlQuery,
 
         @Schema(description = "Количество синтетических записей для генерации", defaultValue = "100")
-        @NotNull @Min(10) @Max(5000) // Ограничиваем для предотвращения слишком долгих запросов
+        @NotNull @Min(10) @Max(5000)
         Integer recordCount
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "sourceSqlQuery", this.sourceSqlQuery,

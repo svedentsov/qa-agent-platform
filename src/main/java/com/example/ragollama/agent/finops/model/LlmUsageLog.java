@@ -11,9 +11,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность для хранения логов использования LLM.
- */
 @Table("llm_usage_log")
 @Getter
 @Builder

@@ -9,10 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Стратегия переранжирования, которая повышает оценку документов
- * на основе предвычисленного "Индекса Ценности Знаний" (KVI).
- */
 @Slf4j
 @Component
 @Order(20)
@@ -22,9 +18,6 @@ public class ValueBasedRerankingStrategy implements RerankingStrategy {
 
     private final RerankingProperties properties;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public List<Document> apply(List<Document> documents, String originalQuery) {
         if (documents == null || documents.isEmpty()) {
@@ -37,7 +30,7 @@ public class ValueBasedRerankingStrategy implements RerankingStrategy {
         documents.forEach(doc -> {
             Object kviScoreObj = doc.getMetadata().get("kvi_score");
             if (kviScoreObj instanceof Number kviScore) {
-                float kviNormalized = kviScore.floatValue() / 100.0f; // Нормализуем до [0, 1]
+                float kviNormalized = kviScore.floatValue() / 100.0f;
                 float boost = kviNormalized * (float) boostFactor;
 
                 float currentSimilarity = (float) doc.getMetadata().get("rerankedSimilarity");

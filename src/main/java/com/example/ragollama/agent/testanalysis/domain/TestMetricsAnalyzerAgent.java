@@ -16,9 +16,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, отвечающий за анализ исторических данных о тестовых прогонах.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -28,33 +25,21 @@ public class TestMetricsAnalyzerAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "test-metrics-analyzer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует исторические метрики тестов, выявляет тренды и генерирует отчет.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("days");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Integer days = (Integer) context.payload().get("days");

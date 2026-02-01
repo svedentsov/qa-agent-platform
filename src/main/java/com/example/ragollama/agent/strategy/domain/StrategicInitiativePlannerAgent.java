@@ -17,13 +17,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент, выступающий в роли "AI CTO" или "Executive Governor".
- * <p>
- * Принимает на вход аналитический отчет о здоровье всех проектов и
- * синтезирует из него высокоуровневый стратегический план с конкретными
- * инициативами и KPI.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L5)
@@ -35,33 +28,21 @@ public class StrategicInitiativePlannerAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "strategic-initiative-planner";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует федеративный отчет и формирует стратегический план на квартал.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("federatedReport");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Object federatedReport = context.payload().get("federatedReport");

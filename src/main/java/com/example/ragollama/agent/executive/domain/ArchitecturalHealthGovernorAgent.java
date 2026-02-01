@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент "AI Chief Architect".
- * <p>
- * Синтезирует данные о структуре кода, зависимостях и технологическом стеке
- * для формирования долгосрочного плана по поддержанию здоровья архитектуры.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

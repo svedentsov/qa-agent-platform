@@ -21,15 +21,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который выполняет структурный анализ Java-файла.
- * <p>Этот агент является "фундаментальным инструментом", который предоставляет
- * детализированные, структурированные данные о коде для других, более
- * высокоуровневых аналитических агентов. Он разбирает код с помощью
- * JavaParser для построения Abstract Syntax Tree (AST) и использует
- * JGit для получения информации `blame` для каждого метода, создавая
- * таким образом полную картину "что, где и кем" было изменено.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -39,33 +30,21 @@ public class CodeParserAgent implements ToolAgent {
     private final GitApiClient gitApiClient;
     private final JavaParser javaParser = new JavaParser(new ParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21));
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "code-parser";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Парсит Java-файл, извлекает публичные методы и связывает их с последними коммитами (git blame).";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("filePath") && context.payload().containsKey("ref");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String filePath = (String) context.payload().get("filePath");

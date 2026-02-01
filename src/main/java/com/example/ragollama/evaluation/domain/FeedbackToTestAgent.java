@@ -24,10 +24,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * AI-агент, который преобразует негативный фидбэк пользователя в новый
- * тест для "золотого датасета".
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

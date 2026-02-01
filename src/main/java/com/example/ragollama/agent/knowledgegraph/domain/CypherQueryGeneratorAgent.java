@@ -14,9 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который переводит вопрос на естественном языке в исполняемый Cypher-запрос.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

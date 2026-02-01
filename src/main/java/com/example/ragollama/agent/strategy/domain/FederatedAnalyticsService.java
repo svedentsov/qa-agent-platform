@@ -12,9 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для выполнения сложных аналитических SQL-запросов на уровне всех проектов (федерации).
- */
 @Service
 @RequiredArgsConstructor
 public class FederatedAnalyticsService {
@@ -22,12 +19,6 @@ public class FederatedAnalyticsService {
     private final JdbcTemplate jdbcTemplate;
     private final FederationProperties federationProperties;
 
-    /**
-     * Собирает и агрегирует ключевые показатели здоровья для всех
-     * проектов, перечисленных в конфигурации.
-     *
-     * @return Список {@link ProjectHealthSummary} для каждого проекта.
-     */
     public List<ProjectHealthSummary> getProjectHealthSummaries() {
         OffsetDateTime since = OffsetDateTime.now().minusDays(30);
         String sql = """
@@ -72,12 +63,6 @@ public class FederatedAnalyticsService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * Вычисляет общую оценку здоровья по простой эвристической формуле.
-     *
-     * @param summary Агрегированные метрики проекта.
-     * @return Оценка от 0 до 100.
-     */
     private int calculateHealthScore(ProjectHealthSummary summary) {
         // Простая взвешенная формула: 80% веса на pass rate, 20% штраф за алерты.
         int score = (int) (summary.getTestPassRate() * 0.8);

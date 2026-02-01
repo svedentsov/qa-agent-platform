@@ -12,10 +12,6 @@ import org.springframework.ai.embedding.EmbeddingResponse;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Декоратор над стандартным {@link EmbeddingModel}, который добавляет
- * шаг L2-нормализации ко всем сгенерированным векторам.
- */
 @Slf4j
 @RequiredArgsConstructor
 public class NormalizingEmbeddingModel implements EmbeddingModel {
@@ -35,9 +31,6 @@ public class NormalizingEmbeddingModel implements EmbeddingModel {
         return new EmbeddingResponse(normalizedEmbeddings, originalResponse.getMetadata());
     }
 
-    /**
-     * Вспомогательный метод для нормализации одного эмбеддинга.
-     */
     private Embedding normalizeEmbedding(Embedding original) {
         float[] output = original.getOutput();
         float[] toNormalize = output.clone();

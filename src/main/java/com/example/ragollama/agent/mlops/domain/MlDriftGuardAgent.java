@@ -21,10 +21,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который анализирует и интерпретирует результаты статистического
- * анализа дрейфа признаков.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

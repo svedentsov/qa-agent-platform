@@ -13,12 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/**
- * API для управления процессом утверждения (Human-in-the-Loop).
- * <p>
- * Предоставляет внешним системам или UI возможность взаимодействовать
- * с приостановленными рабочими процессами, утверждая или отклоняя их.
- */
 @RestController
 @RequestMapping("/api/v1/reviews")
 @RequiredArgsConstructor
@@ -27,15 +21,6 @@ public class ReviewController {
 
     private final ReviewService reviewService;
 
-    /**
-     * Утверждает выполнение приостановленного конвейера.
-     * <p>
-     * После вызова этого эндпоинта, `DynamicPipelineExecutionService` асинхронно
-     * возобновит выполнение плана с того шага, на котором он был остановлен.
-     *
-     * @param executionId ID конвейера, ожидающего утверждения.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted).
-     */
     @PostMapping("/{executionId}/approve")
     @Operation(summary = "Утвердить выполнение приостановленного шага")
     @ApiResponse(responseCode = "202", description = "Запрос на возобновление принят")
@@ -47,15 +32,6 @@ public class ReviewController {
         return ResponseEntity.accepted().build();
     }
 
-    /**
-     * Отклоняет выполнение приостановленного конвейера.
-     * <p>
-     * После вызова, конвейер будет переведен в статус FAILED, и его
-     * выполнение будет прекращено.
-     *
-     * @param executionId ID конвейера, ожидающего утверждения.
-     * @return {@link ResponseEntity} со статусом 202 (Accepted).
-     */
     @PostMapping("/{executionId}/reject")
     @Operation(summary = "Отклонить выполнение приостановленного шага")
     @ApiResponse(responseCode = "202", description = "Запрос на отклонение принят")

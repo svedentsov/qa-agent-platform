@@ -12,10 +12,6 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * AI-агент, который оркестрирует запуск A/B-тестов для различных
- * конфигураций RAG-конвейера, собирая результаты для последующего анализа.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -23,33 +19,21 @@ public class PromptTestManagerAgent implements ToolAgent {
 
     private final IsolatedEvaluationRunner evaluationRunner;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "prompt-test-manager";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Оркестрирует A/B-тест для новой версии промпта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("promptName") && context.payload().containsKey("newPromptContent");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String promptName = (String) context.payload().get("promptName");

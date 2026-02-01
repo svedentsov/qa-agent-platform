@@ -20,9 +20,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Приоритетный обработчик, который с помощью LLM проверяет, является ли запрос продолжением диалога.
- */
 @Component
 @Order(1)
 @Slf4j
@@ -39,11 +36,6 @@ public class ConversationContinuityHandler implements IntentHandler {
         return QueryIntent.CHITCHAT;
     }
 
-    /**
-     * Асинхронно проверяет, является ли запрос продолжением диалога с помощью LLM.
-     * @param request Универсальный запрос.
-     * @return Mono<Boolean> true, если это короткий разговорный ответ.
-     */
     public Mono<Boolean> isConversational(UniversalRequest request) {
         if (request.history() == null || request.history().isEmpty() || request.query() == null || request.query().isBlank()) {
             return Mono.just(false);

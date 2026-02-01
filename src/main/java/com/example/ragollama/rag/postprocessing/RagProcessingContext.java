@@ -7,17 +7,6 @@ import org.springframework.ai.document.Document;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Контекстный объект, передающий все необходимые данные между этапами
- * постобработки RAG-ответа.
- *
- * @param requestId     Уникальный идентификатор исходного HTTP-запроса.
- * @param originalQuery Оригинальный, немодифицированный запрос пользователя.
- * @param documents     Список документов, фактически использованных для генерации контекста.
- * @param prompt        Финальный промпт, отправленный в LLM.
- * @param response      Финальный ответ, полученный от LLM, в виде "чистого" доменного объекта {@link RagAnswer}.
- * @param sessionId     Идентификатор сессии, к которой относится взаимодействие.
- */
 public record RagProcessingContext(
         String requestId,
         String originalQuery,

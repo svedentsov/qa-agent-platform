@@ -8,31 +8,19 @@ import org.springframework.stereotype.Service;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Сервис для применения техник дифференциальной приватности к статистическому профилю.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DifferentialPrivacyService {
 
-    /**
-     * Применяет "зашумление" к статистическому профилю для обеспечения приватности.
-     *
-     * @param profile Исходный статистический профиль.
-     * @param epsilon Параметр приватности (бюджет).
-     * @return Новый, "приватный" статистический профиль.
-     */
     public DataProfile privatize(DataProfile profile, double epsilon) {
         log.info("Применение дифференциальной приватности к профилю с epsilon={}", epsilon);
 
-        // Mock-логика: просто немного изменяем счетчики, чтобы симулировать шум.
         Map<String, DataProfile.ColumnProfile> privateColumnProfiles = new HashMap<>();
         profile.getColumnProfiles().forEach((name, colProfile) -> {
             Map<String, Long> noisyCounts = new HashMap<>();
             if (colProfile.getValueCounts() != null) {
                 colProfile.getValueCounts().forEach((value, count) -> {
-                    // Симулируем добавление шума Лапласа
                     long noise = (long) (Math.random() * (1 / epsilon) * 2 - (1 / epsilon));
                     noisyCounts.put(value, Math.max(0, count + noise));
                 });

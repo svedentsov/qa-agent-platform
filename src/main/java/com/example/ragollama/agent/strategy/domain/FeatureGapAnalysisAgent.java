@@ -22,9 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Мета-агент, который анализирует рынок, сравнивая фичи своего продукта с конкурентом.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,33 +33,21 @@ public class FeatureGapAnalysisAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "feature-gap-analyzer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Сравнивает фичи нашего продукта с конкурентом и находит пробелы.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("scrapedText");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String competitorText = (String) context.payload().get("scrapedText");

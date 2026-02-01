@@ -20,14 +20,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент для анализа первопричины (Root Cause Analysis) падения тестов.
- * <p>
- * Этот агент является финальным шагом в сложном конвейере. Он собирает
- * все "улики" (стек-трейс, diff кода, логи), подготовленные предыдущими
- * агентами и начальным контекстом, и использует LLM для их комплексного
- * анализа и вынесения вердикта.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)

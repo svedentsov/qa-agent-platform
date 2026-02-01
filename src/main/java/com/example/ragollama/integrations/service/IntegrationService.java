@@ -4,7 +4,6 @@ import com.example.ragollama.integrations.api.dto.IntegrationDto;
 import com.example.ragollama.integrations.domain.IntegrationConfig;
 import com.example.ragollama.integrations.domain.IntegrationRepository;
 import com.example.ragollama.shared.security.EncryptionService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +23,6 @@ public class IntegrationService {
     private final IntegrationRepository repository;
     private final EncryptionService encryptionService;
     private final WebClient.Builder webClientBuilder;
-    private final ObjectMapper objectMapper;
 
     @Transactional(readOnly = true)
     public Flux<IntegrationDto> getAll() {
@@ -55,16 +53,12 @@ public class IntegrationService {
                     entity.setSyncStartDate(dto.syncStartDate());
                     entity.setAccessRoles(dto.accessRoles());
                     entity.setActive(true);
-
-                    // Обновляем токен только если он пришел (не пустой и не маскированный)
                     if (dto.token() != null && !dto.token().contains("****") && !dto.token().isBlank()) {
                         entity.setEncryptedToken(encryptionService.encrypt(dto.token()));
                     }
-
                     if (dto.customParams() != null) {
                         entity.setCustomParams(Json.of(dto.customParams()));
                     }
-
                     return repository.save(entity);
                 })
                 .map(this::toDto);

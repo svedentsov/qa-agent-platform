@@ -17,9 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * L3 Агент-Специалист ("Редактор"), отвечающий за исправление ответов, не прошедших валидацию.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -44,30 +41,18 @@ public class RagAnswerRefinerAgent implements ToolAgent {
         return context.payload().containsKey("ragFlowContext");
     }
 
-    /**
-     * Выполняет процедуру исправления (Refinement).
-     *
-     * @param originalAnswer Исходный объект ответа (содержащий галлюцинации).
-     * @param question       Вопрос пользователя.
-     * @param documents      Список документов контекста.
-     * @return {@link Mono} с новым, исправленным объектом {@link RagAnswer}.
-     */
     public Mono<RagAnswer> refine(RagAnswer originalAnswer, String question, List<Document> documents) {
         ValidationReport report = originalAnswer.validationReport();
         if (report == null || report.isValid()) {
             return Mono.just(originalAnswer);
         }
-
         log.info("Запуск процедуры самокоррекции (Self-Correction) для ответа. Найдено проблем: {}", report.findings().size());
-
         String contextStr = documents.stream()
                 .map(doc -> String.format("<doc id=\"%s\">%s</doc>", doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
-
         String findingsStr = report.findings().stream()
                 .map(f -> String.format("- [%s] %s", f.type(), f.description()))
                 .collect(Collectors.joining("\n"));
-
         return promptService.renderAsync("ragAnswerRefinementPrompt", Map.of(
                         "question", question,
                         "context", contextStr,
@@ -78,17 +63,12 @@ public class RagAnswerRefinerAgent implements ToolAgent {
                 .map(tuple -> {
                     String refinedText = tuple.getT1();
                     log.info("Ответ успешно переписан 'Редактором'.");
-
-                    // Возвращаем новый ответ, сохраняя метаданные (цитаты и историю), 
-                    // но обновляя текст и сбрасывая отчет валидации (так как мы считаем новую версию "чистой" 
-                    // или требующей новой проверки, если бы мы делали цикл).
                     return new RagAnswer(
                             refinedText,
                             originalAnswer.sourceCitations(),
                             originalAnswer.queryFormationHistory(),
-                            originalAnswer.finalPrompt(), // Можно обновить промпт, если нужно
+                            originalAnswer.finalPrompt(),
                             originalAnswer.trustScoreReport(),
-                            // Помечаем как исправленный, но без нового отчета валидации (в этом цикле)
                             new ValidationReport(true, List.of())
                     );
                 });

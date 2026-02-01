@@ -22,10 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который проверяет измененный код на соответствие
- * политикам конфиденциальности и обработки персональных данных (PII).
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -12,9 +12,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Сервис для сборки контекста с учетом лимита токенов.
- */
 @Service
 @Slf4j
 public class ContextAssemblerService {
@@ -23,7 +20,6 @@ public class ContextAssemblerService {
     private final ContextArrangementStrategy arrangementStrategy;
     private final int maxContextTokens;
 
-    // Резерв на системный промпт и вопрос пользователя
     private static final int SYSTEM_PROMPT_RESERVE = 500;
 
     public ContextAssemblerService(
@@ -50,20 +46,18 @@ public class ContextAssemblerService {
         int currentTokens = 0;
         for (Document doc : arrangedDocs) {
             String text = doc.getText();
-            // Добавляем небольшую наценку на XML-теги (<doc id=...>)
             int docTokens = tokenizationService.countTokens(text) + 20;
             if (currentTokens + docTokens <= maxContextTokens) {
                 resultDocs.add(doc);
                 currentTokens += docTokens;
             } else {
-                // Документ не влезает целиком. Проверяем, сколько места осталось.
                 int spaceLeft = maxContextTokens - currentTokens;
-                if (spaceLeft > 50) { // Если осталось место хотя бы на 50 токенов
+                if (spaceLeft > 50) {
                     log.debug("Документ {} усекается, чтобы влезть в окно (осталось {} токенов).", doc.getId(), spaceLeft);
-                    String truncatedText = tokenizationService.truncate(text, spaceLeft - 25); // -25 на обертку
+                    String truncatedText = tokenizationService.truncate(text, spaceLeft - 25);
                     resultDocs.add(new Document(truncatedText, doc.getMetadata()));
                 }
-                break; // Контекст заполнен
+                break;
             }
         }
 

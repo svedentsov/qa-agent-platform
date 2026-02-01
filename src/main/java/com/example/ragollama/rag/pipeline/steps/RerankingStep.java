@@ -14,10 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Шаг RAG-конвейера, отвечающий за переранжирование найденных документов
- * для повышения их итоговой релевантности.
- */
 @Component
 @Order(25)
 @Slf4j
@@ -27,9 +23,6 @@ public class RerankingStep implements RagPipelineStep {
     private final RerankingService rerankingService;
     private final TaskLifecycleService taskLifecycleService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         if (context.retrievedDocuments().isEmpty()) {

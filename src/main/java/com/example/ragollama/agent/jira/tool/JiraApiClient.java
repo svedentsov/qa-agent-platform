@@ -11,13 +11,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Клиент для взаимодействия с Jira Cloud REST API.
- * <p>
- * Инкапсулирует логику HTTP-запросов к Jira, используя неблокирующий
- * {@link WebClient}. Все публичные методы защищены механизмами
- * отказоустойчивости Resilience4j (Retry, Circuit Breaker, Timeout).
- */
 @Slf4j
 @Service
 public class JiraApiClient {

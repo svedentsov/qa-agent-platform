@@ -7,9 +7,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-сборщик, имитирующий получение метрик жизненного цикла задач из Jira.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)

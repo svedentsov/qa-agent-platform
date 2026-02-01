@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для проведения A/B-тестирования промптов.
- */
 @Component
 @RequiredArgsConstructor
 public class PromptTestingPipeline implements AgentPipeline {
@@ -19,25 +16,11 @@ public class PromptTestingPipeline implements AgentPipeline {
     private final PromptTestManagerAgent testManagerAgent;
     private final ExperimentAnalysisAgent analysisAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "prompt-testing-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет два последовательных этапа:
-     * <ol>
-     *     <li>Запуск A/B-теста.</li>
-     *     <li>Анализ результатов и объявление победителя.</li>
-     * </ol>
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

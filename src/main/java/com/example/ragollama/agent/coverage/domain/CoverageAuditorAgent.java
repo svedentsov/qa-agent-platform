@@ -13,12 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, который выполняет аудит тестового покрытия для измененных файлов.
- * <p>
- * Сопоставляет список измененных файлов с данными из отчета о покрытии
- * и классифицирует каждый файл по уровню риска.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -50,7 +44,7 @@ public class CoverageAuditorAgent implements ToolAgent {
             Map<String, Double> coverageData = jacocoReportParser.parse(jacocoReport);
 
             List<FileCoverageRisk> risks = changedFiles.stream()
-                    .filter(file -> file.startsWith("src/main/java")) // Анализируем только исходный код
+                    .filter(file -> file.startsWith("src/main/java"))
                     .map(file -> {
                         double coverage = coverageData.getOrDefault(file, 0.0);
                         FileCoverageRisk.RiskLevel riskLevel;

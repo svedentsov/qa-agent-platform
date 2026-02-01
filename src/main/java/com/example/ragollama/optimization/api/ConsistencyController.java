@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, отвечающих за проверку консистентности базы знаний.
- */
 @RestController
 @RequestMapping("/api/v1/consistency")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ConsistencyController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер для проверки одного утверждения на консистентность.
-     *
-     * @param request DTO с утверждением для проверки.
-     * @return {@link Mono} с финальным отчетом о консистентности.
-     */
     @PostMapping("/check")
     @Operation(summary = "Проверить утверждение на консистентность по всем источникам")
     public Mono<List<AgentResult>> checkConsistency(@Valid @RequestBody ConsistencyCheckRequest request) {

@@ -8,22 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Детерминированный сервис для выполнения статистического анализа дрейфа признаков.
- */
 @Slf4j
 @Service
 public class FeatureDriftAnalysisService {
 
-    private static final double EPSILON = 1e-10; // Для предотвращения деления на ноль
+    private static final double EPSILON = 1e-10;
 
-    /**
-     * Анализирует два набора данных и вычисляет метрики дрейфа для каждого признака.
-     *
-     * @param baselineData   Эталонный набор данных.
-     * @param productionData Текущий набор данных.
-     * @return Список результатов анализа для каждого общего признака.
-     */
     public List<DriftAnalysisResult> analyze(List<Map<String, Object>> baselineData, List<Map<String, Object>> productionData) {
         if (baselineData.isEmpty() || productionData.isEmpty()) {
             return List.of();
@@ -39,9 +29,6 @@ public class FeatureDriftAnalysisService {
     }
 
     private DriftAnalysisResult calculatePsiForFeature(String feature, List<Map<String, Object>> baseline, List<Map<String, Object>> production) {
-        // ... Здесь должна быть сложная логика биннинга для числовых данных ...
-        // Для простоты, мы реализуем PSI только для категориальных данных.
-
         Map<Object, Long> baselineCounts = baseline.stream()
                 .collect(Collectors.groupingBy(row -> row.get(feature), Collectors.counting()));
         Map<Object, Long> productionCounts = production.stream()

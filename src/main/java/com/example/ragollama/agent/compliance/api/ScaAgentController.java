@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, выполняющих анализ состава ПО (SCA).
- */
 @RestController
 @RequestMapping("/api/v1/agents/sca")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ScaAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для анализа лицензий зависимостей на соответствие политике.
-     *
-     * @param request DTO с содержимым файла сборки и политикой лицензирования.
-     * @return {@link Mono} с финальным отчетом о соответствии.
-     */
     @PostMapping("/scan-licenses")
     @Operation(summary = "Проверить лицензии зависимостей на соответствие политике")
     public Mono<List<AgentResult>> scanLicenses(@Valid @RequestBody ScaRequest request) {

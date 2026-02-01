@@ -13,10 +13,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-исполнитель, который создает задачу в Jira на основе
- * найденного противоречия в базе знаний.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -24,33 +20,21 @@ public class CurationActionAgent implements ToolAgent {
 
     private final JiraTicketCreatorAgent jiraTicketCreatorAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "curation-action";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Создает задачу в Jira на исправление противоречия в базе знаний.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("contradictionDetails");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         ContradictionResult contradiction = (ContradictionResult) context.payload().get("contradictionDetails");

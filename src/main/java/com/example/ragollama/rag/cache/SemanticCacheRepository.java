@@ -17,10 +17,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Репозиторий для работы с семантическим кешем.
- * Использует нативные SQL-запросы для векторных операций.
- */
 @Slf4j
 @Repository
 @RequiredArgsConstructor
@@ -29,9 +25,6 @@ public class SemanticCacheRepository {
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Ищет наиболее похожую запись в кеше.
-     */
     public Mono<SemanticCacheEntry> findSimilar(float[] embedding, double threshold) {
         String vectorStr = Arrays.toString(embedding);
         String sql = """
@@ -71,9 +64,6 @@ public class SemanticCacheRepository {
                 .one();
     }
 
-    /**
-     * Сохраняет новую запись в кеш.
-     */
     public Mono<Void> save(String queryText, float[] embedding, String answerText, List<SourceCitation> citations) {
         String vectorStr = Arrays.toString(embedding);
         String citationsJson;
@@ -96,9 +86,6 @@ public class SemanticCacheRepository {
                 .then();
     }
 
-    /**
-     * Обновляет статистику использования записи кеша.
-     */
     public Mono<Void> updateHit(UUID id) {
         String sql = "UPDATE semantic_cache SET hit_count = hit_count + 1, last_accessed_at = NOW() WHERE id = :id";
         return databaseClient.sql(sql)
@@ -106,10 +93,6 @@ public class SemanticCacheRepository {
                 .then();
     }
 
-    /**
-     * Удаляет все записи из таблицы semantic_cache.
-     * Используется для административного сброса кэша.
-     */
     public Mono<Void> deleteAll() {
         log.warn("Полная очистка таблицы semantic_cache.");
         return databaseClient.sql("TRUNCATE TABLE semantic_cache")

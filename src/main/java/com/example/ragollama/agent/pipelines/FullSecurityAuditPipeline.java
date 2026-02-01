@@ -13,9 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер, реализующий полный, многовекторный аудит безопасности.
- */
 @Component
 @RequiredArgsConstructor
 public class FullSecurityAuditPipeline implements AgentPipeline {
@@ -27,25 +24,11 @@ public class FullSecurityAuditPipeline implements AgentPipeline {
     private final PrivacyComplianceAgent privacyComplianceAgent;
     private final SecurityReportAggregatorAgent aggregatorAgent;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "full-security-audit-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет четыре этапа:
-     * 1. Получение измененных файлов.
-     * 2. Параллельный запуск первичных анализаторов кода (SAST, RBAC, PII).
-     * 3. Запуск анализатора рисков, который зависит от результатов RBAC-экстрактора.
-     * 4. Финальная агрегация всех отчетов.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

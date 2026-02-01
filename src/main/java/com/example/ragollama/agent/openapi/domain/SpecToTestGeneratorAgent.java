@@ -18,10 +18,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * QA-агент, который генерирует исполняемый код API-тестов
- * на основе OpenAPI спецификации.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

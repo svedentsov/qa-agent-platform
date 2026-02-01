@@ -22,12 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент, реализующий цикл самокорректирующегося поиска (Self-Correcting Retrieval).
- * <p>
- * Оценивает найденные документы и, при необходимости, переформулирует запрос для повторного поиска,
- * повышая надежность и качество извлечения информации.
- */
 @Slf4j
 @Service
 @AgentMetadata(level = AgentLevel.L2)
@@ -44,16 +38,6 @@ public class ReflectiveRetrieverAgent {
     private record JudgeResult(boolean isSufficient, String reasoning) {
     }
 
-    /**
-     * Запускает итеративный процесс поиска с самокоррекцией.
-     *
-     * @param queries       Обработанные запросы для поиска.
-     * @param originalQuery Оригинальный запрос пользователя для контекста.
-     * @param topK          Количество извлекаемых документов.
-     * @param threshold     Порог схожести.
-     * @param filter        Фильтр метаданных.
-     * @return {@link Mono} со списком финальных документов.
-     */
     public Mono<List<Document>> retrieve(@Nullable ProcessedQueries queries, String originalQuery, int topK, double threshold, Filter.Expression filter) {
         return performRetrievalAttempt(queries, originalQuery, topK, threshold, filter, 1);
     }

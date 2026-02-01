@@ -22,11 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент, выполняющий статическое сканирование безопасности (SAST)
- * измененного кода с помощью LLM. Он ищет уязвимости, соответствующие
- * общепринятым стандартам, таким как OWASP Top 10.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -39,33 +34,21 @@ public class SastAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "sast";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Выполняет статическое сканирование (SAST) измененного Java-кода на предмет уязвимостей.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

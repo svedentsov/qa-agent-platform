@@ -25,9 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Шаг RAG-конвейера "AI-Критик", отвечающий за валидацию сгенерированного ответа.
- */
 @Component
 @Order(70)
 @Slf4j
@@ -40,7 +37,6 @@ public class ResponseValidationStep implements RagPipelineStep {
     private final TaskLifecycleService taskLifecycleService;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    // Фразы-маркеры, указывающие на отказ от ответа.
     private static final List<String> REFUSAL_PHRASES = List.of(
             "я не нашел", "информация отсутствует", "нет данных", "i don't know", "i cannot find"
     );
@@ -64,7 +60,6 @@ public class ResponseValidationStep implements RagPipelineStep {
     public Mono<RagFlowContext> process(RagFlowContext context) {
         String answerText = context.finalAnswer() != null ? context.finalAnswer().answer() : "";
 
-        // Оптимизация: Пропускаем валидацию для пустых ответов или отказов
         if (answerText.isBlank() || isRefusal(answerText) || context.rerankedDocuments().isEmpty()) {
             log.debug("Валидация пропущена (ответ пустой, отказ или нет контекста).");
             return Mono.just(context);
@@ -72,7 +67,6 @@ public class ResponseValidationStep implements RagPipelineStep {
 
         log.info("Шаг [70] Response Validation: запуск AI-критика...");
 
-        // Уведомляем пользователя
         taskLifecycleService.getActiveTaskForSession(context.sessionId())
                 .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверяю факты...")))
                 .subscribe();
@@ -81,7 +75,6 @@ public class ResponseValidationStep implements RagPipelineStep {
                 .map(doc -> String.format("<doc id=\"%s\">%s</doc>", doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
 
-        // Используем более быструю модель (FAST_RELIABLE) для валидации, это дешевле
         return promptService.renderAsync("responseValidatorPrompt", Map.of(
                         "question", context.originalQuery(),
                         "context", contextForPrompt,
@@ -121,7 +114,6 @@ public class ResponseValidationStep implements RagPipelineStep {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             return objectMapper.readValue(cleanedJson, ValidationReport.class);
         } catch (JsonProcessingException e) {
-            // Не падаем, если валидатор вернул мусор. Возвращаем "успешный" отчет-заглушку, но логируем ошибку.
             log.error("Не удалось распарсить JSON валидатора: {}", jsonResponse);
             return new ValidationReport(true, Collections.emptyList());
         }

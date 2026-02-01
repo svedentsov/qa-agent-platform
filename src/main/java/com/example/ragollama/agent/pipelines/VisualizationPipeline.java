@@ -12,6 +12,7 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class VisualizationPipeline implements AgentPipeline {
+
     private final DataSummarizerAgent dataSummarizerAgent;
     private final ChartGeneratorAgent chartGeneratorAgent;
 
@@ -20,14 +21,6 @@ public class VisualizationPipeline implements AgentPipeline {
         return "visualization-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет два последовательных этапа: сначала агрегация данных,
-     * затем генерация визуализации на их основе.
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

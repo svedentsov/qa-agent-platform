@@ -19,9 +19,6 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.Map;
 
-/**
- * AI-агент, выполняющий роль стратегического аналитика на уровне всей организации.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -33,33 +30,21 @@ public class FederatedInsightsAgent implements QaAgent {
     private final ObjectMapper objectMapper;
     private final AsyncTaskExecutor applicationTaskExecutor;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "federated-insights";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует и сравнивает метрики качества по всем проектам, генерирует стратегический отчет.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(analyticsService::getProjectHealthSummaries)

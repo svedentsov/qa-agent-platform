@@ -9,9 +9,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность TestRunMetric, адаптированная для R2DBC.
- */
 @Table("test_run_metrics")
 @Getter
 @Setter

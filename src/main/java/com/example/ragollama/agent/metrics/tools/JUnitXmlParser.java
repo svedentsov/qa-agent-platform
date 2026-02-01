@@ -15,26 +15,12 @@ import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Инфраструктурный сервис для парсинга XML-отчетов в формате JUnit.
- * <p>
- * Преобразует XML-структуру в список типизированных Java-объектов,
- * извлекая всю необходимую информацию о каждом тест-кейсе, включая
- * статус, детали ошибки и время выполнения.
- */
 @Slf4j
 @Service
 public class JUnitXmlParser {
 
     private final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 
-    /**
-     * Парсит содержимое JUnit XML и преобразует его в список объектов {@link TestResult}.
-     *
-     * @param xmlContent Строка, содержащая XML-отчет.
-     * @return Список результатов тестов. Возвращает пустой список, если xmlContent пуст или невалиден.
-     * @throws ProcessingException если происходит критическая, непредвиденная ошибка парсинга.
-     */
     public List<TestResult> parse(String xmlContent) {
         List<TestResult> results = new ArrayList<>();
         if (xmlContent == null || xmlContent.isBlank()) {

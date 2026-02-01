@@ -21,10 +21,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент ("Хранитель Знаний"), который проактивно ищет семантические
- * противоречия между документами в базе знаний.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -37,39 +33,27 @@ public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "knowledge-consistency-guardian";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Проактивно ищет противоречия между похожими документами в базе знаний.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
             List<Document> randomDocList = vectorStore.similaritySearch(SearchRequest.builder().query("*").topK(1).build());
             if (randomDocList.isEmpty()) {
-                return null; // Сигнал пустоты
+                return null;
             }
             return randomDocList.get(0);
         }).flatMap(docA -> {

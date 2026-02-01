@@ -11,10 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Аспект для перехвата выполнения всех QaAgent-ов и регистрации
- * событий успеха/неудачи в CoreEmotionStateService с полным контекстом.
- */
 @Aspect
 @Component
 @Slf4j
@@ -23,13 +19,6 @@ public class AutonomousAgentAspect {
 
     private final CoreEmotionStateService emotionStateService;
 
-    /**
-     * Совет, который оборачивает выполнение метода execute() любого QaAgent.
-     *
-     * @param joinPoint Точка соединения.
-     * @return Результат выполнения метода.
-     * @throws Throwable если выполнение завершилось исключением.
-     */
     @Around("execution(* com.example.ragollama.agent.QaAgent.execute(..))")
     public Object trackAgentExecution(ProceedingJoinPoint joinPoint) throws Throwable {
         String agentName = joinPoint.getTarget().getClass().getSimpleName();

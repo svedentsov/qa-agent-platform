@@ -16,10 +16,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который генерирует код fuzzing-теста на основе правил RBAC
- * и сгенерированных "персон".
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

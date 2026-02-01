@@ -18,9 +18,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, который проверяет изменения в DTO на обратную совместимость.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

@@ -26,9 +26,6 @@ public class IntegrationSyncScheduler {
     private final ConfluenceCrawlerService confluenceCrawlerService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Запускается каждую минуту для проверки интеграций, готовых к запуску.
-     */
     @Scheduled(fixedDelay = 60000)
     public void scheduleIntegrations() {
         integrationRepository.findAll()
@@ -45,18 +42,12 @@ public class IntegrationSyncScheduler {
         if (config.getSyncFrequency() == null || "Вручную".equalsIgnoreCase(config.getSyncFrequency())) {
             return false;
         }
-
-        OffsetDateTime lastRun = config.getUpdatedAt(); // Или добавить поле last_sync_at
-        // Для простоты используем updatedAt как маркер последнего запуска. 
-        // В продакшене лучше иметь отдельное поле lastSyncAttemptAt.
-
+        OffsetDateTime lastRun = config.getUpdatedAt();
         try {
-            // Если cron, парсим и проверяем
             CronExpression cron = CronExpression.parse(config.getSyncFrequency());
             OffsetDateTime nextRun = cron.next(lastRun);
             return nextRun != null && nextRun.isBefore(OffsetDateTime.now());
         } catch (IllegalArgumentException e) {
-            // Если это не крон, а алиас (как в нашем UI "Ежедневно")
             return checkAliasFrequency(config.getSyncFrequency(), lastRun);
         }
     }
@@ -67,34 +58,28 @@ public class IntegrationSyncScheduler {
             case "Ежечасно" -> lastRun.plusHours(1).isBefore(now);
             case "Ежедневно" -> lastRun.plusDays(1).isBefore(now);
             case "Еженедельно" -> lastRun.plusWeeks(1).isBefore(now);
-            default -> false; // Неизвестный формат
+            default -> false;
         };
     }
 
     private Mono<Boolean> triggerIntegration(IntegrationConfig config) {
         log.info("Планировщик: запуск интеграции '{}' ({})", config.getName(), config.getType());
-
         if (config.getType() == IntegrationConfig.IntegrationType.CONFLUENCE) {
             return triggerConfluence(config);
         }
-
-        // Тут можно добавить GITHUB, JIRA и т.д.
         return Mono.just(false);
     }
 
     private Mono<Boolean> triggerConfluence(IntegrationConfig config) {
         try {
-            // Извлекаем spaceKey из customParams JSON
             String json = config.getCustomParams() != null ? config.getCustomParams().asString() : "{}";
             Map params = objectMapper.readValue(json, Map.class);
             String spaceKey = (String) params.get("spaceKey");
-            String category = "docs"; // Можно также вынести в настройки
-
+            String category = "docs";
             if (spaceKey == null || spaceKey.isBlank()) {
                 log.warn("Интеграция {} пропущена: не задан Space Key", config.getName());
                 return Mono.just(false);
             }
-
             return confluenceCrawlerService.crawlSpaceAsync(spaceKey, category, config.getId());
         } catch (Exception e) {
             log.error("Ошибка парсинга параметров для интеграции {}", config.getId(), e);

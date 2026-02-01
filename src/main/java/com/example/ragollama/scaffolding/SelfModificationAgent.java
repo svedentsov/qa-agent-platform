@@ -21,9 +21,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент для внесения изменений в собственную кодовую базу.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -53,10 +50,6 @@ public class SelfModificationAgent implements ToolAgent {
                 context.payload().containsKey("patch_content");
     }
 
-    /**
-     * Критически важная проверка безопасности.
-     * Любая модификация кода должна быть одобрена оператором.
-     */
     @Override
     public boolean requiresApproval() {
         return true;
@@ -64,8 +57,6 @@ public class SelfModificationAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        // Логика "эмоциональной блокировки" удалена.
-        // Мы доверяем механизму requiresApproval() и валидации путей.
         return applyPatch(context);
     }
 

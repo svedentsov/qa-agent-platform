@@ -17,12 +17,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Обработчик для намерения "BUG_ANALYSIS".
- * <p>
- * Этот обработчик является адаптером, который преобразует универсальный запрос
- * в специфический контекст, ожидаемый конвейером анализа багов, и затем запускает его выполнение.
- */
 @Service
 @RequiredArgsConstructor
 public class BugAnalysisIntentHandler implements IntentHandler {
@@ -30,17 +24,11 @@ public class BugAnalysisIntentHandler implements IntentHandler {
     private final AgentOrchestratorService orchestratorService;
     private final BugAnalysisMapper bugAnalysisMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public QueryIntent canHandle() {
         return QueryIntent.BUG_ANALYSIS;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         AgentContext bugAnalysisContext = new AgentContext(Map.of("rawReportText", request.query()));
@@ -50,12 +38,8 @@ public class BugAnalysisIntentHandler implements IntentHandler {
                 .toFuture();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        // Потоковая обработка для анализа бага не имеет смысла, эмулируем поток из одного элемента.
         return Mono.fromFuture(() -> handleSync(request, taskId))
                 .map(UniversalResponse::from)
                 .flux();

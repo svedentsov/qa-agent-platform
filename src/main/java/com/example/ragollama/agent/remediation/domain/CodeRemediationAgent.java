@@ -21,9 +21,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * AI-агент, который генерирует исправления для обнаруженных проблем в коде.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

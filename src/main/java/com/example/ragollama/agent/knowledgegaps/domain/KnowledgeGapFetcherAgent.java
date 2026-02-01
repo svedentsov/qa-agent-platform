@@ -11,9 +11,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Агент-инструмент для сбора данных о пробелах в знаниях, адаптированный для R2DBC.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

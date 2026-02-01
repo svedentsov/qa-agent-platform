@@ -13,11 +13,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Сущность для хранения полного аудиторского следа RAG-взаимодействия.
- * Включает в себя всю информацию, необходимую для отладки, анализа и
- * обеспечения трассируемости ответов.
- */
 @Getter
 @Builder
 @NoArgsConstructor

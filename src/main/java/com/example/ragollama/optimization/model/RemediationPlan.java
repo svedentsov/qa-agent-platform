@@ -6,9 +6,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 import java.util.Map;
 
-/**
- * DTO, представляющий план по исправлению сбоя, сгенерированный ErrorHandlerAgent.
- */
 @Schema(description = "План по исправлению сбоя, сгенерированный AI")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record RemediationPlan(
@@ -19,18 +16,8 @@ public record RemediationPlan(
         @Schema(description = "Карта с новыми или измененными аргументами для действия RETRY_WITH_FIX")
         Map<String, Object> modifiedArguments
 ) implements Serializable {
-
-    /**
-     * Перечисление возможных действий по исправлению.
-     */
     public enum ActionType {
-        /**
-         * Повторить выполнение шага с исправленными аргументами.
-         */
         RETRY_WITH_FIX,
-        /**
-         * Признать невозможность автоматического исправления и завершить конвейер.
-         */
         FAIL_GRACEFULLY
     }
 }

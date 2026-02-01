@@ -7,16 +7,6 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 
-/**
- * DTO для запроса на загрузку нового документа в систему.
- *
- * @param sourceName      Уникальное имя или идентификатор источника документа.
- * @param text            Полный текст документа для индексации.
- * @param metadata        Опциональная карта с дополнительными бизнес-метаданными.
- * @param isPublic        Флаг, указывающий, является ли документ общедоступным.
- * @param allowedRoles    Список ролей, которым разрешен доступ к этому документу.
- * @param versionMetadata Карта с метаданными о версии источника (например, `{"commit_sha": "...", "last_modified": "..."}`).
- */
 @Schema(description = "DTO для загрузки нового документа для RAG с контролем доступа и версионированием")
 public record DocumentIngestionRequest(
         @Schema(description = "Имя источника документа", requiredMode = Schema.RequiredMode.REQUIRED, example = "JIRA-123.txt")

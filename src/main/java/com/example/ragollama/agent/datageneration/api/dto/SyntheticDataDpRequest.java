@@ -10,17 +10,9 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на генерацию синтетических данных с дифференциальной приватностью.
- *
- * @param sourceSqlQuery SQL-запрос, который выбирает исходный набор данных для анализа.
- * @param recordCount    Количество синтетических записей, которое необходимо сгенерировать.
- * @param epsilon        Параметр приватности (чем меньше, тем выше приватность и больше "шума").
- */
 @Schema(description = "DTO для запроса на генерацию синтетических данных (DP)")
 public record SyntheticDataDpRequest(
-        @Schema(description = "SQL-запрос для выборки исходных данных", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "SELECT id, name, email, region, last_login FROM users WHERE region = 'EU'")
+        @Schema(description = "SQL-запрос для выборки исходных данных", requiredMode = Schema.RequiredMode.REQUIRED, example = "SELECT id, name, email, region, last_login FROM users WHERE region = 'EU'")
         @NotBlank @Length(min = 20)
         String sourceSqlQuery,
 
@@ -32,11 +24,6 @@ public record SyntheticDataDpRequest(
         @NotNull
         Double epsilon
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "sourceSqlQuery", this.sourceSqlQuery,

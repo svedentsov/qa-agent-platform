@@ -12,12 +12,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/**
- * Сервис для обработки решений человека-рецензента, адаптированный для R2DBC.
- * <p>
- * Теперь использует унифицированный {@link AgentOrchestratorService} для возобновления
- * и отклонения выполнения конвейеров.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -26,23 +20,11 @@ public class ReviewService {
     private final ExecutionStateRepository executionStateRepository;
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Обрабатывает утверждение конвейера.
-     *
-     * @param executionId ID конвейера.
-     * @return {@link Mono}, завершающийся после выполнения операции.
-     */
     public Mono<Void> approve(UUID executionId) {
         log.info("Выполнение {} утверждено пользователем. Запуск возобновления...", executionId);
         return orchestratorService.resumeExecution(executionId);
     }
 
-    /**
-     * Обрабатывает отклонение конвейера.
-     *
-     * @param executionId ID конвейера.
-     * @return {@link Mono}, завершающийся после выполнения операции.
-     */
     @Transactional
     public Mono<Void> reject(UUID executionId) {
         return findAndValidateState(executionId)
@@ -54,12 +36,6 @@ public class ReviewService {
                 .then();
     }
 
-    /**
-     * Находит и валидирует состояние конвейера перед изменением.
-     *
-     * @param executionId ID конвейера.
-     * @return {@link Mono} с найденным и валидным {@link ExecutionState}.
-     */
     private Mono<ExecutionState> findAndValidateState(UUID executionId) {
         return executionStateRepository.findById(executionId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Выполнение с ID " + executionId + " не найдено.")))

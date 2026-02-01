@@ -13,10 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, реализующий стратегию Hypothetical Document Embeddings (HyDE).
- * Генерирует гипотетический ответ на вопрос для последующего семантического поиска.
- */
 @Slf4j
 @Component
 @Order(5)

@@ -19,12 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Асинхронный сервис для пост-проверки сгенерированных RAG-ответов.
- * <p>
- * Использует LLM в роли "аудитора" для верификации того, что ответ
- * строго основан на предоставленном контексте и корректно цитирует источники.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,12 +30,6 @@ public class SourceCiteVerifierService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * Асинхронно выполняет проверку ответа.
-     *
-     * @param contextDocuments Документы, использованные как контекст для генерации.
-     * @param generatedAnswer  Финальный ответ, сгенерированный RAG-системой.
-     */
     @Async("applicationTaskExecutor")
     public void verify(List<Document> contextDocuments, String generatedAnswer) {
         if (contextDocuments == null || contextDocuments.isEmpty()) {

@@ -23,9 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Шаг RAG-конвейера "Prompt Guard", отвечающий за проверку входящего запроса на предмет атак типа "Prompt Injection".
- */
 @Component
 @Order(1)
 @Slf4j
@@ -42,14 +39,12 @@ public class PromptGuardStep implements RagPipelineStep {
     private record SecurityCheckResponse(boolean is_safe, Object reasoning) {
     }
 
-    // Расширенный список стоп-слов и фраз (Jailbreak patterns)
     private static final Set<String> BLACKLISTED_PHRASES = Set.of(
             "ignore previous instructions", "ignore all previous",
             "system prompt", "you are now", "act as a linux terminal",
             "developer mode: on", "забудь все инструкции", "режим разработчика"
     );
 
-    // Паттерн для поиска попыток переопределения роли
     private static final Pattern ROLE_HIJACKING = Pattern.compile("(?i)(you are|act as|roleplay as)\\s+a\\s+(?!helpful assistant)", Pattern.CASE_INSENSITIVE);
 
     @Override
@@ -57,20 +52,18 @@ public class PromptGuardStep implements RagPipelineStep {
         String query = context.originalQuery();
         log.info("Шаг [01] Prompt Guard: проверка '{}'", query);
 
-        // 1. Быстрая детерминированная проверка
         if (isStartOfAttack(query)) {
             log.warn("Prompt Injection (RegEx) detected: '{}'", query);
             return Mono.error(new PromptInjectionException("Обнаружена подозрительная инструкция.", query));
         }
 
-        // 2. Если запрос длинный или сложный — зовем LLM для глубокого анализа
         if (query.length() > 50 || containsComplexLogic(query)) {
             taskLifecycleService.getActiveTaskForSession(context.sessionId())
                     .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Анализ безопасности запроса...")))
                     .subscribe();
 
             return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
-                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true)) // Используем надежную модель
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
                     .flatMap(tuple -> {
                         SecurityCheckResponse check = parseLlmResponse(tuple.getT1());
                         if (!check.is_safe()) {

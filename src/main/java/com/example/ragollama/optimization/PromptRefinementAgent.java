@@ -20,12 +20,6 @@ import reactor.core.publisher.Mono;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/**
- * AI-агент, выступающий в роли "инженера по промптам".
- * <p>
- * Принимает на вход строго типизированный отчет об неэффективности и исходный текст промпта,
- * а затем генерирует улучшенную версию, которая должна решить обнаруженные проблемы.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,41 +29,27 @@ public class PromptRefinementAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "prompt-refinement";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует неэффективность и предлагает улучшение для промпта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().get("interactionAnalysis") instanceof InteractionAnalysisReport;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         InteractionAnalysisReport analysis = (InteractionAnalysisReport) context.payload().get("interactionAnalysis");
         String targetPromptName = "planningAgent";
         String originalPrompt;
         try {
-            // Чтение файла в ресурсах может быть блокирующим, но оно быстрое.
-            // Для идеального реактивного стиля можно обернуть в fromCallable.
             originalPrompt = new String(new ClassPathResource("prompts/planning-agent-prompt.ftl").getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             return Mono.error(new ProcessingException("Не удалось прочитать исходный промпт.", e));

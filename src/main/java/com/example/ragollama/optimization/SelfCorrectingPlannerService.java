@@ -23,13 +23,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L4 Сервис-оркестратор, реализующий итеративный, самокорректирующийся
- * процесс планирования рабочего процесса (workflow).
- * <p>
- * Этот сервис заменяет однократный вызов LLM на надежный цикл "генерация-проверка-исправление",
- * что значительно повышает отказоустойчивость автономной системы.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -44,17 +37,6 @@ public class SelfCorrectingPlannerService {
     private final JsonExtractorUtil jsonExtractorUtil;
     private final PlanValidatorAgent planValidator;
 
-    /**
-     * Создает валидный граф выполнения (DAG) для достижения высокоуровневой цели.
-     * <p>
-     * Реализует цикл самокоррекции: генерирует черновик плана, валидирует его,
-     * и в случае ошибок, отправляет его обратно LLM на исправление.
-     *
-     * @param goal    Задача на естественном языке.
-     * @param context Начальные данные для выполнения.
-     * @return {@link Mono} со списком узлов {@link ComputableGraph.Node}, представляющих валидный граф.
-     * @throws ProcessingException если не удалось сгенерировать валидный план за установленное число попыток.
-     */
     public Mono<List<ComputableGraph.Node>> createWorkflow(String goal, Map<String, Object> context) {
         return generatePlanAttempt(goal, context, null, null, 0);
     }
@@ -117,13 +99,6 @@ public class SelfCorrectingPlannerService {
         }
     }
 
-    /**
-     * Выполняет антихрупкий парсинг JSON-ответа от LLM.
-     *
-     * @param jsonResponse Сырой ответ от LLM.
-     * @return Список узлов workflow.
-     * @throws LlmJsonResponseParseException если не удалось извлечь валидный массив.
-     */
     private List<ComputableGraph.Node> parseWorkflow(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

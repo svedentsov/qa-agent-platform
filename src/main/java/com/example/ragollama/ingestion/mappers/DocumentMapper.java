@@ -9,18 +9,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Компонент-маппер, отвечающий за преобразование DTO в доменные сущности.
- */
 @Component
 public class DocumentMapper {
 
-    /**
-     * Преобразует DTO {@link DocumentIngestionRequest} в новую сущность {@link DocumentJob}.
-     *
-     * @param request DTO с данными для создания задачи.
-     * @return Новая, не сохраненная в БД, сущность {@link DocumentJob} со статусом PENDING и `id = null`.
-     */
     public DocumentJob toNewDocumentJob(DocumentIngestionRequest request) {
         Map<String, Object> finalMetadata = new HashMap<>();
         Optional.ofNullable(request.metadata()).ifPresent(finalMetadata::putAll);
@@ -32,7 +23,6 @@ public class DocumentMapper {
         }
 
         return DocumentJob.builder()
-                // ID НЕ устанавливается здесь. Он будет сгенерирован базой данных.
                 .sourceName(request.sourceName())
                 .textContent(request.text())
                 .status(JobStatus.PENDING)

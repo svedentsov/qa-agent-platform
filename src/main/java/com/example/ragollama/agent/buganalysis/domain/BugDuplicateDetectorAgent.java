@@ -21,9 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Агент для поиска дубликатов баг-репортов.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -33,7 +30,7 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final DuplicateAnalysisParser duplicateAnalysisParser;
-    private final ObjectMapper objectMapper; // Добавляем ObjectMapper для конвертации
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -47,19 +44,11 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        // Проверяем наличие ключа, а не тип, так как тип может быть Map после десериализации
         return context.payload().containsKey("bugReportSummary");
     }
 
-    /**
-     * Асинхронно выполняет полный конвейер анализа на дубликаты.
-     *
-     * @param context Контекст, содержащий `bugReportSummary`.
-     * @return {@link Mono} с результатом, содержащим вердикт и кандидатов.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        // Безопасное извлечение и конвертация данных
         Object rawSummary = context.payload().get("bugReportSummary");
         BugReportSummary summary;
 
@@ -67,7 +56,6 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
             if (rawSummary instanceof BugReportSummary s) {
                 summary = s;
             } else {
-                // Если данные пришли как Map (из JSON/DB), конвертируем их в DTO
                 summary = objectMapper.convertValue(rawSummary, BugReportSummary.class);
             }
         } catch (Exception e) {
@@ -77,7 +65,6 @@ public class BugDuplicateDetectorAgent implements ToolAgent {
 
         String searchQuery = summary.title();
 
-        // Используем final переменную для лямбды
         BugReportSummary finalSummary = summary;
 
         return findSimilarBugReports(searchQuery)

@@ -13,21 +13,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Сервис, отвечающий за мониторинг и управление состоянием доступных моделей в Ollama.
- */
 @Service
 @Slf4j
 public class OllamaModelManager {
     private final WebClient webClient;
     private final Mono<Set<String>> cachedModels;
 
-    /**
-     * Конструктор, инициализирующий WebClient и настраивающий кэширующий Mono.
-     *
-     * @param webClientBuilder WebClient.Builder из общей конфигурации.
-     * @param ollamaBaseUrl    URL-адрес сервиса Ollama.
-     */
     public OllamaModelManager(WebClient.Builder webClientBuilder,
                               @Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
         this.webClient = webClientBuilder.baseUrl(ollamaBaseUrl).build();
@@ -36,37 +27,17 @@ public class OllamaModelManager {
                 .cache(Duration.ofMinutes(5));
     }
 
-    /**
-     * DTO для десериализации корневого объекта ответа от Ollama /api/tags.
-     *
-     * @param models Список моделей.
-     */
     private record OllamaTagResponse(List<OllamaModel> models) {
     }
 
-    /**
-     * DTO для десериализации объекта одной модели.
-     *
-     * @param name Имя модели (например, 'llama3:latest').
-     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record OllamaModel(String name) {
     }
 
-    /**
-     * Возвращает кэшированный {@link Mono} со списком доступных моделей.
-     *
-     * @return {@link Mono}, который эммитит множество имен моделей.
-     */
     public Mono<Set<String>> getAvailableModels() {
         return this.cachedModels;
     }
 
-    /**
-     * Выполняет реальный HTTP-запрос к Ollama API для получения списка моделей.
-     *
-     * @return {@link Mono} с результатом запроса.
-     */
     private Mono<Set<String>> fetchAvailableModels() {
         log.info("Обновление кэша доступных моделей из Ollama...");
         return webClient.get()

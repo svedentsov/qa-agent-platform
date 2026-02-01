@@ -14,15 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, который анализирует неструктурированный текст баг-репорта
- * и преобразует его в четкий, структурированный формат.
- * <p>
- * Этот агент является первым шагом в конвейере анализа багов, подготавливая
- * качественные данные для последующих агентов, таких как детектор дубликатов.
- * Вся логика парсинга делегирована специализированному компоненту
- * {@link BugReportSummaryParser} для соблюдения SRP.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -32,37 +23,21 @@ public class BugReportSummarizerAgent implements ToolAgent {
     private final PromptService promptService;
     private final BugReportSummaryParser summaryParser;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "bug-report-summarizer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует и структурирует 'сырой' текст баг-репорта.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("rawReportText");
     }
 
-    /**
-     * Асинхронно выполняет структурирование текста.
-     *
-     * @param context Контекст, содержащий 'rawReportText'.
-     * @return {@link Mono} с результатом, обогащающим контекст
-     * структурированным отчетом для следующего агента.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String rawReportText = (String) context.payload().get("rawReportText");

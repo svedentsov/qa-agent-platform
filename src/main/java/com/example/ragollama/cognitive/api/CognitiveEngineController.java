@@ -16,9 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * API-контроллер для доступа к продвинутым когнитивным функциям.
- */
 @RestController
 @RequestMapping("/api/v1/cognitive-engine")
 @RequiredArgsConstructor
@@ -27,24 +24,12 @@ public class CognitiveEngineController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает "Движок Аналогий" для поиска творческого решения проблемы.
-     *
-     * @param request DTO с описанием проблемы.
-     * @return {@link Mono} с результатом работы {@code analogy-engine-agent}.
-     */
     @PostMapping("/find-analogy")
     @Operation(summary = "Найти творческое решение проблемы по аналогии")
     public Mono<List<AgentResult>> findAnalogy(@Valid @RequestBody AnalogyRequest request) {
         return orchestratorService.invoke("analogy-engine-pipeline", request.toAgentContext());
     }
 
-    /**
-     * Запускает симуляцию "Что если?" для гипотетической цели.
-     *
-     * @param request DTO с описанием гипотетической цели.
-     * @return {@link Mono} с результатом симуляции от {@code qualia-simulation-agent}.
-     */
     @PostMapping("/simulate")
     @Operation(summary = "Запустить симуляцию 'Что если?' для гипотетической цели")
     public Mono<List<AgentResult>> runSimulation(@Valid @RequestBody SimulationRequest request) {

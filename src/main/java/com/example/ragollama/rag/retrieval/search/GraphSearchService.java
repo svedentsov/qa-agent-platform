@@ -16,9 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для выполнения поиска в графе знаний.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -28,12 +25,6 @@ public class GraphSearchService {
     private final GraphQueryService graphQueryService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Выполняет поиск в графе на основе вопроса на естественном языке.
-     *
-     * @param query Вопрос пользователя.
-     * @return {@link Mono} со списком документов, представляющих результаты.
-     */
     public Mono<List<Document>> search(String query) {
         return cypherQueryGeneratorAgent.execute(new AgentContext(Map.of("question", query)))
                 .map(agentResult -> (String) agentResult.details().get("cypherQuery"))

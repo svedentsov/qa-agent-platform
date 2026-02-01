@@ -12,10 +12,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Строитель фильтров безопасности для RAG.
- * Гарантирует, что пользователь увидит только те документы, к которым у него есть доступ.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -23,36 +19,24 @@ public class RbacFilterBuilder {
 
     private final SecurityContextAccessor securityContext;
 
-    /**
-     * Строит выражение фильтра, объединяющее бизнес-фильтры и фильтры безопасности.
-     *
-     * @param businessFilter Исходный фильтр от бизнес-логики (может быть null).
-     * @return Mono с финальным выражением фильтра.
-     */
     public Mono<Expression> buildSecureFilter(Expression businessFilter) {
         return Mono.zip(securityContext.getCurrentUsername(), securityContext.getCurrentRoles())
                 .map(tuple -> {
                     String username = tuple.getT1();
                     List<String> roles = tuple.getT2();
 
-                    // 1. Публичные документы: metadata.is_public == true
                     Expression publicFilter = new Filter.Expression(
                             Filter.ExpressionType.EQ,
                             new Key("is_public"),
                             new Value(true)
                     );
 
-                    // 2. Личные документы: metadata.owner == username
                     Expression ownerFilter = new Filter.Expression(
                             Filter.ExpressionType.EQ,
                             new Key("owner"),
                             new Value(username)
                     );
 
-                    // 3. Ролевой доступ: metadata.allowed_roles IN [user_roles]
-                    // pgvector/Spring AI фильтры пока ограничены.
-                    // Часто используется `metadata.allowed_roles` как список строк.
-                    // Spring AI Filter API поддерживает оператор IN.
                     Expression roleFilter = null;
                     if (!roles.isEmpty()) {
                         roleFilter = new Filter.Expression(
@@ -62,7 +46,6 @@ public class RbacFilterBuilder {
                         );
                     }
 
-                    // Объединяем условия безопасности через OR: (public OR owner OR role)
                     Expression securityFilter = new Filter.Expression(
                             Filter.ExpressionType.OR,
                             publicFilter,
@@ -77,7 +60,6 @@ public class RbacFilterBuilder {
                         );
                     }
 
-                    // Объединяем с бизнес-фильтром через AND: (business) AND (security)
                     if (businessFilter != null) {
                         return new Filter.Expression(
                                 Filter.ExpressionType.AND,

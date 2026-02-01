@@ -13,10 +13,6 @@ import reactor.core.publisher.Mono;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * AI-агент, который оркестрирует запуск A/B-тестов для различных
- * конфигураций RAG-конвейера, собирая результаты для последующего анализа.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -24,37 +20,21 @@ public class ExperimentManagerAgent implements ToolAgent {
 
     private final IsolatedEvaluationRunner evaluationRunner;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "experiment-manager";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Оркестрирует запуск A/B-тестов для различных RAG-конфигураций.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("variants");
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Асинхронно запускает оценку для базовой конфигурации и для каждого
-     * варианта, а затем собирает все результаты в единую карту для
-     * передачи следующему агенту в конвейере.
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

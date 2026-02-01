@@ -17,9 +17,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * API-контроллер для управления файлами.
- */
 @RestController
 @RequestMapping("/api/v1/files")
 @RequiredArgsConstructor
@@ -28,16 +25,6 @@ public class FileManagerController {
 
     private final FileManagerService fileManagerService;
 
-    /**
-     * Получает страницу с метаданными файлов для текущего пользователя.
-     *
-     * @param page      Номер страницы (начиная с 0).
-     * @param size      Размер страницы.
-     * @param sort      Поле для сортировки.
-     * @param direction Направление сортировки (ASC/DESC).
-     * @param query     Поисковый запрос для фильтрации по имени.
-     * @return Mono с пагинированным ответом.
-     */
     @GetMapping
     @Operation(summary = "Получить список файлов с пагинацией, сортировкой и поиском")
     public Mono<Page<FileMetadata>> listFiles(
@@ -59,12 +46,6 @@ public class FileManagerController {
                 .map(metadata -> ResponseEntity.status(HttpStatus.CREATED).body(metadata));
     }
 
-    /**
-     * Удаляет несколько файлов по их ID.
-     *
-     * @param fileIds Список ID файлов для удаления.
-     * @return Mono с ResponseEntity со статусом 204.
-     */
     @DeleteMapping
     @Operation(summary = "Удалить несколько файлов")
     public Mono<ResponseEntity<Void>> deleteFiles(@RequestBody List<UUID> fileIds) {

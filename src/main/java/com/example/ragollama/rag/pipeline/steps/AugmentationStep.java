@@ -14,14 +14,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Шаг RAG-конвейера, отвечающий за финальное обогащение и сборку промпта.
- * <p>
- * Этот шаг оркестрирует работу всех "советников" ({@link RagAdvisor}), которые
- * добавляют в модель промпта различный динамический контекст (текущая дата,
- * саммари истории и т.д.). После этого он использует {@link PromptService}
- * для рендеринга финального текста промпта из шаблона и модели.
- */
 @Slf4j
 @Component
 @Order(38)
@@ -31,17 +23,12 @@ public class AugmentationStep implements RagPipelineStep {
     private final List<RagAdvisor> advisors;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("Шаг [38] Augmentation: запуск обогащения и сборки финального промпта...");
-        // 1. Запускаем все советники для обогащения модели промпта
         Mono<RagFlowContext> finalContextMono = Flux.fromIterable(advisors)
                 .reduce(Mono.just(context), (contextMono, advisor) -> contextMono.flatMap(advisor::advise))
                 .flatMap(mono -> mono);
-        // 2. После работы советников, собираем финальный промпт асинхронно
         return finalContextMono.flatMap(finalContext -> {
             String structuredContext = finalContext.compressedContext();
             if (structuredContext == null || structuredContext.isBlank()) {

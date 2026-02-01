@@ -7,16 +7,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для FeedbackLog.
- */
 @Repository
 public interface FeedbackLogRepository extends ReactiveCrudRepository<FeedbackLog, UUID> {
-    /**
-     * Находит запись обратной связи по идентификатору исходного запроса.
-     *
-     * @param requestId ID запроса (из X-Request-ID).
-     * @return Mono с найденной записью или пустой Mono.
-     */
     Mono<FeedbackLog> findByRequestId(String requestId);
 }

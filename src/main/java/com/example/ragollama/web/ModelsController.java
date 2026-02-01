@@ -23,9 +23,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
 
-/**
- * REST-контроллер для управления моделями Ollama.
- */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/models")
@@ -53,7 +50,6 @@ public class ModelsController {
     @PostMapping("/pull")
     @Operation(summary = "Скачать новую модель (Запуск задачи)")
     public Mono<ResponseEntity<TaskSubmissionResponse>> pull(@Valid @RequestBody PullModelRequest request) {
-        // Создаем универсальный запрос для оркестратора
         UniversalRequest universalRequest = new UniversalRequest(
                 request.name(),
                 UUID.randomUUID(),

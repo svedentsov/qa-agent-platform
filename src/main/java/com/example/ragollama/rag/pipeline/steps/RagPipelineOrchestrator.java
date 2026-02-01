@@ -98,7 +98,7 @@ public class RagPipelineOrchestrator {
             return executeSteps(initialContext, preGenSteps).flatMapMany(context -> {
                 ResponseAccumulator accumulator = new ResponseAccumulator();
                 return generationStep.generateStructuredStream(context.finalPrompt(), context.rerankedDocuments(), extractQueryHistory(context))
-                        .doOnNext(accumulator::append)
+                        .doOnNext(part -> accumulator.append(part))
                         .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
             });
         });

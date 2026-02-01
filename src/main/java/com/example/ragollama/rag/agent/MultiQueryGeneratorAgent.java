@@ -16,9 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * AI-агент, реализующий стратегию Multi-Query.
- */
 @Slf4j
 @Component
 @Order(20)

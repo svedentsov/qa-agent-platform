@@ -15,13 +15,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Специализированный сервис, предоставляющий доступ ТОЛЬКО к агентам-инструментам (L2/L3).
- * <p>
- * Является фасадом над {@link AgentRegistryService} и служит защитным слоем,
- * гарантируя, что динамические планировщики могут выбирать только из пула
- * безопасных, атомарных инструментов.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -32,22 +25,11 @@ public class ToolRegistryService {
 
     private static final Set<AgentLevel> TOOL_LEVELS = Set.of(AgentLevel.L2, AgentLevel.L3);
 
-    /**
-     * Находит агент-инструмент по имени.
-     *
-     * @param agentName Имя агента.
-     * @return {@link Optional} с агентом, если он является инструментом.
-     */
     public Optional<QaAgent> getAgent(String agentName) {
         return agentRegistryService.getAgent(agentName)
                 .filter(ToolAgent.class::isInstance);
     }
 
-    /**
-     * Форматирует описания всех зарегистрированных агентов-инструментов (L2/L3) в JSON.
-     *
-     * @return JSON-строка с описаниями.
-     */
     public String getToolDescriptionsAsJson() {
         List<Map<String, String>> toolDescriptions = agentRegistryService.getDefinitionMap().values().stream()
                 .filter(def -> TOOL_LEVELS.contains(def.level()))

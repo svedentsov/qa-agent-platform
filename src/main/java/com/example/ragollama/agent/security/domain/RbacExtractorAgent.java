@@ -21,14 +21,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-/**
- * QA-агент для извлечения правил контроля доступа (RBAC/ACL) из исходного кода.
- * Использует LLM для парсинга аннотаций Spring Security и других паттернов авторизации.
- * <p>
- * Этот компонент является эталоном реализации принципа инверсии зависимостей:
- * все необходимые сервисы (LLM-клиент, парсеры) внедряются через конструктор,
- * что обеспечивает максимальную тестируемость и соответствие парадигме Spring.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)
@@ -41,36 +33,21 @@ public class RbacExtractorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "rbac-extractor";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Извлекает правила RBAC/ACL из измененных Java-файлов с помощью LLM.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @param context Контекст, содержащий `changedFiles` и `newRef`.
-     * @return {@link Mono} с результатом, содержащим список извлеченных правил.
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
@@ -105,13 +82,6 @@ public class RbacExtractorAgent implements ToolAgent {
                 });
     }
 
-    /**
-     * Вызывает LLM для извлечения правил из одного файла.
-     *
-     * @param code     Содержимое Java-файла.
-     * @param filePath Путь к файлу (для контекста).
-     * @return {@link Mono} со списком карт, где каждая карта - одно правило.
-     */
     private Mono<List<Map<String, String>>> extractRulesFromCode(String code, String filePath) {
         if (code == null || code.isBlank()) {
             return Mono.just(Collections.emptyList());
@@ -121,13 +91,6 @@ public class RbacExtractorAgent implements ToolAgent {
                 .map(tuple -> parseLlmResponse(tuple.getT1()));
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM в список правил.
-     *
-     * @param llmResponse Сырой строковый ответ от LLM.
-     * @return Список правил или пустой список в случае ошибки.
-     * @throws ProcessingException если LLM вернула невалидный JSON.
-     */
     private List<Map<String, String>> parseLlmResponse(String llmResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(llmResponse);

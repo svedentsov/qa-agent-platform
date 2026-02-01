@@ -11,9 +11,6 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.time.temporal.TemporalAdjusters;
 
-/**
- * Сервис для проверки и управления квотами на использование LLM, адаптированный для R2DBC.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -22,13 +19,6 @@ public class QuotaService {
     private final QuotaProperties quotaProperties;
     private final DatabaseClient databaseClient;
 
-    /**
-     * Проверяет, не превысит ли пользователь свою квоту на использование токенов.
-     *
-     * @param username        Имя пользователя.
-     * @param tokensToConsume Количество токенов, которое планируется использовать.
-     * @return {@link Mono<Boolean>}, который эммитит `true`, если квота будет превышена.
-     */
     @Transactional(readOnly = true)
     public Mono<Boolean> isQuotaExceeded(String username, long tokensToConsume) {
         if (!quotaProperties.enabled()) {

@@ -9,12 +9,6 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Сущность, представляющая один исторический срез "эмоционального" состояния AI.
- * <p>
- * Каждая запись в этой таблице — это "снимок" состояния из {@link com.example.ragollama.consciousness.AiEmotionState}
- * в определенный момент времени.
- */
 @Getter
 @Setter
 @Builder

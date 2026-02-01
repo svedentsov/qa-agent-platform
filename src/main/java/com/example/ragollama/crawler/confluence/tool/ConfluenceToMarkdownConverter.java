@@ -16,7 +16,6 @@ public class ConfluenceToMarkdownConverter {
 
         Document doc = Jsoup.parseBodyFragment(xhtml);
 
-        // 1. Обработка макросов кода
         doc.select("ac|structured-macro[ac:name=code]").forEach(macro -> {
             String codeContent = macro.select("ac|plain-text-body").text();
             String language = "";
@@ -27,7 +26,6 @@ public class ConfluenceToMarkdownConverter {
             macro.replaceWith(new Element("pre").text("\n```" + language + "\n" + codeContent + "\n```\n"));
         });
 
-        // 2. Обработка таблиц в Markdown
         doc.select("table").forEach(table -> {
             StringBuilder mdTable = new StringBuilder("\n");
             Elements rows = table.select("tr");
@@ -54,13 +52,11 @@ public class ConfluenceToMarkdownConverter {
             table.replaceWith(new Element("div").text(mdTable.toString()));
         });
 
-        // 3. Заголовки
         for (int i = 1; i <= 6; i++) {
             String hash = "#".repeat(i);
             doc.select("h" + i).forEach(h -> h.prepend("\n" + hash + " "));
         }
 
-        // Очистка служебных тегов
         doc.select("ac|*").remove();
         doc.select("ri|*").remove();
 
@@ -71,9 +67,9 @@ public class ConfluenceToMarkdownConverter {
                 .replaceAll("</p>", "\n\n")
                 .replaceAll("<[^>]+>", "")
                 .replaceAll("&nbsp;", " ")
-                .replaceAll("&lt;", "<")
-                .replaceAll("&gt;", ">")
-                .replaceAll("&amp;", "&")
+                .replaceAll("<", "<")
+                .replaceAll(">", ">")
+                .replaceAll("&", "&")
                 .trim();
     }
 }

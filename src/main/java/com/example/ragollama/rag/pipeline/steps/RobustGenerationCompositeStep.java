@@ -34,27 +34,17 @@ public class RobustGenerationCompositeStep implements RagPipelineStep {
                 .map(this::finalizeAnswer);
     }
 
-    /**
-     * Шаг 1: Генерация.
-     */
     private Mono<RagFlowContext> generate(RagFlowContext context) {
         return metricService.recordTimer("rag.step.generation", () -> generationStep.process(context));
     }
 
-    /**
-     * Шаг 2: Валидация.
-     */
     private Mono<RagFlowContext> validate(RagFlowContext context) {
         return metricService.recordTimer("rag.step.validation", () -> validationStep.process(context));
     }
 
-    /**
-     * Шаг 3: Самокоррекция (Refinement Loop).
-     */
     private Mono<RagFlowContext> refineIfNecessary(RagFlowContext context) {
         RagAnswer answer = context.finalAnswer();
 
-        // Если валидатор не нашел проблем или ответ отсутствует, пропускаем
         if (answer == null || answer.validationReport() == null || answer.validationReport().isValid()) {
             return Mono.just(context);
         }
@@ -67,16 +57,12 @@ public class RobustGenerationCompositeStep implements RagPipelineStep {
                 .doOnSuccess(c -> log.info("Ответ успешно скорректирован."));
     }
 
-    /**
-     * Финальная постобработка: очистка от JSON-артефактов.
-     */
     private RagFlowContext finalizeAnswer(RagFlowContext context) {
         RagAnswer answer = context.finalAnswer();
         if (answer == null) return context;
 
         String cleanText = responseProcessor.extractFinalAnswer(answer.answer());
 
-        // Создаем новый объект ответа с чистым текстом, сохраняя остальные метаданные
         RagAnswer cleanedAnswer = new RagAnswer(
                 cleanText,
                 answer.sourceCitations(),

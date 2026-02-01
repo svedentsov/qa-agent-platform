@@ -22,9 +22,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Сервис, отвечающий за этап генерации ответа в RAG-конвейере.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,9 +31,6 @@ public class GenerationService {
     private final NoContextStrategy noContextStrategy;
     private final PiiRedactionService piiRedactionService;
 
-    /**
-     * Асинхронно генерирует полный ответ.
-     */
     public Mono<RagAnswer> generate(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory) {
         if (documents == null || documents.isEmpty()) {
             log.warn("На этап Generation не передано документов. Применяется стратегия '{}'.", noContextStrategy.getClass().getSimpleName());
@@ -56,7 +50,7 @@ public class GenerationService {
                             queryFormationHistory,
                             prompt.getContents(),
                             null, null,
-                            null, // Tokens пока null для sync
+                            null,
                             duration,
                             "LLM"
                     );
@@ -67,9 +61,6 @@ public class GenerationService {
                 });
     }
 
-    /**
-     * Генерирует ответ в виде структурированного потока.
-     */
     public Flux<StreamingResponsePart> generateStructuredStream(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory) {
         if (documents == null || documents.isEmpty()) {
             log.warn("В потоковом запросе на этап Generation не передано документов.");

@@ -9,13 +9,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Клиент для взаимодействия с GitHub API v3.
- * <p>
- * Использует неблокирующий {@link WebClient} и полностью асинхронную модель
- * для выполнения HTTP-запросов. Конфигурация клиента (URL, токен)
- * управляется через {@code application.yml}.
- */
 @Slf4j
 @Service
 public class GitHubApiClient {
@@ -23,13 +16,6 @@ public class GitHubApiClient {
     private final WebClient webClient;
     private final String githubApiToken;
 
-    /**
-     * Конструктор, который создает и настраивает {@link WebClient}.
-     *
-     * @param webClientBuilder Строитель {@link WebClient}, предварительно
-     *                         настроенный в {@link com.example.ragollama.shared.config.AppConfig}.
-     * @param githubApiToken   Персональный токен доступа (PAT) для аутентификации.
-     */
     public GitHubApiClient(WebClient.Builder webClientBuilder,
                            @Value("${app.integrations.github.api-token}") String githubApiToken) {
         this.webClient = webClientBuilder
@@ -40,14 +26,6 @@ public class GitHubApiClient {
         this.githubApiToken = githubApiToken;
     }
 
-    /**
-     * Асинхронно загружает diff для указанного Pull Request в текстовом формате.
-     *
-     * @param owner      Владелец репозитория.
-     * @param repo       Имя репозитория.
-     * @param pullNumber Номер Pull Request.
-     * @return {@link Mono} со строковым представлением diff.
-     */
     public Mono<String> getPullRequestDiff(String owner, String repo, int pullNumber) {
         log.debug("Запрос diff для PR #{} в репозитории {}/{}", pullNumber, owner, repo);
         return webClient.get()
@@ -60,15 +38,6 @@ public class GitHubApiClient {
                 .doOnError(e -> log.error("Ошибка при загрузке diff для PR #{}: {}", pullNumber, e.getMessage()));
     }
 
-    /**
-     * Асинхронно публикует комментарий в Pull Request.
-     *
-     * @param owner      Владелец репозитория.
-     * @param repo       Имя репозитория.
-     * @param pullNumber Номер Pull Request (используется как issue number для API комментариев).
-     * @param comment    Текст комментария.
-     * @return {@link Mono}, который завершается при успешной публикации.
-     */
     public Mono<Void> postCommentToPullRequest(String owner, String repo, int pullNumber, String comment) {
         log.info("Публикация комментария в PR #{}...", pullNumber);
         return webClient.post()

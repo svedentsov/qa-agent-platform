@@ -22,9 +22,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который проверяет лицензии зависимостей на соответствие политике компании.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -56,14 +53,12 @@ public class ScaComplianceAgent implements ToolAgent {
         String buildContent = (String) context.payload().get("buildFileContent");
         String licensePolicy = (String) context.payload().get("licensePolicy");
 
-        // Шаг 1: Детерминированное сканирование для сбора фактов
         List<ScannedDependency> dependencies = scannerService.scan(buildContent);
 
         if (dependencies.isEmpty()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Зависимости для анализа не найдены.", Map.of()));
         }
 
-        // Шаг 2: Вызов LLM для экспертной оценки на основе политики
         try {
             String dependenciesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(dependencies);
             return promptService.renderAsync("scaComplianceAgentPrompt", Map.of(

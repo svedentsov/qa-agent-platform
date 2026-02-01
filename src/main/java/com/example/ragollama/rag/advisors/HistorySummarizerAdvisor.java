@@ -16,9 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Советник, отвечающий за интеллектуальное управление историей диалога.
- */
 @Component
 @Order(5)
 @RequiredArgsConstructor
@@ -28,9 +25,6 @@ public class HistorySummarizerAdvisor implements RagAdvisor {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<RagFlowContext> advise(RagFlowContext context) {
         List<Message> history = context.history();

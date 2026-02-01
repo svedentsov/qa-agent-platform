@@ -13,9 +13,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * DTO для представления сессии чата.
- */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(description = "DTO для сессии чата")
 public record ChatSessionDto(
@@ -24,18 +21,14 @@ public record ChatSessionDto(
         String lastMessageContent,
 
         @Schema(description = "Время последнего сообщения или обновления чата", type = "string", format = "date-time")
-        @JsonFormat(shape = JsonFormat.Shape.STRING) // ПРИНУДИТЕЛЬНО ISO-8601
+        @JsonFormat(shape = JsonFormat.Shape.STRING)
         OffsetDateTime lastMessageTimestamp,
 
         Map<String, String> activeBranches
 ) {
-    /**
-     * Фабричный метод для безопасного преобразования доменной сущности {@link ChatSession} в публичный DTO.
-     */
     public static ChatSessionDto fromEntity(ChatSession entity) {
         String content = (entity.getLastMessage() != null) ? entity.getLastMessage().getContent() : null;
 
-        // Логика выбора времени: Время последнего сообщения -> Время обновления чата -> Время создания
         OffsetDateTime timestamp = entity.getCreatedAt();
         if (entity.getLastMessage() != null) {
             timestamp = entity.getLastMessage().getCreatedAt();
@@ -43,7 +36,6 @@ public record ChatSessionDto(
             timestamp = entity.getUpdatedAt();
         }
 
-        // Безопасное преобразование Map<String, Object> в Map<String, String>
         Map<String, String> branches = entity.getActiveBranches().entrySet().stream()
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,

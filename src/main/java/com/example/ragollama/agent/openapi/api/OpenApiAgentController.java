@@ -16,9 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для управления AI-агентами, анализирующими OpenAPI спецификации.
- */
 @RestController
 @RequestMapping("/api/v1/agents/openapi")
 @RequiredArgsConstructor
@@ -27,12 +24,6 @@ public class OpenApiAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для обнаружения расхождений между спецификацией и реализацией.
-     *
-     * @param request DTO с источником OpenAPI спецификации.
-     * @return {@link Mono} с отчетом о найденных расхождениях.
-     */
     @PostMapping("/analyze-drift")
     @Operation(summary = "Обнаружить расхождения (drift) между спецификацией и кодом",
             description = "Запускает 'spec-drift-sentinel-pipeline', который сравнивает эндпоинты из " +
@@ -41,12 +32,6 @@ public class OpenApiAgentController {
         return orchestratorService.invoke("spec-drift-sentinel-pipeline", request.toAgentContext());
     }
 
-    /**
-     * Запускает агента для генерации кода API-теста на основе спецификации.
-     *
-     * @param request DTO с источником спецификации и целевым эндпоинтом.
-     * @return {@link Mono} с результатом, содержащим сгенерированный Java-код.
-     */
     @PostMapping("/generate-test")
     @Operation(summary = "Сгенерировать код API-теста из спецификации")
     public Mono<List<AgentResult>> generateTestFromSpec(@Valid @RequestBody SpecToTestRequest request) {

@@ -17,19 +17,7 @@ public interface IntentHandler {
         return null;
     }
 
-    /**
-     * Асинхронно обрабатывает запрос и возвращает полный, агрегированный ответ.
-     * @param request Универсальный запрос от пользователя.
-     * @param taskId ID асинхронной задачи.
-     * @return CompletableFuture с полным ответом.
-     */
     CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId);
 
-    /**
-     * Асинхронно обрабатывает запрос и возвращает реактивный поток.
-     * @param request Универсальный запрос от пользователя.
-     * @param taskId ID асинхронной задачи.
-     * @return Flux с частями ответа.
-     */
     Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId);
 }

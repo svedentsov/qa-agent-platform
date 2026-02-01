@@ -21,9 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Сервис-обработчик, который является ядром асинхронного конвейера.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -34,12 +31,6 @@ public class EventProcessingService {
     private final JiraApiClient jiraApiClient;
     private final AgentOrchestratorService agentOrchestratorService;
 
-    /**
-     * Асинхронно обрабатывает любое событие от GitHub.
-     *
-     * @param eventType  Тип события (например, "pull_request").
-     * @param payloadRaw Сырой JSON payload.
-     */
     @Async("applicationTaskExecutor")
     public void processGitHubEvent(String eventType, String payloadRaw) {
         switch (eventType) {
@@ -49,11 +40,6 @@ public class EventProcessingService {
         }
     }
 
-    /**
-     * Обрабатывает событие открытия или синхронизации Pull Request из GitHub.
-     *
-     * @param payloadRaw Сырой JSON payload.
-     */
     public void processGitHubPullRequestEvent(String payloadRaw) {
         try {
             GitHubPullRequestPayload payload = objectMapper.readValue(payloadRaw, GitHubPullRequestPayload.class);
@@ -81,11 +67,6 @@ public class EventProcessingService {
         }
     }
 
-    /**
-     * Обрабатывает событие push в репозиторий GitHub.
-     *
-     * @param payloadRaw Сырой JSON payload.
-     */
     public void processGitHubPushEvent(String payloadRaw) {
         try {
             JsonNode payload = objectMapper.readTree(payloadRaw);
@@ -119,11 +100,6 @@ public class EventProcessingService {
         }
     }
 
-    /**
-     * Асинхронно обрабатывает любое событие от Jira.
-     *
-     * @param payloadRaw Сырой JSON payload.
-     */
     @Async("applicationTaskExecutor")
     public void processJiraEvent(String payloadRaw) {
         try {
@@ -143,9 +119,6 @@ public class EventProcessingService {
         }
     }
 
-    /**
-     * Обрабатывает создание нового бага.
-     */
     private void processJiraBugCreation(String issueKey, JiraIssuePayload payload) {
         log.info("Обработка события создания бага: {}", issueKey);
         String bugText = payload.issue().fields().summary() + "\n" + payload.issue().fields().description();
@@ -159,9 +132,6 @@ public class EventProcessingService {
                 );
     }
 
-    /**
-     * Обрабатывает обновление существующей задачи.
-     */
     private void processJiraIssueUpdate(String issueKey) {
         log.info("Обработка события обновления задачи: {}", issueKey);
         AgentContext context = new AgentContext(Map.of(JiraFetcherAgent.JIRA_ISSUE_KEY, issueKey));
@@ -190,12 +160,6 @@ public class EventProcessingService {
         }
     }
 
-    /**
-     * Форматирует агрегированный результат работы конвейера в Markdown-комментарий для GitHub.
-     *
-     * @param results Список результатов от каждого агента в конвейере.
-     * @return Строка с отформатированным комментарием.
-     */
     private String formatPipelineResultAsGithubComment(List<AgentResult> results) {
         StringBuilder comment = new StringBuilder("### ✅ AI-Ассистент: Результаты анализа\n\n");
         for (AgentResult result : results) {
@@ -217,12 +181,6 @@ public class EventProcessingService {
         return comment.toString();
     }
 
-    /**
-     * Форматирует агрегированный результат работы конвейера в комментарий для Jira.
-     *
-     * @param results Список результатов от каждого агента в конвейере.
-     * @return Строка с отформатированным комментарием.
-     */
     private String formatPipelineResultAsJiraComment(List<AgentResult> results) {
         return results.stream()
                 .map(result -> String.format("*Агент '%s':* %s", result.agentName(), result.summary()))

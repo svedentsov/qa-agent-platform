@@ -19,9 +19,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Обработчик для намерения "Генерация кода".
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor

@@ -33,7 +33,6 @@ public class DiversityRerankingStrategy implements RerankingStrategy {
         List<Document> rerankedDocs = new ArrayList<>();
 
         if (!remainingDocs.isEmpty()) {
-            // Первый документ всегда самый релевантный
             rerankedDocs.add(remainingDocs.remove(0));
         }
 
@@ -60,7 +59,7 @@ public class DiversityRerankingStrategy implements RerankingStrategy {
                 rerankedDocs.add(nextDoc);
                 remainingDocs.remove(nextDoc);
             } else {
-                break; // Больше нечего добавлять
+                break;
             }
         }
         return rerankedDocs;
@@ -74,12 +73,8 @@ public class DiversityRerankingStrategy implements RerankingStrategy {
         return 0.0f;
     }
 
-    /**
-     * Извлекаем эмбеддинги из метаданных документа.
-     */
     @SuppressWarnings("unchecked")
     private double cosineSimilarity(Document doc1, Document doc2) {
-        // Получаем эмбеддинг из метаданных
         List<Double> v1 = (List<Double>) doc1.getMetadata().get("embedding");
         List<Double> v2 = (List<Double>) doc2.getMetadata().get("embedding");
 

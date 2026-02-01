@@ -13,29 +13,12 @@ import reactor.util.context.Context;
 
 import java.util.UUID;
 
-/**
- * Реактивный веб-фильтр для добавления уникального ID к каждому HTTP-запросу.
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestIdFilter implements WebFilter {
-
-    /**
-     * Имя HTTP-заголовка, в котором передается ID запроса.
-     */
     public static final String REQUEST_ID_HEADER = "X-Request-ID";
-    /**
-     * Ключ, используемый для сохранения ID запроса в MDC и контексте Reactor.
-     */
     private static final String MDC_KEY = "requestId";
 
-    /**
-     * Основной метод фильтра, выполняемый для каждого запроса в реактивной цепочке.
-     *
-     * @param exchange Объект, инкапсулирующий HTTP-запрос и ответ.
-     * @param chain    Цепочка фильтров.
-     * @return {@link Mono}, сигнализирующий о завершении обработки.
-     */
     @Override
     @NonNull
     public Mono<Void> filter(@NonNull ServerWebExchange exchange, @NonNull WebFilterChain chain) {

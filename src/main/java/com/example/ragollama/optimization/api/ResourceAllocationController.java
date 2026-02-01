@@ -15,10 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, отвечающих за анализ и оптимизацию
- * выделенных инфраструктурных ресурсов.
- */
 @RestController
 @RequestMapping("/api/v1/resource-allocation")
 @RequiredArgsConstructor
@@ -27,14 +23,6 @@ public class ResourceAllocationController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер для анализа использования ресурсов сервиса
-     * и генерации рекомендаций по их оптимизации.
-     *
-     * @param request DTO с именем сервиса и его текущей конфигурацией ресурсов.
-     * @return {@link Mono} с финальным отчетом, содержащим
-     * рекомендуемую конфигурацию.
-     */
     @PostMapping("/analyze")
     @Operation(summary = "Проанализировать использование ресурсов и предложить оптимизацию")
     public Mono<List<AgentResult>> analyzeAndSuggest(@Valid @RequestBody ResourceAllocationRequest request) {

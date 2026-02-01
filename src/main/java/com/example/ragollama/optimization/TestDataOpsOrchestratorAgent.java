@@ -20,13 +20,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * Мета-агент (L4), выступающий в роли "Test DataOps Orchestrator".
- * <p>
- * Анализирует запрос на тестовые данные, с помощью LLM выбирает
- * подходящий инструмент-генератор и запускает его через
- * унифицированный оркестратор.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L4)
@@ -40,33 +33,21 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
     private final AgentOrchestratorService orchestratorService;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "test-data-ops-orchestrator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует запрос на тестовые данные и оркестрирует их генерацию.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("goal");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String goal = (String) context.payload().get("goal");

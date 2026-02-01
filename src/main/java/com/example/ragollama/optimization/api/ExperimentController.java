@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, управляющих A/B-тестированием RAG-конфигураций.
- */
 @RestController
 @RequestMapping("/api/v1/experiments")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class ExperimentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает полный конвейер A/B-тестирования RAG-конфигураций.
-     *
-     * @param request DTO с описанием вариантов для тестирования.
-     * @return {@link Mono} с финальным отчетом, определяющим лучшую конфигурацию.
-     */
     @PostMapping("/run")
     @Operation(summary = "Запустить эксперимент по оценке RAG-конфигураций")
     public Mono<List<AgentResult>> runExperiment(@Valid @RequestBody ExperimentRequest request) {

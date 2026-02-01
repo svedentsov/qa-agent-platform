@@ -15,12 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для расширения контекста поиска с использованием Графа Знаний.
- * <p>
- * Находит связанные сущности для документов, найденных на этапе поиска,
- * и добавляет их в контекст, обогащая информацию для LLM.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -29,12 +23,6 @@ public class GraphContextExpanderService {
     private final GraphQueryService graphQueryService;
     private final ObjectMapper objectMapper;
 
-    /**
-     * Расширяет список документов, добавляя к ним связанные сущности из графа.
-     *
-     * @param initialDocs Исходный список документов из поиска.
-     * @return Mono со списком, содержащим исходные и добавленные из графа документы.
-     */
     public Mono<List<Document>> expand(List<Document> initialDocs) {
         if (initialDocs.isEmpty()) {
             return Mono.just(List.of());
@@ -46,7 +34,6 @@ public class GraphContextExpanderService {
                 .map(relatedDocs -> {
                     List<Document> combined = new ArrayList<>(initialDocs);
                     combined.addAll(relatedDocs);
-                    // Дедупликация по chunkId, чтобы избежать дублирования контекста
                     List<Document> distinct = combined.stream()
                             .filter(doc -> doc.getMetadata().get("chunkId") != null)
                             .collect(Collectors.toMap(
@@ -65,7 +52,6 @@ public class GraphContextExpanderService {
             return Flux.empty();
         }
 
-        // Универсальный запрос для поиска всех прямых соседей
         String cypher = "MATCH (n {entityId: $entityId})-[r]-(m) RETURN m.name as relatedNode, type(r) as relationType";
         return graphQueryService.executeQuery(cypher, Map.of("entityId", entityId))
                 .mapNotNull(this::convertGraphResultToDocument);
@@ -77,7 +63,7 @@ public class GraphContextExpanderService {
             Map<String, Object> metadata = Map.of(
                     "source", "KnowledgeGraph",
                     "doc_type", "graph_relation",
-                    "chunkId", "graph-" + graphRow.hashCode() // Простой способ генерации ID
+                    "chunkId", "graph-" + graphRow.hashCode()
             );
             return new Document(content, metadata);
         } catch (JsonProcessingException e) {

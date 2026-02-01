@@ -20,9 +20,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Сервис-оркестратор для управления "ходом" в диалоге, адаптированный для R2DBC.
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -42,10 +39,6 @@ public class DialogManager {
         return chatSessionService.findOrCreateSession(sessionId);
     }
 
-    /**
-     * Атомарно сохраняет ход диалога.
-     * Исправлено: поддерживает ветвление при регенерации (если передан parentMessageId).
-     */
     @Transactional
     public Mono<Void> saveTurn(
             ChatSession session,
@@ -53,18 +46,15 @@ public class DialogManager {
             String assistantContent,
             UUID taskId,
             String finalPrompt,
-            UUID parentMessageId // NEW ARGUMENT
+            UUID parentMessageId
     ) {
         return chatSessionService.findAndVerifyOwnership(session.getSessionId())
                 .flatMap(managedSession -> {
-                    // Если передан parentMessageId (регенерация), мы НЕ создаем новое сообщение пользователя.
-                    // Мы используем этот ID как родителя для нового ответа ассистента.
                     Mono<UUID> userMessageIdMono;
                     if (parentMessageId != null) {
                         log.debug("Регенерация: используем существующее сообщение пользователя ID={}", parentMessageId);
                         userMessageIdMono = Mono.just(parentMessageId);
                     } else {
-                        // Стандартный флоу: создаем новое сообщение пользователя
                         ChatMessage userMessage = chatHistoryMapper.toChatMessageEntity(
                                 managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null
                         );
@@ -78,7 +68,6 @@ public class DialogManager {
                                     userId, taskId, finalPrompt
                             );
                             return chatMessageRepository.save(assistantMessage)
-                                    // Также обновляем активную ветку в сессии для этого родителя
                                     .flatMap(savedAssistant ->
                                             chatSessionService.setActiveBranch(session.getSessionId(), userId, savedAssistant.getId())
                                     );
@@ -90,12 +79,10 @@ public class DialogManager {
                 .doOnSuccess(v -> log.debug("Ход диалога для сессии {} сохранен.", session.getSessionId()));
     }
 
-    // Перегруженный метод для совместимости
     public Mono<Void> saveTurn(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt) {
         return saveTurn(session, userContent, assistantContent, taskId, finalPrompt, null);
     }
 
-    // ... getHistoryForRequest ...
     public Mono<List<MessageDto>> getHistoryForRequest(UniversalRequest request) {
         if (request.history() != null && !request.history().isEmpty()) {
             return Mono.just(request.history());
@@ -112,10 +99,6 @@ public class DialogManager {
                 );
     }
 
-    /**
-     * Сохраняет ход диалога с метриками.
-     * Исправлено: поддерживает ветвление.
-     */
     @Transactional
     public Mono<Void> saveTurnWithMetrics(
             ChatSession session,

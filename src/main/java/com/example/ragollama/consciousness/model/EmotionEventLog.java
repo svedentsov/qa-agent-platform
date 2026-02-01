@@ -12,10 +12,6 @@ import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Сущность, представляющая одно событие, повлиявшее на "эмоциональное" состояние AI.
- * Хранит полный контекст для обеспечения возможности глубокого самоанализа.
- */
 @Getter
 @Setter
 @Builder

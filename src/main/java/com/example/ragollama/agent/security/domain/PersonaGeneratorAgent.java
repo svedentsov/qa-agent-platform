@@ -18,14 +18,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * AI-агент, который синтезирует "персоны" для тестирования
- * на основе извлеченных правил контроля доступа.
- * <p>
- * Этот компонент является эталоном реализации принципа инверсии зависимостей:
- * все необходимые сервисы (LLM-клиент, парсеры) внедряются через конструктор,
- * что обеспечивает максимальную тестируемость и соответствие парадигме Spring.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -37,37 +29,21 @@ public class PersonaGeneratorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "persona-generator";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Генерирует набор атакующих и легитимных персон на основе правил RBAC.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("extractedRules");
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * @param context Контекст, содержащий `extractedRules`.
-     * @return {@link Mono} с результатом, содержащим сгенерированные {@link AttackPersonas}.
-     * @throws ProcessingException если происходит ошибка сериализации данных для LLM.
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
@@ -92,13 +68,6 @@ public class PersonaGeneratorAgent implements ToolAgent {
         }
     }
 
-    /**
-     * Безопасно парсит JSON-ответ от LLM в строго типизированный DTO.
-     *
-     * @param jsonResponse Сырой строковый ответ от LLM.
-     * @return Объект {@link AttackPersonas}.
-     * @throws ProcessingException если LLM вернула невалидный JSON.
-     */
     private AttackPersonas parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);

@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агента, управляющего A/B-тестированием промптов.
- */
 @RestController
 @RequestMapping("/api/v1/prompt-testing")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class PromptTestController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает A/B-тест для новой версии промпта.
-     *
-     * @param request DTO с именем промпта и его новым содержимым.
-     * @return {@link Mono} с отчетом, содержащим сравнение метрик.
-     */
     @PostMapping("/run")
     @Operation(summary = "Запустить A/B-тест для новой версии промпта")
     public Mono<List<AgentResult>> runPromptTest(@Valid @RequestBody PromptTestRequest request) {

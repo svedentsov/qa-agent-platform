@@ -10,43 +10,25 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Простой агент-гейт, который проверяет результаты работы {@link TestPrioritizerAgent}.
- * <p>
- * Этот агент является примером компонента, который работает не с исходными данными,
- * а с результатами предыдущего шага в конвейере, обогащая итоговый отчет.
- */
 @Slf4j
 @Component
 public class PRTestCoverageGateAgent implements ToolAgent {
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "pr-test-coverage-gate";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Проверяет, были ли найдены тесты для измененных файлов в Pull Request.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true;
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

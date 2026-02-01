@@ -18,8 +18,7 @@ public record VisualizationRequest(
         @NotNull
         JsonNode data,
 
-        @Schema(description = "Инструкция на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "Построй гистограмму, показывающую количество элементов тестового долга каждого типа (DebtType).")
+        @Schema(description = "Инструкция на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED, example = "Построй гистограмму, показывающую количество элементов тестового долга каждого типа (DebtType).")
         @NotBlank
         String instruction
 ) {

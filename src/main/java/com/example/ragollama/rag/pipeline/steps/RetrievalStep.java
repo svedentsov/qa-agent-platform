@@ -16,10 +16,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Шаг RAG-конвейера, отвечающий за извлечение релевантных документов.
- * Поддерживает фильтрацию по конкретным файлам, если они указаны в контексте.
- */
 @Slf4j
 @Component
 @Order(20)
@@ -29,9 +25,6 @@ public class RetrievalStep implements RagPipelineStep {
     private final HybridRetrievalStrategy retrievalStrategy;
     private final TaskLifecycleService taskLifecycleService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("Шаг [20] Retrieval: запуск поиска...");

@@ -12,24 +12,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Сервис для интеллектуального разбиения объекта {@link OpenAPI} на
- * семантически значимые текстовые фрагменты (чанки).
- * <p>
- * Каждый эндпоинт и каждая схема преобразуются в отдельный {@link Document},
- * что позволяет выполнять по ним эффективный семантический поиск. Это
- * является основой для реализации "RAG на лету".
- */
 @Slf4j
 @Service
 public class OpenApiChunker {
 
-    /**
-     * Разбивает объект спецификации на список документов-чанков.
-     *
-     * @param openApi Распарсенный объект {@link OpenAPI}.
-     * @return Список {@link Document} для индексации.
-     */
     public List<Document> split(OpenAPI openApi) {
         List<Document> chunks = new ArrayList<>();
         chunks.addAll(createPathChunks(openApi));

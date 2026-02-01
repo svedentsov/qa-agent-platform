@@ -19,11 +19,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Агент-"Разрушитель" (Adversarial) в паре.
- * Его задача - проанализировать требования и тест, созданный "Строителем",
- * найти упущенные сценарии и сгенерировать для них негативные/граничные тесты.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L3)

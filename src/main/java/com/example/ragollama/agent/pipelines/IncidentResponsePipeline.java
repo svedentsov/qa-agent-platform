@@ -10,9 +10,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Конвейер для мета-агента "AI On-Call Engineer".
- */
 @Component
 @RequiredArgsConstructor
 class IncidentResponsePipeline implements AgentPipeline {
@@ -25,18 +22,6 @@ class IncidentResponsePipeline implements AgentPipeline {
         return "incident-response-pipeline";
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Определяет три последовательных этапа:
-     * <ol>
-     *     <li>Получение информации о недавних изменениях.</li>
-     *     <li>Анализ и синтез отчета об инциденте.</li>
-     *     <li>Планирование и запуск ответных действий.</li>
-     * </ol>
-     *
-     * @return Список этапов конвейера.
-     */
     @Override
     public List<List<QaAgent>> getStages() {
         return List.of(

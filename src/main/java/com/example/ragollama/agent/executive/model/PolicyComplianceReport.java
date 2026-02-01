@@ -5,13 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-/**
- * DTO для финального, агрегированного отчета от "Policy & Safety Governor".
- *
- * @param overallStatus         Финальный, машиночитаемый вердикт.
- * @param executiveSummary      Краткое резюме для тимлида.
- * @param prioritizedViolations Список всех найденных нарушений, отсортированный по критичности.
- */
 @Schema(description = "Единый отчет о соответствии политикам")
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PolicyComplianceReport(

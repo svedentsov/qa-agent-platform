@@ -12,51 +12,26 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент для вычисления diff-патчей между двумя версиями кода.
- * <p>
- * Использует библиотеку java-diff-utils для генерации патчей в
- * стандартизированном unified-формате, что необходимо для анализа изменений
- * и предложений по рефакторингу.
- */
 @Component
 @AgentMetadata(level = AgentLevel.L2)
 @RequiredArgsConstructor
 public class CodeRefactoringAgent implements ToolAgent {
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "code-refactoring";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Вычисляет diff-патч в unified-формате между двумя блоками текста.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("original_code") && context.payload().containsKey("refactored_code");
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Асинхронно вычисляет diff между двумя строками кода, предоставленными
-     * в контексте, и возвращает результат в виде строки.
-     *
-     * @param context Контекст, содержащий `original_code` и `refactored_code`.
-     * @return {@link Mono} с результатом, содержащим сгенерированный diff-патч.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
@@ -68,7 +43,6 @@ public class CodeRefactoringAgent implements ToolAgent {
 
             Patch<String> patch = DiffUtils.diff(originalLines, refactoredLines);
 
-            // Используем статический метод UnifiedDiffUtils для генерации diff'а
             List<String> unifiedDiff = UnifiedDiffUtils.generateUnifiedDiff(
                     "original", "refactored", originalLines, patch, 3
             );

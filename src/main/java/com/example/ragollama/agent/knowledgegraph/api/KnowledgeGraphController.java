@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, взаимодействующих с Графом Знаний.
- */
 @RestController
 @RequestMapping("/api/v1/agents/knowledge")
 @RequiredArgsConstructor
@@ -26,13 +23,6 @@ public class KnowledgeGraphController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Принимает вопрос на естественном языке, преобразует его в Cypher,
-     * выполняет в графе и возвращает человекочитаемый ответ.
-     *
-     * @param request DTO с вопросом пользователя.
-     * @return {@link Mono} с финальным ответом.
-     */
     @PostMapping("/query")
     @Operation(summary = "Задать вопрос к графу знаний проекта")
     public Mono<List<AgentResult>> queryKnowledgeGraph(@Valid @RequestBody KnowledgeGraphRequest request) {

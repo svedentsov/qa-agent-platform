@@ -15,9 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Сервис-агрегатор для сбора данных, адаптированный для R2DBC.
- */
 @Service
 @RequiredArgsConstructor
 public class PerformanceDataAggregatorService {

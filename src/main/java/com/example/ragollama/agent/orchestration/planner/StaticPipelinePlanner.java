@@ -17,13 +17,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Планировщик, который преобразует статически определенный {@link AgentPipeline}
- * в универсальный {@link ComputableGraph}.
- * <p>
- * Использует {@link ObjectProvider} для ленивой инициализации,
- * чтобы разорвать циклическую зависимость при старте приложения.
- */
 @Component
 @RequiredArgsConstructor
 public class StaticPipelinePlanner implements Planner {
@@ -31,20 +24,12 @@ public class StaticPipelinePlanner implements Planner {
     private final ObjectProvider<List<AgentPipeline>> pipelinesProvider;
     private Map<String, AgentPipeline> pipelines;
 
-    /**
-     * Лениво инициализирует карту конвейеров после полного построения контекста.
-     */
     @PostConstruct
     public void init() {
         this.pipelines = pipelinesProvider.getIfAvailable(List::of).stream()
                 .collect(Collectors.toUnmodifiableMap(AgentPipeline::getName, Function.identity()));
     }
 
-    /**
-     * {@inheritDoc}
-     * <p>
-     * Ожидает найти в контексте ключ 'pipelineName'.
-     */
     @Override
     public Mono<ComputableGraph> plan(AgentContext context) {
         return Mono.fromCallable(() -> {

@@ -25,9 +25,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * Доменный сервис для управления жизненным циклом сессий чата, адаптированный для R2DBC.
- */
 @Service
 @Transactional
 @RequiredArgsConstructor
@@ -40,21 +37,12 @@ public class ChatSessionService {
     private final AppProperties appProperties;
     private final TaskLifecycleService taskLifecycleService;
 
-    /**
-     * Выполняет поиск чатов для текущего пользователя.
-     * Если предоставлен поисковый запрос, выполняется полнотекстовый поиск по имени чата и содержимому сообщений.
-     * В противном случае возвращаются все чаты пользователя.
-     *
-     * @param searchTerm Опциональный поисковый запрос.
-     * @return {@link Flux} с сущностями сессий чата, обогащенных последним сообщением.
-     */
     @Transactional(readOnly = true)
     public Flux<ChatSession> searchChatsForCurrentUser(String searchTerm) {
         String username = getCurrentUsername();
         Flux<ChatSession> sessionsFlux;
 
         if (searchTerm != null && !searchTerm.isBlank()) {
-            // Преобразуем поисковый запрос в формат to_tsquery ('word1 & word2 & ...')
             String tsQuery = Arrays.stream(searchTerm.trim().split("\\s+"))
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.joining(" & "));
@@ -63,8 +51,6 @@ public class ChatSessionService {
         } else {
             sessionsFlux = chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username);
         }
-
-        // Обогащаем каждую найденную сессию последним сообщением для отображения в UI
         return sessionsFlux.flatMap(session ->
                 chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
                         .doOnNext(session::setLastMessage)
@@ -73,28 +59,17 @@ public class ChatSessionService {
         );
     }
 
-    /**
-     * Создает новую сессию чата для текущего пользователя с именем "Новый чат N".
-     * Логика заполняет пробелы: если "Новый чат 2" переименован/удален, он будет создан снова.
-     *
-     * @return {@link Mono} с созданной сущностью {@link ChatSession}.
-     */
     public Mono<ChatSession> createNewChat() {
         String username = getCurrentUsername();
-
-        // 1. Загружаем все имена чатов пользователя
         return chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username)
                 .map(ChatSession::getChatName)
                 .collect(Collectors.toSet())
                 .flatMap(existingNames -> {
-                    // 2. Ищем первый свободный индекс, начиная с 1
                     int index = 1;
                     while (existingNames.contains("Новый чат " + index)) {
                         index++;
                     }
                     String newName = "Новый чат " + index;
-
-                    // 3. Создаем сессию
                     ChatSession newSession = ChatSession.builder()
                             .userName(username)
                             .chatName(newName)
@@ -103,12 +78,6 @@ public class ChatSessionService {
                 });
     }
 
-    /**
-     * Находит существующую сессию по ID или создает новую, если ID не предоставлен.
-     *
-     * @param sessionId Опциональный ID сессии.
-     * @return {@link Mono} с найденной или созданной сессией.
-     */
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
         if (sessionId == null) {
             return createNewChat();
@@ -116,13 +85,6 @@ public class ChatSessionService {
         return findAndVerifyOwnership(sessionId);
     }
 
-    /**
-     * Обновляет имя сессии чата после проверки прав доступа.
-     *
-     * @param sessionId ID сессии.
-     * @param newName   Новое имя.
-     * @return {@link Mono}, завершающийся после сохранения.
-     */
     public Mono<Void> updateChatName(UUID sessionId, String newName) {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session -> {
@@ -132,14 +94,6 @@ public class ChatSessionService {
                 .then();
     }
 
-    /**
-     * Устанавливает активную ветку для родительского сообщения в сессии.
-     *
-     * @param sessionId       ID сессии.
-     * @param parentMessageId ID родительского сообщения.
-     * @param activeChildId   ID выбранного дочернего сообщения.
-     * @return {@link Mono}, завершающийся после сохранения.
-     */
     public Mono<Void> setActiveBranch(UUID sessionId, UUID parentMessageId, UUID activeChildId) {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session -> {
@@ -150,13 +104,6 @@ public class ChatSessionService {
                 .then();
     }
 
-    /**
-     * Удаляет сессию чата и все связанные с ней сообщения.
-     * Также отменяет любые активные асинхронные задачи, связанные с этой сессией.
-     *
-     * @param sessionId ID сессии для удаления.
-     * @return {@link Mono}, завершающийся после удаления.
-     */
     public Mono<Void> deleteChat(UUID sessionId) {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session ->
@@ -172,20 +119,15 @@ public class ChatSessionService {
 
     @Transactional(readOnly = true)
     public Flux<ChatMessageDto> getMessagesForSessionPaged(UUID sessionId, OffsetDateTime before, int limit) {
-        int effectiveLimit = Math.min(Math.max(1, limit), 100); // Ограничиваем лимит (1..100)
-
+        int effectiveLimit = Math.min(Math.max(1, limit), 100);
         return findAndVerifyOwnership(sessionId)
                 .thenMany(Flux.defer(() -> {
                     if (before == null) {
-                        // Загрузка первой страницы (самые новые сообщения)
                         return chatMessageRepository.findLatestBySessionId(sessionId, effectiveLimit);
                     } else {
-                        // Загрузка предыдущих страниц (scroll up)
                         return chatMessageRepository.findBySessionIdAndCreatedAtBefore(sessionId, before, effectiveLimit);
                     }
                 }))
-                // Репозиторий возвращает ORDER BY created_at DESC (для корректного среза limit).
-                // Сортируем обратно в ASC для консистентности DTO (старые -> новые).
                 .sort(Comparator.comparing(ChatMessage::getCreatedAt))
                 .collectList()
                 .flatMapMany(this::enrichMessagesWithAuditLogs);
@@ -196,7 +138,6 @@ public class ChatSessionService {
             return Flux.empty();
         }
 
-        // Собираем ID задач только для сообщений ассистента, у которых есть taskId
         List<UUID> taskIdsToFetch = messages.stream()
                 .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getTaskId() != null)
                 .map(ChatMessage::getTaskId)
@@ -209,7 +150,6 @@ public class ChatSessionService {
                 .collectMap(RagAuditLog::getTaskId, Function.identity())
                 .flatMapMany(auditLogsMap -> Flux.fromIterable(messages)
                         .map(message -> {
-                            // Если для сообщения есть лог аудита, используем расширенный маппер
                             if (message.getTaskId() != null && auditLogsMap.containsKey(message.getTaskId())) {
                                 return ChatMessageDto.fromEntityWithAudit(message, auditLogsMap.get(message.getTaskId()));
                             }

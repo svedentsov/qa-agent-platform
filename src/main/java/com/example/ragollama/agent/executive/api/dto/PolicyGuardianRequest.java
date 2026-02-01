@@ -7,15 +7,6 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-/**
- * DTO для запроса на запуск "Губернатора Политик и Безопасности".
- *
- * @param oldRef                 Исходная Git-ссылка для анализа.
- * @param newRef                 Конечная Git-ссылка для анализа.
- * @param architecturePrinciples Описание эталонной архитектуры.
- * @param privacyPolicy          Политика конфиденциальности.
- * @param licensePolicy          Политика лицензирования Open-Source.
- */
 @Schema(description = "DTO для запроса на запуск 'Policy & Safety Governor'")
 public record PolicyGuardianRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
@@ -38,11 +29,6 @@ public record PolicyGuardianRequest(
         @NotBlank
         String licensePolicy
 ) {
-    /**
-     * Преобразует DTO в {@link AgentContext} для передачи в конвейер.
-     *
-     * @return Контекст для запуска агента.
-     */
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "oldRef", this.oldRef,

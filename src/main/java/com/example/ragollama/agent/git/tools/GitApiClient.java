@@ -32,9 +32,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * Клиент для взаимодействия с удаленными Git-репозиториями с использованием JGit.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -43,14 +40,6 @@ public class GitApiClient {
     private final GitProperties gitProperties;
     private final UsernamePasswordCredentialsProvider credentialsProvider;
 
-    /**
-     * Асинхронно получает содержимое файла из репозитория для указанной ссылки (ref).
-     *
-     * @param filePath Путь к файлу в репозитории.
-     * @param ref      Git-ссылка (коммит, ветка, тег), например, "main" или "a1b2c3d".
-     * @return {@link Mono} со строковым содержимым файла или пустой строкой, если файл не найден.
-     * @throws GitOperationException если происходит ошибка при доступе к репозиторию.
-     */
     public Mono<String> getFileContent(String filePath, String ref) {
         return Mono.fromCallable(() -> {
             try (Git git = cloneInMemory()) {
@@ -76,14 +65,6 @@ public class GitApiClient {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Асинхронно получает список измененных файлов между двумя Git-ссылками.
-     *
-     * @param oldRef Исходная ссылка (коммит, ветка, тег).
-     * @param newRef Конечная ссылка.
-     * @return {@link Mono} со списком путей к измененным файлам.
-     * @throws GitOperationException если происходит ошибка при доступе к репозиторию.
-     */
     public Mono<List<String>> getChangedFiles(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
             try (Git git = cloneInMemory()) {
@@ -104,14 +85,6 @@ public class GitApiClient {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Асинхронно получает список сообщений коммитов между двумя Git-ссылками.
-     *
-     * @param oldRef Исходная ссылка (исключая).
-     * @param newRef Конечная ссылка (включая).
-     * @return {@link Mono} со списком сообщений коммитов.
-     * @throws GitOperationException если происходит ошибка при доступе к репозиторию.
-     */
     public Mono<List<String>> getCommitMessages(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
             try (Git git = cloneInMemory()) {
@@ -131,14 +104,6 @@ public class GitApiClient {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Асинхронно получает отформатированный diff между двумя Git-ссылками.
-     *
-     * @param oldRef Исходная ссылка.
-     * @param newRef Конечная ссылка.
-     * @return {@link Mono} со строковым представлением diff.
-     * @throws GitOperationException если происходит ошибка при доступе к репозиторию.
-     */
     public Mono<String> getDiff(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
             try (Git git = cloneInMemory()) {
@@ -158,14 +123,6 @@ public class GitApiClient {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    /**
-     * Асинхронно выполняет `git blame` для файла.
-     *
-     * @param filePath Путь к файлу.
-     * @param ref      Git-ссылка.
-     * @return {@link Mono} с результатом `blame`.
-     * @throws GitOperationException если происходит ошибка при доступе к репозиторию.
-     */
     public Mono<BlameResult> blameFile(String filePath, String ref) {
         return Mono.fromCallable(() -> {
             try (Git git = cloneInMemory()) {

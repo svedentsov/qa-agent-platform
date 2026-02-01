@@ -19,12 +19,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
-/**
- * QA-агент, выполняющий роль ассистента-ревьюера для автотестов.
- * <p>
- * Анализирует предоставленный код теста и оценивает его качество
- * на основе предопределенных критериев, возвращая структурированную обратную связь.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -35,33 +29,21 @@ public class TestVerifierAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "test-verifier";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует и оценивает качество кода автотеста на Java.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("testCode");
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String testCode = (String) context.payload().get("testCode");

@@ -21,12 +21,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/**
- * L2 Агент-Инструмент ("валидатор" Гефеста) для компиляции и сборки проекта.
- * <p>
- * Запускает внешний процесс сборки (Gradle) и анализирует его результат,
- * предоставляя обратную связь о корректности кода.
- */
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2)
@@ -35,33 +29,21 @@ public class CompilerAgent implements ToolAgent {
 
     private final FileManagerProperties properties;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "compiler";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Запускает процесс сборки проекта (./gradlew build) и возвращает результат компиляции.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return true; // Не требует специфического контекста
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {

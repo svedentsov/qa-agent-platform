@@ -16,10 +16,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который обнаруживает "плавающие" (flaky) тесты путем сравнения
- * результатов двух тестовых прогонов.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor

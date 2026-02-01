@@ -15,9 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-/**
- * Контроллер для AI-агентов, выполняющих задачи MLOps.
- */
 @RestController
 @RequestMapping("/api/v1/agents/mlops")
 @RequiredArgsConstructor
@@ -26,12 +23,6 @@ public class MLOpsAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
-    /**
-     * Запускает агента для анализа дрейфа признаков между двумя наборами данных.
-     *
-     * @param request DTO с эталонным и текущим наборами данных.
-     * @return {@link Mono} с финальным отчетом о дрейфе.
-     */
     @PostMapping("/detect-feature-drift")
     @Operation(summary = "Обнаружить дрейф признаков (Feature Drift) между двумя наборами данных")
     public Mono<List<AgentResult>> detectFeatureDrift(@Valid @RequestBody DriftDetectionRequest request) {

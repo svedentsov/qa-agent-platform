@@ -16,11 +16,6 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Сервис-фасад, инкапсулирующий бизнес-логику для работы с тест-кейсами.
- * <p>
- * Включает как поиск (Finder), так и ручную индексацию (Indexer).
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -31,15 +26,8 @@ public class TestCaseService {
     private final RetrievalProperties retrievalProperties;
     private final IndexingPipelineService indexingPipelineService;
 
-    /**
-     * Находит релевантные тест-кейсы на основе текстового запроса.
-     *
-     * @param query Запрос пользователя на естественном языке.
-     * @return {@link Mono} со списком найденных документов, представляющих тест-кейсы.
-     */
     public Mono<List<Document>> findRelevantTestCases(String query) {
         log.info("Поиск релевантных тест-кейсов для запроса: '{}'", query);
-        // Создаем фильтр для поиска только документов с метаданными doc_type = 'test_case'
         Filter.Expression filter = new Filter.Expression(
                 Filter.ExpressionType.EQ,
                 new Filter.Key("metadata.doc_type"),
@@ -56,11 +44,6 @@ public class TestCaseService {
                 ));
     }
 
-    /**
-     * Выполняет on-demand индексацию одного тест-кейса.
-     *
-     * @param request DTO с данными для индексации.
-     */
     public void indexManualTestCase(ManualIndexRequest request) {
         log.info("Запуск ручной индексации для тест-кейса: {}", request.filePath());
         IndexingRequest indexingRequest = new IndexingRequest(

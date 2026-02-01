@@ -18,10 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который синтезирует сквозной (E2E) тест на основе
- * высокоуровневого описания пользовательского сценария.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -31,36 +27,21 @@ public class E2EFlowSynthesizerAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "e2e-flow-synthesizer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Синтезирует Java/Playwright/RestAssured E2E-тест из описания пользовательского сценария.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("userStory");
     }
 
-    /**
-     * Асинхронно выполняет синтез E2E-теста.
-     *
-     * @param context Контекст, содержащий описание пользовательского сценария.
-     * @return {@link Mono} с результатом, содержащим сгенерированный код.
-     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("userStory");

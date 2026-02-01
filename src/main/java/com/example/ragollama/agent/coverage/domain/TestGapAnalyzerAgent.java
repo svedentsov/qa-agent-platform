@@ -14,11 +14,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * QA-агент, который анализирует разницу в коммитах (diff) для обнаружения
- * "пробелов в тестировании" — изменений в исходном коде, которые не были
- * сопровождены соответствующими изменениями в тестах.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -26,36 +21,21 @@ public class TestGapAnalyzerAgent implements ToolAgent {
 
     private final CodebaseMappingService codebaseMappingService;
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getName() {
         return "test-gap-analyzer";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public String getDescription() {
         return "Анализирует изменения в Git и находит файлы с исходным кодом, для которых не были обновлены тесты.";
     }
 
-    /**
-     * {@inheritDoc}
-     */
     @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("changedFiles");
     }
 
-    /**
-     * Асинхронно выполняет анализ пробелов в тестовом покрытии.
-     *
-     * @param context Контекст, содержащий список измененных файлов от предыдущего агента.
-     * @return {@link Mono} с результатом, содержащим список "непокрытых" файлов.
-     */
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {

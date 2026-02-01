@@ -6,10 +6,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.UUID;
 
-/**
- * Реактивный репозиторий для {@link LlmUsageLog}, обеспечивающий доступ к данным
- * об использовании языковых моделей.
- */
 @Repository
 public interface LlmUsageLogRepository extends ReactiveCrudRepository<LlmUsageLog, UUID> {
 }

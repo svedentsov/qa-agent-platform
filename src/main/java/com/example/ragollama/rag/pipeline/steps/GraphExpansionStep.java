@@ -12,9 +12,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-/**
- * Шаг RAG-конвейера для расширения контекста через Граф Знаний, адаптированный для R2DBC.
- */
 @Component
 @Order(27)
 @Slf4j
@@ -24,13 +21,6 @@ public class GraphExpansionStep implements RagPipelineStep {
     private final GraphContextExpanderService expanderService;
     private final TaskLifecycleService taskLifecycleService;
 
-    /**
-     * Конструктор для внедрения зависимостей.
-     *
-     * @param expanderService      Сервис для расширения контекста.
-     * @param appProperties        Конфигурация приложения.
-     * @param taskLifecycleService Сервис для управления задачами.
-     */
     public GraphExpansionStep(GraphContextExpanderService expanderService, AppProperties appProperties, TaskLifecycleService taskLifecycleService) {
         this.expanderService = expanderService;
         this.taskLifecycleService = taskLifecycleService;

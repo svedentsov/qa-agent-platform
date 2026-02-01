@@ -14,9 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * DTO для полного, синхронного (не-потокового) ответа от оркестратора.
- */
 @Schema(description = "Универсальный DTO для полного (не-потокового) ответа")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UniversalSyncResponse(
@@ -33,9 +30,6 @@ public record UniversalSyncResponse(
         Long durationMs,
         String modelName
 ) {
-    /**
-     * Фабричный метод для создания ответа на основе RAG-результата.
-     */
     public static UniversalSyncResponse from(RagQueryResponse response, QueryIntent intent) {
         return new UniversalSyncResponse(
                 response.answer(), null, null, response.sourceCitations(),
@@ -44,9 +38,6 @@ public record UniversalSyncResponse(
                 response.totalTokens(), response.durationMs(), response.modelName());
     }
 
-    /**
-     * Фабричный метод для создания ответа на основе Chat-результата.
-     */
     public static UniversalSyncResponse from(ChatResponse response, QueryIntent intent) {
         return new UniversalSyncResponse(
                 response.responseMessage(), null, null, null,
@@ -55,7 +46,6 @@ public record UniversalSyncResponse(
                 null, null, null);
     }
 
-    // Остальные методы фабрики...
     public static UniversalSyncResponse from(CodeGenerationResponse response, QueryIntent intent) {
         return new UniversalSyncResponse(
                 null, response.generatedCode(), response.language(), null,
@@ -82,13 +72,10 @@ public record UniversalSyncResponse(
                 .map(p -> (UniversalResponse.Sources) p)
                 .findFirst().orElse(null);
 
-        // Поиск статистики в частях
         UniversalResponse.Statistics statsPart = parts.stream()
                 .filter(p -> p instanceof UniversalResponse.Statistics)
                 .map(p -> (UniversalResponse.Statistics) p)
                 .findFirst().orElse(null);
-
-        // ... BugAnalysis логика
 
         return new UniversalSyncResponse(
                 aggregatedContent.isEmpty() ? null : aggregatedContent,
