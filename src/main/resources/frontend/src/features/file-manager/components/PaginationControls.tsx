@@ -8,11 +8,6 @@ interface PaginationControlsProps {
   onPageChange: (page: number) => void;
 }
 
-/**
- * @description Компонент для управления пагинацией.
- * @param {PaginationControlsProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 export const PaginationControls: FC<PaginationControlsProps> = ({ page, totalPages, onPageChange }) => {
   return (
     <div className={styles.paginationContainer}>

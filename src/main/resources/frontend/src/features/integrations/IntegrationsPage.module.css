@@ -35,7 +35,6 @@
     box-shadow: none !important;
 }
 
-/* --- Table Grid --- */
 .grid {
     display: grid;
     grid-template-columns: 1fr 2fr 100px 180px 120px 110px 100px 160px;
@@ -79,7 +78,6 @@
     justify-content: flex-start;
 }
 
-/* --- Row Styles --- */
 .row {
     display: contents;
 }
@@ -99,7 +97,6 @@
     background-color: hsl(var(--secondary)) !important;
 }
 
-/* --- Cell Content --- */
 .integrationCell {
     display: flex;
     align-items: center;

@@ -5,7 +5,6 @@ import { api } from '@/api';
 import { SettingRow } from '../composites/SettingRow';
 import { Trash2, Database, RotateCcw, Loader2 } from 'lucide-react';
 
-// Внутренний компонент кнопки действия
 const ActionButton = ({ 
     icon: Icon, 
     label, 

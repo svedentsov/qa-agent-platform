@@ -1,10 +1,9 @@
 :root {
-	/* -- Base Variables -- */
     --font-family-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
     --font-family-mono: "Fira Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    --font-size-xs: 0.75rem; /* 12px */
-    --font-size-sm: 0.875rem; /* 14px */
-    --font-size-base: 1rem; /* 16px */
+    --font-size-xs: 0.75rem;
+    --font-size-sm: 0.875rem;
+    --font-size-base: 1rem;
     --font-weight-normal: 400;
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
@@ -12,17 +11,12 @@
     --line-height-normal: 1.6;
     --line-height-snug: 1.375;
 
-    /* -- Sizing -- */
-    /* "Приватные" переменные для конфигурации макета */
     --_sidebar-expanded-width: 280px;
     --_sidebar-collapsed-width: 64px;
-    /* Публичная переменная, которая меняется в зависимости от класса на html */
     --sidebar-width: var(--_sidebar-expanded-width);
-    /* Стандартная высота для элементов управления (кнопки, инпуты) */
     --control-height-md: 40px;
     --control-height-lg: 50px;
 
-    /* -- Default Theme (Zinc Light) -- */
 	--background: 0 0% 100%;
 	--foreground: 222.2 84% 4.9%;
 	--card: 0 0% 100%;
@@ -72,7 +66,6 @@ html.sidebar-collapsed {
     --ring: 212.7 26.8% 83.9%;
 }
 
-/* --- Theme Overrides --- */
 [data-theme="sunrise"][data-color-mode="light"] { --primary: 45 100% 51%; --primary-foreground: 240 10% 3.9%; --ring: 45 100% 51%; }
 [data-theme="sunrise"][data-color-mode="dark"]  { --primary: 45 100% 51%; --primary-foreground: 240 10% 3.9%; --ring: 45 100% 51%; }
 [data-theme="emerald"][data-color-mode="light"] { --primary: 142.1 76.2% 36.3%; --primary-foreground: 0 0% 100%; --ring: 142.1 76.2% 36.3%; }
@@ -83,8 +76,7 @@ html.sidebar-collapsed {
 [data-theme="cobalt"][data-color-mode="dark"]  { --primary: 206 100% 50%; --primary-foreground: 0 0% 100%; --ring: 206 100% 50%; }
 
 
-/* --- Radius Overrides --- */
-:root { --radius: 0.5rem; } /* Default */
+:root { --radius: 0.5rem; }
 html[data-radius="0"] { --radius: 0rem; }
 html[data-radius="0.3"] { --radius: 0.3rem; }
 html[data-radius="0.75"] { --radius: 0.75rem; }
@@ -117,7 +109,7 @@ body {
 
 main.page-content {
     flex-grow: 1;
-    overflow: hidden; /* Прокруткой управляет дочерний элемент */
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;

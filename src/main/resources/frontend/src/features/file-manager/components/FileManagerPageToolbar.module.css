@@ -1,6 +1,6 @@
 .toolbar {
     display: flex;
-    justify-content: flex-end; /* Выравниваем кнопку справа */
+    justify-content: flex-end;
     align-items: center;
     width: 100%;
 }

@@ -15,11 +15,6 @@ import { api } from '../../api';
 import { FileDto } from '../../types';
 import styles from './FileManager.module.css';
 
-/**
- * Компонент-страница для "Файлового менеджера", выступающий в роли оркестратора.
- * Управляет состоянием Drag-and-Drop, пагинацией, сортировкой и отображением данных.
- * @returns {React.ReactElement}
- */
 export const FileManagerPage: FC = () => {
   const [pagination, setPagination] = useState({ page: 0, size: 20 });
   const [sorting, setSorting] = useState({ id: 'createdAt', desc: true });
@@ -33,7 +28,7 @@ export const FileManagerPage: FC = () => {
   useEffect(() => {
     setTitle('Файловый менеджер');
     return () => {
-      setTitle(null); // Очищаем заголовок при уходе со страницы
+      setTitle(null);
     };
   }, [setTitle]);
 
@@ -62,7 +57,6 @@ export const FileManagerPage: FC = () => {
     }));
   }, []);
 
-  // --- Обработчики для Drag-and-Drop на уровне страницы ---
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();

@@ -15,9 +15,6 @@ interface ChatListItemProps {
   onDelete: () => void;
 }
 
-/**
- * Внутренний компонент для отображения лоадера в стиле iOS.
- */
 const IosLoader: FC = () => {
     const blades = Array.from({ length: 8 });
     return (

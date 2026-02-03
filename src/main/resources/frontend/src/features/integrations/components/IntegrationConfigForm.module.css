@@ -1,28 +1,26 @@
 .formContainer {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem; /* Уменьшили отступ */
+    gap: 0.5rem;
     padding: 1rem 0;
 }
 
-/* Переопределяем стили для строк настроек внутри аккордеона */
 .formContainer :global(.SettingRow_container) {
     background-color: transparent;
     border: none;
     padding: 0.5rem 0;
-    border-bottom: 1px solid hsl(var(--border) / 0.1); /* Едва заметный разделитель */
+    border-bottom: 1px solid hsl(var(--border) / 0.1);
 }
 
 .formContainer :global(.SettingRow_container):last-child {
     border-bottom: none;
 }
 
-/* Делаем инпуты более плоскими */
 .formContainer input,
 .formContainer select {
     background-color: hsl(var(--background));
     border: none;
-    box-shadow: 0 0 0 1px hsl(var(--border) / 0.5); /* Тонкая тень вместо рамки */
+    box-shadow: 0 0 0 1px hsl(var(--border) / 0.5);
 }
 
 .formContainer input:focus,

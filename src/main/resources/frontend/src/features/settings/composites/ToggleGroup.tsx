@@ -13,10 +13,6 @@ interface ToggleGroupProps<T> {
     onChange: (value: T) => void;
 }
 
-/**
- * Композит: Группа кнопок-переключателей.
- * Используется для выбора режима (Light/Dark) или макета.
- */
 export function ToggleGroup<T extends string | number>({ options, value, onChange }: ToggleGroupProps<T>) {
     return (
         <div className={styles.group}>

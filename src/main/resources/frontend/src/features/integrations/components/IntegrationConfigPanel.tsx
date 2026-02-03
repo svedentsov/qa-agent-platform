@@ -63,7 +63,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
             setCustomParamsState({});
 
             if (integrationId) {
-                // РЕЖИМ РЕДАКТИРОВАНИЯ
                 setIsLoading(true);
                 try {
                     const data = await api.getIntegrationById(integrationId);
@@ -80,7 +79,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                     setIsLoading(false);
                 }
             } else if (initialType) {
-                // РЕЖИМ СОЗДАНИЯ
                 const def = INTEGRATIONS_CONFIG.find(c => c.id === initialType);
                 if (def) {
                     setFormData({
@@ -205,7 +203,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         );
     };
 
-    // Компонент теперь рендерится всегда, но скрыт CSS
     return (
         <>
             <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
@@ -288,7 +285,6 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
 
                             {renderAuthFields()}
 
-                            {/* Специфические поля */}
                             {specificFields.map(field => (
                                 <div key={field.id} className={styles.fieldGroup}>
                                     <label className={styles.label}>{field.label}</label>

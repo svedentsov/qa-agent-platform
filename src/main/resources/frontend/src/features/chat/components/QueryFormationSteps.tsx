@@ -4,22 +4,10 @@ import { Bot } from 'lucide-react';
 import { ActionButton } from './ActionButton';
 import { QueryFormationStepsModal } from './QueryFormationStepsModal';
 
-/**
- * @interface QueryFormationStepsProps
- * @description Пропсы для компонента QueryFormationSteps.
- */
 interface QueryFormationStepsProps {
-  /** @param {QueryFormationStep[]} steps - Массив шагов формирования запроса для визуализации. */
   steps: QueryFormationStep[];
 }
 
-/**
- * Компонент-триггер для отображения истории трансформации RAG-запроса.
- * Рендерит кнопку и управляет открытием модального окна с детализацией.
- *
- * @param {QueryFormationStepsProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
- */
 export const QueryFormationSteps: FC<QueryFormationStepsProps> = ({ steps }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 

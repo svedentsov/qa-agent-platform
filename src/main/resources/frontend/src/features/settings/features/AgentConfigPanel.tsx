@@ -3,10 +3,6 @@ import { useSystemSettings } from '../hooks/useSystemSettings';
 import { SettingRow } from '../composites/SettingRow';
 import { BufferedInput } from '../composites/BufferedInput';
 
-/**
- * Организм: Панель конфигурации агентов.
- * Управляет настройками анализаторов (Flakiness, Cost Model).
- */
 export const AgentConfigPanel = () => {
     const { settings, isLoading, updateSetting } = useSystemSettings();
 

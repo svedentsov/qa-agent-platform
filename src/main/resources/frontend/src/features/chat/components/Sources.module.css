@@ -113,7 +113,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     line-height: 1.5;
-    font-family: var(--font-family-mono); /* Моноширинный шрифт для кода/текста */
+    font-family: var(--font-family-mono);
     background-color: hsl(var(--muted) / 0.3);
     padding: 0.5rem;
     border-radius: calc(var(--radius) - 2px);

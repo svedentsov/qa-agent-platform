@@ -8,12 +8,6 @@ interface UseChatDragAndDropReturn {
     handleDrop: (e: DragEvent<HTMLDivElement>) => void;
 }
 
-/**
- * Хук для управления логикой Drag-and-Drop файлов в области чата.
- * Изолирует состояние перетаскивания и обработчики событий.
- *
- * @param onFilesDrop - Колбэк, вызываемый при успешном сбросе файлов.
- */
 export const useChatDragAndDrop = (
     onFilesDrop: (file: File) => void
 ): UseChatDragAndDropReturn => {
@@ -35,7 +29,6 @@ export const useChatDragAndDrop = (
         e.preventDefault();
         e.stopPropagation();
 
-        // Предотвращаем мерцание при переходе курсора на дочерние элементы
         if (e.currentTarget.contains(e.relatedTarget as Node)) {
             return;
         }
@@ -48,7 +41,6 @@ export const useChatDragAndDrop = (
         setIsDragging(false);
 
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            // Обрабатываем каждый файл через переданный колбэк
             Array.from(e.dataTransfer.files).forEach(file => {
                 onFilesDrop(file);
             });

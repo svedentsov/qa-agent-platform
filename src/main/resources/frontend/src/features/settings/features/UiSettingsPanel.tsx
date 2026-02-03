@@ -99,7 +99,6 @@ export const UiSettingsPanel: FC = () => {
                 <ToggleGroup options={LAYOUT_OPTIONS} value={contentLayout} onChange={(v) => setContentLayout(v as any)} />
             </div>
 
-            {/* --- НОВАЯ СЕКЦИЯ: МЕТРИКИ --- */}
             <div className={styles.section}>
                 <h3 className={styles.sectionTitle}>Метрики генерации</h3>
                 <p style={{ fontSize: '0.8rem', color: 'hsl(var(--muted-foreground))', margin: '0 0 0.5rem 0' }}>

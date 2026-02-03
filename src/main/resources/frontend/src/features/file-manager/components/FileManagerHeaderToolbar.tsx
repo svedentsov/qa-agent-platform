@@ -5,12 +5,6 @@ import { useFileManagerStore } from '../useFileManagerStore';
 import { useFileUpload } from '../useFileUpload';
 import styles from './FileManagerHeaderToolbar.module.css';
 
-/**
- * Единая панель инструментов для страницы "Файловый менеджер".
- * Отображается в глобальном заголовке и содержит все действия для страницы:
- * поиск и загрузку файлов. Использует хуки для управления своим состоянием.
- * @returns {React.ReactElement}
- */
 export const FileManagerHeaderToolbar: FC = () => {
   const { searchTerm, setSearchTerm, isDragging } = useFileManagerStore();
   const { uploadFilesAsync, isUploading } = useFileUpload();

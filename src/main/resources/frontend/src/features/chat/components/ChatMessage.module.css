@@ -46,9 +46,6 @@
 }
 
 
-/**
- * Базовые стили для "балуна" с текстом сообщения.
- */
 .bubble {
     padding: 0.75rem 1rem;
     border-radius: var(--radius);
@@ -62,9 +59,6 @@
 .bubble > :first-child { margin-top: 0; }
 .bubble > :last-child { margin-bottom: 0; }
 
-/**
- * Стиль для сообщения пользователя.
- */
 .userBubble {
     background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
@@ -72,9 +66,6 @@
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
 }
 
-/**
- * Стиль для сообщения ассистента.
- */
 .assistantBubble {
     background-color: transparent;
     color: hsl(var(--foreground));
@@ -136,7 +127,6 @@
   50%, 100% { background-color: hsl(var(--muted-foreground)); opacity: 0.2; }
 }
 
-/* Стили для Markdown-контента внутри балуна */
 .bubble :global(p) { margin-top: 0; margin-bottom: 1rem; }
 .bubble :global(ul), .bubble :global(ol) { margin-top: 0; margin-bottom: 1rem; padding-left: 2rem; }
 .bubble :global(li) { margin-bottom: 0.25rem; }
@@ -228,11 +218,6 @@
     border: 1px solid hsl(var(--border));
 }
 
-/*
- * ОБНОВЛЕНИЕ: Унифицируем стиль редактора для User и Assistant.
- * Используем secondary цвет для обоих, чтобы редактор пользователя
- * выглядел так же, как редактор LLM.
- */
 .user .bubbleContent,
 .assistant .bubbleContent {
     background-color: hsl(var(--secondary));
@@ -295,7 +280,6 @@
     background-color: hsl(var(--secondary));
     color: hsl(var(--secondary-foreground));
 }
-/* Если фон редактора теперь secondary, кнопка отмены должна отличаться, например быть прозрачной или muted */
 .user .cancelButton, .assistant .cancelButton {
     background-color: hsl(var(--muted));
     color: hsl(var(--muted-foreground));

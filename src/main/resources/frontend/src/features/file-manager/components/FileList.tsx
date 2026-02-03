@@ -29,7 +29,6 @@ export const FileList: React.FC<FileListProps> = ({ files, sort, onSort, onDelet
 
   return (
     <div role="grid" aria-label="Список файлов" className={styles.fileGrid}>
-      {/* Заголовок таблицы */}
       <div role="row" style={{ display: 'contents' }}>
           <div role="columnheader" className={styles.headerCell}>
               <SortableHeader columnId="fileName">Имя файла</SortableHeader>
@@ -45,7 +44,6 @@ export const FileList: React.FC<FileListProps> = ({ files, sort, onSort, onDelet
           </div>
       </div>
 
-      {/* Строки таблицы */}
       {files.map(file => (
         <FileCard
           key={file.id}

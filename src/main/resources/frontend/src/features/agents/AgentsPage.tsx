@@ -6,14 +6,14 @@ import { useThemeStore } from '../../state/useThemeStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
-import { AgentDetails } from './AgentDetails'; // Импортируем новый компонент
+import { AgentDetails } from './AgentDetails';
 import styles from './AgentsPage.module.css';
 
 export const AgentsPage: FC = () => {
   const fetchAgents = useAgentsPageStore(state => state.fetchAgents);
   const resetFilters = useAgentsPageStore(state => state.resetFilters);
-  const selectedAgent = useAgentsPageStore(state => state.selectedAgent); // Получаем выбранного агента
-  const selectAgent = useAgentsPageStore(state => state.selectAgent);     // Action для выбора
+  const selectedAgent = useAgentsPageStore(state => state.selectedAgent);
+  const selectAgent = useAgentsPageStore(state => state.selectAgent);
 
   const { filteredAgents, isLoading, error, totalCount, filteredCount, isLevelFilterActive } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
@@ -24,14 +24,12 @@ export const AgentsPage: FC = () => {
   useEffect(() => {
     fetchAgents();
     return () => {
-      // При размонтировании сбрасываем фильтры и выбор
       resetFilters();
       setTitle(null);
     };
   }, [fetchAgents, resetFilters, setTitle]);
 
   useEffect(() => {
-    // Меняем заголовок в зависимости от режима просмотра
     if (selectedAgent) {
         setTitle(selectedAgent.name);
     } else {
@@ -40,7 +38,6 @@ export const AgentsPage: FC = () => {
     }
   }, [totalCount, filteredCount, isLevelFilterActive, setTitle, selectedAgent]);
 
-  // Если выбран агент - показываем детальный вид
   if (selectedAgent) {
       return (
           <AgentDetails
@@ -50,7 +47,6 @@ export const AgentsPage: FC = () => {
       );
   }
 
-  // Иначе показываем список
   const renderContent = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
     if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
@@ -93,7 +89,6 @@ export const AgentsPage: FC = () => {
     <div className={containerClass}>
       {renderContent()}
 
-      {/* Модалку тестирования оставим, но, возможно, её стоит вызывать из AgentDetails */}
       <AgentTestModal
         isOpen={!!testingAgent}
         onClose={() => setTestingAgent(null)}

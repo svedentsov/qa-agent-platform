@@ -108,7 +108,6 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
                   {message.trustScoreReport && <TrustScoreIndicator report={message.trustScoreReport} />}
               </div>
 
-              {/* Метрики показываем только для завершенных сообщений */}
               {message.generationStats && !message.isStreaming && showGenerationMetrics && (
                   <GenerationMetrics stats={message.generationStats} />
               )}

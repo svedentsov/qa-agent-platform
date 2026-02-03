@@ -1,7 +1,3 @@
-/**
- * Стили панели инструментов для страницы моделей.
- * Все стили кнопки инкапсулированы здесь для предотвращения регрессий.
- */
 .toolbar {
     display: flex;
     align-items: center;
@@ -11,7 +7,6 @@
     box-sizing: border-box;
 }
 
-/* Контейнер статуса загрузки (появляется при активном pull) */
 .pullStatusContainer {
     display: flex;
     align-items: center;
@@ -66,14 +61,12 @@
     color: hsl(var(--destructive));
 }
 
-/* Обертка для поиска */
 .searchWrapper {
     flex-grow: 1;
     max-width: 400px;
     margin-left: auto;
 }
 
-/* Группа действий справа */
 .actions {
     display: flex;
     align-items: center;
@@ -81,33 +74,20 @@
     flex-shrink: 0;
 }
 
-/* 
- * ФИНАЛЬНЫЕ СТИЛИ КНОПКИ "СКАЧАТЬ МОДЕЛЬ" 
- * Используем переменные темы для консистентности.
- */
 .primaryButton {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    /* Явные размеры и отступы */
     height: 40px;
     padding: 0 1.25rem;
-    
-    /* Цвета из дизайн-системы */
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    
-    /* Границы и скругления */
     border: none;
     border-radius: var(--radius);
-    
-    /* Типографика */
     font-size: var(--font-size-sm);
     font-weight: 500;
     white-space: nowrap;
-    
-    /* Интерактив */
     cursor: pointer;
     transition: opacity 0.2s ease, transform 0.1s ease;
 }

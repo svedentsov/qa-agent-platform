@@ -10,18 +10,13 @@ import { ModelList, SortField } from './components/ModelList';
 import { OllamaModel } from '../../types';
 import styles from './ModelsPage.module.css';
 
-// Расширяем тип модели для UI
 export type ModelWithRoles = OllamaModel & { activeRoles: string[] };
 
-/**
- * Вспомогательная функция для определения ролей модели на основе настроек.
- */
 const getModelRoles = (modelName: string, settings: Record<string, any> | undefined): string[] => {
     if (!settings) return [];
     const roles: string[] = [];
-    const cleanName = modelName.split(':')[0]; // "llama3:latest" -> "llama3"
+    const cleanName = modelName.split(':')[0];
 
-    // Маппинг ключей настроек на отображаемые названия ролей
     const capabilities: Record<string, string> = {
         'app.llm.models.FASTEST': 'FASTEST',
         'app.llm.models.FAST_RELIABLE': 'ROUTER',
@@ -33,8 +28,6 @@ const getModelRoles = (modelName: string, settings: Record<string, any> | undefi
     Object.entries(capabilities).forEach(([settingKey, roleLabel]) => {
         const assignedModel = settings[settingKey];
         if (assignedModel) {
-            // Проверяем, совпадает ли имя модели (с тегом или без)
-            // Настройки могут содержать "llama3", а список "llama3:latest"
             if (modelName === assignedModel || assignedModel === cleanName || modelName.startsWith(assignedModel + ':')) {
                 roles.push(roleLabel);
             }
@@ -81,12 +74,9 @@ export const ModelsPage: FC = () => {
         onError: (e) => toast.error(e.message)
     });
 
-    // Фильтрация, сортировка и обогащение ролями
     const processedModels = useMemo(() => {
-        // 1. Фильтрация
         let result = models.filter(m => (m.name || '').toLowerCase().includes(searchTerm.toLowerCase()));
 
-        // 2. Сортировка
         result = result.sort((a, b) => {
             let valA: any = a[sortField];
             let valB: any = b[sortField];
@@ -101,7 +91,6 @@ export const ModelsPage: FC = () => {
             return 0;
         });
 
-        // 3. Обогащение ролями
         return result.map(m => ({
             ...m,
             activeRoles: getModelRoles(m.name, settings)

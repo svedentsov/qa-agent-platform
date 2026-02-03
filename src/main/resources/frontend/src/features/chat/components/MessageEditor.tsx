@@ -2,26 +2,13 @@ import React, { useState, useRef, useEffect, FC } from 'react';
 import { useClickOutside } from '../../../hooks/useClickOutside';
 import styles from './ChatMessage.module.css';
 
-/**
- * @interface MessageEditorProps
- * @description Пропсы для компонента MessageEditor.
- */
 export interface MessageEditorProps {
-  /** @param {string} initialText - Начальный текст для редактирования. */
   initialText: string;
-  /** @param {(newContent: string) => void} onSave - Колбэк при сохранении изменений. */
   onSave: (newContent: string) => void;
-  /** @param {() => void} onCancel - Колбэк при отмене редактирования. */
   onCancel: () => void;
-  /** @param {string} [saveButtonText="Сохранить"] - Текст для кнопки сохранения. */
   saveButtonText?: string;
 }
 
-/**
- * Компонент для встроенного редактирования текста сообщения.
- * @param {MessageEditorProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент редактора.
- */
 export const MessageEditor: FC<MessageEditorProps> = ({
   initialText,
   onSave,

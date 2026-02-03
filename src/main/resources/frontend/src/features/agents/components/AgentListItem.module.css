@@ -3,7 +3,6 @@
     cursor: pointer;
 }
 
-/* Общие стили ячеек */
 .row > div {
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
@@ -29,7 +28,6 @@
     z-index: 1;
 }
 
-/* --- Колонка 1: Имя Агента --- */
 .mainInfo {
     display: flex;
     align-items: center;
@@ -59,7 +57,6 @@
     text-overflow: ellipsis;
 }
 
-/* --- Колонка 2: Описание --- */
 .agentDescription {
     font-size: 0.75rem;
     color: hsl(var(--muted-foreground));
@@ -80,7 +77,6 @@
     font-family: var(--font-family-mono);
 }
 
-/* --- Колонка 6: Уровень --- */
 .levelCell {
     justify-content: flex-start;
 }

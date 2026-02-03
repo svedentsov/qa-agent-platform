@@ -4,19 +4,12 @@ import { Modal } from '../../../components/Modal';
 import { Bot, Search, ListPlus, CornerDownLeft } from 'lucide-react';
 import styles from './QueryFormationSteps.module.css';
 
-/**
- * @interface QueryFormationStepsModalProps
- * @description Пропсы для модального окна, отображающего шаги формирования запроса.
- */
 interface QueryFormationStepsModalProps {
   isOpen: boolean;
   onClose: () => void;
   steps: QueryFormationStep[];
 }
 
-/**
- * Карта для сопоставления имен шагов конвейера с иконками.
- */
 const StepIcons: Record<string, FC<{ size: number }>> = {
   'HyDEAgent': Bot,
   'QueryTransformationAgent': Search,
@@ -24,12 +17,6 @@ const StepIcons: Record<string, FC<{ size: number }>> = {
   'StepBackQueryAgent': CornerDownLeft,
 };
 
-/**
- * Модальное окно для детального просмотра пошаговой истории трансформации RAG-запроса.
- *
- * @param {QueryFormationStepsModalProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент модального окна.
- */
 export const QueryFormationStepsModal: FC<QueryFormationStepsModalProps> = ({ isOpen, onClose, steps }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Процесс формирования запроса">

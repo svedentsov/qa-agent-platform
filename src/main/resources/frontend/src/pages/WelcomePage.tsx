@@ -1,10 +1,6 @@
 import React from 'react';
 import styles from './WelcomePage.module.css';
 
-/**
- * Страница-заглушка, которая отображается, когда ни один чат не выбран.
- * @returns {React.ReactElement}
- */
 export function WelcomePage() {
     return (
         <div className={styles.welcomeContainer}>

@@ -6,36 +6,17 @@ import { ActionButton } from './ActionButton';
 import { QueryFormationSteps } from './QueryFormationSteps';
 import styles from './ChatMessage.module.css';
 
-/**
- * @interface MessageActionsProps
- * @description Пропсы для компонента, отображающего действия над сообщением.
- */
 interface MessageActionsProps {
-  /** @param {Message} message - Объект сообщения. */
   message: Message;
-  /** @param {boolean} isLastInTurn - Является ли это сообщение последним в "ходе" диалога. */
   isLastInTurn: boolean;
-  /** @param {boolean} isFeedbackSending - Флаг, указывающий на процесс отправки фидбэка. */
   isFeedbackSending: boolean;
-  /** @param {() => void} onRegenerate - Колбэк для повторной генерации ответа. */
   onRegenerate: () => void;
-  /** @param {() => void} onStartEdit - Колбэк для начала редактирования. */
   onStartEdit: () => void;
-  /** @param {() => void} onDelete - Колбэк для удаления сообщения. */
   onDelete: () => void;
-  /** @param {() => void} onStop - Колбэк для остановки генерации. */
   onStop: () => void;
-  /** @param {(isHelpful: boolean) => void} onSendFeedback - Колбэк для отправки фидбэка. */
   onSendFeedback: (isHelpful: boolean) => void;
 }
 
-/**
- * Компонент-контейнер для всех действий, применимых к сообщению.
- * Использует переиспользуемый компонент ActionButton для консистентного вида.
- *
- * @param {MessageActionsProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный набор кнопок.
- */
 export const MessageActions: FC<MessageActionsProps> = ({
   message, isLastInTurn, isFeedbackSending, onRegenerate, onStartEdit, onDelete, onStop, onSendFeedback,
 }) => {

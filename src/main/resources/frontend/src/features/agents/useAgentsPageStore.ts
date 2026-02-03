@@ -10,7 +10,6 @@ interface AgentsPageState {
   error: Error | null;
   selectedAgent: AgentDefinition | null;
 
-  // Actions
   setSearchTerm: (term: string) => void;
   setLevelFilter: (level: AgentLevel | 'ALL') => void;
   selectAgent: (agent: AgentDefinition | null) => void;

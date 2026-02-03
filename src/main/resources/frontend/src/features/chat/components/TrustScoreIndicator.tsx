@@ -3,34 +3,16 @@ import { Shield, TrendingUp, Calendar, CheckCircle } from 'lucide-react';
 import { TrustScoreReport } from '../../../types';
 import styles from './TrustScoreIndicator.module.css';
 
-/**
- * @interface TrustScoreIndicatorProps
- * @description Пропсы для компонента TrustScoreIndicator.
- */
 interface TrustScoreIndicatorProps {
-  /** @param {TrustScoreReport} report - Отчет об оценке доверия для отображения. */
   report: TrustScoreReport;
 }
 
-/**
- * Возвращает CSS-класс для цветового кодирования оценки.
- * @param {number} score - Оценка от 0 до 100.
- * @returns {string} Имя CSS-класса.
- */
 const getScoreColorClass = (score: number): string => {
   if (score >= 85) return styles.highScore;
   if (score >= 60) return styles.mediumScore;
   return styles.lowScore;
 };
 
-/**
- * Компонент для визуализации "Оценки Доверия" (Trust Score) RAG-ответа.
- * Отображает итоговую оценку и предоставляет раскрывающийся блок с детализацией
- * по ключевым метрикам.
- *
- * @param {TrustScoreIndicatorProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
- */
 export const TrustScoreIndicator: FC<TrustScoreIndicatorProps> = ({ report }) => {
   return (
     <details className={styles.details}>

@@ -18,7 +18,6 @@
     color: hsl(var(--accent-foreground));
 }
 
-/* Стили для неактивного состояния */
 .inspectorButton:disabled {
     cursor: not-allowed;
     opacity: 0.5;

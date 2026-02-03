@@ -5,26 +5,11 @@ import { FileDto, Page } from '@/types';
 
 const FILES_QUERY_KEY = 'files';
 
-/**
- * @typedef SortOptions
- * @description Определяет параметры сортировки для списка файлов.
- * @property {string} id - Поле для сортировки.
- * @property {boolean} desc - Направление сортировки (true для DESC).
- */
 type SortOptions = {
     id: string;
     desc: boolean;
 };
 
-/**
- * Хук для управления серверным состоянием списка файлов.
- * Отвечает за получение, пагинацию, сортировку, фильтрацию и удаление файлов.
- * @param {number} page - Номер текущей страницы.
- * @param {number} size - Размер страницы.
- * @param {SortOptions} sort - Параметры сортировки.
- * @param {string} searchTerm - Поисковый запрос для фильтрации.
- * @returns Объект, содержащий данные страницы, статус загрузки и функции для мутаций.
- */
 export function useFileList(page: number, size: number, sort: SortOptions, searchTerm: string) {
     const queryClient = useQueryClient();
     const queryKey = [FILES_QUERY_KEY, page, size, sort, searchTerm];

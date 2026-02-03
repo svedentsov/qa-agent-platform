@@ -105,7 +105,6 @@
     gap: 2px;
 }
 
-/* --- Стили элемента списка чатов --- */
 
 .chatItem {
     display: flex;
@@ -139,7 +138,6 @@
     transition: none;
 }
 
-/* Верхняя строка: Название и Дата */
 .chatItemHeader {
     display: flex;
     justify-content: space-between;
@@ -165,7 +163,6 @@
     white-space: nowrap;
 }
 
-/* Нижняя строка: Превью сообщения и Статусы */
 .chatItemBody {
     display: flex;
     justify-content: space-between;
@@ -185,10 +182,6 @@
     opacity: 0.8;
 }
 
-/*
-   Блок статусов и действий.
-   Используем Grid для наложения элементов друг на друга.
-*/
 .chatItemActions {
     display: grid;
     grid-template-areas: "stack";
@@ -243,7 +236,6 @@
     opacity: 0;
 }
 
-/* При наведении на область действий: скрываем лоадер, показываем кнопку */
 .chatItem.streaming .chatItemActions:hover .statusIcon {
     opacity: 0;
 }
@@ -252,7 +244,6 @@
     opacity: 1;
 }
 
-/* Форма переименования */
 .renameForm { width: 100%; }
 .renameInput {
     width: 100%;
@@ -266,7 +257,6 @@
     box-sizing: border-box;
 }
 
-/* Анимации и индикаторы */
 .iosSpinner {
     position: relative;
     width: 14px;
@@ -307,7 +297,6 @@
     50% { opacity: .7; transform: scale(0.9); }
 }
 
-/* Контекстное меню */
 .contextMenu {
     position: fixed;
     z-index: 1056;

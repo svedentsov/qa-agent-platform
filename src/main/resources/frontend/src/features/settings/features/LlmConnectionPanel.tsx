@@ -31,13 +31,8 @@ const CAPABILITIES = [
     },
 ];
 
-/**
- * Организм: Панель настройки подключения к LLM и назначения моделей.
- */
 export const LlmConnectionPanel = () => {
     const { settings, isLoading, updateSetting } = useSystemSettings();
-
-    // Загружаем список доступных моделей из Ollama
     const { data: models = [], isLoading: isModelsLoading, refetch: refetchModels } = useQuery({
         queryKey: ['models'],
         queryFn: api.getModels,

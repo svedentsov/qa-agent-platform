@@ -24,17 +24,14 @@ export const PromptsToolbar = () => {
         onSuccess: async () => {
             toast.success('Промпт сброшен к исходному!');
 
-            // 1. Инвалидируем кэш, чтобы получить дефолтное значение с сервера
             await queryClient.invalidateQueries({ queryKey: ['prompt', selectedPrompt] });
 
-            // 2. Принудительно запрашиваем свежие данные (дефолтные)
             const defaultContent = await queryClient.fetchQuery({
                 queryKey: ['prompt', selectedPrompt],
                 queryFn: () => api.getPromptContent(selectedPrompt!),
                 staleTime: 0
             });
 
-            // 3. Обновляем состояние редактора
             setContent(defaultContent);
             setIsDirty(false);
         },

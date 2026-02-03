@@ -8,12 +8,6 @@ import { api } from '../../../api';
 import { PullModelPanel } from './PullModelPanel';
 import styles from './ModelsPageToolbar.module.css';
 
-/**
- * Панель инструментов для управления моделями.
- *
- * ИЗМЕНЕНИЕ: Убедились, что кнопка использует className={styles.primaryButton},
- * который теперь полностью определен в локальном CSS модуле.
- */
 export const ModelsPageToolbar: FC = () => {
     const {
         searchTerm, setSearchTerm,
@@ -111,7 +105,6 @@ export const ModelsPageToolbar: FC = () => {
                 </div>
 
                 <div className={styles.actions}>
-                    {/* Кнопка с восстановленной версткой */}
                     <button
                         className={styles.primaryButton}
                         onClick={() => setIsPanelOpen(true)}

@@ -6,19 +6,17 @@
     background-color: hsl(var(--background));
 }
 
-/* --- Sidebar --- */
 .sidebar {
-    width: 240px; /* Фиксированная ширина */
+    width: 240px;
     flex-shrink: 0;
-    background-color: hsl(var(--background)); /* Белый фон */
-    /* Убрали border-right (визуальное разделение) */
+    background-color: hsl(var(--background));
     border-right: none;
     padding: 1.5rem 1rem;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
     overflow-y: auto;
-    box-sizing: border-box; /* Паддинги включены в ширину 240px */
+    box-sizing: border-box;
 }
 
 .categoryButton {
@@ -48,22 +46,18 @@
     font-weight: 600;
 }
 
-/* --- Main Content --- */
 .content {
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    /* Фон изменен на белый (основной фон темы) */
     background-color: hsl(var(--background));
     min-width: 0;
 }
 
-/* Верхняя строка с заголовком и поиском */
 .headerRow {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    /* Уменьшены отступы, как просили ранее */
     padding: 1.25rem 1.5rem 0.75rem 1.5rem;
     flex-shrink: 0;
 }
@@ -75,7 +69,6 @@
     margin: 0;
 }
 
-/* Компактный поиск */
 .searchWrapper {
     position: relative;
     width: 300px;
@@ -130,7 +123,6 @@
     background-color: hsl(var(--secondary));
 }
 
-/* Скроллируемая область с карточками */
 .gridWrapper {
     flex-grow: 1;
     overflow-y: auto;
@@ -140,17 +132,14 @@
 
 .grid {
     display: grid;
-    /* Ровно 3 столбца */
     grid-template-columns: repeat(3, 1fr);
     gap: 1rem;
 }
 
-/* --- Card --- */
 .card {
     display: flex;
     flex-direction: column;
     padding: 1.25rem;
-    /* Фон карточки немного отличается от белого фона контента, чтобы быть заметной */
     background-color: hsl(var(--card));
     border-radius: var(--radius);
     cursor: pointer;

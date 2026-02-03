@@ -32,7 +32,6 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
             noPadding={true}
         >
             <div className={styles.modalBody}>
-                {/* Sidebar Categories */}
                 <div className={`${styles.sidebar} customScrollbar`}>
                     {CATEGORIES.map(cat => (
                         <button
@@ -45,7 +44,6 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                     ))}
                 </div>
 
-                {/* Main Content */}
                 <div className={styles.content}>
                     <div className={styles.headerRow}>
                         <h4 className={styles.sectionTitle}>
@@ -76,7 +74,7 @@ export const IntegrationTypeModal: FC<IntegrationTypeModalProps> = ({ isOpen, on
                                 <div
                                     key={item.id}
                                     className={styles.card}
-                                    onClick={() => onSelect(item.id)} // <--- Передаем выбор наверх
+                                    onClick={() => onSelect(item.id)}
                                     role="button"
                                     tabIndex={0}
                                 >

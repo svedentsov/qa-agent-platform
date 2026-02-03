@@ -42,7 +42,6 @@ export const AgentListItem: FC<AgentListItemProps> = memo(({ agent, onTest }) =>
             <p className={styles.agentDescription}>{agent.description}</p>
         </div>
 
-        {/* Новые колонки с датами */}
         <div role="gridcell">
             <span className={styles.dateText}>
                 {agent.lastRunAt ? formatDate(agent.lastRunAt) : '—'}

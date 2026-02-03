@@ -7,33 +7,17 @@ import { TextHighlighter } from '../../../components/TextHighlighter';
 import { useThemeStore } from '../../../state/useThemeStore';
 import styles from './CodeBlock.module.css';
 
-/**
- * @interface CodeBlockProps
- * @description Пропсы для компонента CodeBlock.
- */
 interface CodeBlockProps {
-  /** @param {string} language - Язык программирования для подсветки синтаксиса. */
   language: string;
-  /** @param {string} children - Строка с кодом для отображения. */
   children: string;
-  /** @param {string} [filePath] - Опциональный путь к файлу для отображения в заголовке. */
   filePath?: string;
-  /** @param {string} [highlightTerm=''] - Опциональная строка для подсветки внутри кода. */
   highlightTerm?: string;
 }
 
-/**
- * Компонент для отображения блоков кода с адаптивной подсветкой синтаксиса,
- * путем к файлу и кнопкой копирования. Автоматически переключает тему
- * подсветки (светлую/темную) в зависимости от глобальных настроек.
- * @param {CodeBlockProps} props - Пропсы компонента.
- * @returns {React.ReactElement} Отрендеренный компонент.
- */
 export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePath, highlightTerm = '' }) => {
   const [isCopied, setIsCopied] = useState(false);
   const colorMode = useThemeStore(state => state.colorMode);
 
-  // Динамически выбираем стиль подсветки в зависимости от глобальной темы
   const codeStyle = colorMode === 'dark' ? darcula : oneLight;
 
   const handleCopy = () => {

@@ -29,10 +29,6 @@ const isGeneratedFile = (value: unknown): value is GeneratedFileContent => {
     );
 };
 
-/**
- * Компонент для отображения результатов выполнения агента.
- * Автоматически определяет формат (код, файлы или JSON) и выбирает способ отображения.
- */
 const ResultRenderer: FC<{ result: AgentResult | { error: string } }> = ({ result }) => {
     if ('error' in result) {
         return <div className={styles.errorResult}>Ошибка: {result.error}</div>;
@@ -40,26 +36,18 @@ const ResultRenderer: FC<{ result: AgentResult | { error: string } }> = ({ resul
 
     const { details } = result;
 
-    // Эвристики для определения типа контента
     const generatedTestFile = details?.generatedTestFile;
     const codePatch = details?.codePatch;
     const generatedFilesMap = details?.generated_files;
 
-    // 1. Одиночный сгенерированный файл (например, TestGenerator)
     if (isGeneratedFile(generatedTestFile)) {
         return <CodeBlock language="java" filePath={generatedTestFile.fileName}>{generatedTestFile.content}</CodeBlock>;
     }
 
-    // 2. Патч кода (например, Refactoring)
     if (isGeneratedFile(codePatch)) {
-         // codePatch может быть объектом CodePatch, который имеет другую структуру,
-         // но здесь мы предполагаем унификацию. Если CodePatch это record,
-         // то лучше вывести его JSON или адаптировать.
-         // Для простоты выводим JSON, если структура не совпадает с GeneratedFileContent
          return <CodeBlock language="json">{JSON.stringify(codePatch, null, 2)}</CodeBlock>;
     }
 
-    // 3. Множество файлов (например, Scaffolding)
     if (generatedFilesMap && typeof generatedFilesMap === 'object') {
         return (
             <div className={styles.multiFileResult}>
@@ -77,7 +65,6 @@ const ResultRenderer: FC<{ result: AgentResult | { error: string } }> = ({ resul
         );
     }
 
-    // 4. Fallback: JSON представление результата
     return <CodeBlock language="json">{JSON.stringify(result, null, 2)}</CodeBlock>;
 };
 

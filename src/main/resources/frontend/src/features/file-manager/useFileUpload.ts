@@ -15,11 +15,6 @@ type UploadResult = {
     failed: File[];
 };
 
-/**
- * Хук для инкапсуляции полной логики загрузки файлов.
- * Управляет очередью загрузок, состоянием прогресса и взаимодействием с API.
- * @returns Объект, содержащий состояние загрузок и функции для их управления.
- */
 export function useFileUpload() {
     const queryClient = useQueryClient();
     const [uploads, setUploads] = useState<UploadProgress[]>([]);
@@ -35,11 +30,6 @@ export function useFileUpload() {
         },
     });
 
-    /**
-     * Асинхронно загружает массив файлов с ограниченным параллелизмом.
-     * @param filesToUpload - Массив файлов для загрузки.
-     * @returns {Promise<UploadResult>} Промис, который разрешается с результатом загрузки.
-     */
     const uploadFilesAsync = async (filesToUpload: File[]): Promise<UploadResult> => {
         const newUploads: UploadProgress[] = filesToUpload.map(file => ({
             id: uuidv4(), file, status: 'pending', progress: 0,

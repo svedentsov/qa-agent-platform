@@ -90,7 +90,6 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
 }
 
 export const api = {
-  // Chat
   getChatSessions: (query?: string) => {
     const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
     return handleApi(() => apiClient<ChatSession[]>(endpoint));
@@ -104,7 +103,6 @@ export const api = {
   sendFeedback: (params: { taskId: string; isHelpful: boolean }) => handleApi(() => apiClientVoid('/feedback', { method: 'POST', body: JSON.stringify({ requestId: params.taskId, isHelpful: params.isHelpful }) })),
   setActiveBranch: (params: { sessionId: string; parentId: string; childId: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/active-branch`, { method: 'PUT', body: JSON.stringify({ parentMessageId: params.parentId, activeChildId: params.childId }) })),
 
-  // Files
   getFiles: (params: { page: number; size: number; sort: string; direction: string; query: string }) => {
     const queryParams = new URLSearchParams({ page: params.page.toString(), size: params.size.toString(), sort: params.sort, direction: params.direction, query: params.query });
     return handleApi(() => apiClient<Page<FileDto>>(`/files?${queryParams.toString()}`));
@@ -113,11 +111,9 @@ export const api = {
   deleteFiles: (fileIds: string[]) => handleApi(() => apiClientVoid(`/files`, { method: 'DELETE', body: JSON.stringify(fileIds) })),
   getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
 
-  // Agents
   getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
   testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, { method: 'POST', body: JSON.stringify(args) })),
 
-  // Monitoring
   getEmotionState: () => handleApi(() => apiClient<AiEmotionState>('/monitor/emotion-state')),
   getEmotionStateHistory: () => handleApi(() => apiClient<EmotionStateHistoryDto[]>('/monitor/emotion-state-history')),
   getConsciousnessLog: () => handleApi(() => apiClient<AiConsciousnessLogDto[]>('/monitor/consciousness-log')),
@@ -125,13 +121,11 @@ export const api = {
   seedMonitorData: () => handleApi(() => apiClientVoid('/debug/seed-monitor-data', { method: 'POST' })),
   runSimulation: (hypotheticalGoal: string) => handleApi(() => apiClient<AgentResult>(`/cognitive-engine/simulate`, { method: 'POST', body: JSON.stringify({ hypotheticalGoal }) })),
 
-  // Prompts
   getPromptsList: () => handleApi(() => apiClient<PromptSummary[]>('/prompts')),
   getPromptContent: (name: string) => handleApi(() => apiClientText(`/prompts/${name}`)),
   savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'PUT', body: JSON.stringify({ content }) })),
   resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, { method: 'DELETE' })),
 
-  // Models (Ollama)
   getModels: () => handleApi(() => apiClient<OllamaModel[]>('/models')),
   getModelDetails: (name: string) => handleApi(() => apiClient<OllamaModelDetails>(`/models/${name}`)),
   deleteModel: (name: string) => handleApi(() => apiClientVoid(`/models/${name}`, { method: 'DELETE' })),
@@ -168,7 +162,6 @@ export const api = {
       } finally { reader.releaseLock(); }
   },
 
-  // Settings
   getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
   updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
   clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
@@ -181,7 +174,7 @@ export const api = {
     const data = await response.json();
 
     const r2dbcStatus = data.components?.r2dbc?.status;
-    const dbStatus = data.components?.db?.status; // JDBC (Flyway)
+    const dbStatus = data.components?.db?.status;
 
     if (r2dbcStatus === 'DOWN' || dbStatus === 'DOWN') {
          throw new Error(`Database is DOWN (R2DBC: ${r2dbcStatus}, JDBC: ${dbStatus})`);
@@ -192,22 +185,16 @@ export const api = {
     return { status: 'UP', details: data.components };
   },
 
-  // Integrations Config
   getIntegrations: () => handleApi(() => apiClient<IntegrationDto[]>('/integrations-config')),
   getIntegrationById: (id: string) => handleApi(() => apiClient<IntegrationDto>(`/integrations-config/${id}`)),
   saveIntegration: (data: IntegrationDto) => handleApi(() => apiClient<IntegrationDto>('/integrations-config', { method: 'POST', body: JSON.stringify(data) })),
   deleteIntegration: (id: string) => handleApi(() => apiClientVoid(`/integrations-config/${id}`, { method: 'DELETE' })),
   checkIntegrationConnection: (data: IntegrationDto) => handleApi(() => apiClientVoid('/integrations-config/check', { method: 'POST', body: JSON.stringify(data) })),
 
-  // Triggers for Integrations
   triggerConfluenceSync: (spaceKey: string, integrationId?: string) =>
       handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, { method: 'POST' })),
 };
 
-/**
- * Асинхронный генератор для получения потокового ответа (SSE).
- * Поддерживает передачу ID родительского сообщения для корректной регенерации.
- */
 export async function* streamChatResponse(
     query: string,
     sessionId: string,
@@ -227,7 +214,7 @@ export async function* streamChatResponse(
             query,
             sessionId,
             history: historyDto,
-            fileIds, // Убеждаемся, что передаем их в теле
+            fileIds,
             parentMessageId
         }),
         signal,

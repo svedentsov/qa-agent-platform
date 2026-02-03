@@ -105,9 +105,6 @@ export const IntegrationsPage: FC = () => {
     const queryClient = useQueryClient();
     const contentLayout = useThemeStore(state => state.contentLayout);
 
-    /**
-     * Мемоизированная фильтрация списка на основе поискового запроса.
-     */
     const filteredIntegrations = useMemo(() => {
         if (!searchTerm.trim()) return integrations;
         const lowTerm = searchTerm.toLowerCase();

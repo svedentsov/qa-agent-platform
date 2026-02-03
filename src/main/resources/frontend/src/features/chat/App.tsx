@@ -9,15 +9,9 @@ import { ChatInput } from './components/ChatInput';
 import styles from './App.module.css';
 
 interface AppProps {
-  /** @param sessionId - Уникальный идентификатор активной сессии чата. */
   sessionId: string;
 }
 
-/**
- * Корневой компонент чата (Container Component).
- * Координирует отображение сообщений, индикаторов загрузки и области ввода.
- * Реализует логику Drag-and-Drop и автоматическую фокусировку при смене сессии.
- */
 export const App: FC<AppProps> = ({ sessionId }) => {
   const { state, actions, refs, ui } = useChatController({ sessionId });
 
@@ -38,7 +32,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
         onDragLeave={actions.handleDragLeave}
         onDrop={actions.handleDrop}
     >
-      {/* Оверлей для перетаскивания файлов */}
       {state.isDragging && (
           <div className={styles.dragOverlay}>
               <UploadCloud className={styles.dragIcon} />
@@ -46,7 +39,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           </div>
       )}
 
-      {/* Основной контейнер сообщений */}
       <div className={`${styles.chatMessageContainer} customScrollbar`} ref={refs.containerRef}>
         <div className={messagesWrapperClass}>
           {state.isLoading && (
@@ -61,7 +53,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
              </div>
           )}
 
-          {/* Состояние пустого чата */}
           {!state.isLoading && state.messages.length === 0 && (
              <div className={styles.emptyState}>
                  <div className={styles.emptyIconWrapper}>
@@ -74,7 +65,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
              </div>
           )}
 
-          {/* Список сообщений */}
           {!state.isLoading && state.messages.map((msg) => (
             <ChatMessage
               key={msg.id}
@@ -96,7 +86,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
             />
           ))}
 
-          {/* Индикатор ожидания начала генерации (до появления первого токена) */}
           {state.isStreaming && !state.messages.some(m => m.isStreaming) && (
               <div className={`${styles.messageWrapper} ${styles.assistant}`}>
                   <div className={styles.thinkingIndicator}>
@@ -111,7 +100,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
         </div>
       </div>
 
-      {/* Панель ввода с привязкой к sessionId для сброса состояния и автофокуса */}
       <ChatInput
         key={sessionId}
         onSendMessage={actions.sendMessage}

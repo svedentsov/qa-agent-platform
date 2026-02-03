@@ -7,9 +7,6 @@ interface AttachmentPreviewProps {
     onClear: () => void;
 }
 
-/**
- * Отображает индикатор прикрепленных файлов.
- */
 export const AttachmentPreview: FC<AttachmentPreviewProps> = ({ count, onClear }) => {
     if (count === 0) return null;
 

@@ -8,18 +8,14 @@ interface SourcesProps {
   onViewSource: (source: SourceCitation) => void;
 }
 
-/**
- * Вычисляет цвет бейджа в зависимости от скора схожести.
- */
 const getScoreColor = (score?: number) => {
     if (!score) return 'hsl(var(--muted))';
-    if (score >= 0.8) return 'hsl(142.1 76.2% 36.3%)'; // Зеленый
-    if (score >= 0.7) return 'hsl(47.9 95.8% 53.1%)'; // Желтый/Оранжевый
-    return 'hsl(0 84.2% 60.2%)'; // Красный
+    if (score >= 0.8) return 'hsl(142.1 76.2% 36.3%)';
+    if (score >= 0.7) return 'hsl(47.9 95.8% 53.1%)';
+    return 'hsl(0 84.2% 60.2%)';
 };
 
 const SourceCard: FC<{ source: SourceCitation; index: number; onClick: () => void; }> = ({ source, index, onClick }) => {
-    // Преобразуем 0.85 -> 85%
     const percentage = source.similarityScore ? Math.round(source.similarityScore * 100) : null;
 
     return (

@@ -45,7 +45,6 @@ export const DatabasePanel = () => {
                 />
             </SettingRow>
 
-            {/* Добавлено поле Пароль */}
             <SettingRow label="Password" description="Оставьте пустым, чтобы не менять." settingKey="spring.r2dbc.password">
                 <BufferedInput
                     type="password"
@@ -55,7 +54,6 @@ export const DatabasePanel = () => {
                 />
             </SettingRow>
 
-            {/* Кнопка проверки соединения */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
                 <button
                     onClick={() => healthCheckMutation.mutate()}
@@ -86,7 +84,6 @@ export const DatabasePanel = () => {
                 </button>
             </div>
 
-            {/* Секция Векторного Индекса */}
             <div style={{ marginTop: '1.5rem', marginBottom: '0.5rem', fontWeight: 600, color: 'hsl(var(--foreground))' }}>HNSW Index Params</div>
 
             <SettingRow label="M (Connections)" description="Max connections per element." settingKey="app.vector-store.index.m">

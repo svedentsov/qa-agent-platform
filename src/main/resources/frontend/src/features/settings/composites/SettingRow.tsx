@@ -6,14 +6,9 @@ interface SettingRowProps {
     label: string;
     description?: string;
     settingKey?: string;
-    /** Элемент управления (Input, Select, Toggle и т.д.) */
     children: ReactNode;
 }
 
-/**
- * Композитный компонент для отображения одной настройки.
- * Разделяет визуальную часть (описание слева) и функциональную (контрол справа).
- */
 export const SettingRow: FC<SettingRowProps> = ({ label, description, settingKey, children }) => {
     return (
         <div className={styles.container}>

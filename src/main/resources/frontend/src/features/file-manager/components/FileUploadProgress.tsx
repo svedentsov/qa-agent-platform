@@ -5,20 +5,10 @@ import { FileTypeIcon } from '../../../components/FileTypeIcon';
 import { formatFileSize } from '../../../utils/formatters';
 import styles from './FileUploadProgress.module.css';
 
-/**
- * @interface FileUploadProgressProps
- * @description Пропсы для компонента FileUploadProgress.
- */
 interface FileUploadProgressProps {
-  /** @param {UploadProgress[]} uploads - Список активных загрузок. */
   uploads: UploadProgress[];
 }
 
-/**
- * Компонент для отображения прогресса загрузки нескольких файлов.
- * @param {FileUploadProgressProps} props - Пропсы компонента.
- * @returns {React.ReactElement}
- */
 export const FileUploadProgress: FC<FileUploadProgressProps> = ({ uploads }) => {
   return (
     <div className={styles.progressContainer}>
@@ -33,7 +23,6 @@ export const FileUploadProgress: FC<FileUploadProgressProps> = ({ uploads }) => 
           <div className={styles.statusWrapper}>
             {upload.status === 'uploading' && (
               <div className={styles.progressBar}>
-                {/* Для демонстрации прогресс всегда 50%. В реальном приложении он будет динамическим. */}
                 <div className={styles.progressFill} style={{ width: `50%` }} />
               </div>
             )}

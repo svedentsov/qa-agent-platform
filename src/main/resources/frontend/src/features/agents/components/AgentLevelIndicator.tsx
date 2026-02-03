@@ -3,11 +3,7 @@ import { AgentLevel } from '../../../types';
 import { Tooltip } from '../../../components/Tooltip';
 import styles from './AgentLevelIndicator.module.css';
 
-/**
- * Пропсы компонента индикатора уровня.
- */
 interface AgentLevelIndicatorProps {
-  /** Уровень агента (L2-L6). */
   level: AgentLevel;
 }
 

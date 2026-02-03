@@ -41,9 +41,8 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
     const [customParamsState, setCustomParamsState] = useState<Record<string, string>>({});
     const [isChecking, setIsChecking] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [isLoading, setIsLoading] = useState(!!integrationId);
+    const [isLoading, setIsLoading] = !!integrationId;
 
-    // Получаем конфиг для текущего типа интеграции
     const currentConfigDef = useMemo(() =>
         INTEGRATIONS_CONFIG.find(c => c.id === formData.type),
     [formData.type]);
@@ -77,7 +76,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                             description: conf.description
                         }));
 
-                        // Инициализация дефолтных значений для custom полей
                         const defaults: Record<string, string> = {};
                         conf.fields.forEach(f => {
                             if (f.dtoKey === 'custom' && f.defaultValue) {
@@ -93,7 +91,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
         initForm();
     }, [integrationId, navigate]);
 
-    // Синхронизация customParamsState с JSON строкой в formData
     useEffect(() => {
         setFormData(prev => ({
             ...prev,
@@ -149,7 +146,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
 
     if (isLoading) return <div className={styles.loading}><Loader2 className="animate-spin" size={32} /></div>;
 
-    // Фильтруем поля для секции "Специфические параметры"
     const specificFields = currentConfigDef?.fields.filter(f => f.dtoKey === 'custom') || [];
 
     return (
@@ -165,7 +161,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
 
             <div className={styles.form}>
 
-                {/* --- 1. ОБЩИЕ ПАРАМЕТРЫ --- */}
                 <div className={styles.sectionGroup}>
                     <div className={styles.sectionTitle}>1. Общие параметры</div>
 
@@ -211,7 +206,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                     </div>
                 </div>
 
-                {/* --- 2. АУТЕНТИФИКАЦИЯ --- */}
                 <div className={styles.sectionGroup}>
                     <div className={styles.sectionTitle}>2. Аутентификация</div>
 
@@ -255,7 +249,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                     )}
                 </div>
 
-                {/* --- 3. СИНХРОНИЗАЦИЯ --- */}
                 <div className={styles.sectionGroup}>
                     <div className={styles.sectionTitle}>3. Синхронизация данных</div>
 
@@ -294,7 +287,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                     </div>
                 </div>
 
-                {/* --- 4. СПЕЦИФИЧЕСКИЕ ПАРАМЕТРЫ --- */}
                 {specificFields.length > 0 ? (
                     <div className={styles.sectionGroup}>
                         <div className={styles.sectionTitle}>4. Специфические параметры (для {currentConfigDef?.name})</div>
@@ -331,7 +323,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                     </div>
                 )}
 
-                {/* --- 5. ДОСТУП --- */}
                 <div className={styles.sectionGroup}>
                     <div className={styles.sectionTitle}>5. Управление доступом</div>
                     <div className={styles.fieldGroup}>
@@ -345,7 +336,6 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                     </div>
                 </div>
 
-                {/* Footer Buttons */}
                 <div className={styles.footer} style={{marginTop: '2rem'}}>
                      <button
                         className={styles.deleteButton}

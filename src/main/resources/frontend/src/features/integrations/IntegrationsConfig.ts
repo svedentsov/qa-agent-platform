@@ -35,8 +35,6 @@ export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
             { id: 'url', label: 'URL базового сервиса', type: 'url', placeholder: 'https://your-domain.atlassian.net', dtoKey: 'baseUrl' },
             { id: 'user', label: 'Имя пользователя (Email)', type: 'text', placeholder: 'name@company.com', dtoKey: 'username' },
             { id: 'token', label: 'API Token', type: 'password', dtoKey: 'token' },
-
-            // Специфические поля (Custom Params)
             {
                 id: 'spaceKey',
                 label: 'Выбор пространств (Spaces)',

@@ -19,9 +19,6 @@ interface SettingsShellProps {
     children: ReactNode;
 }
 
-/**
- * Компонент макета страницы настроек.
- */
 export const SettingsShell: FC<SettingsShellProps> = ({
     navItems,
     activeTabId,

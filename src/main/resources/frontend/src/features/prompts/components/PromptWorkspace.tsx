@@ -61,7 +61,6 @@ export const PromptWorkspace: FC = () => {
             <EditorToolbar
                 onSave={() => saveMutation.mutate()}
                 onReset={() => { if(confirm('Сбросить?')) resetMutation.mutate(); }}
-                onDownload={() => {/* ... */}}
                 onCopy={handleCopy}
                 isSaving={saveMutation.isPending}
                 isResetting={resetMutation.isPending}

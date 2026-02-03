@@ -22,14 +22,13 @@
     opacity: 1;
 }
 
-/* Стили для контента всплывающей подсказки */
 .tooltipContent {
     max-width: 350px;
     text-align: left;
 }
 
 .tooltipContent h4 {
-    margin-top: 0; /* Явно убираем отступ сверху */
+    margin-top: 0;
     margin-bottom: 0.5rem;
     font-size: 1rem;
     color: hsl(var(--popover-foreground));

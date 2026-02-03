@@ -42,7 +42,7 @@
 .headerCell {
     background-color: hsl(var(--background));
     color: hsl(var(--muted-foreground));
-    font-size: 0.8rem; /* Увеличено с 0.75rem */
+    font-size: 0.8rem;
     font-weight: 600;
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));

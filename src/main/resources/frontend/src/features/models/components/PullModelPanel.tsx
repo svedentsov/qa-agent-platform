@@ -14,7 +14,6 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
     const [modelName, setModelName] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Сброс состояния при открытии
     useEffect(() => {
         if (isOpen) {
             setModelName('');

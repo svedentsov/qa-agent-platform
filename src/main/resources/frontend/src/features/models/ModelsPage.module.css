@@ -78,7 +78,6 @@
 .tableWrapper {
     flex-grow: 1;
     overflow: auto;
-    /* Фон для области скролла */
     background-color: hsl(var(--background));
 }
 
@@ -90,7 +89,6 @@
     color: hsl(var(--muted-foreground));
 }
 
-/* Styles for Pull Modal */
 .pullForm { display: flex; flex-direction: column; gap: 1rem; padding: 1rem 0; }
 .pullHint { margin: 0; color: hsl(var(--muted-foreground)); font-size: 0.9rem; }
 .pullHint code { background-color: hsl(var(--muted)); padding: 0.2rem 0.4rem; border-radius: 4px; }

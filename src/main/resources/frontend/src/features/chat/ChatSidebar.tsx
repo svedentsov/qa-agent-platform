@@ -77,7 +77,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   return (
     <nav className={sidebarClasses}>
       <div className={styles.sidebarTop}>
-        {/* Заголовок и акцентная кнопка создания чата */}
         <div className={styles.sectionHeader}>
             <h3 className={styles.sectionTitle}>История чатов</h3>
             <Tooltip content="Новый чат" position="bottom">

@@ -1,6 +1,3 @@
-/**
- * Форматирует размер файла из байт в человекочитаемый формат.
- */
 export const formatFileSize = (bytes: number): string => {
   if (bytes === 0) return '0 B';
   const k = 1024;
@@ -9,9 +6,6 @@ export const formatFileSize = (bytes: number): string => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 };
 
-/**
- * Безопасно парсит дату из строки или числа.
- */
 const safeParseDate = (dateInput: string | number | undefined): Date | null => {
     if (!dateInput) return null;
 
@@ -35,9 +29,6 @@ const safeParseDate = (dateInput: string | number | undefined): Date | null => {
     return isNaN(date.getTime()) ? null : date;
 };
 
-/**
- * Безопасно форматирует дату в полную строку.
- */
 export const formatDate = (dateString: string | undefined): string => {
   const date = safeParseDate(dateString);
   if (!date) return '';
@@ -56,9 +47,6 @@ export const formatDate = (dateString: string | undefined): string => {
   }
 };
 
-/**
- * Форматирует дату в строку вида "23.12.2025 14:30:13"
- */
 export const formatDateTimeFull = (dateString: string | undefined): string => {
     const date = safeParseDate(dateString);
     if (!date) return '—';
@@ -75,9 +63,6 @@ export const formatDateTimeFull = (dateString: string | undefined): string => {
     return `${day}.${month}.${year} ${hours}:${minutes}:${seconds}`;
 };
 
-/**
- * Умное форматирование даты для списка чатов.
- */
 export const formatChatDateSmart = (dateString: string | undefined): string => {
     const date = safeParseDate(dateString);
     if (!date) return '';
@@ -112,14 +97,8 @@ export const formatChatDateSmart = (dateString: string | undefined): string => {
     }
 };
 
-/**
- * Форматирует время в секундах.
- */
 export const formatStopwatchTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
 
-/**
- * Очищает текст ответа LLM от технических JSON/Markdown оберток RAG.
- */
 export const cleanLlmResponse = (text: string): string => {
     if (!text) return '';
     const trimmed = text.trim();

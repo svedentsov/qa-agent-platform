@@ -39,7 +39,7 @@
 .nameContent {
     display: flex;
     flex-direction: column;
-    justify-content: center; /* Центрируем по вертикали, т.к. теперь одна строка */
+    justify-content: center;
     min-width: 0;
     overflow: hidden;
 }
@@ -51,8 +51,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-
-/* .modelTag удален */
 
 .cellInfo {
     font-size: 0.75rem;

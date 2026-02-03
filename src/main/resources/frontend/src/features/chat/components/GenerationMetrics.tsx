@@ -12,13 +12,10 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
     const durationSeconds = (stats.durationMs / 1000).toFixed(2);
     const speed = stats.tokensPerSecond ? stats.tokensPerSecond.toFixed(2) : '0.00';
 
-    /**
-     * Копирует переданный текст в буфер обмена и показывает уведомление.
-     */
     const handleCopy = (label: string, value: string | number) => {
         navigator.clipboard.writeText(String(value));
         toast.success(`${label} скопировано`, {
-            id: `copy-${label}`, // Предотвращает дублирование тостов
+            id: `copy-${label}`,
             duration: 2000,
             style: {
                 fontSize: '0.8rem',
@@ -29,7 +26,6 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
 
     return (
         <div className={styles.container} aria-label="Метрики генерации">
-            {/* 1. Название модели */}
             <div
                 className={styles.badge}
                 title="Нажмите, чтобы скопировать название модели"
@@ -39,7 +35,6 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
                 <span>{stats.model}</span>
             </div>
 
-            {/* 2. Скорость (tok/sec) */}
             <div
                 className={styles.badge}
                 title="Нажмите, чтобы скопировать скорость (t/s)"
@@ -49,7 +44,6 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
                 <span>{speed} t/s</span>
             </div>
 
-            {/* 3. Общее количество токенов */}
             <div
                 className={styles.badge}
                 title="Нажмите, чтобы скопировать кол-во токенов"
@@ -59,7 +53,6 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
                 <span>{stats.totalTokens} tokens</span>
             </div>
 
-            {/* 4. Время генерации */}
             <div
                 className={styles.badge}
                 title="Нажмите, чтобы скопировать время (сек)"

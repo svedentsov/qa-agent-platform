@@ -19,14 +19,12 @@ export const useModelsStore = create<ModelsState>()(
     persist(
         (set) => ({
             models: [],
-            // selectedModel удален
             isPulling: false,
             pullProgress: null,
             searchTerm: '',
             activePullTaskId: null,
 
             setModels: (models) => set({ models }),
-            // selectModel удален
             setPullState: (isPulling, progress) => set({ isPulling, pullProgress: progress }),
             setSearchTerm: (term) => set({ searchTerm: term }),
             setActivePullTaskId: (taskId) => set({ activePullTaskId: taskId }),

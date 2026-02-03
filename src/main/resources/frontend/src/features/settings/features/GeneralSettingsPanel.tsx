@@ -4,10 +4,6 @@ import { SettingRow } from '../composites/SettingRow';
 import { BufferedInput } from '../composites/BufferedInput';
 import { SettingSelect } from '../primitives/Inputs';
 
-/**
- * Организм: Панель общих настроек.
- * Управляет квотами, планировщиками и глобальными параметрами.
- */
 export const GeneralSettingsPanel = () => {
     const { settings, isLoading, updateSetting } = useSystemSettings();
 

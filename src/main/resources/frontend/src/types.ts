@@ -1,12 +1,3 @@
-/**
- * @file types.ts
- * @description Единый источник правды для моделей данных на фронтенде.
- */
-
-// ===================================================================
-// L6/L7 - Модели Когнитивного Ядра и Симбиотического UI
-// ===================================================================
-
 export interface AiEmotionState {
     personalityId: string;
     confidence: number;
@@ -96,7 +87,7 @@ export interface SourceCitation {
   sourceName: string;
   textSnippet: string;
   chunkId: string;
-  similarityScore?: number; // Важная метрика для UI
+  similarityScore?: number;
   metadata: Record<string, any>;
 }
 
@@ -105,9 +96,6 @@ export interface ThinkingStep {
     status: 'RUNNING' | 'COMPLETED';
 }
 
-/**
- * Метрики генерации ответа LLM.
- */
 export interface GenerationStats {
     model: string;
     totalTokens: number;
@@ -115,9 +103,6 @@ export interface GenerationStats {
     tokensPerSecond: number;
 }
 
-/**
- * DTO с сервера.
- */
 export interface ServerMessageDto {
   id: string;
   parentId: string | null;
@@ -133,9 +118,6 @@ export interface ServerMessageDto {
   generationStats?: GenerationStats;
 }
 
-/**
- * Клиентская модель сообщения.
- */
 export interface Message {
   id: string;
   taskId?: string;
@@ -162,20 +144,16 @@ export type UniversalStreamResponse =
   | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport, validationReport?: ValidationReport }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
   | { type: 'bugAnalysis', analysis: any }
-  | { type: 'stats', model: string, totalTokens: number, durationMs: number, tokensPerSecond: number } // Добавлено событие статистики
+  | { type: 'stats', model: string, totalTokens: number, durationMs: number, tokensPerSecond: number }
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
 
-
-// ===================================================================
-// Модели Файлового Менеджера и Агентов
-// ===================================================================
 
 export interface ChatSession {
   sessionId: string;
   chatName: string;
   lastMessageContent?: string;
-  lastMessageTimestamp?: string; // ISO-8601 string
+  lastMessageTimestamp?: string;
   activeBranches?: Record<string, string>;
 }
 
@@ -231,10 +209,6 @@ export interface PromptSummary {
     name: string;
     content: string;
 }
-
-// ===================================================================
-// Модели LLM (Ollama)
-// ===================================================================
 
 export interface OllamaModel {
     name: string;

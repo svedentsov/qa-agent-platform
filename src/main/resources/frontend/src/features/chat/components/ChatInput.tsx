@@ -24,10 +24,6 @@ interface ChatInputProps {
     layoutMode: ContentLayout;
 }
 
-/**
- * Презентационный компонент поля ввода чата.
- * Использует композицию хуков и атомарных компонентов для чистоты кода.
- */
 export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         onSendMessage, onStopGenerating, onUpload, isLoading, isUploading,
