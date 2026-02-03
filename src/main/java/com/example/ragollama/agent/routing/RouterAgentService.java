@@ -45,10 +45,20 @@ public class RouterAgentService {
         if (query == null || query.isBlank()) {
             return Mono.just(QueryIntent.CHITCHAT);
         }
+
+        // 1. Приоритетная проверка на прямой вызов агента через @
+        if (query.trim().startsWith("@")) {
+            log.info("Маршрутизация: обнаружен прямой вызов агента в запросе '{}'", query);
+            return Mono.just(QueryIntent.DIRECT_INVOCATION);
+        }
+
+        // 2. Эвристики для чата
         if (FAST_PATH_CHITCHAT.contains(query.trim().toLowerCase())) {
             log.info("Быстрая маршрутизация: запрос '{}' классифицирован как CHITCHAT.", query);
             return Mono.just(QueryIntent.CHITCHAT);
         }
+
+        // 3. LLM маршрутизация
         log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
         return promptService.renderAsync("routerAgentPrompt", Map.of("query", query))
                 .flatMap(promptString -> {

@@ -18,20 +18,20 @@ import java.util.UUID;
 @Schema(description = "Универсальный DTO для запросов к AI-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
-        @Schema(description = "Основной запрос или инструкция от пользователя", example = "Могу ли я получить деньги за неиспользованный отпуск?")
+        @Schema(description = "Основной запрос или инструкция от пользователя")
         @Size(max = 4096)
         String query,
 
-        @Schema(description = "Опциональный ID сессии для продолжения диалога", example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
+        @Schema(description = "Опциональный ID сессии")
         UUID sessionId,
 
-        @Schema(description = "Опциональный ID родительского сообщения (для регенерации/ветвления)", example = "a53dc2f6-7113-4429-8539-27a04fea4b77")
+        @Schema(description = "Опциональный ID родительского сообщения")
         UUID parentMessageId,
 
-        @Schema(description = "Опциональный дополнительный контекст (например, содержимое файла)", example = "string")
+        @Schema(description = "Опциональный дополнительный контекст")
         String context,
 
-        @Schema(description = "Опциональная история сообщений для контекста регенерации")
+        @Schema(description = "Опциональная история сообщений")
         @Valid
         List<MessageDto> history,
 
@@ -39,12 +39,15 @@ public record UniversalRequest(
         @Valid
         RagOptions ragOptions,
 
-        @Schema(description = "Опциональный источник OpenAPI спецификации для анализа")
+        @Schema(description = "Опциональный источник OpenAPI спецификации")
         @Valid
         OpenApiSourceRequest openApiSource,
 
-        @Schema(description = "Опциональный список ID файлов для использования в качестве контекста")
-        List<UUID> fileIds
+        @Schema(description = "Опциональный список ID файлов")
+        List<UUID> fileIds,
+
+        @Schema(description = "Опциональный список ID страниц базы знаний")
+        List<UUID> knowledgePageIds
 ) {
 
     public AgentContext toAgentContext() {
@@ -56,27 +59,21 @@ public record UniversalRequest(
         if (ragOptions != null) payload.put("ragOptions", ragOptions);
         if (openApiSource != null) payload.put("source", openApiSource);
         if (fileIds != null) payload.put("fileIds", fileIds);
+        if (knowledgePageIds != null) payload.put("knowledgePageIds", knowledgePageIds);
         return new AgentContext(payload);
     }
 
     @Schema(description = "Параметры для RAG-поиска")
     public record RagOptions(
-            @Schema(description = "Количество извлекаемых чанков", defaultValue = "4", example = "3")
-            @Min(value = 1, message = "topK должен быть не меньше 1")
-            @Max(value = 10, message = "topK не должен превышать 10")
-            Integer topK,
-
-            @Schema(description = "Порог схожести (0.1-1.0)", defaultValue = "0.7", example = "0.75")
-            @DecimalMin(value = "0.1", message = "similarityThreshold должен быть не меньше 0.1")
-            @DecimalMax(value = "1.0", message = "similarityThreshold не должен превышать 1.0")
-            Double similarityThreshold
+            @Min(value = 1) @Max(value = 10) Integer topK,
+            @DecimalMin("0.1") @DecimalMax("1.0") Double similarityThreshold
     ) {
     }
 
     public RagQueryRequest toRagQueryRequest() {
         Integer topK = (this.ragOptions != null) ? this.ragOptions.topK() : null;
         Double similarityThreshold = (this.ragOptions != null) ? this.ragOptions.similarityThreshold() : null;
-        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds);
+        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds);
     }
 
     public ChatRequest toChatRequest() {

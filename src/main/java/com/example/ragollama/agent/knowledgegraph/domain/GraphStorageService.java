@@ -2,12 +2,15 @@ package com.example.ragollama.agent.knowledgegraph.domain;
 
 import com.example.ragollama.agent.knowledgegraph.model.GraphNode;
 import com.example.ragollama.shared.aop.ResilientDatabaseOperation;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.neo4j.core.ReactiveNeo4jClient;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -17,6 +20,7 @@ import java.util.regex.Pattern;
 public class GraphStorageService {
 
     private final ReactiveNeo4jClient neo4jClient;
+    private final ObjectMapper objectMapper;
     private static final Pattern SAFE_IDENTIFIER_PATTERN = Pattern.compile("^[a-zA-Z0-9_]+$");
 
     @ResilientDatabaseOperation
@@ -26,12 +30,25 @@ public class GraphStorageService {
             return Mono.empty();
         }
 
+        Map<String, Object> safeProperties = new HashMap<>();
+        node.properties().forEach((key, value) -> {
+            if (value instanceof Map || value instanceof java.util.Collection) {
+                try {
+                    safeProperties.put(key, objectMapper.writeValueAsString(value));
+                } catch (JsonProcessingException e) {
+                    log.warn("Failed to serialize property '{}' for node '{}'. Skipping.", key, node.entityId(), e);
+                }
+            } else {
+                safeProperties.put(key, value);
+            }
+        });
+
         String labels = buildLabels(node.type());
         String cypher = String.format("MERGE (n%s {%s: $primaryKeyValue}) SET n += $props", labels, primaryKey);
 
         return neo4jClient.query(cypher)
-                .bind(node.properties().get(primaryKey)).to("primaryKeyValue")
-                .bind(node.properties()).to("props")
+                .bind(safeProperties.get(primaryKey)).to("primaryKeyValue")
+                .bind(safeProperties).to("props")
                 .run()
                 .then();
     }

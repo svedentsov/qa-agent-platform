@@ -53,6 +53,12 @@ public class PromptService {
                     if (baseName.equals("accessibility-audit")) {
                         defaultPromptContentCache.put("accessibility-auditor", content);
                     }
+                    if (baseName.equals("test-case-generation")) {
+                        defaultPromptContentCache.put("test-case-generator", content);
+                    }
+                    if (baseName.equals("plan-correction")) {
+                        defaultPromptContentCache.put("planCorrectionPrompt", content);
+                    }
                 }
             }
             log.info("Prompt cache initialized with {} keys", defaultPromptContentCache.size());

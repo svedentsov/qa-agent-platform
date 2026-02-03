@@ -39,9 +39,15 @@ public class TestAnalysisController {
     }
 
     @PostMapping("/generate-test-cases")
-    @Operation(summary = "Сгенерировать тест-кейсы из требований")
+    @Operation(summary = "Сгенерировать тест-кейсы из требований (текст)")
     public Mono<List<AgentResult>> generateTestCases(@Valid @RequestBody TestCaseGenerationRequest request) {
         return orchestratorService.invoke("test-case-generation-pipeline", request.toAgentContext());
+    }
+
+    @PostMapping("/generate-from-confluence")
+    @Operation(summary = "Сгенерировать тест-кейсы из страницы Confluence")
+    public Mono<List<AgentResult>> generateTestCasesFromConfluence(@Valid @RequestBody ConfluenceTestGenRequest request) {
+        return orchestratorService.invoke("confluence-test-generation-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/generate-checklist")

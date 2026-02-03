@@ -27,6 +27,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TestCaseGeneratorAgent implements ToolAgent {
 
+    public static final String REQUIREMENTS_KEY = "requirementsText";
+
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
@@ -44,12 +46,12 @@ public class TestCaseGeneratorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("requirementsText");
+        return context.payload().containsKey(REQUIREMENTS_KEY);
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String requirementsText = (String) context.payload().get("requirementsText");
+        String requirementsText = (String) context.payload().get(REQUIREMENTS_KEY);
         log.info("TestCaseGeneratorAgent: запуск генерации для требований.");
         return promptService.renderAsync("testCaseGenerationPrompt", Map.of("requirements", requirementsText))
                 .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))

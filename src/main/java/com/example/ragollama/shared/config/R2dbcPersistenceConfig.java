@@ -51,7 +51,8 @@ import java.util.Optional;
         "com.example.ragollama.shared.prompts.domain",
         "com.example.ragollama.rag.cache",
         "com.example.ragollama.shared.config.domain",
-        "com.example.ragollama.integrations.domain"})
+        "com.example.ragollama.integrations.domain",
+        "com.example.ragollama.knowledge.domain"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor
@@ -84,7 +85,9 @@ public class R2dbcPersistenceConfig {
                 new ListAgentResultToJsonConverter(objectMapper),
                 new JsonToListAgentResultConverter(objectMapper),
                 new ListComputableGraphNodeToJsonConverter(objectMapper),
-                new JsonToListComputableGraphNodeConverter(objectMapper)
+                new JsonToListComputableGraphNodeConverter(objectMapper),
+                new ListAttachmentsToJsonConverter(objectMapper),
+                new JsonToListAttachmentsConverter(objectMapper)
         );
         return R2dbcCustomConversions.of(PostgresDialect.INSTANCE, converters);
     }
@@ -99,7 +102,6 @@ public class R2dbcPersistenceConfig {
             try {
                 return source.isEmpty() ? Json.of("{}") : Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
-                log.error("Failed to serialize Map to JSONB", e);
                 throw new IllegalStateException("Serialization error", e);
             }
         }
@@ -114,14 +116,46 @@ public class R2dbcPersistenceConfig {
         public Map<String, Object> convert(@NonNull Json source) {
             try {
                 String jsonString = source.asString();
-                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim())) {
+                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim()))
                     return Collections.emptyMap();
-                }
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Failed to deserialize JSONB to Map", e);
                 return Collections.emptyMap();
+            }
+        }
+    }
+
+    @WritingConverter
+    @RequiredArgsConstructor
+    private static class ListAttachmentsToJsonConverter implements Converter<List<Map<String, String>>, Json> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Json convert(@NonNull List<Map<String, String>> source) {
+            try {
+                return Json.of(objectMapper.writeValueAsBytes(source));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Serialization error", e);
+            }
+        }
+    }
+
+    @ReadingConverter
+    @RequiredArgsConstructor
+    private static class JsonToListAttachmentsConverter implements Converter<Json, List<Map<String, String>>> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public List<Map<String, String>> convert(@NonNull Json source) {
+            try {
+                String jsonString = source.asString();
+                if (jsonString == null || jsonString.isBlank() || "[]".equals(jsonString))
+                    return Collections.emptyList();
+                return objectMapper.readValue(jsonString, new TypeReference<>() {
+                });
+            } catch (IOException e) {
+                return Collections.emptyList();
             }
         }
     }
@@ -152,7 +186,6 @@ public class R2dbcPersistenceConfig {
                 return objectMapper.readValue(source.asString(), new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Failed to deserialize JSONB to Map<String, Double>", e);
                 return Collections.emptyMap();
             }
         }
@@ -244,13 +277,11 @@ public class R2dbcPersistenceConfig {
         public List<AgentResult> convert(@NonNull Json source) {
             try {
                 String jsonString = source.asString();
-                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim())) {
+                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim()))
                     return Collections.emptyList();
-                }
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Failed to deserialize JSONB to List<AgentResult>", e);
                 return Collections.emptyList();
             }
         }
@@ -280,13 +311,11 @@ public class R2dbcPersistenceConfig {
         public List<ComputableGraph.Node> convert(@NonNull Json source) {
             try {
                 String jsonString = source.asString();
-                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim())) {
+                if (jsonString == null || jsonString.isBlank() || "null".equalsIgnoreCase(jsonString.trim()))
                     return Collections.emptyList();
-                }
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {
-                log.error("Failed to deserialize JSONB to List<ComputableGraph.Node>", e);
                 return Collections.emptyList();
             }
         }

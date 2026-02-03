@@ -16,7 +16,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,12 +47,8 @@ public class ChatApplicationService {
                                                 String llmAnswer = tuple.getT1();
                                                 String finalPrompt = tuple.getT2().getContents();
                                                 return dialogManager.saveTurn(
-                                                                session,
-                                                                request.message(),
-                                                                llmAnswer,
-                                                                taskId,
-                                                                finalPrompt,
-                                                                request.parentMessageId()
+                                                                session, request.message(), llmAnswer, taskId,
+                                                                finalPrompt, request.parentMessageId(), List.of(), List.of()
                                                         )
                                                         .thenReturn(new ChatResponse(llmAnswer, session.getSessionId(), finalPrompt));
                                             });
@@ -64,73 +59,53 @@ public class ChatApplicationService {
     public Flux<UniversalResponse> processChatRequestStream(ChatRequest request, UUID taskId) {
         long startTime = System.currentTimeMillis();
         return llmRouterService.getModelFor(ModelCapability.BALANCED)
-                .flatMapMany(resolvedModelName -> {
-                    return dialogManager.findOrCreateSession(request.sessionId())
-                            .flatMapMany(session -> {
-                                final StringBuilder fullResponseBuilder = new StringBuilder();
-                                final AtomicReference<org.springframework.ai.chat.metadata.Usage> usageRef = new AtomicReference<>();
-                                final AtomicReference<String> modelNameRef = new AtomicReference<>(resolvedModelName);
+                .flatMapMany(resolvedModelName -> dialogManager.findOrCreateSession(request.sessionId())
+                        .flatMapMany(session -> {
+                            final StringBuilder fullResponseBuilder = new StringBuilder();
+                            final AtomicReference<org.springframework.ai.chat.metadata.Usage> usageRef = new AtomicReference<>();
+                            final AtomicReference<String> modelNameRef = new AtomicReference<>(resolvedModelName);
 
-                                return chatHistoryService.getFullLastNMessages(session.getSessionId(), 10)
-                                        .flatMapMany(fullHistory -> {
-                                            List<Message> messagesForLlm = new ArrayList<>();
-                                            messagesForLlm.add(new SystemMessage(chatHistoryFormatter.format(fullHistory)));
-                                            messagesForLlm.add(new UserMessage(request.message()));
-                                            Prompt prompt = new Prompt(messagesForLlm);
-                                            String finalPromptContent = prompt.getContents();
+                            return chatHistoryService.getFullLastNMessages(session.getSessionId(), 10)
+                                    .flatMapMany(fullHistory -> {
+                                        List<Message> messagesForLlm = new ArrayList<>();
+                                        messagesForLlm.add(new SystemMessage(chatHistoryFormatter.format(fullHistory)));
+                                        messagesForLlm.add(new UserMessage(request.message()));
+                                        Prompt prompt = new Prompt(messagesForLlm);
+                                        String finalPromptContent = prompt.getContents();
 
-                                            return chatService.processChatRequestStreamFullResponse(prompt)
-                                                    .flatMap(chatResponse -> {
-                                                        if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
-                                                            usageRef.set(chatResponse.getMetadata().getUsage());
+                                        return chatService.processChatRequestStreamFullResponse(prompt)
+                                                .flatMap(chatResponse -> {
+                                                    if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
+                                                        usageRef.set(chatResponse.getMetadata().getUsage());
+                                                    }
+                                                    if (chatResponse.getResult() != null && chatResponse.getResult().getOutput() != null) {
+                                                        String content = chatResponse.getResult().getOutput().getText();
+                                                        if (content != null) {
+                                                            fullResponseBuilder.append(content);
+                                                            return Flux.just((UniversalResponse) new UniversalResponse.Content(content));
                                                         }
-                                                        if (chatResponse.getResult() != null && chatResponse.getResult().getOutput() != null) {
-                                                            String content = chatResponse.getResult().getOutput().getText();
-                                                            if (content != null) {
-                                                                fullResponseBuilder.append(content);
-                                                                return Flux.just((UniversalResponse) new UniversalResponse.Content(content));
-                                                            }
-                                                        }
-                                                        return Flux.empty();
-                                                    })
-                                                    .concatWith(Mono.defer(() -> {
-                                                        long durationMs = System.currentTimeMillis() - startTime;
-                                                        int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : fullResponseBuilder.length() / 3;
-                                                        double tps = durationMs > 0 ? (double) tokens / (durationMs / 1000.0) : 0.0;
-                                                        return Mono.just(new UniversalResponse.Statistics(
-                                                                modelNameRef.get(),
-                                                                tokens,
-                                                                durationMs,
-                                                                tps
-                                                        ));
-                                                    }))
-                                                    .concatWith(Mono.just(new UniversalResponse.Sources(
-                                                            List.of(), List.of(), finalPromptContent
-                                                    )))
-                                                    .doFinally(signalType -> {
-                                                        long durationMs = System.currentTimeMillis() - startTime;
-                                                        int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : 0;
-
-                                                        if (signalType == SignalType.CANCEL) {
-                                                            log.warn("Поток чата для задачи {} был отменен клиентом.", taskId);
-                                                        }
-                                                        String fullResponse = fullResponseBuilder.toString();
-                                                        if (!fullResponse.isBlank()) {
-                                                            dialogManager.saveTurnWithMetrics(
-                                                                    session,
-                                                                    request.message(),
-                                                                    fullResponse,
-                                                                    taskId,
-                                                                    finalPromptContent,
-                                                                    modelNameRef.get(),
-                                                                    tokens,
-                                                                    durationMs,
-                                                                    request.parentMessageId()
-                                                            ).subscribe(null, error -> log.error("Ошибка при сохранении Chat-ответа", error));
-                                                        }
-                                                    });
-                                        });
-                            });
-                });
+                                                    }
+                                                    return Flux.empty();
+                                                })
+                                                .concatWith(Mono.defer(() -> {
+                                                    long durationMs = System.currentTimeMillis() - startTime;
+                                                    int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : fullResponseBuilder.length() / 3;
+                                                    double tps = durationMs > 0 ? (double) tokens / (durationMs / 1000.0) : 0.0;
+                                                    return Mono.just(new UniversalResponse.Statistics(modelNameRef.get(), tokens, durationMs, tps));
+                                                }))
+                                                .concatWith(Mono.just(new UniversalResponse.Sources(List.of(), List.of(), finalPromptContent)))
+                                                .doFinally(signalType -> {
+                                                    long durationMs = System.currentTimeMillis() - startTime;
+                                                    int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : 0;
+                                                    String fullResponse = fullResponseBuilder.toString();
+                                                    if (!fullResponse.isBlank()) {
+                                                        dialogManager.saveTurnWithMetrics(
+                                                                session, request.message(), fullResponse, taskId, finalPromptContent,
+                                                                modelNameRef.get(), tokens, durationMs, request.parentMessageId(), List.of(), List.of()
+                                                        ).subscribe();
+                                                    }
+                                                });
+                                    });
+                        }));
     }
 }

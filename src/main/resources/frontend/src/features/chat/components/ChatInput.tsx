@@ -1,17 +1,16 @@
 import React, { FC } from 'react';
-import { Send, Square, Paperclip, Loader2 } from 'lucide-react';
+import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
-import { ContentLayout } from '../../../state/useThemeStore';
-import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
-import { AttachmentPreview } from './AttachmentPreview';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { useOperationTimer } from '../../../hooks/useOperationTimer';
 import { formatStopwatchTime } from '../../../utils/formatters';
+import { useQueryClient } from '@tanstack/react-query';
+import { FileDto } from '@/types';
 import styles from './ChatInput.module.css';
 
 interface ChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[]) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[]) => void;
     onStopGenerating: () => void;
     onUpload: (file: File) => void;
     isLoading: boolean;
@@ -21,7 +20,7 @@ interface ChatInputProps {
     onScrollToBottom: () => void;
     selectedFileIds: Set<string>;
     onClearSelection: () => void;
-    layoutMode: ContentLayout;
+    layoutMode: 'full' | 'centered';
 }
 
 export const ChatInput: FC<ChatInputProps> = (props) => {
@@ -31,119 +30,98 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         onClearSelection, layoutMode
     } = props;
 
-    // Логика ввода вынесена в хук
     const {
-        inputText,
-        setInputText,
-        textareaRef,
-        fileInputRef,
-        isSendDisabled,
-        handleFileInputChange,
-        handleAttachClick,
-        submitMessage,
-        handleKeyDown
-    } = useChatInput({
-        onSendMessage,
-        onUpload,
-        onClearSelection,
-        selectedFileIds,
-        isLoading,
-        isUploading
-    });
+        editorRef, fileInputRef, isSendDisabled,
+        handleAttachClick, handleInput, handleKeyDown, submitMessage,
+        mentionState, knowledgeState
+    } = useChatInput({ onSendMessage, onUpload, onClearSelection, selectedFileIds, isLoading, isUploading });
 
-    // Логика таймера
+    const queryClient = useQueryClient();
+    const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
+    const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
+
     const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
     const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
 
-    const containerClasses = `${styles.chatInputContainer} ${showTopBorder ? styles.showBorder : ''}`;
-    const formClasses = `${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`;
-    const submitBtnClasses = `${styles.submitButton} ${isLoading ? styles.stopState : ''} ${isLoading ? styles.pulsing : ''}`;
-
-    const sendTooltipContent = (
-        <div style={{ textAlign: 'center', lineHeight: '1.4' }}>
-            Отправить сообщение (Enter)
-            <div style={{ opacity: 0.7, fontSize: '0.85em', marginTop: '2px' }}>
-                Новая строка (Shift + Enter)
-            </div>
-        </div>
-    );
-
     return (
-        <div className={containerClasses}>
+        <div className={`${styles.chatInputContainer} ${showTopBorder ? styles.showBorder : ''}`}>
             {showScrollButton && <ScrollToBottomButton onClick={onScrollToBottom} />}
 
-            <form
-                className={formClasses}
-                onSubmit={(e) => { e.preventDefault(); submitMessage(); }}
-            >
-                <AttachmentPreview count={selectedFileIds.size} onClear={onClearSelection} />
-
+            <form className={`${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`} onSubmit={e => e.preventDefault()}>
                 <div className={styles.inputRow}>
                     <div className={styles.inputWrapper}>
-                        <textarea
-                            ref={textareaRef}
-                            value={inputText}
-                            onChange={(e) => setInputText(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder={selectedFileIds.size > 0 ? "Добавьте сообщение к файлам..." : "Введите сообщение..."}
-                            className={`${styles.textarea} customScrollbar`}
-                            rows={1}
-                            aria-label="Ввод сообщения"
-                            disabled={isLoading}
-                        />
+                        {attachedFiles.length > 0 && (
+                            <div className={styles.filePillsContainer}>
+                                {attachedFiles.map(file => (
+                                    <div key={file.id} className={styles.filePill}>
+                                        <FileText size={14} />
+                                        <span className={styles.attachmentName}>{file.fileName}</span>
+                                        <button type="button" className={styles.removeAttachmentButton} onClick={() => onClearSelection()}><X size={14}/></button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
 
-                        <Tooltip content="Прикрепить файл" position="top">
-                            <button
-                                type="button"
-                                className={styles.attachButton}
-                                onClick={handleAttachClick}
-                                disabled={isLoading || isUploading}
-                                aria-label="Прикрепить файл"
-                            >
-                                {isUploading ? (
-                                    <Loader2 size={20} className={styles.uploadSpinner} />
-                                ) : (
-                                    <Paperclip size={20} />
-                                )}
+                        <div className={styles.mainInputRow}>
+                            <div
+                                ref={editorRef}
+                                className={styles.editableArea}
+                                contentEditable={!isLoading}
+                                onInput={handleInput}
+                                onKeyDown={handleKeyDown}
+                                placeholder="Задайте вопрос... (@ агент, # знания)"
+                                role="textbox"
+                                aria-multiline="true"
+                            />
+
+                            <button type="button" className={styles.attachButton} onClick={handleAttachClick} disabled={isLoading || isUploading}>
+                                {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
                             </button>
-                        </Tooltip>
+                        </div>
                     </div>
 
-                    <Tooltip
-                        content={isLoading ? "Остановить" : sendTooltipContent}
-                        position="top"
+                    <button
+                        type="button"
+                        onClick={isLoading ? onStopGenerating : submitMessage}
+                        disabled={!isLoading && isSendDisabled}
+                        className={`${styles.submitButton} ${isLoading ? styles.stopState : ''}`}
                     >
-                        <button
-                            type="button"
-                            onClick={isLoading ? onStopGenerating : submitMessage}
-                            disabled={!isLoading && isSendDisabled}
-                            className={submitBtnClasses}
-                            aria-label={isLoading ? "Остановить генерацию" : "Отправить сообщение"}
-                        >
-                            {isLoading ? (
-                                <div className={styles.stopButtonContent}>
-                                    <Square size={16} fill="currentColor" />
-                                    <span className={styles.stopButtonTimer}>
-                                        {formatStopwatchTime(elapsedTime)}
-                                    </span>
-                                </div>
-                            ) : (
-                                <Send size={20} />
-                            )}
-                        </button>
-                    </Tooltip>
+                        {isLoading ? (
+                            <div className={styles.stopButtonContent}>
+                                <Square size={16} fill="currentColor" />
+                                <span className={styles.stopButtonTimer}>{formatStopwatchTime(elapsedTime)}</span>
+                            </div>
+                        ) : <Send size={20} />}
+                    </button>
                 </div>
+
+                {mentionState.isOpen && (
+                    <div className={styles.mentionMenu} role="menu">
+                        {mentionState.filteredAgents.map((agent, idx) => (
+                            <div key={agent.name} className={`${styles.mentionItem} ${idx === mentionState.activeIndex ? styles.active : ''}`} onClick={() => mentionState.selectAgent(agent)}>
+                                <Bot className={styles.mentionItemIcon} />
+                                <strong>{agent.name}</strong>
+                            </div>
+                        ))}
+                    </div>
+                )}
+                {knowledgeState.isOpen && (
+                    <div className={styles.mentionMenu} role="menu">
+                        {knowledgeState.filteredPages.map((page, idx) => (
+                            <div key={page.id} className={`${styles.mentionItem} ${idx === knowledgeState.activeIndex ? styles.active : ''}`} onClick={() => knowledgeState.selectPage(page)}>
+                                <Book className={styles.mentionItemIcon} />
+                                <strong>{page.title}</strong>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </form>
 
-            <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileInputChange}
-                accept=".txt,.md,.json,.java,.log,.xml,.yaml,.yml,.pdf,.docx,.doc"
-                style={{ display: 'none' }}
-                disabled={isLoading || isUploading}
-                aria-hidden="true"
-            />
+            <input type="file" ref={fileInputRef} onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUpload(file);
+                e.target.value = '';
+            }} style={{ display: 'none' }} />
         </div>
     );
 };

@@ -1,4 +1,4 @@
-import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, PromptSummary, OllamaModel, OllamaModelDetails } from './types';
+import { ChatSession, ServerMessageDto, UniversalStreamResponse, Message, FileDto, Page, AgentDefinition, AgentResult, AiConsciousnessLogDto, AutonomousGoalDto, AiEmotionState, EmotionStateHistoryDto, PromptSummary, OllamaModel, OllamaModelDetails, KnowledgePage } from './types';
 
 const API_BASE_URL = '/api/v1';
 
@@ -132,16 +132,38 @@ export const api = {
   pullModel: (name: string) => handleApi(() => apiClient<{ taskId: string }>('/models/pull', { method: 'POST', body: JSON.stringify({ name }) })),
   cancelPullTask: (taskId: string) => handleApi(() => apiClientVoid(`/models/tasks/${taskId}`, { method: 'DELETE' })),
 
+  getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
+  updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
+  clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
+  triggerIndexOptimization: () => handleApi(() => apiClientVoid('/optimizers/index/run', { method: 'POST' })),
+  factoryResetSettings: () => handleApi(() => apiClientVoid('/settings/reset', { method: 'POST' })),
+  checkLlmHealth: () => handleApi(() => apiClientVoid('/settings/test-llm', { method: 'POST' })),
+  checkDatabaseHealth: async () => {
+    const response = await fetch('/actuator/health');
+    if (!response.ok) throw new Error('Health check failed endpoint unreachable');
+    const data = await response.json();
+    if (data.status !== 'UP') throw new Error(`System status is ${data.status}`);
+    return { status: 'UP', details: data.components };
+  },
+
+  getIntegrations: () => handleApi(() => apiClient<IntegrationDto[]>('/integrations-config')),
+  getIntegrationById: (id: string) => handleApi(() => apiClient<IntegrationDto>(`/integrations-config/${id}`)),
+  saveIntegration: (data: IntegrationDto) => handleApi(() => apiClient<IntegrationDto>('/integrations-config', { method: 'POST', body: JSON.stringify(data) })),
+  deleteIntegration: (id: string) => handleApi(() => apiClientVoid(`/integrations-config/${id}`, { method: 'DELETE' })),
+  checkIntegrationConnection: (data: IntegrationDto) => handleApi(() => apiClientVoid('/integrations-config/check', { method: 'POST', body: JSON.stringify(data) })),
+
+  triggerConfluenceSync: (spaceKey: string, integrationId?: string) =>
+      handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, { method: 'POST' })),
+
+  getKnowledgePages: () => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base')),
+  saveKnowledgePage: (data: KnowledgePage) => handleApi(() => apiClient<KnowledgePage>('/knowledge-base', { method: 'POST', body: JSON.stringify(data) })),
+  deleteKnowledgePage: (id: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}`, { method: 'DELETE' })),
+
   trackTaskStream: async function* (taskId: string): AsyncGenerator<UniversalStreamResponse, void, undefined> {
         const response = await fetch(`${API_BASE_URL}/models/tasks/${taskId}/stream`, {
             headers: { 'Accept': 'text/event-stream' },
         });
         if (!response.body) throw new Error('Stream body is missing');
-        if (!response.ok) {
-             const errorText = await response.text();
-             throw new Error(`HTTP error! Status: ${response.status}, message: ${errorText}`);
-        }
-
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer = '';
         try {
@@ -160,39 +182,7 @@ export const api = {
               }
           }
       } finally { reader.releaseLock(); }
-  },
-
-  getSystemSettings: () => handleApi(() => apiClient<SystemSettingsMap>('/settings')),
-  updateSystemSetting: (key: string, value: string) => handleApi(() => apiClientVoid('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) })),
-  clearSemanticCache: () => handleApi(() => apiClientVoid('/rag/cache', { method: 'DELETE' })),
-  triggerIndexOptimization: () => handleApi(() => apiClientVoid('/optimizers/index/run', { method: 'POST' })),
-  factoryResetSettings: () => handleApi(() => apiClientVoid('/settings/reset', { method: 'POST' })),
-  checkLlmHealth: () => handleApi(() => apiClientVoid('/settings/test-llm', { method: 'POST' })),
-  checkDatabaseHealth: async () => {
-    const response = await fetch('/actuator/health');
-    if (!response.ok) throw new Error('Health check failed endpoint unreachable');
-    const data = await response.json();
-
-    const r2dbcStatus = data.components?.r2dbc?.status;
-    const dbStatus = data.components?.db?.status;
-
-    if (r2dbcStatus === 'DOWN' || dbStatus === 'DOWN') {
-         throw new Error(`Database is DOWN (R2DBC: ${r2dbcStatus}, JDBC: ${dbStatus})`);
-    }
-    if (data.status !== 'UP') {
-        throw new Error(`System status is ${data.status}`);
-    }
-    return { status: 'UP', details: data.components };
-  },
-
-  getIntegrations: () => handleApi(() => apiClient<IntegrationDto[]>('/integrations-config')),
-  getIntegrationById: (id: string) => handleApi(() => apiClient<IntegrationDto>(`/integrations-config/${id}`)),
-  saveIntegration: (data: IntegrationDto) => handleApi(() => apiClient<IntegrationDto>('/integrations-config', { method: 'POST', body: JSON.stringify(data) })),
-  deleteIntegration: (id: string) => handleApi(() => apiClientVoid(`/integrations-config/${id}`, { method: 'DELETE' })),
-  checkIntegrationConnection: (data: IntegrationDto) => handleApi(() => apiClientVoid('/integrations-config/check', { method: 'POST', body: JSON.stringify(data) })),
-
-  triggerConfluenceSync: (spaceKey: string, integrationId?: string) =>
-      handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, { method: 'POST' })),
+  }
 };
 
 export async function* streamChatResponse(
@@ -221,13 +211,6 @@ export async function* streamChatResponse(
     });
 
     if (!response.body) throw new Error('Stream body is missing');
-    if (!response.ok) {
-        const errorText = await response.text();
-        let errorJson;
-        try { errorJson = JSON.parse(errorText); } catch { errorJson = { detail: errorText }; }
-        throw new Error(`HTTP error! Status: ${response.status}, message: ${errorJson.detail || errorText}`);
-    }
-
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
     try {

@@ -1,3 +1,20 @@
+export interface KnowledgePage {
+    id?: string;
+    title: string;
+    content: string;
+    createdBy?: string;
+    status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
+    errorMessage?: string;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface Attachment {
+    id: string;
+    name: string;
+    type: 'FILE' | 'KNOWLEDGE';
+}
+
 export interface AiEmotionState {
     personalityId: string;
     confidence: number;
@@ -58,11 +75,6 @@ export type SystemStateEvent =
   | { eventType: 'GOAL_INTENTION_FORMED'; executionId: string; goal: string; justification: string }
   | { eventType: 'WORKFLOW_EXECUTION_UPDATE'; executionId: string; status: ExecutionStatus; plan: WorkflowNode[]; activeNodeId: string | null };
 
-
-// ===================================================================
-// RAG и Модели Чата
-// ===================================================================
-
 export interface TrustScoreReport {
   finalScore: number;
   confidenceScore: number;
@@ -108,7 +120,7 @@ export interface ServerMessageDto {
   parentId: string | null;
   role: 'USER' | 'ASSISTANT';
   content: string;
-  createdAt: string; // ISO-8601 string
+  createdAt: string;
   taskId?: string;
   sourceCitations?: SourceCitation[];
   queryFormationHistory?: QueryFormationStep[];
@@ -116,6 +128,7 @@ export interface ServerMessageDto {
   trustScoreReport?: TrustScoreReport;
   validationReport?: ValidationReport;
   generationStats?: GenerationStats;
+  attachments?: Attachment[];
 }
 
 export interface Message {
@@ -131,6 +144,7 @@ export interface Message {
   trustScoreReport?: TrustScoreReport;
   validationReport?: ValidationReport;
   generationStats?: GenerationStats;
+  attachments?: Attachment[];
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];

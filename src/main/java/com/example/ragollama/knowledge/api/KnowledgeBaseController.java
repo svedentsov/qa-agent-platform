@@ -1,0 +1,40 @@
+package com.example.ragollama.knowledge.api;
+
+import com.example.ragollama.knowledge.domain.KnowledgePage;
+import com.example.ragollama.knowledge.service.KnowledgeBaseService;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/knowledge-base")
+@RequiredArgsConstructor
+@Tag(name = "Knowledge Base", description = "Управление внутренними страницами знаний")
+public class KnowledgeBaseController {
+
+    private final KnowledgeBaseService service;
+
+    @GetMapping
+    public Flux<KnowledgePage> list() {
+        return service.getAllPages();
+    }
+
+    @GetMapping("/{id}")
+    public Mono<KnowledgePage> get(@PathVariable UUID id) {
+        return service.getPage(id);
+    }
+
+    @PostMapping
+    public Mono<KnowledgePage> save(@RequestBody KnowledgePage page) {
+        return service.savePage(page);
+    }
+
+    @DeleteMapping("/{id}")
+    public Mono<Void> delete(@PathVariable UUID id) {
+        return service.deletePage(id);
+    }
+}

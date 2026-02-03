@@ -1,0 +1,56 @@
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.pageTitle {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.rightActions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-grow: 1;
+    min-width: 0;
+    justify-content: flex-end;
+}
+
+.searchWrapper {
+    flex: 0 0 233px;
+    width: 233px;
+}
+
+.createBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.1s ease;
+    height: var(--control-height-md);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.createBtn:hover {
+    opacity: 0.9;
+}
+
+.createBtn:active {
+    transform: translateY(1px);
+}

@@ -21,6 +21,16 @@ public record ChatRequest(
         UUID parentMessageId
 ) {
     public UniversalRequest toUniversalRequest() {
-        return new UniversalRequest(this.message, this.sessionId, this.parentMessageId, null, null, null, null, null);
+        return new UniversalRequest(
+                this.message,
+                this.sessionId,
+                this.parentMessageId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
     }
 }

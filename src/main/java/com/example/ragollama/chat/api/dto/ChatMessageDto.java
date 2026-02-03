@@ -13,9 +13,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-@Schema(description = "DTO для одного сообщения в чате с полным RAG-контекстом")
+@Schema(description = "DTO для одного сообщения в чате с полным RAG-контекстом и вложениями")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ChatMessageDto(
         UUID id,
@@ -33,7 +34,8 @@ public record ChatMessageDto(
         String finalPrompt,
         TrustScoreReport trustScoreReport,
         ValidationReport validationReport,
-        GenerationStatsDto generationStats
+        GenerationStatsDto generationStats,
+        List<Map<String, String>> attachments
 ) {
     @Schema(description = "Метрики генерации ответа")
     public record GenerationStatsDto(
@@ -89,7 +91,8 @@ public record ChatMessageDto(
                 finalPromptToUse,
                 trustReport,
                 validationReport,
-                stats
+                stats,
+                entity.getAttachments()
         );
     }
 }

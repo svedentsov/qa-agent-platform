@@ -62,7 +62,8 @@ public class UniversalFacade {
                             history,
                             request.ragOptions(),
                             request.openApiSource(),
-                            request.fileIds()
+                            request.fileIds(),
+                            request.knowledgePageIds()
                     );
 
                     return continuityHandler.isConversational(enrichedRequest)

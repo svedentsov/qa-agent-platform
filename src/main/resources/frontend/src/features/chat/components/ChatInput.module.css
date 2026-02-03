@@ -1,16 +1,13 @@
 .chatInputContainer {
     padding: 0.75rem 1.5rem;
     background-color: hsl(var(--background));
-    box-shadow: none;
-    border-top: 1px solid transparent;
     position: relative;
     flex-shrink: 0;
-    transition: box-shadow 0.3s ease-in-out, border-color 0.3s ease-in-out;
 }
 
 .chatInputContainer.showBorder {
+    border-top: 1px solid hsl(var(--border));
     box-shadow: 0 -4px 12px -2px rgba(0, 0, 0, 0.06);
-    border-top-color: hsl(var(--border));
 }
 
 .chatInputForm {
@@ -18,7 +15,6 @@
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
 }
 
 .formCentered {
@@ -27,197 +23,151 @@
 
 .inputRow {
     display: flex;
-    gap: 0.75rem; /* Отступ между полем ввода и кнопкой "Отправить" */
+    gap: 0.75rem;
     align-items: flex-end;
 }
 
 .inputWrapper {
     flex-grow: 1;
     display: flex;
-    align-items: flex-end; /* Выравниваем textarea и кнопку "+" по низу */
+    flex-direction: column;
     background-color: hsl(var(--secondary));
-    border-radius: var(--radius);
     border: 1px solid hsl(var(--border));
-    box-shadow: none;
-    transition: box-shadow 0.2s ease-in-out, border-color 0.2s ease-in-out;
-    overflow: hidden; /* Обрезаем углы дочерних элементов */
-    min-height: var(--control-height-lg);
+    border-radius: var(--radius);
+    min-height: 52px;
     box-sizing: border-box;
+    position: relative;
+    transition: border-color 0.2s, background-color 0.2s;
 }
 
-.textarea {
-    flex-grow: 1;
-    padding: 0.75rem 1rem;
-    background-color: transparent;
-    border: none;
-    resize: none;
-    box-shadow: none !important;
+.inputWrapper:focus-within {
+    border-color: hsl(var(--ring));
+    background-color: hsl(var(--background));
+}
+
+.editableArea {
+    flex: 1;
+    padding: 0.85rem 1rem;
+    min-height: 20px;
+    max-height: 12rem;
+    overflow-y: auto;
+    color: hsl(var(--foreground));
     font-family: var(--font-family-sans);
     font-size: var(--font-size-base);
     line-height: 1.5;
-    max-height: 12rem;
-    overflow-y: auto;
-    box-sizing: border-box;
-    color: hsl(var(--foreground));
+    outline: none;
+    word-break: break-word;
 }
 
-.textarea:focus {
-    outline: none;
+.editableArea[contenteditable=true]:empty:before {
+    content: attr(placeholder);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+    display: block;
+}
+
+.knowledgeLozenge {
+    display: inline-flex;
+    align-items: center;
+    background-color: hsl(217.2 91.2% 59.8% / 0.15);
+    color: hsl(217.2 91.2% 59.8%);
+    border-radius: 4px;
+    padding: 0 4px;
+    margin: 0 2px;
+    font-weight: 600;
+    border: 1px solid hsl(217.2 91.2% 59.8% / 0.3);
+    user-select: none;
+    vertical-align: baseline;
+}
+
+.filePillsContainer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.5rem 0.5rem 0 0.5rem;
+}
+
+.filePill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background-color: hsl(var(--accent));
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    padding: 0 0.5rem;
+    height: 26px;
+    font-size: 0.75rem;
 }
 
 .submitButton {
-    position: relative; /* Необходимо для позиционирования псевдоэлемента */
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-height: var(--control-height-lg);
-    min-width: var(--control-height-lg);
-    padding: 0 0.75rem;
-    border: 1px solid hsl(var(--border));
-    cursor: pointer;
-    box-sizing: border-box;
-    box-shadow: none;
-    transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out, border-color 0.2s ease-in-out;
+    height: 52px;
+    width: 52px;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
+    border: none;
     border-radius: var(--radius);
-}
-
-.submitButton:hover:not(:disabled) {
-    background-color: hsl(var(--primary) / 0.9);
+    cursor: pointer;
 }
 
 .submitButton:disabled {
     background-color: hsl(var(--secondary));
     color: hsl(var(--muted-foreground));
-    cursor: not-allowed;
-    border-color: hsl(var(--border));
 }
 
 .stopState {
     background-color: hsl(var(--destructive));
-    color: hsl(var(--destructive-foreground));
-    border-color: hsl(var(--border));
-}
-
-.pulsing::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius);
-    animation: pulse-stop 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.stopState:hover {
-    background-color: hsl(var(--destructive) / 0.9) !important;
-}
-
-.stopButtonContent {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.stopButtonTimer {
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
 }
 
 .attachButton {
     display: flex;
     align-items: center;
     justify-content: center;
-    /* Ключевое изменение: Используем новый размер */
-    width: 48px;
-    height: 48px;
-    flex-shrink: 0;
-    border: none;
-    border-left: none;
-    cursor: pointer;
-    background-color: transparent;
+    width: 44px;
+    height: 44px;
     color: hsl(var(--muted-foreground));
-    transition: background-color 0.2s, color 0.2s;
-    border-radius: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.2s;
 }
 
-.attachButton:hover:not(:disabled) {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-}
-
-.attachButton:disabled {
-    cursor: not-allowed;
-    opacity: 0.7;
-}
-
-.attachmentPill {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    background-color: hsl(var(--accent));
+.mentionMenu {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    margin-bottom: 0.5rem;
+    background-color: hsl(var(--popover));
     border: 1px solid hsl(var(--border));
-    border-radius: 9999px;
-    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-    font-size: var(--font-size-sm);
-    animation: fadeInPill 0.3s ease-out;
-    width: fit-content;
-    align-self: flex-start;
+    border-radius: var(--radius);
+    box-shadow: 0 10px 25px -5px rgba(0,0,0,0.2);
+    max-height: 200px;
+    overflow-y: auto;
+    width: 380px;
+    z-index: 100;
+    padding: 0.25rem;
 }
 
-.attachmentName {
-    font-weight: 500;
-    color: hsl(var(--foreground));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.removeAttachmentButton {
+.mentionItem {
     display: flex;
     align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background-color: hsl(var(--muted));
-    border: none;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
     cursor: pointer;
-    color: hsl(var(--muted-foreground));
-    transition: background-color 0.2s, color 0.2s;
+    border-radius: 6px;
+    color: hsl(var(--popover-foreground));
+    font-size: 0.875rem;
 }
 
-.removeAttachmentButton:hover {
-    background-color: hsl(var(--destructive) / 0.1);
-    color: hsl(var(--destructive));
+.mentionItem.active, .mentionItem:hover {
+    background-color: hsl(var(--accent));
 }
 
-@keyframes fadeInPill {
-    from { opacity: 0; transform: translateY(-5px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.uploadSpinner {
-    animation: spinner-border .75s linear infinite;
+.mentionItemIcon {
     width: 16px;
     height: 16px;
-    border-width: 0.15em;
-    border-style: solid;
-    border-color: currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-}
-
-@keyframes spinner-border {
-    to { transform: rotate(360deg); }
-}
-
-@keyframes pulse-stop {
-    0%, 100% {
-        box-shadow: 0 0 0 0 hsla(var(--ring), 0.4);
-    }
-    50% {
-        box-shadow: 0 0 0 4px hsla(var(--ring), 0);
-    }
+    color: hsl(var(--primary));
 }

@@ -39,7 +39,8 @@ public class AdaptiveRagOrchestrator {
                     originalRequest.parentMessageId(),
                     Math.max(1, originalRequest.topK() - 2),
                     Math.min(1.0, originalRequest.similarityThreshold() + 0.05),
-                    originalRequest.fileIds()
+                    originalRequest.fileIds(),
+                    originalRequest.knowledgePageIds()
             );
         }
 
@@ -51,7 +52,8 @@ public class AdaptiveRagOrchestrator {
                     originalRequest.parentMessageId(),
                     originalRequest.topK() + 3,
                     originalRequest.similarityThreshold(),
-                    originalRequest.fileIds()
+                    originalRequest.fileIds(),
+                    originalRequest.knowledgePageIds()
             );
         }
         log.info("Применение 'Default' RAG-стратегии.");

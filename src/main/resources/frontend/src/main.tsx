@@ -12,6 +12,7 @@ import { PromptEditorPage } from './features/prompts/PromptEditorPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models/ModelsPage';
+import { KnowledgeBasePage } from './features/knowledge/KnowledgeBasePage';
 
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
@@ -45,6 +46,7 @@ const routes = [
     { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: IntegrationsPageToolbar },
     { path: '/models', PageComponent: ModelsPage, ToolbarComponent: ModelsPageToolbar },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
+    { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
@@ -118,6 +120,4 @@ if (rootEl) {
             <AppRoot />
         </React.StrictMode>
     );
-} else {
-    console.error('Не найден корневой элемент #app-root.');
 }

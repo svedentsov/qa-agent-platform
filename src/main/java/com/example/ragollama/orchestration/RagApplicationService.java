@@ -5,9 +5,9 @@ import com.example.ragollama.rag.api.dto.RagQueryRequest;
 import com.example.ragollama.rag.api.dto.RagQueryResponse;
 import com.example.ragollama.rag.api.dto.StreamingResponsePart;
 import com.example.ragollama.rag.cache.SemanticCacheService;
+import com.example.ragollama.rag.domain.RagResponseProcessor;
 import com.example.ragollama.rag.pipeline.steps.RagPipelineOrchestrator;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +16,6 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
@@ -34,162 +33,52 @@ public class RagApplicationService {
     private final JsonExtractorUtil jsonExtractorUtil;
     private final ObjectMapper objectMapper;
     private final SemanticCacheService semanticCacheService;
+    private final RagResponseProcessor responseProcessor;
 
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMap(session -> {
-                    return semanticCacheService.findCachedAnswer(request.query())
-                            .flatMap(cachedAnswer -> {
-                                log.info("Cache Hit для запроса: {}", request.query());
-                                return dialogManager.saveTurn(
-                                                session,
-                                                request.query(),
-                                                cachedAnswer.answer(),
-                                                taskId,
-                                                "FROM_CACHE",
-                                                request.parentMessageId()
-                                        )
-                                        .thenReturn(new RagQueryResponse(
-                                                cachedAnswer.answer(),
-                                                cachedAnswer.sourceCitations(),
-                                                session.getSessionId(),
-                                                cachedAnswer.queryFormationHistory(),
-                                                "FROM_CACHE",
-                                                null, null, null, null, null
-                                        ));
-                            })
-                            .switchIfEmpty(Mono.defer(() ->
-                                    getHistoryForLlm(session.getSessionId())
-                                            .flatMap(history -> {
-                                                List<Message> messagesForLlm = new ArrayList<>(history);
-                                                messagesForLlm.add(new UserMessage(request.query()));
-                                                return ragPipelineOrchestrator.queryAsync(
-                                                                request.query(),
-                                                                messagesForLlm,
-                                                                request.topK(),
-                                                                request.similarityThreshold(),
-                                                                session.getSessionId(),
-                                                                taskId,
-                                                                request.fileIds()
-                                                        )
-                                                        .flatMap(ragAnswer -> {
-                                                            Mono<Void> saveHistoryMono = dialogManager.saveTurn(
-                                                                    session,
-                                                                    request.query(),
-                                                                    ragAnswer.answer(),
-                                                                    taskId,
-                                                                    ragAnswer.finalPrompt(),
-                                                                    request.parentMessageId()
-                                                            );
-                                                            triggerBackgroundCaching(request.query(), ragAnswer);
-                                                            return saveHistoryMono.thenReturn(new RagQueryResponse(
-                                                                    ragAnswer.answer(),
-                                                                    ragAnswer.sourceCitations(),
-                                                                    session.getSessionId(),
-                                                                    ragAnswer.queryFormationHistory(),
-                                                                    ragAnswer.finalPrompt(),
-                                                                    ragAnswer.trustScoreReport(),
-                                                                    ragAnswer.validationReport(),
-                                                                    ragAnswer.totalTokens(),
-                                                                    ragAnswer.durationMs(),
-                                                                    ragAnswer.modelName()
-                                                            ));
-                                                        });
-                                            })
-                            ));
-                });
+                .flatMap(session -> semanticCacheService.findCachedAnswer(request.query())
+                        .flatMap(cached -> dialogManager.saveTurn(
+                                        session, request.query(), cached.answer(), taskId, "FROM_CACHE",
+                                        request.parentMessageId(), request.fileIds(), request.knowledgePageIds())
+                                .thenReturn(new RagQueryResponse(cached.answer(), cached.sourceCitations(), session.getSessionId(), cached.queryFormationHistory(), "FROM_CACHE", null, null, null, null, null)))
+                        .switchIfEmpty(Mono.defer(() -> chatHistoryService.getLastNMessages(session.getSessionId(), 10)
+                                .flatMap(history -> {
+                                    List<Message> messages = new ArrayList<>(history);
+                                    messages.add(new UserMessage(request.query()));
+                                    return ragPipelineOrchestrator.queryAsync(request.query(), messages, request.topK(), request.similarityThreshold(), session.getSessionId(), taskId, request.fileIds())
+                                            .flatMap(ragAnswer -> dialogManager.saveTurn(
+                                                            session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt(),
+                                                            request.parentMessageId(), request.fileIds(), request.knowledgePageIds())
+                                                    .then(Mono.fromRunnable(() -> semanticCacheService.cacheResponse(request.query(), ragAnswer).subscribeOn(Schedulers.boundedElastic()).subscribe()))
+                                                    .thenReturn(new RagQueryResponse(ragAnswer.answer(), ragAnswer.sourceCitations(), session.getSessionId(), ragAnswer.queryFormationHistory(), ragAnswer.finalPrompt(), ragAnswer.trustScoreReport(), ragAnswer.validationReport(), ragAnswer.totalTokens(), ragAnswer.durationMs(), ragAnswer.modelName())));
+                                }))));
     }
 
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMapMany(session -> {
-                    return semanticCacheService.findCachedAnswer(request.query())
-                            .flatMapMany(cachedAnswer -> {
-                                log.info("Stream Cache Hit для запроса: {}", request.query());
-                                return Flux.<StreamingResponsePart>concat(
-                                        Flux.just(new StreamingResponsePart.Content(cachedAnswer.answer())),
-                                        Flux.just(new StreamingResponsePart.Sources(cachedAnswer.sourceCitations(), List.of(), "FROM_CACHE")),
-                                        Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
-                                ).doOnComplete(() -> {
-                                    dialogManager.saveTurn(
-                                            session,
-                                            request.query(),
-                                            cachedAnswer.answer(),
-                                            taskId,
-                                            "FROM_CACHE",
-                                            request.parentMessageId()
-                                    ).subscribe();
-                                });
-                            })
-                            .switchIfEmpty(Flux.defer(() -> {
-                                final StringBuilder fullResponseBuilder = new StringBuilder();
-
-                                return getHistoryForLlm(session.getSessionId())
-                                        .flatMapMany(history -> {
-                                            List<Message> messagesForLlm = new ArrayList<>(history);
-                                            messagesForLlm.add(new UserMessage(request.query()));
-
-                                            return ragPipelineOrchestrator.queryStream(
-                                                            request.query(),
-                                                            messagesForLlm,
-                                                            request.topK(),
-                                                            request.similarityThreshold(),
-                                                            session.getSessionId(),
-                                                            taskId,
-                                                            request.fileIds()
-                                                    )
-                                                    .doOnNext(part -> {
-                                                        if (part instanceof StreamingResponsePart.Content content) {
-                                                            fullResponseBuilder.append(content.text());
-                                                        }
-                                                    })
-                                                    .doFinally(signalType -> {
-                                                        if (signalType == SignalType.CANCEL) {
-                                                            log.warn("Поток для задачи {} был отменен клиентом.", taskId);
-                                                        }
-                                                        String rawResponse = fullResponseBuilder.toString();
-                                                        String cleanResponse = extractFinalAnswer(rawResponse);
-
-                                                        dialogManager.saveTurn(
-                                                                session,
-                                                                request.query(),
-                                                                cleanResponse,
-                                                                taskId,
-                                                                null,
-                                                                request.parentMessageId()
-                                                        ).subscribe(null, error -> log.error("Ошибка при сохранении RAG-ответа", error));
-                                                    });
-                                        });
-                            }));
-                });
-    }
-
-    private void triggerBackgroundCaching(String query, com.example.ragollama.rag.domain.model.RagAnswer answer) {
-        semanticCacheService.cacheResponse(query, answer)
-                .subscribeOn(Schedulers.boundedElastic())
-                .subscribe(null, error -> log.warn("Не удалось сохранить ответ в семантический кэш: {}", error.getMessage()));
-    }
-
-    private Mono<List<Message>> getHistoryForLlm(UUID sessionId) {
-        return chatHistoryService.getLastNMessages(sessionId, 10);
-    }
-
-    private String extractFinalAnswer(String rawText) {
-        if (rawText == null || rawText.isBlank()) return "";
-        if (!rawText.trim().startsWith("{") && !rawText.contains("```json")) {
-            return rawText;
-        }
-        String jsonBlock = jsonExtractorUtil.extractJsonBlock(rawText);
-        if (!jsonBlock.isEmpty()) {
-            try {
-                JsonNode rootNode = objectMapper.readTree(jsonBlock);
-                if (rootNode.has("finalAnswer")) {
-                    return rootNode.get("finalAnswer").asText();
-                }
-            } catch (Exception e) {
-                log.warn("Не удалось распарсить извлеченный JSON блок. Возвращается сырой текст. Ошибка: {}", e.getMessage());
-            }
-        }
-        return rawText;
+                .flatMapMany(session -> semanticCacheService.findCachedAnswer(request.query())
+                        .flatMapMany(cached -> Flux.<StreamingResponsePart>concat(
+                                Flux.just(new StreamingResponsePart.Content(cached.answer())),
+                                Flux.just(new StreamingResponsePart.Sources(cached.sourceCitations(), List.of(), "FROM_CACHE")),
+                                Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
+                        ).doOnComplete(() -> dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE", request.parentMessageId(), request.fileIds(), request.knowledgePageIds()).subscribe()))
+                        .switchIfEmpty(Flux.defer(() -> {
+                            final StringBuilder fullRes = new StringBuilder();
+                            return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
+                                    .flatMapMany(history -> {
+                                        List<Message> msgs = new ArrayList<>(history);
+                                        msgs.add(new UserMessage(request.query()));
+                                        return ragPipelineOrchestrator.queryStream(request.query(), msgs, request.topK(), request.similarityThreshold(), session.getSessionId(), taskId, request.fileIds())
+                                                .doOnNext(part -> {
+                                                    if (part instanceof StreamingResponsePart.Content c)
+                                                        fullRes.append(c.text());
+                                                })
+                                                .doFinally(signal -> {
+                                                    String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
+                                                    dialogManager.saveTurn(session, request.query(), cleanAnswer, taskId, null, request.parentMessageId(), request.fileIds(), request.knowledgePageIds()).subscribe();
+                                                });
+                                    });
+                        })));
     }
 }

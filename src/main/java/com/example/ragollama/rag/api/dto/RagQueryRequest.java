@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 
-@Schema(description = "DTO для RAG-запроса с поддержкой сессий и файлов")
+@Schema(description = "DTO для RAG-запроса с поддержкой сессий, файлов и базы знаний")
 public record RagQueryRequest(
         @Schema(description = "Вопрос пользователя", requiredMode = Schema.RequiredMode.REQUIRED, example = "Что такое Spring Boot?")
         @NotBlank(message = "Запрос не может быть пустым")
@@ -18,7 +18,7 @@ public record RagQueryRequest(
         @Schema(description = "Опциональный ID сессии для продолжения диалога")
         UUID sessionId,
 
-        @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
+        @Schema(description = "Опциональный ID родительского сообщения")
         UUID parentMessageId,
 
         @Schema(description = "Количество извлекаемых чанков", defaultValue = "4")
@@ -27,8 +27,11 @@ public record RagQueryRequest(
         @Schema(description = "Порог схожести (0.1-1.0)", defaultValue = "0.7")
         Double similarityThreshold,
 
-        @Schema(description = "Опциональный список ID файлов для использования в качестве контекста")
-        List<UUID> fileIds
+        @Schema(description = "Опциональный список ID файлов для контекста")
+        List<UUID> fileIds,
+
+        @Schema(description = "Опциональный список ID страниц базы знаний для контекста")
+        List<UUID> knowledgePageIds
 ) {
     public RagQueryRequest {
         if (topK == null) topK = 4;
@@ -37,6 +40,6 @@ public record RagQueryRequest(
 
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds);
+        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds);
     }
 }

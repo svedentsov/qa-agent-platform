@@ -4,6 +4,7 @@ import { useStreamingStore } from '../../../state/streamingStore';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
+import { MessageAttachments } from './MessageAttachments';
 import { BranchControls } from './BranchControls';
 import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
@@ -94,6 +95,10 @@ export const ChatMessage: FC<ChatMessageProps> = React.memo(({
     <>
       <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
         <div className={styles.contentWrapper}>
+          {message.attachments && message.attachments.length > 0 && (
+              <MessageAttachments attachments={message.attachments} />
+          )}
+
           <LiveMessageContent
             message={message}
             isEditing={isEditing}

@@ -1,0 +1,195 @@
+.pageContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.centeredLayout {
+    max-width: 1400px;
+    margin: 0 auto;
+    border-left: 1px solid hsl(var(--border) / 0.5);
+    border-right: 1px solid hsl(var(--border) / 0.5);
+}
+
+.listWrapper {
+    flex-grow: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+
+.grid {
+    display: grid;
+    /* Пропорции, близкие к файловому менеджеру, но с учетом специфики контента */
+    grid-template-columns:
+        minmax(220px, 1.5fr) /* Заголовок */
+        minmax(250px, 2.5fr) /* Содержимое (самая широкая часть) */
+        110px                /* Статус */
+        160px                /* Автор */
+        160px                /* Дата */
+        100px;               /* Действия */
+    width: 100%;
+    min-width: 1100px;
+    align-items: center;
+}
+
+.headerRow {
+    display: contents;
+}
+
+.headerCell {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem; /* Стандартный размер для заголовков таблиц */
+    font-weight: 600;
+    padding: 0.75rem 1.5rem; /* Стандартный отступ */
+    border-bottom: 1px solid hsl(var(--border));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    height: 44px;
+    box-sizing: border-box;
+    cursor: default;
+    user-select: none;
+}
+
+.row {
+    display: contents;
+    cursor: pointer;
+}
+
+.row > div {
+    min-height: 57px;
+    padding: 0.5rem 1.5rem; /* Стандартный отступ */
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem; /* Стандартный размер текста */
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.row:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
+}
+
+.titleCell {
+    gap: 0.75rem;
+    font-weight: 500;
+    overflow: hidden;
+}
+
+.mainTitle {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.iconWrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--primary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.previewCell {
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block !important;
+    line-height: 41px;
+    font-size: 0.8rem;
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.statusSuccess { background-color: hsl(142.1 76.2% 36.3% / 0.1); color: hsl(142.1 70.6% 45.3%); }
+.statusIndexing { background-color: hsl(217.2 91.2% 59.8% / 0.1); color: hsl(217.2 91.2% 59.8%); }
+.statusFailed { background-color: hsl(0 84.2% 60.2% / 0.1); color: hsl(0 84.2% 60.2%); }
+.statusPending { background-color: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+
+.metaCell {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    gap: 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-family-mono); /* Как в файловом менеджере для дат */
+}
+
+.actionsCell {
+    gap: 0.5rem;
+    justify-content: flex-start;
+}
+
+.actionBtn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+
+.actionBtn:hover {
+    background-color: hsl(var(--background));
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+}
+
+.deleteBtn:hover {
+    color: hsl(var(--destructive)) !important;
+    background: hsl(var(--destructive) / 0.1) !important;
+    border-color: transparent !important;
+}
+
+.centered {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 4rem;
+    width: 100%;
+    grid-column: 1 / -1;
+    color: hsl(var(--muted-foreground));
+}
+
+.editorContainer { display: flex; flex-direction: column; height: 100%; background: hsl(var(--background)); }
+.editorHeader { display: flex; align-items: center; gap: 1.5rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.titleInput { flex-grow: 1; border: none; background: transparent; font-size: 1.1rem; font-weight: 600; color: hsl(var(--foreground)); outline: none; }
+.markdownArea { flex-grow: 1; border: none; padding: 2rem 3rem; font-family: var(--font-family-mono); font-size: 0.95rem; resize: none; outline: none; background: transparent; line-height: 1.7; }
+.saveBtn { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border: none; padding: 0.5rem 1.25rem; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 500; }
+.iconBtn { background: transparent; border: 1px solid hsl(var(--border)); border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: hsl(var(--muted-foreground)); }

@@ -15,6 +15,7 @@ const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   trustScoreReport: dto.trustScoreReport,
   validationReport: dto.validationReport,
   generationStats: dto.generationStats,
+  attachments: dto.attachments, // Копируем массив вложений в модель фронтенда
   isStreaming: false,
 });
 

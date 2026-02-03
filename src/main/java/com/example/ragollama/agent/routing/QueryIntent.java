@@ -11,5 +11,6 @@ public enum QueryIntent {
     OPENAPI_QUERY,
     CODE_GENERATION,
     SUMMARIZATION,
+    DIRECT_INVOCATION,
     UNKNOWN
 }
