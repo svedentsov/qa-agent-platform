@@ -7,6 +7,7 @@ import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
 import { useFileUpload } from '../features/file-manager/useFileUpload';
+import { cleanLlmResponse } from '../utils/formatters';
 
 const useFileAttachment = (sessionId: string) => {
     const { uploadFilesAsync, isUploading } = useFileUpload();
@@ -32,8 +33,7 @@ const useFileAttachment = (sessionId: string) => {
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
-
-    const sendMessage = useCallback((inputText: string, fileIds?: string[]) => {
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[]) => {
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
@@ -74,7 +74,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds);
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -124,7 +124,7 @@ const useMessageSender = (sessionId: string) => {
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, parentMessageId);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

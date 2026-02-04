@@ -59,16 +59,15 @@ public class RagPipelineOrchestrator {
                 .orElseThrow(() -> new IllegalStateException("GenerationStep not found"));
     }
 
-    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds) {
+    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds) {
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds);
-
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
             return executePipeline(initialContext)
                     .doOnNext(finalContext -> {
                         if (finalContext.finalAnswer() != null) {
                             triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
-                                    finalContext.finalAnswer(), finalContext.rerankedDocuments(),
+                                    finalContext.finalAnswer(), finalContext.allDocuments(),
                                     finalContext.finalPrompt() != null ? finalContext.finalPrompt().getContents() : "");
                         }
                     })
@@ -86,10 +85,10 @@ public class RagPipelineOrchestrator {
                 .flatMap(mono -> mono);
     }
 
-    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds) {
+    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds) {
         return Flux.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds);
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
 
             List<RagPipelineStep> preGenSteps = pipelineSteps.stream()
                     .filter(step -> !(step instanceof RobustGenerationCompositeStep))
@@ -97,7 +96,8 @@ public class RagPipelineOrchestrator {
 
             return executeSteps(initialContext, preGenSteps).flatMapMany(context -> {
                 ResponseAccumulator accumulator = new ResponseAccumulator();
-                return generationStep.generateStructuredStream(context.finalPrompt(), context.rerankedDocuments(), extractQueryHistory(context))
+                // ИСПРАВЛЕНИЕ: Передаем context.allDocuments() в генератор потока
+                return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context))
                         .doOnNext(part -> accumulator.append(part))
                         .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
             });
@@ -127,7 +127,7 @@ public class RagPipelineOrchestrator {
                 accumulator.getDurationMs(),
                 accumulator.getModelName()
         );
-        triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.rerankedDocuments(), finalPrompt);
+        triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.allDocuments(), finalPrompt);
     }
 
     private void triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,

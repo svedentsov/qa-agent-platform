@@ -69,7 +69,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 contentEditable={!isLoading}
                                 onInput={handleInput}
                                 onKeyDown={handleKeyDown}
-                                placeholder="Задайте вопрос... (@ агент, # знания)"
+                                placeholder="Задайте вопрос... (/ агент, @ знания)"
                                 role="textbox"
                                 aria-multiline="true"
                             />

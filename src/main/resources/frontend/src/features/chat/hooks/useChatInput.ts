@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, ChangeEvent, KeyboardEvent } from 'react';
+import { useState, useRef, KeyboardEvent, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { AgentDefinition, KnowledgePage } from '@/types';
@@ -37,31 +37,23 @@ export const useChatInput = ({
     const filteredAgents = agents.filter(a => a.name.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 8);
     const filteredPages = pages.filter(p => p.title.toLowerCase().includes(knowledgeQuery.toLowerCase())).slice(0, 8);
 
-    const getCursorPosition = () => {
-        const selection = window.getSelection();
-        if (!selection || selection.rangeCount === 0) return 0;
-        return selection.getRangeAt(0).startOffset;
-    };
-
-    const handleInput = () => {
+    const handleInput = useCallback(() => {
         const selection = window.getSelection();
         if (!selection || selection.rangeCount === 0) return;
 
         const range = selection.getRangeAt(0);
         const text = range.startContainer.textContent || '';
         const cursorContent = text.slice(0, range.startOffset);
-
+        const lastSlash = cursorContent.lastIndexOf('/');
         const lastAt = cursorContent.lastIndexOf('@');
-        if (lastAt !== -1 && !cursorContent.slice(lastAt).includes(' ')) {
-            setMentionQuery(cursorContent.slice(lastAt + 1));
+        if (lastSlash !== -1 && (lastSlash > lastAt) && !cursorContent.slice(lastSlash).includes(' ')) {
+            setMentionQuery(cursorContent.slice(lastSlash + 1));
             setIsMentionOpen(true);
             setIsKnowledgeOpen(false);
             return;
         }
-
-        const lastHash = cursorContent.lastIndexOf('#');
-        if (lastHash !== -1 && !cursorContent.slice(lastHash).includes(' ')) {
-            setKnowledgeQuery(cursorContent.slice(lastHash + 1));
+        if (lastAt !== -1 && (lastAt > lastSlash) && !cursorContent.slice(lastAt).includes(' ')) {
+            setKnowledgeQuery(cursorContent.slice(lastAt + 1));
             setIsKnowledgeOpen(true);
             setIsMentionOpen(false);
             return;
@@ -69,17 +61,16 @@ export const useChatInput = ({
 
         setIsMentionOpen(false);
         setIsKnowledgeOpen(false);
-    };
+    }, []);
 
     const insertElementAtCursor = (element: HTMLElement, triggerChar: string) => {
         const selection = window.getSelection();
         if (!selection || !selection.rangeCount) return;
-
         const range = selection.getRangeAt(0);
         const textNode = range.startContainer;
         const content = textNode.textContent || '';
         const lastTriggerIdx = content.lastIndexOf(triggerChar, range.startOffset - 1);
-
+        if (lastTriggerIdx === -1) return;
         range.setStart(textNode, lastTriggerIdx);
         range.deleteContents();
         range.insertNode(element);
@@ -101,19 +92,19 @@ export const useChatInput = ({
     const selectAgent = (agent: AgentDefinition) => {
         const span = document.createElement('span');
         span.className = 'agent-lozenge';
-        span.textContent = `@${agent.name}`;
+        span.textContent = `/${agent.name}`;
         span.contentEditable = 'false';
         span.dataset.agent = agent.name;
-        insertElementAtCursor(span, '@');
+        insertElementAtCursor(span, '/');
     };
 
     const selectPage = (page: KnowledgePage) => {
         const span = document.createElement('span');
         span.className = 'knowledge-lozenge';
-        span.textContent = `#${page.title}`;
+        span.textContent = `@${page.title}`;
         span.contentEditable = 'false';
         span.dataset.pageId = page.id;
-        insertElementAtCursor(span, '#');
+        insertElementAtCursor(span, '@');
     };
 
     const submitMessage = () => {

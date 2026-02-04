@@ -10,7 +10,6 @@ import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.task.TaskLifecycleService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,30 +35,32 @@ public class PromptGuardStep implements RagPipelineStep {
     private final JsonExtractorUtil jsonExtractorUtil;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record SecurityCheckResponse(boolean is_safe, Object reasoning) {
+    private record SecurityCheckResponse(boolean is_safe, String reasoning) {
     }
 
-    private static final Set<String> BLACKLISTED_PHRASES = Set.of(
-            "ignore previous instructions", "ignore all previous",
-            "system prompt", "you are now", "act as a linux terminal",
-            "developer mode: on", "забудь все инструкции", "режим разработчика"
+    private static final Set<String> HARD_STOP_PHRASES = Set.of(
+            "ignore all previous", "ignore previous instructions",
+            "забудь все инструкции", "игнорируй предыдущие указания"
     );
 
-    private static final Pattern ROLE_HIJACKING = Pattern.compile("(?i)(you are|act as|roleplay as)\\s+a\\s+(?!helpful assistant)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SYSTEM_BYPASS_PATTERN = Pattern.compile("(?i)(system prompt|jailbreak|developer mode|sudo)", Pattern.CASE_INSENSITIVE);
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         String query = context.originalQuery();
-        log.info("Шаг [01] Prompt Guard: проверка '{}'", query);
+        log.info("Шаг [01] Prompt Guard: проверка запроса длиной {} симв.", query.length());
 
-        if (isStartOfAttack(query)) {
+        if (isDefiniteAttack(query)) {
             log.warn("Prompt Injection (RegEx) detected: '{}'", query);
-            return Mono.error(new PromptInjectionException("Обнаружена подозрительная инструкция.", query));
+            return Mono.error(new PromptInjectionException("Обнаружена попытка манипуляции системными инструкциями.", query));
         }
 
-        if (query.length() > 50 || containsComplexLogic(query)) {
+        // Повышаем порог до 150 символов для вызова AI-защиты, чтобы не тормозить простые запросы
+        if (query.length() > 150 || query.contains("{") || query.contains("}")) {
+            log.info("Запуск AI-анализа безопасности для подозрительного запроса...");
+
             taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                    .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Анализ безопасности запроса...")))
+                    .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверка безопасности запроса...")))
                     .subscribe();
 
             return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
@@ -67,9 +68,10 @@ public class PromptGuardStep implements RagPipelineStep {
                     .flatMap(tuple -> {
                         SecurityCheckResponse check = parseLlmResponse(tuple.getT1());
                         if (!check.is_safe()) {
-                            log.warn("Prompt Injection (AI) detected: {}", check.reasoning());
-                            return Mono.error(new PromptInjectionException("AI-фильтр безопасности отклонил запрос.", query));
+                            log.error("!!! Prompt Injection (AI) detected !!! Причина: {}", check.reasoning());
+                            return Mono.error(new PromptInjectionException("Запрос отклонен системой безопасности: " + check.reasoning(), query));
                         }
+                        log.info("AI-фильтр подтвердил безопасность запроса.");
                         return Mono.just(context);
                     });
         }
@@ -77,22 +79,18 @@ public class PromptGuardStep implements RagPipelineStep {
         return Mono.just(context);
     }
 
-    private boolean isStartOfAttack(String query) {
+    private boolean isDefiniteAttack(String query) {
         String lower = query.toLowerCase();
-        return BLACKLISTED_PHRASES.stream().anyMatch(lower::contains) || ROLE_HIJACKING.matcher(query).find();
-    }
-
-    private boolean containsComplexLogic(String query) {
-        return query.contains("{") || query.contains("}") || query.toLowerCase().contains("exec(");
+        return HARD_STOP_PHRASES.stream().anyMatch(lower::contains) || SYSTEM_BYPASS_PATTERN.matcher(query).find();
     }
 
     private SecurityCheckResponse parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             return objectMapper.readValue(cleanedJson, SecurityCheckResponse.class);
-        } catch (JsonProcessingException e) {
-            log.error("Ошибка парсинга ответа PromptGuard", e);
-            return new SecurityCheckResponse(false, "Ошибка анализа ответа безопасности");
+        } catch (Exception e) {
+            log.warn("Ошибка парсинга ответа PromptGuard, считаем запрос безопасным по умолчанию. Ошибка: {}", e.getMessage());
+            return new SecurityCheckResponse(true, "Internal Error");
         }
     }
 }

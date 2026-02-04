@@ -31,31 +31,28 @@ public class ContextualCompressionStep implements RagPipelineStep {
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        List<Document> documents = context.rerankedDocuments();
-        if (documents.isEmpty()) {
-            log.info("Шаг [35] Context Compression: пропущен, нет документов для сжатия.");
+        List<Document> searchDocs = context.rerankedDocuments();
+        if (searchDocs.isEmpty()) {
+            log.info("ContextualCompressionStep: результаты поиска пусты, сжатие не требуется.");
             return Mono.just(context.withCompressedContext(""));
         }
-        log.info("Шаг [35] Context Compression: запуск сжатия {} документов...", documents.size());
-
+        log.info("ContextualCompressionStep: сжатие {} найденных документов...", searchDocs.size());
         taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Сжимаю найденную информацию...")))
+                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Сжимаю результаты поиска...")))
                 .subscribe();
-
-        String documentsForPrompt = documents.stream()
+        String docsForCompression = searchDocs.stream()
                 .map(doc -> String.format("<doc id=\"%s\">\n%s\n</doc>",
                         doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
         return promptService.renderAsync("contextCompressorPrompt", Map.of(
                 "question", context.originalQuery(),
-                "documents", documentsForPrompt
-        )).flatMap(promptString -> {
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
-                    .map(tuple -> {
-                        String compressedText = tuple.getT1();
-                        log.info("Контекст успешно сжат.");
-                        return context.withCompressedContext(compressedText);
-                    });
-        });
+                "documents", docsForCompression
+        )).flatMap(promptString ->
+                llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
+                        .map(tuple -> {
+                            log.info("ContextualCompressionStep: поиск успешно сжат.");
+                            return context.withCompressedContext(tuple.getT1());
+                        })
+        );
     }
 }

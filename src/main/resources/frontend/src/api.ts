@@ -100,7 +100,7 @@ export const api = {
   deleteChatSession: (sessionId: string) => handleApi(() => apiClientVoid(`/chats/${sessionId}`, { method: 'DELETE' })),
   updateMessage: (params: { messageId: string; newContent: string }) => handleApi(() => apiClientVoid(`/messages/${params.messageId}`, { method: 'PUT', body: JSON.stringify({ newContent: params.newContent }) })),
   deleteMessage: (messageId: string) => handleApi(() => apiClientVoid(`/messages/${messageId}`, { method: 'DELETE' })),
-  sendFeedback: (params: { taskId: string; isHelpful: boolean }) => handleApi(() => apiClientVoid('/feedback', { method: 'POST', body: JSON.stringify({ requestId: params.taskId, isHelpful: params.isHelpful }) })),
+  sendFeedback: (params: { requestId: string; isHelpful: boolean }) => handleApi(() => apiClientVoid('/feedback', { method: 'POST', body: JSON.stringify({ requestId: params.requestId, isHelpful: params.isHelpful }) })),
   setActiveBranch: (params: { sessionId: string; parentId: string; childId: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/active-branch`, { method: 'PUT', body: JSON.stringify({ parentMessageId: params.parentId, activeChildId: params.childId }) })),
 
   getFiles: (params: { page: number; size: number; sort: string; direction: string; query: string }) => {
@@ -191,6 +191,7 @@ export async function* streamChatResponse(
     signal: AbortSignal,
     history: Message[],
     fileIds?: string[],
+    knowledgePageIds?: string[],
     parentMessageId?: string
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
@@ -205,6 +206,7 @@ export async function* streamChatResponse(
             sessionId,
             history: historyDto,
             fileIds,
+            knowledgePageIds,
             parentMessageId
         }),
         signal,

@@ -13,6 +13,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -25,22 +26,26 @@ public class AugmentationStep implements RagPipelineStep {
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        log.info("Шаг [38] Augmentation: запуск обогащения и сборки финального промпта...");
-        Mono<RagFlowContext> finalContextMono = Flux.fromIterable(advisors)
+        log.info("Шаг [38] Augmentation: сборка финального контекста...");
+        return Flux.fromIterable(advisors)
                 .reduce(Mono.just(context), (contextMono, advisor) -> contextMono.flatMap(advisor::advise))
-                .flatMap(mono -> mono);
-        return finalContextMono.flatMap(finalContext -> {
-            String structuredContext = finalContext.compressedContext();
-            if (structuredContext == null || structuredContext.isBlank()) {
-                structuredContext = "<no_relevant_context_found />";
-            }
-            finalContext.promptModel().put("structuredContext", structuredContext);
-            finalContext.promptModel().put("question", finalContext.originalQuery());
-            return promptService.renderAsync("ragPrompt", finalContext.promptModel())
-                    .map(promptString -> {
-                        log.debug("Этап Augmentation успешно завершен. Финальный промпт собран.");
-                        return finalContext.withFinalPrompt(new Prompt(promptString));
-                    });
-        });
+                .flatMap(mono -> mono)
+                .flatMap(finalContext -> {
+                    String explicitContext = finalContext.explicitDocuments().stream()
+                            .map(doc -> String.format("<doc id=\"%s\" source=\"%s\">\n%s\n</doc>",
+                                    doc.getMetadata().get("chunkId"),
+                                    doc.getMetadata().get("source"),
+                                    doc.getText()))
+                            .collect(Collectors.joining("\n\n"));
+                    finalContext.promptModel().put("userProvidedContext", explicitContext);
+                    String searchContext = finalContext.compressedContext();
+                    finalContext.promptModel().put("structuredContext", (searchContext == null || searchContext.isBlank()) ? "<no_search_results />" : searchContext);
+                    finalContext.promptModel().put("question", finalContext.originalQuery());
+                    return promptService.renderAsync("ragPrompt", finalContext.promptModel())
+                            .map(promptString -> {
+                                log.info("AugmentationStep: Финальный промпт собран. Длина контекста от пользователя: {} символов.", explicitContext.length());
+                                return finalContext.withFinalPrompt(new Prompt(promptString));
+                            });
+                });
     }
 }

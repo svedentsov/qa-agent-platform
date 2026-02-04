@@ -1,11 +1,11 @@
 package com.example.ragollama.orchestration.dto;
 
 import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.codegeneration.api.dto.CodeGenerationRequest;
 import com.example.ragollama.agent.openapi.api.dto.OpenApiSourceRequest;
 import com.example.ragollama.chat.api.dto.ChatRequest;
 import com.example.ragollama.orchestration.validation.ValidRequestPayload;
 import com.example.ragollama.rag.api.dto.RagQueryRequest;
-import com.example.ragollama.agent.codegeneration.api.dto.CodeGenerationRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

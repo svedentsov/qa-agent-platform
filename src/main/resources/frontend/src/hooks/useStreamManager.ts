@@ -19,6 +19,7 @@ export function useStreamManager() {
     assistantMessageId: string,
     historyForContext: Message[],
     fileIds?: string[],
+    knowledgePageIds?: string[],
     parentMessageId?: string
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
@@ -33,7 +34,7 @@ export function useStreamManager() {
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, parentMessageId)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;

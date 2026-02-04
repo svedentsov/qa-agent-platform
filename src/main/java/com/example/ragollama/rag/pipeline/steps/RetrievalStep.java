@@ -1,20 +1,22 @@
 package com.example.ragollama.rag.pipeline.steps;
 
+import com.example.ragollama.knowledge.service.KnowledgeBaseService;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.rag.pipeline.RagFlowContext;
 import com.example.ragollama.rag.pipeline.RagPipelineStep;
 import com.example.ragollama.rag.retrieval.HybridRetrievalStrategy;
 import com.example.ragollama.shared.task.TaskLifecycleService;
+import com.example.ragollama.web.FileContentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.vectorstore.filter.Filter;
+import org.springframework.ai.document.Document;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -24,36 +26,35 @@ public class RetrievalStep implements RagPipelineStep {
 
     private final HybridRetrievalStrategy retrievalStrategy;
     private final TaskLifecycleService taskLifecycleService;
+    private final KnowledgeBaseService knowledgeBaseService;
+    private final FileContentService fileContentService;
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        log.info("Шаг [20] Retrieval: запуск поиска...");
+        List<UUID> knowledgeIds = context.targetKnowledgeIds();
+        List<UUID> fileIds = context.targetFileIds();
+        log.info("RetrievalStep: Начало сбора документов. Явных Knowledge IDs: {}, File IDs: {}", knowledgeIds.size(), fileIds.size());
         taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Ищу информацию в базе знаний...")))
+                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Собираю документы и запускаю поиск...")))
                 .subscribe();
-        Filter.Expression fileFilter = buildFileFilter(context.targetFileIds());
-        return retrievalStrategy.retrieve(
-                        context.processedQueries(),
-                        context.originalQuery(),
-                        context.topK(),
-                        context.similarityThreshold(),
-                        fileFilter
-                )
-                .map(context::withRetrievedDocuments);
-    }
-
-    private Filter.Expression buildFileFilter(List<UUID> fileIds) {
-        if (fileIds == null || fileIds.isEmpty()) {
-            return null;
-        }
-        log.info("Ограничение поиска по {} файлам.", fileIds.size());
-        List<String> stringIds = fileIds.stream()
-                .map(UUID::toString)
-                .collect(Collectors.toList());
-        return new Filter.Expression(
-                Filter.ExpressionType.IN,
-                new Filter.Key("documentId"),
-                new Filter.Value(stringIds)
+        Mono<List<Document>> explicitKnowledgeMono = knowledgeBaseService.getDocuments(knowledgeIds).collectList();
+        Mono<List<Document>> explicitFilesMono = fileContentService.getDocuments(fileIds).collectList();
+        Mono<List<Document>> searchMono = retrievalStrategy.retrieve(
+                context.processedQueries(),
+                context.originalQuery(),
+                context.topK(),
+                context.similarityThreshold(),
+                null
         );
+        return Mono.zip(explicitKnowledgeMono, explicitFilesMono, searchMono)
+                .map(tuple -> {
+                    List<Document> explicitDocs = new ArrayList<>();
+                    explicitDocs.addAll(tuple.getT1());
+                    explicitDocs.addAll(tuple.getT2());
+                    List<Document> searchDocs = tuple.getT3();
+                    log.info("RetrievalStep: Собрано {} явных документов и {} документов через поиск.", explicitDocs.size(), searchDocs.size());
+                    return context.withExplicitDocuments(explicitDocs)
+                            .withRetrievedDocuments(searchDocs);
+                });
     }
 }

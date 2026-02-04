@@ -26,8 +26,7 @@ public class RobustGenerationCompositeStep implements RagPipelineStep {
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        log.info("Шаг [40] Robust Generation: запуск цикла генерации с самокоррекцией...");
-
+        log.info("Шаг [40] Robust Generation: запуск цикла генерации для {} документов...", context.allDocuments().size());
         return generate(context)
                 .flatMap(this::validate)
                 .flatMap(this::refineIfNecessary)
@@ -44,15 +43,12 @@ public class RobustGenerationCompositeStep implements RagPipelineStep {
 
     private Mono<RagFlowContext> refineIfNecessary(RagFlowContext context) {
         RagAnswer answer = context.finalAnswer();
-
         if (answer == null || answer.validationReport() == null || answer.validationReport().isValid()) {
             return Mono.just(context);
         }
-
         log.warn("AI-Критик отклонил ответ. Запуск Refinement агента. Проблемы: {}",
                 answer.validationReport().findings().size());
-
-        return refinerAgent.refine(answer, context.originalQuery(), context.rerankedDocuments())
+        return refinerAgent.refine(answer, context.originalQuery(), context.allDocuments())
                 .map(context::withFinalAnswer)
                 .doOnSuccess(c -> log.info("Ответ успешно скорректирован."));
     }
@@ -60,9 +56,7 @@ public class RobustGenerationCompositeStep implements RagPipelineStep {
     private RagFlowContext finalizeAnswer(RagFlowContext context) {
         RagAnswer answer = context.finalAnswer();
         if (answer == null) return context;
-
         String cleanText = responseProcessor.extractFinalAnswer(answer.answer());
-
         RagAnswer cleanedAnswer = new RagAnswer(
                 cleanText,
                 answer.sourceCitations(),

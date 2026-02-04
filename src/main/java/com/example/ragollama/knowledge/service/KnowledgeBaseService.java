@@ -7,6 +7,7 @@ import com.example.ragollama.knowledge.domain.KnowledgePageRepository;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -31,6 +32,26 @@ public class KnowledgeBaseService {
 
     public Mono<KnowledgePage> getPage(UUID id) {
         return repository.findById(id);
+    }
+
+    public Flux<Document> getDocuments(List<UUID> pageIds) {
+        if (pageIds == null || pageIds.isEmpty()) {
+            return Flux.empty();
+        }
+        log.debug("KnowledgeBaseService: Запрос документов с IDs: {}", pageIds);
+
+        return repository.findAllById(pageIds)
+                .map(page -> {
+                    log.debug("KnowledgeBaseService: Найдена страница '{}' ({})", page.getTitle(), page.getId());
+                    Map<String, Object> metadata = Map.of(
+                            "source", page.getTitle(),
+                            "page_id", page.getId().toString(),
+                            "chunkId", "kb-" + page.getId(),
+                            "doc_type", "knowledge_page"
+                    );
+                    return new Document(page.getContent(), metadata);
+                })
+                .doOnComplete(() -> log.debug("KnowledgeBaseService: Поиск завершен."));
     }
 
     @Transactional

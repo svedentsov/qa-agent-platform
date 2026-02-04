@@ -7,8 +7,6 @@ import com.example.ragollama.rag.api.dto.StreamingResponsePart;
 import com.example.ragollama.rag.cache.SemanticCacheService;
 import com.example.ragollama.rag.domain.RagResponseProcessor;
 import com.example.ragollama.rag.pipeline.steps.RagPipelineOrchestrator;
-import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -30,8 +28,6 @@ public class RagApplicationService {
     private final RagPipelineOrchestrator ragPipelineOrchestrator;
     private final DialogManager dialogManager;
     private final ChatHistoryService chatHistoryService;
-    private final JsonExtractorUtil jsonExtractorUtil;
-    private final ObjectMapper objectMapper;
     private final SemanticCacheService semanticCacheService;
     private final RagResponseProcessor responseProcessor;
 
@@ -46,7 +42,9 @@ public class RagApplicationService {
                                 .flatMap(history -> {
                                     List<Message> messages = new ArrayList<>(history);
                                     messages.add(new UserMessage(request.query()));
-                                    return ragPipelineOrchestrator.queryAsync(request.query(), messages, request.topK(), request.similarityThreshold(), session.getSessionId(), taskId, request.fileIds())
+                                    return ragPipelineOrchestrator.queryAsync(
+                                                    request.query(), messages, request.topK(), request.similarityThreshold(),
+                                                    session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds())
                                             .flatMap(ragAnswer -> dialogManager.saveTurn(
                                                             session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt(),
                                                             request.parentMessageId(), request.fileIds(), request.knowledgePageIds())
@@ -69,7 +67,9 @@ public class RagApplicationService {
                                     .flatMapMany(history -> {
                                         List<Message> msgs = new ArrayList<>(history);
                                         msgs.add(new UserMessage(request.query()));
-                                        return ragPipelineOrchestrator.queryStream(request.query(), msgs, request.topK(), request.similarityThreshold(), session.getSessionId(), taskId, request.fileIds())
+                                        return ragPipelineOrchestrator.queryStream(
+                                                        request.query(), msgs, request.topK(), request.similarityThreshold(),
+                                                        session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds())
                                                 .doOnNext(part -> {
                                                     if (part instanceof StreamingResponsePart.Content c)
                                                         fullRes.append(c.text());

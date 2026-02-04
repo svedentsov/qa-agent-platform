@@ -44,17 +44,11 @@ public class DirectInvocationHandler implements IntentHandler {
 
     private Mono<AgentResult> handle(UniversalRequest request) {
         String fullQuery = request.query().trim();
-        // Парсим строку вида "@agentName остальной текст"
         String[] parts = fullQuery.substring(1).split("\\s+", 2);
         String agentName = parts[0];
         String userGoal = parts.length > 1 ? parts[1] : "";
-
-        // Формируем "директиву" для планировщика, чтобы он использовал именно этот инструмент
-        // и правильно смапил userGoal в аргументы агента.
         String directive = String.format("Strictly use the tool '%s' to fulfill this request: %s", agentName, userGoal);
-
-        log.info("Прямой вызов агента '{}'. Директива для планировщика: {}", agentName, directive);
-
+        log.info("Прямой вызов агента через команду '/'. Агент: '{}'. Цель: {}", agentName, userGoal);
         AgentContext context = request.toAgentContext();
         return orchestratorService.invokeWorkflow(directive, context)
                 .map(results -> {
@@ -66,22 +60,14 @@ public class DirectInvocationHandler implements IntentHandler {
     }
 
     private Flux<UniversalResponse> mapResultToStream(AgentResult result) {
-        // Базовый ответ - текстовое саммари
         Flux<UniversalResponse> responseFlux = Flux.just(new UniversalResponse.Content(result.summary()));
-
-        // Пытаемся извлечь специфические артефакты из details
         var details = result.details();
-
-        // 1. Код
         if (details.containsKey("generatedTestCode") || details.containsKey("code")) {
             String code = (String) details.getOrDefault("generatedTestCode", details.get("code"));
             String lang = (String) details.getOrDefault("language", "java");
             responseFlux = responseFlux.concatWith(Flux.just(new UniversalResponse.Code(code, lang, null)));
         }
-
-        // 2. Баг-репорт
         if (details.containsKey("bugReportSummary")) {
-            // Для упрощения сериализуем в JSON, но в идеале нужно добавить маппер
             try {
                 String json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(details.get("bugReportSummary"));
                 responseFlux = responseFlux.concatWith(Flux.just(new UniversalResponse.Content("\n```json\n" + json + "\n```")));
@@ -90,7 +76,6 @@ public class DirectInvocationHandler implements IntentHandler {
             }
         }
 
-        // 3. Завершение
-        return responseFlux.concatWith(Flux.just(new UniversalResponse.Done("Выполнение агента " + result.agentName() + " завершено.")));
+        return responseFlux.concatWith(Flux.just(new UniversalResponse.Done("Выполнение команды для агента " + result.agentName() + " завершено.")));
     }
 }

@@ -31,6 +31,7 @@ public class RagIntentHandler implements IntentHandler {
 
     @Override
     public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+        logRequestDetails(request, taskId);
         return ragApplicationService.processRagRequestAsync(request.toRagQueryRequest(), taskId)
                 .map(response -> UniversalSyncResponse.from(response, canHandle()))
                 .toFuture();
@@ -38,6 +39,7 @@ public class RagIntentHandler implements IntentHandler {
 
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
+        logRequestDetails(request, taskId);
         return ragApplicationService.processRagRequestStream(request.toRagQueryRequest(), taskId)
                 .map(UniversalResponse::from)
                 .onErrorResume(e -> {
@@ -57,5 +59,12 @@ public class RagIntentHandler implements IntentHandler {
                     log.error("Ошибка в потоке RAG: {}", e.getMessage(), e);
                     return Flux.just(new UniversalResponse.Error("Ошибка при обработке RAG-запроса: " + e.getMessage()));
                 });
+    }
+
+    private void logRequestDetails(UniversalRequest request, UUID taskId) {
+        log.info("RagIntentHandler: Обработка задачи {}. Файлы: {}, Страницы знаний: {}",
+                taskId,
+                request.fileIds() != null ? request.fileIds().size() : 0,
+                request.knowledgePageIds() != null ? request.knowledgePageIds() : "[]");
     }
 }

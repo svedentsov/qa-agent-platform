@@ -74,14 +74,16 @@ export const App: FC<AppProps> = ({ sessionId }) => {
               branchInfo={state.messageBranchInfo.get(msg.id)}
               isEditing={state.editingMessageId === msg.id}
               highlightTerm={debouncedSearchTerm}
-              onStartEdit={() => actions.setEditingMessageId(msg.id)}
-              onCancelEdit={() => actions.setEditingMessageId(null)}
-              onRegenerate={() => actions.regenerate(msg)}
-              onUpdateContent={actions.updateMessage}
-              onDelete={() => actions.deleteMessage(msg.id)}
-              onStop={() => actions.stopStream(msg.id)}
-              onSelectBranch={(childId) => actions.selectBranch(msg.parentId!, childId)}
-              onSendFeedback={(isHelpful) => msg.taskId && actions.sendFeedback({ taskId: msg.taskId, isHelpful })}
+              actions={{
+                  onStartEdit: () => actions.setEditingMessageId(msg.id),
+                  onCancelEdit: () => actions.setEditingMessageId(null),
+                  onRegenerate: () => actions.regenerate(msg),
+                  onUpdateContent: actions.updateMessage,
+                  onDelete: () => actions.deleteMessage(msg.id),
+                  onStop: () => actions.stopStream(msg.id),
+                  onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
+                  onSendFeedback: (isHelpful) => msg.taskId && actions.sendFeedback({ taskId: msg.taskId, isHelpful })
+              }}
               isFeedbackSending={state.isFeedbackSending}
             />
           ))}
