@@ -92,11 +92,9 @@ export function useStreamManager() {
     } finally {
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
-
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
-
       queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
           if (!oldSessions) return [];
           const updatedSessions = oldSessions.map(session => {
@@ -120,8 +118,10 @@ export function useStreamManager() {
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
-
-      await queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+      setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
+          queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+      }, 500);
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
 

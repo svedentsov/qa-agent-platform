@@ -15,7 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,7 +35,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session -> chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                         .flatMap(history -> codeGenerationService.generateCode(request.toCodeGenerationRequest())
@@ -44,8 +43,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                                     String lang = detectLanguage(response.generatedCode());
                                     return dialogManager.saveTurn(session, request.query(), response.generatedCode(), taskId, response.finalPrompt(), null, List.of(), List.of())
                                             .thenReturn(new UniversalSyncResponse(null, response.generatedCode(), lang, null, null, response.finalPrompt(), session.getSessionId(), canHandle(), null, null, null, null));
-                                })))
-                .toFuture();
+                                })));
     }
 
     @Override

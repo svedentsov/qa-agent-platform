@@ -18,7 +18,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Component
 @Order(1)
@@ -59,7 +58,7 @@ public class ConversationContinuityHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         return chatIntentHandler.handleSync(request, taskId);
     }
 

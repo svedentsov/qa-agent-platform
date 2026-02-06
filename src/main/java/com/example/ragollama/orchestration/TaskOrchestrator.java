@@ -2,7 +2,6 @@ package com.example.ragollama.orchestration;
 
 import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
-import com.example.ragollama.orchestration.dto.UniversalSyncResponse;
 import com.example.ragollama.orchestration.handlers.IntentHandler;
 import com.example.ragollama.shared.task.TaskLifecycleService;
 import com.example.ragollama.shared.task.TaskSubmissionResponse;
@@ -14,7 +13,6 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 @Service
@@ -24,28 +22,23 @@ public class TaskOrchestrator {
     private final TaskLifecycleService taskService;
 
     public Mono<TaskSubmissionResponse> executeAsync(UniversalRequest request, IntentHandler handler) {
-        CompletableFuture<UniversalSyncResponse> taskFuture = new CompletableFuture<>();
-
-        return taskService.register(taskFuture, request.sessionId())
-                .doOnNext(taskId ->
-                        Mono.fromFuture(() -> handler.handleSync(request, taskId))
-                                .doOnSuccess(taskFuture::complete)
-                                .doOnError(taskFuture::completeExceptionally)
-                                .subscribe()
-                )
-                .map(TaskSubmissionResponse::new);
+        return taskService.submitTask(
+                request.sessionId(),
+                taskId -> handler.handleSync(request, taskId)
+        ).map(TaskSubmissionResponse::new);
     }
 
     public Flux<UniversalResponse> executeStream(UniversalRequest request, IntentHandler handler) {
-        return taskService.register(new CompletableFuture<Void>(), request.sessionId())
+        return taskService.registerStreamTask(request.sessionId())
                 .flatMapMany(taskId -> {
                     log.info("Запуск потоковой задачи {} для обработчика {}", taskId, handler.getClass().getSimpleName());
                     return Flux.concat(
                                     Flux.just(new UniversalResponse.TaskStarted(taskId)),
                                     handler.handleStream(request, taskId)
                             )
-                            .doOnTerminate(() -> taskService.updateTaskStatusOnCompletion(taskId, null).subscribe())
-                            .doOnError(e -> taskService.updateTaskStatusOnCompletion(taskId, e).subscribe());
+                            .doOnComplete(() -> taskService.completeTask(taskId).subscribe())
+                            .doOnError(e -> taskService.failTask(taskId, e).subscribe())
+                            .doOnCancel(() -> taskService.cancel(taskId).subscribe());
                 })
                 .onErrorResume(this::handleStreamError);
     }

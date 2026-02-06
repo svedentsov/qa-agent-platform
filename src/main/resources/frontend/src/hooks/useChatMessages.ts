@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { Message, ServerMessageDto } from '../types';
+import toast from 'react-hot-toast';
 
 const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   id: dto.id,
@@ -15,7 +16,7 @@ const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   trustScoreReport: dto.trustScoreReport,
   validationReport: dto.validationReport,
   generationStats: dto.generationStats,
-  attachments: dto.attachments, // Копируем массив вложений в модель фронтенда
+  attachments: dto.attachments,
   isStreaming: false,
 });
 
@@ -48,6 +49,7 @@ export function useChatMessages(sessionId: string) {
             if (context?.previousMessages) {
                 queryClient.setQueryData(queryKey, context.previousMessages);
             }
+            toast.error('Не удалось обновить сообщение');
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey });
@@ -59,29 +61,16 @@ export function useChatMessages(sessionId: string) {
         onMutate: async (messageId: string) => {
             await queryClient.cancelQueries({ queryKey });
             const previousMessages = queryClient.getQueryData<Message[]>(queryKey) ?? [];
-
-            const idsToDelete = new Set<string>([messageId]);
-            let newChildrenFound = true;
-            while(newChildrenFound) {
-                newChildrenFound = false;
-                previousMessages.forEach(msg => {
-                    if (msg.parentId && idsToDelete.has(msg.parentId) && !idsToDelete.has(msg.id)) {
-                        idsToDelete.add(msg.id);
-                        newChildrenFound = true;
-                    }
-                });
-            }
-
-            queryClient.setQueryData<Message[]>(queryKey, old =>
-                old?.filter(msg => !idsToDelete.has(msg.id))
+            queryClient.setQueryData<Message[]>(queryKey, (old) =>
+                old?.filter(msg => msg.id !== messageId && msg.parentId !== messageId)
             );
-
             return { previousMessages };
         },
         onError: (err, variables, context) => {
             if (context?.previousMessages) {
                 queryClient.setQueryData(queryKey, context.previousMessages);
             }
+            toast.error(`Не удалось удалить сообщение: ${err.message}`);
         },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey });

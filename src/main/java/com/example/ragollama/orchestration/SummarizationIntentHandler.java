@@ -9,9 +9,9 @@ import com.example.ragollama.summarization.SummarizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -26,13 +26,12 @@ public class SummarizationIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         if (request.context() == null || request.context().isBlank()) {
             return chatIntentHandler.handleSync(request, taskId);
         }
         return summarizationService.summarizeAsync(request.context(), null)
-                .map(summary -> UniversalSyncResponse.from(summary, canHandle()))
-                .toFuture();
+                .map(summary -> UniversalSyncResponse.from(summary, canHandle()));
     }
 
     @Override

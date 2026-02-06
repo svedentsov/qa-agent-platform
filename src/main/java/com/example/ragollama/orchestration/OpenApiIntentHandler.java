@@ -9,9 +9,9 @@ import com.example.ragollama.orchestration.handlers.IntentHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -25,13 +25,12 @@ public class OpenApiIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         return orchestratorService.invoke("openapi-pipeline", request.toAgentContext())
                 .map(results -> {
                     String answer = (String) results.get(0).details().get("answer");
                     return UniversalSyncResponse.from(answer, canHandle());
-                })
-                .toFuture();
+                });
     }
 
     @Override

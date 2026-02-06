@@ -10,11 +10,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
 
 @Service
@@ -30,11 +30,10 @@ public class RagIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         logRequestDetails(request, taskId);
         return ragApplicationService.processRagRequestAsync(request.toRagQueryRequest(), taskId)
-                .map(response -> UniversalSyncResponse.from(response, canHandle()))
-                .toFuture();
+                .map(response -> UniversalSyncResponse.from(response, canHandle()));
     }
 
     @Override
@@ -42,23 +41,25 @@ public class RagIntentHandler implements IntentHandler {
         logRequestDetails(request, taskId);
         return ragApplicationService.processRagRequestStream(request.toRagQueryRequest(), taskId)
                 .map(UniversalResponse::from)
-                .onErrorResume(e -> {
-                    Throwable cause = (e.getCause() != null) ? e.getCause() : e;
-                    if (cause instanceof CancellationException || cause instanceof IOException) {
-                        log.warn("Поток RAG был прерван клиентом: {}", cause.getMessage());
-                        return Flux.empty();
-                    }
-                    if (cause instanceof CallNotPermittedException) {
-                        log.error("CircuitBreaker открыт. Запрос отклонен.", cause);
-                        return Flux.just(new UniversalResponse.Error("Сервис AI временно недоступен (High Load/Failure). Пожалуйста, повторите попытку позже."));
-                    }
-                    if (cause instanceof TimeoutException) {
-                        log.error("Таймаут запроса к AI.", cause);
-                        return Flux.just(new UniversalResponse.Error("Время ожидания ответа от AI истекло."));
-                    }
-                    log.error("Ошибка в потоке RAG: {}", e.getMessage(), e);
-                    return Flux.just(new UniversalResponse.Error("Ошибка при обработке RAG-запроса: " + e.getMessage()));
-                });
+                .onErrorResume(this::handleStreamError);
+    }
+
+    private Flux<UniversalResponse> handleStreamError(Throwable e) {
+        Throwable cause = (e.getCause() != null) ? e.getCause() : e;
+        if (cause instanceof CancellationException || cause instanceof IOException) {
+            log.warn("Поток RAG был прерван клиентом: {}", cause.getMessage());
+            return Flux.empty();
+        }
+        if (cause instanceof CallNotPermittedException) {
+            log.error("CircuitBreaker открыт. Запрос отклонен.", cause);
+            return Flux.just(new UniversalResponse.Error("Сервис AI временно недоступен (High Load/Failure). Пожалуйста, повторите попытку позже."));
+        }
+        if (cause instanceof TimeoutException) {
+            log.error("Таймаут запроса к AI.", cause);
+            return Flux.just(new UniversalResponse.Error("Время ожидания ответа от AI истекло."));
+        }
+        log.error("Ошибка в потоке RAG: {}", e.getMessage(), e);
+        return Flux.just(new UniversalResponse.Error("Ошибка при обработке RAG-запроса: " + e.getMessage()));
     }
 
     private void logRequestDetails(UniversalRequest request, UUID taskId) {

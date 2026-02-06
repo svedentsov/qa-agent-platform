@@ -4,6 +4,7 @@ import com.example.ragollama.chat.api.dto.ChatRequest;
 import com.example.ragollama.chat.api.dto.ChatResponse;
 import com.example.ragollama.chat.domain.ChatHistoryFormatter;
 import com.example.ragollama.chat.domain.ChatHistoryService;
+import com.example.ragollama.chat.domain.model.ChatMessage;
 import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -36,12 +38,14 @@ public class ChatApplicationService {
     public Mono<ChatResponse> processChatRequestAsync(ChatRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session ->
-                        chatHistoryService.getFullLastNMessages(session.getSessionId(), 10)
+                        chatHistoryService.getFullLastNMessages(session.getSessionId(), 20)
                                 .flatMap(fullHistory -> {
+                                    List<ChatMessage> filteredHistory = filterHistoryByParent(fullHistory, request.parentMessageId());
                                     List<Message> messagesForLlm = new ArrayList<>();
-                                    messagesForLlm.add(new SystemMessage(chatHistoryFormatter.format(fullHistory)));
-                                    messagesForLlm.add(new UserMessage(request.message()));
-
+                                    String formattedHistory = chatHistoryFormatter.format(filteredHistory);
+                                    messagesForLlm.add(new SystemMessage(formattedHistory + "\n\n"));
+                                    String formattedUserMessage = chatHistoryFormatter.formatEntry("USER", request.message(), OffsetDateTime.now());
+                                    messagesForLlm.add(new UserMessage(formattedUserMessage));
                                     return chatService.processChatRequestAsync(messagesForLlm)
                                             .flatMap(tuple -> {
                                                 String llmAnswer = tuple.getT1();
@@ -64,15 +68,16 @@ public class ChatApplicationService {
                             final StringBuilder fullResponseBuilder = new StringBuilder();
                             final AtomicReference<org.springframework.ai.chat.metadata.Usage> usageRef = new AtomicReference<>();
                             final AtomicReference<String> modelNameRef = new AtomicReference<>(resolvedModelName);
-
-                            return chatHistoryService.getFullLastNMessages(session.getSessionId(), 10)
+                            return chatHistoryService.getFullLastNMessages(session.getSessionId(), 20)
                                     .flatMapMany(fullHistory -> {
+                                        List<ChatMessage> filteredHistory = filterHistoryByParent(fullHistory, request.parentMessageId());
                                         List<Message> messagesForLlm = new ArrayList<>();
-                                        messagesForLlm.add(new SystemMessage(chatHistoryFormatter.format(fullHistory)));
-                                        messagesForLlm.add(new UserMessage(request.message()));
+                                        String formattedHistory = chatHistoryFormatter.format(filteredHistory);
+                                        messagesForLlm.add(new SystemMessage(formattedHistory + "\n\n"));
+                                        String formattedUserMessage = chatHistoryFormatter.formatEntry("USER", request.message(), OffsetDateTime.now());
+                                        messagesForLlm.add(new UserMessage(formattedUserMessage));
                                         Prompt prompt = new Prompt(messagesForLlm);
                                         String finalPromptContent = prompt.getContents();
-
                                         return chatService.processChatRequestStreamFullResponse(prompt)
                                                 .flatMap(chatResponse -> {
                                                     if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
@@ -107,5 +112,23 @@ public class ChatApplicationService {
                                                 });
                                     });
                         }));
+    }
+
+    private List<ChatMessage> filterHistoryByParent(List<ChatMessage> fullHistory, UUID parentMessageId) {
+        if (parentMessageId == null) {
+            return fullHistory;
+        }
+        int parentIndex = -1;
+        for (int i = 0; i < fullHistory.size(); i++) {
+            if (fullHistory.get(i).getId().equals(parentMessageId)) {
+                parentIndex = i;
+                break;
+            }
+        }
+        if (parentIndex != -1) {
+            return new ArrayList<>(fullHistory.subList(0, parentIndex + 1));
+        }
+        log.warn("Родительское сообщение {} не найдено в последних загруженных сообщениях.", parentMessageId);
+        return fullHistory;
     }
 }

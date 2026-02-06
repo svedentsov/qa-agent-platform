@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -18,7 +19,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -29,11 +30,11 @@ public class TaskLifecycleService {
 
     @Getter
     private static class TaskRecord {
-        private final CompletableFuture<?> future;
+        private final Disposable disposable;
         private final Sinks.Many<UniversalResponse> sink;
 
-        TaskRecord(CompletableFuture<?> future) {
-            this.future = future;
+        TaskRecord(Disposable disposable) {
+            this.disposable = disposable;
             this.sink = Sinks.many().replay().latest();
         }
     }
@@ -43,60 +44,80 @@ public class TaskLifecycleService {
             .build();
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public <T> Mono<UUID> register(CompletableFuture<T> taskFuture, UUID sessionId) {
-        // Шаг 1: Найти и отменить любую предыдущую активную задачу для этой сессии
-        Mono<Void> cancellationMono = getActiveTaskForSession(sessionId)
+    public Mono<UUID> submitTask(UUID sessionId, Function<UUID, Mono<?>> taskFactory) {
+        return getActiveTaskForSession(sessionId)
                 .flatMap(staleTask -> {
-                    log.warn("Обнаружена предыдущая активная задача {} для сессии {}. Принудительная отмена.", staleTask.getId(), sessionId);
+                    log.warn("Сессия {}: отмена предыдущей активной задачи {}.", sessionId, staleTask.getId());
                     return cancel(staleTask.getId());
+                })
+                .then(createNewTask(sessionId))
+                .flatMap(taskId -> {
+                    Mono<?> taskMono = taskFactory.apply(taskId);
+                    Disposable disposable = taskMono
+                            .doOnSuccess(r -> completeTask(taskId).subscribe())
+                            .doOnError(e -> failTask(taskId, e).subscribe())
+                            .subscribe();
+
+                    runningTasks.put(taskId, new TaskRecord(disposable));
+                    return Mono.just(taskId);
                 });
-
-        // Шаг 2: После (потенциальной) отмены, создать новую задачу
-        return cancellationMono.then(Mono.defer(() -> {
-            AsyncTask taskEntity = AsyncTask.builder()
-                    .sessionId(sessionId)
-                    .status(TaskStatus.RUNNING)
-                    .build();
-
-            return taskRepository.save(taskEntity)
-                    .map(savedTask -> {
-                        final UUID taskId = savedTask.getId();
-                        final TaskRecord taskRecord = new TaskRecord(taskFuture);
-                        runningTasks.put(taskId, taskRecord);
-
-                        taskFuture.whenComplete((result, throwable) ->
-                                updateTaskStatusOnCompletion(taskId, throwable).subscribe()
-                        );
-                        log.info("Новая задача {} для сессии {} зарегистрирована.", taskId, sessionId);
-                        return taskId;
-                    });
-        }));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Mono<Void> updateTaskStatusOnCompletion(UUID taskId, Throwable throwable) {
+    public Mono<UUID> registerStreamTask(UUID sessionId) {
+        return createNewTask(sessionId)
+                .doOnNext(taskId -> {
+                    // Для потоковых задач (SSE) мы создаем "пустой" Disposable,
+                    // так как подпиской управляет контроллер.
+                    // Однако, мы сохраняем запись для возможности emits событий и отмены.
+                    runningTasks.put(taskId, new TaskRecord(() -> {}));
+                });
+    }
+
+    private Mono<UUID> createNewTask(UUID sessionId) {
+        AsyncTask taskEntity = AsyncTask.builder()
+                .sessionId(sessionId)
+                .status(TaskStatus.RUNNING)
+                .build();
+        return taskRepository.save(taskEntity)
+                .map(AsyncTask::getId)
+                .doOnSuccess(id -> log.info("Зарегистрирована новая задача: {}", id));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Mono<Void> completeTask(UUID taskId) {
+        return updateTaskStatus(taskId, TaskStatus.COMPLETED, null);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Mono<Void> failTask(UUID taskId, Throwable error) {
+        Throwable cause = (error.getCause() != null) ? error.getCause() : error;
+        String message = cause.getMessage() != null ? cause.getMessage() : "Unknown error";
+        log.error("Задача {} завершилась с ошибкой: {}", taskId, message);
+        return updateTaskStatus(taskId, TaskStatus.FAILED, message);
+    }
+
+    private Mono<Void> updateTaskStatus(UUID taskId, TaskStatus status, String errorMessage) {
         return taskRepository.findById(taskId)
                 .flatMap(task -> {
-                    TaskRecord record = runningTasks.getIfPresent(taskId);
-                    if (throwable != null) {
-                        Throwable cause = unwrapCompletionException(throwable);
-                        if (cause instanceof CancellationException) {
-                            task.setStatus(TaskStatus.CANCELLED);
-                            log.info("Задача {} была отменена.", taskId);
-                            if (record != null) record.getSink().tryEmitError(cause);
-                        } else {
-                            task.markAsFailed(cause.getMessage());
-                            log.warn("Задача {} завершилась с ошибкой: {}", taskId, cause.toString());
-                            if (record != null) record.getSink().tryEmitError(cause);
-                        }
-                    } else {
-                        task.setStatus(TaskStatus.COMPLETED);
-                        log.info("Задача {} успешно завершилась.", taskId);
-                        if (record != null) record.getSink().tryEmitComplete();
+                    task.setStatus(status);
+                    if (errorMessage != null) {
+                        task.setErrorMessage(errorMessage);
                     }
-                    runningTasks.invalidate(taskId);
                     return taskRepository.save(task);
-                }).then();
+                })
+                .doOnSuccess(v -> {
+                    TaskRecord record = runningTasks.getIfPresent(taskId);
+                    if (record != null) {
+                        if (status == TaskStatus.FAILED) {
+                            record.getSink().tryEmitError(new RuntimeException(errorMessage));
+                        } else {
+                            record.getSink().tryEmitComplete();
+                        }
+                        runningTasks.invalidate(taskId);
+                    }
+                })
+                .then();
     }
 
     @Transactional
@@ -104,25 +125,21 @@ public class TaskLifecycleService {
         return taskRepository.findById(taskId)
                 .filter(task -> task.getStatus() == TaskStatus.RUNNING)
                 .flatMap(task -> {
-                    task.setStatus(TaskStatus.CANCELLATION_REQUESTED);
+                    task.setStatus(TaskStatus.CANCELLED);
                     return taskRepository.save(task);
                 })
                 .doOnSuccess(task -> {
                     if (task != null) {
-                        TaskRecord taskRecord = runningTasks.getIfPresent(taskId);
-                        if (taskRecord != null) {
-                            log.warn("Запрошена отмена для задачи {}. Попытка прервать future.", taskId);
-                            taskRecord.getFuture().cancel(true);
-                            // Явно эмитим ошибку в sink, чтобы подписчики узнали об отмене
-                            taskRecord.getSink().tryEmitError(new CancellationException("Задача была отменена пользователем."));
+                        TaskRecord record = runningTasks.getIfPresent(taskId);
+                        if (record != null) {
+                            log.info("Отмена задачи {}: освобождение ресурсов.", taskId);
+                            record.getDisposable().dispose();
+                            record.getSink().tryEmitError(new CancellationException("Задача отменена пользователем."));
+                            runningTasks.invalidate(taskId);
                         }
                     }
-                }).then();
-    }
-
-    @Transactional(readOnly = true)
-    public Mono<TaskStatus> getStatus(UUID taskId) {
-        return taskRepository.findById(taskId).map(AsyncTask::getStatus);
+                })
+                .then();
     }
 
     @Transactional(readOnly = true)
@@ -138,10 +155,5 @@ public class TaskLifecycleService {
     public void emitEvent(UUID taskId, UniversalResponse event) {
         Optional.ofNullable(runningTasks.getIfPresent(taskId))
                 .ifPresent(record -> record.getSink().tryEmitNext(event));
-    }
-
-    private static Throwable unwrapCompletionException(Throwable t) {
-        if (t == null) return null;
-        return (t instanceof java.util.concurrent.CompletionException && t.getCause() != null) ? t.getCause() : t;
     }
 }

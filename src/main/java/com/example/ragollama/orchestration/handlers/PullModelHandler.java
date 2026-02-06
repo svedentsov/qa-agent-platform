@@ -16,7 +16,6 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 @Service
@@ -42,12 +41,10 @@ public class PullModelHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         String modelName = request.query();
         log.info("Запуск задачи скачивания модели: {} (Task ID: {})", modelName, taskId);
-
         taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate("Подготовка: " + modelName));
-
         return ollamaService.pullModel(modelName)
                 .doOnNext(jsonChunk -> processProgressChunk(jsonChunk, taskId, modelName))
                 .doOnCancel(() -> log.warn("Задача {} ({}): отменена пользователем.", taskId, modelName))
@@ -59,14 +56,12 @@ public class PullModelHandler implements IntentHandler {
                             null, null, null, null, null, null, null, null,
                             null, null, null
                     );
-                }))
-                .toFuture();
+                }));
     }
 
     private void processProgressChunk(String jsonChunk, UUID taskId, String modelName) {
         try {
             OllamaProgressResponse progress = objectMapper.readValue(jsonChunk, OllamaProgressResponse.class);
-
             if (progress.total() != null && progress.completed() != null && progress.total() > 0) {
                 int percent = (int) ((progress.completed() * 100) / progress.total());
                 String statusMessage = String.format("%s | %d%%", modelName, percent);

@@ -16,7 +16,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Slf4j
 @Service
@@ -32,8 +31,8 @@ public class DirectInvocationHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
-        return handle(request).map(result -> UniversalSyncResponse.from(result.summary(), canHandle())).toFuture();
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+        return handle(request).map(result -> UniversalSyncResponse.from(result.summary(), canHandle()));
     }
 
     @Override

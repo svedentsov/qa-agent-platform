@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -25,14 +26,18 @@ public class ChatHistoryFormatter {
                 .collect(Collectors.joining("\n\n"));
     }
 
+    public String formatEntry(String role, String content, OffsetDateTime timestamp) {
+        String tsStr = timestamp != null ? timestamp.format(TIMESTAMP_FORMATTER) : "";
+        return String.format("[%s] %s:\n%s", tsStr, role, content);
+    }
+
     private String formatSingleMessage(ChatMessage message) {
         StringBuilder sb = new StringBuilder();
-        String timestamp = message.getCreatedAt().format(TIMESTAMP_FORMATTER);
+        sb.append(formatEntry(message.getRole().name(), message.getContent(), message.getCreatedAt()));
 
-        sb.append(String.format("[%s] %s:", timestamp, message.getRole().name()));
-        sb.append("\n").append(message.getContent());
-
-        if (message.getRole() == com.example.ragollama.chat.domain.model.MessageRole.ASSISTANT && message.getFinalPrompt() != null && message.getFinalPrompt().contains("<doc")) {
+        if (message.getRole() == com.example.ragollama.chat.domain.model.MessageRole.ASSISTANT
+                && message.getFinalPrompt() != null
+                && message.getFinalPrompt().contains("<doc")) {
             sb.append("\n[Context: Based on internal knowledge base]");
         }
 

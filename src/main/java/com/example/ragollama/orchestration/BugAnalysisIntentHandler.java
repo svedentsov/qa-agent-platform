@@ -15,7 +15,6 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -30,17 +29,16 @@ public class BugAnalysisIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         AgentContext bugAnalysisContext = new AgentContext(Map.of("rawReportText", request.query()));
         return orchestratorService.invoke("bug-report-analysis-pipeline", bugAnalysisContext)
                 .map(bugAnalysisMapper::toReport)
-                .map(report -> UniversalSyncResponse.from(report, canHandle()))
-                .toFuture();
+                .map(report -> UniversalSyncResponse.from(report, canHandle()));
     }
 
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        return Mono.fromFuture(() -> handleSync(request, taskId))
+        return handleSync(request, taskId)
                 .map(UniversalResponse::from)
                 .flux();
     }

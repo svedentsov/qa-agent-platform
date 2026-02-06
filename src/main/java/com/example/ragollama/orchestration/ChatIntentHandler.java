@@ -8,9 +8,9 @@ import com.example.ragollama.orchestration.handlers.IntentHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -29,10 +29,9 @@ public class ChatIntentHandler implements IntentHandler {
     }
 
     @Override
-    public CompletableFuture<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+    public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         return chatApplicationService.processChatRequestAsync(request.toChatRequest(), taskId)
-                .map(response -> UniversalSyncResponse.from(response, canHandle()))
-                .toFuture();
+                .map(response -> UniversalSyncResponse.from(response, canHandle()));
     }
 
     @Override
