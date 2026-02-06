@@ -21,43 +21,51 @@ public class TextSplitterService {
     private static final List<String> PARENT_DELIMITERS = List.of("\n\n", "\n");
     private static final List<String> CHILD_DELIMITERS = List.of("(?<=[.!?])\\s+");
 
-    public List<Document> split(Document document) {
+    public record SplitResult(List<Document> parentChunks, List<Document> childChunks) {}
+
+    public SplitResult splitHierarchical(Document document) {
+        String originalDocumentId = (String) document.getMetadata().get("documentId");
+
         SplitterConfig parentConfig = new SplitterConfig(
                 ingestionProperties.chunking().defaultChunkSize() * 4,
-                ingestionProperties.chunking().chunkOverlap() * 2,
+                0,
                 PARENT_DELIMITERS
         );
-        List<Document> parentChunks = getStrategyFor(document).split(document, parentConfig);
-        List<Document> finalChildChunks = new ArrayList<>();
-        String originalDocumentId = (String) document.getMetadata().get("documentId");
-        AtomicInteger parentChunkCounter = new AtomicInteger(0);
-        AtomicInteger childChunkCounter = new AtomicInteger(0);
 
-        for (Document parentChunk : parentChunks) {
-            String parentChunkId = String.format("%s:p%d", originalDocumentId, parentChunkCounter.getAndIncrement());
+        List<Document> parents = getStrategyFor(document).split(document, parentConfig);
+        List<Document> children = new ArrayList<>();
+
+        AtomicInteger pIdx = new AtomicInteger(0);
+        for (Document parent : parents) {
+            String pId = String.format("%s:p%d", originalDocumentId, pIdx.getAndIncrement());
+            parent.getMetadata().put("chunkId", pId);
+            parent.getMetadata().put("documentId", originalDocumentId);
+
             SplitterConfig childConfig = new SplitterConfig(
                     ingestionProperties.chunking().defaultChunkSize(),
                     ingestionProperties.chunking().chunkOverlap(),
                     CHILD_DELIMITERS
             );
-            List<Document> childChunks = getStrategyFor(parentChunk).split(parentChunk, childConfig);
-            for (Document childChunk : childChunks) {
-                Map<String, Object> newMetadata = new HashMap<>(childChunk.getMetadata());
-                String childChunkId = String.format("%s:c%d", parentChunkId, childChunkCounter.getAndIncrement());
-                newMetadata.put("chunkId", childChunkId);
-                newMetadata.put("documentId", originalDocumentId);
-                newMetadata.put("parentChunkId", parentChunkId);
-                newMetadata.put("parentChunkText", parentChunk.getText());
-                finalChildChunks.add(new Document(UUID.randomUUID().toString(), childChunk.getText(), newMetadata));
+
+            List<Document> subChunks = getStrategyFor(parent).split(parent, childConfig);
+            AtomicInteger cIdx = new AtomicInteger(0);
+            for (Document child : subChunks) {
+                Map<String, Object> meta = new HashMap<>(child.getMetadata());
+                meta.put("chunkId", String.format("%s:c%d", pId, cIdx.getAndIncrement()));
+                meta.put("parentChunkId", pId);
+                meta.put("parentChunkText", parent.getText());
+                meta.put("documentId", originalDocumentId);
+                children.add(new Document(UUID.randomUUID().toString(), child.getText(), meta));
             }
         }
-        return finalChildChunks;
+
+        return new SplitResult(parents, children);
     }
 
     private DocumentSplitterStrategy getStrategyFor(Document document) {
         return strategies.stream()
                 .filter(s -> s.supports(document))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No strategy found for document"));
+                .orElseThrow(() -> new IllegalStateException("No strategy for document"));
     }
 }

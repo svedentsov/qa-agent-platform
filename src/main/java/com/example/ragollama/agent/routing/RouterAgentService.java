@@ -28,12 +28,9 @@ public class RouterAgentService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    private static final Set<String> FAST_PATH_CHITCHAT = Set.of(
+    private static final Set<String> GREETINGS = Set.of(
             "привет", "здравствуй", "hello", "hi", "hey",
-            "добрый день", "доброе утро", "добрый вечер",
-            "как дела", "как у тебя дела", "how are you",
-            "спасибо", "благодарю", "thank you", "thanks",
-            "пожалуйста", "you're welcome"
+            "добрый день", "как дела", "how are you", "спасибо"
     );
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -45,48 +42,31 @@ public class RouterAgentService {
         if (query == null || query.isBlank()) {
             return Mono.just(QueryIntent.CHITCHAT);
         }
-        if (query.trim().startsWith("/")) {
-            log.info("Маршрутизация: обнаружен прямой вызов агента (команда) в запросе '{}'", query);
+        String trimmedQuery = query.trim().toLowerCase();
+        if (trimmedQuery.startsWith("/")) {
             return Mono.just(QueryIntent.DIRECT_INVOCATION);
         }
-        if (FAST_PATH_CHITCHAT.contains(query.trim().toLowerCase())) {
-            log.info("Быстрая маршрутизация: запрос '{}' классифицирован как CHITCHAT.", query);
+        if (trimmedQuery.contains("@")) {
+            log.debug("Mention '@' detected in query. Bias towards RAG_QUERY.");
+            return Mono.just(QueryIntent.RAG_QUERY);
+        }
+        if (GREETINGS.contains(trimmedQuery)) {
             return Mono.just(QueryIntent.CHITCHAT);
         }
-        log.info("Эвристики не дали однозначного ответа. Запуск LLM-маршрутизатора для запроса: '{}'", query);
         return promptService.renderAsync("routerAgentPrompt", Map.of("query", query))
-                .flatMap(promptString -> {
-                    Prompt prompt = new Prompt(promptString);
-                    return llmClient.callChat(prompt, ModelCapability.FAST_RELIABLE, true);
-                })
-                .map(tuple -> parseIntentFromLlmResponse(tuple.getT1()))
-                .doOnSuccess(intent -> log.info("LLM-маршрутизация: запрос '{}' классифицирован как: {}", query, intent))
-                .onErrorResume(e -> {
-                    log.warn("Ошибка при LLM-маршрутизации запроса '{}'. Используется UNKNOWN.", query, e);
-                    return Mono.just(QueryIntent.UNKNOWN);
-                });
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
+                .map(tuple -> parseIntent(tuple.getT1()))
+                .onErrorResume(e -> Mono.just(QueryIntent.UNKNOWN));
     }
 
-    private QueryIntent parseIntentFromLlmResponse(String jsonResponse) {
+    private QueryIntent parseIntent(String json) {
         try {
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            if (cleanedJson.isEmpty()) {
-                log.warn("LLM-маршрутизатор вернул пустой JSON. Ответ: {}", jsonResponse);
-                return QueryIntent.UNKNOWN;
-            }
-            IntentResponse response = objectMapper.readValue(cleanedJson, IntentResponse.class);
-            if (response.intent == null || response.intent.isBlank()) {
-                return QueryIntent.UNKNOWN;
-            }
-            try {
-                return QueryIntent.valueOf(response.intent().toUpperCase().replace(" ", "_"));
-            } catch (IllegalArgumentException e) {
-                log.warn("LLM-маршрутизатор вернул невалидное значение intent: '{}'. Полный ответ: {}", response.intent(), jsonResponse);
-                return QueryIntent.UNKNOWN;
-            }
-        } catch (JsonProcessingException e) {
-            log.error("LLM-маршрутизатор вернул невалидный JSON: {}", jsonResponse, e);
-            throw new LlmJsonResponseParseException("LLM-маршрутизатор вернул невалидный JSON.", e, jsonResponse);
+            String cleaned = jsonExtractorUtil.extractJsonBlock(json);
+            if (cleaned.isEmpty()) return QueryIntent.UNKNOWN;
+            IntentResponse response = objectMapper.readValue(cleaned, IntentResponse.class);
+            return QueryIntent.valueOf(response.intent().toUpperCase().replace(" ", "_"));
+        } catch (Exception e) {
+            return QueryIntent.UNKNOWN;
         }
     }
 }

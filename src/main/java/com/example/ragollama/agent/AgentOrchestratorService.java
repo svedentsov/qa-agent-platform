@@ -8,16 +8,18 @@ import com.example.ragollama.agent.orchestration.planner.StaticPipelinePlanner;
 import com.example.ragollama.optimization.SelfCorrectingPlannerService;
 import com.example.ragollama.shared.exception.PipelineContractException;
 import com.example.ragollama.shared.exception.ProcessingException;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -26,35 +28,26 @@ public class AgentOrchestratorService {
 
     private final ExecutionStateRepository executionStateRepository;
     private final WorkflowStepProcessor stepProcessor;
-    private final ObjectProvider<StaticPipelinePlanner> staticPipelinePlannerProvider;
-    private final ObjectProvider<SelfCorrectingPlannerService> selfCorrectingPlannerServiceProvider;
-
-    @PostConstruct
-    public void init() {
-        log.info("AgentOrchestratorService initialized.");
-    }
+    private final StaticPipelinePlanner staticPipelinePlanner;
+    private final SelfCorrectingPlannerService selfCorrectingPlannerService;
 
     public Mono<List<AgentResult>> invoke(String pipelineName, AgentContext initialContext) {
-        Map<String, Object> plannerContextPayload = new HashMap<>(initialContext.payload());
-        plannerContextPayload.put("pipelineName", pipelineName);
-        AgentContext plannerContext = new AgentContext(plannerContextPayload);
+        Map<String, Object> plannerPayload = new HashMap<>(initialContext.payload());
+        plannerPayload.put("pipelineName", pipelineName);
 
-        return staticPipelinePlannerProvider.getObject().plan(plannerContext)
+        return staticPipelinePlanner.plan(new AgentContext(plannerPayload))
                 .flatMap(graph -> startExecution(graph, initialContext, null));
     }
 
     public Mono<AgentResult> invokeAndGetFinalResult(String pipelineName, AgentContext context) {
         return invoke(pipelineName, context)
-                .map(results -> {
-                    if (results == null || results.isEmpty()) {
-                        throw new PipelineContractException("Pipeline '" + pipelineName + "' returned no result.");
-                    }
-                    return results.getLast();
-                });
+                .filter(results -> !results.isEmpty())
+                .map(List::getLast)
+                .switchIfEmpty(Mono.error(() -> new PipelineContractException("Pipeline " + pipelineName + " produced no results")));
     }
 
     public Mono<List<AgentResult>> invokeWorkflow(String goal, AgentContext initialContext) {
-        return selfCorrectingPlannerServiceProvider.getObject().createWorkflow(goal, initialContext.payload())
+        return selfCorrectingPlannerService.createWorkflow(goal, initialContext.payload())
                 .map(ComputableGraph::new)
                 .flatMap(graph -> startExecution(graph, initialContext, null));
     }
@@ -64,35 +57,28 @@ public class AgentOrchestratorService {
     }
 
     public Mono<AgentResult> invokeSingle(String agentName, AgentContext context) {
-        ComputableGraph.Node singleNode = new ComputableGraph.Node(agentName, agentName, Map.of(), List.of());
-        ComputableGraph graph = new ComputableGraph(List.of(singleNode));
-
-        return startExecution(graph, context, null)
-                .map(results -> {
-                    if (results.isEmpty()) {
-                        throw new ProcessingException("Single agent '" + agentName + "' returned no result.");
-                    }
-                    return results.getFirst();
-                });
+        ComputableGraph.Node node = new ComputableGraph.Node(agentName, agentName, Map.of(), List.of());
+        return startExecution(new ComputableGraph(List.of(node)), context, null)
+                .filter(results -> !results.isEmpty())
+                .map(List::getFirst)
+                .switchIfEmpty(Mono.error(() -> new ProcessingException("Single agent " + agentName + " execution failed")));
     }
 
     @Transactional
     public Mono<Void> resumeExecution(UUID executionId) {
         return executionStateRepository.findById(executionId)
+                .filter(state -> state.getStatus() == ExecutionState.Status.PENDING_APPROVAL)
                 .flatMap(state -> {
-                    if (state.getStatus() == ExecutionState.Status.PENDING_APPROVAL) {
-                        state.setStatus(ExecutionState.Status.RUNNING);
-                        state.setResumedAfterApproval(true);
-                        return executionStateRepository.save(state)
-                                .flatMap(this::continueExecutionFromState)
-                                .then();
-                    }
-                    return Mono.empty();
-                });
+                    state.setStatus(ExecutionState.Status.RUNNING);
+                    state.setResumedAfterApproval(true);
+                    return executionStateRepository.save(state)
+                            .flatMap(this::continueExecution);
+                })
+                .then();
     }
 
     private Mono<List<AgentResult>> startExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
-        ExecutionState initialState = ExecutionState.builder()
+        ExecutionState state = ExecutionState.builder()
                 .sessionId(sessionId)
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(graph.nodes())
@@ -101,42 +87,36 @@ public class AgentOrchestratorService {
                 .executionHistory(new ArrayList<>())
                 .build();
 
-        return executionStateRepository.save(initialState)
-                .flatMap(this::continueExecutionFromState);
+        return executionStateRepository.save(state)
+                .flatMap(this::continueExecution);
     }
 
-    private Mono<List<AgentResult>> continueExecutionFromState(ExecutionState state) {
-        List<ComputableGraph.Node> remainingSteps = state.getPlanSteps()
-                .subList(state.getCurrentStepIndex(), state.getPlanSteps().size());
-
-        return Flux.fromIterable(remainingSteps)
-                .concatMap(node -> executeAndPersistStep(node, state.getId()))
+    private Mono<List<AgentResult>> continueExecution(ExecutionState state) {
+        return Flux.defer(() -> Flux.fromIterable(getRemainingSteps(state)))
+                .concatMap(node -> executeStep(node, state.getId()))
                 .takeWhile(WorkflowStepProcessor.StepProcessingResult::shouldContinue)
                 .map(WorkflowStepProcessor.StepProcessingResult::result)
                 .collectList()
-                .flatMap(results -> finalizeExecution(state.getId(), results));
+                .flatMap(newResults -> finalizeBatch(state.getId()));
     }
 
-    private Mono<WorkflowStepProcessor.StepProcessingResult> executeAndPersistStep(ComputableGraph.Node node, UUID executionId) {
+    private List<ComputableGraph.Node> getRemainingSteps(ExecutionState state) {
+        return state.getPlanSteps().subList(state.getCurrentStepIndex(), state.getPlanSteps().size());
+    }
+
+    private Mono<WorkflowStepProcessor.StepProcessingResult> executeStep(ComputableGraph.Node node, UUID executionId) {
         return executionStateRepository.findById(executionId)
-                .flatMap(currentState ->
-                        stepProcessor.processStep(node, currentState)
-                                .flatMap(result -> executionStateRepository.save(currentState).thenReturn(result))
-                );
+                .flatMap(state -> stepProcessor.processStep(node, state)
+                        .flatMap(stepResult -> executionStateRepository.save(state)
+                                .thenReturn(stepResult)));
     }
 
-    private Mono<List<AgentResult>> finalizeExecution(UUID executionId, List<AgentResult> recentResults) {
+    private Mono<List<AgentResult>> finalizeBatch(UUID executionId) {
         return executionStateRepository.findById(executionId)
                 .flatMap(state -> {
-                    if (state.getStatus() == ExecutionState.Status.PENDING_APPROVAL) {
-                        List<AgentResult> fullHistory = new ArrayList<>(state.getExecutionHistory());
-                        fullHistory.addAll(recentResults);
-                        return Mono.just(fullHistory);
-                    }
                     if (state.getCurrentStepIndex() >= state.getPlanSteps().size()) {
                         state.setStatus(ExecutionState.Status.COMPLETED);
-                        return executionStateRepository.save(state)
-                                .map(ExecutionState::getExecutionHistory);
+                        return executionStateRepository.save(state).map(ExecutionState::getExecutionHistory);
                     }
                     return Mono.just(state.getExecutionHistory());
                 });

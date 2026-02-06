@@ -22,7 +22,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -34,117 +34,107 @@ public class DefaultVectorSearchService implements VectorSearchService {
     private final MetricService metricService;
     private final ObjectMapper objectMapper;
 
-    private record RawSearchResult(String id, String content, String metadataJson, Double distance) { }
+    private static final int MAX_PARALLEL_EMBEDDINGS = 4;
+
+    private record RawSearchResult(String id, String content, String metadataJson, Double distance) {}
 
     @Override
     @Transactional(readOnly = true)
     public Mono<List<Document>> search(List<String> queries, int topK, double similarityThreshold, @Nullable Filter.Expression filter, @Nullable Integer efSearch) {
         return Flux.fromIterable(queries)
-                .parallel()
+                .parallel(MAX_PARALLEL_EMBEDDINGS)
                 .runOn(Schedulers.boundedElastic())
                 .flatMap(query -> Mono.fromCallable(() -> embeddingModel.embed(query))
-                        .flatMap(embedding -> performReactiveSearch(embedding, topK, similarityThreshold, filter, efSearch)))
+                        .flatMap(vector -> performSearch(vector, topK, similarityThreshold, filter, efSearch)))
                 .sequential()
                 .flatMap(Flux::fromIterable)
                 .distinct(Document::getId)
                 .collectList();
     }
 
-    private Mono<List<Document>> performReactiveSearch(float[] embedding, int topK, double threshold, Filter.Expression filter, Integer efSearch) {
-        String vectorStr = Arrays.toString(embedding);
-        String metadataWhereClause = buildMetadataWhereClause(filter);
-        String sql = buildSql(metadataWhereClause);
-
-        return metricService.recordTimer("rag.retrieval.vectors.r2dbc", () -> {
-            Mono<Void> configMono = (efSearch != null)
-                    ? databaseClient.sql("SET LOCAL hnsw.ef_search = " + efSearch).then()
-                    : Mono.empty();
-
-            return configMono.thenMany(
-                            databaseClient.sql(sql)
-                                    .bind("vector", vectorStr)
-                                    .bind("threshold", 1.0 - threshold)
-                                    .bind("limit", topK)
-                                    .map((row, meta) -> new RawSearchResult(
-                                            row.get("id", String.class),
-                                            row.get("content", String.class),
-                                            row.get("metadata", String.class),
-                                            row.get("distance", Double.class)
-                                    ))
-                                    .all()
-                    )
-                    .publishOn(Schedulers.parallel())
-                    .map(this::mapRawToDocument)
-                    .collectList();
-        }).onErrorMap(e -> {
-            log.error("Ошибка R2DBC поиска: {}", e.getMessage());
-            return new RetrievalException("Ошибка векторного поиска в БД", e);
-        });
-    }
-
-    private Document mapRawToDocument(RawSearchResult raw) {
-        Map<String, Object> metadata = parseMetadata(raw.metadataJson());
-        metadata.put("distance", raw.distance());
-        metadata.put("score", 1.0 - (raw.distance() != null ? raw.distance() : 0.0));
-        return new Document(raw.id(), raw.content(), metadata);
-    }
-
-    private String buildSql(String metadataWhereClause) {
-        return String.format("""
+    private Mono<List<Document>> performSearch(float[] vector, int limit, double threshold, Filter.Expression filter, Integer efSearch) {
+        String vectorString = Arrays.toString(vector);
+        StringBuilder sqlBuilder = new StringBuilder("""
                 SELECT id, content, metadata, (embedding <=> :vector::vector) as distance
                 FROM vector_store
                 WHERE (embedding <=> :vector::vector) < :threshold
-                %s
-                ORDER BY distance ASC
-                LIMIT :limit
-                """, metadataWhereClause.isEmpty() ? "" : "AND " + metadataWhereClause);
-    }
+                """);
 
-    private String buildMetadataWhereClause(@Nullable Filter.Expression expression) {
-        if (expression == null) {
-            return "";
+        Map<String, Object> params = new java.util.HashMap<>();
+        params.put("vector", vectorString);
+        params.put("threshold", 1.0 - threshold);
+        params.put("limit", limit);
+
+        if (filter != null) {
+            sqlBuilder.append(" AND ").append(buildSecureCriteria(filter, params));
         }
-        return convertExpression(expression);
+
+        sqlBuilder.append(" ORDER BY distance ASC LIMIT :limit");
+
+        DatabaseClient.GenericExecuteSpec spec = databaseClient.sql(sqlBuilder.toString());
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            spec = spec.bind(entry.getKey(), entry.getValue());
+        }
+
+        DatabaseClient.GenericExecuteSpec finalSpec = spec;
+
+        return metricService.recordTimer("rag.retrieval.vectors.db", () -> {
+            Mono<Void> setup = efSearch != null
+                    ? databaseClient.sql("SET LOCAL hnsw.ef_search = " + efSearch).then()
+                    : Mono.empty();
+
+            return setup.thenMany(finalSpec.fetch().all())
+                    .map(this::mapRow)
+                    .map(this::toDocument)
+                    .collectList();
+        }).onErrorMap(e -> {
+            log.error("Vector Search Query Failed: {}", e.getMessage());
+            return new RetrievalException("Vector database execution failed", e);
+        });
     }
 
-    private String convertExpression(Filter.Expression expr) {
-        return switch (expr.type()) {
-            case AND -> "(" + convertExpression((Filter.Expression) expr.left()) + " AND " + convertExpression((Filter.Expression) expr.right()) + ")";
-            case OR -> "(" + convertExpression((Filter.Expression) expr.left()) + " OR " + convertExpression((Filter.Expression) expr.right()) + ")";
-            case EQ -> buildComparison(expr, "=");
-            case NE -> buildComparison(expr, "!=");
-            case IN -> buildInComparison(expr);
-            default -> {
-                log.warn("Неподдерживаемый тип фильтра: {}. Фильтр игнорируется.", expr.type());
-                yield "1=1";
+    private String buildSecureCriteria(Filter.Expression expression, Map<String, Object> params) {
+        String paramName = "p" + params.size();
+        return switch (expression.type()) {
+            case AND -> "(" + buildSecureCriteria((Filter.Expression) expression.left(), params) + " AND " +
+                    buildSecureCriteria((Filter.Expression) expression.right(), params) + ")";
+            case OR -> "(" + buildSecureCriteria((Filter.Expression) expression.left(), params) + " OR " +
+                    buildSecureCriteria((Filter.Expression) expression.right(), params) + ")";
+            case EQ -> {
+                params.put(paramName, ((Filter.Value) expression.right()).value());
+                yield "metadata ->> '" + ((Filter.Key) expression.left()).key() + "' = :" + paramName;
             }
+            case IN -> {
+                List<?> values = (List<?>) ((Filter.Value) expression.right()).value();
+                params.put(paramName, values.stream().map(Object::toString).toArray(String[]::new));
+                yield "metadata ->> '" + ((Filter.Key) expression.left()).key() + "' = ANY(:" + paramName + ")";
+            }
+            default -> "1=1";
         };
     }
 
-    private String buildComparison(Filter.Expression expr, String op) {
-        String key = ((Filter.Key) expr.left()).key();
-        Object value = ((Filter.Value) expr.right()).value();
-        return String.format("metadata ->> '%s' %s '%s'", key, op, value);
+    private RawSearchResult mapRow(Map<String, Object> row) {
+        Object id = row.get("id");
+        Object distance = row.get("distance");
+        return new RawSearchResult(
+                id != null ? id.toString() : "",
+                (String) row.getOrDefault("content", ""),
+                (String) row.getOrDefault("metadata", "{}"),
+                distance instanceof Number n ? n.doubleValue() : 0.0
+        );
     }
 
-    private String buildInComparison(Filter.Expression expr) {
-        String key = ((Filter.Key) expr.left()).key();
-        Object value = ((Filter.Value) expr.right()).value();
-        if (value instanceof List<?> list) {
-            String values = list.stream()
-                    .map(v -> "'" + v.toString() + "'")
-                    .collect(Collectors.joining(","));
-            return String.format("metadata ->> '%s' IN (%s)", key, values);
-        }
-        return "1=0";
+    private Document toDocument(RawSearchResult raw) {
+        Map<String, Object> metadata = parseMetadata(raw.metadataJson());
+        metadata.put("distance", raw.distance());
+        metadata.put("score", 1.0 - raw.distance());
+        return new Document(raw.id(), raw.content(), metadata);
     }
 
     private Map<String, Object> parseMetadata(String json) {
-        if (json == null || json.isEmpty()) return Collections.emptyMap();
         try {
-            return objectMapper.readValue(json, new TypeReference<>() {});
+            return json == null ? Collections.emptyMap() : objectMapper.readValue(json, new TypeReference<>() {});
         } catch (JsonProcessingException e) {
-            log.warn("Не удалось распарсить метаданные документа: {}", json);
             return Collections.emptyMap();
         }
     }

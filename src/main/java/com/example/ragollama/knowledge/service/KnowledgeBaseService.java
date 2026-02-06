@@ -38,11 +38,9 @@ public class KnowledgeBaseService {
         if (pageIds == null || pageIds.isEmpty()) {
             return Flux.empty();
         }
-        log.debug("KnowledgeBaseService: Запрос документов с IDs: {}", pageIds);
 
         return repository.findAllById(pageIds)
                 .map(page -> {
-                    log.debug("KnowledgeBaseService: Найдена страница '{}' ({})", page.getTitle(), page.getId());
                     Map<String, Object> metadata = Map.of(
                             "source", page.getTitle(),
                             "page_id", page.getId().toString(),
@@ -50,8 +48,7 @@ public class KnowledgeBaseService {
                             "doc_type", "knowledge_page"
                     );
                     return new Document(page.getContent(), metadata);
-                })
-                .doOnComplete(() -> log.debug("KnowledgeBaseService: Поиск завершен."));
+                });
     }
 
     @Transactional
@@ -87,12 +84,11 @@ public class KnowledgeBaseService {
                 Map.of("doc_type", "knowledge_page", "source", "Knowledge Base")
         );
 
-        indexingPipelineService.delete(List.of(documentId))
-                .then(indexingPipelineService.process(request))
+        indexingPipelineService.process(request)
                 .then(repository.updateStatus(savedPage.getId(), "SUCCESS", null))
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(e -> {
-                    log.error("Indexing failed for {}: {}", savedPage.getId(), e.getMessage());
+                    log.error("Indexing failed for page {}: {}", savedPage.getId(), e.getMessage());
                     return repository.updateStatus(savedPage.getId(), "FAILED", e.getMessage());
                 })
                 .subscribe();
@@ -100,8 +96,10 @@ public class KnowledgeBaseService {
 
     @Transactional
     public Mono<Void> deletePage(UUID id) {
+        String documentId = "kb::" + id;
+        indexingPipelineService.cancelIndexing(documentId);
         return repository.deleteById(id)
-                .then(indexingPipelineService.delete(List.of("kb::" + id)))
+                .then(indexingPipelineService.delete(List.of(documentId)))
                 .then();
     }
 }

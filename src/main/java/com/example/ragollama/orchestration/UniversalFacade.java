@@ -10,6 +10,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -52,6 +53,11 @@ public class UniversalFacade {
     }
 
     private Mono<IntentHandler> findHandler(UniversalRequest request) {
+        if (!CollectionUtils.isEmpty(request.fileIds()) || !CollectionUtils.isEmpty(request.knowledgePageIds())) {
+            log.info("Explicit context attachments detected. Routing to RAG engine.");
+            return Mono.just(getHandlerForIntent(QueryIntent.RAG_QUERY));
+        }
+
         return dialogManager.getHistoryForRequest(request)
                 .flatMap(history -> {
                     UniversalRequest enrichedRequest = new UniversalRequest(
@@ -68,15 +74,17 @@ public class UniversalFacade {
 
                     return continuityHandler.isConversational(enrichedRequest)
                             .flatMap(isConversational -> isConversational
-                                    ? Mono.just(continuityHandler)
+                                    ? Mono.just((IntentHandler) continuityHandler)
                                     : intentRouter.determineIntent(enrichedRequest).map(this::getHandlerForIntent));
                 });
     }
 
     private IntentHandler getHandlerForIntent(QueryIntent intent) {
-        IntentHandler handler = handlerMap.get(intent);
+        QueryIntent effectiveIntent = (intent == QueryIntent.UNKNOWN) ? QueryIntent.RAG_QUERY : intent;
+        IntentHandler handler = handlerMap.get(effectiveIntent);
         if (handler == null) {
-            throw new IllegalStateException("No handler for intent: " + intent);
+            log.error("Critical: No handler registered for intent {}", effectiveIntent);
+            return handlerMap.get(QueryIntent.CHITCHAT);
         }
         return handler;
     }

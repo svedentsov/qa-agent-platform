@@ -16,7 +16,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import reactor.util.retry.Retry;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,7 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
     private final TokenizationService tokenizationService;
+
     private static final int MAX_INPUT_TOKENS = 1024;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -45,7 +48,6 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GraphRelationship(String source, String target, String type) {
     }
-
 
     @Override
     public String getName() {
@@ -65,35 +67,35 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String textContent = (String) context.payload().get("text_content");
-        int originalTokens = tokenizationService.countTokens(textContent);
         String safeText = tokenizationService.truncate(textContent, MAX_INPUT_TOKENS);
-        int safeTokens = tokenizationService.countTokens(safeText);
-        if (originalTokens > MAX_INPUT_TOKENS) {
-            log.info("Текст для KnowledgeGraphExtractor обрезан: {} -> {} токенов.", originalTokens, safeTokens);
-        }
+
         return promptService.renderAsync("knowledgeGraphExtractorPrompt", Map.of("text_content", safeText))
-                .flatMap(promptString -> {
-                    return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
-                })
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                .flatMap(promptString -> performExtractionWithRetry(new Prompt(promptString)))
                 .map(graph -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
-                        "Граф знаний успешно извлечен из текста.",
+                        "Successfully extracted " + (graph.nodes() != null ? graph.nodes().size() : 0) + " nodes",
                         Map.of("knowledgeGraph", graph)
                 ));
     }
 
+    private Mono<KnowledgeGraph> performExtractionWithRetry(Prompt prompt) {
+        return llmClient.callChat(prompt, ModelCapability.BALANCED, true)
+                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                .retryWhen(Retry.backoff(1, Duration.ofSeconds(1))
+                        .filter(e -> e instanceof LlmJsonResponseParseException)
+                        .doBeforeRetry(retrySignal -> log.warn("Retrying graph extraction due to invalid JSON...")));
+    }
+
     private KnowledgeGraph parseLlmResponse(String jsonResponse) {
+        String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
+        if (cleanedJson.isEmpty()) {
+            return new KnowledgeGraph(Collections.emptyList(), Collections.emptyList());
+        }
         try {
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            if (cleanedJson.isEmpty()) {
-                return new KnowledgeGraph(Collections.emptyList(), Collections.emptyList());
-            }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            return objectMapper.readValue(cleanedJson, new TypeReference<>() {});
         } catch (JsonProcessingException e) {
-            throw new LlmJsonResponseParseException("KnowledgeGraphExtractorAgent LLM вернул невалидный JSON.", e, jsonResponse);
+            throw new LlmJsonResponseParseException("JSON syntax error in LLM response", e, jsonResponse);
         }
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -33,51 +34,47 @@ public class SourceCiteVerifierService {
     @Async("applicationTaskExecutor")
     public void verify(List<Document> contextDocuments, String generatedAnswer) {
         if (contextDocuments == null || contextDocuments.isEmpty()) {
-            log.debug("Верификация пропущена: контекст для генерации ответа был пуст.");
             return;
         }
 
         String contextAsString = contextDocuments.stream()
                 .map(doc -> String.format("<doc source=\"%s\">\n%s\n</doc>",
-                        doc.getMetadata().get("source"), doc.getText()))
+                        doc.getMetadata().getOrDefault("source", "unknown"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
+
         promptService.renderAsync("sourceCiteVerifierPrompt", Map.of(
-                "context", contextAsString,
-                "answer", generatedAnswer
-        )).flatMap(promptString -> {
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true);
-        }).subscribe(
-                tuple -> {
-                    String jsonResponse = tuple.getT1();
-                    VerificationResult result = parseLlmResponse(jsonResponse);
-                    metricService.recordVerificationResult(result.isValid());
-                    if (!result.isValid()) {
-                        log.warn("""
-                                
-                                !!! ПРОВЕРКА ЦИТИРОВАНИЯ НЕ ПРОЙДЕНА !!!
-                                Ответ: "{}"
-                                Причина: {}
-                                Отсутствующие цитаты: {}
-                                """, generatedAnswer, result.reasoning(), result.missingCitations());
-                    } else {
-                        log.info("Проверка цитирования успешно пройдена для ответа.");
-                    }
-                },
-                ex -> log.error("Ошибка во время выполнения асинхронной верификации ответа.", ex)
-        );
+                        "context", contextAsString,
+                        "answer", generatedAnswer
+                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
+                .subscribe(
+                        tuple -> {
+                            VerificationResult result = parseLlmResponse(tuple.getT1());
+                            metricService.recordVerificationResult(result.isValid());
+                            if (!result.isValid()) {
+                                log.warn("Citations check failed for response: '{}'. Reason: {}. Missing: {}",
+                                        generatedAnswer.substring(0, Math.min(generatedAnswer.length(), 50)),
+                                        result.reasoning(),
+                                        result.missingCitations());
+                            }
+                        },
+                        ex -> log.error("Async verification crashed: {}", ex.getMessage())
+                );
     }
 
     private VerificationResult parseLlmResponse(String llmResponse) {
         String cleanedJson = jsonExtractorUtil.extractJsonBlock(llmResponse);
         if (cleanedJson.isEmpty()) {
-            log.error("Не удалось извлечь JSON из ответа LLM-верификатора: {}", llmResponse);
-            return new VerificationResult(false, List.of(), "LLM вернула ответ без валидного JSON.");
+            return new VerificationResult(false, Collections.emptyList(), "LLM output contained no valid JSON");
         }
         try {
-            return objectMapper.readValue(cleanedJson, VerificationResult.class);
+            VerificationResult res = objectMapper.readValue(cleanedJson, VerificationResult.class);
+            return new VerificationResult(
+                    res.isValid(),
+                    res.missingCitations() != null ? res.missingCitations() : Collections.emptyList(),
+                    res.reasoning() != null ? res.reasoning() : "No reasoning provided by LLM"
+            );
         } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от LLM-верификатора: {}", cleanedJson, e);
-            return new VerificationResult(false, List.of(), "LLM вернула невалидный JSON.");
+            return new VerificationResult(false, Collections.emptyList(), "JSON parsing error: " + e.getMessage());
         }
     }
 }

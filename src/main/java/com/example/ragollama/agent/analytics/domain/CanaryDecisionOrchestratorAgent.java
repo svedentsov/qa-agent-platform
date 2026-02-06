@@ -14,9 +14,9 @@ import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -25,7 +25,6 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class CanaryDecisionOrchestratorAgent implements ToolAgent {
 
     private final AgentOrchestratorService orchestratorService;
@@ -33,6 +32,19 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
+
+    public CanaryDecisionOrchestratorAgent(
+            @Lazy AgentOrchestratorService orchestratorService,
+            LlmClient llmClient,
+            PromptService promptService,
+            ObjectMapper objectMapper,
+            JsonExtractorUtil jsonExtractorUtil) {
+        this.orchestratorService = orchestratorService;
+        this.llmClient = llmClient;
+        this.promptService = promptService;
+        this.objectMapper = objectMapper;
+        this.jsonExtractorUtil = jsonExtractorUtil;
+    }
 
     @Override
     public String getName() {
@@ -54,38 +66,34 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         CanaryAnalysisReport report = (CanaryAnalysisReport) context.payload().get("canaryReport");
         String policy = (String) context.payload().get("decisionPolicy");
-        try {
-            String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report);
-            return promptService.renderAsync("canaryDecisionMakerPrompt", Map.of(
-                            "canary_report_json", reportJson,
-                            "decision_policy", policy
-                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
-                    .flatMap(tuple -> {
-                        List<ComputableGraph.Node> plan = parsePlan(tuple.getT1());
-                        if (plan.isEmpty()) {
-                            return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Действий не требуется, продолжаем наблюдение.", Map.of()));
-                        }
-                        log.info("Запуск сгенерированного Canary-плана с {} шагами.", plan.size());
-                        ComputableGraph graph = new ComputableGraph(plan);
-                        return orchestratorService.invokeGraph(graph, new AgentContext(Map.of()))
-                                .map(results -> {
-                                    String summary = "Оркестрация решения по canary-развертыванию завершена. План запущен.";
-                                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("executedPlan", results));
-                                });
-                    });
-        } catch (JsonProcessingException e) {
-            return Mono.error(new ProcessingException("Ошибка сериализации отчета для оркестратора", e));
-        }
+
+        return Mono.fromCallable(() -> objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report))
+                .flatMap(reportJson -> promptService.renderAsync("canaryDecisionMakerPrompt", Map.of(
+                        "canary_report_json", reportJson,
+                        "decision_policy", policy
+                )))
+                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                .flatMap(tuple -> {
+                    List<ComputableGraph.Node> plan = parsePlan(tuple.getT1());
+                    if (plan.isEmpty()) {
+                        return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Monitoring continues, no actions required.", Map.of()));
+                    }
+                    return orchestratorService.invokeGraph(new ComputableGraph(plan), new AgentContext(Map.of()))
+                            .map(results -> new AgentResult(
+                                    getName(),
+                                    AgentResult.Status.SUCCESS,
+                                    "Canary decision orchestrated and plan initiated.",
+                                    Map.of("executedPlan", results)
+                            ));
+                });
     }
 
-    private List<ComputableGraph.Node> parsePlan(String jsonResponse) {
+    private List<ComputableGraph.Node> parsePlan(String json) {
         try {
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<List<ComputableGraph.Node>>() {
-            });
+            String cleaned = jsonExtractorUtil.extractJsonBlock(json);
+            return objectMapper.readValue(cleaned, new TypeReference<>() {});
         } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-план от Canary Orchestrator LLM: {}", jsonResponse, e);
-            throw new ProcessingException("Canary Orchestrator LLM вернул невалидный JSON-план.", e);
+            throw new ProcessingException("Invalid plan JSON from Canary LLM", e);
         }
     }
 }

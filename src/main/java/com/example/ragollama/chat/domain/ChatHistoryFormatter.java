@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ChatHistoryFormatter {
 
-    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
     public String format(List<ChatMessage> history) {
         if (history == null || history.isEmpty()) {
@@ -28,7 +28,7 @@ public class ChatHistoryFormatter {
 
     public String formatEntry(String role, String content, OffsetDateTime timestamp) {
         String tsStr = timestamp != null ? timestamp.format(TIMESTAMP_FORMATTER) : "";
-        return String.format("[%s] %s:\n%s", tsStr, role, content);
+        return String.format("%s %s:\n%s", tsStr, role, content);
     }
 
     private String formatSingleMessage(ChatMessage message) {
