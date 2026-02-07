@@ -67,13 +67,6 @@ export const LlmConnectionPanel = () => {
 
     if (isLoading || !settings) return <p>Загрузка...</p>;
 
-    // Опции для селекта
-    const modelOptions = models.map(m => ({ value: m.name, label: m.name }));
-    // Добавляем опцию "не выбрано" или fallback, если список пуст
-    if (modelOptions.length === 0) {
-        modelOptions.push({ value: '', label: 'Нет доступных моделей (проверьте Ollama)' });
-    }
-
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
@@ -134,9 +127,6 @@ export const LlmConnectionPanel = () => {
 
                 {CAPABILITIES.map(cap => {
                     const settingKey = `app.llm.models.${cap.id}`;
-                    // Значение из настроек или дефолтное "llama3" (если настройки пусты)
-                    // Важно: на бэкенде есть свои дефолты в YAML, но фронт может их не знать,
-                    // если они не прилетели в getAllSettings. Обычно settings содержит мерж.
                     const currentValue = settings[settingKey] || '';
 
                     return (
@@ -179,22 +169,6 @@ export const LlmConnectionPanel = () => {
                         value={settings['spring.ai.ollama.chat.options.temperature'] || '0.7'}
                         onCommit={(val) => updateSetting('spring.ai.ollama.chat.options.temperature', val)}
                     />
-                </SettingRow>
-                 <SettingRow
-                    label="Embedding Model"
-                    description="Модель для векторизации (используется при индексации)."
-                    settingKey="spring.ai.ollama.embedding.options.model"
-                >
-                    <SettingSelect
-                        value={settings['spring.ai.ollama.embedding.options.model'] || ''}
-                        onChange={(e) => updateSetting('spring.ai.ollama.embedding.options.model', e.target.value)}
-                        disabled={isModelsLoading || models.length === 0}
-                    >
-                         <option value="" disabled>Выберите модель...</option>
-                         {models.map(m => (
-                            <option key={m.name} value={m.name}>{m.name}</option>
-                         ))}
-                    </SettingSelect>
                 </SettingRow>
             </div>
         </div>

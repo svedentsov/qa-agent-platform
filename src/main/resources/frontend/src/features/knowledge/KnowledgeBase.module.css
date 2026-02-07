@@ -12,9 +12,41 @@
 .filterBar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
+}
+
+.filterLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.filterRight {
+    display: flex;
+    align-items: center;
+}
+
+.configBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.configBtn:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
 }
 
 .statusFilter {
@@ -39,19 +71,30 @@
 }
 
 .bulkActionBtn {
-    width: 36px;
-    height: 36px;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid hsl(var(--border));
-    background: transparent;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border-radius: var(--radius);
+    border: none;
+    background-color: transparent;
     color: hsl(var(--muted-foreground));
     cursor: pointer;
-    transition: all 0.2s;
-    margin-left: 0.75rem;
     opacity: 0.5;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.bulkActionBtn:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.bulkActionBtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 
 .bulkActionAlwaysEnabled {
@@ -59,27 +102,23 @@
 }
 
 .bulkActionActive {
-    color: hsl(var(--primary));
-    border-color: hsl(var(--primary));
-    background-color: hsl(var(--primary) / 0.1);
-    cursor: pointer;
+    color: hsl(var(--foreground));
     opacity: 1;
 }
 
 .bulkActionActive:hover {
-    background-color: hsl(var(--primary) / 0.2);
+    color: hsl(var(--primary));
+    background-color: hsl(var(--accent));
 }
 
 .bulkDeleteActive {
-    color: hsl(var(--destructive));
-    border-color: hsl(var(--destructive));
-    background-color: hsl(var(--destructive) / 0.1);
-    cursor: pointer;
+    color: hsl(var(--foreground));
     opacity: 1;
 }
 
 .bulkDeleteActive:hover {
-    background-color: hsl(var(--destructive) / 0.2);
+    color: hsl(var(--destructive));
+    background-color: hsl(var(--accent));
 }
 
 .bulkWarningBtn {
@@ -89,25 +128,23 @@
 }
 
 .bulkWarningActive {
-    color: hsl(38 92% 50%);
-    border-color: hsl(38 92% 50%);
-    background-color: hsl(38 92% 50% / 0.1);
+    color: hsl(var(--foreground));
     opacity: 1;
 }
 
 .bulkWarningActive:hover {
-    background-color: hsl(38 92% 50% / 0.2);
+    color: hsl(38 92% 50%);
+    background-color: hsl(var(--accent));
 }
 
 .bulkDownloadActive {
-    color: hsl(217 91% 60%);
-    border-color: hsl(217 91% 60%);
-    background-color: hsl(217 91% 60% / 0.1);
+    color: hsl(var(--foreground));
     opacity: 1;
 }
 
 .bulkDownloadActive:hover {
-    background-color: hsl(217 91% 60% / 0.2);
+    color: hsl(217 91% 60%);
+    background-color: hsl(var(--accent));
 }
 
 .centeredLayout {
@@ -120,20 +157,20 @@
 .listWrapper {
     flex-grow: 1;
     overflow-y: auto;
-    overflow-x: auto;
+    overflow-x: hidden;
 }
 
 .grid {
     display: grid;
-    /* Оптимизированные пропорции столбцов */
     grid-template-columns:
-        44px                 /* Чекбокс */
-        minmax(160px, 0.8fr) /* Заголовок */
-        minmax(320px, 2.5fr) /* Содержимое */
-        60px                 /* Статус */
-        50px;                /* Действия */
+        44px
+        minmax(100px, 0.8fr)
+        minmax(150px, 2.5fr)
+        80px
+        60px
+        50px;
     width: 100%;
-    min-width: 640px;
+    min-width: 0;
     align-items: center;
 }
 
@@ -144,9 +181,9 @@
 .headerCell {
     background-color: hsl(var(--background));
     color: hsl(var(--muted-foreground));
-    font-size: 0.8rem; /* Стандартный размер для заголовков таблиц */
+    font-size: 0.8rem;
     font-weight: 600;
-    padding: 0.75rem 1.5rem; /* Стандартный отступ */
+    padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     position: sticky;
     top: 0;
@@ -160,6 +197,16 @@
     user-select: none;
 }
 
+.sortableHeader {
+    cursor: pointer;
+    gap: 0.25rem;
+    transition: color 0.2s;
+}
+
+.sortableHeader:hover {
+    color: hsl(var(--foreground));
+}
+
 .row {
     display: contents;
     cursor: pointer;
@@ -167,14 +214,14 @@
 
 .row > div {
     min-height: 57px;
-    padding: 0.5rem 1.5rem; /* Стандартный отступ */
+    padding: 0.5rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     display: flex;
     align-items: center;
     background-color: transparent;
     transition: background-color 0.1s ease;
     color: hsl(var(--foreground));
-    font-size: 0.875rem; /* Стандартный размер текста */
+    font-size: 0.875rem;
     box-sizing: border-box;
     min-width: 0;
     white-space: nowrap;
@@ -219,6 +266,13 @@
     font-size: 0.8rem;
 }
 
+.sizeCell {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem;
+    white-space: nowrap;
+    font-family: var(--font-family-mono);
+}
+
 .statusBadge {
     display: inline-flex;
     align-items: center;
@@ -241,7 +295,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--font-family-mono); /* Как в файловом менеджере для дат */
+    font-family: var(--font-family-mono);
 }
 
 .actionsCell {
@@ -342,10 +396,12 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 4rem;
+    padding: 4rem 1rem;
     width: 100%;
+    min-width: 0;
     grid-column: 1 / -1;
     color: hsl(var(--muted-foreground));
+    box-sizing: border-box;
 }
 
 .editorContainer { display: flex; flex-direction: column; height: 100%; background: hsl(var(--background)); }

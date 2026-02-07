@@ -1,7 +1,7 @@
 import React, { FC, useState, useEffect } from 'react';
 import {
-    Palette, Settings2, Database, Cpu, ShieldCheck,
-    ScrollText, Bot, FileText, Activity, Wrench
+    Palette, Database, Cpu, ShieldCheck,
+    ScrollText, Bot, Activity, Wrench
 } from 'lucide-react';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { SettingsShell, NavItemDef } from './layouts/SettingsShell';
@@ -11,8 +11,6 @@ import { UiSettingsPanel } from './features/UiSettingsPanel';
 import { LlmConnectionPanel } from './features/LlmConnectionPanel';
 import { DatabasePanel } from './features/DatabasePanel';
 import { LoggingPanel } from './features/LoggingPanel';
-import { RagSettingsPanel } from './features/RagSettingsPanel';
-import { IngestionPanel } from './features/IngestionPanel';
 import { AgentConfigPanel } from './features/AgentConfigPanel';
 import { SecurityPanel } from './features/SecurityPanel';
 import { GeneralSettingsPanel } from './features/GeneralSettingsPanel';
@@ -27,8 +25,6 @@ const NAV_ITEMS: NavItemDef[] = [
         description: 'Настройка темы оформления, цветовой схемы, скругления углов и макета приложения.'
     },
     { id: 'llm', label: 'Подключение к LLM', icon: Cpu, category: 'Система & AI' },
-    { id: 'rag', label: 'Поиск (RAG)', icon: Settings2, category: 'Система & AI' },
-    { id: 'ingest', label: 'Индексация', icon: FileText, category: 'Система & AI' },
     { id: 'agents', label: 'Конфиг Агентов', icon: Bot, category: 'Система & AI' },
     { id: 'db', label: 'База данных', icon: Database, category: 'Система & AI' },
     { id: 'logs', label: 'Логирование', icon: ScrollText, category: 'Система & AI' },
@@ -54,8 +50,6 @@ export const SettingsPage: FC = () => {
             case 'llm': return <LlmConnectionPanel />;
             case 'db': return <DatabasePanel />;
             case 'logs': return <LoggingPanel />;
-            case 'rag': return <RagSettingsPanel />;
-            case 'ingest': return <IngestionPanel />;
             case 'agents': return <AgentConfigPanel />;
             case 'maintenance': return <MaintenancePanel />;
             case 'sec': return <SecurityPanel />;

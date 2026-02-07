@@ -54,3 +54,30 @@
 .createBtn:active {
     transform: translateY(1px);
 }
+
+.configBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+    height: var(--control-height-md);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.configBtn:hover {
+    background-color: hsl(var(--secondary));
+    border-color: hsl(var(--secondary));
+}
+
+.configBtn:active {
+    transform: translateY(1px);
+}
