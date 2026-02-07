@@ -19,12 +19,28 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   const { navigate } = useRouter();
   const lastActiveSessionId = useSessionStore(state => state.lastActiveSessionId);
 
-  const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const getTargetUrl = (): string => {
     if (href === '/chat' && lastActiveSessionId) {
-        navigate(`/chat?sessionId=${lastActiveSessionId}`);
-    } else {
-        navigate(href);
+        return `/chat?sessionId=${lastActiveSessionId}`;
+    }
+    return href;
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.button === 1) {
+      e.preventDefault();
+      window.open(getTargetUrl(), '_blank');
+      return;
+    }
+    e.preventDefault();
+    navigate(getTargetUrl());
+  };
+
+  const handleAuxClick = (e: React.MouseEvent) => {
+    // Средняя кнопка мыши (колесо) имеет button === 1
+    if (e.button === 1) {
+      e.preventDefault();
+      window.open(getTargetUrl(), '_blank');
     }
   };
 
@@ -35,6 +51,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
             label={label}
             isActive={isActive}
             onClick={handleClick}
+            onAuxClick={handleAuxClick}
          />
       </li>
   );

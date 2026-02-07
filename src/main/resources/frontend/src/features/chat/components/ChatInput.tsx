@@ -1,6 +1,7 @@
-import React, { FC } from 'react';
-import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText } from 'lucide-react';
+import React, { FC, useEffect } from 'react';
+import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
+import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { useOperationTimer } from '../../../hooks/useOperationTimer';
@@ -33,7 +34,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         editorRef, fileInputRef, isSendDisabled,
         handleAttachClick, handleInput, handleKeyDown, submitMessage,
-        mentionState, knowledgeState
+        mentionState, knowledgeState, toggleKnowledgeMenu
     } = useChatInput({ onSendMessage, onUpload, onClearSelection, selectedFileIds, isLoading, isUploading });
 
     const queryClient = useQueryClient();
@@ -43,13 +44,18 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
     const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
 
+    // Устанавливаем фокус на поле ввода при монтировании компонента (открытие/создание чата)
+    useEffect(() => {
+        editorRef.current?.focus();
+    }, []);
+
     return (
         <div className={`${styles.chatInputContainer} ${showTopBorder ? styles.showBorder : ''}`}>
             {showScrollButton && <ScrollToBottomButton onClick={onScrollToBottom} />}
 
             <form className={`${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`} onSubmit={e => e.preventDefault()}>
                 <div className={styles.inputRow}>
-                    <div className={styles.inputWrapper}>
+                    <div className={styles.inputWrapper} onClick={() => editorRef.current?.focus()}>
                         {attachedFiles.length > 0 && (
                             <div className={styles.filePillsContainer}>
                                 {attachedFiles.map(file => (
@@ -73,10 +79,66 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 role="textbox"
                                 aria-multiline="true"
                             />
+                        </div>
+                        <div className={styles.toolbarRow}>
+                            <Tooltip content="Прикрепить файл" position="top">
+                                <button type="button" className={styles.toolbarButton} onClick={handleAttachClick} disabled={isLoading || isUploading}>
+                                    {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />}
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Упомянуть источник знаний" position="top">
+                                <button
+                                    type="button"
+                                    className={styles.toolbarButton}
+                                    onClick={() => {
+                                        const editor = editorRef.current;
+                                        if (!editor) return;
 
-                            <button type="button" className={styles.attachButton} onClick={handleAttachClick} disabled={isLoading || isUploading}>
-                                {isUploading ? <Loader2 size={20} className="animate-spin" /> : <Paperclip size={20} />}
-                            </button>
+                                        // Если меню открыто - удаляем символ @ и закрываем меню
+                                        if (knowledgeState.isOpen) {
+                                            const text = editor.innerText;
+                                            const lastAtIndex = text.lastIndexOf('@');
+                                            if (lastAtIndex !== -1) {
+                                                // Удаляем последний символ @
+                                                editor.innerText = text.slice(0, lastAtIndex) + text.slice(lastAtIndex + 1);
+                                                // Устанавливаем курсор на место удаленного символа
+                                                editor.focus();
+                                                const selection = window.getSelection();
+                                                if (selection) {
+                                                    const range = document.createRange();
+                                                    range.setStart(editor.firstChild || editor, lastAtIndex);
+                                                    range.collapse(true);
+                                                    selection.removeAllRanges();
+                                                    selection.addRange(range);
+                                                }
+                                            }
+                                            toggleKnowledgeMenu();
+                                            return;
+                                        }
+
+                                        // Если меню закрыто - вставляем @ и открываем меню
+                                        editor.focus();
+                                        const selection = window.getSelection();
+                                        if (selection) {
+                                            const range = document.createRange();
+                                            range.selectNodeContents(editor);
+                                            range.collapse(false);
+                                            selection.removeAllRanges();
+                                            selection.addRange(range);
+                                            const textNode = document.createTextNode('@');
+                                            range.insertNode(textNode);
+                                            range.setStartAfter(textNode);
+                                            range.collapse(true);
+                                            selection.removeAllRanges();
+                                            selection.addRange(range);
+                                            editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+                                        }
+                                    }}
+                                    disabled={isLoading}
+                                >
+                                    <AtSign size={18} />
+                                </button>
+                            </Tooltip>
                         </div>
                     </div>
 
@@ -98,7 +160,19 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                 {mentionState.isOpen && (
                     <div className={styles.mentionMenu} role="menu">
                         {mentionState.filteredAgents.map((agent, idx) => (
-                            <div key={agent.name} className={`${styles.mentionItem} ${idx === mentionState.activeIndex ? styles.active : ''}`} onClick={() => mentionState.selectAgent(agent)}>
+                            <div
+                                key={agent.name}
+                                className={`${styles.mentionItem} ${idx === mentionState.activeIndex ? styles.active : ''}`}
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    mentionState.selectAgent(agent);
+                                }}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
+                            >
                                 <Bot className={styles.mentionItemIcon} />
                                 <strong>{agent.name}</strong>
                             </div>
@@ -108,7 +182,21 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                 {knowledgeState.isOpen && (
                     <div className={styles.mentionMenu} role="menu">
                         {knowledgeState.filteredPages.map((page, idx) => (
-                            <div key={page.id} className={`${styles.mentionItem} ${idx === knowledgeState.activeIndex ? styles.active : ''}`} onClick={() => knowledgeState.selectPage(page)}>
+                            <div
+                                key={page.id}
+                                className={`${styles.mentionItem} ${idx === knowledgeState.activeIndex ? styles.active : ''}`}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (e.button === 0) {
+                                        knowledgeState.selectPage(page);
+                                    }
+                                }}
+                                onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
+                            >
                                 <Book className={styles.mentionItemIcon} />
                                 <strong>{page.title}</strong>
                             </div>

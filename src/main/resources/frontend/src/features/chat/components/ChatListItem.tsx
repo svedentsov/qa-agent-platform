@@ -97,17 +97,33 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
       formatChatDateSmart(session.lastMessageTimestamp),
   [session.lastMessageTimestamp]);
 
-  // Вычисляем классы динамически
   const itemClasses = [
       styles.chatItem,
       isActive && !isEditing ? styles.active : '',
       isStreaming ? styles.streaming : ''
   ].filter(Boolean).join(' ');
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.button === 1) {
+      e.preventDefault();
+      window.open(`/chat?sessionId=${session.sessionId}`, '_blank');
+      return;
+    }
+    onNavigate(session.sessionId);
+  };
+
+  const handleAuxClick = (e: React.MouseEvent) => {
+    if (e.button === 1) {
+      e.preventDefault();
+      window.open(`/chat?sessionId=${session.sessionId}`, '_blank');
+    }
+  };
+
   return (
     <>
       <div
-        onClick={() => onNavigate(session.sessionId)}
+        onClick={handleClick}
+        onAuxClick={handleAuxClick}
         onContextMenu={handleContextMenu}
         className={itemClasses}
         role="button"

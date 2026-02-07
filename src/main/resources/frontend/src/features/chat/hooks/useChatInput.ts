@@ -1,4 +1,4 @@
-import { useState, useRef, KeyboardEvent, useCallback } from 'react';
+import { useState, useRef, KeyboardEvent, useCallback, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { AgentDefinition, KnowledgePage } from '@/types';
@@ -38,22 +38,52 @@ export const useChatInput = ({
     const filteredPages = pages.filter(p => p.title.toLowerCase().includes(knowledgeQuery.toLowerCase())).slice(0, 8);
 
     const handleInput = useCallback(() => {
+        const editor = editorRef.current;
+        if (editor) {
+            // Очищаем поле от пустых элементов для корректного отображения placeholder
+            const text = editor.innerText.trim();
+            if (text === '') {
+                editor.innerHTML = '';
+            }
+        }
+
         const selection = window.getSelection();
         if (!selection || selection.rangeCount === 0) return;
 
         const range = selection.getRangeAt(0);
-        const text = range.startContainer.textContent || '';
-        const cursorContent = text.slice(0, range.startOffset);
+        
+        // Получаем текст до курсора из всего редактора, а не только текущего узла
+        let cursorContent = '';
+        try {
+            // Создаем временный range от начала редактора до позиции курсора
+            const tempRange = document.createRange();
+            tempRange.selectNodeContents(editorRef.current!);
+            tempRange.setEnd(range.startContainer, range.startOffset);
+            cursorContent = tempRange.toString();
+        } catch {
+            // Fallback на старый способ
+            const rangeText = range.startContainer.textContent || '';
+            cursorContent = rangeText.slice(0, range.startOffset);
+        }
+        
         const lastSlash = cursorContent.lastIndexOf('/');
         const lastAt = cursorContent.lastIndexOf('@');
-        if (lastSlash !== -1 && (lastSlash > lastAt) && !cursorContent.slice(lastSlash).includes(' ')) {
-            setMentionQuery(cursorContent.slice(lastSlash + 1));
+        
+        // Проверяем, что после / или @ нет пробела (т.е. мы находимся сразу после триггера)
+        const afterSlash = cursorContent.slice(lastSlash + 1);
+        const afterAt = cursorContent.slice(lastAt + 1);
+        
+        // Для агентов: / должен быть последним триггером и после него не должно быть пробела
+        if (lastSlash !== -1 && (lastSlash > lastAt) && !afterSlash.includes(' ')) {
+            setMentionQuery(afterSlash);
             setIsMentionOpen(true);
             setIsKnowledgeOpen(false);
             return;
         }
-        if (lastAt !== -1 && (lastAt > lastSlash) && !cursorContent.slice(lastAt).includes(' ')) {
-            setKnowledgeQuery(cursorContent.slice(lastAt + 1));
+        
+        // Для знаний: @ должен быть последним триггером и после него не должно быть пробела
+        if (lastAt !== -1 && (lastAt > lastSlash) && !afterAt.includes(' ')) {
+            setKnowledgeQuery(afterAt);
             setIsKnowledgeOpen(true);
             setIsMentionOpen(false);
             return;
@@ -125,6 +155,23 @@ export const useChatInput = ({
         onClearSelection();
     };
 
+    // Закрываем меню при клике вне области поля ввода
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            const editor = editorRef.current;
+            if (!editor) return;
+            
+            // Проверяем, был ли клик вне редактора
+            if (!editor.contains(e.target as Node)) {
+                setIsMentionOpen(false);
+                setIsKnowledgeOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
         const isOpen = isMentionOpen || isKnowledgeOpen;
         const list = isMentionOpen ? filteredAgents : filteredPages;
@@ -148,11 +195,17 @@ export const useChatInput = ({
         }
     };
 
+    const closeMentionMenu = () => setIsMentionOpen(false);
+    const closeKnowledgeMenu = () => setIsKnowledgeOpen(false);
+    const toggleKnowledgeMenu = () => setIsKnowledgeOpen(prev => !prev);
+
     return {
         editorRef, fileInputRef,
         isSendDisabled: isLoading || isUploading,
         handleAttachClick: () => fileInputRef.current?.click(),
         handleInput, handleKeyDown, submitMessage,
+        closeMentionMenu, closeKnowledgeMenu, toggleKnowledgeMenu,
+        isKnowledgeOpen,
         mentionState: { isOpen: isMentionOpen && filteredAgents.length > 0, filteredAgents, activeIndex: mentionActiveIndex, selectAgent },
         knowledgeState: { isOpen: isKnowledgeOpen && filteredPages.length > 0, filteredPages, activeIndex: knowledgeActiveIndex, selectPage }
     };
