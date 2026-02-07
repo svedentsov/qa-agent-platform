@@ -2,7 +2,6 @@ export interface KnowledgePage {
     id?: string;
     title: string;
     content: string;
-    createdBy?: string;
     status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
     errorMessage?: string;
     createdAt?: string;

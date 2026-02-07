@@ -17,6 +17,7 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -55,7 +56,6 @@ public class KnowledgeBaseService {
     public Mono<KnowledgePage> savePage(KnowledgePage page) {
         Mono<KnowledgePage> pageToSave;
         if (page.getId() == null) {
-            page.setCreatedBy("default-user");
             page.setStatus("INDEXING");
             pageToSave = Mono.just(page);
         } else {
@@ -101,5 +101,26 @@ public class KnowledgeBaseService {
         return repository.deleteById(id)
                 .then(indexingPipelineService.delete(List.of(documentId)))
                 .then();
+    }
+
+    @Transactional
+    public Flux<KnowledgePage> reindexPages(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Flux.empty();
+        }
+        return repository.findAllById(ids)
+                .collectList()
+                .flatMapMany(pages -> {
+                    List<Mono<KnowledgePage>> updateMonos = pages.stream()
+                            .map(page -> {
+                                page.setStatus("INDEXING");
+                                page.setErrorMessage(null);
+                                return repository.save(page);
+                            })
+                            .collect(Collectors.toList());
+
+                    return Flux.concat(updateMonos)
+                            .doOnNext(this::triggerBackgroundIndexing);
+                });
     }
 }

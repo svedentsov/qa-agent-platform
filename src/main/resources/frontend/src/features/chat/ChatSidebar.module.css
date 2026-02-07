@@ -297,34 +297,40 @@
     50% { opacity: .7; transform: scale(0.9); }
 }
 
-.contextMenu {
-    position: fixed;
-    z-index: 1056;
-    width: 180px;
-    background-color: hsl(var(--popover));
+.actionMenuDropdown {
+    position: fixed !important;
+    background: hsl(var(--card));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    padding: 0.25rem;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 140px;
+    overflow: hidden;
 }
 
-.contextMenuItem {
+.actionMenuItem {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem;
-    border-radius: var(--radius);
-    cursor: pointer;
-    background-color: transparent;
-    border: none;
     width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
     text-align: left;
-    color: hsl(var(--popover-foreground));
-    font-size: var(--font-size-sm);
 }
-.contextMenuItem:hover { background-color: hsl(var(--accent)); }
-.contextMenuItem.danger { color: hsl(var(--destructive)); }
-.contextMenuItem.danger:hover {
-    color: hsl(var(--destructive-foreground));
-    background-color: hsl(var(--destructive));
+
+.actionMenuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.actionMenuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.actionMenuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
 }

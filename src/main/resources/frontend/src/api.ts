@@ -158,6 +158,7 @@ export const api = {
   getKnowledgePages: () => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base')),
   saveKnowledgePage: (data: KnowledgePage) => handleApi(() => apiClient<KnowledgePage>('/knowledge-base', { method: 'POST', body: JSON.stringify(data) })),
   deleteKnowledgePage: (id: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}`, { method: 'DELETE' })),
+  reindexKnowledgePages: (ids: string[]) => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base/reindex', { method: 'POST', body: JSON.stringify(ids) })),
 
   trackTaskStream: async function* (taskId: string): AsyncGenerator<UniversalStreamResponse, void, undefined> {
         const response = await fetch(`${API_BASE_URL}/models/tasks/${taskId}/stream`, {

@@ -20,7 +20,6 @@ public class KnowledgePage {
     private UUID id;
     private String title;
     private String content;
-    private String createdBy;
     private String status;
     private String errorMessage;
 

@@ -1,10 +1,52 @@
 import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ChatSession } from '../../../types';
-import { useContextMenu } from '../../../hooks/useContextMenu';
 import { useChatSessions } from '../../../hooks/useChatSessions';
 import { Trash, Edit, MoreVertical } from 'lucide-react';
 import { formatChatDateSmart } from '../../../utils/formatters';
 import styles from '../ChatSidebar.module.css';
+
+// Компонент меню действий
+const ActionMenu: FC<{
+    isOpen: boolean;
+    position: { top: number; left: number };
+    onClose: () => void;
+    onRename: () => void;
+    onDelete: () => void;
+}> = ({ isOpen, position, onClose, onRename, onDelete }) => {
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+            if (!target.closest('.chat-action-menu-root')) {
+                onClose();
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
+
+    return createPortal(
+        <div
+            className={`${styles.actionMenuDropdown} chat-action-menu-root`}
+            style={{ top: position.top, left: position.left }}
+        >
+            <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onRename(); }}>
+                <Edit size={14} />
+                <span>Переименовать</span>
+            </button>
+            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+                <Trash size={14} />
+                <span>Удалить</span>
+            </button>
+        </div>,
+        document.body
+    );
+};
 
 interface ChatListItemProps {
   session: ChatSession;
@@ -44,9 +86,10 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   const { renameChat } = useChatSessions();
   const [isEditing, setIsEditing] = useState(false);
   const [editingName, setEditingName] = useState(session.chatName);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const editInputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const { menuState, openMenu, closeMenu } = useContextMenu<ChatSession>(menuRef);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isEditing && editInputRef.current) {
@@ -58,7 +101,9 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    openMenu(e, session);
+    const rect = { left: e.clientX, top: e.clientY };
+    setMenuPosition({ top: rect.top, left: rect.left });
+    setIsMenuOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -85,12 +130,24 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
   const handleStartRename = () => {
     setIsEditing(true);
     setEditingName(session.chatName);
-    closeMenu();
+    setIsMenuOpen(false);
   };
 
   const handleDelete = () => {
     onDelete();
-    closeMenu();
+    setIsMenuOpen(false);
+  };
+
+  const handleMoreClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (moreButtonRef.current) {
+      const rect = moreButtonRef.current.getBoundingClientRect();
+      setMenuPosition({
+        top: rect.bottom + 4,
+        left: rect.right - 140
+      });
+    }
+    setIsMenuOpen(true);
   };
 
   const formattedDate = useMemo(() =>
@@ -168,11 +225,9 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
                     </div>
 
                     <button
+                        ref={moreButtonRef}
                         className={styles.moreButton}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            openMenu(e, session);
-                        }}
+                        onClick={handleMoreClick}
                         aria-label={`Действия для чата ${session.chatName}`}
                     >
                         <MoreVertical size={16} />
@@ -183,22 +238,13 @@ export const ChatListItem: FC<ChatListItemProps> = memo(({
         )}
       </div>
 
-      {menuState.show && menuState.item?.sessionId === session.sessionId && (
-        <div
-            ref={menuRef}
-            className={styles.contextMenu}
-            style={{ top: menuState.y, left: menuState.x }}
-            role="menu"
-            aria-label={`Действия для чата ${session.chatName}`}
-        >
-          <button className={styles.contextMenuItem} onClick={handleStartRename} role="menuitem">
-            <Edit size={14} aria-hidden="true" /> Переименовать
-          </button>
-          <button className={`${styles.contextMenuItem} ${styles.danger}`} onClick={handleDelete} role="menuitem">
-            <Trash size={14} aria-hidden="true" /> Удалить
-          </button>
-        </div>
-      )}
+      <ActionMenu
+        isOpen={isMenuOpen}
+        position={menuPosition}
+        onClose={() => setIsMenuOpen(false)}
+        onRename={handleStartRename}
+        onDelete={handleDelete}
+      />
     </>
   );
 });

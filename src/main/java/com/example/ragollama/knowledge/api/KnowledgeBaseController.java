@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -36,5 +37,10 @@ public class KnowledgeBaseController {
     @DeleteMapping("/{id}")
     public Mono<Void> delete(@PathVariable UUID id) {
         return service.deletePage(id);
+    }
+
+    @PostMapping("/reindex")
+    public Flux<KnowledgePage> reindexMultiple(@RequestBody List<UUID> ids) {
+        return service.reindexPages(ids);
     }
 }
