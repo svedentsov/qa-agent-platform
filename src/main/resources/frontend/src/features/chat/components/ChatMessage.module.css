@@ -82,6 +82,37 @@
     border-radius: var(--radius);
 }
 
+.citationBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: super;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: hsl(var(--primary));
+    background-color: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    border-radius: 4px;
+    padding: 0 4px;
+    margin: 0 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    line-height: 1.2;
+}
+
+.citationBadge:hover {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    transform: translateY(-1px);
+}
+
+.citationBadgeUnknown {
+    color: hsl(var(--muted-foreground));
+    background-color: hsl(var(--muted));
+    cursor: help;
+}
+
 .dotFlashing {
   position: relative;
   width: 8px;

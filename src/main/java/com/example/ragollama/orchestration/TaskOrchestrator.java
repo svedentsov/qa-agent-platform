@@ -32,13 +32,17 @@ public class TaskOrchestrator {
         return taskService.registerStreamTask(request.sessionId())
                 .flatMapMany(taskId -> {
                     log.info("Запуск потоковой задачи {} для обработчика {}", taskId, handler.getClass().getSimpleName());
-                    return Flux.concat(
-                                    Flux.just(new UniversalResponse.TaskStarted(taskId)),
-                                    handler.handleStream(request, taskId)
-                            )
+                    Flux<UniversalResponse> eventStream = taskService.getTaskStream(taskId)
+                            .orElse(Flux.empty());
+                    Flux<UniversalResponse> executionStream = handler.handleStream(request, taskId)
                             .doOnComplete(() -> taskService.completeTask(taskId).subscribe())
                             .doOnError(e -> taskService.failTask(taskId, e).subscribe())
                             .doOnCancel(() -> taskService.cancel(taskId).subscribe());
+                    return Flux.merge(
+                            Flux.just(new UniversalResponse.TaskStarted(taskId)),
+                            eventStream,
+                            executionStream
+                    );
                 })
                 .onErrorResume(this::handleStreamError);
     }

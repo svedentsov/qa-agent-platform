@@ -35,7 +35,7 @@ public class TaskLifecycleService {
 
         TaskRecord(Disposable disposable) {
             this.disposable = disposable;
-            this.sink = Sinks.many().replay().latest();
+            this.sink = Sinks.many().replay().all();
         }
     }
 
@@ -67,10 +67,8 @@ public class TaskLifecycleService {
     public Mono<UUID> registerStreamTask(UUID sessionId) {
         return createNewTask(sessionId)
                 .doOnNext(taskId -> {
-                    // Для потоковых задач (SSE) мы создаем "пустой" Disposable,
-                    // так как подпиской управляет контроллер.
-                    // Однако, мы сохраняем запись для возможности emits событий и отмены.
-                    runningTasks.put(taskId, new TaskRecord(() -> {}));
+                    runningTasks.put(taskId, new TaskRecord(() -> {
+                    }));
                 });
     }
 
@@ -114,7 +112,6 @@ public class TaskLifecycleService {
                         } else {
                             record.getSink().tryEmitComplete();
                         }
-                        runningTasks.invalidate(taskId);
                     }
                 })
                 .then();
@@ -154,6 +151,8 @@ public class TaskLifecycleService {
 
     public void emitEvent(UUID taskId, UniversalResponse event) {
         Optional.ofNullable(runningTasks.getIfPresent(taskId))
-                .ifPresent(record -> record.getSink().tryEmitNext(event));
+                .ifPresent(record -> {
+                    record.getSink().tryEmitNext(event);
+                });
     }
 }

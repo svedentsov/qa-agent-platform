@@ -139,6 +139,7 @@ export interface Message {
   parentId?: string;
   sources?: SourceCitation[];
   queryFormationHistory?: QueryFormationStep[];
+  thinkingProcess?: ThinkingStep[];
   finalPrompt?: string;
   trustScoreReport?: TrustScoreReport;
   validationReport?: ValidationReport;

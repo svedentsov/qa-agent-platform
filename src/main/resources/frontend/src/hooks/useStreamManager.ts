@@ -23,7 +23,7 @@ export function useStreamManager() {
     parentMessageId?: string
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
-
+    let collectedThinkingSteps: ThinkingStep[] = [];
     const finalMessage: Message = {
       id: assistantMessageId,
       type: 'assistant',
@@ -44,17 +44,29 @@ export function useStreamManager() {
                 updateStreamState(assistantMessageId, (prevState) => ({ ...prevState, statusText: event.text }));
                 break;
             case 'thinking_thought':
-                const newStep: ThinkingStep = { name: event.stepName, status: event.status };
-                updateStreamState(assistantMessageId, (prevState) => ({
-                    statusText: event.status === 'RUNNING' ? `Выполняю: ${event.stepName}...` : prevState.statusText,
-                    thinkingSteps: new Map(prevState.thinkingSteps).set(event.stepName, newStep),
-                }));
+                updateStreamState(assistantMessageId, (prevState) => {
+                    const newSteps = [...prevState.thinkingSteps];
+                    const lastStepIndex = newSteps.length - 1;
+                    const lastStep = lastStepIndex >= 0 ? newSteps[lastStepIndex] : null;
+                    if (lastStep && lastStep.name === event.stepName && lastStep.status === 'RUNNING') {
+                        newSteps[lastStepIndex] = { ...lastStep, status: event.status };
+                    } else {
+                        newSteps.push({ name: event.stepName, status: event.status });
+                    }
+                    collectedThinkingSteps = newSteps;
+                    const newStatusText = event.status === 'RUNNING'
+                        ? `Выполняю: ${event.stepName}...`
+                        : (lastStepIndex !== -1 ? prevState.statusText : 'Обработка...');
+                    return {
+                        statusText: newStatusText,
+                        thinkingSteps: newSteps,
+                    };
+                });
                 break;
             case 'content':
                 updateStreamState(assistantMessageId, (prevState) => ({
                     ...prevState,
                     statusText: null,
-                    thinkingSteps: new Map(),
                     text: (prevState.text || '') + event.text,
                 }));
                 finalMessage.text += event.text;
@@ -92,6 +104,11 @@ export function useStreamManager() {
     } finally {
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
+      const finalizedSteps = collectedThinkingSteps.map(step => ({
+          ...step,
+          status: 'COMPLETED' as const
+      }));
+      finalMessage.thinkingProcess = finalizedSteps;
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );

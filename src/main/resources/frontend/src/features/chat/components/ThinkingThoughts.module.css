@@ -1,113 +1,75 @@
 .thinkingContainer {
-    /* Убираем фон, рамку и внутренние отступы */
-    background-color: transparent;
-    border: none;
-    padding: 0;
+    background-color: hsl(var(--secondary) / 0.3);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
     margin-bottom: 1rem;
-    max-width: 100%; /* Занимает всю доступную ширину */
-    animation: fadeInStep 0.5s ease-out forwards;
+    overflow: hidden;
+    width: 100%;
 }
 
-.header {
+.summary {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    font-size: var(--font-size-base);
-    font-weight: 600;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.85rem;
+    transition: background-color 0.2s;
+}
+
+.summary:hover {
+    background-color: hsl(var(--secondary) / 0.5);
     color: hsl(var(--foreground));
 }
 
-.initialThinking {
+.summaryLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.summaryTitle {
     font-weight: 500;
-    font-size: var(--font-size-sm);
-    /* Базовый цвет, будет перекрыт градиентом */
-    color: hsl(var(--muted-foreground));
-    /* Эффект переливания (Shimmer) */
-    background: linear-gradient(
-        to right,
-        hsl(var(--muted-foreground)) 20%,
-        hsl(var(--foreground)) 50%,
-        hsl(var(--muted-foreground)) 80%
-    );
-    background-size: 200% auto;
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: shimmer 2s linear infinite;
-
-    display: inline-block; /* Важно для работы градиента на тексте */
 }
 
-@keyframes shimmer {
-    to {
-        background-position: 200% center;
-    }
-}
-
-.stepsList {
-    margin-top: 1rem;
-    padding-left: 0.75rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.step {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    opacity: 0;
-    animation: fadeInStep 0.5s ease-out forwards;
-}
-
-.step.completed {
-    color: hsl(var(--muted-foreground));
-}
-
-.stepIcon {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.step.completed .stepIcon {
-    color: hsl(142.1 70.6% 45.3%);
-}
-
-.stepName {
-    font-size: var(--font-size-sm);
-}
-
-/* Спиннеры используются в заголовке плана (header) и внутри шагов */
-.spinner, .stepSpinner {
-    width: 1.25rem;
-    height: 1.25rem;
-    border: 0.2em solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: spinner-border .75s linear infinite;
-}
-
-.stepSpinner {
-    width: 1rem;
-    height: 1rem;
+.pulseIcon {
+    animation: pulse 2s infinite;
     color: hsl(var(--primary));
 }
 
-@keyframes fadeInStep {
-    from {
-        opacity: 0;
-        transform: translateY(5px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+@keyframes pulse {
+    0% { opacity: 0.6; }
+    50% { opacity: 1; }
+    100% { opacity: 0.6; }
 }
 
-@keyframes spinner-border {
-    to { transform: rotate(360deg); }
+.stepCount {
+    font-size: 0.75rem;
+    background-color: hsl(var(--background));
+    padding: 0.1rem 0.4rem;
+    border-radius: 99px;
+    border: 1px solid hsl(var(--border));
+}
+
+.content {
+    padding: 0 0.75rem 0.75rem 0.75rem;
+    border-top: 1px solid hsl(var(--border) / 0.5);
+    background-color: hsl(var(--background) / 0.5);
+}
+
+.currentStatus {
+    padding: 0.5rem 0;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px dashed hsl(var(--border));
+}
+
+.stepsList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.5rem;
 }

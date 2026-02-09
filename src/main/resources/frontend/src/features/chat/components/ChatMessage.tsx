@@ -1,6 +1,7 @@
-import React, { FC, memo } from 'react';
+import React, { FC, memo, useMemo } from 'react';
 import { Message } from '../../../types';
 import { useThemeStore } from '../../../state/useThemeStore';
+import { useStreamingStore } from '../../../state/streamingStore';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
 import { MessageAttachments } from './MessageAttachments';
@@ -53,7 +54,7 @@ const MessageMeta: FC<{ message: Message, showMetrics: boolean, isEditing: boole
 
 export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
   const { message, isEditing, branchInfo, isLastInTurn, isFeedbackSending, actions, highlightTerm } = props;
-
+  const activeStream = useStreamingStore((state) => state.activeStreams.get(message.id));
   const {
       viewingSource,
       setViewingSource,
@@ -65,43 +66,44 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
   const showGenerationMetrics = useThemeStore(state => state.showGenerationMetrics);
   const isUser = message.type === 'user';
 
-  // Logic for "thinking" state visualization
-  const isThinkingOnly = message.isStreaming && (!message.text);
-
-  if (isThinkingOnly) {
-    return (
-        <div className={`${styles.messageWrapper} ${styles.assistant}`}>
-            <ThinkingThoughts assistantMessageId={message.id} />
-        </div>
-    );
-  }
+  const effectiveMessage = useMemo(() => {
+      if (activeStream) {
+          return {
+              ...message,
+              text: activeStream.text || "",
+              isStreaming: true
+          };
+      }
+      return message;
+  }, [message, activeStream?.text, !!activeStream]);
 
   return (
     <>
       <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
         <div className={styles.contentWrapper}>
-
-          {message.attachments && message.attachments.length > 0 && (
-              <MessageAttachments attachments={message.attachments} />
+          {!isUser && (
+              <ThinkingThoughts message={effectiveMessage} />
           )}
-
-          <MessageContent
-            message={message}
-            isEditing={isEditing}
-            highlightTerm={highlightTerm}
-            onSave={handleSaveContent}
-            onCancel={actions.onCancelEdit}
-          />
-
-          <MessageMeta message={message} showMetrics={showGenerationMetrics} isEditing={isEditing} />
-
+          {effectiveMessage.attachments && effectiveMessage.attachments.length > 0 && (
+              <MessageAttachments attachments={effectiveMessage.attachments} />
+          )}
+          {(effectiveMessage.text !== "" || isEditing || effectiveMessage.error || effectiveMessage.isStreaming) && (
+              <MessageContent
+                message={effectiveMessage}
+                isEditing={isEditing}
+                highlightTerm={highlightTerm}
+                onSave={handleSaveContent}
+                onCancel={actions.onCancelEdit}
+                onViewSource={setViewingSource}
+              />
+          )}
+          <MessageMeta message={effectiveMessage} showMetrics={showGenerationMetrics} isEditing={isEditing} />
           {!isEditing && !isUser && (
-              <Sources message={message} onViewSource={setViewingSource} />
+              <Sources message={effectiveMessage} onViewSource={setViewingSource} />
           )}
-
           <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
             <div className={styles.messageActions}>
-                {branchInfo && branchInfo.total > 1 && message.parentId && !isEditing && (
+                {branchInfo && branchInfo.total > 1 && effectiveMessage.parentId && !isEditing && (
                   <BranchControls
                     current={branchInfo.current}
                     total={branchInfo.total}
@@ -112,7 +114,7 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
 
                 {!isEditing && (
                    <MessageActions
-                      message={message}
+                      message={effectiveMessage}
                       isLastInTurn={isLastInTurn}
                       isFeedbackSending={isFeedbackSending}
                       onRegenerate={actions.onRegenerate}

@@ -20,6 +20,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.core.task.TaskDecorator;
+import org.springframework.core.task.support.TaskExecutorAdapter;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.http.codec.json.Jackson2JsonDecoder;
 import org.springframework.http.codec.json.Jackson2JsonEncoder;
@@ -104,25 +105,36 @@ public class AppConfig {
     @Bean
     @Primary
     public AsyncTaskExecutor applicationTaskExecutor() {
-        return createExecutor(executorProperties.application());
+        return createVirtualThreadExecutor(executorProperties.application());
     }
 
     @Bean
     public AsyncTaskExecutor llmTaskExecutor() {
-        return createExecutor(executorProperties.llm());
+        return createVirtualThreadExecutor(executorProperties.llm());
     }
 
     @Bean
     public AsyncTaskExecutor databaseTaskExecutor() {
-        return createExecutor(executorProperties.database());
+        return createVirtualThreadExecutor(executorProperties.database());
     }
 
     @Bean
     public AsyncTaskExecutor indexingTaskExecutor() {
-        return createExecutor(executorProperties.indexing());
+        return createVirtualThreadExecutor(executorProperties.indexing());
     }
 
-    private AsyncTaskExecutor createExecutor(ExecutorProperties.TaskExecutor props) {
+    private AsyncTaskExecutor createVirtualThreadExecutor(ExecutorProperties.TaskExecutor props) {
+        var factory = Executors.newThreadPerTaskExecutor(
+                Thread.ofVirtual()
+                        .name(props.threadNamePrefix(), 0)
+                        .factory()
+        );
+        TaskExecutorAdapter adapter = new TaskExecutorAdapter(factory);
+        adapter.setTaskDecorator(new ContextAwareTaskDecorator());
+        return adapter;
+    }
+
+    private AsyncTaskExecutor createPlatformExecutor(ExecutorProperties.TaskExecutor props) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(props.corePoolSize());
         executor.setMaxPoolSize(props.maxPoolSize());

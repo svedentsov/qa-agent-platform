@@ -360,7 +360,8 @@ export const KnowledgeBasePage: FC = () => {
                 </div>
                 <div className={styles.filterRight}>
                     <button className={styles.configBtn} onClick={handleOpenConfig}>
-                        <Settings size={20} />
+                        <Settings size={18} />
+                        <span>Конфигурация</span>
                     </button>
                 </div>
             </div>
@@ -391,9 +392,11 @@ export const KnowledgeBasePage: FC = () => {
             </div>
             <div className={styles.footer}>
                 <span className={styles.footerItem}>Размер: {stats.sizeInKB} KB</span>
-                <span className={styles.footerItem}>Файлы: {stats.totalFiles}</span>
-                <span className={styles.footerItem}>Индексировано: {stats.indexedCount}</span>
-                <span className={styles.footerItem}>Ошибка: {stats.errorCount}</span>
+                <div className={styles.footerRight}>
+                    <span className={styles.footerItem}>Файлы: {stats.totalFiles}</span>
+                    <span className={styles.footerItem}>Индексировано: {stats.indexedCount}</span>
+                    <span className={styles.footerItem}>Ошибка: {stats.errorCount}</span>
+                </div>
             </div>
             <KnowledgeConfigPanel isOpen={isConfigOpen} onClose={handleCloseConfig} />
         </div>

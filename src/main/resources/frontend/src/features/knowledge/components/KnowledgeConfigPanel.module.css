@@ -178,6 +178,22 @@
     gap: 0.5rem;
 }
 
+.labelWithTooltip {
+    cursor: help;
+    border-bottom: 1px dashed hsl(var(--muted-foreground) / 0.4);
+    padding-bottom: 1px;
+    transition: border-color 0.2s;
+}
+
+.labelWithTooltip:hover {
+    border-color: hsl(var(--primary) / 0.6);
+}
+
+.labelTooltipDisabled {
+    pointer-events: none;
+    cursor: default;
+}
+
 .labelHint {
     font-size: 0.75rem;
     color: hsl(var(--muted-foreground));

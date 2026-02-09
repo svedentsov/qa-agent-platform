@@ -5,7 +5,7 @@ export interface TaskState {
   taskId: string | null;
   sessionId: string;
   statusText: string | null;
-  thinkingSteps: Map<string, ThinkingStep>;
+  thinkingSteps: ThinkingStep[];
   startTime: number | null;
   text: string;
 }
@@ -32,7 +32,7 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
         taskId: null,
         sessionId: sessionId,
         statusText: "Анализирую ваш запрос...",
-        thinkingSteps: new Map(),
+        thinkingSteps: [],
         startTime: Date.now(),
         text: '',
       });

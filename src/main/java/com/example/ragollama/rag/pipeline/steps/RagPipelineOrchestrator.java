@@ -1,6 +1,7 @@
 package com.example.ragollama.rag.pipeline.steps;
 
 import com.example.ragollama.monitoring.AuditLoggingService.AuditLoggingService;
+import com.example.ragollama.orchestration.dto.UniversalResponse;
 import com.example.ragollama.rag.api.dto.StreamingResponsePart;
 import com.example.ragollama.rag.domain.RagResponseProcessor;
 import com.example.ragollama.rag.domain.model.QueryFormationStep;
@@ -23,7 +24,9 @@ import reactor.core.publisher.SignalType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Slf4j
 @Service
@@ -34,15 +37,30 @@ public class RagPipelineOrchestrator {
     private final TaskLifecycleService taskLifecycleService;
     private final MetricService metricService;
     private final RagResponseProcessor responseProcessor;
-    private final GenerationStep generationStep;
-    private final List<RagPipelineStep> pipelineSteps;
 
-    public RagPipelineOrchestrator(List<RagPipelineStep> allPipelineSteps,
-                                   RagPostProcessingOrchestrator postProcessingOrchestrator,
-                                   AuditLoggingService auditLoggingService,
-                                   TaskLifecycleService taskLifecycleService,
-                                   MetricService metricService,
-                                   RagResponseProcessor responseProcessor) {
+    private final List<RagPipelineStep> preGenerationSteps;
+    private final GenerationStep generationStep;
+
+    // Маппинг имен классов шагов в читаемые названия для UI
+    private static final Map<Class<?>, String> STEP_NAMES = Map.of(
+            PromptGuardStep.class, "Проверка безопасности запроса",
+            QueryProcessingStep.class, "Анализ и оптимизация запроса",
+            RetrievalStep.class, "Поиск в базе знаний",
+            RerankingStep.class, "Переранжирование результатов",
+            GraphExpansionStep.class, "Поиск связей в графе",
+            ContextExpansionStep.class, "Расширение контекста",
+            ContextualCompressionStep.class, "Сжатие контекста",
+            AugmentationStep.class, "Формирование финального промпта"
+    );
+
+    public RagPipelineOrchestrator(
+            List<RagPipelineStep> allPipelineSteps,
+            RagPostProcessingOrchestrator postProcessingOrchestrator,
+            AuditLoggingService auditLoggingService,
+            TaskLifecycleService taskLifecycleService,
+            MetricService metricService,
+            RagResponseProcessor responseProcessor) {
+
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
@@ -51,19 +69,27 @@ public class RagPipelineOrchestrator {
 
         List<RagPipelineStep> sortedSteps = new ArrayList<>(allPipelineSteps);
         AnnotationAwareOrderComparator.sort(sortedSteps);
-        this.pipelineSteps = sortedSteps.stream()
-                .filter(step -> !(step instanceof GenerationStep) && !(step instanceof ResponseValidationStep))
+
+        this.generationStep = (GenerationStep) sortedSteps.stream()
+                .filter(step -> step instanceof GenerationStep)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("GenerationStep is required but not found in context"));
+
+        this.preGenerationSteps = sortedSteps.stream()
+                .filter(step -> !(step instanceof GenerationStep)
+                        && !(step instanceof ResponseValidationStep)
+                        && !(step instanceof RobustGenerationCompositeStep))
                 .toList();
-        this.generationStep = (GenerationStep) allPipelineSteps.stream()
-                .filter(GenerationStep.class::isInstance).findFirst()
-                .orElseThrow(() -> new IllegalStateException("GenerationStep not found"));
     }
 
     public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds) {
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
-            return executePipeline(initialContext)
+
+            // Передаем taskId для трекинга шагов
+            return executePipeline(initialContext, taskId)
+                    .flatMap(context -> generationStep.process(context))
                     .doOnNext(finalContext -> {
                         if (finalContext.finalAnswer() != null) {
                             triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
@@ -75,12 +101,29 @@ public class RagPipelineOrchestrator {
         });
     }
 
-    private Mono<RagFlowContext> executePipeline(RagFlowContext initialContext) {
-        return Flux.fromIterable(pipelineSteps)
+    private Mono<RagFlowContext> executePipeline(RagFlowContext initialContext, UUID taskId) {
+        return Flux.fromIterable(preGenerationSteps)
                 .reduce(Mono.just(initialContext), (contextMono, step) ->
-                        contextMono.flatMap(ctx ->
-                                metricService.recordTimer("rag.step." + step.getClass().getSimpleName(), () -> step.process(ctx))
-                        )
+                        contextMono.flatMap(ctx -> {
+                            // 1. Определяем имя шага
+                            String stepName = STEP_NAMES.getOrDefault(step.getClass(), step.getClass().getSimpleName());
+
+                            // 2. Отправляем событие "Начало шага" (RUNNING)
+                            taskLifecycleService.emitEvent(taskId,
+                                    new UniversalResponse.ThinkingThought(stepName, UniversalResponse.ThoughtStatus.RUNNING));
+
+                            // 3. Выполняем шаг с замером метрик
+                            return metricService.recordTimer("rag.step." + step.getClass().getSimpleName(), () -> step.process(ctx))
+                                    .doOnSuccess(resultCtx -> {
+                                        // 4. Отправляем событие "Конец шага" (COMPLETED)
+                                        taskLifecycleService.emitEvent(taskId,
+                                                new UniversalResponse.ThinkingThought(stepName, UniversalResponse.ThoughtStatus.COMPLETED));
+                                    })
+                                    .doOnError(e -> {
+                                        // Опционально: можно отправлять статус FAILED, но пока просто логируем
+                                        log.error("Шаг {} завершился ошибкой: {}", stepName, e.getMessage());
+                                    });
+                        })
                 )
                 .flatMap(mono -> mono);
     }
@@ -89,29 +132,31 @@ public class RagPipelineOrchestrator {
         return Flux.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
+            AtomicReference<ResponseAccumulator> accumulatorRef = new AtomicReference<>(new ResponseAccumulator());
+            return executePipeline(initialContext, taskId)
+                    .flatMapMany(context -> {
+                        // Перед генерацией сообщаем, что начинаем отвечать
+                        taskLifecycleService.emitEvent(taskId,
+                                new UniversalResponse.ThinkingThought("Генерация ответа", UniversalResponse.ThoughtStatus.RUNNING));
 
-            List<RagPipelineStep> preGenSteps = pipelineSteps.stream()
-                    .filter(step -> !(step instanceof RobustGenerationCompositeStep))
-                    .toList();
-
-            return executeSteps(initialContext, preGenSteps).flatMapMany(context -> {
-                ResponseAccumulator accumulator = new ResponseAccumulator();
-                // ИСПРАВЛЕНИЕ: Передаем context.allDocuments() в генератор потока
-                return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context))
-                        .doOnNext(part -> accumulator.append(part))
-                        .doFinally(signal -> finalizeStream(signal, accumulator, context, query, requestId, taskId, sessionId));
-            });
+                        return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context))
+                                .doOnNext(part -> accumulatorRef.get().append(part))
+                                .doFinally(signal -> {
+                                    // Завершаем шаг генерации
+                                    taskLifecycleService.emitEvent(taskId, new UniversalResponse.ThinkingThought("Генерация ответа", UniversalResponse.ThoughtStatus.COMPLETED));
+                                    finalizeStream(signal, accumulatorRef.get(), context, query, requestId, taskId, sessionId);
+                                });
+                    });
         });
-    }
-
-    private Mono<RagFlowContext> executeSteps(RagFlowContext initial, List<RagPipelineStep> steps) {
-        return Flux.fromIterable(steps)
-                .reduce(Mono.just(initial), (contextMono, step) -> contextMono.flatMap(step::process))
-                .flatMap(mono -> mono);
     }
 
     private void finalizeStream(SignalType signal, ResponseAccumulator accumulator, RagFlowContext context,
                                 String query, String requestId, UUID taskId, UUID sessionId) {
+        if (signal != SignalType.ON_COMPLETE) {
+            log.warn("Поток генерации завершился сигналом: {}. Постобработка может быть неполной.", signal);
+            return;
+        }
+
         String rawAnswer = accumulator.getFullText();
         String cleanAnswer = responseProcessor.extractFinalAnswer(rawAnswer);
         String finalPrompt = accumulator.getFinalPrompt() != null ? accumulator.getFinalPrompt() :
@@ -133,7 +178,9 @@ public class RagPipelineOrchestrator {
     private void triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
                                        RagAnswer answer, List<org.springframework.ai.document.Document> documents, String promptContent) {
         auditLoggingService.logInteraction(requestId, taskId, sessionId, query, answer.sourceCitations(),
-                promptContent, answer.answer(), answer.queryFormationHistory()).subscribe();
+                        promptContent, answer.answer(), answer.queryFormationHistory())
+                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .subscribe();
 
         postProcessingOrchestrator.process(new RagProcessingContext(requestId, query, documents,
                 new org.springframework.ai.chat.prompt.Prompt(promptContent), answer, sessionId));
@@ -153,18 +200,24 @@ public class RagPipelineOrchestrator {
         private String modelName;
 
         void append(StreamingResponsePart part) {
-            if (part instanceof StreamingResponsePart.Content content) {
-                textBuilder.append(content.text());
-            } else if (part instanceof StreamingResponsePart.Sources sources) {
-                citations.addAll(sources.sources());
-                if (sources.finalPrompt() != null) this.finalPrompt = sources.finalPrompt();
-            } else if (part instanceof StreamingResponsePart.Statistics stats) {
-                this.totalTokens = stats.totalTokens();
-                this.durationMs = stats.durationMs();
-                this.modelName = stats.model();
+            switch (part) {
+                case StreamingResponsePart.Content content -> textBuilder.append(content.text());
+                case StreamingResponsePart.Sources sources -> {
+                    citations.addAll(sources.sources());
+                    if (sources.finalPrompt() != null) this.finalPrompt = sources.finalPrompt();
+                }
+                case StreamingResponsePart.Statistics stats -> {
+                    this.totalTokens = stats.totalTokens();
+                    this.durationMs = stats.durationMs();
+                    this.modelName = stats.model();
+                }
+                default -> {
+                }
             }
         }
 
-        String getFullText() { return textBuilder.toString(); }
+        String getFullText() {
+            return textBuilder.toString();
+        }
     }
 }
