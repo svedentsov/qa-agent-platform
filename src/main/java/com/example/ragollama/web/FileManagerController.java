@@ -60,4 +60,21 @@ public class FileManagerController {
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
     }
+
+    @PutMapping(value = "/{fileId}/content", consumes = MediaType.TEXT_PLAIN_VALUE)
+    @Operation(summary = "Обновить содержимое файла")
+    public Mono<ResponseEntity<FileMetadata>> updateFileContent(
+            @PathVariable UUID fileId,
+            @RequestBody String content) {
+        return fileManagerService.updateFileContent(fileId, content)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/{fileId}/reindex")
+    @Operation(summary = "Переиндексировать файл")
+    public Mono<ResponseEntity<Void>> reindexFile(@PathVariable UUID fileId) {
+        return fileManagerService.reindexFile(fileId)
+                .thenReturn(ResponseEntity.ok().build());
+    }
 }

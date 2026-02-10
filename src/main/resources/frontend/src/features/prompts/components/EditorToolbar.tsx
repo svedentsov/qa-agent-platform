@@ -1,4 +1,4 @@
-import React, { FC, DragEvent } from 'react';
+import React, { FC } from 'react';
 import { FileCode2, X, Save, RotateCcw, GitCompare, Download, Copy, Check } from 'lucide-react';
 import { usePromptStore } from '../usePromptStore';
 import { Tooltip } from '../../../components/Tooltip';
@@ -19,40 +19,17 @@ interface EditorToolbarProps {
 export const EditorToolbar: FC<EditorToolbarProps> = ({
     onSave, onReset, onDownload, onCopy, isSaving, isResetting, showDiff, onToggleDiff, isCopied
 }) => {
-    const { tabs, activeTabId, previewTabId, setActiveTab, closeTab, moveTab } = usePromptStore();
+    const { tabs, activeTabId, setActiveTab, closeTab } = usePromptStore();
     const activeTab = tabs.find(t => t.id === activeTabId);
-
-    const handleDragStart = (e: DragEvent<HTMLDivElement>, index: number) => {
-        e.dataTransfer.setData('text/plain', index.toString());
-        e.dataTransfer.effectAllowed = 'move';
-    };
-
-    const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-    };
-
-    const handleDrop = (e: DragEvent<HTMLDivElement>, targetIndex: number) => {
-        e.preventDefault();
-        const sourceIndexStr = e.dataTransfer.getData('text/plain');
-        if (sourceIndexStr) {
-            const sourceIndex = parseInt(sourceIndexStr, 10);
-            moveTab(sourceIndex, targetIndex);
-        }
-    };
 
     return (
         <div className={styles.toolbar}>
             <div className={`${styles.tabsContainer} customScrollbar`}>
-                {tabs.map((tab, index) => (
+                {tabs.map((tab) => (
                     <div
                         key={tab.id}
-                        className={`${styles.tab} ${tab.id === activeTabId ? styles.active : ''} ${tab.id === previewTabId ? styles.preview : ''}`}
+                        className={`${styles.tab} ${tab.id === activeTabId ? styles.active : ''} ${tab.isPreview ? styles.preview : ''}`}
                         onClick={() => setActiveTab(tab.id)}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, index)}
-                        onDragOver={handleDragOver}
-                        onDrop={(e) => handleDrop(e, index)}
                     >
                         {tab.isDirty ? (
                              <div className={styles.indicator} />

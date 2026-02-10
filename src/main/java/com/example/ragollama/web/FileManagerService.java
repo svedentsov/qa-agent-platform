@@ -208,6 +208,66 @@ public class FileManagerService {
                 });
     }
 
+    @Transactional
+    public Mono<FileMetadata> updateFileContent(UUID fileId, String content) {
+        String username = getCurrentUsername();
+        return fileMetadataRepository.findById(fileId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
+                .flatMap(metadata -> {
+                    if (!metadata.getUserName().equals(username)) {
+                        return Mono.error(new AccessDeniedException("Доступ запрещен."));
+                    }
+                    return Mono.fromCallable(() -> {
+                        Path filePath = Path.of(metadata.getFilePath());
+                        Files.writeString(filePath, content);
+                        long newSize = Files.size(filePath);
+                        metadata.setFileSize(newSize);
+                        metadata.setUpdatedAt(OffsetDateTime.now());
+                        return metadata;
+                    }).subscribeOn(Schedulers.boundedElastic());
+                })
+                .flatMap(fileMetadataRepository::save)
+                .doOnSuccess(updatedMetadata -> {
+                    log.info("Файл {} обновлен. Переиндексация...", updatedMetadata.getFileName());
+                    IndexingRequest indexingRequest = new IndexingRequest(
+                            updatedMetadata.getId().toString(),
+                            updatedMetadata.getFileName(),
+                            content,
+                            Map.of("doc_type", "user_file", "user", updatedMetadata.getUserName())
+                    );
+                    indexingPipelineService.process(indexingRequest).subscribe(
+                            null,
+                            error -> log.error("Ошибка при фоновой переиндексации файла {}", updatedMetadata.getFileName(), error)
+                    );
+                });
+    }
+
+    @Transactional
+    public Mono<Void> reindexFile(UUID fileId) {
+        String username = getCurrentUsername();
+        return fileMetadataRepository.findById(fileId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
+                .flatMap(metadata -> {
+                    if (!metadata.getUserName().equals(username)) {
+                        return Mono.error(new AccessDeniedException("Доступ запрещен."));
+                    }
+                    return Mono.fromCallable(() ->
+                            contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
+                    ).subscribeOn(Schedulers.boundedElastic())
+                            .flatMap(content -> {
+                                log.info("Файл {} отправлен на переиндексацию...", metadata.getFileName());
+                                IndexingRequest indexingRequest = new IndexingRequest(
+                                        metadata.getId().toString(),
+                                        metadata.getFileName(),
+                                        content,
+                                        Map.of("doc_type", "user_file", "user", metadata.getUserName())
+                                );
+                                return indexingPipelineService.process(indexingRequest);
+                            });
+                })
+                .then();
+    }
+
     private void validateFile(FilePart filePart) {
         String mimeType = filePart.headers().getContentType() != null ? filePart.headers().getContentType().toString() : "";
         if (!properties.getAllowedMimeTypes().contains(mimeType)) {

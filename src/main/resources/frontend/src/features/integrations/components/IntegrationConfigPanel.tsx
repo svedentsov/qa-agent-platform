@@ -60,6 +60,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         if (!isOpen) return;
 
         const init = async () => {
+            setFormData(INITIAL_DATA);
             setCustomParamsState({});
 
             if (integrationId) {
@@ -101,6 +102,20 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
 
         init();
     }, [isOpen, integrationId, initialType]);
+
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && isOpen) {
+                onClose();
+            }
+        };
+        if (isOpen) {
+            document.addEventListener('keydown', handleKeyDown);
+            return () => {
+                document.removeEventListener('keydown', handleKeyDown);
+            };
+        }
+    }, [isOpen, onClose]);
 
     useEffect(() => {
         setFormData(prev => ({

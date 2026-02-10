@@ -21,6 +21,20 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
         }
     }, [isOpen]);
 
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && isOpen) {
+                onClose();
+            }
+        };
+        if (isOpen) {
+            document.addEventListener('keydown', handleKeyDown);
+            return () => {
+                document.removeEventListener('keydown', handleKeyDown);
+            };
+        }
+    }, [isOpen, onClose]);
+
     const handlePull = async () => {
         if (!modelName.trim()) return;
 

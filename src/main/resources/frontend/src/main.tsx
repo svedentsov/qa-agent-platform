@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 
 import { WelcomePage } from './pages/WelcomePage';
-import { FileManagerPage } from './features/file-manager/FileManagerPage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { DocsPage } from './pages/DocsPage';
 import { PromptEditorPage } from './features/prompts/PromptEditorPage';
@@ -17,7 +16,6 @@ import { KnowledgeBasePage } from './features/knowledge/KnowledgeBasePage';
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
 import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
-import { FileManagerHeaderToolbar } from './features/file-manager/components/FileManagerHeaderToolbar';
 import { IntegrationsPageToolbar } from './features/integrations/components/IntegrationsPageToolbar';
 import { ModelsPageToolbar } from './features/models/components/ModelsPageToolbar';
 
@@ -39,7 +37,6 @@ const queryClient = new QueryClient({
 });
 
 const routes = [
-    { path: '/files', PageComponent: FileManagerPage, ToolbarComponent: FileManagerHeaderToolbar },
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
@@ -51,7 +48,13 @@ const routes = [
 ];
 
 const PageRouter = () => {
-    const { pathname, sessionId } = useRouter();
+    const { pathname, sessionId, navigate } = useRouter();
+
+    // Перенаправление со старого URL /files на /knowledge
+    if (pathname.startsWith('/files')) {
+        navigate('/knowledge');
+        return null;
+    }
 
     if (pathname.startsWith('/chat') || pathname === '/') {
         return (

@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { MessageSquare, Files, Shapes, Terminal, Brain, Settings, Plug, BookOpen } from 'lucide-react';
+import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
@@ -63,7 +63,6 @@ export const RootSidebar: React.FC = () => {
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/knowledge", label: "База знаний", icon: <BookOpen size={20} /> },
-        { href: "/files", label: "Файлы", icon: <Files size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },
         { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },

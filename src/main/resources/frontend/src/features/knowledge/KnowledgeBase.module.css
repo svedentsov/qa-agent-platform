@@ -303,6 +303,12 @@
     font-family: var(--font-family-mono);
 }
 
+.metaCell {
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+}
+
 .actionsCell {
     gap: 0.5rem;
     justify-content: center;

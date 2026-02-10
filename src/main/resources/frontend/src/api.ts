@@ -198,6 +198,12 @@ export const api = {
         body: JSON.stringify(fileIds)
     })),
     getFileContent: (fileId: string) => handleApi(() => apiClientText(`/files/${fileId}/content`)),
+    updateFileContent: (fileId: string, content: string) => handleApi(() => apiClient<FileDto>(`/files/${fileId}/content`, {
+        method: 'PUT',
+        body: content,
+        headers: { 'Content-Type': 'text/plain' }
+    })),
+    reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, { method: 'POST' })),
 
     getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
     testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, {
