@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { CheckCircle, AlertCircle, X, Loader } from 'lucide-react';
+import { CheckCircle, AlertCircle, Loader } from 'lucide-react';
 import { UploadProgress } from '../../../types';
 import { FileTypeIcon } from '../../../components/FileTypeIcon';
 import { formatFileSize } from '../../../utils/formatters';

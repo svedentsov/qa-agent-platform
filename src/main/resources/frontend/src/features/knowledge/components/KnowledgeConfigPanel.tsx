@@ -3,104 +3,19 @@ import { X, Loader2, Save, Settings } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, SystemSettingsMap } from '../../../api';
-import { Tooltip } from '../../../components/Tooltip';
+import { ConfigLabel, SliderField, NumberInputField } from './config';
+import {
+    SETTING_KEYS,
+    ARRANGEMENT_OPTIONS,
+    DEFAULT_VALUES,
+} from '../config/config.constants';
+import { validateField } from '../config/config.validation';
 import styles from './KnowledgeConfigPanel.module.css';
 
 interface KnowledgeConfigPanelProps {
     isOpen: boolean;
     onClose: () => void;
 }
-
-const ARRANGEMENT_OPTIONS = [
-    { value: 'sandwich', label: 'Sandwich (лучшие с обеих сторон)' },
-    { value: 'recency', label: 'Recency (новые сначала)' },
-    { value: 'passthrough', label: 'Passthrough (как есть)' },
-];
-
-const SETTING_KEYS = {
-    EMBEDDING_MODEL: 'spring.ai.ollama.embedding.options.model',
-    TOP_K: 'app.rag.retrieval.hybrid.vector-search.top-k',
-    SIMILARITY_THRESHOLD: 'app.rag.retrieval.hybrid.vector-search.similarity-threshold',
-    ALPHA: 'app.rag.retrieval.hybrid.alpha',
-    RERANKING_ENABLED: 'app.reranking.enabled',
-    CHUNK_SIZE: 'app.ingestion.chunking.default-chunk-size',
-    CHUNK_OVERLAP: 'app.ingestion.chunking.chunk-overlap',
-    ARRANGEMENT: 'app.rag.arrangement-strategy',
-} as const;
-
-const RUSSIAN_LABELS: Record<string, string> = {
-    [SETTING_KEYS.EMBEDDING_MODEL]: 'Модель эмбеддингов',
-    [SETTING_KEYS.TOP_K]: 'Top K',
-    [SETTING_KEYS.SIMILARITY_THRESHOLD]: 'Порог схожести',
-    [SETTING_KEYS.ALPHA]: 'Вес гибридного поиска',
-    [SETTING_KEYS.RERANKING_ENABLED]: 'Переранжирование',
-    [SETTING_KEYS.CHUNK_SIZE]: 'Размер фрагмента',
-    [SETTING_KEYS.CHUNK_OVERLAP]: 'Перекрытие',
-    [SETTING_KEYS.ARRANGEMENT]: 'Расположение',
-};
-
-const TOOLTIP_INFO: Record<string, { name: string; description: string }> = {
-    [SETTING_KEYS.EMBEDDING_MODEL]: {
-        name: 'Embedding Model',
-        description: 'Модель нейронной сети, которая преобразует текст в векторные представления (эмбеддинги). Эти векторы используются для семантического поиска похожих документов. Рекомендуется использовать модель, совместимую с выбранной LLM.'
-    },
-    [SETTING_KEYS.TOP_K]: {
-        name: 'Top K',
-        description: 'Максимальное количество документов, которые будут извлечены из базы знаний для ответа на запрос. Большее значение дает больше контекста, но увеличивает время обработки и может ввести лишнюю информацию. Оптимально: 3-7 документов.'
-    },
-    [SETTING_KEYS.SIMILARITY_THRESHOLD]: {
-        name: 'Similarity Threshold',
-        description: 'Минимальное значение косинусной схожести (от 0.0 до 1.0), при котором документ считается релевантным. Документы с меньшей схожестью отбрасываются. Высокое значение (0.8+) дает точные, но меньше результатов. Низкое значение (0.5+) дает больше результатов, но с меньшей релевантностью.'
-    },
-    [SETTING_KEYS.ALPHA]: {
-        name: 'Hybrid Search Weight (Alpha)',
-        description: 'Коэффициент балансировки между полнотекстовым поиском (FTS) и векторным поиском. Значение 0.0 — только полнотекстовый поиск (точное совпадение слов). Значение 1.0 — только семантический векторный поиск (по смыслу). Значение 0.5 — равный вес обоих методов. Рекомендуется 0.7 для большинства случаев.'
-    },
-    [SETTING_KEYS.RERANKING_ENABLED]: {
-        name: 'Reranking',
-        description: 'Двухэтапная система поиска: сначала извлекается больший набор кандидатов (Top K), затем модель переранжирования переоценивает их релевантность и оставляет только лучшие. Значительно улучшает качество результатов при небольшом увеличении времени ответа.'
-    },
-    [SETTING_KEYS.CHUNK_SIZE]: {
-        name: 'Chunk Size',
-        description: 'Размер каждого фрагмента текста при разбиении документов (в символах). Меньшие фрагменты (256-512) дают более точное соответствие запросу, но теряют широкий контекст. Большие фрагменты (1024+) сохраняют больше контекста, но могут содержать нерелевантную информацию. Рекомендуется 512-1024.'
-    },
-    [SETTING_KEYS.CHUNK_OVERLAP]: {
-        name: 'Chunk Overlap',
-        description: 'Количество символов перекрытия между соседними фрагментами. Перекрытие помогает сохранить контекст на границах фрагментов и не потерять важную информацию. Рекомендуется 10-20% от размера фрагмента. Не должен превышать размер фрагмента.'
-    },
-    [SETTING_KEYS.ARRANGEMENT]: {
-        name: 'Arrangement Strategy',
-        description: 'Стратегия упорядочивания извлеченных документов перед отправкой в LLM:\n• Sandwich — наиболее релевантные документы помещаются в начало и конец контекста (лучшее качество)\n• Recency — документы сортируются по времени создания (новые сначала)\n• Passthrough — сохраняется порядок, полученный от поисковой системы'
-    },
-};
-
-const DEFAULT_VALUES: Record<string, string> = {
-    [SETTING_KEYS.EMBEDDING_MODEL]: 'nomic-embed-text',
-    [SETTING_KEYS.TOP_K]: '5',
-    [SETTING_KEYS.SIMILARITY_THRESHOLD]: '0.7',
-    [SETTING_KEYS.ALPHA]: '0.7',
-    [SETTING_KEYS.RERANKING_ENABLED]: 'true',
-    [SETTING_KEYS.CHUNK_SIZE]: '512',
-    [SETTING_KEYS.CHUNK_OVERLAP]: '64',
-    [SETTING_KEYS.ARRANGEMENT]: 'sandwich',
-};
-
-const VALIDATION_LIMITS = {
-    [SETTING_KEYS.TOP_K]: { min: 1, max: 20 },
-    [SETTING_KEYS.SIMILARITY_THRESHOLD]: { min: 0, max: 1 },
-    [SETTING_KEYS.CHUNK_SIZE]: { min: 100, max: 2000 },
-    [SETTING_KEYS.CHUNK_OVERLAP]: { min: 0, max: 512 },
-} as const;
-
-const validateNumber = (key: string, value: string): string | null => {
-    const limits = VALIDATION_LIMITS[key as keyof typeof VALIDATION_LIMITS];
-    if (!limits) return null;
-    const num = parseFloat(value);
-    if (isNaN(num)) return 'Введите число';
-    if (num < limits.min) return `Минимум ${limits.min}`;
-    if (num > limits.max) return `Максимум ${limits.max}`;
-    return null;
-};
 
 export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
     isOpen,
@@ -126,6 +41,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
         staleTime: 1000 * 60 * 5,
     });
 
+    // Initialize draft settings when panel opens
     useEffect(() => {
         if (isOpen && serverSettings) {
             const relevant: SystemSettingsMap = {};
@@ -138,6 +54,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
         }
     }, [isOpen, serverSettings]);
 
+    // Handle escape key and animation
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && isOpen) {
@@ -146,7 +63,6 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
         };
         if (isOpen) {
             document.addEventListener('keydown', handleKeyDown);
-            // Отключаем tooltip на время анимации (400ms)
             setAnimationReady(false);
             const timer = setTimeout(() => setAnimationReady(true), 450);
             return () => {
@@ -166,24 +82,12 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['systemSettings'] });
             setHasChanges(false);
+            toast.success('Настройки сохранены');
         },
         onError: (e: Error) => {
             toast.error(`Ошибка сохранения: ${e.message}`);
         }
     });
-
-    const validateField = (key: string, value: string): string | null => {
-        const numError = validateNumber(key, value);
-        if (numError) return numError;
-        if (key === SETTING_KEYS.CHUNK_OVERLAP) {
-            const chunkSize = parseInt(draftSettings[SETTING_KEYS.CHUNK_SIZE] || DEFAULT_VALUES[SETTING_KEYS.CHUNK_SIZE]);
-            const overlap = parseInt(value);
-            if (overlap >= chunkSize) {
-                return 'Должен быть меньше размера фрагмента';
-            }
-        }
-        return null;
-    };
 
     const handleChange = (key: string, value: string) => {
         setDraftSettings(prev => {
@@ -192,15 +96,34 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                 k => newState[k] !== (serverSettings?.[k] ?? DEFAULT_VALUES[k])
             );
             setHasChanges(changed);
-            const error = validateField(key, value);
+
+            // Validate current field
+            const context = key === SETTING_KEYS.CHUNK_OVERLAP
+                ? { chunkSize: newState[SETTING_KEYS.CHUNK_SIZE] || DEFAULT_VALUES[SETTING_KEYS.CHUNK_SIZE], chunkOverlap: value }
+                : undefined;
+            const error = validateField(key, value, context);
             setErrors(err => ({ ...err, [key]: error || '' }));
+
+            // Re-validate chunk overlap when chunk size changes
             if (key === SETTING_KEYS.CHUNK_SIZE) {
                 const overlapValue = newState[SETTING_KEYS.CHUNK_OVERLAP] || DEFAULT_VALUES[SETTING_KEYS.CHUNK_OVERLAP];
-                const overlapError = validateField(SETTING_KEYS.CHUNK_OVERLAP, overlapValue);
+                const overlapError = validateField(SETTING_KEYS.CHUNK_OVERLAP, overlapValue, {
+                    chunkSize: value,
+                    chunkOverlap: overlapValue
+                });
                 setErrors(err => ({ ...err, [SETTING_KEYS.CHUNK_OVERLAP]: overlapError || '' }));
             }
+
             return newState;
         });
+    };
+
+    const handleBlur = (key: string, value: string) => {
+        const context = key === SETTING_KEYS.CHUNK_OVERLAP
+            ? { chunkSize: draftSettings[SETTING_KEYS.CHUNK_SIZE] || DEFAULT_VALUES[SETTING_KEYS.CHUNK_SIZE], chunkOverlap: value }
+            : undefined;
+        const error = validateField(key, value, context);
+        setErrors(err => ({ ...err, [key]: error || '' }));
     };
 
     const hasErrors = useMemo(() => {
@@ -228,35 +151,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
     };
 
     const getValue = (key: string) => draftSettings[key] ?? DEFAULT_VALUES[key] ?? '';
-    const alphaValue = parseFloat(getValue(SETTING_KEYS.ALPHA) || '0.7');
     const isSaving = saveMutation.isPending;
-
-    const handleBlur = (key: string, value: string) => {
-        const error = validateField(key, value);
-        setErrors(err => ({ ...err, [key]: error || '' }));
-    };
-
-    const renderLabel = (key: string) => {
-        const info = TOOLTIP_INFO[key];
-        const russianLabel = RUSSIAN_LABELS[key] || key;
-        
-        if (!info) {
-            return <label className={styles.label}>{russianLabel}</label>;
-        }
-
-        return (
-            <label className={styles.label}>
-                <Tooltip content={
-                    <div style={{ maxWidth: '280px' }}>
-                        <div style={{ fontWeight: 600, marginBottom: '4px' }}>{info.name}</div>
-                        <div style={{ fontSize: '0.9em', opacity: 0.9 }}>{info.description}</div>
-                    </div>
-                } position="top" disabled={!animationReady}>
-                    <span className={`${styles.labelWithTooltip} ${!animationReady ? styles.labelTooltipDisabled : ''}`}>{russianLabel}</span>
-                </Tooltip>
-            </label>
-        );
-    };
 
     return (
         <>
@@ -284,8 +179,9 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                         </div>
                     ) : (
                         <div className={styles.formContent}>
+                            {/* Embedding Model */}
                             <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.EMBEDDING_MODEL)}
+                                <ConfigLabel settingKey={SETTING_KEYS.EMBEDDING_MODEL} animationReady={animationReady} />
                                 <select
                                     className={styles.select}
                                     value={getValue(SETTING_KEYS.EMBEDDING_MODEL)}
@@ -302,62 +198,50 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                                 </select>
                             </div>
 
-                            <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.TOP_K)}
-                                <div className={styles.sliderRow}>
-                                    <span className={styles.sliderLabel}>1</span>
-                                    <input
-                                        type="range"
-                                        min="1"
-                                        max="20"
-                                        step="1"
-                                        value={parseInt(getValue(SETTING_KEYS.TOP_K) || '5')}
-                                        onChange={(e) => handleChange(SETTING_KEYS.TOP_K, e.target.value)}
-                                        className={styles.slider}
-                                    />
-                                    <span className={styles.sliderLabel}>20</span>
-                                    <span className={styles.sliderValue}>{getValue(SETTING_KEYS.TOP_K)}</span>
-                                </div>
-                            </div>
+                            {/* Top K */}
+                            <SliderField
+                                settingKey={SETTING_KEYS.TOP_K}
+                                value={parseInt(getValue(SETTING_KEYS.TOP_K) || '5')}
+                                min={1}
+                                max={20}
+                                step={1}
+                                leftLabel="1"
+                                rightLabel="20"
+                                animationReady={animationReady}
+                                onChange={(value) => handleChange(SETTING_KEYS.TOP_K, value)}
+                            />
 
-                            <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.SIMILARITY_THRESHOLD)}
-                                <div className={styles.sliderRow}>
-                                    <span className={styles.sliderLabel}>0</span>
-                                    <input
-                                        type="range"
-                                        min="0"
-                                        max="1"
-                                        step="0.1"
-                                        value={parseFloat(getValue(SETTING_KEYS.SIMILARITY_THRESHOLD) || '0.7')}
-                                        onChange={(e) => handleChange(SETTING_KEYS.SIMILARITY_THRESHOLD, e.target.value)}
-                                        className={styles.slider}
-                                    />
-                                    <span className={styles.sliderLabel}>1</span>
-                                    <span className={styles.sliderValue}>{parseFloat(getValue(SETTING_KEYS.SIMILARITY_THRESHOLD)).toFixed(1)}</span>
-                                </div>
-                            </div>
+                            {/* Similarity Threshold */}
+                            <SliderField
+                                settingKey={SETTING_KEYS.SIMILARITY_THRESHOLD}
+                                value={parseFloat(getValue(SETTING_KEYS.SIMILARITY_THRESHOLD) || '0.7')}
+                                min={0}
+                                max={1}
+                                step={0.1}
+                                leftLabel="0"
+                                rightLabel="1"
+                                valueFormatter={(v) => v.toFixed(1)}
+                                animationReady={animationReady}
+                                onChange={(value) => handleChange(SETTING_KEYS.SIMILARITY_THRESHOLD, value)}
+                            />
 
-                            <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.ALPHA)}
-                                <div className={styles.sliderRow}>
-                                    <span className={styles.sliderLabel}>FTS</span>
-                                    <input
-                                        type="range"
-                                        min="0"
-                                        max="1"
-                                        step="0.1"
-                                        value={alphaValue}
-                                        onChange={(e) => handleChange(SETTING_KEYS.ALPHA, e.target.value)}
-                                        className={styles.slider}
-                                    />
-                                    <span className={styles.sliderLabel}>Vec</span>
-                                    <span className={styles.sliderValue}>{alphaValue.toFixed(1)}</span>
-                                </div>
-                            </div>
+                            {/* Alpha */}
+                            <SliderField
+                                settingKey={SETTING_KEYS.ALPHA}
+                                value={parseFloat(getValue(SETTING_KEYS.ALPHA) || '0.7')}
+                                min={0}
+                                max={1}
+                                step={0.1}
+                                leftLabel="FTS"
+                                rightLabel="Vec"
+                                valueFormatter={(v) => v.toFixed(1)}
+                                animationReady={animationReady}
+                                onChange={(value) => handleChange(SETTING_KEYS.ALPHA, value)}
+                            />
 
+                            {/* Reranking */}
                             <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.RERANKING_ENABLED)}
+                                <ConfigLabel settingKey={SETTING_KEYS.RERANKING_ENABLED} animationReady={animationReady} />
                                 <select
                                     className={styles.select}
                                     value={getValue(SETTING_KEYS.RERANKING_ENABLED)}
@@ -368,59 +252,31 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                                 </select>
                             </div>
 
+                            {/* Chunk Size & Overlap */}
                             <div className={styles.row}>
-                                <div className={styles.fieldGroup}>
-                                    <Tooltip content={
-                                        <div style={{ maxWidth: '280px' }}>
-                                            <div style={{ fontWeight: 600, marginBottom: '4px' }}>{TOOLTIP_INFO[SETTING_KEYS.CHUNK_SIZE]?.name}</div>
-                                            <div style={{ fontSize: '0.9em', opacity: 0.9 }}>{TOOLTIP_INFO[SETTING_KEYS.CHUNK_SIZE]?.description}</div>
-                                        </div>
-                                    } position="top" disabled={!animationReady}>
-                                        <label className={`${styles.label} ${styles.labelWithTooltip} ${!animationReady ? styles.labelTooltipDisabled : ''}`}>
-                                            {RUSSIAN_LABELS[SETTING_KEYS.CHUNK_SIZE]} <span className={styles.labelHint}>(100-2000)</span>
-                                        </label>
-                                    </Tooltip>
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        className={`${styles.input} ${errors[SETTING_KEYS.CHUNK_SIZE] ? styles.inputError : ''}`}
-                                        value={getValue(SETTING_KEYS.CHUNK_SIZE)}
-                                        onChange={(e) => handleChange(SETTING_KEYS.CHUNK_SIZE, e.target.value)}
-                                        onBlur={(e) => handleBlur(SETTING_KEYS.CHUNK_SIZE, e.target.value)}
-                                    />
-                                    {errors[SETTING_KEYS.CHUNK_SIZE] && (
-                                        <p className={styles.errorText}>{errors[SETTING_KEYS.CHUNK_SIZE]}</p>
-                                    )}
-                                </div>
-                                <div className={styles.fieldGroup}>
-                                    <Tooltip content={
-                                        <div style={{ maxWidth: '280px' }}>
-                                            <div style={{ fontWeight: 600, marginBottom: '4px' }}>{TOOLTIP_INFO[SETTING_KEYS.CHUNK_OVERLAP]?.name}</div>
-                                            <div style={{ fontSize: '0.9em', opacity: 0.9 }}>{TOOLTIP_INFO[SETTING_KEYS.CHUNK_OVERLAP]?.description}</div>
-                                        </div>
-                                    } position="top" disabled={!animationReady}>
-                                        <label className={`${styles.label} ${styles.labelWithTooltip} ${!animationReady ? styles.labelTooltipDisabled : ''}`}>
-                                            {RUSSIAN_LABELS[SETTING_KEYS.CHUNK_OVERLAP]} <span className={styles.labelHint}>(0-512)</span>
-                                        </label>
-                                    </Tooltip>
-                                    <input
-                                        type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
-                                        className={`${styles.input} ${errors[SETTING_KEYS.CHUNK_OVERLAP] ? styles.inputError : ''}`}
-                                        value={getValue(SETTING_KEYS.CHUNK_OVERLAP)}
-                                        onChange={(e) => handleChange(SETTING_KEYS.CHUNK_OVERLAP, e.target.value)}
-                                        onBlur={(e) => handleBlur(SETTING_KEYS.CHUNK_OVERLAP, e.target.value)}
-                                    />
-                                    {errors[SETTING_KEYS.CHUNK_OVERLAP] && (
-                                        <p className={styles.errorText}>{errors[SETTING_KEYS.CHUNK_OVERLAP]}</p>
-                                    )}
-                                </div>
+                                <NumberInputField
+                                    settingKey={SETTING_KEYS.CHUNK_SIZE}
+                                    value={getValue(SETTING_KEYS.CHUNK_SIZE)}
+                                    error={errors[SETTING_KEYS.CHUNK_SIZE]}
+                                    hint="100-2000"
+                                    animationReady={animationReady}
+                                    onChange={(value) => handleChange(SETTING_KEYS.CHUNK_SIZE, value)}
+                                    onBlur={(value) => handleBlur(SETTING_KEYS.CHUNK_SIZE, value)}
+                                />
+                                <NumberInputField
+                                    settingKey={SETTING_KEYS.CHUNK_OVERLAP}
+                                    value={getValue(SETTING_KEYS.CHUNK_OVERLAP)}
+                                    error={errors[SETTING_KEYS.CHUNK_OVERLAP]}
+                                    hint="0-512"
+                                    animationReady={animationReady}
+                                    onChange={(value) => handleChange(SETTING_KEYS.CHUNK_OVERLAP, value)}
+                                    onBlur={(value) => handleBlur(SETTING_KEYS.CHUNK_OVERLAP, value)}
+                                />
                             </div>
 
+                            {/* Arrangement */}
                             <div className={styles.fieldGroup}>
-                                {renderLabel(SETTING_KEYS.ARRANGEMENT)}
+                                <ConfigLabel settingKey={SETTING_KEYS.ARRANGEMENT} animationReady={animationReady} />
                                 <select
                                     className={styles.select}
                                     value={getValue(SETTING_KEYS.ARRANGEMENT)}

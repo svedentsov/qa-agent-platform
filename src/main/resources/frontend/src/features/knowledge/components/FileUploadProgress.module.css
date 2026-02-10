@@ -74,3 +74,23 @@
 @keyframes spinner-border {
     to { transform: rotate(360deg); }
 }
+
+/* Стили для FileViewerModal */
+.centered {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    flex-grow: 1;
+    padding: 2rem;
+}
+
+.spinner {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0.3em solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spinner-border .75s linear infinite;
+    color: hsl(var(--primary));
+}

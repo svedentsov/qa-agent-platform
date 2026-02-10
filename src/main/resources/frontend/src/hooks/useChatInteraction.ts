@@ -6,7 +6,7 @@ import { Message, ChatSession } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
-import { useFileUpload } from '../features/file-manager/useFileUpload';
+import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
 
 const useFileAttachment = (sessionId: string) => {

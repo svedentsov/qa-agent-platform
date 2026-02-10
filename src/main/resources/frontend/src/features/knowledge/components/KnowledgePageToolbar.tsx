@@ -2,8 +2,7 @@ import React, { FC, useState, useRef, useEffect } from 'react';
 import * as ReactDOM from 'react-dom';
 import { Plus, FileText, Upload } from 'lucide-react';
 import { SearchInput } from '../../../components/SearchInput';
-import { useKnowledgeStore } from '../useKnowledgeStore';
-import { useFileManagerStore } from '../../file-manager/useFileManagerStore';
+import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import styles from './KnowledgePageToolbar.module.css';
 
 interface KnowledgePageToolbarProps {
@@ -12,8 +11,7 @@ interface KnowledgePageToolbarProps {
 }
 
 export const KnowledgePageToolbar: FC<KnowledgePageToolbarProps> = ({ onCreatePage, onUploadFile }) => {
-    const { searchTerm, setSearchTerm } = useKnowledgeStore();
-    const { setSearchTerm: setFileSearchTerm } = useFileManagerStore();
+    const { searchTerm, setSearchTerm } = useFileManagerStore();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -22,7 +20,6 @@ export const KnowledgePageToolbar: FC<KnowledgePageToolbarProps> = ({ onCreatePa
     // Единый поиск для страниц и файлов
     const handleSearchChange = (value: string) => {
         setSearchTerm(value);
-        setFileSearchTerm(value);
     };
 
     const updateMenuPosition = () => {

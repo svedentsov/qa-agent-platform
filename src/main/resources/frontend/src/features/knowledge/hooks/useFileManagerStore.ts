@@ -1,5 +1,9 @@
 import { create } from 'zustand';
 
+/**
+ * Единый стор для управления поиском и состоянием drag-and-drop.
+ * Используется в FileManager и KnowledgeBase.
+ */
 interface FileManagerState {
   searchTerm: string;
   isDragging: boolean;
