@@ -153,6 +153,43 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
 }
 
 export const api = {
+    // Generic HTTP methods for use by other modules
+    get: async <T>(endpoint: string, options?: { params?: Record<string, any> }): Promise<{ data: T }> => {
+        let url = endpoint;
+        if (options?.params) {
+            const queryParams = new URLSearchParams();
+            Object.entries(options.params).forEach(([key, value]) => {
+                if (value !== undefined && value !== null) {
+                    queryParams.append(key, String(value));
+                }
+            });
+            const queryString = queryParams.toString();
+            if (queryString) {
+                url = `${endpoint}?${queryString}`;
+            }
+        }
+        const response = await handleApi(() => apiClient<T>(url));
+        return { data: response };
+    },
+    post: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+        const response = await handleApi(() => apiClient<T>(endpoint, {
+            method: 'POST',
+            body: data ? JSON.stringify(data) : undefined
+        }));
+        return { data: response };
+    },
+    put: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+        const response = await handleApi(() => apiClient<T>(endpoint, {
+            method: 'PUT',
+            body: data ? JSON.stringify(data) : undefined
+        }));
+        return { data: response };
+    },
+    delete: async <T>(endpoint: string): Promise<{ data: T }> => {
+        const response = await handleApi(() => apiClient<T>(endpoint, { method: 'DELETE' }));
+        return { data: response };
+    },
+
     getChatSessions: (query?: string) => {
         const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
         return handleApi(() => apiClient<ChatSession[]>(endpoint));

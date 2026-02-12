@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -106,6 +105,9 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         }
         if (ex instanceof ResourceNotFoundException e) {
             return createProblemDetail(HttpStatus.NOT_FOUND, "Resource Not Found", e.getMessage());
+        }
+        if (ex instanceof NotFoundException e) {
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", e.getMessage());
         }
         if (ex instanceof TaskNotFoundException e) {
             return createProblemDetail(HttpStatus.NOT_FOUND, "Task Not Found", e.getMessage());

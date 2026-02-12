@@ -12,6 +12,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models/ModelsPage';
 import { KnowledgeBasePage } from './features/knowledge/KnowledgeBasePage';
+import { TestCasesPage, ProjectDetailPage, DraftEditorPage, TestCaseDetailPage } from './features/testcases';
 
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
@@ -44,6 +45,7 @@ const routes = [
     { path: '/models', PageComponent: ModelsPage, ToolbarComponent: ModelsPageToolbar },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
+    { path: '/test-cases', PageComponent: TestCasesPage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
@@ -63,6 +65,21 @@ const PageRouter = () => {
                 {sessionId ? <ChatApp sessionId={sessionId} /> : <WelcomePage />}
             </div>
         );
+    }
+
+    // Детали проекта тест-кейсов
+    if (pathname.startsWith('/test-cases/projects/')) {
+        return <ProjectDetailPage />;
+    }
+
+    // Редактор черновика
+    if (pathname.startsWith('/test-cases/drafts/') && pathname.endsWith('/edit')) {
+        return <DraftEditorPage />;
+    }
+
+    // Просмотр тест-кейса (путь вида /test-cases/{uuid} но не /test-cases/projects/*)
+    if (pathname.startsWith('/test-cases/') && !pathname.startsWith('/test-cases/projects/') && !pathname.startsWith('/test-cases/drafts/')) {
+        return <TestCaseDetailPage />;
     }
 
     const route = routes.find(r => pathname.startsWith(r.path));

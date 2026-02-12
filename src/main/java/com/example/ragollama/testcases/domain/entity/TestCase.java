@@ -1,0 +1,103 @@
+package com.example.ragollama.testcases.domain.entity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Table("test_cases")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TestCase {
+
+    @Id
+    private UUID id;
+
+    @Column("project_id")
+    private UUID projectId;
+
+    @Column("source_id")
+    private UUID sourceId;
+
+    @Column("checklist_draft_id")
+    private UUID checklistDraftId;
+
+    @Column("title")
+    private String title;
+
+    @Column("description")
+    private String description;
+
+    @Column("type")
+    private TestType type;
+
+    @Builder.Default
+    @Column("priority")
+    private Priority priority = Priority.MEDIUM;
+
+    @Builder.Default
+    @Column("status")
+    private TestCaseStatus status = TestCaseStatus.DRAFT;
+
+    @Column("preconditions")
+    private String preconditions;
+
+    // JSON поля - будут обрабатываться через конвертеры
+    @Column("steps")
+    private String stepsJson;
+
+    @Column("expected_result")
+    private String expectedResult;
+
+    @Column("test_data")
+    private String testDataJson;
+
+    @Builder.Default
+    @Column("automated")
+    private boolean automated = false;
+
+    @Column("automated_test_id")
+    private UUID automatedTestId;
+
+    @Column("tags")
+    private String tagsJson;
+
+    @Column("created_by")
+    private String createdBy;
+
+    @CreatedDate
+    @Column("created_at")
+    private Instant createdAt;
+
+    @LastModifiedDate
+    @Column("updated_at")
+    private Instant updatedAt;
+
+    @Column("approved_by")
+    private String approvedBy;
+
+    @Column("approved_at")
+    private Instant approvedAt;
+
+    public enum TestType {
+        POSITIVE, NEGATIVE, EDGE_CASE
+    }
+
+    public enum Priority {
+        HIGH, MEDIUM, LOW
+    }
+
+    public enum TestCaseStatus {
+        DRAFT, DETAILING, EDITING, PENDING_APPROVAL, APPROVED, ACTIVE, ARCHIVED
+    }
+}

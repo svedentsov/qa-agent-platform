@@ -1,0 +1,56 @@
+package com.example.ragollama.testcases.domain.entity;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Table("test_case_projects")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TestCaseProject {
+
+    @Id
+    private UUID id;
+
+    @Column("name")
+    private String name;
+
+    @Column("description")
+    private String description;
+
+    @Column("confluence_url")
+    private String confluenceUrl;
+
+    @Column("jira_project_key")
+    private String jiraProjectKey;
+
+    @Builder.Default
+    @Column("status")
+    private ProjectStatus status = ProjectStatus.ACTIVE;
+
+    @Column("created_by")
+    private String createdBy;
+
+    @CreatedDate
+    @Column("created_at")
+    private Instant createdAt;
+
+    @LastModifiedDate
+    @Column("updated_at")
+    private Instant updatedAt;
+
+    public enum ProjectStatus {
+        ACTIVE, ARCHIVED
+    }
+}

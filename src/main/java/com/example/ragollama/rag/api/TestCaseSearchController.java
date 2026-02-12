@@ -20,10 +20,10 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/test-cases")
+@RequestMapping("/api/v1/test-cases-search")
 @RequiredArgsConstructor
-@Tag(name = "Test Case Agent", description = "API для поиска, индексации и анализа тест-кейсов")
-public class TestCaseController {
+@Tag(name = "Test Case Search", description = "API для поиска, индексации и анализа тест-кейсов")
+public class TestCaseSearchController {
 
     private final TestCaseService testCaseService;
     private final AgentOrchestratorService orchestratorService;

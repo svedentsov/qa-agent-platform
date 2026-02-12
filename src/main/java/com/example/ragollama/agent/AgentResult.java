@@ -12,4 +12,8 @@ public record AgentResult(
         SUCCESS,
         FAILURE
     }
+
+    public Map<String, Object> data() {
+        return details;
+    }
 }

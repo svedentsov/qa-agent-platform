@@ -99,6 +99,18 @@ public class PromptService {
         return promptRepository.deleteById(name);
     }
 
+    public String render(String templateName, Map<String, Object> model) {
+        try {
+            String content = getPromptSource(templateName).block();
+            if (content == null) {
+                throw new IllegalArgumentException("Prompt not found for: " + templateName);
+            }
+            return renderString(templateName, content, model);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to render prompt: " + templateName, e);
+        }
+    }
+
     public Mono<String> renderAsync(String templateName, Map<String, Object> model) {
         return Mono.deferContextual(ctx -> {
             if (ctx.hasKey(PROMPT_OVERRIDE_CONTEXT_KEY)) {

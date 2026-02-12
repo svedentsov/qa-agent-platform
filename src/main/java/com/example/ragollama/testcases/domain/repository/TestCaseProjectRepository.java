@@ -1,0 +1,21 @@
+package com.example.ragollama.testcases.domain.repository;
+
+import com.example.ragollama.testcases.domain.entity.TestCaseProject;
+import org.springframework.data.r2dbc.repository.R2dbcRepository;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+@Repository
+public interface TestCaseProjectRepository extends R2dbcRepository<TestCaseProject, UUID> {
+
+    Flux<TestCaseProject> findAllByStatusOrderByCreatedAtDesc(TestCaseProject.ProjectStatus status);
+
+    Flux<TestCaseProject> findAllByOrderByCreatedAtDesc();
+
+    Mono<TestCaseProject> findByName(String name);
+
+    Mono<Boolean> existsByName(String name);
+}
