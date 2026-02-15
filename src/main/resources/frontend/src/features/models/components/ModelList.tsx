@@ -2,9 +2,8 @@ import React, { FC } from 'react';
 import { ArrowUpDown } from 'lucide-react';
 import { OllamaModel } from '../../../types';
 import { ModelRow } from './ModelRow';
+import { SortField } from '../types';
 import styles from './ModelList.module.css';
-
-export type SortField = 'name' | 'size' | 'modified_at';
 
 interface ModelListProps {
     models: OllamaModel[];

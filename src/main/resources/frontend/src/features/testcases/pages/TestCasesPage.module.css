@@ -20,6 +20,8 @@
     height: 100%;
     overflow: hidden;
     background-color: hsl(var(--background));
+    max-width: 100%;
+    min-width: 0;
 }
 
 /* Loading state */
@@ -40,57 +42,6 @@
 @keyframes spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
-}
-
-/* Empty state - no projects */
-.emptyState {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    text-align: center;
-    color: hsl(var(--muted-foreground));
-    padding: 2rem;
-}
-
-.emptyIcon {
-    color: hsl(var(--muted-foreground));
-    opacity: 0.5;
-    margin-bottom: 1rem;
-}
-
-.emptyState h3 {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: hsl(var(--foreground));
-}
-
-.emptyState p {
-    margin: 0 0 1.5rem 0;
-    font-size: 0.875rem;
-}
-
-.emptyButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: none;
-    border-radius: var(--radius);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: opacity 0.2s ease;
-    height: var(--control-height-md);
-}
-
-.emptyButton:hover {
-    opacity: 0.9;
 }
 
 /* No selection state */
@@ -114,4 +65,55 @@
 .noSelection p {
     margin: 0;
     font-size: 0.875rem;
+}
+
+/* No projects state in content area */
+.noProjectsContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    padding: 2rem;
+}
+
+.noProjectsIcon {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.4;
+    margin-bottom: 1.5rem;
+}
+
+.noProjectsContent h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.noProjectsContent p {
+    margin: 0 0 1.5rem 0;
+    font-size: 0.875rem;
+}
+
+.primaryButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+    height: var(--control-height-md);
+}
+
+.primaryButton:hover {
+    opacity: 0.9;
 }

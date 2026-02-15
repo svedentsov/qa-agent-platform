@@ -7,18 +7,18 @@ import { Toaster } from 'react-hot-toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { DocsPage } from './pages/DocsPage';
-import { PromptEditorPage } from './features/prompts/PromptEditorPage';
+import { PromptEditorPage } from './features/prompts';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
-import { ModelsPage } from './features/models/ModelsPage';
-import { KnowledgeBasePage } from './features/knowledge/KnowledgeBasePage';
-import { TestCasesPage, ProjectDetailPage, DraftEditorPage, TestCaseDetailPage } from './features/testcases';
+import { ModelsPage } from './features/models';
+import { KnowledgeBasePage } from './features/knowledge';
+import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/testcases';
 
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
 import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
 import { IntegrationsPageToolbar } from './features/integrations/components/IntegrationsPageToolbar';
-import { ModelsPageToolbar } from './features/models/components/ModelsPageToolbar';
+import { ModelsPageToolbar } from './features/models';
 
 import { RootSidebar } from './components/RootSidebar';
 import { Header } from './components/Header';
@@ -67,9 +67,9 @@ const PageRouter = () => {
         );
     }
 
-    // Детали проекта тест-кейсов
+    // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage
     if (pathname.startsWith('/test-cases/projects/')) {
-        return <ProjectDetailPage />;
+        return <TestCasesPage />;
     }
 
     // Редактор черновика
@@ -77,9 +77,26 @@ const PageRouter = () => {
         return <DraftEditorPage />;
     }
 
-    // Просмотр тест-кейса (путь вида /test-cases/{uuid} но не /test-cases/projects/*)
-    if (pathname.startsWith('/test-cases/') && !pathname.startsWith('/test-cases/projects/') && !pathname.startsWith('/test-cases/drafts/')) {
-        return <TestCaseDetailPage />;
+    // Просмотр черновика (путь вида /test-cases/drafts/{id} но не /edit)
+    if (pathname.startsWith('/test-cases/drafts/') && !pathname.endsWith('/edit')) {
+        return <DraftDetailPage />;
+    }
+
+    // Unified интерфейс тест-кейса (создание/редактирование)
+    // Создание нового тест-кейса: /test-cases/new
+    if (pathname === '/test-cases/new') {
+        return <TestCaseUnifiedPage />;
+    }
+
+    // Редактор тест-кейса (создание/редактирование) - /test-cases/{uuid}/edit
+    if (pathname.startsWith('/test-cases/') && pathname.endsWith('/edit')) {
+        return <TestCaseUnifiedPage />;
+    }
+
+    // Перенаправление со старого URL просмотра /test-cases/{uuid} на /test-cases/{uuid}/edit
+    if (pathname.startsWith('/test-cases/') && !pathname.startsWith('/test-cases/projects/') && !pathname.startsWith('/test-cases/drafts/') && !pathname.endsWith('/edit')) {
+        navigate(`${pathname}/edit`);
+        return null;
     }
 
     const route = routes.find(r => pathname.startsWith(r.path));

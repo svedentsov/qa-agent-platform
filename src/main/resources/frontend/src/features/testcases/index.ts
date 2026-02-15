@@ -17,9 +17,11 @@ export { ProjectPanel } from './components/ProjectPanel';
 export { ProjectListSidebar } from './components/ProjectListSidebar';
 export { ProjectListItem } from './components/ProjectListItem';
 export { ProjectTestCasesContent } from './components/ProjectTestCasesContent';
+export { SourcesPanel } from './components/SourcesPanel';
+export { ProjectDashboard } from './components/ProjectDashboard';
 
 // Pages
 export { TestCasesPage } from './pages/TestCasesPage';
-export { ProjectDetailPage } from './pages/ProjectDetailPage';
 export { DraftEditorPage } from './pages/DraftEditorPage';
-export { TestCaseDetailPage } from './pages/TestCaseDetailPage';
+export { DraftDetailPage } from './pages/DraftDetailPage';
+export { TestCaseUnifiedPage } from './pages/TestCaseUnifiedPage';

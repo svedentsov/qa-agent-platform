@@ -1,5 +1,6 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,7 +11,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,9 +35,9 @@ public class ChecklistDraft {
     @Column("status")
     private DraftStatus status = DraftStatus.DRAFT;
 
-    // JSON поле - будет обрабатываться через конвертер
+    // Используем Json для корректного маппинга JSONB в R2DBC Postgres
     @Column("draft_items")
-    private String draftItemsJson;
+    private Json draftItemsJson;
 
     @Column("generated_by_agent")
     private String generatedByAgent;
@@ -49,24 +50,23 @@ public class ChecklistDraft {
     private String reviewedBy;
 
     @Column("reviewed_at")
-    private Instant reviewedAt;
+    private OffsetDateTime reviewedAt;
 
     @Column("review_comments")
     private String reviewComments;
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     @LastModifiedDate
     @Column("updated_at")
-    private Instant updatedAt;
+    private OffsetDateTime updatedAt;
 
     public enum DraftStatus {
         DRAFT, REVIEWING, APPROVED, REJECTED
     }
 
-    // Вложенный класс для draft item
     @Data
     @Builder
     @NoArgsConstructor

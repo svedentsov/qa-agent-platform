@@ -3,6 +3,7 @@ import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, Clipb
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
+import { useTestCasesStore } from '../features/testcases/useTestCasesStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
@@ -16,8 +17,13 @@ interface NavItemProps {
 }
 
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
-  const { navigate } = useRouter();
+  const { navigate, pathname } = useRouter();
   const lastActiveSessionId = useSessionStore(state => state.lastActiveSessionId);
+  const isTestCaseFormDirty = useTestCasesStore(state => state.isTestCaseFormDirty);
+
+  // Проверяем, находимся ли мы на странице создания/редактирования тест-кейса
+  const isOnTestCaseEditPage = pathname.startsWith('/test-cases/') && 
+    (pathname.includes('/edit') || pathname.includes('/create') || pathname.includes('/new'));
 
   const getTargetUrl = (): string => {
     if (href === '/chat' && lastActiveSessionId) {
@@ -33,6 +39,16 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
       return;
     }
     e.preventDefault();
+
+    // Если мы на странице редактирования тест-кейса и есть несохраненные изменения,
+    // показываем предупреждение перед навигацией
+    if (isOnTestCaseEditPage && isTestCaseFormDirty) {
+      const confirmed = confirm('Есть несохраненные изменения в тест-кейсе. Покинуть страницу без сохранения?');
+      if (!confirmed) {
+        return; // Пользователь отменил навигацию
+      }
+    }
+
     navigate(getTargetUrl());
   };
 

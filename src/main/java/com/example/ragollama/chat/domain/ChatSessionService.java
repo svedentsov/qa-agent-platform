@@ -18,7 +18,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -43,10 +42,9 @@ public class ChatSessionService {
         Flux<ChatSession> sessionsFlux;
 
         if (searchTerm != null && !searchTerm.isBlank()) {
-            String tsQuery = Arrays.stream(searchTerm.trim().split("\\s+"))
+            String tsQuery = java.util.Arrays.stream(searchTerm.trim().split("\\s+"))
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.joining(" & "));
-            log.debug("Выполнение FTS поиска по чатам для пользователя '{}' с запросом: '{}'", username, tsQuery);
             sessionsFlux = chatSessionRepository.searchSessions(username, tsQuery);
         } else {
             sessionsFlux = chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username);
@@ -100,7 +98,6 @@ public class ChatSessionService {
                     session.getActiveBranches().put(parentMessageId.toString(), activeChildId.toString());
                     return chatSessionRepository.save(session);
                 })
-                .doOnSuccess(s -> log.debug("В сессии {} для родителя {} выбрана активная ветка {}", sessionId, parentMessageId, activeChildId))
                 .then();
     }
 
@@ -108,12 +105,8 @@ public class ChatSessionService {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session ->
                         taskLifecycleService.getActiveTaskForSession(sessionId)
-                                .doOnNext(task -> {
-                                    log.warn("Чат {} удаляется, отменяем связанную задачу {}.", sessionId, task.getId());
-                                    taskLifecycleService.cancel(task.getId()).subscribe();
-                                })
+                                .flatMap(task -> taskLifecycleService.cancel(task.getId()))
                                 .then(chatSessionRepository.delete(session))
-                                .doOnSuccess(v -> log.info("Чат {} и все связанные с ним сообщения были успешно удалены базой данных.", sessionId))
                 );
     }
 

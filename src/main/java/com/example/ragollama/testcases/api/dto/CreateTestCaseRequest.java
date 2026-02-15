@@ -1,8 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
@@ -11,11 +11,13 @@ import java.util.UUID;
 
 public record CreateTestCaseRequest(
         @NotNull(message = "ID проекта обязательно")
+        @JsonProperty("projectId")
         UUID projectId,
 
-        @NotNull(message = "ID источника обязательно")
-        UUID sourceId,
+        @JsonProperty("sourceId")
+        UUID sourceId,  // опционально - может быть null при ручном создании
 
+        @JsonProperty("checklistDraftId")
         UUID checklistDraftId,  // опционально - если создается из черновика
 
         @NotBlank(message = "Название тест-кейса обязательно")
@@ -28,12 +30,12 @@ public record CreateTestCaseRequest(
 
         TestCase.Priority priority,  // default MEDIUM
 
+        TestCase.TestCaseStatus status,  // default DRAFT
+
         String preconditions,
 
-        @NotEmpty(message = "Шаги тест-кейса обязательны")
-        List<String> steps,
+        List<TestCaseStep> steps,
 
-        @NotBlank(message = "Ожидаемый результат обязателен")
         String expectedResult,
 
         Map<String, Object> testData,

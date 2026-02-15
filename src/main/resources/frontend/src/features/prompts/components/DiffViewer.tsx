@@ -1,6 +1,7 @@
 import React, { FC, useMemo, useState, useRef } from 'react';
 import * as Diff from 'diff';
 import { CodeEditor } from './CodeEditor';
+import sharedStyles from '../styles/shared.module.css';
 import styles from './DiffViewer.module.css';
 
 interface DiffViewerProps {
@@ -100,7 +101,7 @@ export const DiffViewer: FC<DiffViewerProps> = ({ original, modified, onModified
             <div className={styles.pane} style={{ width: `${splitRatio}%` }}>
                 <div className={styles.header}>Original (Read-only)</div>
                 <div className={styles.editorBody}>
-                     <div className={styles.lineNumbers}>
+                     <div className={sharedStyles.lineNumbers}>
                         {lineNumbers.map((n, i) => (
                             <div key={i}>{n !== null ? n : '\u00A0'}</div>
                         ))}

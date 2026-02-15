@@ -1,11 +1,11 @@
 import React, { FC, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../../api';
 import { SearchInput } from '../../../components/SearchInput';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { usePromptStore } from '../usePromptStore';
 import { PromptSummary } from '../../../types';
 import { useDebounce } from '../../../hooks/useDebounce';
+import * as promptApi from '../api/promptApi';
 import styles from './PromptSidebar.module.css';
 
 export const PromptSidebar: FC = () => {
@@ -15,7 +15,7 @@ export const PromptSidebar: FC = () => {
 
     const { data: prompts = [], isLoading } = useQuery<PromptSummary[]>({
         queryKey: ['prompts'],
-        queryFn: api.getPromptsList
+        queryFn: promptApi.getPromptsList
     });
 
     const filteredPrompts = useMemo(() => {
@@ -30,7 +30,7 @@ export const PromptSidebar: FC = () => {
         }
         const content = await queryClient.fetchQuery({
             queryKey: ['prompt', name],
-            queryFn: () => api.getPromptContent(name)
+            queryFn: () => promptApi.getPromptContent(name)
         });
         openTab(name, content);
     };

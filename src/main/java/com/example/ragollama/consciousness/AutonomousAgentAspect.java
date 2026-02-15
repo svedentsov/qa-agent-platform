@@ -29,6 +29,10 @@ public class AutonomousAgentAspect {
             Mono<AgentResult> resultMono = (Mono<AgentResult>) returnValue;
             return resultMono
                     .doOnSuccess(result -> {
+                        if (result == null) {
+                            log.warn("Агент {} вернул null результат", agentName);
+                            return;
+                        }
                         CoreEmotionStateService.EmotionEvent event;
                         if (result.status() == AgentResult.Status.SUCCESS) {
                             event = CoreEmotionStateService.EmotionEvent.AGENT_SUCCESS;

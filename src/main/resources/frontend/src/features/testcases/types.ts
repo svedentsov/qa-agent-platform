@@ -139,6 +139,12 @@ export interface ChecklistDraft {
   updatedAt: string;
 }
 
+export interface TestCaseStep {
+  step: string;
+  testData?: string;
+  expectedResult?: string;
+}
+
 export interface TestCase {
   id: string;
   projectId: string;
@@ -150,11 +156,9 @@ export interface TestCase {
   priority: PriorityType;
   status: TestCaseStatusType;
   preconditions?: string;
-  steps: string[];
+  steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
-  automated: boolean;
-  automatedTestId?: string;
   tags?: string[];
   createdBy: string;
   createdAt: string;
@@ -180,14 +184,15 @@ export interface ImportFromConfluenceRequest {
 
 export interface CreateTestCaseRequest {
   projectId: string;
-  sourceId: string;
+  sourceId?: string;
   checklistDraftId?: string;
   title: string;
   description?: string;
   type: TestCaseTypeType;
   priority?: PriorityType;
+  status?: TestCaseStatusType;
   preconditions?: string;
-  steps: string[];
+  steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
   tags?: string[];
@@ -198,8 +203,9 @@ export interface UpdateTestCaseRequest {
   description?: string;
   type: TestCaseTypeType;
   priority?: PriorityType;
+  status: TestCaseStatusType;
   preconditions?: string;
-  steps: string[];
+  steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
   tags?: string[];

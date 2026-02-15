@@ -1,5 +1,6 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -7,10 +8,11 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.annotation.ReadOnlyProperty;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Table("test_cases")
@@ -27,7 +29,7 @@ public class TestCase {
     private UUID projectId;
 
     @Column("source_id")
-    private UUID sourceId;
+    private UUID sourceId;  // может быть null при ручном создании
 
     @Column("checklist_draft_id")
     private UUID checklistDraftId;
@@ -52,15 +54,15 @@ public class TestCase {
     @Column("preconditions")
     private String preconditions;
 
-    // JSON поля - будут обрабатываться через конвертеры
+    // Используем Json тип для корректного маппинга в JSONB
     @Column("steps")
-    private String stepsJson;
+    private Json stepsJson;
 
     @Column("expected_result")
     private String expectedResult;
 
     @Column("test_data")
-    private String testDataJson;
+    private Json testDataJson;
 
     @Builder.Default
     @Column("automated")
@@ -70,32 +72,35 @@ public class TestCase {
     private UUID automatedTestId;
 
     @Column("tags")
-    private String tagsJson;
+    private Json tagsJson;
 
     @Column("created_by")
     private String createdBy;
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     @LastModifiedDate
     @Column("updated_at")
-    private Instant updatedAt;
+    private OffsetDateTime updatedAt;
 
     @Column("approved_by")
     private String approvedBy;
 
     @Column("approved_at")
-    private Instant approvedAt;
+    private OffsetDateTime approvedAt;
+
+    @ReadOnlyProperty
+    @Column("search_vector")
+    private String searchVector;
 
     public enum TestType {
-        POSITIVE, NEGATIVE, EDGE_CASE
+        POSITIVE, NEGATIVE, EDGE_CASE, SECURITY, PERFORMANCE, USABILITY,
+        COMPATIBILITY, REGRESSION, SMOKE, E2E, API, UI, UNIT, INTEGRATION
     }
 
-    public enum Priority {
-        HIGH, MEDIUM, LOW
-    }
+    public enum Priority { HIGH, MEDIUM, LOW }
 
     public enum TestCaseStatus {
         DRAFT, DETAILING, EDITING, PENDING_APPROVAL, APPROVED, ACTIVE, ARCHIVED

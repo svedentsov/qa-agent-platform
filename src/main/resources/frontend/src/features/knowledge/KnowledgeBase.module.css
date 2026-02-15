@@ -1,180 +1,206 @@
-.pageContainer {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    width: 100%;
-    background-color: hsl(var(--background));
-    overflow: hidden;
-    padding: 0;
-    box-sizing: border-box;
-}
+/**
+ * Общие стили для компонентов Knowledge Base
+ * @deprecated Рекомендуется использовать индивидуальные *.module.css для каждого компонента
+ */
 
+/* FilterBar styles */
 .filterBar {
     display: flex;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     padding: 0.75rem 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
+    gap: 1rem;
 }
 
 .filterLeft {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
+    flex-wrap: wrap;
 }
 
 .filterRight {
     display: flex;
     align-items: center;
-}
-
-.configBtn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    height: 32px;
-    padding: 0 0.75rem;
-    background-color: transparent;
-    color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    cursor: pointer;
-    font-size: 0.875rem;
-    font-weight: 500;
-    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
-}
-
-.configBtn:hover {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-    border-color: hsl(var(--primary));
+    gap: 0.75rem;
 }
 
 .statusFilter {
-    padding: 0.4rem 0.75rem;
+    padding: 0.5rem 0.75rem;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-size: 0.875rem;
     cursor: pointer;
-    min-width: 140px;
-    outline: none;
-}
-
-.statusFilter:hover {
-    border-color: hsl(var(--primary));
-}
-
-.statusFilter:focus {
-    border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2);
 }
 
 .bulkActionBtn {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
+    width: 36px;
+    height: 36px;
+    border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    border: none;
     background-color: transparent;
     color: hsl(var(--muted-foreground));
     cursor: pointer;
-    opacity: 0.5;
-    transition: background-color 0.2s, color 0.2s;
+    transition: all 0.2s;
 }
 
-.bulkActionBtn:hover:not(:disabled) {
+.bulkActionBtn:hover {
     background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-}
-
-.bulkActionBtn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px hsl(var(--ring));
 }
 
 .bulkActionAlwaysEnabled {
-    cursor: pointer;
+    opacity: 0.5;
 }
 
-.bulkActionActive {
-    color: hsl(var(--foreground));
+.bulkActionAlwaysEnabled.bulkActionActive,
+.bulkActionAlwaysEnabled:hover {
     opacity: 1;
 }
 
-.bulkActionActive:hover {
+.bulkDownloadBtn.bulkDownloadActive {
+    background-color: hsl(var(--primary) / 0.1);
     color: hsl(var(--primary));
-    background-color: hsl(var(--accent));
-}
-
-.bulkDeleteActive {
-    color: hsl(var(--foreground));
-    opacity: 1;
-}
-
-.bulkDeleteActive:hover {
-    color: hsl(var(--destructive));
-    background-color: hsl(var(--accent));
+    border-color: hsl(var(--primary) / 0.3);
 }
 
 .bulkWarningBtn {
-    color: hsl(var(--muted-foreground));
+    opacity: 0.5;
+}
+
+.bulkWarningBtn.bulkWarningActive {
+    opacity: 1;
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive) / 0.3);
+}
+
+.bulkDeleteBtn.bulkDeleteActive {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive) / 0.3);
+}
+
+.configBtn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
     cursor: pointer;
-    opacity: 0.7;
+    transition: all 0.2s;
 }
 
-.bulkWarningActive {
-    color: hsl(var(--foreground));
-    opacity: 1;
-}
-
-.bulkWarningActive:hover {
-    color: hsl(38 92% 50%);
+.configBtn:hover {
     background-color: hsl(var(--accent));
 }
 
-.bulkDownloadActive {
-    color: hsl(var(--foreground));
-    opacity: 1;
+/* ItemEditor styles */
+.editorContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: hsl(var(--background));
 }
 
-.bulkDownloadActive:hover {
-    color: hsl(217 91% 60%);
+.editorHeader {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.iconBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.iconBtn:hover {
     background-color: hsl(var(--accent));
 }
 
-.centeredLayout {
-    max-width: 1400px;
-    margin: 0 auto;
-    border-left: 1px solid hsl(var(--border) / 0.5);
-    border-right: 1px solid hsl(var(--border) / 0.5);
+.titleInput {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 1rem;
+    font-weight: 500;
 }
 
+.titleInput:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+}
+
+.saveBtn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border: none;
+    border-radius: var(--radius);
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.saveBtn:hover:not(:disabled) {
+    opacity: 0.9;
+}
+
+.saveBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.markdownArea {
+    flex: 1;
+    padding: 1.5rem;
+    border: none;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-family-mono);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    resize: none;
+    outline: none;
+}
+
+/* DataGrid styles */
 .listWrapper {
-    flex-grow: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
+    flex: 1;
+    overflow: auto;
 }
 
 .grid {
     display: grid;
-    grid-template-columns:
-        44px
-        minmax(100px, 0.8fr)
-        minmax(150px, 2.5fr)
-        100px
-        60px
-        50px;
-    width: 100%;
-    min-width: 0;
-    align-items: center;
+    min-width: 100%;
 }
 
 .headerRow {
@@ -182,279 +208,185 @@
 }
 
 .headerCell {
-    background-color: hsl(var(--background));
-    color: hsl(var(--muted-foreground));
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 0.75rem 1.5rem;
-    border-bottom: 1px solid hsl(var(--border));
-    position: sticky;
-    top: 0;
-    z-index: 10;
     display: flex;
     align-items: center;
+    padding: 0.75rem 1rem;
+    background-color: hsl(var(--muted) / 0.3);
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     white-space: nowrap;
-    height: 44px;
-    box-sizing: border-box;
-    cursor: default;
-    user-select: none;
 }
 
 .sortableHeader {
     cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    transition: color 0.2s;
+    user-select: none;
 }
 
 .sortableHeader:hover {
     color: hsl(var(--foreground));
 }
 
-.row {
-    display: contents;
+.checkboxCell {
+    justify-content: center;
+}
+
+.checkbox {
+    width: 16px;
+    height: 16px;
     cursor: pointer;
-}
-
-.row > div {
-    min-height: 57px;
-    padding: 0.5rem 1.5rem;
-    border-bottom: 1px solid hsl(var(--border));
-    display: flex;
-    align-items: center;
-    background-color: transparent;
-    transition: background-color 0.1s ease;
-    color: hsl(var(--foreground));
-    font-size: 0.875rem;
-    box-sizing: border-box;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.row:hover > div {
-    background-color: hsl(var(--accent) / 0.5);
-}
-
-.titleCell {
-    gap: 0.75rem;
-    font-weight: 500;
-    overflow: hidden;
-}
-
-.mainTitle {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.iconWrapper {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--primary));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.previewCell {
-    color: hsl(var(--muted-foreground));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block !important;
-    line-height: 41px;
-    font-size: 0.8rem;
-}
-
-.sizeCell {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.8rem;
-    white-space: nowrap;
-    font-family: var(--font-family-mono);
-}
-
-.statusBadge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    cursor: default;
-}
-
-.statusSuccess { background-color: hsl(142.1 76.2% 36.3% / 0.1); color: hsl(142.1 70.6% 45.3%); }
-.statusIndexing { background-color: hsl(217.2 91.2% 59.8% / 0.1); color: hsl(217.2 91.2% 59.8%); }
-.statusFailed { background-color: hsl(0 84.2% 60.2% / 0.1); color: hsl(0 84.2% 60.2%); }
-.statusPending { background-color: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
-
-.metaCell {
-    font-size: 0.75rem;
-    color: hsl(var(--muted-foreground));
-    gap: 0.5rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-family: var(--font-family-mono);
-}
-
-.metaCell {
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    white-space: nowrap;
-}
-
-.actionsCell {
-    gap: 0.5rem;
-    justify-content: center;
-}
-
-.actionMenu {
-    position: static;
-}
-
-.actionMenuBtn {
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid transparent;
-    background: transparent;
-    border-radius: var(--radius);
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.actionMenuBtn:hover {
-    background-color: hsl(var(--background));
-    border-color: hsl(var(--border));
-    color: hsl(var(--foreground));
-}
-
-.actionMenuDropdown {
-    position: fixed !important;
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
-    min-width: 140px;
-    overflow: hidden;
-}
-
-.actionMenuItem {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: none;
-    background: transparent;
-    color: hsl(var(--foreground));
-    cursor: pointer;
-    font-size: 0.875rem;
-    transition: background-color 0.15s;
-    text-align: left;
-}
-
-.actionMenuItem:hover {
-    background-color: hsl(var(--accent));
-}
-
-.actionMenuItemDanger {
-    color: hsl(var(--destructive));
-}
-
-.actionMenuItemDanger:hover {
-    background-color: hsl(var(--destructive) / 0.1);
-}
-
-.actionBtn {
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid transparent;
-    background: transparent;
-    border-radius: var(--radius);
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    transition: all 0.2s;
-    flex-shrink: 0;
-}
-
-.actionBtn:hover {
-    background-color: hsl(var(--background));
-    border-color: hsl(var(--border));
-    color: hsl(var(--foreground));
-}
-
-.deleteBtn:hover {
-    color: hsl(var(--destructive)) !important;
-    background: hsl(var(--destructive) / 0.1) !important;
-    border-color: transparent !important;
 }
 
 .centered {
     display: flex;
-    justify-content: center;
     align-items: center;
-    padding: 4rem 1rem;
-    width: 100%;
-    min-width: 0;
+    justify-content: center;
+    padding: 3rem;
+    color: hsl(var(--muted-foreground));
     grid-column: 1 / -1;
-    color: hsl(var(--muted-foreground));
-    box-sizing: border-box;
 }
 
-.editorContainer { display: flex; flex-direction: column; height: 100%; background: hsl(var(--background)); }
-.editorHeader { display: flex; align-items: center; gap: 1.5rem; padding: 0.75rem 1.5rem; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
-.titleInput { flex-grow: 1; border: none; background: transparent; font-size: 1.1rem; font-weight: 600; color: hsl(var(--foreground)); outline: none; }
-.markdownArea { flex-grow: 1; border: none; padding: 2rem 3rem; font-family: var(--font-family-mono); font-size: 0.95rem; resize: none; outline: none; background: transparent; line-height: 1.7; }
-.saveBtn { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border: none; padding: 0.5rem 1.25rem; border-radius: var(--radius); cursor: pointer; display: flex; align-items: center; gap: 0.5rem; font-weight: 500; }
-.iconBtn { background: transparent; border: 1px solid hsl(var(--border)); border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: hsl(var(--muted-foreground)); }
-
-.checkboxCell {
-    display: flex;
+/* StatusBadge styles */
+.statusBadge {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    padding: 0.5rem !important;
-}
-
-.checkbox {
-    width: 18px;
-    height: 18px;
-    cursor: pointer;
-    accent-color: hsl(var(--primary));
-}
-
-.footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 0.5rem 1.5rem;
-    border-top: 1px solid hsl(var(--border));
-    background-color: hsl(var(--background));
-    font-size: 0.8rem;
-    color: hsl(var(--muted-foreground));
-    min-height: 36px;
-}
-
-.footerItem {
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 500;
     white-space: nowrap;
 }
 
-.footerRight {
+.statusSuccess {
+    background-color: hsl(142, 76%, 36%, 0.1);
+    color: hsl(142, 76%, 36%);
+}
+
+.statusIndexing {
+    background-color: hsl(38, 92%, 50%, 0.1);
+    color: hsl(38, 92%, 40%);
+}
+
+.statusFailed {
+    background-color: hsl(0, 84%, 60%, 0.1);
+    color: hsl(0, 84%, 60%);
+}
+
+.statusPending {
+    background-color: hsl(var(--muted) / 0.5);
+    color: hsl(var(--muted-foreground));
+}
+
+/* UnifiedRow styles */
+.row {
+    display: contents;
+}
+
+.row > div {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: 0.875rem;
+}
+
+.row:hover > div {
+    background-color: hsl(var(--accent) / 0.3);
+}
+
+.rowSelected > div {
+    background-color: hsl(var(--primary) / 0.05);
+}
+
+.cellCheckbox {
+    justify-content: center;
+}
+
+.cellTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.iconWrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background-color: hsl(var(--muted) / 0.5);
+    color: hsl(var(--muted-foreground));
+    flex-shrink: 0;
+}
+
+.titleText {
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cellContent {
+    color: hsl(var(--muted-foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cellSize {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.cellDate {
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.cellActions {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+.actionBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    opacity: 0;
+    transition: all 0.2s;
+}
+
+.row:hover .actionBtn {
+    opacity: 1;
+}
+
+.actionBtn:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+.actionBtn.delete:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+}
+
+.errorMessage {
+    font-size: 0.75rem;
+    color: hsl(var(--destructive));
+    margin-top: 0.25rem;
 }

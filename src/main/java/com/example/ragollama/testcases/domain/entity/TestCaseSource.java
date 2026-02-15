@@ -9,7 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Table("test_case_sources")
@@ -44,14 +44,14 @@ public class TestCaseSource {
     private String contentHash;
 
     @Column("extracted_at")
-    private Instant extractedAt;
+    private OffsetDateTime extractedAt;
 
     @Column("created_by")
     private String createdBy;
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     public enum SourceType {
         CONFLUENCE, MANUAL, FILE

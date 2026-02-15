@@ -1,0 +1,74 @@
+package com.example.ragollama.testcases.domain.entity;
+
+import io.r2dbc.postgresql.codec.Json;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Table("test_case_templates")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class TestCaseTemplate {
+
+    @Id
+    private UUID id;
+
+    @Column("name")
+    private String name;
+
+    @Column("description")
+    private String description;
+
+    @Column("type")
+    private TestCase.TestType type;
+
+    @Column("category")
+    private TemplateCategory category;
+
+    @Column("default_priority")
+    private TestCase.Priority defaultPriority;
+
+    @Column("structure")
+    private Json structureJson;
+
+    @Column("prompt_template")
+    private String promptTemplate;
+
+    @Column("examples")
+    private Json examplesJson;
+
+    @Column("tags")
+    private Json tagsJson;
+
+    @Column("is_default")
+    private boolean isDefault;
+
+    @Column("is_active")
+    private boolean isActive;
+
+    @Column("created_by")
+    private String createdBy;
+
+    @CreatedDate
+    @Column("created_at")
+    private OffsetDateTime createdAt;
+
+    @LastModifiedDate
+    @Column("updated_at")
+    private OffsetDateTime updatedAt;
+
+    public enum TemplateCategory {
+        FUNCTIONAL, SECURITY, PERFORMANCE, USABILITY, COMPATIBILITY, REGRESSION, EXPLORATORY, CUSTOM
+    }
+}

@@ -1,0 +1,53 @@
+/**
+ * Общие стили для Models feature
+ */
+
+/* Контейнер страницы */
+.pageContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+}
+
+.pageContainer.centered {
+    max-width: 1400px;
+    margin: 0 auto;
+    border-left: 1px solid hsl(var(--border));
+    border-right: 1px solid hsl(var(--border));
+}
+
+/* Состояние загрузки */
+.loadingState {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Пустое состояние */
+.emptyState {
+    padding: 2rem;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Тулбар */
+.toolbar {
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-bottom: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+}
+
+/* Обертка таблицы */
+.tableWrapper {
+    flex-grow: 1;
+    overflow: auto;
+    background-color: hsl(var(--background));
+}

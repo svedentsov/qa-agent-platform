@@ -2,7 +2,6 @@ package com.example.ragollama.testcases.api.dto;
 
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 
 import java.util.List;
 import java.util.Map;
@@ -17,12 +16,12 @@ public record UpdateTestCaseRequest(
 
         TestCase.Priority priority,
 
+        TestCase.TestCaseStatus status,
+
         String preconditions,
 
-        @NotEmpty(message = "Шаги тест-кейса обязательны")
-        List<String> steps,
+        List<TestCaseStep> steps,
 
-        @NotBlank(message = "Ожидаемый результат обязателен")
         String expectedResult,
 
         Map<String, Object> testData,

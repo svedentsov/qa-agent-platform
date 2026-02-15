@@ -88,7 +88,7 @@
 .emptyState {
     text-align: center;
     color: hsl(var(--muted-foreground));
-    padding: 2rem 1rem;
+    padding: 1rem;
 }
 
 .navListWrapper {

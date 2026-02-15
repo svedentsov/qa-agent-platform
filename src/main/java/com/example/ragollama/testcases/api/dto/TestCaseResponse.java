@@ -18,7 +18,7 @@ public record TestCaseResponse(
         TestCase.Priority priority,
         TestCase.TestCaseStatus status,
         String preconditions,
-        List<String> steps,
+        List<TestCaseStep> steps,
         String expectedResult,
         Map<String, Object> testData,
         boolean automated,

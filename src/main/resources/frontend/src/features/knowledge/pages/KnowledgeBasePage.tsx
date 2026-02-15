@@ -1,24 +1,24 @@
 import React, { FC, useEffect, useState, useCallback } from 'react';
 import { UploadCloud } from 'lucide-react';
-import { useThemeStore } from '../../state/useThemeStore';
-import { usePageTitleStore } from '../../state/usePageTitleStore';
-import { useFileManagerStore } from './hooks/useFileManagerStore';
-import { useFileUpload } from './hooks/useFileUpload';
-import { useKnowledgeBase } from './hooks/useKnowledgeBase';
-import { useDragAndDrop } from '../../hooks/useDragAndDrop';
-import { KnowledgePageToolbar } from './components/KnowledgePageToolbar';
-import { KnowledgeConfigPanel } from './components/KnowledgeConfigPanel';
-import { FileUploadProgress } from './components/FileUploadProgress';
-import { PaginationControls } from './components/PaginationControls';
-import { FileViewerModal } from './components/FileViewerModal';
-import { ItemEditor } from './components/ItemEditor';
-import { FilterBar } from './components/FilterBar';
-import { DataGrid } from './components/DataGrid';
-import { StatsFooter } from './components/StatsFooter';
-import { UnifiedItem } from './types';
-import { FileDto } from '../../types';
-import styles from './KnowledgeBase.module.css';
-import fileManagerStyles from './FileManager.module.css';
+import { useThemeStore } from '../../../state/useThemeStore';
+import { usePageTitleStore } from '../../../state/usePageTitleStore';
+import { useFileManagerStore } from '../hooks/useFileManagerStore';
+import { useFileUpload } from '../hooks/useFileUpload';
+import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
+import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
+import { KnowledgePageToolbar } from '../components/KnowledgePageToolbar';
+import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
+import { FileUploadProgress } from '../components/FileUploadProgress';
+import { PaginationControls } from '../components/PaginationControls';
+import { FileViewerModal } from '../components/FileViewerModal';
+import { ItemEditor } from '../components/ItemEditor';
+import { FilterBar } from '../components/FilterBar';
+import { DataGrid } from '../components/DataGrid';
+import { StatsFooter } from '../components/StatsFooter';
+import { UnifiedItem } from '../types';
+import { FileDto } from '../../../types';
+import sharedStyles from '../styles/shared.module.css';
+import styles from './KnowledgeBasePage.module.css';
 
 export const KnowledgeBasePage: FC = () => {
     const { searchTerm } = useFileManagerStore();
@@ -156,7 +156,7 @@ export const KnowledgeBasePage: FC = () => {
         );
     }
 
-    const containerClass = `${styles.pageContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
+    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
     return (
         <div
@@ -169,18 +169,7 @@ export const KnowledgeBasePage: FC = () => {
             {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
 
             {isDragActive && (
-                <div className={fileManagerStyles.dragOverlay} style={{
-                    position: 'absolute',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: 'hsl(var(--primary) / 0.1)',
-                    border: '2px dashed hsl(var(--primary))',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    zIndex: 100,
-                    pointerEvents: 'none'
-                }}>
+                <div className={sharedStyles.dragOverlay}>
                     <UploadCloud size={48} style={{ color: 'hsl(var(--primary))', marginBottom: '1rem' }} />
                     <span style={{ color: 'hsl(var(--primary))', fontSize: '1.2rem' }}>Отпустите файлы для загрузки</span>
                 </div>

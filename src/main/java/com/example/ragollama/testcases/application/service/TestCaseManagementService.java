@@ -5,12 +5,15 @@ import com.example.ragollama.testcases.api.dto.*;
 import com.example.ragollama.testcases.application.mapper.TestCaseMapper;
 import com.example.ragollama.testcases.domain.entity.*;
 import com.example.ragollama.testcases.domain.repository.*;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Slf4j
@@ -26,14 +29,18 @@ public class TestCaseManagementService {
     private final TestCaseWorkflowRepository workflowRepository;
     private final TestCaseMapper mapper;
 
+    // ==================== Project Operations ====================
+
     public Mono<ProjectResponse> createProject(CreateProjectRequest request, String createdBy) {
         return projectRepository.existsByName(request.name())
                 .flatMap(exists -> {
-                    if (exists) {
+                    if (Boolean.TRUE.equals(exists)) {
                         return Mono.error(new IllegalArgumentException(
                                 "Проект с названием '" + request.name() + "' уже существует"));
                     }
                     TestCaseProject project = mapper.toProjectEntity(request, createdBy);
+                    project.setCreatedAt(OffsetDateTime.now());
+                    project.setUpdatedAt(OffsetDateTime.now());
                     return projectRepository.save(project);
                 })
                 .map(project -> {
@@ -66,28 +73,33 @@ public class TestCaseManagementService {
         ).map(tuple -> mapper.toProjectResponse(project, tuple.getT1(), tuple.getT2(), tuple.getT3()));
     }
 
+    @Transactional
     public Mono<Void> archiveProject(UUID id) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
                 .flatMap(project -> {
                     project.setStatus(TestCaseProject.ProjectStatus.ARCHIVED);
+                    project.setUpdatedAt(OffsetDateTime.now());
                     return projectRepository.save(project);
                 })
                 .doOnSuccess(p -> log.info("Проект архивирован: {}", id))
                 .then();
     }
 
+    @Transactional
     public Mono<Void> unarchiveProject(UUID id) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
                 .flatMap(project -> {
                     project.setStatus(TestCaseProject.ProjectStatus.ACTIVE);
+                    project.setUpdatedAt(OffsetDateTime.now());
                     return projectRepository.save(project);
                 })
                 .doOnSuccess(p -> log.info("Проект разархивирован: {}", id))
                 .then();
     }
 
+    @Transactional
     public Mono<ProjectResponse> updateProject(UUID id, CreateProjectRequest request, String updatedBy) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
@@ -96,30 +108,34 @@ public class TestCaseManagementService {
                     project.setDescription(request.description());
                     project.setConfluenceUrl(request.confluenceUrl());
                     project.setJiraProjectKey(request.jiraProjectKey());
-                    project.setUpdatedAt(java.time.Instant.now());
+                    project.setUpdatedAt(OffsetDateTime.now());
                     return projectRepository.save(project);
                 })
                 .flatMap(this::toProjectWithStats)
                 .doOnSuccess(p -> log.info("Проект обновлен: {} (by {})", id, updatedBy));
     }
 
+    @Transactional
     public Mono<Void> deleteProject(UUID id) {
         return projectRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Проект не найден: " + id)))
-                .flatMap(project -> projectRepository.delete(project))
+                .flatMap(projectRepository::delete)
                 .doOnSuccess(v -> log.info("Проект удален: {}", id));
     }
 
     // ==================== Source Operations ====================
 
+    @Transactional
     public Mono<SourceResponse> importFromConfluence(ImportFromConfluenceRequest request, String content,
                                                      String contentHash, String createdBy) {
         return projectRepository.existsById(request.projectId())
                 .flatMap(exists -> {
-                    if (!exists) {
+                    if (Boolean.FALSE.equals(exists)) {
                         return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
                     }
                     TestCaseSource source = mapper.toSourceEntity(request, content, contentHash, createdBy);
+                    source.setCreatedAt(OffsetDateTime.now());
+                    source.setExtractedAt(OffsetDateTime.now());
                     return sourceRepository.save(source);
                 })
                 .map(source -> {
@@ -140,7 +156,11 @@ public class TestCaseManagementService {
 
     // ==================== Draft Operations ====================
 
+    @Transactional
     public Mono<ChecklistDraftResponse> createDraft(ChecklistDraft draft) {
+        if (draft.getCreatedAt() == null) draft.setCreatedAt(OffsetDateTime.now());
+        if (draft.getUpdatedAt() == null) draft.setUpdatedAt(OffsetDateTime.now());
+
         return draftRepository.save(draft)
                 .map(savedDraft -> {
                     log.info("Создан черновик чек-листа: {} (source={})", savedDraft.getId(), savedDraft.getSourceId());
@@ -164,11 +184,13 @@ public class TestCaseManagementService {
                 .map(mapper::toChecklistDraftResponse);
     }
 
+    @Transactional
     public Mono<ChecklistDraftResponse> updateDraft(UUID id, UpdateDraftRequest request, String updatedBy) {
         return draftRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Черновик не найден: " + id)))
                 .flatMap(draft -> {
                     mapper.updateDraftFromRequest(draft, request);
+                    draft.setUpdatedAt(OffsetDateTime.now());
                     return draftRepository.save(draft);
                 })
                 .map(savedDraft -> {
@@ -177,23 +199,27 @@ public class TestCaseManagementService {
                 });
     }
 
+    @Transactional
     public Mono<ChecklistDraftResponse> reviewDraft(UUID id, ReviewDraftRequest request, String reviewer) {
         return draftRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Черновик не найден: " + id)))
                 .flatMap(draft -> {
                     draft.setStatus(request.decision());
                     draft.setReviewedBy(reviewer);
-                    draft.setReviewedAt(java.time.Instant.now());
+                    draft.setReviewedAt(OffsetDateTime.now());
                     draft.setReviewComments(request.comments());
                     draft.setHumanReviewed(true);
+                    draft.setUpdatedAt(OffsetDateTime.now());
                     return draftRepository.save(draft);
                 })
                 .flatMap(draft -> {
                     TestCaseReview review = TestCaseReview.builder()
+                            .id(UUID.randomUUID()) // Генерируем ID
                             .draftId(id)
                             .reviewer(reviewer)
                             .decision(TestCaseReview.ReviewDecision.valueOf(request.decision().name()))
                             .comments(request.comments())
+                            .createdAt(OffsetDateTime.now())
                             .build();
                     return reviewRepository.save(review)
                             .thenReturn(draft);
@@ -211,19 +237,29 @@ public class TestCaseManagementService {
 
     // ==================== Test Case Operations ====================
 
+    @Transactional
     public Mono<TestCaseResponse> createTestCase(CreateTestCaseRequest request, String createdBy) {
         return projectRepository.existsById(request.projectId())
                 .flatMap(exists -> {
-                    if (!exists) {
+                    if (Boolean.FALSE.equals(exists)) {
                         return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
                     }
-                    return sourceRepository.existsById(request.sourceId());
+                    // Проверяем источник только если sourceId указан
+                    if (request.sourceId() != null) {
+                        return sourceRepository.existsById(request.sourceId())
+                                .flatMap(sourceExists -> {
+                                    if (Boolean.FALSE.equals(sourceExists)) {
+                                        return Mono.error(new NotFoundException("Источник не найден: " + request.sourceId()));
+                                    }
+                                    return Mono.just(true);
+                                });
+                    }
+                    return Mono.just(true);
                 })
                 .flatMap(exists -> {
-                    if (!exists) {
-                        return Mono.error(new NotFoundException("Источник не найден: " + request.sourceId()));
-                    }
                     TestCase testCase = mapper.toTestCaseEntity(request, createdBy);
+                    testCase.setCreatedAt(OffsetDateTime.now());
+                    testCase.setUpdatedAt(OffsetDateTime.now());
                     return testCaseRepository.save(testCase);
                 })
                 .map(testCase -> {
@@ -248,11 +284,13 @@ public class TestCaseManagementService {
                 .map(mapper::toTestCaseResponse);
     }
 
+    @Transactional
     public Mono<TestCaseResponse> updateTestCase(UUID id, UpdateTestCaseRequest request, String updatedBy) {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)))
                 .flatMap(testCase -> {
                     mapper.updateTestCaseFromRequest(testCase, request);
+                    testCase.setUpdatedAt(OffsetDateTime.now());
                     return testCaseRepository.save(testCase);
                 })
                 .map(testCase -> {
@@ -261,6 +299,7 @@ public class TestCaseManagementService {
                 });
     }
 
+    @Transactional
     public Mono<TestCaseResponse> reviewTestCase(UUID id, ReviewTestCaseRequest request, String reviewer) {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)))
@@ -270,7 +309,7 @@ public class TestCaseManagementService {
                         newStatus = TestCase.TestCaseStatus.ACTIVE;
                         testCase.setStatus(newStatus);
                         testCase.setApprovedBy(reviewer);
-                        testCase.setApprovedAt(java.time.Instant.now());
+                        testCase.setApprovedAt(OffsetDateTime.now());
                     } else if (request.decision() == TestCaseReview.ReviewDecision.REJECTED) {
                         newStatus = TestCase.TestCaseStatus.DRAFT;
                         testCase.setStatus(newStatus);
@@ -278,14 +317,17 @@ public class TestCaseManagementService {
                         newStatus = TestCase.TestCaseStatus.EDITING;
                         testCase.setStatus(newStatus);
                     }
+                    testCase.setUpdatedAt(OffsetDateTime.now());
                     return testCaseRepository.save(testCase);
                 })
                 .flatMap(testCase -> {
                     TestCaseReview review = TestCaseReview.builder()
+                            .id(UUID.randomUUID()) // Генерируем ID
                             .testCaseId(id)
                             .reviewer(reviewer)
                             .decision(request.decision())
                             .comments(request.comments())
+                            .createdAt(OffsetDateTime.now())
                             .build();
                     return reviewRepository.save(review)
                             .thenReturn(testCase);
@@ -296,6 +338,7 @@ public class TestCaseManagementService {
                 });
     }
 
+    @Transactional
     public Mono<Void> deleteTestCase(UUID id) {
         return testCaseRepository.deleteById(id)
                 .doOnSuccess(v -> log.info("Удален тест-кейс: {}", id));
@@ -308,7 +351,11 @@ public class TestCaseManagementService {
 
     // ==================== Workflow Operations ====================
 
+    @Transactional
     public Mono<TestCaseWorkflow> createWorkflow(TestCaseWorkflow workflow) {
+        if (workflow.getCreatedAt() == null) workflow.setCreatedAt(OffsetDateTime.now());
+        if (workflow.getUpdatedAt() == null) workflow.setUpdatedAt(OffsetDateTime.now());
+        if (workflow.getStartedAt() == null) workflow.setStartedAt(OffsetDateTime.now());
         return workflowRepository.save(workflow);
     }
 
@@ -321,24 +368,32 @@ public class TestCaseManagementService {
         return workflowRepository.findAllByAssignedToAndStageStatusOrderByCreatedAtDesc(assignedTo, status);
     }
 
+    @Transactional
     public Mono<TestCaseWorkflow> pauseWorkflow(UUID workflowId, String assignedTo, String contextData) {
         return workflowRepository.findById(workflowId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Workflow не найден: " + workflowId)))
                 .flatMap(workflow -> {
                     workflow.setStageStatus(TestCaseWorkflow.StageStatus.PAUSED_WAITING_HUMAN);
-                    workflow.setPausedAt(java.time.Instant.now());
+                    workflow.setPausedAt(OffsetDateTime.now());
                     workflow.setAssignedTo(assignedTo);
-                    workflow.setContextDataJson(contextData);
+
+                    if (contextData != null) {
+                        workflow.setContextDataJson(Json.of(contextData));
+                    }
+
+                    workflow.setUpdatedAt(OffsetDateTime.now());
                     return workflowRepository.save(workflow);
                 });
     }
 
+    @Transactional
     public Mono<TestCaseWorkflow> completeWorkflow(UUID workflowId) {
         return workflowRepository.findById(workflowId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Workflow не найден: " + workflowId)))
                 .flatMap(workflow -> {
                     workflow.setStageStatus(TestCaseWorkflow.StageStatus.COMPLETED);
-                    workflow.setCompletedAt(java.time.Instant.now());
+                    workflow.setCompletedAt(OffsetDateTime.now());
+                    workflow.setUpdatedAt(OffsetDateTime.now());
                     return workflowRepository.save(workflow);
                 });
     }

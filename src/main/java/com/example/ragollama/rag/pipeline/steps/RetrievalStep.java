@@ -12,11 +12,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -31,30 +30,35 @@ public class RetrievalStep implements RagPipelineStep {
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
-        List<UUID> knowledgeIds = context.targetKnowledgeIds();
-        List<UUID> fileIds = context.targetFileIds();
-        log.info("RetrievalStep: Начало сбора документов. Явных Knowledge IDs: {}, File IDs: {}", knowledgeIds.size(), fileIds.size());
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Собираю документы и запускаю поиск...")))
-                .subscribe();
-        Mono<List<Document>> explicitKnowledgeMono = knowledgeBaseService.getDocuments(knowledgeIds).collectList();
-        Mono<List<Document>> explicitFilesMono = fileContentService.getDocuments(fileIds).collectList();
-        Mono<List<Document>> searchMono = retrievalStrategy.retrieve(
+        log.info("RetrievalStep: Инициирован сбор контекста для сессии {}", context.sessionId());
+
+        notifyStatus(context, "Выполняю поиск в источниках...");
+
+        Flux<Document> explicitDocs = Flux.concat(
+                knowledgeBaseService.getDocuments(context.targetKnowledgeIds()),
+                fileContentService.getDocuments(context.targetFileIds())
+        );
+
+        Mono<List<Document>> searchDocsMono = retrievalStrategy.retrieve(
                 context.processedQueries(),
                 context.originalQuery(),
                 context.topK(),
                 context.similarityThreshold(),
                 null
         );
-        return Mono.zip(explicitKnowledgeMono, explicitFilesMono, searchMono)
+
+        return explicitDocs.collectList()
+                .zipWith(searchDocsMono)
                 .map(tuple -> {
-                    List<Document> explicitDocs = new ArrayList<>();
-                    explicitDocs.addAll(tuple.getT1());
-                    explicitDocs.addAll(tuple.getT2());
-                    List<Document> searchDocs = tuple.getT3();
-                    log.info("RetrievalStep: Собрано {} явных документов и {} документов через поиск.", explicitDocs.size(), searchDocs.size());
-                    return context.withExplicitDocuments(explicitDocs)
-                            .withRetrievedDocuments(searchDocs);
+                    log.debug("RetrievalStep: Найдено {} явных и {} поисковых документов", tuple.getT1().size(), tuple.getT2().size());
+                    return context.withExplicitDocuments(tuple.getT1())
+                            .withRetrievedDocuments(tuple.getT2());
                 });
+    }
+
+    private void notifyStatus(RagFlowContext context, String message) {
+        taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate(message)))
+                .subscribe();
     }
 }

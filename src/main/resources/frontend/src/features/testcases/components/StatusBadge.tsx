@@ -48,21 +48,15 @@ const getColor = (status: string, type: BadgeType): string => {
 
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, type = 'status' }) => {
   const color = getColor(status, type);
-  const backgroundColor = `${color}20`; // 20% opacity
-  const borderColor = `${color}40`; // 40% opacity
 
   return (
     <span
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '4px 12px',
-        borderRadius: '12px',
-        fontSize: '12px',
+        fontSize: '13px',
         fontWeight: 500,
         color: color,
-        backgroundColor: backgroundColor,
-        border: `1px solid ${borderColor}`,
       }}
     >
       {getLabel(status, type)}

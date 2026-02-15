@@ -1,5 +1,6 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -9,7 +10,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Table("test_case_reviews")
@@ -37,13 +38,12 @@ public class TestCaseReview {
     @Column("comments")
     private String comments;
 
-    // JSON поле
     @Column("changes")
-    private String changesJson;
+    private Json changesJson;
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     public enum ReviewDecision {
         APPROVED, REJECTED, NEEDS_CHANGES

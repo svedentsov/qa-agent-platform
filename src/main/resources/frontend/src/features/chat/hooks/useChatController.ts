@@ -1,4 +1,4 @@
-import { useCallback, useState, useRef, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useState, useRef, useLayoutEffect, useMemo, useEffect } from 'react';
 import { useChatMessages } from '../../../hooks/useChatMessages';
 import { useChatSessions } from '../../../hooks/useChatSessions';
 import { useChatInteraction } from '../../../hooks/useChatInteraction';
@@ -8,12 +8,14 @@ import { useScrollManager } from '../../../hooks/useScrollManager';
 import { useScrollPositionStore } from '../../../state/useScrollPositionStore';
 import { useVisibleMessages } from '../../../hooks/useVisibleMessages';
 import { useChatDragAndDrop } from './useChatDragAndDrop';
+import { useRouter } from '../../../hooks/useRouter';
 
 interface ChatControllerProps {
     sessionId: string;
 }
 
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
+    const { navigate } = useRouter();
     const { sessions, isLoading: sessionsLoading, setActiveBranch } = useChatSessions();
     const { messages, isLoading: messagesLoading, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
     const { mutate: sendFeedback, isPending: feedbackSending } = useFeedback();
@@ -29,12 +31,28 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const { visibleMessages, messageBranchInfo } = useVisibleMessages(messages, currentSession?.activeBranches || {});
 
     const scrollManager = useScrollManager([visibleMessages, interaction.isStreaming]);
-    const { setScrollPosition, getScrollPosition } = useScrollPositionStore();
-    const prevSessionIdRef = useRef<string | null>(null);
+
+    const setScrollPosition = useScrollPositionStore(s => s.setScrollPosition);
+    const getScrollPosition = useScrollPositionStore(s => s.getScrollPosition);
+
+    const containerRef = scrollManager.containerRef;
+    const prevSessionIdRef = useRef<string>(sessionId);
+
+    useEffect(() => {
+        if (historyError && (historyError as any).status === 404) {
+            navigate('/chat');
+        }
+    }, [historyError, navigate]);
 
     useLayoutEffect(() => {
-        const container = scrollManager.containerRef.current;
+        const container = containerRef.current;
         if (!container || messagesLoading) return;
+
+        if (prevSessionIdRef.current !== sessionId) {
+            const lastSessionId = prevSessionIdRef.current;
+            setScrollPosition(lastSessionId, container.scrollTop);
+            prevSessionIdRef.current = sessionId;
+        }
 
         const saved = getScrollPosition(sessionId);
         if (saved !== undefined) {
@@ -43,13 +61,16 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             scrollManager.scrollToBottom('auto');
         }
 
-        const prevId = prevSessionIdRef.current;
-        prevSessionIdRef.current = sessionId;
+    }, [sessionId, messagesLoading, containerRef, getScrollPosition, setScrollPosition, scrollManager]);
 
+    useEffect(() => {
         return () => {
-            if (prevId && container) setScrollPosition(prevId, container.scrollTop);
+            const container = containerRef.current;
+            if (container && sessionId) {
+                setScrollPosition(sessionId, container.scrollTop);
+            }
         };
-    }, [sessionId, messagesLoading, scrollManager.containerRef]);
+    }, [sessionId, containerRef, setScrollPosition]);
 
     const handleUpdate = useCallback((id: string, content: string) => {
         updateMessage({ messageId: id, newContent: content });

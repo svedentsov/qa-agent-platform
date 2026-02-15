@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { api } from '../../../api';
+import * as knowledgeApi from '../api/knowledgeApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
@@ -25,13 +25,13 @@ export function useKnowledgeBase(searchTerm: string) {
 
     const { data: knowledgePages = [], isLoading: isLoadingPages } = useQuery<KnowledgePage[]>({
         queryKey: ['knowledge-pages'],
-        queryFn: api.getKnowledgePages,
+        queryFn: knowledgeApi.getKnowledgePages,
         refetchInterval: (query) => query.state.data?.some(p => p.status === 'INDEXING') ? 3000 : false
     });
 
     const { data: filesPage, isLoading: isLoadingFiles } = useQuery<Page<FileDto>>({
         queryKey: ['files', filePagination.page, filePagination.size, searchTerm],
-        queryFn: () => api.getFiles({
+        queryFn: () => knowledgeApi.getFiles({
             page: filePagination.page,
             size: filePagination.size,
             sort: 'createdAt',
@@ -145,7 +145,7 @@ export function useKnowledgeBase(searchTerm: string) {
     }, [sortBy, sortDirection]);
 
     const saveMutation = useMutation({
-        mutationFn: (data: KnowledgePage) => api.saveKnowledgePage(data),
+        mutationFn: (data: KnowledgePage) => knowledgeApi.saveKnowledgePage(data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
             setEditingId(null);
@@ -155,7 +155,7 @@ export function useKnowledgeBase(searchTerm: string) {
     });
 
     const updateFileMutation = useMutation({
-        mutationFn: ({ fileId, content }: { fileId: string; content: string }) => api.updateFileContent(fileId, content),
+        mutationFn: ({ fileId, content }: { fileId: string; content: string }) => knowledgeApi.updateFileContent(fileId, content),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['files'] });
             setEditingId(null);
@@ -165,7 +165,7 @@ export function useKnowledgeBase(searchTerm: string) {
     });
 
     const reindexFileMutation = useMutation({
-        mutationFn: (fileId: string) => api.reindexFile(fileId),
+        mutationFn: (fileId: string) => knowledgeApi.reindexFile(fileId),
         onMutate: (fileId) => {
             setReindexingIds(prev => new Set(prev).add(fileId));
         },
@@ -191,7 +191,7 @@ export function useKnowledgeBase(searchTerm: string) {
     });
 
     const deletePageMutation = useMutation({
-        mutationFn: (id: string) => api.deleteKnowledgePage(id),
+        mutationFn: (id: string) => knowledgeApi.deleteKnowledgePage(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
             toast.success('Страница удалена');
@@ -199,7 +199,7 @@ export function useKnowledgeBase(searchTerm: string) {
     });
 
     const deleteFileMutation = useMutation({
-        mutationFn: (ids: string[]) => api.deleteFiles(ids),
+        mutationFn: (ids: string[]) => knowledgeApi.deleteFiles(ids),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['files'] });
             toast.success('Файл удален');
@@ -228,8 +228,8 @@ export function useKnowledgeBase(searchTerm: string) {
             const fileIds = selectedItems.filter(i => selectedIds.has(i.id) && i.type === 'file').map(i => i.id);
 
             Promise.all([
-                ...pageIds.map(id => api.deleteKnowledgePage(id)),
-                fileIds.length > 0 ? api.deleteFiles(fileIds) : Promise.resolve()
+                ...pageIds.map(id => knowledgeApi.deleteKnowledgePage(id)),
+                fileIds.length > 0 ? knowledgeApi.deleteFiles(fileIds) : Promise.resolve()
             ])
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
@@ -258,7 +258,7 @@ export function useKnowledgeBase(searchTerm: string) {
                 if (item.type === 'page') {
                     fileName = `${item.title.replace(/[<>"/\\|?*]/g, '_')}.txt`;
                 } else if (item.type === 'file' && !content) {
-                    content = await api.getFileContent(item.id);
+                    content = await knowledgeApi.getFileContent(item.id);
                 }
 
                 if (content) {
@@ -305,10 +305,10 @@ export function useKnowledgeBase(searchTerm: string) {
             const promises: Promise<unknown>[] = [];
 
             if (pageIds.length > 0) {
-                promises.push(api.reindexKnowledgePages(pageIds));
+                promises.push(knowledgeApi.reindexKnowledgePages(pageIds));
             }
 
-            fileIds.forEach(id => promises.push(api.reindexFile(id)));
+            fileIds.forEach(id => promises.push(knowledgeApi.reindexFile(id)));
 
             Promise.all(promises)
                 .then(() => {
@@ -351,7 +351,7 @@ export function useKnowledgeBase(searchTerm: string) {
         }
 
         if (confirm(`Переиндексировать ${failedIds.length} записей со статусом "Ошибка"?`)) {
-            api.reindexKnowledgePages(failedIds)
+            knowledgeApi.reindexKnowledgePages(failedIds)
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
                     setSelectedIds(new Set());
@@ -405,7 +405,7 @@ export function useKnowledgeBase(searchTerm: string) {
             setEditingType('file');
             setTitle(file.fileName);
             try {
-                const content = await api.getFileContent(file.id);
+                const content = await knowledgeApi.getFileContent(file.id);
                 setContent(content);
             } catch (error) {
                 toast.error('Ошибка при загрузке содержимого файла');

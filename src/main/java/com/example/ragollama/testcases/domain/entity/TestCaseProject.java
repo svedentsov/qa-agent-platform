@@ -10,7 +10,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Table("test_case_projects")
@@ -44,11 +44,11 @@ public class TestCaseProject {
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     @LastModifiedDate
     @Column("updated_at")
-    private Instant updatedAt;
+    private OffsetDateTime updatedAt;
 
     public enum ProjectStatus {
         ACTIVE, ARCHIVED

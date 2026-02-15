@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { Terminal, AlertCircle } from 'lucide-react';
-import { usePageTitleStore } from '../../state/usePageTitleStore';
-import { usePromptStore } from './usePromptStore';
-import { PromptSidebar } from './components/PromptSidebar';
-import { PromptWorkspace } from './components/PromptWorkspace';
+import { Terminal } from 'lucide-react';
+import { usePageTitleStore } from '../../../state/usePageTitleStore';
+import { usePromptStore } from '../usePromptStore';
+import { PromptSidebar } from '../components/PromptSidebar';
+import { PromptWorkspace } from '../components/PromptWorkspace';
+import sharedStyles from '../styles/shared.module.css';
 import styles from './PromptEditorPage.module.css';
 
 export const PromptEditorPage = () => {
@@ -22,15 +23,7 @@ export const PromptEditorPage = () => {
                 {activeTabId ? (
                     <PromptWorkspace />
                 ) : (
-                    <div style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: '100%',
-                        color: 'hsl(var(--muted-foreground))',
-                        gap: '1rem'
-                    }}>
+                    <div className={sharedStyles.emptyState}>
                         <Terminal size={48} strokeWidth={1} />
                         <p>Выберите системный шаблон для редактирования</p>
                     </div>

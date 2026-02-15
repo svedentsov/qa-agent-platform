@@ -7,12 +7,14 @@ import com.example.ragollama.testcases.api.dto.ChecklistDraftResponse;
 import com.example.ragollama.testcases.api.dto.GenerateDraftRequest;
 import com.example.ragollama.testcases.api.dto.GenerateTestCasesRequest;
 import com.example.ragollama.testcases.api.dto.TestCaseResponse;
+import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseSource;
 import com.example.ragollama.testcases.domain.entity.TestCaseWorkflow;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -35,8 +37,6 @@ import java.util.stream.Collectors;
 public class TestCaseWorkflowService {
 
     private final TestCaseManagementService managementService;
-    private final TestCaseDraftAgent draftAgent;
-    private final TestCaseDetailAgent detailAgent;
     private final AgentOrchestratorService orchestratorService;
     private final ObjectMapper objectMapper;
 
@@ -50,12 +50,14 @@ public class TestCaseWorkflowService {
 
         return managementService.getSourceEntity(sourceId)
                 .flatMap(source -> {
+                    String contextData = "{\"sourceId\": \"" + sourceId + "\", \"projectId\": \"" + source.getProjectId() + "\", \"initiatedBy\": \"" + initiatedBy + "\"}";
+
                     TestCaseWorkflow workflow = TestCaseWorkflow.builder()
                             .workflowType(TestCaseWorkflow.WorkflowType.CHECKLIST_GENERATION)
                             .currentStage("GENERATING_DRAFT")
                             .stageStatus(TestCaseWorkflow.StageStatus.IN_PROGRESS)
                             .assignedTo(request.assignedTo())
-                            .contextDataJson("{\"sourceId\": \"" + sourceId + "\", \"projectId\": \"" + source.getProjectId() + "\", \"initiatedBy\": \"" + initiatedBy + "\"}")
+                            .contextDataJson(Json.of(contextData))
                             .build();
                     return managementService.createWorkflow(workflow)
                             .map(w -> Map.entry(source, w));
@@ -111,13 +113,13 @@ public class TestCaseWorkflowService {
 
         return managementService.createDraft(draft)
                 .flatMap(savedDraft -> {
-                    UUID draftId = savedDraft.id();
+                    UUID draftId = savedDraft.id(); // Исправлено с getId() на id()
                     return managementService.pauseWorkflow(workflowId,
                                     request.assignedTo() != null ? request.assignedTo() : initiatedBy,
                                     "{\"draftId\": \"" + draftId + "\"}")
                             .thenReturn(savedDraft);
                 })
-                .doOnSuccess(savedDraft -> log.info("Черновик {} создан, ожидает ревью", savedDraft.id()));
+                .doOnSuccess(savedDraft -> log.info("Черновик {} создан, ожидает ревью", savedDraft.id())); // Исправлено с getId() на id()
     }
 
     private Mono<TestCaseWorkflow> handleWorkflowError(UUID workflowId, String assignedTo, String errorMessage) {
@@ -143,13 +145,15 @@ public class TestCaseWorkflowService {
                     ChecklistDraft draft = entry.getKey();
                     TestCaseSource source = entry.getValue();
 
+                    String contextData = "{\"draftId\": \"" + draftId + "\", \"sourceId\": \"" + draft.getSourceId() + "\", \"projectId\": \"" + draft.getProjectId() + "\"}";
+
                     TestCaseWorkflow workflow = TestCaseWorkflow.builder()
                             .draftId(draftId)
                             .workflowType(TestCaseWorkflow.WorkflowType.DETAILING)
                             .currentStage("GENERATING_TEST_CASES")
                             .stageStatus(TestCaseWorkflow.StageStatus.IN_PROGRESS)
                             .assignedTo(request.assignedTo())
-                            .contextDataJson("{\"draftId\": \"" + draftId + "\", \"sourceId\": \"" + draft.getSourceId() + "\", \"projectId\": \"" + draft.getProjectId() + "\"}")
+                            .contextDataJson(Json.of(contextData))
                             .build();
 
                     return managementService.createWorkflow(workflow)
@@ -162,16 +166,19 @@ public class TestCaseWorkflowService {
                     UUID workflowId = workflow.getId();
 
                     List<Map<String, Object>> draftItems = List.of();
-                    if (draft.getDraftItemsJson() != null && !draft.getDraftItemsJson().isEmpty()) {
-                        try {
-                            List<ChecklistDraft.DraftItem> items = objectMapper.readValue(draft.getDraftItemsJson(), new TypeReference<List<ChecklistDraft.DraftItem>>() {
-                            });
-                            draftItems = items.stream()
-                                    .map(item -> objectMapper.convertValue(item, new TypeReference<Map<String, Object>>() {
-                                    }))
-                                    .collect(Collectors.toList());
-                        } catch (Exception e) {
-                            log.error("Ошибка десериализации draftItems: {}", e.getMessage());
+
+                    Json draftItemsJson = draft.getDraftItemsJson();
+                    if (draftItemsJson != null) {
+                        String jsonString = draftItemsJson.asString();
+                        if (jsonString != null && !jsonString.isEmpty()) {
+                            try {
+                                List<ChecklistDraft.DraftItem> items = objectMapper.readValue(jsonString, new TypeReference<List<ChecklistDraft.DraftItem>>() {});
+                                draftItems = items.stream()
+                                        .map(item -> objectMapper.convertValue(item, new TypeReference<Map<String, Object>>() {}))
+                                        .collect(Collectors.toList());
+                            } catch (Exception e) {
+                                log.error("Ошибка десериализации draftItems: {}", e.getMessage());
+                            }
                         }
                     }
 
@@ -212,21 +219,18 @@ public class TestCaseWorkflowService {
         return Flux.fromIterable(testCases)
                 .flatMap(tc -> {
                     // Десериализация JSON полей
-                    List<String> steps = List.of();
+                    List<TestCaseStep> steps = List.of();
                     Map<String, Object> testData = Map.of();
                     List<String> tags = List.of();
                     try {
-                        if (tc.getStepsJson() != null) {
-                            steps = objectMapper.readValue(tc.getStepsJson(), new TypeReference<List<String>>() {
-                            });
+                        if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
+                            steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {});
                         }
-                        if (tc.getTestDataJson() != null) {
-                            testData = objectMapper.readValue(tc.getTestDataJson(), new TypeReference<Map<String, Object>>() {
-                            });
+                        if (tc.getTestDataJson() != null && tc.getTestDataJson().asString() != null) {
+                            testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {});
                         }
-                        if (tc.getTagsJson() != null) {
-                            tags = objectMapper.readValue(tc.getTagsJson(), new TypeReference<List<String>>() {
-                            });
+                        if (tc.getTagsJson() != null && tc.getTagsJson().asString() != null) {
+                            tags = objectMapper.readValue(tc.getTagsJson().asString(), new TypeReference<List<String>>() {});
                         }
                     } catch (Exception e) {
                         log.error("Ошибка десериализации JSON полей тест-кейса: {}", e.getMessage());
@@ -240,6 +244,7 @@ public class TestCaseWorkflowService {
                             tc.getDescription(),
                             tc.getType(),
                             tc.getPriority(),
+                            tc.getStatus(),
                             tc.getPreconditions(),
                             steps,
                             tc.getExpectedResult(),

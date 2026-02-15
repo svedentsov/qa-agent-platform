@@ -1,0 +1,54 @@
+/**
+ * Общие стили для Knowledge feature
+ */
+
+/* Контейнер страницы */
+.pageContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+    position: relative;
+}
+
+.pageContainer.centeredLayout {
+    max-width: 1400px;
+    margin: 0 auto;
+    border-left: 1px solid hsl(var(--border));
+    border-right: 1px solid hsl(var(--border));
+}
+
+/* Состояние загрузки */
+.loadingState {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Пустое состояние */
+.emptyState {
+    padding: 2rem;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Оверлей drag and drop */
+.dragOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: hsl(var(--primary) / 0.1);
+    border: 2px dashed hsl(var(--primary));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    pointer-events: none;
+}

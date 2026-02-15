@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowLeft,
   Plus,
   RefreshCw,
   ExternalLink,
@@ -13,6 +12,7 @@ import * as api from '../api/testCaseApi';
 import { StatusBadge } from '../components/StatusBadge';
 import { useRouter } from '../../../hooks/useRouter';
 import { useProjectId } from '../hooks/useTestCaseParams';
+import { Button, PageHeader } from '../components/shared';
 import sharedStyles from './styles/shared.module.css';
 import styles from './ProjectDetailPage.module.css';
 
@@ -107,35 +107,24 @@ export const ProjectDetailPage: React.FC = () => {
 
   return (
     <>
-      <div className={styles.toolbar}>
-        <div className={styles.headerLeft}>
-          <button
-            className={styles.backBtn}
-            onClick={() => navigate('/test-cases')}
-            aria-label="Назад"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <h1 className={styles.pageTitle}>{project.name}</h1>
-          <StatusBadge status={project.status} />
-        </div>
-        <div className={styles.rightActions}>
-          <button
-            className={styles.actionBtn}
-            onClick={() => setShowImportModal(true)}
-          >
-            <Plus size={16} />
-            Импорт из Confluence
-          </button>
-          <button
-            className={`${styles.actionBtn} ${styles.dangerBtn}`}
-            onClick={handleArchiveProject}
-          >
-            <Trash2 size={16} />
-            Архивировать
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={project.name}
+        onBack={() => navigate('/test-cases')}
+        badges={<StatusBadge status={project.status} />}
+        actions={[
+          {
+            label: 'Импорт из Confluence',
+            icon: <Plus size={16} />,
+            onClick: () => setShowImportModal(true)
+          },
+          {
+            label: 'Архивировать',
+            icon: <Trash2 size={16} />,
+            variant: 'danger',
+            onClick: handleArchiveProject
+          }
+        ]}
+      />
 
       <div className={sharedStyles['page-container']}>
         {project.description && (
@@ -159,7 +148,6 @@ export const ProjectDetailPage: React.FC = () => {
               <div className={styles['testcase-meta']}>
                 <StatusBadge status={tc.type} type="type" />
                 <StatusBadge status={tc.priority} type="priority" />
-                {tc.automated && <span className={styles['automated-badge']}>🤖 Автоматизирован</span>}
               </div>
               <p className={styles['testcase-preview']}>{tc.steps.slice(0, 2).join(' → ')}...</p>
             </div>
@@ -191,28 +179,29 @@ export const ProjectDetailPage: React.FC = () => {
               </div>
               <div className={styles['draft-actions']}>
                 {draft.status === 'DRAFT' && (
-                  <button
-                    className={`${sharedStyles.btn} ${sharedStyles['btn-small']}`}
+                  <Button
+                    size="small"
+                    icon={<Edit3 size={14} />}
                     onClick={(e) => {
                       e.stopPropagation();
                       navigate(`/test-cases/drafts/${draft.id}/edit`);
                     }}
                   >
-                    <Edit3 size={14} />
                     Редактировать
-                  </button>
+                  </Button>
                 )}
                 {draft.status === 'APPROVED' && (
-                  <button
-                    className={`${sharedStyles.btn} ${sharedStyles['btn-small']} ${sharedStyles['btn-primary']}`}
+                  <Button
+                    variant="primary"
+                    size="small"
+                    icon={<Play size={14} />}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleGenerateDraft(draft.sourceId);
                     }}
                   >
-                    <Play size={14} />
                     Сгенерировать тест-кейсы
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -245,13 +234,13 @@ export const ProjectDetailPage: React.FC = () => {
                   Открыть в Confluence
                 </a>
               )}
-              <button
-                className={`${sharedStyles.btn} ${sharedStyles['btn-small']}`}
+              <Button
+                size="small"
+                icon={<RefreshCw size={14} />}
                 onClick={() => handleGenerateDraft(source.id)}
               >
-                <RefreshCw size={14} />
                 Перегенерировать черновик
-              </button>
+              </Button>
             </div>
           ))}
           {sources.length === 0 && (
@@ -296,16 +285,12 @@ export const ProjectDetailPage: React.FC = () => {
                 />
               </div>
               <div className={sharedStyles['modal-actions']}>
-                <button
-                  type="button"
-                  className={`${sharedStyles.btn} ${sharedStyles['btn-secondary']}`}
-                  onClick={() => setShowImportModal(false)}
-                >
+                <Button variant="secondary" onClick={() => setShowImportModal(false)}>
                   Отмена
-                </button>
-                <button type="submit" className={`${sharedStyles.btn} ${sharedStyles['btn-primary']}`}>
+                </Button>
+                <Button variant="primary" type="submit">
                   Импортировать
-                </button>
+                </Button>
               </div>
             </form>
           </div>

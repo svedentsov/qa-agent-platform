@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { SearchInput } from '../../../components/SearchInput';
 import { useModelsStore } from '../useModelsStore';
-import { api } from '../../../api';
+import * as modelsApi from '../api/modelsApi';
 import { PullModelPanel } from './PullModelPanel';
 import styles from './ModelsPageToolbar.module.css';
 
@@ -30,7 +30,7 @@ export const ModelsPageToolbar: FC = () => {
         }
 
         try {
-            for await (const event of api.trackTaskStream(taskId)) {
+            for await (const event of modelsApi.trackTaskStream(taskId)) {
                 if (event.type === 'status_update') {
                     setPullState(true, event.text);
                 } else if (event.type === 'done') {
@@ -69,7 +69,7 @@ export const ModelsPageToolbar: FC = () => {
         if (!confirm('Прервать загрузку модели?')) return;
 
         try {
-            await api.cancelPullTask(activePullTaskId);
+            await modelsApi.cancelPullTask(activePullTaskId);
             toast.success('Загрузка отменена');
         } finally {
             finishPull();

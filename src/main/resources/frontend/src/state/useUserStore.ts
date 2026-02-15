@@ -17,9 +17,9 @@ interface UserState {
 
 const MOCK_USER: UserProfile = {
   id: '1',
-  name: 'Admin User',
-  email: 'admin@ragollama.com',
-  initials: 'AD'
+  name: 'Сведенцов Игорь',
+  email: 'svedentsov@gmail.com',
+  initials: 'СИ'
 };
 
 export const useUserStore = create<UserState>((set) => ({

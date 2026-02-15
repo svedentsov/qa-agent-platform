@@ -75,7 +75,7 @@ export function useSlidingHighlight(
             resizeObserver.disconnect();
         }
     };
-  }, [activeItemId, recalculatePosition, containerRef.current?.children.length, ...dependencies]);
+  }, [activeItemId, recalculatePosition, isInitialLoad, containerRef.current?.children.length, ...dependencies]);
 
   return style;
 }

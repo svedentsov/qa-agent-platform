@@ -65,6 +65,10 @@ export const getSourcesByProject = async (projectId: string): Promise<TestCaseSo
   return response.data;
 };
 
+export const deleteSource = async (sourceId: string): Promise<void> => {
+  await api.delete(`${BASE_URL}/sources/${sourceId}`);
+};
+
 // Drafts
 export const getDraft = async (id: string): Promise<ChecklistDraft> => {
   const response = await api.get(`${BASE_URL}/drafts/${id}`);

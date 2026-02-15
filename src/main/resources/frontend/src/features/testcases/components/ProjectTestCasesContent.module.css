@@ -2,9 +2,11 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 0;
     background-color: hsl(var(--background));
+    max-width: 100%;
+    min-width: 0;
 }
 
 .loadingState {
@@ -40,10 +42,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 1.5rem;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 1.5rem;
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
     gap: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.pageHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
 }
 
 .pageTitle {
@@ -52,6 +67,57 @@
     font-weight: 600;
     color: hsl(var(--foreground));
     white-space: nowrap;
+}
+
+.tabs {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    background: hsl(var(--secondary) / 0.5);
+    padding: 0.125rem;
+    border-radius: var(--radius);
+    border: 1px solid hsl(var(--border));
+}
+
+.tabsHighlight {
+    position: absolute;
+    top: 0.125rem;
+    bottom: 0.125rem;
+    left: 0;
+    background-color: hsl(var(--background));
+    border-radius: calc(var(--radius) - 2px);
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+}
+
+.tab {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+    background: transparent;
+    border: none;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    transition: color 0.3s ease-in-out;
+    position: relative;
+    z-index: 2;
+}
+
+.tab:hover {
+    color: hsl(var(--foreground));
+}
+
+.tabActive,
+.tab[data-highlight-id="list"][aria-checked="true"],
+.tab[data-highlight-id="stats"][aria-checked="true"] {
+    color: hsl(var(--foreground));
+}
+
+.tab[aria-checked="true"] {
+    color: hsl(var(--foreground));
 }
 
 .pageHeaderActions {
@@ -170,14 +236,77 @@
     opacity: 0.9;
 }
 
+.secondaryBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    height: 2.25rem;
+    white-space: nowrap;
+}
+
+.secondaryBtn:hover {
+    background-color: hsl(var(--accent));
+}
+
 /* Content sections */
 .content {
-    padding: 0 1.5rem 1.5rem;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 1rem 0 0;
+    animation: fadeIn 0.2s ease-out;
+    display: flex;
+    flex-direction: column;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Test Cases List Container */
+.testCasesListContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.divider {
+    border: none;
+    border-top: 1px solid hsl(var(--border));
+    margin: 1.5rem 0;
 }
 
 /* Sections */
 .section {
     margin-bottom: 2rem;
+}
+
+.section:first-of-type {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+    overflow: hidden;
 }
 
 .sectionTitle {
@@ -189,11 +318,368 @@
     border-bottom: 1px solid hsl(var(--border));
 }
 
+/* Search and Filters */
+.testCasesHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    padding: 0 1.5rem;
+}
+
+.searchFilterContainer {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+/* Header Actions Left - aligned with page title */
+.headerActionsLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Icon Button - стиль как у кнопок действий в чате */
+.iconBtn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--radius);
+    border: none;
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.iconBtn:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.iconBtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.iconBtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+.iconBtnActive {
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+}
+
+.iconBtnActive:hover:not(:disabled) {
+    background-color: hsl(var(--primary) / 0.2);
+    color: hsl(var(--primary));
+}
+
+.iconBtnDanger {
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+}
+
+.iconBtnDanger:hover:not(:disabled) {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+}
+
+.iconBtnDangerActive {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+}
+
+.iconBtnDangerActive:hover:not(:disabled) {
+    background-color: hsl(var(--destructive) / 0.2);
+    color: hsl(var(--destructive));
+}
+
+.searchWrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 12px;
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+}
+
+.searchInput {
+    padding: 0.5rem 2rem 0.5rem 2.5rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    width: 250px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.searchInput:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+.clearSearch {
+    position: absolute;
+    right: 8px;
+    background: none;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: color 0.2s;
+}
+
+.clearSearch:hover {
+    color: hsl(var(--destructive));
+}
+
+.filterToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.filterToggle:hover {
+    background: hsl(var(--accent));
+}
+
+.filterToggle.active {
+    background: hsl(var(--primary) / 0.1);
+    border-color: hsl(var(--primary) / 0.3);
+    color: hsl(var(--primary));
+}
+
+.filterBadge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 16px;
+    height: 16px;
+    background: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Filters Panel */
+.filtersPanel {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 1rem;
+    margin: 0 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.filterGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.filterLabel {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: hsl(var(--muted-foreground));
+}
+
+.filterOptions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filterChip {
+    padding: 0.375rem 0.75rem;
+    background: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.8125rem;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.filterChip:hover {
+    background: hsl(var(--accent));
+}
+
+.filterChip.active {
+    background: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.clearFilters {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    color: hsl(var(--destructive));
+    border: 1px solid hsl(var(--destructive) / 0.3);
+    border-radius: var(--radius);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    align-self: flex-start;
+}
+
+.clearFilters:hover {
+    background: hsl(var(--destructive) / 0.1);
+}
+
+/* Active Filters Display - Carousel */
+.activeFiltersWrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex: 1;
+    min-width: 0;
+    max-width: 600px;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 0 0.375rem;
+    height: 34px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+}
+
+.activeFiltersCarousel {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 0;
+    scroll-behavior: smooth;
+    flex: 1;
+    align-items: center;
+    height: 100%;
+    mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
+}
+
+.activeFiltersCarousel::-webkit-scrollbar {
+    display: none;
+}
+
+.activeFilterChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.375rem;
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.activeFilterChip button {
+    background: none;
+    border: none;
+    color: hsl(var(--primary));
+    cursor: pointer;
+    padding: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 2px;
+    transition: color 0.2s;
+}
+
+.activeFilterChip button:hover {
+    color: hsl(var(--destructive));
+}
+
+.clearAllFiltersBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    background: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border: 1px solid hsl(var(--destructive) / 0.3);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+}
+
+.clearAllFiltersBtn:hover {
+    background: hsl(var(--destructive) / 0.2);
+}
+
+@media (max-width: 768px) {
+    .testCasesHeader {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .searchFilterContainer {
+        flex-direction: column;
+    }
+
+    .searchInput {
+        width: 100%;
+    }
+}
+
 /* Test Cases */
 .testCasesList {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+}
+
+/* Table wrapper inside section */
+.tableWrapper {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .testCaseCard {
@@ -248,12 +734,69 @@
 }
 
 .emptySection {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    padding: 2rem;
+    padding: 3rem 2rem;
     color: hsl(var(--muted-foreground));
-    background: hsl(var(--muted) / 0.3);
+    background: hsl(var(--background));
+    min-height: 40vh;
+}
+
+/* Empty State Container */
+.emptyStateContainer {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    border: 1px dashed hsl(var(--border));
+    overflow: hidden;
+}
+
+.emptyStateHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background: hsl(var(--secondary) / 0.5);
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.emptyStateHeader h4 {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.emptyStateList {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.emptyStatePlaceholder {
+    padding: 0.875rem 1rem;
+    background: hsl(var(--muted) / 0.15);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.placeholderLine {
+    height: 12px;
+    background: hsl(var(--muted) / 0.3);
+    border-radius: 2px;
+    width: 60%;
+}
+
+.placeholderLineShort {
+    height: 8px;
+    background: hsl(var(--muted) / 0.2);
+    border-radius: 2px;
+    width: 40%;
 }
 
 /* Drafts */

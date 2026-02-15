@@ -1,5 +1,6 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -11,7 +12,7 @@ import org.springframework.data.annotation.Version;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Table("test_case_workflows")
@@ -43,30 +44,29 @@ public class TestCaseWorkflow {
     @Column("stage_status")
     private StageStatus stageStatus = StageStatus.IN_PROGRESS;
 
-    // JSON поле
     @Column("context_data")
-    private String contextDataJson;
+    private Json contextDataJson;
 
     @Column("assigned_to")
     private String assignedTo;
 
     @Builder.Default
     @Column("started_at")
-    private Instant startedAt = Instant.now();
+    private OffsetDateTime startedAt = OffsetDateTime.now();
 
     @Column("paused_at")
-    private Instant pausedAt;
+    private OffsetDateTime pausedAt;
 
     @Column("completed_at")
-    private Instant completedAt;
+    private OffsetDateTime completedAt;
 
     @CreatedDate
     @Column("created_at")
-    private Instant createdAt;
+    private OffsetDateTime createdAt;
 
     @LastModifiedDate
     @Column("updated_at")
-    private Instant updatedAt;
+    private OffsetDateTime updatedAt;
 
     @Version
     @Builder.Default

@@ -1,6 +1,6 @@
 import React, { FC, useState, useEffect } from 'react';
 import { X, Download, CloudDownload } from 'lucide-react';
-import { api } from '../../../api';
+import * as modelsApi from '../api/modelsApi';
 import toast from 'react-hot-toast';
 import styles from './PullModelPanel.module.css';
 
@@ -40,7 +40,7 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
 
         setIsSubmitting(true);
         try {
-            const response = await api.pullModel(modelName.trim());
+            const response = await modelsApi.pullModel(modelName.trim());
             toast.success('Загрузка модели запущена');
             onPullStarted(response.taskId, modelName.trim());
             onClose();

@@ -9,6 +9,12 @@ import org.springframework.validation.annotation.Validated;
 public record JiraProperties(
         @NotBlank String baseUrl,
         @NotBlank String apiUser,
-        @NotBlank String apiToken
+        @NotBlank String apiToken,
+        @NotBlank String rollbackJobName
 ) {
+    public JiraProperties {
+        if (baseUrl != null && !baseUrl.endsWith("/")) {
+            baseUrl = baseUrl + "/";
+        }
+    }
 }

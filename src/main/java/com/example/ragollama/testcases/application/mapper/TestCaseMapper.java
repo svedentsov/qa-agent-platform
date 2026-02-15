@@ -1,6 +1,7 @@
 package com.example.ragollama.testcases.application.mapper;
 
 import com.example.ragollama.testcases.api.dto.*;
+import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseProject;
@@ -8,13 +9,16 @@ import com.example.ragollama.testcases.domain.entity.TestCaseSource;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -22,6 +26,15 @@ import java.util.stream.Collectors;
 public class TestCaseMapper {
 
     private final ObjectMapper objectMapper;
+
+    public String[] mapEnumsToStringArray(List<? extends Enum<?>> enums) {
+        if (enums == null || enums.isEmpty()) {
+            return null;
+        }
+        return enums.stream()
+                .map(Enum::name)
+                .toArray(String[]::new);
+    }
 
     public ProjectResponse toProjectResponse(TestCaseProject project, long totalTestCases,
                                              long activeTestCases, long draftTestCases) {
@@ -33,8 +46,8 @@ public class TestCaseMapper {
                 project.getJiraProjectKey(),
                 project.getStatus(),
                 project.getCreatedBy(),
-                project.getCreatedAt(),
-                project.getUpdatedAt(),
+                toInstant(project.getCreatedAt()),
+                toInstant(project.getUpdatedAt()),
                 totalTestCases,
                 activeTestCases,
                 draftTestCases
@@ -55,77 +68,30 @@ public class TestCaseMapper {
                 source.getTitle(),
                 contentPreview,
                 source.getContentHash(),
-                source.getExtractedAt(),
+                toInstant(source.getExtractedAt()),
                 source.getCreatedBy(),
-                source.getCreatedAt()
-        );
-    }
-
-    public DraftItemDto toDraftItemDto(ChecklistDraft.DraftItem item) {
-        return new DraftItemDto(
-                item.getId(),
-                item.getTitle(),
-                item.getDescription(),
-                item.getPriority(),
-                item.getTags()
+                toInstant(source.getCreatedAt())
         );
     }
 
     public ChecklistDraftResponse toChecklistDraftResponse(ChecklistDraft draft) {
-        List<DraftItemDto> items = List.of();
-        if (draft.getDraftItemsJson() != null && !draft.getDraftItemsJson().isEmpty()) {
-            try {
-                List<ChecklistDraft.DraftItem> draftItems = objectMapper.readValue(
-                        draft.getDraftItemsJson(),
-                        new TypeReference<List<ChecklistDraft.DraftItem>>() {
-                        }
-                );
-                items = draftItems.stream()
-                        .map(this::toDraftItemDto)
-                        .collect(Collectors.toList());
-            } catch (JsonProcessingException e) {
-                log.error("Ошибка десериализации draftItems: {}", e.getMessage());
-            }
-        }
-
         return new ChecklistDraftResponse(
                 draft.getId(),
                 draft.getSourceId(),
                 draft.getProjectId(),
                 draft.getStatus(),
-                items,
+                parseJson(draft.getDraftItemsJson(), new TypeReference<List<DraftItemDto>>() {}, List.of()),
                 draft.getGeneratedByAgent(),
                 draft.isHumanReviewed(),
                 draft.getReviewedBy(),
-                draft.getReviewedAt(),
+                toInstant(draft.getReviewedAt()),
                 draft.getReviewComments(),
-                draft.getCreatedAt(),
-                draft.getUpdatedAt()
+                toInstant(draft.getCreatedAt()),
+                toInstant(draft.getUpdatedAt())
         );
     }
 
     public TestCaseResponse toTestCaseResponse(TestCase testCase) {
-        List<String> steps = List.of();
-        Map<String, Object> testData = Map.of();
-        List<String> tags = List.of();
-
-        try {
-            if (testCase.getStepsJson() != null) {
-                steps = objectMapper.readValue(testCase.getStepsJson(), new TypeReference<List<String>>() {
-                });
-            }
-            if (testCase.getTestDataJson() != null) {
-                testData = objectMapper.readValue(testCase.getTestDataJson(), new TypeReference<Map<String, Object>>() {
-                });
-            }
-            if (testCase.getTagsJson() != null) {
-                tags = objectMapper.readValue(testCase.getTagsJson(), new TypeReference<List<String>>() {
-                });
-            }
-        } catch (JsonProcessingException e) {
-            log.error("Ошибка десериализации JSON полей: {}", e.getMessage());
-        }
-
         return new TestCaseResponse(
                 testCase.getId(),
                 testCase.getProjectId(),
@@ -137,17 +103,17 @@ public class TestCaseMapper {
                 testCase.getPriority(),
                 testCase.getStatus(),
                 testCase.getPreconditions(),
-                steps,
+                parseJson(testCase.getStepsJson(), new TypeReference<List<TestCaseStep>>() {}, List.of()),
                 testCase.getExpectedResult(),
-                testData,
+                parseJson(testCase.getTestDataJson(), new TypeReference<Map<String, Object>>() {}, Map.of()),
                 testCase.isAutomated(),
                 testCase.getAutomatedTestId(),
-                tags,
+                parseJson(testCase.getTagsJson(), new TypeReference<List<String>>() {}, List.of()),
                 testCase.getCreatedBy(),
-                testCase.getCreatedAt(),
-                testCase.getUpdatedAt(),
+                toInstant(testCase.getCreatedAt()),
+                toInstant(testCase.getUpdatedAt()),
                 testCase.getApprovedBy(),
-                testCase.getApprovedAt()
+                toInstant(testCase.getApprovedAt())
         );
     }
 
@@ -159,6 +125,8 @@ public class TestCaseMapper {
                 .jiraProjectKey(request.jiraProjectKey())
                 .status(TestCaseProject.ProjectStatus.ACTIVE)
                 .createdBy(createdBy)
+                .createdAt(OffsetDateTime.now())
+                .updatedAt(OffsetDateTime.now())
                 .build();
     }
 
@@ -173,7 +141,55 @@ public class TestCaseMapper {
                 .content(content)
                 .contentHash(contentHash)
                 .createdBy(createdBy)
+                .createdAt(OffsetDateTime.now())
+                .extractedAt(OffsetDateTime.now())
                 .build();
+    }
+
+    public TestCase toTestCaseEntity(CreateTestCaseRequest request, String createdBy) {
+        return TestCase.builder()
+                .projectId(request.projectId())
+                .sourceId(request.sourceId())
+                .checklistDraftId(request.checklistDraftId())
+                .title(request.title())
+                .description(request.description())
+                .type(request.type())
+                .priority(request.priority() != null ? request.priority() : TestCase.Priority.MEDIUM)
+                .status(request.status() != null ? request.status() : TestCase.TestCaseStatus.DRAFT)
+                .preconditions(request.preconditions())
+                .stepsJson(toJson(request.steps()))
+                .expectedResult(request.expectedResult())
+                .testDataJson(toJson(request.testData()))
+                .tagsJson(toJson(request.tags()))
+                .automated(false)
+                .createdBy(createdBy)
+                .createdAt(OffsetDateTime.now())
+                .updatedAt(OffsetDateTime.now())
+                .build();
+    }
+
+    public void updateTestCaseFromRequest(TestCase testCase, UpdateTestCaseRequest request) {
+        testCase.setTitle(request.title());
+        testCase.setDescription(request.description());
+        testCase.setType(request.type());
+        testCase.setPriority(request.priority());
+        testCase.setStatus(request.status());
+        testCase.setPreconditions(request.preconditions());
+        testCase.setStepsJson(toJson(request.steps()));
+        testCase.setTestDataJson(toJson(request.testData()));
+        testCase.setTagsJson(toJson(request.tags()));
+        testCase.setExpectedResult(request.expectedResult());
+        testCase.setUpdatedAt(OffsetDateTime.now());
+    }
+
+    public void updateDraftFromRequest(ChecklistDraft draft, UpdateDraftRequest request) {
+        if (request.draftItems() != null) {
+            draft.setDraftItemsJson(toJson(request.draftItems()));
+        }
+        if (request.reviewComments() != null) {
+            draft.setReviewComments(request.reviewComments());
+        }
+        draft.setUpdatedAt(OffsetDateTime.now());
     }
 
     public ChecklistDraft.DraftItem toDraftItemEntity(DraftItemDto dto) {
@@ -186,60 +202,31 @@ public class TestCaseMapper {
                 .build();
     }
 
-    public void updateDraftFromRequest(ChecklistDraft draft, UpdateDraftRequest request) {
-        if (request.draftItems() != null) {
-            try {
-                List<ChecklistDraft.DraftItem> items = request.draftItems().stream()
-                        .map(this::toDraftItemEntity)
-                        .collect(Collectors.toList());
-                draft.setDraftItemsJson(objectMapper.writeValueAsString(items));
-            } catch (JsonProcessingException e) {
-                log.error("Ошибка сериализации draftItems: {}", e.getMessage());
-            }
+    private Json toJson(Object value) {
+        if (value == null) {
+            return null;
         }
-        if (request.reviewComments() != null) {
-            draft.setReviewComments(request.reviewComments());
+        try {
+            return Json.of(objectMapper.writeValueAsString(value));
+        } catch (JsonProcessingException e) {
+            log.error("Failed to serialize to JSON", e);
+            return Json.of("[]");
         }
     }
 
-    public TestCase toTestCaseEntity(CreateTestCaseRequest request, String createdBy) {
+    private <T> T parseJson(Json json, TypeReference<T> typeReference, T defaultValue) {
+        if (json == null || json.asString() == null || json.asString().isBlank()) {
+            return defaultValue;
+        }
         try {
-            return TestCase.builder()
-                    .projectId(request.projectId())
-                    .sourceId(request.sourceId())
-                    .checklistDraftId(request.checklistDraftId())
-                    .title(request.title())
-                    .description(request.description())
-                    .type(request.type())
-                    .priority(request.priority() != null ? request.priority() : TestCase.Priority.MEDIUM)
-                    .status(TestCase.TestCaseStatus.DRAFT)
-                    .preconditions(request.preconditions())
-                    .stepsJson(request.steps() != null ? objectMapper.writeValueAsString(request.steps()) : null)
-                    .expectedResult(request.expectedResult())
-                    .testDataJson(request.testData() != null ? objectMapper.writeValueAsString(request.testData()) : null)
-                    .tagsJson(request.tags() != null ? objectMapper.writeValueAsString(request.tags()) : null)
-                    .automated(false)
-                    .createdBy(createdBy)
-                    .build();
+            return objectMapper.readValue(json.asString(), typeReference);
         } catch (JsonProcessingException e) {
-            log.error("Ошибка сериализации JSON полей: {}", e.getMessage());
-            throw new RuntimeException("Ошибка создания тест-кейса", e);
+            log.error("Failed to parse JSON field: {}", json.asString(), e);
+            return defaultValue;
         }
     }
 
-    public void updateTestCaseFromRequest(TestCase testCase, UpdateTestCaseRequest request) {
-        testCase.setTitle(request.title());
-        testCase.setDescription(request.description());
-        testCase.setType(request.type());
-        testCase.setPriority(request.priority());
-        testCase.setPreconditions(request.preconditions());
-        try {
-            testCase.setStepsJson(request.steps() != null ? objectMapper.writeValueAsString(request.steps()) : null);
-            testCase.setTestDataJson(request.testData() != null ? objectMapper.writeValueAsString(request.testData()) : null);
-            testCase.setTagsJson(request.tags() != null ? objectMapper.writeValueAsString(request.tags()) : null);
-        } catch (JsonProcessingException e) {
-            log.error("Ошибка сериализации JSON полей: {}", e.getMessage());
-        }
-        testCase.setExpectedResult(request.expectedResult());
+    private Instant toInstant(OffsetDateTime odt) {
+        return odt != null ? odt.toInstant() : null;
     }
 }

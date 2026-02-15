@@ -1,13 +1,24 @@
 package com.example.ragollama;
 
-import com.example.ragollama.agent.config.*;
+import com.example.ragollama.agent.config.CiProperties;
+import com.example.ragollama.agent.config.CostProperties;
+import com.example.ragollama.agent.config.FederationProperties;
+import com.example.ragollama.agent.config.FlakinessProperties;
+import com.example.ragollama.agent.config.GitProperties;
+import com.example.ragollama.agent.config.KnowledgeDomainProperties;
+import com.example.ragollama.agent.config.Neo4jProperties;
+import com.example.ragollama.agent.config.QuotaProperties;
 import com.example.ragollama.crawler.confluence.ConfluenceProperties;
 import com.example.ragollama.evaluation.EvaluationProperties;
 import com.example.ragollama.ingestion.IngestionProperties;
 import com.example.ragollama.optimization.IndexOptimizerProperties;
 import com.example.ragollama.rag.domain.reranking.RerankingProperties;
 import com.example.ragollama.rag.retrieval.RetrievalProperties;
-import com.example.ragollama.shared.config.properties.*;
+import com.example.ragollama.shared.config.properties.AccessibilityScannerProperties;
+import com.example.ragollama.shared.config.properties.AppProperties;
+import com.example.ragollama.shared.config.properties.ExecutorProperties;
+import com.example.ragollama.shared.config.properties.GitHubProperties;
+import com.example.ragollama.shared.config.properties.RateLimitingProperties;
 import com.example.ragollama.shared.llm.LlmRouterService;
 import com.example.ragollama.shared.processing.PiiRedactionService;
 import com.example.ragollama.web.FileManagerProperties;
@@ -30,7 +41,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         IngestionProperties.class,
         EvaluationProperties.class,
         ConfluenceProperties.class,
-        JiraProperties.class,
+        com.example.ragollama.agent.config.JiraProperties.class,
+        com.example.ragollama.shared.config.properties.JiraProperties.class,
         GitProperties.class,
         PiiRedactionService.PiiRedactionProperties.class,
         LlmRouterService.LlmProperties.class,
@@ -45,7 +57,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         FileManagerProperties.class,
         GitHubProperties.class,
         RateLimitingProperties.class,
-        AccessibilityScannerProperties.class})
+        AccessibilityScannerProperties.class
+})
 public class RagOllamaApplication {
     public static void main(String[] args) {
         SpringApplication.run(RagOllamaApplication.class, args);

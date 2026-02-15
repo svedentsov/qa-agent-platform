@@ -2,15 +2,15 @@ import React, { FC, useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { api } from '../../api';
-import { useModelsStore } from './useModelsStore';
-import { usePageTitleStore } from '../../state/usePageTitleStore';
-import { useThemeStore } from '../../state/useThemeStore';
-import { ModelList, SortField } from './components/ModelList';
-import { OllamaModel } from '../../types';
+import { useModelsStore } from '../useModelsStore';
+import { usePageTitleStore } from '../../../state/usePageTitleStore';
+import { useThemeStore } from '../../../state/useThemeStore';
+import { ModelList } from '../components/ModelList';
+import * as modelsApi from '../api/modelsApi';
+import { OllamaModel } from '../../../types';
+import { SortField, ModelWithRoles } from '../types';
+import sharedStyles from '../styles/shared.module.css';
 import styles from './ModelsPage.module.css';
-
-export type ModelWithRoles = OllamaModel & { activeRoles: string[] };
 
 const getModelRoles = (modelName: string, settings: Record<string, any> | undefined): string[] => {
     if (!settings) return [];
@@ -53,12 +53,12 @@ export const ModelsPage: FC = () => {
 
     const { data: loadedModels, isLoading, refetch } = useQuery({
         queryKey: ['models'],
-        queryFn: api.getModels,
+        queryFn: modelsApi.getModels,
     });
 
     const { data: settings } = useQuery({
         queryKey: ['systemSettings'],
-        queryFn: api.getSystemSettings
+        queryFn: modelsApi.getSystemSettings
     });
 
     useEffect(() => {
@@ -66,12 +66,12 @@ export const ModelsPage: FC = () => {
     }, [loadedModels, setModels]);
 
     const deleteMutation = useMutation({
-        mutationFn: api.deleteModel,
+        mutationFn: modelsApi.deleteModel,
         onSuccess: () => {
             toast.success('Модель удалена');
             refetch();
         },
-        onError: (e) => toast.error(e.message)
+        onError: (e: Error) => toast.error(e.message)
     });
 
     const processedModels = useMemo(() => {
@@ -107,13 +107,13 @@ export const ModelsPage: FC = () => {
         }
     };
 
-    const containerClass = `${styles.container} ${contentLayout === 'centered' ? styles.centered : ''}`;
+    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centered : ''}`;
 
     return (
         <div className={containerClass}>
-            <div className={`${styles.tableWrapper} customScrollbar`}>
+            <div className={`${sharedStyles.tableWrapper} customScrollbar`}>
                 {isLoading ? (
-                    <div className={styles.loadingState}><Loader2 className="animate-spin" size={32}/></div>
+                    <div className={sharedStyles.loadingState}><Loader2 className="animate-spin" size={32}/></div>
                 ) : (
                     <ModelList
                         models={processedModels}

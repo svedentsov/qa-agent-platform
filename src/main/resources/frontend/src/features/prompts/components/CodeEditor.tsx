@@ -2,6 +2,7 @@ import React, { FC, useRef, useMemo } from 'react';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { usePromptStore } from '../usePromptStore';
 import { useDebounce } from '../../../hooks/useDebounce';
+import sharedStyles from '../styles/shared.module.css';
 import styles from './CodeEditor.module.css';
 
 interface CodeEditorProps {
@@ -46,7 +47,7 @@ export const CodeEditor: FC<CodeEditorProps> = ({ content, onChange, hideLineNum
     return (
         <div className={`${styles.container} ${hideLineNumbers ? styles.noBorder : ''}`}>
             {!hideLineNumbers && (
-                <div ref={lineNumsRef} className={styles.lineNumbers} onScroll={handleScroll}>
+                <div ref={lineNumsRef} className={sharedStyles.lineNumbers} onScroll={handleScroll}>
                     {lineNumbers.map(n => <div key={n}>{n}</div>)}
                 </div>
             )}

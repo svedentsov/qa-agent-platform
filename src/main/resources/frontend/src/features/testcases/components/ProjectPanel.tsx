@@ -3,14 +3,14 @@ import { X, Loader2, Save, Plus, FolderKanban } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
-import { ProjectResponse } from '../types';
+import { TestCaseProject } from '../types';
 import styles from './ProjectPanel.module.css';
 
 interface ProjectPanelProps {
   isOpen: boolean;
   onClose: () => void;
   mode: 'create' | 'edit';
-  project?: ProjectResponse | null;
+  project?: TestCaseProject | null;
 }
 
 export const ProjectPanel: React.FC<ProjectPanelProps> = ({

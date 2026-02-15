@@ -1,21 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { OllamaModel } from '../../types';
+import { ModelsState, ModelsActions } from './types';
 
-interface ModelsState {
-    models: OllamaModel[];
-    isPulling: boolean;
-    pullProgress: string | null;
-    searchTerm: string;
-    activePullTaskId: string | null;
+type ModelsStore = ModelsState & ModelsActions;
 
-    setModels: (models: OllamaModel[]) => void;
-    setPullState: (isPulling: boolean, progress: string | null) => void;
-    setSearchTerm: (term: string) => void;
-    setActivePullTaskId: (taskId: string | null) => void;
-}
-
-export const useModelsStore = create<ModelsState>()(
+export const useModelsStore = create<ModelsStore>()(
     persist(
         (set) => ({
             models: [],

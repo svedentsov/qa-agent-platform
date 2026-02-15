@@ -1,22 +1,26 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Folder, Loader2 } from 'lucide-react';
+import { Folder, Loader2, Plus } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import { ProjectListSidebar } from '../components/ProjectListSidebar';
 import { ProjectTestCasesContent } from '../components/ProjectTestCasesContent';
 import { ProjectPanel } from '../components/ProjectPanel';
 import { TestCaseProject } from '../types';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
+import { useRouter } from '../../../hooks/useRouter';
+import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './TestCasesPage.module.css';
 
 export const TestCasesPage: React.FC = () => {
     const setToolbar = usePageTitleStore((state) => state.setToolbar);
     const queryClient = useQueryClient();
+    const { navigate, pathname } = useRouter();
 
-    // Selected project state
-    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+    // Use global store for selected project, initialize from URL if not set
+    const selectedProjectId = useTestCasesStore((state) => state.selectedProjectId);
+    const setSelectedProjectId = useTestCasesStore((state) => state.setSelectedProjectId);
 
-    // Panel state
+    // Project panel state
     const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [panelMode, setPanelMode] = useState<'create' | 'edit'>('create');
     const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
@@ -74,26 +78,47 @@ export const TestCasesPage: React.FC = () => {
 
     const handleSelectProject = (projectId: string) => {
         setSelectedProjectId(projectId);
+        // Update URL to reflect selected project
+        navigate(`/test-cases/projects/${projectId}`);
     };
 
-    const renderEmptyState = () => (
-        <div className={styles.emptyState}>
-            <Folder size={64} className={styles.emptyIcon} />
-            <h3>Нет проектов</h3>
-            <p>Создайте первый проект для управления тест-кейсами</p>
-            <button
-                className={styles.emptyButton}
-                onClick={handleCreateProject}
-            >
-                Создать проект
-            </button>
-        </div>
-    );
+    // Update URL when project is auto-selected
+    useEffect(() => {
+        if (selectedProjectId && !pathname.includes('/test-cases/projects/')) {
+            navigate(`/test-cases/projects/${selectedProjectId}`);
+        }
+    }, [selectedProjectId, pathname, navigate]);
 
-    const renderNoSelection = () => (
+    // Navigate to unified test case editor
+    const handleOpenTestCaseEditor = (testCaseId?: string) => {
+        if (testCaseId) {
+            // Edit existing test case
+            navigate(`/test-cases/${testCaseId}/edit`);
+        } else if (selectedProjectId) {
+            // Create new test case
+            navigate(`/test-cases/new?projectId=${selectedProjectId}`);
+        }
+    };
+
+    const renderNoProjectSelected = () => (
         <div className={styles.noSelection}>
             <Folder size={48} className={styles.noSelectionIcon} />
             <p>Выберите проект из списка слева</p>
+        </div>
+    );
+
+    const renderNoProjectsEmptyState = () => (
+        <div className={styles.noProjectsContent}>
+            <Folder size={64} className={styles.noProjectsIcon} />
+            <h3>Нет проектов</h3>
+            <p>Создайте первый проект для управления тест-кейсами</p>
+            <button
+                className={styles.primaryButton}
+                onClick={handleCreateProject}
+            >
+                <Plus size={16} />
+                Создать проект
+            </button>
         </div>
     );
 
@@ -104,20 +129,6 @@ export const TestCasesPage: React.FC = () => {
                     <Loader2 className={styles.spinner} size={32} />
                     <span>Загрузка проектов...</span>
                 </div>
-            </div>
-        );
-    }
-
-    if (projects.length === 0) {
-        return (
-            <div className={styles.pageWrapper}>
-                {renderEmptyState()}
-                <ProjectPanel
-                    isOpen={isPanelOpen}
-                    onClose={() => setIsPanelOpen(false)}
-                    mode={panelMode}
-                    project={editingProject}
-                />
             </div>
         );
     }
@@ -135,12 +146,18 @@ export const TestCasesPage: React.FC = () => {
                     onUnarchiveProject={handleUnarchiveProject}
                 />
 
-                {/* Right Content - Test Cases */}
+                {/* Right Content - Test Cases List */}
                 <div className={styles.content}>
-                    {selectedProjectId ? (
-                        <ProjectTestCasesContent projectId={selectedProjectId} />
+                    {projects.length === 0 ? (
+                        renderNoProjectsEmptyState()
+                    ) : selectedProjectId ? (
+                        <ProjectTestCasesContent
+                            projectId={selectedProjectId}
+                            onEditTestCase={handleOpenTestCaseEditor}
+                            onCreateTestCase={() => handleOpenTestCaseEditor()}
+                        />
                     ) : (
-                        renderNoSelection()
+                        renderNoProjectSelected()
                     )}
                 </div>
             </div>

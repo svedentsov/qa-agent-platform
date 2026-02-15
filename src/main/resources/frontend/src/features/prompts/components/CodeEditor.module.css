@@ -11,27 +11,6 @@
     border: none !important;
 }
 
-.lineNumbers {
-    flex-shrink: 0;
-    width: 3rem;
-    background-color: hsl(var(--background));
-    border-right: 1px solid hsl(var(--border));
-    color: hsl(var(--muted-foreground));
-    text-align: right;
-    padding-right: 0.75rem;
-    padding-left: 0.25rem;
-    padding-top: 1rem;
-    box-sizing: border-box;
-    overflow: hidden;
-    user-select: none;
-}
-
-.lineNumbers div {
-    line-height: 1.6;
-    font-family: var(--font-family-mono);
-    font-size: 0.875rem;
-}
-
 .editorWrapper {
     position: relative;
     flex-grow: 1;

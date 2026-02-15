@@ -1,27 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { Tab, PromptState, PromptActions } from './types';
 
-export interface Tab {
-    id: string;
-    content: string;
-    originalContent: string;
-    isDirty: boolean;
-    isPreview: boolean;
-}
+type PromptStore = PromptState & PromptActions;
 
-interface PromptState {
-    tabs: Tab[];
-    activeTabId: string | null;
-    searchTerm: string;
-    setSearchTerm: (term: string) => void;
-    openTab: (id: string, content: string) => void;
-    closeTab: (id: string) => void;
-    setActiveTab: (id: string) => void;
-    updateActiveTabContent: (content: string) => void;
-    markActiveTabSaved: () => void;
-}
-
-export const usePromptStore = create<PromptState>()(
+export const usePromptStore = create<PromptStore>()(
     persist(
         (set) => ({
             tabs: [],

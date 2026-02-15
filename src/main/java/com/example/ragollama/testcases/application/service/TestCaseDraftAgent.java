@@ -10,28 +10,18 @@ import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-/**
- * AI-агент для генерации черновика чек-листа тестирования.
- * <p>
- * Анализирует требования из Confluence и создает структурированный
- * список проверок для последующей детализации в тест-кейсы.
- * <p>
- * Выполняет валидацию ответа от LLM:
- * <ul>
- *   <li>Проверка наличия JSON в ответе</li>
- *   <li>Валидация обязательных полей (title, priority)</li>
- *   <li>Автозаполнение отсутствующих полей значениями по умолчанию</li>
- * </ul>
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -74,7 +64,6 @@ public class TestCaseDraftAgent implements ToolAgent {
                 .flatMap(prompt -> llmClient.callChat(new Prompt(prompt), ModelCapability.BALANCED, true))
                 .map(tuple -> parseDraftResponse(tuple.getT1()))
                 .map(draftItems -> {
-                    // Создаем черновик с JSON сериализацией
                     String draftItemsJson;
                     try {
                         draftItemsJson = objectMapper.writeValueAsString(draftItems);
@@ -82,12 +71,14 @@ public class TestCaseDraftAgent implements ToolAgent {
                         draftItemsJson = "[]";
                     }
                     ChecklistDraft draft = ChecklistDraft.builder()
-                            .sourceId(java.util.UUID.fromString(sourceId))
-                            .projectId(java.util.UUID.fromString(projectId))
+                            .sourceId(UUID.fromString(sourceId))
+                            .projectId(UUID.fromString(projectId))
                             .status(ChecklistDraft.DraftStatus.DRAFT)
-                            .draftItemsJson(draftItemsJson)
+                            .draftItemsJson(Json.of(draftItemsJson))
                             .generatedByAgent(getName())
                             .humanReviewed(false)
+                            .createdAt(OffsetDateTime.now())
+                            .updatedAt(OffsetDateTime.now())
                             .build();
 
                     String summary = String.format("Создан черновик с %d пунктами", draftItems.size());

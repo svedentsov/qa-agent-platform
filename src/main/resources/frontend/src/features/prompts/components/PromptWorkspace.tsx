@@ -2,11 +2,12 @@ import React, { FC, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Terminal } from 'lucide-react';
-import { api } from '../../../api';
 import { usePromptStore } from '../usePromptStore';
+import * as promptApi from '../api/promptApi';
 import { EditorToolbar } from './EditorToolbar';
 import { CodeEditor } from './CodeEditor';
 import { DiffViewer } from './DiffViewer';
+import sharedStyles from '../styles/shared.module.css';
 import styles from './PromptWorkspace.module.css';
 
 export const PromptWorkspace: FC = () => {
@@ -18,7 +19,7 @@ export const PromptWorkspace: FC = () => {
     const queryClient = useQueryClient();
 
     const saveMutation = useMutation({
-        mutationFn: () => api.savePrompt(activeTabId!, activeTab!.content),
+        mutationFn: () => promptApi.savePrompt(activeTabId!, activeTab!.content),
         onSuccess: () => {
             toast.success('Сохранено');
             markActiveTabSaved();
@@ -28,13 +29,13 @@ export const PromptWorkspace: FC = () => {
     });
 
     const resetMutation = useMutation({
-        mutationFn: () => api.resetPrompt(activeTabId!),
+        mutationFn: () => promptApi.resetPrompt(activeTabId!),
         onSuccess: async () => {
             toast.success('Сброшено');
             await queryClient.invalidateQueries({ queryKey: ['prompt', activeTabId] });
             const content = await queryClient.fetchQuery({
                 queryKey: ['prompt', activeTabId],
-                queryFn: () => api.getPromptContent(activeTabId!)
+                queryFn: () => promptApi.getPromptContent(activeTabId!)
             });
             updateActiveTabContent(content);
             markActiveTabSaved();
@@ -49,7 +50,7 @@ export const PromptWorkspace: FC = () => {
 
     if (!activeTab) {
         return (
-            <div className={styles.empty}>
+            <div className={sharedStyles.emptyState}>
                 <Terminal size={48} strokeWidth={1} />
                 <p>Выберите шаблон для редактирования</p>
             </div>

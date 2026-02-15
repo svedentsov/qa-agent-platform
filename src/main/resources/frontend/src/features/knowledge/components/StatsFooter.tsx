@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import styles from '../KnowledgeBase.module.css';
+import styles from './StatsFooter.module.css';
 
 interface StatsFooterProps {
     totalSize: string;
