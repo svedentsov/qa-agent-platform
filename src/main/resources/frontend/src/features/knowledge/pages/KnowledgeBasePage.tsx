@@ -1,12 +1,12 @@
-import React, { FC, useEffect, useState, useCallback } from 'react';
-import { UploadCloud } from 'lucide-react';
+import React, { FC, useEffect, useState, useCallback, useRef } from 'react';
+import { UploadCloud, Plus, FileText, Upload } from 'lucide-react';
+import * as ReactDOM from 'react-dom';
 import { useThemeStore } from '../../../state/useThemeStore';
-import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
-import { KnowledgePageToolbar } from '../components/KnowledgePageToolbar';
+import { SearchInput } from '../../../components/SearchInput';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
@@ -21,14 +21,16 @@ import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
 
 export const KnowledgeBasePage: FC = () => {
-    const { searchTerm } = useFileManagerStore();
-    const setPageTitle = usePageTitleStore(s => s.setTitle);
-    const setToolbar = usePageTitleStore(s => s.setToolbar);
+    const { searchTerm, setSearchTerm } = useFileManagerStore();
     const contentLayout = useThemeStore(s => s.contentLayout);
 
     const { uploads, uploadFilesAsync } = useFileUpload();
     const [isConfigOpen, setIsConfigOpen] = useState(false);
     const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
+    const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
+    const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+    const createButtonRef = useRef<HTMLButtonElement>(null);
+    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     const {
         // State
@@ -87,26 +89,6 @@ export const KnowledgeBasePage: FC = () => {
         setIsDragging(isDragActive);
     }, [isDragActive]);
 
-    // Set page title and toolbar
-    useEffect(() => {
-        if (!isEditing) {
-            setPageTitle('База знаний');
-            setToolbar(
-                <KnowledgePageToolbar
-                    onCreatePage={handleCreatePage}
-                    onUploadFile={handleUploadFile}
-                />
-            );
-        } else {
-            setPageTitle(null);
-            setToolbar(null);
-        }
-        return () => {
-            setToolbar(null);
-            setPageTitle(null);
-        };
-    }, [isEditing, setPageTitle, setToolbar, handleCreatePage, handleUploadFile]);
-
     // File input handler
     const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
@@ -140,6 +122,45 @@ export const KnowledgeBasePage: FC = () => {
         handleReindexFailed(filteredAndSortedItems);
     }, [handleReindexFailed, filteredAndSortedItems]);
 
+    // Create menu handlers
+    const updateMenuPosition = () => {
+        if (createButtonRef.current) {
+            const rect = createButtonRef.current.getBoundingClientRect();
+            setMenuPosition({
+                top: rect.bottom + 4,
+                left: rect.right - 180
+            });
+        }
+    };
+
+    const handleCreateMouseEnter = () => {
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        updateMenuPosition();
+        setIsCreateMenuOpen(true);
+    };
+
+    const handleCreateMouseLeave = () => {
+        timeoutRef.current = setTimeout(() => {
+            setIsCreateMenuOpen(false);
+        }, 150);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+            }
+        };
+    }, []);
+
+    // Search handler
+    const handleSearchChange = (value: string) => {
+        setSearchTerm(value);
+    };
+
     // Editor mode
     if (isEditing) {
         return (
@@ -158,81 +179,146 @@ export const KnowledgeBasePage: FC = () => {
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
-    return (
+    const createDropdownMenu = isCreateMenuOpen ? (
         <div
-            className={containerClass}
-            onDragEnter={handleDragEnter}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
+            className={styles.dropdownMenu}
+            style={{
+                position: 'fixed',
+                top: menuPosition.top,
+                left: menuPosition.left,
+                zIndex: 9999
+            }}
+            onMouseEnter={handleCreateMouseEnter}
+            onMouseLeave={handleCreateMouseLeave}
         >
-            {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
+            <button
+                className={styles.dropdownItem}
+                onClick={handleCreatePage}
+            >
+                <FileText size={16} />
+                <span>Текстовый документ</span>
+            </button>
+            <button
+                className={styles.dropdownItem}
+                onClick={handleUploadFile}
+            >
+                <Upload size={16} />
+                <span>Загрузить файлы</span>
+            </button>
+        </div>
+    ) : null;
 
-            {isDragActive && (
-                <div className={sharedStyles.dragOverlay}>
-                    <UploadCloud size={48} style={{ color: 'hsl(var(--primary))', marginBottom: '1rem' }} />
-                    <span style={{ color: 'hsl(var(--primary))', fontSize: '1.2rem' }}>Отпустите файлы для загрузки</span>
+    return (
+        <div className={containerClass}>
+            <div
+                className={sharedStyles.layout}
+                onDragEnter={handleDragEnter}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+            >
+                <div className={sharedStyles.content}>
+                    {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
+
+                    {isDragActive && (
+                        <div className={sharedStyles.dragOverlay}>
+                            <UploadCloud size={48} style={{ color: 'hsl(var(--primary))', marginBottom: '1rem' }} />
+                            <span style={{ color: 'hsl(var(--primary))', fontSize: '1.2rem' }}>Отпустите файлы для загрузки</span>
+                        </div>
+                    )}
+
+                    <div className={sharedStyles.contentInner}>
+                        {/* Page Header - как в TestCasesPage */}
+                        <div className={sharedStyles.pageHeader}>
+                            <h1 className={sharedStyles.pageTitle}>База знаний</h1>
+                            <div className={sharedStyles.pageHeaderActions}>
+                                {/* SearchInput с уменьшенной высотой 36px */}
+                                <div className={sharedStyles.searchInputSmall} style={{ width: '240px' }}>
+                                    <SearchInput
+                                        value={searchTerm}
+                                        onChange={handleSearchChange}
+                                        placeholder="Поиск по базе знаний..."
+                                        isAlwaysHighlighted={!!searchTerm}
+                                    />
+                                </div>
+                                {/* Кнопка Создать в стиле primaryButton (как "Импорт из Confluence") */}
+                                <div style={{ position: 'relative', display: 'inline-flex' }}>
+                                    <button
+                                        ref={createButtonRef}
+                                        className={sharedStyles.primaryButton}
+                                        onMouseEnter={handleCreateMouseEnter}
+                                        onMouseLeave={handleCreateMouseLeave}
+                                    >
+                                        <Plus size={18} />
+                                        <span>Создать</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <FilterBar
+                            typeFilter={typeFilter}
+                            dateFilter={dateFilter}
+                            statusFilter={statusFilter}
+                            selectedCount={selectedIds.size}
+                            hasSelectedFailed={hasSelectedFailed}
+                            onTypeFilterChange={setTypeFilter}
+                            onDateFilterChange={setDateFilter}
+                            onStatusFilterChange={setStatusFilter}
+                            onBulkDownload={onBulkDownload}
+                            onBulkReindex={onBulkReindex}
+                            onReindexFailed={onReindexFailed}
+                            onBulkDelete={onBulkDelete}
+                            onOpenConfig={() => setIsConfigOpen(true)}
+                        />
+
+                        <DataGrid
+                            items={filteredAndSortedItems}
+                            selectedIds={selectedIds}
+                            sortBy={sortBy}
+                            sortDirection={sortDirection}
+                            isLoading={isLoading}
+                            searchTerm={searchTerm}
+                            onSort={handleSort}
+                            onSelectAll={handleSelectAll}
+                            onSelectRow={handleSelectRow}
+                            onEdit={handleEdit}
+                            onView={handleView}
+                            onDelete={handleDelete}
+                        />
+
+                        {totalPages > 1 && (
+                            <PaginationControls
+                                page={filePagination.page}
+                                totalPages={totalPages}
+                                onPageChange={(p) => setFilePagination(prev => ({...prev, page: p}))}
+                            />
+                        )}
+
+                        <StatsFooter
+                            totalSize={stats.totalSize}
+                            totalPages={stats.totalPages}
+                            totalFiles={stats.totalFiles}
+                            indexedCount={stats.indexedCount}
+                            errorCount={stats.errorCount}
+                        />
+                    </div>
+
+                    <KnowledgeConfigPanel isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />
+
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        style={{ display: 'none' }}
+                        onChange={handleFileInputChange}
+                        multiple
+                    />
+
+                    <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
+
+                    {createDropdownMenu && ReactDOM.createPortal(createDropdownMenu, document.body)}
                 </div>
-            )}
-
-            <FilterBar
-                typeFilter={typeFilter}
-                dateFilter={dateFilter}
-                statusFilter={statusFilter}
-                selectedCount={selectedIds.size}
-                hasSelectedFailed={hasSelectedFailed}
-                onTypeFilterChange={setTypeFilter}
-                onDateFilterChange={setDateFilter}
-                onStatusFilterChange={setStatusFilter}
-                onBulkDownload={onBulkDownload}
-                onBulkReindex={onBulkReindex}
-                onReindexFailed={onReindexFailed}
-                onBulkDelete={onBulkDelete}
-                onOpenConfig={() => setIsConfigOpen(true)}
-            />
-
-            <DataGrid
-                items={filteredAndSortedItems}
-                selectedIds={selectedIds}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                isLoading={isLoading}
-                searchTerm={searchTerm}
-                onSort={handleSort}
-                onSelectAll={handleSelectAll}
-                onSelectRow={handleSelectRow}
-                onEdit={handleEdit}
-                onView={handleView}
-                onDelete={handleDelete}
-            />
-
-            {totalPages > 1 && (
-                <PaginationControls
-                    page={filePagination.page}
-                    totalPages={totalPages}
-                    onPageChange={(p) => setFilePagination(prev => ({...prev, page: p}))}
-                />
-            )}
-
-            <StatsFooter
-                totalSize={stats.totalSize}
-                totalPages={stats.totalPages}
-                totalFiles={stats.totalFiles}
-                indexedCount={stats.indexedCount}
-                errorCount={stats.errorCount}
-            />
-
-            <KnowledgeConfigPanel isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />
-
-            <input
-                ref={fileInputRef}
-                type="file"
-                style={{ display: 'none' }}
-                onChange={handleFileInputChange}
-                multiple
-            />
-
-            <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
+            </div>
         </div>
     );
 };

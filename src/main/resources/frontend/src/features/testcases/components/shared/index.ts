@@ -1,5 +1,6 @@
 // Компоненты для редактирования шагов
 export { StepsEditor } from './StepsEditor';
+export { StepNavigation } from './StepNavigation';
 
 // Компоненты для работы с тегами
 export { TagsInput } from './TagsInput';

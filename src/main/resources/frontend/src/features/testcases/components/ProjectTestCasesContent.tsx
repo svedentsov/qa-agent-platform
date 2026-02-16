@@ -167,7 +167,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
             </div>
 
             {/* Content based on active tab */}
-            <div className={styles.content} key={activeTab}>
+            <div className={styles.content} key={`${projectId}-${activeTab}`}>
                 {activeTab === 'stats' && <ProjectDashboard testCases={testCases} />}
                 {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
             </div>

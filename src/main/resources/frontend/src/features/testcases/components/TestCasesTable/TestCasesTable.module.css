@@ -259,16 +259,11 @@
 
 /* Date Cell */
 .dateCell {
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8rem;
   white-space: nowrap;
-  font-family: var(--font-family-mono);
 }
 
 /* Author Cell */
 .authorCell {
-  font-size: 0.8rem;
-  color: hsl(var(--muted-foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

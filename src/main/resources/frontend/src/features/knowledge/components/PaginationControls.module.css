@@ -2,9 +2,10 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    padding: 1rem;
+    padding: 0.75rem 1.5rem;
     border-top: 1px solid hsl(var(--border));
-    margin-top: 1rem;
+    background-color: hsl(var(--background));
+    flex-shrink: 0;
 }
 
 .pageButton {
