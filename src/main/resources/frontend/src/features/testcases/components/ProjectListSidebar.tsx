@@ -44,6 +44,7 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     const { searchTerm, setSearchTerm } = useTestCasesStore();
     const queryClient = useQueryClient();
     const contentRef = useRef<HTMLDivElement>(null);
+    const navListRef = useRef<HTMLUListElement>(null);
     const isContentScrollable = useScrollDetection(contentRef);
 
     // Fetch projects
@@ -138,9 +139,9 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
 
                 {!isLoading && filteredProjects.length > 0 && (
                     <div className={styles.navListWrapper}>
-                        <ul className={styles.navList}>
+                        <ul ref={navListRef} className={styles.navList}>
                             {filteredProjects.map(project => (
-                                <li key={project.id}>
+                                <li key={project.id} data-highlight-id={project.id}>
                                     <ProjectListItem
                                         project={project}
                                         isActive={project.id === currentProjectId}

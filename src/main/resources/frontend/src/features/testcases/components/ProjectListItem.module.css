@@ -19,13 +19,16 @@
     background-color: hsl(var(--accent) / 0.5);
 }
 
+/* Active state */
 .projectItem.active {
     background-color: hsl(var(--accent));
 }
 
-.projectItem:active,
-.projectItem.active:active {
+.projectItem.active:hover {
     background-color: hsl(var(--accent));
+}
+
+.projectItem:active {
     filter: brightness(0.99);
     transition: none;
 }

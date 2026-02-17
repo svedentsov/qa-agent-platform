@@ -212,7 +212,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         <div className={styles.headerActionsLeft}>
                             <button
                                 className={styles.filterToggle}
-                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/test-cases/new?projectId=${projectId}`)}
+                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
                             >
                                 Новый тест-кейс
                             </button>
@@ -416,7 +416,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         <p>У вас пока нет тест-кейсов. Создайте первый тест-кейс, чтобы начать работу.</p>
                         <button
                             className={styles.primaryBtn}
-                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/test-cases/new?projectId=${projectId}`)}
+                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
                             style={{ marginTop: '1rem' }}
                         >
                             <Plus size={16} />
@@ -431,7 +431,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     <div className={styles.tableWrapper}>
                         <TestCasesTable
                             testCases={filteredTestCases}
-                            onEdit={(tc) => navigate(`/test-cases/${tc.id}/edit`)}
+                            onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onDelete={handleDelete}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
@@ -452,7 +452,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             <div
                                 key={draft.id}
                                 className={styles.draftCard}
-                                onClick={() => navigate(`/test-cases/drafts/${draft.id}`)}
+                                onClick={() => navigate(`/tms/drafts/${draft.id}`)}
                             >
                                 <div className={styles.draftHeader}>
                                     <span className={styles.draftId}>Черновик #{draft.id.slice(0, 8)}</span>
@@ -468,7 +468,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                             className={styles.smallBtn}
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                navigate(`/test-cases/drafts/${draft.id}/edit`);
+                                                navigate(`/tms/drafts/${draft.id}/edit`);
                                             }}
                                         >
                                             <Edit3 size={14} />

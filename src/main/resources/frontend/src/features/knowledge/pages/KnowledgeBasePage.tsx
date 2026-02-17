@@ -15,8 +15,12 @@ import { ItemEditor } from '../components/ItemEditor';
 import { FilterBar } from '../components/FilterBar';
 import { DataGrid } from '../components/DataGrid';
 import { StatsFooter } from '../components/StatsFooter';
+import { CollectionListSidebar } from '../components/CollectionListSidebar';
+import { CollectionPanel } from '../components/CollectionPanel';
+import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import { FileDto } from '../../../types';
+import { KnowledgeCollection } from '../types/collection.types';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
 
@@ -24,11 +28,22 @@ export const KnowledgeBasePage: FC = () => {
     const { searchTerm, setSearchTerm } = useFileManagerStore();
     const contentLayout = useThemeStore(s => s.contentLayout);
 
+    // Collection store
+    const selectedCollectionId = useKnowledgeStore((state) => state.selectedCollectionId);
+    const setSelectedCollectionId = useKnowledgeStore((state) => state.setSelectedCollectionId);
+    const isCollectionPanelOpen = useKnowledgeStore((state) => state.isCollectionPanelOpen);
+    const setIsCollectionPanelOpen = useKnowledgeStore((state) => state.setIsCollectionPanelOpen);
+    const collectionPanelMode = useKnowledgeStore((state) => state.collectionPanelMode);
+    const setCollectionPanelMode = useKnowledgeStore((state) => state.setCollectionPanelMode);
+    const editingCollectionId = useKnowledgeStore((state) => state.editingCollectionId);
+    const setEditingCollectionId = useKnowledgeStore((state) => state.setEditingCollectionId);
+
     const { uploads, uploadFilesAsync } = useFileUpload();
     const [isConfigOpen, setIsConfigOpen] = useState(false);
     const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
     const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+    const [editingCollection, setEditingCollection] = useState<KnowledgeCollection | null>(null);
     const createButtonRef = useRef<HTMLButtonElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -76,7 +91,7 @@ export const KnowledgeBasePage: FC = () => {
         handleUploadFile,
         handleEdit,
         handleDelete,
-    } = useKnowledgeBase(searchTerm);
+    } = useKnowledgeBase(searchTerm, selectedCollectionId);
 
     // Drag and drop
     const { isDragging: isDragActive, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragAndDrop({
@@ -161,6 +176,28 @@ export const KnowledgeBasePage: FC = () => {
         setSearchTerm(value);
     };
 
+    // Collection handlers
+    const handleSelectCollection = useCallback((collectionId: string | null) => {
+        setSelectedCollectionId(collectionId);
+    }, [setSelectedCollectionId]);
+
+    const handleCreateCollection = useCallback(() => {
+        setEditingCollection(null);
+        setCollectionPanelMode('create');
+        setIsCollectionPanelOpen(true);
+    }, [setCollectionPanelMode, setIsCollectionPanelOpen]);
+
+    const handleEditCollection = useCallback((collection: KnowledgeCollection) => {
+        setEditingCollection(collection);
+        setCollectionPanelMode('edit');
+        setIsCollectionPanelOpen(true);
+    }, [setCollectionPanelMode, setIsCollectionPanelOpen]);
+
+    const handleCloseCollectionPanel = useCallback(() => {
+        setIsCollectionPanelOpen(false);
+        setEditingCollection(null);
+    }, [setIsCollectionPanelOpen]);
+
     // Editor mode
     if (isEditing) {
         return (
@@ -217,6 +254,15 @@ export const KnowledgeBasePage: FC = () => {
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
             >
+                {/* Left Sidebar - Collection List */}
+                <CollectionListSidebar
+                    currentCollectionId={selectedCollectionId}
+                    onSelectCollection={handleSelectCollection}
+                    onCreateCollection={handleCreateCollection}
+                    onEditCollection={handleEditCollection}
+                />
+
+                {/* Right Content */}
                 <div className={sharedStyles.content}>
                     {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
 
@@ -228,11 +274,11 @@ export const KnowledgeBasePage: FC = () => {
                     )}
 
                     <div className={sharedStyles.contentInner}>
-                        {/* Page Header - как в TestCasesPage */}
+                        {/* Page Header */}
                         <div className={sharedStyles.pageHeader}>
                             <h1 className={sharedStyles.pageTitle}>База знаний</h1>
                             <div className={sharedStyles.pageHeaderActions}>
-                                {/* SearchInput с уменьшенной высотой 36px */}
+                                {/* SearchInput */}
                                 <div className={sharedStyles.searchInputSmall} style={{ width: '240px' }}>
                                     <SearchInput
                                         value={searchTerm}
@@ -241,7 +287,7 @@ export const KnowledgeBasePage: FC = () => {
                                         isAlwaysHighlighted={!!searchTerm}
                                     />
                                 </div>
-                                {/* Кнопка Создать в стиле primaryButton (как "Импорт из Confluence") */}
+                                {/* Кнопка Создать */}
                                 <div style={{ position: 'relative', display: 'inline-flex' }}>
                                     <button
                                         ref={createButtonRef}
@@ -317,6 +363,14 @@ export const KnowledgeBasePage: FC = () => {
                     <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
 
                     {createDropdownMenu && ReactDOM.createPortal(createDropdownMenu, document.body)}
+
+                    {/* Collection Panel */}
+                    <CollectionPanel
+                        isOpen={isCollectionPanelOpen}
+                        onClose={handleCloseCollectionPanel}
+                        mode={collectionPanelMode}
+                        collection={editingCollection}
+                    />
                 </div>
             </div>
         </div>

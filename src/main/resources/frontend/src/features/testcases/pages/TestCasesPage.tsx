@@ -79,13 +79,13 @@ export const TestCasesPage: React.FC = () => {
     const handleSelectProject = (projectId: string) => {
         setSelectedProjectId(projectId);
         // Update URL to reflect selected project
-        navigate(`/test-cases/projects/${projectId}`);
+        navigate(`/tms/projects/${projectId}`);
     };
 
     // Update URL when project is auto-selected
     useEffect(() => {
-        if (selectedProjectId && !pathname.includes('/test-cases/projects/')) {
-            navigate(`/test-cases/projects/${selectedProjectId}`);
+        if (selectedProjectId && !pathname.includes('/tms/projects/')) {
+            navigate(`/tms/projects/${selectedProjectId}`);
         }
     }, [selectedProjectId, pathname, navigate]);
 
@@ -93,10 +93,10 @@ export const TestCasesPage: React.FC = () => {
     const handleOpenTestCaseEditor = (testCaseId?: string) => {
         if (testCaseId) {
             // Edit existing test case
-            navigate(`/test-cases/${testCaseId}/edit`);
+            navigate(`/tms/${testCaseId}/edit`);
         } else if (selectedProjectId) {
             // Create new test case
-            navigate(`/test-cases/new?projectId=${selectedProjectId}`);
+            navigate(`/tms/new?projectId=${selectedProjectId}`);
         }
     };
 

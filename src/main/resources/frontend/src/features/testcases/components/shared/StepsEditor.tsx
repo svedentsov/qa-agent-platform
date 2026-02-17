@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, ArrowUp, ArrowDown, Copy } from 'lucide-react';
 import { TestCaseStep } from '../../types';
 import styles from './shared.module.css';
 
@@ -8,6 +8,7 @@ interface StepsEditorProps {
   onStepChange: (index: number, field: keyof TestCaseStep, value: string) => void;
   onRemoveStep: (index: number) => void;
   onMoveStep: (index: number, direction: 'up' | 'down') => void;
+  onCopyStep?: (index: number) => void;
   readOnly?: boolean;
   error?: string;
   className?: string;
@@ -18,6 +19,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
   onStepChange,
   onRemoveStep,
   onMoveStep,
+  onCopyStep,
   readOnly = false,
   error,
   className,
@@ -126,6 +128,14 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                     title="Вниз"
                   >
                     <ArrowDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.stepActionBtn}
+                    onClick={() => onCopyStep?.(index)}
+                    title="Копировать"
+                  >
+                    <Copy size={14} />
                   </button>
                   <button
                     type="button"

@@ -4,11 +4,11 @@ const extractIdFromPath = (pattern: RegExp): string | undefined => {
 };
 
 export const useProjectId = (): string | undefined => {
-  return extractIdFromPath(/\/test-cases\/projects\/([^\/]+)/);
+  return extractIdFromPath(/\/tms\/projects\/([^\/]+)/);
 };
 
 export const useDraftId = (): string | undefined => {
-  return extractIdFromPath(/\/test-cases\/drafts\/([^\/]+)/);
+  return extractIdFromPath(/\/tms\/drafts\/([^\/]+)/);
 };
 
 export const useTestCaseId = (): string | undefined => {
@@ -16,6 +16,6 @@ export const useTestCaseId = (): string | undefined => {
   if (pathname.includes('/projects/') || pathname.includes('/drafts/')) {
     return undefined;
   }
-  const match = pathname.match(/\/test-cases\/([^\/]+)/);
+  const match = pathname.match(/\/tms\/([^\/]+)/);
   return match?.[1];
 };

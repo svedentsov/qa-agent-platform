@@ -14,7 +14,7 @@ import {
   GenerateTestCasesRequest
 } from '../types';
 
-const BASE_URL = '/test-cases';
+const BASE_URL = '/tms';
 
 // Projects
 export const getProjects = async (): Promise<TestCaseProject[]> => {

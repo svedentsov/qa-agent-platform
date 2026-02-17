@@ -164,7 +164,7 @@
 /* Действия с шагом - в правом верхнем углу при наведении */
 .stepActions {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 4px;
   position: absolute;
   right: 0;

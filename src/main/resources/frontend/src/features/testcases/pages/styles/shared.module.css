@@ -61,6 +61,8 @@
   border-radius: var(--radius);
   border: 1px solid hsl(var(--border));
   margin-left: auto;
+  height: 2.25rem;
+  box-sizing: border-box;
 }
 
 .header-tabsHighlight {
@@ -79,7 +81,7 @@
   padding: 0.375rem 0.875rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--foreground));
   background: transparent;
   border: none;
   border-radius: calc(var(--radius) - 2px);
@@ -91,7 +93,7 @@
 }
 
 .header-tab:hover {
-  color: hsl(var(--foreground));
+  opacity: 0.8;
 }
 
 .header-tabActive {

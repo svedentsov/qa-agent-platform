@@ -148,6 +148,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     handleAddStep,
     handleRemoveStep,
     handleMoveStep,
+    handleCopyStep,
     handleAddTag,
     handleRemoveTag,
     getCreatePayload,
@@ -180,7 +181,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       toast.success('Тест-кейс создан');
       setTestCaseFormDirty(false); // Сбрасываем флаг изменений
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-      navigate(`/test-cases/${newTestCase.id}/edit`);
+      navigate(`/tms/${newTestCase.id}/edit`);
     },
     onError: (error: Error) => {
       toast.error(`Ошибка создания: ${error.message}`);
@@ -241,7 +242,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     if (isDirty) {
       if (!confirm('Есть несохраненные изменения. Вы уверены?')) return;
     }
-    navigate(`/test-cases/projects/${effectiveProjectId}`);
+    navigate(`/tms/projects/${effectiveProjectId}`);
   };
 
   // Авто-ресайз textarea
@@ -304,7 +305,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     setStoreProjectId(newProjectId);
     
     // Переходим на страницу проекта (закрываем тест-кейс)
-    navigate(`/test-cases/projects/${newProjectId}`);
+    navigate(`/tms/projects/${newProjectId}`);
   };
 
   // When project is selected in this page, sync to store
@@ -453,8 +454,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                       <div className={styles.mainColumn}>
                         {/* Название */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Название</label>
+                          <label className={styles.stackLabel} htmlFor="title">Название</label>
                           <input
+                            id="title"
                             type="text"
                             className={`${styles.input} ${errors.title ? styles.inputError : ''}`}
                             value={formData.title}
@@ -466,8 +468,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Описание */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Задача тест-кейса</label>
+                          <label className={styles.stackLabel} htmlFor="description">Задача тест-кейса</label>
                           <textarea
+                            id="description"
                             ref={descriptionRef}
                             className={styles.stackTextarea}
                             value={formData.description}
@@ -480,8 +483,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Предусловия */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Предварительные действия до начала работы с тест-кейсом</label>
+                          <label className={styles.stackLabel} htmlFor="preconditions">Предварительные действия до начала работы с тест-кейсом</label>
                           <textarea
+                            id="preconditions"
                             ref={preconditionsRef}
                             className={styles.stackTextarea}
                             value={formData.preconditions}
@@ -494,8 +498,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Ожидаемый результат */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Ожидаемый результат</label>
+                          <label className={styles.stackLabel} htmlFor="expectedResult">Ожидаемый результат</label>
                           <textarea
+                            id="expectedResult"
                             ref={expectedResultRef}
                             className={`${styles.textarea} ${errors.expectedResult ? styles.inputError : ''}`}
                             value={formData.expectedResult}
@@ -514,8 +519,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                       <div className={styles.sidebarColumn}>
                         {/* Статус */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Статус</label>
+                          <label className={styles.stackLabel} htmlFor="status">Статус</label>
                           <select
+                            id="status"
                             className={styles.stackSelect}
                             value={formData.status}
                             onChange={(e) => handleChange('status', e.target.value as TestCaseStatus)}
@@ -532,8 +538,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Приоритет */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Приоритет</label>
+                          <label className={styles.stackLabel} htmlFor="priority">Приоритет</label>
                           <select
+                            id="priority"
                             className={styles.stackSelect}
                             value={formData.priority}
                             onChange={(e) => handleChange('priority', e.target.value as Priority)}
@@ -546,8 +553,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Тип теста */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Тип теста</label>
+                          <label className={styles.stackLabel} htmlFor="type">Тип теста</label>
                           <select
+                            id="type"
                             className={styles.stackSelect}
                             value={formData.type}
                             onChange={(e) => handleChange('type', e.target.value as TestCaseType)}
@@ -560,8 +568,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                         {/* Теги */}
                         <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Теги</label>
+                          <label className={styles.stackLabel} htmlFor="tags">Теги</label>
                           <TagsInput
+                            id="tags"
                             tags={formData.tags}
                             onAddTag={handleAddTag}
                             onRemoveTag={handleRemoveTag}
@@ -582,6 +591,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                         onStepChange={handleStepChange}
                         onRemoveStep={handleRemoveStep}
                         onMoveStep={handleMoveStep}
+                        onCopyStep={handleCopyStep}
                         error={errors.steps}
                       />
                     </div>

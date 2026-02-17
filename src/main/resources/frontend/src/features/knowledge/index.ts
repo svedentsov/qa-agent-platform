@@ -4,6 +4,8 @@
 
 // Types
 export * from './types';
+export * from './types/collection.types';
+export { useKnowledgeStore } from './store/useKnowledgeStore';
 
 // API
 export * as knowledgeApi from './api/knowledgeApi';

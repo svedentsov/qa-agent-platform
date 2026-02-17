@@ -76,7 +76,7 @@ export const DraftDetailPage: React.FC = () => {
     headerActions.push({
       label: 'Редактировать',
       icon: <Edit3 size={16} />,
-      onClick: () => navigate(`/test-cases/drafts/${draftId}/edit`)
+      onClick: () => navigate(`/tms/drafts/${draftId}/edit`)
     });
   }
   
@@ -215,7 +215,7 @@ export const DraftDetailPage: React.FC = () => {
                   variant="primary"
                   fullWidth
                   icon={<Edit3 size={16} />}
-                  onClick={() => navigate(`/test-cases/drafts/${draftId}/edit`)}
+                  onClick={() => navigate(`/tms/drafts/${draftId}/edit`)}
                 >
                   Редактировать черновик
                 </Button>
@@ -238,7 +238,7 @@ export const DraftDetailPage: React.FC = () => {
                 variant="secondary"
                 fullWidth
                 icon={<ArrowRight size={16} />}
-                onClick={() => navigate(`/test-cases/projects/${draft.projectId}`)}
+                onClick={() => navigate(`/tms/projects/${draft.projectId}`)}
               >
                 Перейти к проекту
               </Button>

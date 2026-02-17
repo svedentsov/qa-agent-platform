@@ -10,6 +10,7 @@ interface TagsInputProps {
   readOnly?: boolean;
   placeholder?: string;
   className?: string;
+  id?: string;
 }
 
 export const TagsInput: React.FC<TagsInputProps> = ({
@@ -19,6 +20,7 @@ export const TagsInput: React.FC<TagsInputProps> = ({
   readOnly = false,
   placeholder = 'Введите тег и нажмите Enter',
   className,
+  id,
 }) => {
   const [newTag, setNewTag] = useState('');
 
@@ -51,6 +53,7 @@ export const TagsInput: React.FC<TagsInputProps> = ({
       </div>
       {!readOnly && (
         <input
+          id={id}
           type="text"
           className={styles.tagInput}
           value={newTag}

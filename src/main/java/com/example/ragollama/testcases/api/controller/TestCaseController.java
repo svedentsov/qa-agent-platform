@@ -27,7 +27,7 @@ import java.util.UUID;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/test-cases")
+@RequestMapping("/api/v1/tms")
 @RequiredArgsConstructor
 @Tag(name = "Test Case Management", description = "API для управления тест-кейсами с Human-in-the-Loop workflow")
 public class TestCaseController {

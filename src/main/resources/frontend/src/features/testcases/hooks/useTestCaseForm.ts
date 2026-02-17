@@ -183,6 +183,20 @@ export const useTestCaseForm = (
   }, []);
 
   /**
+   * Копировать шаг
+   */
+  const handleCopyStep = useCallback((index: number) => {
+    setFormData(prev => {
+      const stepToCopy = prev.steps[index];
+      const newStep = { ...stepToCopy };
+      const newSteps = [...prev.steps];
+      newSteps.splice(index + 1, 0, newStep);
+      return { ...prev, steps: newSteps };
+    });
+    setIsDirty(true);
+  }, []);
+
+  /**
    * Добавить тег
    */
   const handleAddTag = useCallback((tag: string): boolean => {
@@ -293,6 +307,7 @@ export const useTestCaseForm = (
     handleAddStep,
     handleRemoveStep,
     handleMoveStep,
+    handleCopyStep,
     
     // Обработчики тегов
     handleAddTag,

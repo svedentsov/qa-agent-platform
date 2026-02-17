@@ -120,7 +120,7 @@ export const DraftEditorPage: React.FC = () => {
       }
 
       setShowReviewModal(false);
-      navigate(`/test-cases/projects/${draft.projectId}`);
+      navigate(`/tms/projects/${draft.projectId}`);
     } catch (err) {
       console.error('Failed to review draft:', err);
       setError('Не удалось выполнить ревью');
@@ -137,7 +137,7 @@ export const DraftEditorPage: React.FC = () => {
       setError(null);
       await api.generateTestCasesFromDraft(draftId, {});
       alert('Генерация тест-кейсов запущена');
-      navigate(`/test-cases/projects/${draft.projectId}`);
+      navigate(`/tms/projects/${draft.projectId}`);
     } catch (err) {
       console.error('Failed to generate test cases:', err);
       setError('Не удалось запустить генерацию тест-кейсов');

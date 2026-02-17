@@ -272,7 +272,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                             <span
                               key={draft.id}
                               className={styles.draftBadge}
-                              onClick={() => navigate(`/test-cases/drafts/${draft.id}`)}
+                              onClick={() => navigate(`/tms/drafts/${draft.id}`)}
                             >
                               #{draft.id.slice(0, 6)} - {draft.status}
                             </span>

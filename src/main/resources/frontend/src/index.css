@@ -11,7 +11,7 @@
     --line-height-normal: 1.6;
     --line-height-snug: 1.375;
 
-    --_sidebar-expanded-width: 280px;
+    --_sidebar-expanded-width: 256px;
     --_sidebar-collapsed-width: 64px;
     --sidebar-width: var(--_sidebar-expanded-width);
     --control-height-md: 40px;

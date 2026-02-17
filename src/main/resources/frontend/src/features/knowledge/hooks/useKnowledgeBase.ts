@@ -2,11 +2,12 @@ import { useState, useMemo, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as knowledgeApi from '../api/knowledgeApi';
+import * as collectionApi from '../api/collectionApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
 
-export function useKnowledgeBase(searchTerm: string) {
+export function useKnowledgeBase(searchTerm: string, selectedCollectionId: string | null = null) {
     const queryClient = useQueryClient();
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingType, setEditingType] = useState<'page' | 'file' | null>(null);
@@ -22,6 +23,19 @@ export function useKnowledgeBase(searchTerm: string) {
     const [reindexingIds, setReindexingIds] = useState<Set<string>>(new Set());
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    // Fetch collection item IDs when a collection is selected
+    const { data: collectionPageIds = [] } = useQuery<string[]>({
+        queryKey: ['collection-pages', selectedCollectionId],
+        queryFn: () => collectionApi.getPageIdsByCollection(selectedCollectionId!),
+        enabled: !!selectedCollectionId
+    });
+
+    const { data: collectionFileIds = [] } = useQuery<string[]>({
+        queryKey: ['collection-files', selectedCollectionId],
+        queryFn: () => collectionApi.getFileIdsByCollection(selectedCollectionId!),
+        enabled: !!selectedCollectionId
+    });
 
     const { data: knowledgePages = [], isLoading: isLoadingPages } = useQuery<KnowledgePage[]>({
         queryKey: ['knowledge-pages'],
@@ -39,6 +53,12 @@ export function useKnowledgeBase(searchTerm: string) {
             query: searchTerm
         })
     });
+
+    // Create a Set of collection item IDs for efficient lookup
+    const collectionItemIds = useMemo(() => {
+        if (!selectedCollectionId) return null;
+        return new Set([...collectionPageIds, ...collectionFileIds]);
+    }, [selectedCollectionId, collectionPageIds, collectionFileIds]);
 
     const unifiedItems = useMemo((): UnifiedItem[] => {
         const pages: UnifiedItem[] = knowledgePages.map(p => ({
@@ -72,6 +92,11 @@ export function useKnowledgeBase(searchTerm: string) {
 
     const filteredAndSortedItems = useMemo(() => {
         let filtered = unifiedItems;
+
+        // Filter by selected collection
+        if (selectedCollectionId && collectionItemIds) {
+            filtered = filtered.filter(item => collectionItemIds.has(item.id));
+        }
 
         if (typeFilter !== 'ALL') {
             filtered = filtered.filter(item => item.type === typeFilter);
@@ -121,19 +146,19 @@ export function useKnowledgeBase(searchTerm: string) {
         });
 
         return sorted;
-    }, [unifiedItems, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
+    }, [unifiedItems, selectedCollectionId, collectionItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
 
     const stats = useMemo((): KnowledgeStats => {
-        const pages = unifiedItems.filter(i => i.type === 'page');
-        const files = unifiedItems.filter(i => i.type === 'file');
+        const pages = filteredAndSortedItems.filter(i => i.type === 'page');
+        const files = filteredAndSortedItems.filter(i => i.type === 'file');
         return {
             totalPages: pages.length,
             totalFiles: files.length,
             indexedCount: pages.filter(p => p.status === 'SUCCESS').length + files.length,
             errorCount: pages.filter(p => p.status === 'FAILED').length,
-            totalSize: (unifiedItems.reduce((acc, i) => acc + i.size, 0) / 1024).toFixed(2)
+            totalSize: (filteredAndSortedItems.reduce((acc, i) => acc + i.size, 0) / 1024).toFixed(2)
         };
-    }, [unifiedItems]);
+    }, [filteredAndSortedItems]);
 
     const handleSort = useCallback((column: SortBy) => {
         if (sortBy === column) {

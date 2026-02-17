@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Loader2, Save, Plus, FolderKanban } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
@@ -47,19 +47,6 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
       }
     }
   }, [isOpen, mode, project]);
-
-  // Handle escape key - закрытие панели по Esc
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, onClose]);
 
   // Create project mutation
   const createMutation = useMutation({
@@ -115,127 +102,101 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
     }
   };
 
-  const handleReset = () => {
-    if (mode === 'edit' && project) {
-      setFormData({
-        name: project.name || '',
-        description: project.description || '',
-        confluenceUrl: project.confluenceUrl || '',
-        jiraProjectKey: project.jiraProjectKey || '',
-      });
-    } else {
-      setFormData({
-        name: '',
-        description: '',
-        confluenceUrl: '',
-        jiraProjectKey: '',
-      });
-    }
+  const handleClose = () => {
+    if (createMutation.isPending || updateMutation.isPending) return;
+    onClose();
   };
 
   const isLoading = createMutation.isPending || updateMutation.isPending;
-  const isEdit = mode === 'edit';
-  const title = isEdit ? 'Редактировать проект' : 'Создать новый проект';
-  const category = 'Тест-кейсы';
-  const submitLabel = isEdit ? 'Сохранить' : 'Создать';
+  const title = mode === 'edit' ? 'Редактирование проекта' : 'Новый проект';
+  const submitLabel = mode === 'edit' ? 'Сохранить' : 'Создать';
+
+  if (!isOpen) return null;
 
   return (
-    <>
-      <div
-        className={`${styles.overlay} ${isOpen ? styles.visible : ''}`}
-        onClick={onClose}
-      />
-      <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
-        <div className={styles.header}>
-          <div className={styles.headerLeft}>
-            <div className={styles.iconBox}>
-              {isEdit ? <FolderKanban size={20} strokeWidth={1.5} /> : <Plus size={20} strokeWidth={1.5} />}
-            </div>
-            <div className={styles.titleRow}>
-              <h3 className={styles.title}>{title}</h3>
-              <span className={styles.category}>{category}</span>
-            </div>
+    <div className={styles.overlay} onClick={handleClose}>
+      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <h2 className={styles.title}>{title}</h2>
+
+        <form onSubmit={handleSubmit}>
+          <div className={styles.field}>
+            <label className={styles.label}>
+              Название <span className={styles.required}>*</span>
+            </label>
+            <input
+              type="text"
+              className={styles.input}
+              value={formData.name}
+              onChange={(e) => handleChange('name', e.target.value)}
+              placeholder="Например: API Gateway Testing"
+              required
+              autoFocus
+            />
           </div>
-          <button className={styles.closeButton} onClick={onClose}>
-            <X size={20} />
-          </button>
-        </div>
 
-        <div className={`${styles.body} customScrollbar`}>
-          <form id="project-form" onSubmit={handleSubmit} className={styles.formContent}>
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>
-                Название <span className={styles.required}>*</span>
-              </label>
-              <input
-                type="text"
-                className={styles.input}
-                value={formData.name}
-                onChange={(e) => handleChange('name', e.target.value)}
-                placeholder="Например: API Gateway Testing"
-                required
-              />
-            </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Описание</label>
+            <textarea
+              className={styles.textarea}
+              value={formData.description}
+              onChange={(e) => handleChange('description', e.target.value)}
+              placeholder="Описание проекта..."
+              rows={3}
+            />
+          </div>
 
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>Описание</label>
-              <textarea
-                className={styles.textarea}
-                value={formData.description}
-                onChange={(e) => handleChange('description', e.target.value)}
-                placeholder="Описание проекта..."
-                rows={4}
-              />
-            </div>
+          <div className={styles.field}>
+            <label className={styles.label}>URL Confluence</label>
+            <input
+              type="url"
+              className={styles.input}
+              value={formData.confluenceUrl}
+              onChange={(e) => handleChange('confluenceUrl', e.target.value)}
+              placeholder="https://wiki.company.com/..."
+            />
+          </div>
 
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>URL Confluence</label>
-              <input
-                type="url"
-                className={styles.input}
-                value={formData.confluenceUrl}
-                onChange={(e) => handleChange('confluenceUrl', e.target.value)}
-                placeholder="https://wiki.company.com/..."
-              />
-            </div>
-
-            <div className={styles.fieldGroup}>
-              <label className={styles.label}>Jira Project Key</label>
-              <input
-                type="text"
-                className={styles.input}
-                value={formData.jiraProjectKey}
-                onChange={(e) => handleChange('jiraProjectKey', e.target.value)}
-                placeholder="Например: APIGW"
-              />
-            </div>
-          </form>
-        </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Jira Project Key</label>
+            <input
+              type="text"
+              className={styles.input}
+              value={formData.jiraProjectKey}
+              onChange={(e) => handleChange('jiraProjectKey', e.target.value)}
+              placeholder="Например: APIGW"
+            />
+          </div>
+        </form>
 
         <div className={styles.footer}>
           <button
             type="button"
-            className={styles.resetButton}
-            onClick={handleReset}
+            className={styles.cancelButton}
+            onClick={handleClose}
             disabled={isLoading}
           >
-            Сбросить
+            Отмена
           </button>
           <button
             type="submit"
-            form="project-form"
             className={styles.submitButton}
+            onClick={handleSubmit}
             disabled={isLoading || !formData.name.trim()}
           >
             {isLoading ? (
-              <Loader2 className="animate-spin" size={18} />
+              <>
+                <Loader2 size={16} className="spin" />
+                <span>Сохранение...</span>
+              </>
             ) : (
-              <Save size={18} />
+              <>
+                <Save size={16} />
+                <span>{submitLabel}</span>
+              </>
             )}
-            {submitLabel}
           </button>
         </div>
       </div>
-    </>
+    </div>
   );
 };

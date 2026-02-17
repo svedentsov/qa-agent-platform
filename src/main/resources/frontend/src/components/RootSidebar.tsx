@@ -22,7 +22,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   const isTestCaseFormDirty = useTestCasesStore(state => state.isTestCaseFormDirty);
 
   // Проверяем, находимся ли мы на странице создания/редактирования тест-кейса
-  const isOnTestCaseEditPage = pathname.startsWith('/test-cases/') && 
+  const isOnTestCaseEditPage = pathname.startsWith('/tms/') &&
     (pathname.includes('/edit') || pathname.includes('/create') || pathname.includes('/new'));
 
   const getTargetUrl = (): string => {
@@ -79,7 +79,7 @@ export const RootSidebar: React.FC = () => {
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/knowledge", label: "База знаний", icon: <BookOpen size={20} /> },
-        { href: "/test-cases", label: "Тест-кейсы", icon: <ClipboardCheck size={20} /> },
+        { href: "/tms", label: "Тест-кейсы", icon: <ClipboardCheck size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },
         { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },

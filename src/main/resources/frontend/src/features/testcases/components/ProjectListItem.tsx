@@ -140,7 +140,7 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
     const handleClick = (e: React.MouseEvent) => {
         if (e.ctrlKey || e.metaKey || e.button === 1) {
             e.preventDefault();
-            window.open(`/test-cases/projects/${project.id}`, '_blank');
+            window.open(`/tms/projects/${project.id}`, '_blank');
             return;
         }
         onNavigate(project.id);
@@ -149,7 +149,7 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
     const handleAuxClick = (e: React.MouseEvent) => {
         if (e.button === 1) {
             e.preventDefault();
-            window.open(`/test-cases/projects/${project.id}`, '_blank');
+            window.open(`/tms/projects/${project.id}`, '_blank');
         }
     };
 

@@ -91,7 +91,7 @@ export const ProjectDetailPage: React.FC = () => {
 
     try {
       await api.archiveProject(projectId);
-      navigate('/test-cases');
+      navigate('/tms');
     } catch (error) {
       console.error('Failed to archive project:', error);
     }
@@ -109,7 +109,7 @@ export const ProjectDetailPage: React.FC = () => {
     <>
       <PageHeader
         title={project.name}
-        onBack={() => navigate('/test-cases')}
+        onBack={() => navigate('/tms')}
         badges={<StatusBadge status={project.status} />}
         actions={[
           {
@@ -139,7 +139,7 @@ export const ProjectDetailPage: React.FC = () => {
             <div
               key={tc.id}
               className={styles['testcase-card']}
-              onClick={() => navigate(`/test-cases/${tc.id}`)}
+              onClick={() => navigate(`/tms/${tc.id}`)}
             >
               <div className={styles['testcase-header']}>
                 <h4>{tc.title}</h4>
@@ -167,7 +167,7 @@ export const ProjectDetailPage: React.FC = () => {
             <div
               key={draft.id}
               className={styles['draft-card']}
-              onClick={() => navigate(`/test-cases/drafts/${draft.id}`)}
+              onClick={() => navigate(`/tms/drafts/${draft.id}`)}
             >
               <div className={styles['draft-header']}>
                 <span className={styles['draft-id']}>Черновик #{draft.id.slice(0, 8)}</span>
@@ -184,7 +184,7 @@ export const ProjectDetailPage: React.FC = () => {
                     icon={<Edit3 size={14} />}
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(`/test-cases/drafts/${draft.id}/edit`);
+                      navigate(`/tms/drafts/${draft.id}/edit`);
                     }}
                   >
                     Редактировать

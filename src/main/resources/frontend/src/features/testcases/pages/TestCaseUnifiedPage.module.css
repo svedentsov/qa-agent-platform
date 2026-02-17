@@ -480,13 +480,14 @@
 .stackField {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
 }
 
 .stackLabel {
   font-size: 0.875rem;
   font-weight: 600;
   color: hsl(var(--foreground));
+  cursor: pointer;
 }
 
 .stackInput {

@@ -45,7 +45,7 @@ const routes = [
     { path: '/models', PageComponent: ModelsPage, ToolbarComponent: ModelsPageToolbar },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
-    { path: '/test-cases', PageComponent: TestCasesPage, ToolbarComponent: null },
+    { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
     { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
@@ -68,33 +68,33 @@ const PageRouter = () => {
     }
 
     // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage
-    if (pathname.startsWith('/test-cases/projects/')) {
+    if (pathname.startsWith('/tms/projects/')) {
         return <TestCasesPage />;
     }
 
     // Редактор черновика
-    if (pathname.startsWith('/test-cases/drafts/') && pathname.endsWith('/edit')) {
+    if (pathname.startsWith('/tms/drafts/') && pathname.endsWith('/edit')) {
         return <DraftEditorPage />;
     }
 
-    // Просмотр черновика (путь вида /test-cases/drafts/{id} но не /edit)
-    if (pathname.startsWith('/test-cases/drafts/') && !pathname.endsWith('/edit')) {
+    // Просмотр черновика (путь вида /tms/drafts/{id} но не /edit)
+    if (pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
         return <DraftDetailPage />;
     }
 
     // Unified интерфейс тест-кейса (создание/редактирование)
-    // Создание нового тест-кейса: /test-cases/new
-    if (pathname === '/test-cases/new') {
+    // Создание нового тест-кейса: /tms/new
+    if (pathname === '/tms/new') {
         return <TestCaseUnifiedPage />;
     }
 
-    // Редактор тест-кейса (создание/редактирование) - /test-cases/{uuid}/edit
-    if (pathname.startsWith('/test-cases/') && pathname.endsWith('/edit')) {
+    // Редактор тест-кейса (создание/редактирование) - /tms/{uuid}/edit
+    if (pathname.startsWith('/tms/') && pathname.endsWith('/edit')) {
         return <TestCaseUnifiedPage />;
     }
 
-    // Перенаправление со старого URL просмотра /test-cases/{uuid} на /test-cases/{uuid}/edit
-    if (pathname.startsWith('/test-cases/') && !pathname.startsWith('/test-cases/projects/') && !pathname.startsWith('/test-cases/drafts/') && !pathname.endsWith('/edit')) {
+    // Перенаправление со старого URL просмотра /tms/{uuid} на /tms/{uuid}/edit
+    if (pathname.startsWith('/tms/') && !pathname.startsWith('/tms/projects/') && !pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
         navigate(`${pathname}/edit`);
         return null;
     }

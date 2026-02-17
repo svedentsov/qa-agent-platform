@@ -24,7 +24,7 @@ import java.util.UUID;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/test-cases/templates")
+@RequestMapping("/api/v1/tms/templates")
 @RequiredArgsConstructor
 @Tag(name = "Test Case Templates", description = "API для управления шаблонами тест-кейсов")
 public class TestCaseTemplateController {
