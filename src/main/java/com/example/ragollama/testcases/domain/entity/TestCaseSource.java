@@ -34,6 +34,9 @@ public class TestCaseSource {
     @Column("confluence_page_id")
     private String confluencePageId;
 
+    @Column("knowledge_page_id")
+    private String knowledgePageId;
+
     @Column("title")
     private String title;
 
@@ -54,6 +57,6 @@ public class TestCaseSource {
     private OffsetDateTime createdAt;
 
     public enum SourceType {
-        CONFLUENCE, MANUAL, FILE
+        CONFLUENCE, MANUAL, FILE, KNOWLEDGE_PAGE
     }
 }

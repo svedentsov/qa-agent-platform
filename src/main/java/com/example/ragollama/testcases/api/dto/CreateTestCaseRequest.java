@@ -38,8 +38,6 @@ public record CreateTestCaseRequest(
 
         String expectedResult,
 
-        Map<String, Object> testData,
-
-        List<String> tags
+        Map<String, Object> testData
 ) {
 }

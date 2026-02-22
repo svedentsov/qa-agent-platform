@@ -1,5 +1,6 @@
 package com.example.ragollama.optimization;
 
+import com.example.ragollama.agent.AgentCategory;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.registry.ToolRegistryService;
@@ -23,7 +24,7 @@ import java.util.Map;
 
 @Slf4j
 @Service
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.STRATEGY, tags = {"workflow", "planning", "orchestration", "dag"})
 @RequiredArgsConstructor
 public class WorkflowPlannerAgent {
 

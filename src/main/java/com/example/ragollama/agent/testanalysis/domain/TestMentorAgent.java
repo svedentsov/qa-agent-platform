@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"test-mentor", "code-review", "education", "best-practices"})
 @RequiredArgsConstructor
 public class TestMentorAgent implements ToolAgent {
 

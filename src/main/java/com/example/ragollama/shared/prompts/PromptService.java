@@ -59,6 +59,9 @@ public class PromptService {
                     if (baseName.equals("plan-correction")) {
                         defaultPromptContentCache.put("planCorrectionPrompt", content);
                     }
+                    if (baseName.equals("test-case-detail")) {
+                        defaultPromptContentCache.put("testCaseDetailPrompt", content);
+                    }
                 }
             }
             log.info("Prompt cache initialized with {} keys", defaultPromptContentCache.size());
@@ -101,6 +104,13 @@ public class PromptService {
 
     public String render(String templateName, Map<String, Object> model) {
         try {
+            // Сбрасываем флаг прерывания перед вызовом block(),
+            // так как Reactor может кидать исключение если поток помечен как прерванный
+            boolean wasInterrupted = Thread.interrupted();
+            if (wasInterrupted) {
+                log.debug("Сброшен флаг прерывания перед рендерингом промпта {}", templateName);
+            }
+
             String content = getPromptSource(templateName).block();
             if (content == null) {
                 throw new IllegalArgumentException("Prompt not found for: " + templateName);

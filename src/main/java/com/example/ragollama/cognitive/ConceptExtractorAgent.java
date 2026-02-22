@@ -23,7 +23,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"concept", "extraction", "nlp", "knowledge-graph"})
 @RequiredArgsConstructor
 public class ConceptExtractorAgent implements ToolAgent {
 

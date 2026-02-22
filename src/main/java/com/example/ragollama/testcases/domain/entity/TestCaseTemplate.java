@@ -48,9 +48,6 @@ public class TestCaseTemplate {
     @Column("examples")
     private Json examplesJson;
 
-    @Column("tags")
-    private Json tagsJson;
-
     @Column("is_default")
     private boolean isDefault;
 

@@ -30,7 +30,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"document-enhancement", "metadata", "summarization", "rag"})
 @RequiredArgsConstructor
 public class DocumentEnhancerAgent implements ToolAgent {
 

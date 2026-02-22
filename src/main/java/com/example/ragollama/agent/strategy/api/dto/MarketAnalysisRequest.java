@@ -1,7 +1,7 @@
 package com.example.ragollama.agent.strategy.api.dto;
 
 import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.web.domain.WebCrawlerAgent;
+import com.example.ragollama.crawler.web.WebCrawlerAgent;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.validator.constraints.URL;

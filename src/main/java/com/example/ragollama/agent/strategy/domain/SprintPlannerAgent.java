@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.strategy.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.analytics.model.BugPatternReport;
 import com.example.ragollama.agent.strategy.model.SprintPlan;
 import com.example.ragollama.shared.exception.ProcessingException;
@@ -22,6 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.STRATEGY, tags = {"sprint-planning", "bugs", "planning", "agile"})
 @RequiredArgsConstructor
 public class SprintPlannerAgent implements ToolAgent {
 

@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"routing", "domain-selection", "rag"})
 @RequiredArgsConstructor
 public class KnowledgeRouterAgent implements ToolAgent {
 

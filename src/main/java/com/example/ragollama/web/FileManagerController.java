@@ -1,7 +1,11 @@
 package com.example.ragollama.web;
 
+import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
+import com.example.ragollama.web.dto.GenerateTestsFromFileRequest;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,6 +28,7 @@ import java.util.UUID;
 public class FileManagerController {
 
     private final FileManagerService fileManagerService;
+    private final FileTestGenerationService fileTestGenerationService;
 
     @GetMapping
     @Operation(summary = "Получить список файлов с пагинацией, сортировкой и поиском")
@@ -76,5 +81,19 @@ public class FileManagerController {
     public Mono<ResponseEntity<Void>> reindexFile(@PathVariable UUID fileId) {
         return fileManagerService.reindexFile(fileId)
                 .thenReturn(ResponseEntity.ok().build());
+    }
+
+    @PostMapping("/{fileId}/generate-tests")
+    @Operation(summary = "Сгенерировать тест-кейсы из файла")
+    public Mono<ResponseEntity<GeneratedTestCaseResponse>> generateTestsFromFile(
+            @PathVariable UUID fileId,
+            @Valid @RequestBody GenerateTestsFromFileRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        // Убеждаемся, что fileId в пути совпадает с fileId в теле запроса
+        if (!fileId.equals(request.fileId())) {
+            return Mono.just(ResponseEntity.badRequest().build());
+        }
+        return fileTestGenerationService.generateTestsFromFile(request, userName)
+                .map(ResponseEntity::ok);
     }
 }

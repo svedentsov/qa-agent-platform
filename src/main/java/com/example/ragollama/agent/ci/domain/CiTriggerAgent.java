@@ -11,7 +11,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"ci-cd", "jenkins", "pipeline", "automation"})
 @RequiredArgsConstructor
 public class CiTriggerAgent implements ToolAgent {
 

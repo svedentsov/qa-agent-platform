@@ -23,7 +23,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ANALYTICS, tags = {"code-quality", "risk-assessment", "technical-debt", "regression"})
 @RequiredArgsConstructor
 public class CodeQualityImpactEstimatorAgent implements ToolAgent {
 

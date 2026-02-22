@@ -19,7 +19,18 @@ export const Header: FC<HeaderProps> = ({ DefaultToolbar }) => {
         );
     }
 
-    if (!title && !DefaultToolbar) {
+    // Если есть DefaultToolbar, рендерим его на всю ширину
+    if (DefaultToolbar) {
+        return (
+            <header className={styles.header}>
+                <div className={styles.headerContent} style={{ width: '100%' }}>
+                    <DefaultToolbar />
+                </div>
+            </header>
+        );
+    }
+
+    if (!title) {
         return null;
     }
 
@@ -27,9 +38,6 @@ export const Header: FC<HeaderProps> = ({ DefaultToolbar }) => {
         <header className={styles.header}>
             <div className={styles.headerContent}>
                 {title && <h1 className={styles.title}>{title}</h1>}
-            </div>
-            <div className={styles.rightActions}>
-                {DefaultToolbar && <DefaultToolbar />}
             </div>
         </header>
     );

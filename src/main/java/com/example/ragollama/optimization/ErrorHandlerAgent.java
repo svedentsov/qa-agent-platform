@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ANALYTICS, tags = {"error-handling", "diagnostics", "remediation"})
 @RequiredArgsConstructor
 public class ErrorHandlerAgent implements ToolAgent {
 

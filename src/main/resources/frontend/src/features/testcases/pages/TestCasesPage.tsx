@@ -20,6 +20,12 @@ export const TestCasesPage: React.FC = () => {
     const selectedProjectId = useTestCasesStore((state) => state.selectedProjectId);
     const setSelectedProjectId = useTestCasesStore((state) => state.setSelectedProjectId);
 
+    // Extract projectId from URL if present (e.g., /tms/projects/{projectId})
+    const getProjectIdFromUrl = (): string | null => {
+        const match = pathname.match(/\/tms\/projects\/([a-f0-9-]+)/i);
+        return match ? match[1] : null;
+    };
+
     // Project panel state
     const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [panelMode, setPanelMode] = useState<'create' | 'edit'>('create');
@@ -31,14 +37,25 @@ export const TestCasesPage: React.FC = () => {
         queryFn: api.getProjects,
     });
 
-    // Auto-select first project when projects loaded and no selection
+    // Set project from URL or auto-select first project when projects loaded
     useEffect(() => {
+        const urlProjectId = getProjectIdFromUrl();
+        
+        // If URL contains projectId, use it
+        if (urlProjectId && projects.some(p => p.id === urlProjectId)) {
+            if (selectedProjectId !== urlProjectId) {
+                setSelectedProjectId(urlProjectId);
+            }
+            return;
+        }
+        
+        // Otherwise auto-select first project if no selection
         if (projects.length > 0 && !selectedProjectId) {
             // Try to find active project first
             const activeProject = projects.find(p => p.status === 'ACTIVE');
             setSelectedProjectId(activeProject?.id || projects[0].id);
         }
-    }, [projects, selectedProjectId]);
+    }, [projects, selectedProjectId, pathname]);
 
     // Clear toolbar (we don't need it since we have sidebar)
     useEffect(() => {
@@ -77,9 +94,15 @@ export const TestCasesPage: React.FC = () => {
     }, [queryClient]);
 
     const handleSelectProject = (projectId: string) => {
-        setSelectedProjectId(projectId);
-        // Update URL to reflect selected project
-        navigate(`/tms/projects/${projectId}`);
+        const isSameProject = selectedProjectId === projectId;
+        
+        // Always navigate to project with tab=list (even if same project)
+        navigate(`/tms/projects/${projectId}?tab=list`);
+        
+        // Only update store if different project
+        if (!isSameProject) {
+            setSelectedProjectId(projectId);
+        }
     };
 
     // Update URL when project is auto-selected

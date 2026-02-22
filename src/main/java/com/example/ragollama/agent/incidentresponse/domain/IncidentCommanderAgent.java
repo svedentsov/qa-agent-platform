@@ -14,7 +14,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.INCIDENT_RESPONSE, tags = {"incident", "response", "orchestration", "emergency"})
 @RequiredArgsConstructor
 public class IncidentCommanderAgent implements ToolAgent {
 

@@ -1,0 +1,184 @@
+.container {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.container:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.count {
+  font-size: 12px;
+  color: #666;
+  font-weight: 500;
+}
+
+.details {
+  font-size: 11px;
+  color: #888;
+}
+
+.noCoverage {
+  color: #dc3545;
+}
+
+.hasCoverage {
+  color: #28a745;
+}
+
+.loading {
+  font-size: 12px;
+  color: #666;
+  font-style: italic;
+}
+
+.error {
+  font-size: 12px;
+  color: #dc3545;
+}
+
+.retryButton {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  background-color: #f0f0f0;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.retryButton:hover {
+  background-color: #e0e0e0;
+}
+
+/* Relations List Styles */
+.relationsList {
+  padding: 12px;
+  background-color: #fafafa;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.relationsList h4 {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  color: #333;
+}
+
+.relationsList ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.relationItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  background-color: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+
+.relationItem:last-child {
+  margin-bottom: 0;
+}
+
+.relationInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.testCaseTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+}
+
+.relationType {
+  font-size: 11px;
+  color: #666;
+  background-color: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.aiBadge {
+  font-size: 12px;
+}
+
+.confidence {
+  font-size: 11px;
+  color: #17a2b8;
+  font-weight: 500;
+}
+
+.relationActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewLink {
+  font-size: 12px;
+  color: #007bff;
+  text-decoration: none;
+}
+
+.viewLink:hover {
+  text-decoration: underline;
+}
+
+.removeButton {
+  padding: 4px 8px;
+  font-size: 12px;
+  background-color: transparent;
+  border: 1px solid #dc3545;
+  color: #dc3545;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.removeButton:hover {
+  background-color: #dc3545;
+  color: white;
+}
+
+.empty {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.hint {
+  font-size: 12px;
+  color: #999;
+  margin-top: 8px !important;
+}

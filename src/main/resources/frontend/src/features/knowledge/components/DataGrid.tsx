@@ -1,5 +1,5 @@
 import React, { FC, useCallback } from 'react';
-import { Loader2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Loader2, ChevronUp, ChevronDown, Play } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { UnifiedRow } from './UnifiedRow';
 import styles from '../KnowledgeBase.module.css';
@@ -17,6 +17,7 @@ interface DataGridProps {
     onEdit: (item: UnifiedItem) => void;
     onView: (item: UnifiedItem) => void;
     onDelete: (item: UnifiedItem) => void;
+    onGenerateTests?: (item: UnifiedItem) => void;
 }
 
 export const DataGrid: FC<DataGridProps> = ({
@@ -31,7 +32,8 @@ export const DataGrid: FC<DataGridProps> = ({
     onSelectRow,
     onEdit,
     onView,
-    onDelete
+    onDelete,
+    onGenerateTests
 }) => {
     const isIndeterminate = selectedIds.size > 0 && selectedIds.size < items.length;
     const isAllSelected = items.length > 0 && selectedIds.size === items.length;
@@ -71,6 +73,7 @@ export const DataGrid: FC<DataGridProps> = ({
                             onEdit={() => onEdit(item)}
                             onDelete={() => onDelete(item)}
                             onView={() => onView(item)}
+                            onGenerateTests={onGenerateTests ? () => onGenerateTests(item) : undefined}
                         />
                     )) : <div className={styles.centered}>{searchTerm ? 'Ничего не найдено' : 'База знаний пуста'}</div>}
             </div>

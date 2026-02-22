@@ -44,6 +44,48 @@ public class TestAnalysisController {
         return orchestratorService.invoke("test-case-generation-pipeline", request.toAgentContext());
     }
 
+    @PostMapping("/generate-enhanced")
+    @Operation(summary = "Сгенерировать тест-кейсы с AI-ревью и проверкой дубликатов")
+    public Mono<List<AgentResult>> generateEnhancedTestCases(@Valid @RequestBody EnhancedTestCaseGenerationRequest request) {
+        return orchestratorService.invoke("enhanced-test-case-generation-pipeline", request.toAgentContext());
+    }
+
+    @PostMapping("/review")
+    @Operation(summary = "Выполнить AI-ревью тест-кейса")
+    public Mono<List<AgentResult>> reviewTestCase(@Valid @RequestBody TestCaseReviewRequest request) {
+        return orchestratorService.invoke("test-case-reviewer", request.toAgentContext());
+    }
+
+    @PostMapping("/find-similar")
+    @Operation(summary = "Найти похожие тест-кейсы")
+    public Mono<List<AgentResult>> findSimilarTestCases(@Valid @RequestBody TestCaseSimilarityRequest request) {
+        return orchestratorService.invoke("test-case-similarity", request.toAgentContext());
+    }
+
+    @PostMapping("/bulk-operations")
+    @Operation(summary = "Выполнить массовые операции над тест-кейсами")
+    public Mono<List<AgentResult>> bulkOperations(@Valid @RequestBody TestCaseBulkOperationsRequest request) {
+        return orchestratorService.invoke("test-case-bulk-operations", request.toAgentContext());
+    }
+
+    @PostMapping("/prioritize")
+    @Operation(summary = "Определить приоритет тест-кейса на основе анализа")
+    public Mono<List<AgentResult>> prioritizeTestCase(@Valid @RequestBody TestCasePrioritizeRequest request) {
+        return orchestratorService.invoke("test-case-prioritizer", request.toAgentContext());
+    }
+
+    @PostMapping("/analyze-dependencies")
+    @Operation(summary = "Анализировать зависимости между тест-кейсами")
+    public Mono<List<AgentResult>> analyzeDependencies(@Valid @RequestBody TestCaseDependencyRequest request) {
+        return orchestratorService.invoke("test-case-dependency-analyzer", request.toAgentContext());
+    }
+
+    @PostMapping("/smart-tags")
+    @Operation(summary = "Получить умные теги для тест-кейса")
+    public Mono<List<AgentResult>> getSmartTags(@Valid @RequestBody TestCaseSmartTagRequest request) {
+        return orchestratorService.invoke("test-case-smart-tagger", request.toAgentContext());
+    }
+
     @PostMapping("/generate-from-confluence")
     @Operation(summary = "Сгенерировать тест-кейсы из страницы Confluence")
     public Mono<List<AgentResult>> generateTestCasesFromConfluence(@Valid @RequestBody ConfluenceTestGenRequest request) {

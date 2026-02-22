@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"knowledge-gap", "clustering", "documentation", "analysis"})
 @RequiredArgsConstructor
 public class KnowledgeGapClustererAgent implements ToolAgent {
 

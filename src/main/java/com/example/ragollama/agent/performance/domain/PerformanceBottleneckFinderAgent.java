@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.performance.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.git.tools.GitApiClient;
 import com.example.ragollama.agent.performance.model.PerformanceBottleneckReport;
 import com.example.ragollama.agent.performance.model.PerformanceFinding;
@@ -27,6 +25,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.PERFORMANCE, tags = {"performance", "bottleneck", "anti-patterns", "n-plus-1"})
 @RequiredArgsConstructor
 public class PerformanceBottleneckFinderAgent implements ToolAgent {
 

@@ -7,7 +7,7 @@ import com.example.ragollama.chat.domain.model.ChatMessage;
 import com.example.ragollama.chat.domain.model.ChatSession;
 import com.example.ragollama.chat.domain.model.MessageRole;
 import com.example.ragollama.chat.mappers.ChatHistoryMapper;
-import com.example.ragollama.knowledge.domain.KnowledgePageRepository;
+import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.orchestration.dto.MessageDto;
 import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.shared.config.properties.AppProperties;

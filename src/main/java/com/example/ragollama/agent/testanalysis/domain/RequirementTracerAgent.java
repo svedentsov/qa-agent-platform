@@ -21,7 +21,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.XAI, tags = {"traceability", "requirements", "coverage", "test-mapping"})
 @RequiredArgsConstructor
 public class RequirementTracerAgent implements ToolAgent {
 

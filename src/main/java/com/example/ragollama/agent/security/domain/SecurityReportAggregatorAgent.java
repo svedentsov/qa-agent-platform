@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.SECURITY, tags = {"security-report", "aggregation", "sast", "vulnerabilities"})
 @RequiredArgsConstructor
 public class SecurityReportAggregatorAgent implements ToolAgent {
 

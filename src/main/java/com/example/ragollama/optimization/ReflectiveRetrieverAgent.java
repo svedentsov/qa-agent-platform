@@ -1,5 +1,6 @@
 package com.example.ragollama.optimization;
 
+import com.example.ragollama.agent.AgentCategory;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.rag.agent.ProcessedQueries;
@@ -24,7 +25,7 @@ import java.util.Map;
 
 @Slf4j
 @Service
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"retrieval", "rag", "self-correction", "reflection"})
 @RequiredArgsConstructor
 public class ReflectiveRetrieverAgent {
 

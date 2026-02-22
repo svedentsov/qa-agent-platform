@@ -1,7 +1,7 @@
 /* DraftEditorPage specific styles - shared styles are in shared.module.css */
 
 .draft-info {
-  background: var(--bg-secondary, #f5f5f5);
+  background: hsl(var(--secondary));
   padding: 1rem 1.5rem;
   border-radius: 8px;
   margin-bottom: 1.5rem;
@@ -12,15 +12,15 @@
 
 .info-label {
   font-weight: 500;
-  color: var(--text-secondary, #666);
+  color: hsl(var(--muted-foreground));
 }
 
 .info-value {
-  color: var(--text-primary, #333);
+  color: hsl(var(--foreground));
 }
 
 .items-section {
-  background: white;
+  background: hsl(var(--card));
   border-radius: 12px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   overflow: hidden;
@@ -31,14 +31,14 @@
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border-color, #e0e0e0);
-  background: var(--bg-secondary, #f8f9fa);
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary));
 }
 
 .section-header h2 {
   margin: 0;
   font-size: 1.25rem;
-  color: var(--text-primary, #333);
+  color: hsl(var(--foreground));
 }
 
 .items-list {
@@ -50,8 +50,8 @@
   align-items: flex-start;
   gap: 0.75rem;
   padding: 1rem;
-  background: white;
-  border: 1px solid var(--border-color, #e0e0e0);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
   border-radius: 8px;
   margin-bottom: 0.75rem;
   transition: box-shadow 0.2s, border-color 0.2s;
@@ -59,12 +59,12 @@
 
 .item-card:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border-color: var(--primary-light, #ccc);
+  border-color: hsl(var(--primary));
 }
 
 .item-drag-handle {
   padding: 0.5rem 0.25rem;
-  color: var(--text-muted, #999);
+  color: hsl(var(--muted-foreground));
   cursor: grab;
 }
 
@@ -78,8 +78,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--primary-color, #007bff);
-  color: white;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   font-weight: 600;
   font-size: 0.875rem;
   border-radius: 50%;
@@ -102,39 +102,45 @@
 .item-title-input {
   flex: 1;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-color, #ddd);
+  border: 1px solid hsl(var(--border));
   border-radius: 6px;
   font-size: 1rem;
   font-weight: 500;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .item-title-input:focus {
   outline: none;
-  border-color: var(--primary-color, #007bff);
-  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
 }
 
 .item-priority-select {
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-color, #ddd);
+  border: 1px solid hsl(var(--border));
   border-radius: 6px;
   font-size: 0.875rem;
   min-width: 120px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .item-description-input {
   width: 100%;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border-color, #ddd);
+  border: 1px solid hsl(var(--border));
   border-radius: 6px;
   font-size: 0.875rem;
   resize: vertical;
   min-height: 60px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .item-description-input:focus {
   outline: none;
-  border-color: var(--primary-color, #007bff);
+  border-color: hsl(var(--primary));
 }
 
 .item-tags {
@@ -147,15 +153,17 @@
 .tag-input {
   width: 80px;
   padding: 0.25rem 0.5rem;
-  border: 1px dashed var(--border-color, #ccc);
+  border: 1px dashed hsl(var(--border));
   border-radius: 4px;
   font-size: 0.75rem;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .tag-input:focus {
   outline: none;
   border-style: solid;
-  border-color: var(--primary-color, #007bff);
+  border-color: hsl(var(--primary));
 }
 
 .item-actions {

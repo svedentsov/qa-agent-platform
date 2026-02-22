@@ -13,7 +13,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @Toolbox(name = "DeploymentTools", description = "Инструменты для управления развертываниями (откат, продвижение).")
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"deployment", "rollback", "ci-cd", "release"})
 @RequiredArgsConstructor
 public class DeploymentRollbackAgent implements ToolAgent {
 

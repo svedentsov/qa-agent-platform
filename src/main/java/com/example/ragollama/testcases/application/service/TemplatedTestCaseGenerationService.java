@@ -149,7 +149,6 @@ public class TemplatedTestCaseGenerationService {
                 .stepsJson(Json.of(stepsJson))
                 .expectedResult((String) tcData.get("expectedResult"))
                 .testDataJson(Json.of(testDataJson))
-                .tagsJson(Json.of("[]"))
                 .automated(false)
                 .createdBy(userName)
                 .createdAt(OffsetDateTime.now())

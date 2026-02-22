@@ -1,9 +1,6 @@
 package com.example.ragollama.consciousness;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentOrchestratorService;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.consciousness.model.SystemStateEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +17,7 @@ import java.util.UUID;
 @Slf4j
 @Component("systemMaintenanceOrchestrator")
 @RequiredArgsConstructor
-@AgentMetadata(level = AgentLevel.L6)
+@AgentMetadata(level = AgentLevel.L6, category = AgentCategory.STRATEGY, tags = {"consciousness", "orchestration", "self-improvement"})
 @ConditionalOnProperty(name = "app.consciousness.scheduler.enabled", havingValue = "true", matchIfMissing = false)
 public class CognitiveCycleOrchestrator {
 

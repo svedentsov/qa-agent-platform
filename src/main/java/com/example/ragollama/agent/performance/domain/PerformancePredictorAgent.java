@@ -24,7 +24,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.PERFORMANCE, tags = {"performance", "prediction", "latency", "forecasting"})
 @RequiredArgsConstructor
 public class PerformancePredictorAgent implements ToolAgent {
 

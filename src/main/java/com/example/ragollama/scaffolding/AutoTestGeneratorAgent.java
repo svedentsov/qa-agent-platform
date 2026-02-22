@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"integration-test", "webtestclient", "test-generation", "spring"})
 @RequiredArgsConstructor
 public class AutoTestGeneratorAgent implements ToolAgent {
 

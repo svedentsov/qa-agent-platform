@@ -1,5 +1,6 @@
 package com.example.ragollama.shared.llm;
 
+import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.aop.LlmQuotaCheck;
 import com.example.ragollama.shared.llm.aop.LlmUsageTracking;
 import lombok.RequiredArgsConstructor;
@@ -27,10 +28,17 @@ public class DefaultLlmGateway implements LlmGateway {
     @LlmUsageTracking
     public Mono<ChatResponse> call(Prompt prompt, OllamaOptions options) {
         log.debug("Выполнение не-потокового вызова к LLM. {}", formatOptionsForLogging(options));
-        return Mono.fromCallable(() -> chatClient.prompt(prompt)
-                        .options(options)
-                        .call()
-                        .chatResponse())
+        return Mono.fromCallable(() -> {
+                    try {
+                        return chatClient.prompt(prompt)
+                                .options(options)
+                                .call()
+                                .chatResponse();
+                    } catch (Exception e) {
+                        log.error("Ошибка при вызове Ollama API: {}", e.getMessage(), e);
+                        throw new ProcessingException("Ошибка при вызове AI-сервиса: " + e.getMessage(), e);
+                    }
+                })
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
@@ -39,10 +47,17 @@ public class DefaultLlmGateway implements LlmGateway {
     @LlmUsageTracking
     public Flux<ChatResponse> stream(Prompt prompt, OllamaOptions options) {
         log.debug("Выполнение потокового вызова к LLM. {}", formatOptionsForLogging(options));
-        return Flux.defer(() -> chatClient.prompt(prompt)
-                        .options(options)
-                        .stream()
-                        .chatResponse())
+        return Flux.defer(() -> {
+                    try {
+                        return chatClient.prompt(prompt)
+                                .options(options)
+                                .stream()
+                                .chatResponse();
+                    } catch (Exception e) {
+                        log.error("Ошибка при потоковом вызове Ollama API: {}", e.getMessage(), e);
+                        throw new ProcessingException("Ошибка при вызове AI-сервиса: " + e.getMessage(), e);
+                    }
+                })
                 .subscribeOn(Schedulers.boundedElastic());
     }
 

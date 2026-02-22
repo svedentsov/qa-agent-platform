@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ANALYTICS, tags = {"customer-impact", "change-analysis", "risk-assessment"})
 @RequiredArgsConstructor
 public class CustomerImpactAnalyzerAgent implements ToolAgent {
 

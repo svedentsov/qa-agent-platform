@@ -12,7 +12,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L6)
+@AgentMetadata(level = AgentLevel.L6, category = AgentCategory.STRATEGY, tags = {"consciousness", "simulation", "validation", "meta-cognitive"})
 @RequiredArgsConstructor
 public class HypotheticalScenarioAgent implements QaAgent {
 

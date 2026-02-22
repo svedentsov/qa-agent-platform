@@ -1,8 +1,6 @@
 package com.example.ragollama.agent.analytics.domain;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.analytics.model.ImpactAnalysis;
 import com.example.ragollama.agent.git.tools.GitApiClient;
 import com.example.ragollama.shared.exception.ProcessingException;
@@ -24,6 +22,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ANALYTICS, tags = {"impact-analysis", "change-analysis", "dependency"})
 @RequiredArgsConstructor
 public class ImpactAnalyzerAgent implements ToolAgent {
 

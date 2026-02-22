@@ -2,12 +2,14 @@ package com.example.ragollama.knowledge.service;
 
 import com.example.ragollama.knowledge.domain.KnowledgeCollection;
 import com.example.ragollama.knowledge.domain.KnowledgeFileCollection;
+import com.example.ragollama.knowledge.domain.KnowledgeIntegrationCollection;
 import com.example.ragollama.knowledge.domain.KnowledgePageCollection;
 import com.example.ragollama.knowledge.dto.AddItemToCollectionRequest;
 import com.example.ragollama.knowledge.dto.CreateCollectionRequest;
 import com.example.ragollama.knowledge.dto.KnowledgeCollectionDto;
 import com.example.ragollama.knowledge.repository.KnowledgeCollectionRepository;
 import com.example.ragollama.knowledge.repository.KnowledgeFileCollectionRepository;
+import com.example.ragollama.knowledge.repository.KnowledgeIntegrationCollectionRepository;
 import com.example.ragollama.knowledge.repository.KnowledgePageCollectionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ public class KnowledgeCollectionService {
     private final KnowledgeCollectionRepository collectionRepository;
     private final KnowledgePageCollectionRepository pageCollectionRepository;
     private final KnowledgeFileCollectionRepository fileCollectionRepository;
+    private final KnowledgeIntegrationCollectionRepository integrationCollectionRepository;
 
     public Flux<KnowledgeCollectionDto> getAllCollections() {
         return collectionRepository.findAllByOrderByNameAsc()
@@ -74,6 +77,7 @@ public class KnowledgeCollectionService {
     public Mono<Void> deleteCollection(UUID id) {
         return pageCollectionRepository.deleteByCollectionId(id)
                 .then(fileCollectionRepository.deleteByCollectionId(id))
+                .then(integrationCollectionRepository.deleteByCollectionId(id))
                 .then(collectionRepository.deleteById(id));
     }
 
@@ -118,6 +122,17 @@ public class KnowledgeCollectionService {
                         .build();
                 yield fileCollectionRepository.save(link).then();
             }
+            case INTEGRATION_SOURCE -> {
+                KnowledgeIntegrationCollection link = KnowledgeIntegrationCollection.builder()
+                        .id(UUID.randomUUID())
+                        .integrationId(request.getItemId())
+                        .collectionId(collectionId)
+                        .sourceIdentifier(request.getSourceIdentifier())
+                        .externalUrl(request.getExternalUrl())
+                        .syncStatus(KnowledgeIntegrationCollection.SyncStatus.PENDING)
+                        .build();
+                yield integrationCollectionRepository.save(link).then();
+            }
         };
     }
 
@@ -126,6 +141,8 @@ public class KnowledgeCollectionService {
         return switch (itemType) {
             case PAGE -> pageCollectionRepository.deleteByPageIdAndCollectionId(itemId, collectionId);
             case FILE -> fileCollectionRepository.deleteByFileIdAndCollectionId(itemId, collectionId);
+            case INTEGRATION_SOURCE -> integrationCollectionRepository.deleteByIntegrationIdAndSourceIdentifier(
+                    itemId, collectionId.toString()); // Используем collectionId как строковый идентификатор
         };
     }
 
@@ -147,6 +164,8 @@ public class KnowledgeCollectionService {
             case FILE -> fileCollectionRepository.findByFileIdAndCollectionId(itemId, collectionId)
                     .map(existing -> true)
                     .defaultIfEmpty(false);
+            case INTEGRATION_SOURCE -> integrationCollectionRepository
+                    .existsByIntegrationIdAndSourceIdentifier(itemId, collectionId.toString());
         };
     }
 

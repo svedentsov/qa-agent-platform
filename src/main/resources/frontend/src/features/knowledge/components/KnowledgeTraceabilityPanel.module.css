@@ -1,0 +1,209 @@
+.panel {
+  padding: 16px;
+  background: var(--bg-primary, #ffffff);
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e5e7eb);
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary, #111827);
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.stats {
+  display: flex;
+  gap: 12px;
+}
+
+.statItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary, #6b7280);
+}
+
+/* Loading & Error states */
+.loading,
+.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 8px;
+  color: var(--text-secondary, #6b7280);
+}
+
+.retryBtn {
+  padding: 6px 12px;
+  background: var(--primary-color, #3b82f6);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.retryBtn:hover {
+  background: var(--primary-hover, #2563eb);
+}
+
+/* Empty state */
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-secondary, #6b7280);
+}
+
+.emptyIcon {
+  opacity: 0.3;
+  margin-bottom: 12px;
+}
+
+.emptyState p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary, #111827);
+}
+
+.emptyState small {
+  font-size: 12px;
+  max-width: 240px;
+  line-height: 1.4;
+}
+
+/* Links list */
+.linksList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Link group */
+.linkGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.groupLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #6b7280);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.groupCount {
+  font-size: 10px;
+  padding: 1px 6px;
+  background: var(--bg-secondary, #f3f4f6);
+  border-radius: 8px;
+  color: var(--text-secondary, #6b7280);
+}
+
+/* Link cards */
+.linkCards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.linkCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-secondary, #f9fafb);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.linkCard:hover {
+  border-color: var(--primary-color, #3b82f6);
+  background: var(--bg-hover, #f3f4f6);
+}
+
+.linkIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: var(--bg-primary, #ffffff);
+  border-radius: 6px;
+  color: var(--primary-color, #3b82f6);
+  flex-shrink: 0;
+}
+
+.linkContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.linkTitle {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary, #111827);
+}
+
+.linkMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
+.linkDate {
+  color: var(--text-tertiary, #9ca3af);
+}
+
+.manualBadge {
+  padding: 1px 4px;
+  background: var(--warning-bg, #fef3c7);
+  color: var(--warning-color, #d97706);
+  border-radius: 3px;
+  font-size: 10px;
+}
+
+.linkArrow {
+  color: var(--text-tertiary, #9ca3af);
+  flex-shrink: 0;
+}
+
+.linkCard:hover .linkArrow {
+  color: var(--primary-color, #3b82f6);
+}

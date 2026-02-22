@@ -82,7 +82,6 @@ public class TestCaseTemplateService {
                     template.setStructureJson(toJson(request.structure()));
                     template.setPromptTemplate(request.promptTemplate());
                     template.setExamplesJson(toJson(request.examples()));
-                    template.setTagsJson(toJson(request.tags()));
 
                     template.setDefault(request.isDefault());
                     template.setActive(request.isActive());
@@ -132,7 +131,6 @@ public class TestCaseTemplateService {
                 .structureJson(toJson(request.structure())) // Исправлено
                 .promptTemplate(request.promptTemplate())
                 .examplesJson(toJson(request.examples())) // Исправлено
-                .tagsJson(toJson(request.tags())) // Исправлено
                 .isDefault(request.isDefault())
                 .isActive(request.isActive())
                 .createdBy(createdBy)
@@ -152,7 +150,6 @@ public class TestCaseTemplateService {
                 fromJson(template.getStructureJson(), new TypeReference<Map<String, TestCaseTemplateResponse.TemplateSection>>() {}),
                 template.getPromptTemplate(),
                 fromJson(template.getExamplesJson(), new TypeReference<List<TestCaseTemplateResponse.TemplateExample>>() {}),
-                fromJson(template.getTagsJson(), new TypeReference<List<String>>() {}),
                 template.isDefault(),
                 template.isActive(),
                 template.getCreatedBy(),

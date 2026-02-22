@@ -481,6 +481,34 @@
     color: hsl(var(--primary));
 }
 
+/* Primary Black Button - like Save button */
+.primaryBlackBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    background-color: #000000;
+    color: #ffffff;
+    border: 1px solid #000000;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    height: 2.25rem;
+    white-space: nowrap;
+}
+
+.primaryBlackBtn:hover {
+    background-color: #1a1a1a;
+    border-color: #1a1a1a;
+}
+
+.primaryBlackBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .filterBadge {
     position: absolute;
     top: -4px;
@@ -991,4 +1019,1043 @@
 
 .secondaryBtn:hover {
     background-color: hsl(var(--secondary));
+}
+
+/* Active Runs Section */
+.activeRunsSection {
+    padding: 0 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.activeRunsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1rem;
+}
+
+.activeRunCard {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.activeRunHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.activeRunName {
+    font-weight: 500;
+    font-size: 0.9375rem;
+    color: hsl(var(--foreground));
+}
+
+.activeRunProgress {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.progressBar {
+    height: 8px;
+    background: hsl(var(--muted));
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    background: linear-gradient(90deg, #28a745 0%, #20c997 100%);
+    transition: width 0.3s;
+}
+
+.progressStats {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.8125rem;
+}
+
+.progressStats .passed { color: #28a745; }
+.progressStats .failed { color: #dc3545; }
+.progressStats .remaining { color: hsl(var(--muted-foreground)); }
+
+.activeRunActions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Runs Table Container */
+.runsTableContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+    contain: layout style paint;
+    min-height: 200px;
+}
+
+/* Runs Table Wrapper */
+.runsTableWrapper {
+    flex-grow: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background-color: hsl(var(--background));
+    max-width: 100%;
+    contain: layout;
+    overscroll-behavior: contain;
+}
+
+/* Runs Grid */
+.runsGrid {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    grid-template-columns: 1fr 120px 120px 80px 140px 140px;
+}
+
+/* Runs Header Row */
+.runsHeaderRow {
+    display: contents;
+}
+
+.runsHeaderCell {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    height: 40px;
+    box-sizing: border-box;
+    cursor: default;
+    user-select: none;
+}
+
+.runsHeaderCell.sortable {
+    cursor: pointer;
+}
+
+.runsHeaderCell.sortable:hover {
+    color: hsl(var(--foreground));
+}
+
+/* Runs Table Row */
+.runsTableRow {
+    display: contents;
+}
+
+.runsTableRow > div {
+    min-height: 50px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.runsTableRow:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
+}
+
+/* Runs Cell */
+.runsCell {
+    min-height: 50px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.colName {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.runName {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: hsl(var(--foreground));
+}
+
+.runNameLink {
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.2s;
+    cursor: pointer;
+}
+
+.runNameLink:hover {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+}
+
+.runDescription {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.colStatus {
+    display: flex;
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: white;
+}
+
+.colProgress {
+    display: flex;
+}
+
+.miniProgress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+}
+
+.miniProgressBar {
+    width: 60px;
+    height: 4px;
+    background: hsl(var(--muted));
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.miniProgressFill {
+    height: 100%;
+    background: hsl(var(--primary));
+}
+
+.colPassRate {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.passRateValue {
+    font-weight: 600;
+}
+
+.colDate {
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.colActions {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-start;
+}
+
+/* Statistics Grid */
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.statCard {
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 0.75rem;
+    text-align: center;
+}
+
+.statValue {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.statLabel {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.statCard.passed .statValue { color: #28a745; }
+.statCard.failed .statValue { color: #dc3545; }
+.statCard.blocked .statValue { color: #fd7e14; }
+.statCard.notRun .statValue { color: hsl(var(--muted-foreground)); }
+
+/* Results Section */
+.resultsSection {
+    margin-top: 1.5rem;
+}
+
+.resultsSection h4 {
+    margin: 0 0 0.75rem 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.resultsTable {
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.resultRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.resultRow:last-child {
+    border-bottom: none;
+}
+
+.resultTitle {
+    flex: 1;
+    font-size: 0.875rem;
+    color: hsl(var(--foreground));
+}
+
+.resultStatus {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    margin-right: 0.75rem;
+}
+
+.quickActions {
+    display: flex;
+    gap: 0.375rem;
+}
+
+.quickButton {
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+}
+
+.quickButton.passBtn {
+    background: #28a745;
+    color: white;
+}
+
+.quickButton.failBtn {
+    background: #dc3545;
+    color: white;
+}
+
+.quickButton.blockBtn {
+    background: #fd7e14;
+    color: white;
+}
+
+.quickButton:hover {
+    opacity: 0.9;
+}
+
+/* Source Type Buttons */
+.sourceTypeButtons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.sourceBtn {
+    flex: 1;
+    padding: 0.625rem 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.sourceBtn:hover {
+    background: hsl(var(--accent));
+}
+
+.sourceBtn.active {
+    border-color: hsl(var(--primary));
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+}
+
+/* Test Case Selector */
+.testCaseSelector {
+    margin-top: 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.selectorHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.625rem 0.75rem;
+    background: hsl(var(--muted));
+    font-size: 0.8125rem;
+    color: hsl(var(--foreground));
+}
+
+.selectAllBtn {
+    padding: 0.25rem 0.625rem;
+    background: transparent;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    cursor: pointer;
+    color: hsl(var(--foreground));
+    transition: all 0.2s ease;
+}
+
+.selectAllBtn:hover {
+    background: hsl(var(--accent));
+}
+
+.testCaseList {
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 0.5rem;
+}
+
+.testCaseOption {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.testCaseOption:hover {
+    background: hsl(var(--accent));
+}
+
+.testCaseOption input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+.testCaseTitle {
+    flex: 1;
+    font-size: 0.875rem;
+    color: hsl(var(--foreground));
+}
+
+.testCaseStatus {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.noTestCases {
+    padding: 1rem;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.875rem;
+}
+
+/* Modal */
+.modal {
+    background: hsl(var(--card));
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.modal.large {
+    max-width: 800px;
+}
+
+.modalTitle {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    margin: 0 0 1.5rem 0;
+}
+
+.modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+/* Create Modal */
+.createModal {
+    background: hsl(var(--card));
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.createModalTitle {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    margin: 0 0 1.5rem 0;
+}
+
+.formField {
+    margin-bottom: 1rem;
+}
+
+.formField:last-child {
+    margin-bottom: 0;
+}
+
+.formLabel {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    margin-bottom: 0.375rem;
+}
+
+.required {
+    color: hsl(var(--destructive));
+}
+
+.formInput,
+.formTextarea,
+.formSelect {
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-sizing: border-box;
+}
+
+.formInput:focus,
+.formTextarea:focus,
+.formSelect:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+.formInput {
+    height: 40px;
+}
+
+.formTextarea {
+    resize: none;
+    min-height: 80px;
+    font-family: inherit;
+}
+
+.formSelect {
+    height: 40px;
+    cursor: pointer;
+}
+
+.createModalFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid hsl(var(--border));
+}
+
+.cancelButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    height: 36px;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    transition: all 0.2s ease;
+}
+
+.cancelButton:hover:not(:disabled) {
+    background: hsl(var(--accent));
+}
+
+.cancelButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.submitButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    height: 36px;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    transition: all 0.2s ease;
+}
+
+.submitButton:hover:not(:disabled) {
+    opacity: 0.9;
+}
+
+.submitButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.modalActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+}
+
+.exportButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    height: 36px;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+    transition: all 0.2s ease;
+}
+
+.exportButton:hover {
+    background: hsl(var(--accent));
+}
+
+/* Plans List */
+.plansList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.planCard {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    transition: border-color 0.2s;
+}
+
+.planCard:hover {
+    border-color: hsl(var(--primary));
+}
+
+.planCardHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.planCardTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+}
+
+.planCardMeta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.planBadge {
+    font-size: 0.6875rem;
+    padding: 0.125rem 0.5rem;
+    background: hsl(var(--muted));
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+}
+
+.planStatusBadge {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius);
+    background: hsl(var(--muted));
+}
+
+.planStatusBadge.active {
+    background: #28a745;
+    color: white;
+}
+
+.planStatusBadge.draft {
+    background: #ffc107;
+    color: black;
+}
+
+.planStatusBadge.archived {
+    background: #6c757d;
+    color: white;
+}
+
+.planCardDescription {
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+    margin: 0;
+    line-height: 1.4;
+}
+
+.planCardStats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.planCardActions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+/* Pagination for tables */
+.tablePagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    min-height: 36px;
+    flex-shrink: 0;
+}
+
+.tablePaginationInfo {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.tablePageSizeSelect {
+    padding: 0.375rem 0.5rem;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.tablePageSizeSelect:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+}
+
+.tablePaginationControls {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.tablePageBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 0.5rem;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tablePageBtn:hover:not(:disabled) {
+    background: hsl(var(--accent));
+}
+
+.tablePageBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.tablePageBtn.active {
+    background: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.tableEllipsis {
+    padding: 0 0.5rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Sortable Header */
+.sortableHeader {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: color 0.2s;
+}
+
+.sortableHeader:hover {
+    color: hsl(var(--foreground));
+}
+
+/* No Sort Header */
+.noSort {
+    cursor: default;
+}
+
+/* Checkbox Cell */
+.checkboxCell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 1rem !important;
+    padding-right: 0.5rem !important;
+    width: 44px;
+    flex-shrink: 0;
+}
+
+.checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    border: 2px solid hsl(var(--border));
+    border-radius: 4px;
+    background-color: hsl(var(--background));
+    transition: all 0.15s ease;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.checkbox:hover {
+    border-color: hsl(var(--primary) / 0.5);
+}
+
+.checkbox:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+.checkbox:checked {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+}
+
+.checkbox:checked::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 9px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translate(-50%, -60%) rotate(45deg);
+}
+
+.checkbox:indeterminate {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+}
+
+.checkbox:indeterminate::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 7px;
+    width: 10px;
+    height: 2px;
+    background-color: white;
+    transform: none;
+}
+
+.checkbox:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Actions Menu Button */
+.menuBtn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.menuBtn:hover {
+    background-color: hsl(var(--background));
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+}
+
+/* Dropdown Menu */
+.dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 4px;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 100;
+    min-width: 160px;
+    overflow: hidden;
+}
+
+/* Context Menu (right-click) - fixed position */
+.contextDropdown {
+    position: fixed;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 160px;
+    overflow: hidden;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.menuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.menuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+}
+
+.menuDivider {
+    height: 1px;
+    background: hsl(var(--border));
+    margin: 0.25rem 0;
+}
+
+/* Actions Header Cell */
+.actionsHeader {
+    justify-content: center;
+}
+
+/* Selected Row */
+.runsTableRow.selected > div {
+    background-color: hsl(var(--primary) / 0.05);
+}
+
+.runsTableRow.selected:hover > div {
+    background-color: hsl(var(--primary) / 0.1);
 }

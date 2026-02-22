@@ -4,6 +4,8 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.dynamic.ExecutionState;
+import com.example.ragollama.agent.history.AgentExecutionHistory;
+import com.example.ragollama.agent.history.AgentExecutionHistoryService;
 import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.agent.registry.ToolRegistryService;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +16,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -21,6 +24,7 @@ import java.util.Map;
 public class WorkflowStepProcessor {
 
     private final ToolRegistryService toolRegistryService;
+    private final AgentExecutionHistoryService historyService;
 
     public record StepProcessingResult(AgentResult result, boolean shouldContinue) {
         static StepProcessingResult cont(AgentResult result) {
@@ -39,10 +43,31 @@ public class WorkflowStepProcessor {
                 return handleApprovalRequired(agent, currentState);
             }
             AgentContext stepContext = prepareContext(node, currentState);
-            return agent.execute(stepContext)
-                    .subscribeOn(Schedulers.boundedElastic()) // Изоляция агента
-                    .map(result -> updateStateAfterExecution(result, currentState));
+            
+            // Начинаем запись истории выполнения
+            String pipelineName = extractPipelineName(currentState);
+            UUID executionId = currentState.getId();
+            
+            return historyService.startExecution(agent.getName(), stepContext.payload(), pipelineName, executionId)
+                    .flatMap(historyRecord -> 
+                            agent.execute(stepContext)
+                                    .subscribeOn(Schedulers.boundedElastic())
+                                    .flatMap(result -> 
+                                            historyService.completeExecution(historyRecord.getId(), result)
+                                                    .thenReturn(updateStateAfterExecution(result, currentState))
+                                    )
+                                    .onErrorResume(e -> 
+                                            historyService.failExecution(historyRecord.getId(), e.getMessage())
+                                                    .then(Mono.error(e))
+                                    )
+                    );
         });
+    }
+    
+    private String extractPipelineName(ExecutionState state) {
+        // Извлекаем имя пайплайна из накопленного контекста если есть
+        Object pipelineName = state.getAccumulatedContext().get("pipelineName");
+        return pipelineName != null ? pipelineName.toString() : null;
     }
 
     private QaAgent resolveAgent(String agentName) {

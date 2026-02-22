@@ -76,6 +76,5 @@ public class ChecklistDraft {
         private String title;
         private String description;
         private String priority;
-        private List<String> tags;
     }
 }

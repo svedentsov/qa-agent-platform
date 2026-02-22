@@ -92,14 +92,6 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
             @Param("searchText") String searchText
     );
 
-    // Tags Queries
-    // Исправлено: убрано приведение ::jsonb, т.к. колонка уже jsonb
-    @Query("SELECT * FROM test_cases WHERE tags ?| :tags ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
-    Flux<TestCase> findByTags(@Param("tags") String[] tags, @Param("limit") int limit, @Param("offset") int offset);
-
-    @Query("SELECT COUNT(*) FROM test_cases WHERE tags ?| :tags")
-    Mono<Long> countByTagsGlobal(@Param("tags") String[] tags);
-
     @Query("""
             SELECT * FROM test_cases 
             WHERE project_id = :projectId AND id != :excludeId
@@ -114,9 +106,7 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
             @Param("limit") int limit
     );
 
-    @Query("SELECT * FROM test_cases WHERE project_id = :projectId AND tags ?| :tags ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
-    Flux<TestCase> findByProjectIdAndTags(@Param("projectId") UUID projectId, @Param("tags") String[] tags, @Param("limit") int limit, @Param("offset") int offset);
-
-    @Query("SELECT COUNT(*) FROM test_cases WHERE project_id = :projectId AND tags ?| :tags")
-    Mono<Long> countByProjectIdAndTags(@Param("projectId") UUID projectId, @Param("tags") String[] tags);
+    // Analytics Queries
+    @Query("SELECT COUNT(*) FROM test_cases WHERE project_id = :projectId AND automated = true")
+    Mono<Long> countAutomatedByProjectId(@Param("projectId") UUID projectId);
 }

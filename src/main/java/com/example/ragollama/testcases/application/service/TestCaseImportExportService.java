@@ -88,7 +88,7 @@ public class TestCaseImportExportService {
         StringWriter writer = new StringWriter();
 
         // Заголовки CSV
-        writer.write("ID,Title,Description,Type,Priority,Status,Preconditions,Steps,ExpectedResult,Tags,Automated,CreatedBy,CreatedAt\n");
+        writer.write("ID,Title,Description,Type,Priority,Status,Preconditions,Steps,ExpectedResult,Automated,CreatedBy,CreatedAt\n");
 
         // Данные
         for (TestCaseResponse tc : testCases) {
@@ -102,7 +102,7 @@ public class TestCaseImportExportService {
                 }
             }
 
-            writer.write(String.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+            writer.write(String.format("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
                     escapeCsv(tc.id().toString()),
                     escapeCsv(tc.title()),
                     escapeCsv(tc.description()),
@@ -112,7 +112,6 @@ public class TestCaseImportExportService {
                     escapeCsv(tc.preconditions()),
                     escapeCsv(stepsJson),
                     escapeCsv(tc.expectedResult()),
-                    escapeCsv(String.join("; ", tc.tags() != null ? tc.tags() : List.of())),
                     tc.automated(),
                     escapeCsv(tc.createdBy()),
                     tc.createdAt()
@@ -434,9 +433,8 @@ public class TestCaseImportExportService {
                 .priority(dto.getPriority() != null ? dto.getPriority() : options.defaultPriority())
                 .status(options.defaultStatus())
                 .preconditions(dto.getPreconditions())
-                .stepsJson(toJson(dto.getSteps())) // Используем Json.of
+                .stepsJson(toJson(dto.getSteps()))
                 .expectedResult(dto.getExpectedResult())
-                .tagsJson(toJson(dto.getTags())) // Используем Json.of
                 .automated(dto.isAutomated())
                 .createdBy(importedBy)
                 .createdAt(OffsetDateTime.now())
@@ -452,7 +450,6 @@ public class TestCaseImportExportService {
         testCase.setPreconditions(dto.getPreconditions());
         if (dto.getSteps() != null) testCase.setStepsJson(toJson(dto.getSteps()));
         testCase.setExpectedResult(dto.getExpectedResult());
-        if (dto.getTags() != null) testCase.setTagsJson(toJson(dto.getTags()));
         testCase.setAutomated(dto.isAutomated());
         testCase.setUpdatedAt(OffsetDateTime.now());
     }
@@ -464,6 +461,11 @@ public class TestCaseImportExportService {
         } catch (JsonProcessingException e) {
             return Json.of("[]");
         }
+    }
+
+    private String[] listToTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) return null;
+        return tags.toArray(new String[0]);
     }
 
     private <T extends Enum<T>> T parseEnum(String value, Class<T> enumClass, T defaultValue) {

@@ -87,6 +87,12 @@
     border-color: hsl(var(--destructive) / 0.3);
 }
 
+.bulkGenerateBtn.bulkGenerateActive {
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.3);
+}
+
 .configBtn {
     display: flex;
     align-items: center;
@@ -510,6 +516,14 @@
 
 .actionMenuItem:hover {
     background-color: hsl(var(--accent));
+}
+
+.actionMenuItemPrimary {
+    color: hsl(var(--primary));
+}
+
+.actionMenuItemPrimary:hover {
+    background-color: hsl(var(--primary) / 0.1);
 }
 
 .actionMenuItemDanger {

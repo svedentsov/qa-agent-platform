@@ -14,7 +14,19 @@ import {
     PromptSummary,
     OllamaModel,
     OllamaModelDetails,
-    KnowledgePage
+    KnowledgePage,
+    AgentExecutionHistoryDto,
+    AgentExecutionStats,
+    PipelineDefinition,
+    PipelineExecution,
+    PipelineStats,
+    CustomPipeline,
+    PipelineRunTemplate,
+    ExecutionComparison,
+    CategoryInfo,
+    AgentStats,
+    GenerateTestsFromFileRequest,
+    GeneratedTestCaseResponse
 } from './types';
 
 const API_BASE_URL = '/api/v1';
@@ -241,8 +253,27 @@ export const api = {
         headers: { 'Content-Type': 'text/plain' }
     })),
     reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, { method: 'POST' })),
+    generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() => 
+        apiClient<GeneratedTestCaseResponse>(`/files/${fileId}/generate-tests`, {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })
+    ),
 
-    getAgents: () => handleApi(() => apiClient<AgentDefinition[]>('/registry/agents')),
+    getAgents: (params?: { category?: string; level?: string; query?: string }) => {
+        const queryParams = new URLSearchParams();
+        if (params?.category) queryParams.append('category', params.category);
+        if (params?.level) queryParams.append('level', params.level);
+        if (params?.query) queryParams.append('query', params.query);
+        const queryString = queryParams.toString();
+        return handleApi(() => apiClient<AgentDefinition[]>(`/registry/agents${queryString ? `?${queryString}` : ''}`));
+    },
+    getAgent: (agentName: string) =>
+        handleApi(() => apiClient<AgentDefinition>(`/registry/agents/${agentName}`)),
+    getAgentCategories: () =>
+        handleApi(() => apiClient<CategoryInfo[]>('/registry/agents/categories')),
+    getAgentStats: () =>
+        handleApi(() => apiClient<AgentStats>('/registry/agents/stats')),
     testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, {
         method: 'POST',
         body: JSON.stringify(args)
@@ -323,8 +354,109 @@ export const api = {
             headers: {'Accept': 'text/event-stream'},
         });
         yield* processSSEResponse(response);
-    }
+    },
+
+    // Agent Execution History API
+    getAgentExecutions: (params: { page?: number; size?: number } = {}) => {
+        const queryParams = new URLSearchParams();
+        queryParams.append('page', (params.page ?? 0).toString());
+        queryParams.append('size', (params.size ?? 20).toString());
+        return handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions?${queryParams.toString()}`));
+    },
+    getAgentExecutionById: (id: string) => 
+        handleApi(() => apiClient<AgentExecutionHistoryDto>(`/agent-executions/${id}`)),
+    getAgentExecutionHistory: (agentName: string, limit: number = 50) =>
+        handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/agent/${agentName}?limit=${limit}`)),
+    getAgentExecutionStats: (agentName: string) =>
+        handleApi(() => apiClient<AgentExecutionStats>(`/agent-executions/agent/${agentName}/stats`)),
+    searchAgentExecutions: (query: string, limit: number = 20) =>
+        handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/search?query=${encodeURIComponent(query)}&limit=${limit}`)),
+    getPipelineExecutionSteps: (executionId: string) =>
+        handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/pipeline/${executionId}`)),
+    getExecutionsBetween: (start: string, end: string, limit: number = 100) =>
+        handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/between?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&limit=${limit}`)),
+    getAgentExecutionsByTestCase: (testCaseId: string, params: { page?: number; size?: number } = {}) => {
+        const queryParams = new URLSearchParams();
+        queryParams.append('page', (params.page ?? 0).toString());
+        queryParams.append('size', (params.size ?? 20).toString());
+        return handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/test-case/${testCaseId}?${queryParams.toString()}`));
+    },
+
+    // Pipelines API
+    getPipelines: () => 
+        handleApi(() => apiClient<PipelineDefinition[]>('/pipelines')),
+    getPipelineByName: (name: string) =>
+        handleApi(() => apiClient<PipelineDefinition>(`/pipelines/${name}`)),
+    runPipeline: (name: string, args: Record<string, any>) =>
+        handleApi(() => apiClient<AgentResult>(`/pipelines/${name}/run`, {
+            method: 'POST',
+            body: JSON.stringify(args)
+        })),
+    getPipelineExecutions: (pipelineName: string, page: number = 0, size: number = 20) =>
+        handleApi(() => apiClient<PipelineExecution[]>(`/pipelines/${pipelineName}/executions?page=${page}&size=${size}`)),
+    getPipelineStats: (pipelineName: string) =>
+        handleApi(() => apiClient<PipelineStats>(`/pipelines/${pipelineName}/stats`)),
+    getRecentPipelineExecutions: (limit: number = 50) =>
+        handleApi(() => apiClient<PipelineExecution[]>(`/pipelines/executions/recent?limit=${limit}`)),
+    getPipelineExecutionById: (executionId: string) =>
+        handleApi(() => apiClient<PipelineExecution>(`/pipelines/executions/${executionId}`)),
+    getPipelineExecutionsByStatus: (status: string, limit: number = 50) =>
+        handleApi(() => apiClient<PipelineExecution[]>(`/pipelines/executions/by-status/${status}?limit=${limit}`)),
+
+    // Custom Pipelines API (Builder)
+    getCustomPipelines: (page: number = 0, size: number = 20) =>
+        handleApi(() => apiClient<CustomPipeline[]>(`/pipelines/custom?page=${page}&size=${size}`)),
+    getPipelineTemplates: () =>
+        handleApi(() => apiClient<CustomPipeline[]>('/pipelines/custom/templates')),
+    getCustomPipelineById: (id: string) =>
+        handleApi(() => apiClient<CustomPipeline>(`/pipelines/custom/${id}`)),
+    getCustomPipelineByName: (name: string) =>
+        handleApi(() => apiClient<CustomPipeline>(`/pipelines/custom/by-name/${name}`)),
+    createCustomPipeline: (pipeline: Partial<CustomPipeline>) =>
+        handleApi(() => apiClient<CustomPipeline>('/pipelines/custom', {
+            method: 'POST',
+            body: JSON.stringify(pipeline)
+        })),
+    updateCustomPipeline: (id: string, pipeline: Partial<CustomPipeline>) =>
+        handleApi(() => apiClient<CustomPipeline>(`/pipelines/custom/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(pipeline)
+        })),
+    deleteCustomPipeline: (id: string) =>
+        handleApi(() => apiClientVoid(`/pipelines/custom/${id}`, { method: 'DELETE' })),
+    createFromTemplate: (templateId: string, name: string, createdBy?: string) =>
+        handleApi(() => apiClient<CustomPipeline>(`/pipelines/custom/from-template/${templateId}`, {
+            method: 'POST',
+            body: JSON.stringify({ name, createdBy })
+        })),
+
+    // Pipeline Run Templates API
+    getPipelineRunTemplates: (pipelineName: string) =>
+        handleApi(() => apiClient<PipelineRunTemplate[]>(`/pipelines/${pipelineName}/templates`)),
+    getDefaultRunTemplate: (pipelineName: string) =>
+        handleApi(() => apiClient<PipelineRunTemplate>(`/pipelines/${pipelineName}/templates/default`)),
+    getRunTemplateByName: (pipelineName: string, templateName: string) =>
+        handleApi(() => apiClient<PipelineRunTemplate>(`/pipelines/${pipelineName}/templates/${templateName}`)),
+    getRunTemplateById: (id: string) =>
+        handleApi(() => apiClient<PipelineRunTemplate>(`/pipelines/templates/${id}`)),
+    createRunTemplate: (pipelineName: string, template: Partial<PipelineRunTemplate>) =>
+        handleApi(() => apiClient<PipelineRunTemplate>(`/pipelines/${pipelineName}/templates`, {
+            method: 'POST',
+            body: JSON.stringify(template)
+        })),
+    updateRunTemplate: (id: string, template: Partial<PipelineRunTemplate>) =>
+        handleApi(() => apiClient<PipelineRunTemplate>(`/pipelines/templates/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify(template)
+        })),
+    deleteRunTemplate: (id: string) =>
+        handleApi(() => apiClientVoid(`/pipelines/templates/${id}`, { method: 'DELETE' })),
+    compareExecutions: (execution1Id: string, execution2Id: string) =>
+        handleApi(() => apiClient<ExecutionComparison>(`/pipelines/executions/compare?execution1Id=${execution1Id}&execution2Id=${execution2Id}`))
 };
+
+// Named export for generateTestsFromFile (used by GenerateTestsModal)
+export const generateTestsFromFile = api.generateTestsFromFile;
 
 export async function* streamChatResponse(
     query: string,

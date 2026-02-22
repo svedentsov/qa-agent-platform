@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L5)
+@AgentMetadata(level = AgentLevel.L5, category = AgentCategory.STRATEGY, tags = {"orchestration", "governor", "delegation", "executive"})
 @RequiredArgsConstructor
 public class ExecutiveOrchestratorAgent implements ToolAgent {
 

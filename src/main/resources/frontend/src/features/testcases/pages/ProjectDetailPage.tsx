@@ -5,16 +5,21 @@ import {
   ExternalLink,
   Trash2,
   Edit3,
-  Play
+  Play,
+  Sparkles,
+  Clock
 } from 'lucide-react';
 import { TestCaseProject, TestCaseSource, ChecklistDraft, TestCase } from '../types';
 import * as api from '../api/testCaseApi';
 import { StatusBadge } from '../components/StatusBadge';
+import { PipelineRunnerModal } from '../components/PipelineRunnerModal';
+import { ApprovalQueuePanel } from '../components/ApprovalQueuePanel';
 import { useRouter } from '../../../hooks/useRouter';
 import { useProjectId } from '../hooks/useTestCaseParams';
 import { Button, PageHeader } from '../components/shared';
 import sharedStyles from './styles/shared.module.css';
 import styles from './ProjectDetailPage.module.css';
+import toast from 'react-hot-toast';
 
 export const ProjectDetailPage: React.FC = () => {
   const projectId = useProjectId();
@@ -26,6 +31,8 @@ export const ProjectDetailPage: React.FC = () => {
   const [testCases, setTestCases] = useState<TestCase[]>([]);
   const [loading, setLoading] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showPipelineModal, setShowPipelineModal] = useState(false);
+  const [showApprovalPanel, setShowApprovalPanel] = useState(false);
 
   useEffect(() => {
     if (projectId) {
@@ -112,6 +119,16 @@ export const ProjectDetailPage: React.FC = () => {
         onBack={() => navigate('/tms')}
         badges={<StatusBadge status={project.status} />}
         actions={[
+          {
+            label: 'Запустить пайплайн',
+            icon: <Sparkles size={16} />,
+            onClick: () => setShowPipelineModal(true)
+          },
+          {
+            label: 'Утверждения',
+            icon: <Clock size={16} />,
+            onClick: () => setShowApprovalPanel(!showApprovalPanel)
+          },
           {
             label: 'Импорт из Confluence',
             icon: <Plus size={16} />,
@@ -294,6 +311,30 @@ export const ProjectDetailPage: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Pipeline Runner Modal */}
+      <PipelineRunnerModal
+        isOpen={showPipelineModal}
+        onClose={() => setShowPipelineModal(false)}
+        projectId={projectId}
+        onPipelineComplete={(execution) => {
+          toast.success(`Пайплайн "${execution.pipelineName}" завершён`);
+          loadData();
+        }}
+      />
+
+      {/* Approval Queue Panel */}
+      {showApprovalPanel && (
+        <div className={styles.approvalPanelContainer}>
+          <ApprovalQueuePanel
+            projectId={projectId}
+            onApprovalHandled={(approvalId, approved) => {
+              toast.success(approved ? 'Запрос утверждён' : 'Запрос отклонён');
+              loadData();
+            }}
+          />
         </div>
       )}
       </div>

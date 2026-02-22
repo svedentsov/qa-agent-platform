@@ -34,9 +34,6 @@ public record TestCaseTemplateRequest(
         // Примеры тест-кейсов
         List<TemplateExample> examples,
 
-        // Теги
-        List<String> tags,
-
         boolean isDefault,
         boolean isActive
 ) {

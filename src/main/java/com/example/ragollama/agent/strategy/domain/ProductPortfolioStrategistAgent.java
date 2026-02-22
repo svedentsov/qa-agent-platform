@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L5)
+@AgentMetadata(level = AgentLevel.L5, category = AgentCategory.EXECUTIVE, tags = {"product-strategy", "portfolio", "roadmap", "strategic-planning"})
 @RequiredArgsConstructor
 public class ProductPortfolioStrategistAgent implements ToolAgent {
 

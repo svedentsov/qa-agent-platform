@@ -17,7 +17,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.INTEGRATIONS, tags = {"pull-request", "reporting", "git"})
 @RequiredArgsConstructor
 public class PullRequestReporterAgent implements ToolAgent {
 

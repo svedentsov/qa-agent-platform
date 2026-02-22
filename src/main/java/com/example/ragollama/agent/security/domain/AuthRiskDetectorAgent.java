@@ -22,7 +22,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.SECURITY, tags = {"auth", "rbac", "security", "risk-analysis"})
 @RequiredArgsConstructor
 public class AuthRiskDetectorAgent implements ToolAgent {
 

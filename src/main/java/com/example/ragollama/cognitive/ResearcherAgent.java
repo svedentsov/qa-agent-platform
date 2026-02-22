@@ -1,7 +1,7 @@
 package com.example.ragollama.cognitive;
 
 import com.example.ragollama.agent.*;
-import com.example.ragollama.agent.web.domain.WebCrawlerAgent;
+import com.example.ragollama.crawler.web.WebCrawlerAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -12,7 +12,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"research", "web-search", "information-retrieval"})
 @RequiredArgsConstructor
 public class ResearcherAgent implements ToolAgent {
 

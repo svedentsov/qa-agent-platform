@@ -11,7 +11,7 @@ import java.util.Map;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"summarization", "nlp", "text-processing"})
 public class SummarizerAgent implements ToolAgent {
 
     public static final String TEXT_TO_SUMMARIZE_KEY = "textToSummarize";

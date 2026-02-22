@@ -6,18 +6,29 @@ import {
   User,
   AlertTriangle,
   Folder,
-  Paperclip
+  Paperclip,
+  Play,
+  History
 } from 'lucide-react';
 import { TestCaseType, Priority, TestCaseStatus, ReviewDecision, ReviewDecisionType, TestCaseProject } from '../types';
 import * as api from '../api/testCaseApi';
 import { ReviewModal } from '../components/ReviewModal';
 import { ProjectListSidebar } from '../components/ProjectListSidebar';
 import { ProjectPanel } from '../components/ProjectPanel';
+import { PipelineRunnerModal } from '../components/PipelineRunnerModal';
+import { AgentActionsPanel } from '../components/AgentActionsPanel';
+import { ApprovalQueuePanel } from '../components/ApprovalQueuePanel';
+import { ExecutionHistoryPanel } from '../components/ExecutionHistoryPanel';
+import { NotificationCenter } from '../components/NotificationCenter';
 import { useRouter } from '../../../hooks/useRouter';
 import { useTestCaseId } from '../hooks/useTestCaseParams';
 import { formatDateTime } from '../utils/formatters';
-import { useTestCaseForm } from '../hooks';
-import { StepsEditor, StepNavigation, TagsInput, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab } from '../components/shared';
+import { useTestCaseForm, usePipelineEvents } from '../hooks';
+import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, AIReviewPanel, SimilarTestCasesModal, Button } from '../components/shared';
+import { TraceabilityPanel } from '../components/TraceabilityPanel';
+import { CommentsPanel } from '../components/CommentsPanel';
+import { VersionsPanel } from '../components/VersionsPanel';
+import { useAIAgents } from '../hooks';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
 import sharedStyles from './styles/shared.module.css';
@@ -32,12 +43,15 @@ type Mode = 'create' | 'edit';
 /**
  * Вкладки страницы тест-кейса
  */
-type TabId = 'details' | 'steps' | 'attachments';
+type TabId = 'details' | 'steps' | 'attachments' | 'traceability' | 'comments' | 'history';
 
 const TABS: HeaderTab[] = [
   { id: 'details', label: 'Подробнее' },
   { id: 'steps', label: 'Шаги' },
   { id: 'attachments', label: 'Вложения' },
+  { id: 'traceability', label: 'Отслеживание' },
+  { id: 'comments', label: 'Комментарии' },
+  { id: 'history', label: 'История' },
 ];
 
 interface TestCaseUnifiedPageProps {
@@ -68,16 +82,27 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const projectId = urlProjectId || storeProjectId || '';
   const sourceId = propSourceId || urlParams.get('sourceId') || '';
   
-  // Определяем начальный режим - всегда редактирование или создание
-  const getInitialMode = (): Mode => {
-    if (!testCaseId || testCaseId === 'new') return 'create';
-    return 'edit';
-  };
-
-  const [mode] = useState<Mode>(getInitialMode());
+  // Определяем режим работы реактивно на основе testCaseId
+  // При переходе с /tms/new на /tms/{id}/edit режим должен измениться
+  const mode: Mode = (!testCaseId || testCaseId === 'new') ? 'create' : 'edit';
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [reviewDecision, setReviewDecision] = useState<ReviewDecisionType>(ReviewDecision.APPROVED);
   const [reviewComments, setReviewComments] = useState('');
+
+  // AI Agents integration
+  const {
+    reviewResult,
+    similarCases,
+    isLoading: isAILoading,
+    reviewWithAI,
+    findSimilar,
+  } = useAIAgents();
+  const [showSimilarModal, setShowSimilarModal] = useState(false);
+
+  // Pipeline & Agent Integration State
+  const [showPipelineModal, setShowPipelineModal] = useState(false);
+  const [showHistoryPanel, setShowHistoryPanel] = useState(false);
+  const [showApprovalPanel, setShowApprovalPanel] = useState(false);
 
   // Project selection state - initialize from effective projectId
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId);
@@ -149,8 +174,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     handleRemoveStep,
     handleMoveStep,
     handleCopyStep,
-    handleAddTag,
-    handleRemoveTag,
     getCreatePayload,
     getUpdatePayload,
   } = useTestCaseForm(existingTestCase);
@@ -181,7 +204,13 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       toast.success('Тест-кейс создан');
       setTestCaseFormDirty(false); // Сбрасываем флаг изменений
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-      navigate(`/tms/${newTestCase.id}/edit`);
+      // Переход на страницу редактирования созданного тест-кейса
+      if (newTestCase?.id) {
+        navigate(`/tms/${newTestCase.id}/edit`);
+      } else {
+        // Fallback: переход к проекту
+        navigate(`/tms/projects/${effectiveProjectId}`);
+      }
     },
     onError: (error: Error) => {
       toast.error(`Ошибка создания: ${error.message}`);
@@ -566,17 +595,31 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           </select>
                         </div>
 
-                        {/* Теги */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="tags">Теги</label>
-                          <TagsInput
-                            id="tags"
-                            tags={formData.tags}
-                            onAddTag={handleAddTag}
-                            onRemoveTag={handleRemoveTag}
-                            placeholder="Введите тег и нажмите Enter"
+                        {/* AI: Поиск похожих тест-кейсов */}
+                        {!isCreateMode && existingTestCase && (
+                          <div className={styles.stackField}>
+                            <Button
+                              variant="secondary"
+                              size="small"
+                              onClick={async () => {
+                                await findSimilar(existingTestCase, effectiveProjectId);
+                                setShowSimilarModal(true);
+                              }}
+                              loading={isAILoading}
+                            >
+                              🔍 Найти похожие
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* AI Review Panel */}
+                        {!isCreateMode && existingTestCase && (
+                          <AIReviewPanel
+                            result={reviewResult}
+                            isLoading={isAILoading}
+                            onReview={() => reviewWithAI(existingTestCase)}
                           />
-                        </div>
+                        )}
                       </div>
                     </div>
                   </>
@@ -613,6 +656,51 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                     <p>Вложения пока не поддерживаются</p>
                   </div>
                 )}
+
+                {/* Вкладка Отслеживание */}
+                {activeTab === 'traceability' && (
+                  <>
+                    {isCreateMode ? (
+                      <div className={styles.emptyState}>
+                        <Paperclip size={48} className={styles.noSelectionIcon} />
+                        <p>Отслеживание доступно после создания тест-кейса</p>
+                      </div>
+                    ) : (
+                      <TraceabilityPanel 
+                        testCaseId={testCaseId!} 
+                        projectId={effectiveProjectId}
+                      />
+                    )}
+                  </>
+                )}
+
+                {/* Вкладка Комментарии */}
+                {activeTab === 'comments' && (
+                  <>
+                    {isCreateMode ? (
+                      <div className={styles.emptyState}>
+                        <Paperclip size={48} className={styles.noSelectionIcon} />
+                        <p>Комментарии доступны после создания тест-кейса</p>
+                      </div>
+                    ) : (
+                      <CommentsPanel testCaseId={testCaseId!} />
+                    )}
+                  </>
+                )}
+
+                {/* Вкладка История (версии) */}
+                {activeTab === 'history' && (
+                  <>
+                    {isCreateMode ? (
+                      <div className={styles.emptyState}>
+                        <History size={48} className={styles.noSelectionIcon} />
+                        <p>История версий доступна после создания тест-кейса</p>
+                      </div>
+                    ) : (
+                      <VersionsPanel testCaseId={testCaseId!} />
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Модалка ревью */}
@@ -626,6 +714,16 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                 comments={reviewComments}
                 onCommentsChange={setReviewComments}
                 isSubmitting={reviewMutation.isPending}
+              />
+
+              {/* AI: Модалка похожих тест-кейсов */}
+              <SimilarTestCasesModal
+                isOpen={showSimilarModal}
+                onClose={() => setShowSimilarModal(false)}
+                similarCases={similarCases}
+                currentTestCaseTitle={existingTestCase?.title || ''}
+                onViewTestCase={(id) => navigate(`/tms/${id}/edit`)}
+                isLoading={isAILoading}
               />
             </>
           )}
@@ -642,6 +740,55 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
         mode={panelMode}
         project={editingProject}
       />
+
+      {/* Pipeline Runner Modal */}
+      <PipelineRunnerModal
+        isOpen={showPipelineModal}
+        onClose={() => setShowPipelineModal(false)}
+        projectId={effectiveProjectId}
+        sourceId={sourceId}
+        onPipelineComplete={(execution) => {
+          toast.success(`Пайплайн завершён: ${execution.pipelineName}`);
+          queryClient.invalidateQueries({ queryKey: ['testCases', effectiveProjectId] });
+        }}
+      />
+
+      {/* Agent Actions Panel - показываем только для существующих тест-кейсов */}
+      {!isCreateMode && existingTestCase && (
+        <div className={styles.agentPanelContainer}>
+          <AgentActionsPanel
+            testCase={existingTestCase}
+            onActionComplete={(action, result) => {
+              toast.success(`Действие "${action}" выполнено`);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Execution History Panel */}
+      {!isCreateMode && testCaseId && testCaseId !== 'new' && showHistoryPanel && (
+        <div className={styles.historyPanelContainer}>
+          <ExecutionHistoryPanel
+            testCaseId={testCaseId}
+            onRerun={(execution) => {
+              toast.info(`Повторный запуск ${execution.agentName}`);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Approval Queue Panel */}
+      {showApprovalPanel && (
+        <div className={styles.approvalPanelContainer}>
+          <ApprovalQueuePanel
+            projectId={effectiveProjectId}
+            onApprovalHandled={(approvalId, approved) => {
+              toast.success(approved ? 'Запрос утверждён' : 'Запрос отклонён');
+              queryClient.invalidateQueries({ queryKey: ['testCases', effectiveProjectId] });
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 };

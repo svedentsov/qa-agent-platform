@@ -1,0 +1,216 @@
+package com.example.ragollama.testcases.api.controller;
+
+import com.example.ragollama.testcases.api.dto.ExtendedTestCaseDtos.*;
+import com.example.ragollama.testcases.application.service.TestCaseExtendedService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+/**
+ * REST контроллер для расширенного функционала тест-кейсов.
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/v1/tms")
+@RequiredArgsConstructor
+@Tag(name = "Test Case Extended", description = "Расширенный API для управления тест-кейсами")
+public class TestCaseExtendedController {
+
+    private final TestCaseExtendedService extendedService;
+
+    // ==================== Favorites ====================
+
+    @PostMapping("/{testCaseId}/favorites")
+    @Operation(summary = "Добавить тест-кейс в избранное")
+    public Mono<ResponseEntity<FavoriteResponse>> addToFavorites(
+            @PathVariable UUID testCaseId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.addToFavorites(testCaseId, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @DeleteMapping("/{testCaseId}/favorites")
+    @Operation(summary = "Удалить тест-кейс из избранного")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> removeFromFavorites(
+            @PathVariable UUID testCaseId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.removeFromFavorites(testCaseId, userName);
+    }
+
+    @GetMapping("/favorites")
+    @Operation(summary = "Получить избранные тест-кейсы пользователя")
+    public Flux<FavoriteResponse> getUserFavorites(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.getUserFavorites(userName);
+    }
+
+    @GetMapping("/projects/{projectId}/favorites")
+    @Operation(summary = "Получить избранные тест-кейсы пользователя в проекте")
+    public Flux<FavoriteResponse> getUserFavoritesInProject(
+            @PathVariable UUID projectId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.getUserFavoritesInProject(projectId, userName);
+    }
+
+    @GetMapping("/{testCaseId}/favorites/check")
+    @Operation(summary = "Проверить, добавлен ли тест-кейс в избранное")
+    public Mono<ResponseEntity<Boolean>> checkFavorite(
+            @PathVariable UUID testCaseId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.isFavorite(testCaseId, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    // ==================== Saved Filters ====================
+
+    @PostMapping("/filters")
+    @Operation(summary = "Сохранить фильтр")
+    public Mono<ResponseEntity<SavedFilterResponse>> saveFilter(
+            @Valid @RequestBody SavedFilterRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.saveFilter(request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
+    @GetMapping("/filters")
+    @Operation(summary = "Получить сохранённые фильтры пользователя")
+    public Flux<SavedFilterResponse> getUserFilters(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.getAvailableFilters(null, userName);
+    }
+
+    @GetMapping("/projects/{projectId}/filters")
+    @Operation(summary = "Получить фильтры проекта")
+    public Flux<SavedFilterResponse> getProjectFilters(
+            @PathVariable UUID projectId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.getAvailableFilters(projectId, userName);
+    }
+
+    @DeleteMapping("/filters/{filterId}")
+    @Operation(summary = "Удалить фильтр")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> deleteFilter(
+            @PathVariable UUID filterId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.deleteFilter(filterId, userName);
+    }
+
+    // ==================== Labels ====================
+
+    @PostMapping("/projects/{projectId}/labels")
+    @Operation(summary = "Создать лейбл")
+    public Mono<ResponseEntity<LabelResponse>> createLabel(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody LabelRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.createLabel(projectId, request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
+    @GetMapping("/projects/{projectId}/labels")
+    @Operation(summary = "Получить лейблы проекта")
+    public Flux<LabelResponse> getProjectLabels(@PathVariable UUID projectId) {
+        return extendedService.getProjectLabels(projectId);
+    }
+
+    @PutMapping("/labels/{labelId}")
+    @Operation(summary = "Обновить лейбл")
+    public Mono<ResponseEntity<LabelResponse>> updateLabel(
+            @PathVariable UUID labelId,
+            @Valid @RequestBody LabelRequest request) {
+        return extendedService.updateLabel(labelId, request)
+                .map(ResponseEntity::ok);
+    }
+
+    @DeleteMapping("/projects/{projectId}/labels/{labelId}")
+    @Operation(summary = "Удалить лейбл")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> deleteLabel(
+            @PathVariable UUID projectId,
+            @PathVariable UUID labelId) {
+        return extendedService.deleteLabel(labelId, projectId);
+    }
+
+    // ==================== Bulk Operations ====================
+
+    @PostMapping("/projects/{projectId}/bulk")
+    @Operation(summary = "Выполнить массовую операцию")
+    public Mono<ResponseEntity<BulkOperationResponse>> executeBulkOperation(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody BulkOperationRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        log.info("Bulk operation {} on {} test cases by {}", 
+                request.operationType(), request.targetIds().size(), userName);
+        return extendedService.executeBulkOperation(projectId, request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.ACCEPTED).body(response));
+    }
+
+    @GetMapping("/bulk/{operationId}")
+    @Operation(summary = "Получить статус операции")
+    public Mono<ResponseEntity<BulkOperationResponse>> getOperationStatus(@PathVariable UUID operationId) {
+        return extendedService.getOperationStatus(operationId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/projects/{projectId}/bulk/history")
+    @Operation(summary = "Получить историю массовых операций")
+    public Flux<BulkOperationResponse> getOperationHistory(@PathVariable UUID projectId) {
+        return extendedService.getOperationHistory(projectId);
+    }
+
+    // ==================== Analytics ====================
+
+    @GetMapping("/projects/{projectId}/analytics")
+    @Operation(summary = "Получить аналитику проекта")
+    public Mono<ResponseEntity<ProjectAnalyticsResponse>> getProjectAnalytics(@PathVariable UUID projectId) {
+        return extendedService.getProjectAnalytics(projectId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/projects/{projectId}/dashboard")
+    @Operation(summary = "Получить дашборд проекта")
+    public Mono<ResponseEntity<DashboardResponse>> getDashboard(
+            @PathVariable UUID projectId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.getDashboard(projectId, userName)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    // ==================== Clone ====================
+
+    @PostMapping("/clone")
+    @Operation(summary = "Клонировать тест-кейс")
+    public Mono<ResponseEntity<CloneResponse>> cloneTestCase(
+            @Valid @RequestBody CloneRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        log.info("Cloning test case {} by {}", request.sourceTestCaseId(), userName);
+        return extendedService.cloneTestCase(request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
+    // ==================== Quick Edit ====================
+
+    @PatchMapping("/quick-edit")
+    @Operation(summary = "Быстрое редактирование поля тест-кейса")
+    public Mono<ResponseEntity<QuickEditResponse>> quickEdit(
+            @Valid @RequestBody QuickEditRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return extendedService.quickEdit(request, userName)
+                .map(ResponseEntity::ok);
+    }
+}

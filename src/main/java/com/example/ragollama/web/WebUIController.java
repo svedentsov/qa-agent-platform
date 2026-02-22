@@ -27,13 +27,15 @@ public class WebUIController {
             "/chat/**",
             "/files/**",
             "/agents/**",
+            "/agent-history/**",
             "/models/**",
             "/prompts/**",
             "/docs/**",
             "/settings/**",
             "/integrations/**",
             "/knowledge/**",
-            "/tms/**"})
+            "/tms/**",
+            "/pipelines/**"})
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

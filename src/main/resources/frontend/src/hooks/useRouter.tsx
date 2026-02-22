@@ -3,6 +3,7 @@ import { useSessionStore } from '../state/sessionStore';
 
 interface RouterContextType {
   pathname: string;
+  search: string;
   sessionId: string | null;
   navigate: (path: string | null) => void;
 }
@@ -15,6 +16,7 @@ const useLocationState = () => {
         const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
         return {
             pathname,
+            search: window.location.search,
             sessionId: params.get('sessionId')
         };
     });
@@ -25,6 +27,7 @@ const useLocationState = () => {
             const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
             setState({
                 pathname,
+                search: window.location.search,
                 sessionId: params.get('sessionId')
             });
         };
@@ -32,12 +35,17 @@ const useLocationState = () => {
         return () => window.removeEventListener('popstate', handlePopState);
     }, []);
 
-    const setLocation = useCallback((pathname: string, sessionId: string | null) => {
-        const newUrl = sessionId ? `${pathname}?sessionId=${sessionId}` : pathname;
+    const setLocation = useCallback((fullPath: string) => {
         const currentUrl = window.location.pathname + window.location.search;
-        if (newUrl !== currentUrl) {
-            window.history.pushState({ pathname, sessionId }, '', newUrl);
-            setState({ pathname, sessionId });
+        if (fullPath !== currentUrl) {
+            const url = new URL(fullPath, window.location.origin);
+            const params = new URLSearchParams(url.search);
+            window.history.pushState({ pathname: url.pathname, search: url.search }, '', fullPath);
+            setState({ 
+                pathname: url.pathname, 
+                search: url.search, 
+                sessionId: params.get('sessionId') 
+            });
         }
     }, []);
 
@@ -46,7 +54,7 @@ const useLocationState = () => {
 
 export const RouterProvider = ({ children }: { children: ReactNode }) => {
   const setCurrentSessionIdInStore = useSessionStore((state) => state.setCurrentSessionId);
-  const { pathname, sessionId, setLocation } = useLocationState();
+  const { pathname, search, sessionId, setLocation } = useLocationState();
 
   useEffect(() => {
     setCurrentSessionIdInStore(sessionId);
@@ -54,15 +62,13 @@ export const RouterProvider = ({ children }: { children: ReactNode }) => {
 
   const navigate = useCallback((path: string | null) => {
     if (path === null) {
-        setLocation('/chat', null);
+        setLocation('/chat');
         return;
     }
-    const url = new URL(path, window.location.origin);
-    const newSessionId = url.searchParams.get('sessionId');
-    setLocation(url.pathname, newSessionId);
+    setLocation(path);
   }, [setLocation]);
 
-  const value = { pathname, sessionId, navigate };
+  const value = { pathname, search, sessionId, navigate };
 
   return (
     <RouterContext.Provider value={value}>

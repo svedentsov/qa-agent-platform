@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L5)
+@AgentMetadata(level = AgentLevel.L5, category = AgentCategory.STRATEGY, tags = {"roi", "financial", "analytics"})
 @RequiredArgsConstructor
 public class RoiSynthesizerAgent implements ToolAgent {
 

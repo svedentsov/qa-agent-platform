@@ -17,7 +17,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"xai", "explanation", "interpretability"})
 @RequiredArgsConstructor
 public class ExplainerAgent implements ToolAgent {
 

@@ -1,0 +1,69 @@
+import { Notification } from '../types';
+
+const API_BASE = '/api/tms';
+
+// ==================== Notifications ====================
+
+/**
+ * Получить уведомления пользователя
+ */
+export const getNotifications = async (params?: {
+  unreadOnly?: boolean;
+  limit?: number;
+  offset?: number;
+}): Promise<Notification[]> => {
+  const query = new URLSearchParams();
+  if (params?.unreadOnly) query.set('unreadOnly', 'true');
+  if (params?.limit) query.set('limit', String(params.limit));
+  if (params?.offset) query.set('offset', String(params.offset));
+  
+  const response = await fetch(`${API_BASE}/notifications?${query.toString()}`);
+  if (!response.ok) throw new Error('Failed to get notifications');
+  return response.json();
+};
+
+/**
+ * Получить количество непрочитанных уведомлений
+ */
+export const getUnreadCount = async (): Promise<{ count: number }> => {
+  const response = await fetch(`${API_BASE}/notifications/unread`);
+  if (!response.ok) throw new Error('Failed to get unread count');
+  return response.json();
+};
+
+/**
+ * Пометить уведомление как прочитанное
+ */
+export const markAsRead = async (notificationId: string): Promise<void> => {
+  const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
+    method: 'PUT',
+  });
+  if (!response.ok) throw new Error('Failed to mark notification as read');
+};
+
+/**
+ * Пометить все уведомления как прочитанные
+ */
+export const markAllAsRead = async (): Promise<void> => {
+  const response = await fetch(`${API_BASE}/notifications/read-all`, {
+    method: 'PUT',
+  });
+  if (!response.ok) throw new Error('Failed to mark all notifications as read');
+};
+
+/**
+ * Удалить уведомление
+ */
+export const deleteNotification = async (notificationId: string): Promise<void> => {
+  const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new Error('Failed to delete notification');
+};
+
+/**
+ * Получить SSE поток уведомлений
+ */
+export const getNotificationStream = (): EventSource => {
+  return new EventSource(`${API_BASE}/notifications/stream`);
+};

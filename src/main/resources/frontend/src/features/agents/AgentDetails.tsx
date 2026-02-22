@@ -1,8 +1,8 @@
 import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
-import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, Bot } from 'lucide-react';
+import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, Bot, CheckCircle, XCircle, Clock, BarChart3 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
-import { AgentDefinition, AgentResult } from '../../types';
+import { AgentDefinition, AgentResult, AgentExecutionHistoryDto, AgentExecutionStats } from '../../types';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentDetailsToolbar } from './components/AgentDetailsToolbar';
@@ -85,6 +85,145 @@ const PromptView: FC<{
     );
 };
 
+const formatDuration = (ms: number | null): string => {
+    if (!ms) return '-';
+    if (ms < 1000) return `${ms}ms`;
+    if (ms < 60000) return `${(ms / 1000).toFixed(2)}s`;
+    const minutes = Math.floor(ms / 60000);
+    const seconds = Math.floor((ms % 60000) / 1000);
+    return `${minutes}m ${seconds}s`;
+};
+
+const formatDateTime = (dateStr: string | null): string => {
+    if (!dateStr) return '-';
+    return new Date(dateStr).toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
+};
+
+const StatsView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
+    const { data: stats, isLoading: statsLoading } = useQuery({
+        queryKey: ['agent-stats', agent.name],
+        queryFn: () => api.getAgentExecutionStats(agent.name),
+    });
+
+    const { data: history, isLoading: historyLoading } = useQuery({
+        queryKey: ['agent-history', agent.name],
+        queryFn: () => api.getAgentExecutionHistory(agent.name, 10),
+    });
+
+    if (statsLoading || historyLoading) {
+        return <div className={styles.loadingCenter}><Loader2 className="animate-spin" /></div>;
+    }
+
+    return (
+        <div className={styles.statsContainer}>
+            {stats && (
+                <div className={styles.statsCard}>
+                    <div className={styles.statItem}>
+                        <BarChart3 size={20} className={styles.statIcon} />
+                        <div>
+                            <div className={styles.statValue}>{stats.totalRuns}</div>
+                            <div className={styles.statLabel}>Всего запусков</div>
+                        </div>
+                    </div>
+                    <div className={styles.statItem}>
+                        <CheckCircle size={20} className={styles.statIconSuccess} />
+                        <div>
+                            <div className={styles.statValueSuccess}>{stats.successCount}</div>
+                            <div className={styles.statLabel}>Успешных</div>
+                        </div>
+                    </div>
+                    <div className={styles.statItem}>
+                        <XCircle size={20} className={styles.statIconDanger} />
+                        <div>
+                            <div className={styles.statValueDanger}>{stats.failureCount}</div>
+                            <div className={styles.statLabel}>Ошибок</div>
+                        </div>
+                    </div>
+                    <div className={styles.statItem}>
+                        <Clock size={20} className={styles.statIcon} />
+                        <div>
+                            <div className={styles.statValue}>{stats.successRate.toFixed(1)}%</div>
+                            <div className={styles.statLabel}>Успешность</div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className={styles.historySection}>
+                <h4 className={styles.sectionTitle}>Последние запуски</h4>
+                {history && history.length > 0 ? (
+                    <div className={styles.historyList}>
+                        {history.map((exec: AgentExecutionHistoryDto) => (
+                            <div key={exec.id} className={styles.historyItem}>
+                                <div className={styles.historyStatus}>
+                                    {exec.status === 'SUCCESS' ? (
+                                        <CheckCircle size={14} className={styles.statusSuccess} />
+                                    ) : exec.status === 'FAILURE' ? (
+                                        <XCircle size={14} className={styles.statusDanger} />
+                                    ) : (
+                                        <Clock size={14} className={styles.statusRunning} />
+                                    )}
+                                </div>
+                                <div className={styles.historyInfo}>
+                                    <span className={styles.historyDuration}>{formatDuration(exec.durationMs)}</span>
+                                    <span className={styles.historyTime}>{formatDateTime(exec.startedAt)}</span>
+                                </div>
+                                {exec.summary && (
+                                    <span className={styles.historySummary} title={exec.summary}>
+                                        {exec.summary.substring(0, 50)}...
+                                    </span>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className={styles.noHistory}>Нет истории запусков</p>
+                )}
+            </div>
+        </div>
+    );
+};
+
+const ToolsView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
+    // Показываем связанные инструменты/агенты
+    return (
+        <div className={styles.toolsContainer}>
+            <div className={styles.sectionHeader}>
+                <Wrench size={18} />
+                <h4>Инструменты агента</h4>
+            </div>
+            <p className={styles.sectionDesc}>
+                Инструменты, которые может использовать агент <strong>{agent.name}</strong> для выполнения задач.
+            </p>
+            <div className={styles.emptyState}>
+                <p>Инструменты не настроены</p>
+                <span className={styles.hint}>Инструменты можно добавить в конфигурации пайплайна</span>
+            </div>
+        </div>
+    );
+};
+
+const KnowledgeView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
+    // Показываем связи с базой знаний
+    return (
+        <div className={styles.knowledgeContainer}>
+            <div className={styles.sectionHeader}>
+                <Book size={18} />
+                <h4>База знаний</h4>
+            </div>
+            <p className={styles.sectionDesc}>
+                Документы и знания, которые агент <strong>{agent.name}</strong> использует для контекста.
+            </p>
+            <div className={styles.emptyState}>
+                <p>База знаний не подключена</p>
+                <span className={styles.hint}>Подключите коллекции знаний для обогащения контекста агента</span>
+            </div>
+        </div>
+    );
+};
+
 const RunView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
     const [input, setInput] = useState('{}');
     const [history, setHistory] = useState<Array<{role: 'user' | 'ai', content: any}>>([]);
@@ -152,6 +291,7 @@ export const AgentDetails: FC<{ agent: AgentDefinition; onBack: () => void }> = 
                     <div className={styles.menuList}>
                         {[
                             { id: 'prompt', label: 'Промпт', icon: Sparkles, desc: 'Логика' },
+                            { id: 'stats', label: 'Статистика', icon: BarChart3, desc: 'Метрики' },
                             { id: 'tools', label: 'Инструменты', icon: Wrench, desc: 'Функции' },
                             { id: 'knowledge', label: 'Знания', icon: Book, desc: 'Контекст' }
                         ].map(item => (
@@ -170,12 +310,16 @@ export const AgentDetails: FC<{ agent: AgentDefinition; onBack: () => void }> = 
                 <div className={`${styles.scrollArea} customScrollbar`} style={{padding: viewMode === 'run' ? 0 : '1.5rem'}}>
                     {viewMode === 'run' ? (
                         <RunView agent={agent} />
+                    ) : activeTab === 'prompt' ? (
+                        <PromptView agent={agent} onStateChange={setPromptState} />
+                    ) : activeTab === 'tools' ? (
+                        <ToolsView agent={agent} />
+                    ) : activeTab === 'knowledge' ? (
+                        <KnowledgeView agent={agent} />
+                    ) : activeTab === 'stats' ? (
+                        <StatsView agent={agent} />
                     ) : (
-                        activeTab === 'prompt' ? (
-                            <PromptView agent={agent} onStateChange={setPromptState} />
-                        ) : (
-                            <div className={styles.emptyState}>Раздел в разработке</div>
-                        )
+                        <div className={styles.emptyState}>Раздел не найден</div>
                     )}
                 </div>
             </div>

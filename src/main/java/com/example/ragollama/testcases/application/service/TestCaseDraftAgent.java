@@ -8,6 +8,7 @@ import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
+import com.example.ragollama.testcases.domain.repository.ChecklistDraftRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -35,6 +36,7 @@ public class TestCaseDraftAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
+    private final ChecklistDraftRepository draftRepository;
 
     @Override
     public String getName() {
@@ -63,7 +65,7 @@ public class TestCaseDraftAgent implements ToolAgent {
                         Map.of("requirements", sourceContent))
                 .flatMap(prompt -> llmClient.callChat(new Prompt(prompt), ModelCapability.BALANCED, true))
                 .map(tuple -> parseDraftResponse(tuple.getT1()))
-                .map(draftItems -> {
+                .flatMap(draftItems -> {
                     String draftItemsJson;
                     try {
                         draftItemsJson = objectMapper.writeValueAsString(draftItems);
@@ -84,15 +86,20 @@ public class TestCaseDraftAgent implements ToolAgent {
                     String summary = String.format("Создан черновик с %d пунктами", draftItems.size());
                     log.info("{} для source={}", summary, sourceId);
 
-                    return new AgentResult(
-                            getName(),
-                            AgentResult.Status.SUCCESS,
-                            summary,
-                            Map.of(
-                                    "draft", draft,
-                                    "itemCount", draftItems.size()
-                            )
-                    );
+                    // Сохраняем черновик в БД и возвращаем ID
+                    return draftRepository.save(draft)
+                            .map(savedDraft -> new AgentResult(
+                                    getName(),
+                                    AgentResult.Status.SUCCESS,
+                                    summary,
+                                    Map.of(
+                                            "draftId", savedDraft.getId().toString(),
+                                            "sourceId", sourceId,
+                                            "projectId", projectId,
+                                            "itemCount", draftItems.size(),
+                                            "status", savedDraft.getStatus().name()
+                                    )
+                            ));
                 })
                 .onErrorResume(e -> {
                     log.error("Ошибка генерации черновика: {}", e.getMessage(), e);

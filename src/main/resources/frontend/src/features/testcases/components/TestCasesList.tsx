@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Edit3, Play, Search, Filter, X, ExternalLink, RefreshCw, Settings, Copy, Trash2 } from 'lucide-react';
+import { Plus, Search, Filter, X, Settings, Copy, Trash2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
-import { StatusBadge } from './StatusBadge';
 import { TestCase, TestCaseTypeType, PriorityType, TestCaseStatusType } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
 import { TestCasesTable } from './TestCasesTable';
@@ -72,32 +71,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         queryFn: () => api.getTestCasesByProject(projectId),
         enabled: !!projectId,
     });
-
-    // Fetch drafts
-    const { data: drafts = [], isLoading: isDraftsLoading } = useQuery({
-        queryKey: ['checklistDrafts', projectId],
-        queryFn: () => api.getDraftsByProject(projectId),
-        enabled: !!projectId,
-    });
-
-    // Fetch sources
-    const { data: sources = [], isLoading: isSourcesLoading } = useQuery({
-        queryKey: ['testCaseSources', projectId],
-        queryFn: () => api.getSourcesByProject(projectId),
-        enabled: !!projectId,
-    });
-
-    const handleGenerateDraft = async (sourceId: string) => {
-        try {
-            await api.generateDraft(sourceId, {});
-            setTimeout(() => {
-                // Refresh will happen through query invalidation in parent or manually
-                window.location.reload();
-            }, 2000);
-        } catch (error) {
-            console.error('Failed to generate draft:', error);
-        }
-    };
 
     // Filter test cases
     const filteredTestCases = useMemo(() => {
@@ -190,7 +163,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         }
     };
 
-    const isLoading = isTestCasesLoading || isDraftsLoading || isSourcesLoading || deleteMutation.isPending || bulkDeleteMutation.isPending;
+    const isLoading = isTestCasesLoading || deleteMutation.isPending || bulkDeleteMutation.isPending;
 
     if (isLoading) {
         return (
@@ -210,13 +183,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     {totalTestCases > 0 && (
                     <div className={styles.testCasesHeader}>
                         <div className={styles.headerActionsLeft}>
-                            <button
-                                className={styles.filterToggle}
-                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
-                            >
-                                Новый тест-кейс
-                            </button>
-                            
                             {/* Bulk Actions */}
                             <button
                                 type="button"
@@ -442,92 +408,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     </div>
                 )}
             </section>
-
-            {/* Drafts Section */}
-            {drafts.length > 0 && (
-                <section className={styles.section}>
-                    <h3 className={styles.sectionTitle}>Черновики ({drafts.length})</h3>
-                    <div className={styles.draftsList}>
-                        {drafts.map(draft => (
-                            <div
-                                key={draft.id}
-                                className={styles.draftCard}
-                                onClick={() => navigate(`/tms/drafts/${draft.id}`)}
-                            >
-                                <div className={styles.draftHeader}>
-                                    <span className={styles.draftId}>Черновик #{draft.id.slice(0, 8)}</span>
-                                    <StatusBadge status={draft.status} />
-                                </div>
-                                <div className={styles.draftStats}>
-                                    <span>{draft.draftItems.length} пунктов</span>
-                                    {draft.humanReviewed && <span>✓ Проверено</span>}
-                                </div>
-                                <div className={styles.draftActions}>
-                                    {draft.status === 'DRAFT' && (
-                                        <button
-                                            className={styles.smallBtn}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                navigate(`/tms/drafts/${draft.id}/edit`);
-                                            }}
-                                        >
-                                            <Edit3 size={14} />
-                                            Редактировать
-                                        </button>
-                                    )}
-                                    {draft.status === 'APPROVED' && (
-                                        <button
-                                            className={`${styles.smallBtn} ${styles.primaryBtn}`}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleGenerateDraft(draft.sourceId);
-                                            }}
-                                        >
-                                            <Play size={14} />
-                                            Сгенерировать
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            )}
-
-            {/* Sources Section */}
-            {sources.length > 0 && (
-                <section className={styles.section}>
-                    <h3 className={styles.sectionTitle}>Источники ({sources.length})</h3>
-                    <div className={styles.sourcesList}>
-                        {sources.map(source => (
-                            <div key={source.id} className={styles.sourceCard}>
-                                <div className={styles.sourceHeader}>
-                                    <h4>{source.title}</h4>
-                                    <span className={styles.sourceType}>{source.sourceType}</span>
-                                </div>
-                                {source.confluenceUrl && (
-                                    <a
-                                        href={source.confluenceUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={styles.sourceLink}
-                                    >
-                                        <ExternalLink size={14} />
-                                        Открыть в Confluence
-                                    </a>
-                                )}
-                                <button
-                                    className={styles.smallBtn}
-                                    onClick={() => handleGenerateDraft(source.id)}
-                                >
-                                    <RefreshCw size={14} />
-                                    Перегенерировать
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            )}
         </div>
     );
 };

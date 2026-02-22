@@ -12,3 +12,8 @@ export { KnowledgePageToolbar } from './KnowledgePageToolbar';
 export { FileUploadProgress } from './FileUploadProgress';
 export { PaginationControls } from './PaginationControls';
 export { FileViewerModal } from './FileViewerModal';
+export { KnowledgeCoverageDashboard } from './KnowledgeCoverageDashboard';
+export { CoverageIndicator } from './CoverageIndicator';
+export { KnowledgeTraceabilityPanel } from './KnowledgeTraceabilityPanel';
+export { TraceabilityMatrix } from './TraceabilityMatrix';
+export { GenerateTestsModal } from './GenerateTestsModal';

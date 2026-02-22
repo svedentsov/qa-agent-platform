@@ -1,5 +1,6 @@
 package com.example.ragollama.agent;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,8 +21,18 @@ public record AgentContext(
         return new Builder();
     }
 
+    /**
+     * Получает значение из payload по ключу.
+     */
+    public Object getInput(String key) {
+        return payload != null ? payload.get(key) : null;
+    }
+
+    /**
+     * Получает значение из payload по ключу с типизацией.
+     */
     public <T> Optional<T> getPayloadValue(String key, Class<T> type) {
-        Object value = payload.get(key);
+        Object value = payload != null ? payload.get(key) : null;
         if (type.isInstance(value)) {
             return Optional.of(type.cast(value));
         }
@@ -30,7 +41,7 @@ public record AgentContext(
 
     public static class Builder {
         private UUID sessionId;
-        private Map<String, Object> payload;
+        private Map<String, Object> payload = new HashMap<>();
 
         public Builder sessionId(UUID sessionId) {
             this.sessionId = sessionId;
@@ -38,7 +49,31 @@ public record AgentContext(
         }
 
         public Builder payload(Map<String, Object> payload) {
-            this.payload = payload;
+            this.payload = payload != null ? payload : new HashMap<>();
+            return this;
+        }
+
+        /**
+         * Добавляет одно значение в payload.
+         */
+        public Builder input(String key, Object value) {
+            if (this.payload == null) {
+                this.payload = new HashMap<>();
+            }
+            this.payload.put(key, value);
+            return this;
+        }
+
+        /**
+         * Добавляет все значения из карты в payload.
+         */
+        public Builder inputs(Map<String, Object> inputs) {
+            if (this.payload == null) {
+                this.payload = new HashMap<>();
+            }
+            if (inputs != null) {
+                this.payload.putAll(inputs);
+            }
             return this;
         }
 

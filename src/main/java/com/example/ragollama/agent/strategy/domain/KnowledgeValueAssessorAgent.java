@@ -18,7 +18,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"value-assessment", "kvi", "scoring", "rag"})
 @RequiredArgsConstructor
 public class KnowledgeValueAssessorAgent implements ToolAgent {
 

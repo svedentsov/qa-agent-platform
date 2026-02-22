@@ -15,7 +15,6 @@ public record TestCaseSearchRequest(
         List<TestCase.TestCaseStatus> statuses,
         List<TestCase.TestType> types,
         List<TestCase.Priority> priorities,
-        List<String> tags,
         String searchText,
         Boolean automated,
 

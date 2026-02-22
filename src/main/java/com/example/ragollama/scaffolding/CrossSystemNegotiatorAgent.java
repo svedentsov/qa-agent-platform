@@ -2,6 +2,7 @@ package com.example.ragollama.scaffolding;
 
 import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.git.tools.GitApiClient;
+import com.example.ragollama.agent.integrations.domain.SlackNotifierAgent;
 import com.example.ragollama.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.INCIDENT_RESPONSE, tags = {"cross-system", "negotiation", "notification", "git-blame"})
 @RequiredArgsConstructor
 public class CrossSystemNegotiatorAgent implements ToolAgent {
 

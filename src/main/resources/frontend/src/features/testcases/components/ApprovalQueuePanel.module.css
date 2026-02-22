@@ -1,0 +1,365 @@
+.panel {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e9ecef;
+  background: #f8f9fa;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #212529;
+}
+
+.count {
+  background: #339af0;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.loading,
+.empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: #868e96;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.emptyIcon {
+  font-size: 32px;
+  color: #2f9e44;
+}
+
+.emptyText {
+  font-size: 14px;
+}
+
+.error {
+  background: #fff5f5;
+  color: #c92a2a;
+  padding: 16px;
+  text-align: center;
+}
+
+.retryButton {
+  display: block;
+  margin: 12px auto;
+  padding: 8px 16px;
+  background: #339af0;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.retryButton:hover {
+  background: #228be6;
+}
+
+/* Bulk Actions */
+.bulkActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #e7f5ff;
+  border-bottom: 1px solid #d0ebff;
+  font-size: 13px;
+  color: #1971c2;
+}
+
+.bulkApproveButton {
+  padding: 6px 12px;
+  background: #339af0;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bulkApproveButton:hover:not(:disabled) {
+  background: #228be6;
+}
+
+.bulkApproveButton:disabled {
+  background: #adb5bd;
+  cursor: not-allowed;
+}
+
+/* List */
+.list {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.listHeader {
+  display: grid;
+  grid-template-columns: 40px 120px 1fr 100px 80px;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e9ecef;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #868e96;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 40px 120px 1fr 100px 80px;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f3f5;
+  align-items: center;
+}
+
+.item:last-child {
+  border-bottom: none;
+}
+
+.item:hover {
+  background: #f8f9fa;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checkbox input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.colType {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.typeIcon {
+  font-size: 16px;
+}
+
+.typeLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: #495057;
+}
+
+.colInfo {
+  min-width: 0;
+}
+
+.requestedBy {
+  font-size: 13px;
+  color: #495057;
+}
+
+.contextTitle {
+  font-size: 12px;
+  color: #868e96;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.colDate {
+  font-size: 12px;
+  color: #868e96;
+}
+
+.colActions {
+  display: flex;
+  gap: 6px;
+}
+
+.approveButton,
+.rejectButton {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.approveButton {
+  background: #ebfbee;
+  color: #2f9e44;
+}
+
+.approveButton:hover:not(:disabled) {
+  background: #2f9e44;
+  color: white;
+}
+
+.rejectButton {
+  background: #fff5f5;
+  color: #c92a2a;
+}
+
+.rejectButton:hover:not(:disabled) {
+  background: #c92a2a;
+  color: white;
+}
+
+.approveButton:disabled,
+.rejectButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Modal */
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: white;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 400px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.modalHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.modalHeader h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #212529;
+}
+
+.modalClose {
+  background: none;
+  border: none;
+  font-size: 20px;
+  color: #868e96;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.modalClose:hover {
+  color: #212529;
+}
+
+.modalContent {
+  padding: 20px;
+}
+
+.modalLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  color: #495057;
+}
+
+.modalTextarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.modalTextarea:focus {
+  outline: none;
+  border-color: #339af0;
+  box-shadow: 0 0 0 3px rgba(51, 154, 240, 0.15);
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid #e9ecef;
+  background: #f8f9fa;
+}
+
+.modalCancelButton {
+  padding: 8px 16px;
+  background: white;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #495057;
+  cursor: pointer;
+}
+
+.modalCancelButton:hover {
+  background: #f1f3f5;
+}
+
+.modalRejectButton {
+  padding: 8px 16px;
+  background: #fa5252;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.modalRejectButton:hover:not(:disabled) {
+  background: #e03131;
+}
+
+.modalRejectButton:disabled {
+  background: #adb5bd;
+  cursor: not-allowed;
+}

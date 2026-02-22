@@ -1,0 +1,476 @@
+.container {
+  padding: 16px;
+  background: var(--bg-primary, #fff);
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #e0e0e0);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-color, #e0e0e0);
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.count {
+  background: var(--bg-secondary, #f0f0f0);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.openQuestions {
+  background: #fff3cd;
+  color: #856404;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  gap: 12px;
+  color: var(--text-secondary, #666);
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* New Comment Form */
+.newCommentForm {
+  margin-bottom: 20px;
+}
+
+.commentTypeSelector {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.typeButton {
+  padding: 6px 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  background: transparent;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.typeButton.active {
+  background: var(--accent-primary, #0066cc);
+  color: white;
+  border-color: var(--accent-primary, #0066cc);
+}
+
+.typeButton:hover:not(.active) {
+  background: var(--bg-hover, #f5f5f5);
+}
+
+.commentInput {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 6px;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 80px;
+  background: var(--bg-primary, #fff);
+  color: var(--text-primary, #333);
+}
+
+.commentInput:focus {
+  outline: none;
+  border-color: var(--accent-primary, #0066cc);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.submitButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--accent-primary, #0066cc);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: var(--accent-hover, #0052a3);
+}
+
+.submitButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Comments List */
+.commentsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px;
+  text-align: center;
+}
+
+.emptyIcon {
+  color: var(--text-secondary, #999);
+  margin-bottom: 8px;
+}
+
+.emptyState p {
+  margin: 0;
+  color: var(--text-primary, #333);
+}
+
+.emptyHint {
+  color: var(--text-secondary, #666);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* Comment Item */
+.commentItem {
+  padding: 12px;
+  background: var(--bg-secondary, #f9f9f9);
+  border-radius: 6px;
+  border: 1px solid var(--border-color, #eee);
+}
+
+.commentItem.nested {
+  margin-left: 24px;
+  background: var(--bg-primary, #fff);
+  border-left: 2px solid var(--accent-primary, #0066cc);
+}
+
+.commentHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.authorInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.author {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary, #333);
+}
+
+.date {
+  font-size: 12px;
+  color: var(--text-secondary, #666);
+}
+
+.questionBadge {
+  background: #e3f2fd;
+  color: #1565c0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.reviewBadge {
+  background: #f3e5f5;
+  color: #7b1fa2;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.resolvedBadge {
+  background: #e8f5e9;
+  color: #2e7d32;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.commentActions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.commentItem:hover .commentActions {
+  opacity: 1;
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-secondary, #666);
+  transition: all 0.15s;
+}
+
+.actionButton:hover {
+  background: var(--bg-hover, #e0e0e0);
+  color: var(--text-primary, #333);
+}
+
+.actionButton.resolveButton:hover {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.actionButton.danger:hover {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.commentContent {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary, #333);
+  white-space: pre-wrap;
+}
+
+/* Edit Form */
+.editForm {
+  margin-top: 8px;
+}
+
+.editInput {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 60px;
+  background: var(--bg-primary, #fff);
+  color: var(--text-primary, #333);
+}
+
+.editInput:focus {
+  outline: none;
+  border-color: var(--accent-primary, #0066cc);
+}
+
+.editActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.saveButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: #28a745;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.saveButton:hover:not(:disabled) {
+  background: #218838;
+}
+
+.saveButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancelButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cancelButton:hover {
+  background: var(--bg-hover, #f5f5f5);
+}
+
+/* Reactions */
+.reactionsSection {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.reactionButton {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  background: transparent;
+  border-radius: 16px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.reactionButton:hover {
+  background: var(--bg-hover, #f0f0f0);
+}
+
+.reactionButton.reacted {
+  background: #e3f2fd;
+  border-color: #90caf9;
+}
+
+.reactionCount {
+  font-size: 11px;
+  color: var(--text-secondary, #666);
+  margin-left: 4px;
+}
+
+/* Reply Form */
+.replyForm {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--bg-primary, #fff);
+  border-radius: 4px;
+}
+
+.replyInput {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 50px;
+  background: var(--bg-secondary, #f9f9f9);
+  color: var(--text-primary, #333);
+}
+
+.replyInput:focus {
+  outline: none;
+  border-color: var(--accent-primary, #0066cc);
+}
+
+.replyActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.submitReplyButton {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: var(--accent-primary, #0066cc);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.submitReplyButton:hover:not(:disabled) {
+  background: var(--accent-hover, #0052a3);
+}
+
+.submitReplyButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancelReplyButton {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cancelReplyButton:hover {
+  background: var(--bg-hover, #f5f5f5);
+}
+
+/* Replies Section */
+.repliesSection {
+  margin-top: 12px;
+}
+
+.toggleRepliesButton {
+  background: transparent;
+  border: none;
+  color: var(--accent-primary, #0066cc);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.toggleRepliesButton:hover {
+  text-decoration: underline;
+}
+
+.repliesList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}

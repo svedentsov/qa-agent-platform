@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.CODE_GENERATION, tags = {"react", "scaffold", "tsx", "frontend"})
 @RequiredArgsConstructor
 public class ComponentScaffoldAgent implements ToolAgent {
 

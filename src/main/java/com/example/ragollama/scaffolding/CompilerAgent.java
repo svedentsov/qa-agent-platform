@@ -1,10 +1,6 @@
 package com.example.ragollama.scaffolding;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.scaffolding.dto.CompilationResult;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.web.FileManagerProperties;
@@ -23,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"compiler", "build", "gradle"})
 @RequiredArgsConstructor
 public class CompilerAgent implements ToolAgent {
 

@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, FileText, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
-import { SourcesPanel } from './SourcesPanel';
 import { ProjectDashboard } from './ProjectDashboard';
 import { TestCasesList } from './TestCasesList';
-import { useRouter } from '../../../hooks/useRouter';
+import { SourcesTab } from './SourcesTab';
+import { TestRunsTab } from './TestRunsTab';
+import { TestPlansTab } from './TestPlansTab';
+import { ImportSourceModal } from './ImportSourceModal';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {
@@ -15,55 +18,69 @@ interface ProjectTestCasesContentProps {
     onCreateTestCase?: () => void;
 }
 
+type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'sources';
+
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
     projectId,
     onCreateTestCase
 }) => {
-    const { navigate, pathname } = useRouter();
-    const queryClient = useQueryClient();
-    const [showImportModal, setShowImportModal] = useState(false);
-    const [showSourcesPanel, setShowSourcesPanel] = useState(false);
     const tabsRef = useRef<HTMLDivElement>(null);
+    const { pathname, search, navigate } = useRouter();
+    
+    // Callbacks for header actions from child components
+    const [onCreatePlan, setOnCreatePlan] = useState<(() => void) | null>(null);
+    const [onCreateRun, setOnCreateRun] = useState<(() => void) | null>(null);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     
     // Get initial tab from URL - defaults to 'list'
-    const getInitialTab = () => {
+    const getInitialTab = (): TabType => {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get('tab');
-        return tab === 'stats' ? 'stats' : 'list';
+        if (tab === 'runs') return 'runs';
+        if (tab === 'plans') return 'plans';
+        if (tab === 'reports') return 'reports';
+        if (tab === 'sources') return 'sources';
+        return 'list';
     };
     
-    const [activeTab, setActiveTab] = useState<'list' | 'stats'>(getInitialTab);
+    const [activeTab, setActiveTab] = useState<TabType>(getInitialTab);
     const [highlightKey, setHighlightKey] = useState(0);
     
     // Use sliding highlight for tabs - recalculate when project or tab changes
     const highlightStyle = useSlidingHighlight(tabsRef, activeTab, { direction: 'horizontal' }, [projectId, highlightKey]);
     
     // Update URL when tab changes
-    const handleTabChange = (tab: 'list' | 'stats') => {
+    const handleTabChange = (tab: TabType) => {
         setActiveTab(tab);
+        setHighlightKey(prev => prev + 1);
         const newUrl = `${pathname}?tab=${tab}`;
         window.history.replaceState({ pathname, tab }, '', newUrl);
     };
     
     // Ensure URL has tab parameter on first load (defaults to list)
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
+        const params = new URLSearchParams(search);
         if (!params.has('tab')) {
             const newUrl = `${pathname}?tab=list`;
             window.history.replaceState({ pathname, tab: 'list' }, '', newUrl);
         }
-    }, [pathname]);
+    }, [pathname, search]);
     
-    // Listen for URL changes (back/forward buttons)
+    // Sync tab with URL when projectId changes (project switch)
     useEffect(() => {
-        const handlePopState = () => {
-            const params = new URLSearchParams(window.location.search);
-            const tab = params.get('tab');
-            setActiveTab(tab === 'stats' ? 'stats' : 'list');
-        };
-        window.addEventListener('popstate', handlePopState);
-        return () => window.removeEventListener('popstate', handlePopState);
-    }, []);
+        // When project changes, read tab from URL and update state
+        const params = new URLSearchParams(search);
+        const tabFromUrl = params.get('tab');
+        
+        let newTab: TabType = 'list';
+        if (tabFromUrl === 'runs') newTab = 'runs';
+        else if (tabFromUrl === 'plans') newTab = 'plans';
+        else if (tabFromUrl === 'reports') newTab = 'reports';
+        else if (tabFromUrl === 'sources') newTab = 'sources';
+        
+        setActiveTab(newTab);
+        setHighlightKey(prev => prev + 1);
+    }, [projectId]); // Only trigger on projectId change
 
     // Fetch project data
     const { data: project, isLoading: isProjectLoading } = useQuery({
@@ -78,25 +95,6 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         queryFn: () => api.getTestCasesByProject(projectId),
         enabled: !!projectId,
     });
-
-    const handleImportFromConfluence = async (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const formData = new FormData(e.currentTarget);
-
-        try {
-            await api.importFromConfluence({
-                projectId,
-                confluenceUrl: formData.get('confluenceUrl') as string,
-                confluencePageId: formData.get('confluencePageId') as string || undefined,
-                title: formData.get('title') as string || undefined
-            });
-            setShowImportModal(false);
-            queryClient.invalidateQueries({ queryKey: ['testCaseSources', projectId] });
-            queryClient.invalidateQueries({ queryKey: ['checklistDrafts', projectId] });
-        } catch (error) {
-            console.error('Failed to import:', error);
-        }
-    };
 
     const isLoading = isProjectLoading || isTestCasesLoading;
 
@@ -130,7 +128,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
             {/* Page Header */}
             <div className={styles.pageHeader}>
                 <div className={styles.pageHeaderLeft}>
-                    <h1 className={styles.pageTitle}>Тест-кейсы</h1>
+                    <h1 className={styles.pageTitle}>Тестирование</h1>
                     <div ref={tabsRef} className={styles.tabs}>
                         <div className={styles.tabsHighlight} style={highlightStyle} aria-hidden="true" />
                         <button
@@ -138,95 +136,93 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                             className={`${styles.tab} ${activeTab === 'list' ? styles.tabActive : ''}`}
                             onClick={() => handleTabChange('list')}
                         >
-                            Список
+                            Тест-кейсы
                         </button>
                         <button
-                            data-highlight-id="stats"
-                            className={`${styles.tab} ${activeTab === 'stats' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('stats')}
+                            data-highlight-id="runs"
+                            className={`${styles.tab} ${activeTab === 'runs' ? styles.tabActive : ''}`}
+                            onClick={() => handleTabChange('runs')}
                         >
-                            Статистика
+                            Тестовые прогоны
+                        </button>
+                        <button
+                            data-highlight-id="plans"
+                            className={`${styles.tab} ${activeTab === 'plans' ? styles.tabActive : ''}`}
+                            onClick={() => handleTabChange('plans')}
+                        >
+                            Планы тестирования
+                        </button>
+                        <button
+                            data-highlight-id="sources"
+                            className={`${styles.tab} ${activeTab === 'sources' ? styles.tabActive : ''}`}
+                            onClick={() => handleTabChange('sources')}
+                        >
+                            Источники
+                        </button>
+                        <button
+                            data-highlight-id="reports"
+                            className={`${styles.tab} ${activeTab === 'reports' ? styles.tabActive : ''}`}
+                            onClick={() => handleTabChange('reports')}
+                        >
+                            Отчёты
                         </button>
                     </div>
                 </div>
-                <div className={styles.pageHeaderActions}>
-                    <button
-                        className={styles.secondaryBtn}
-                        onClick={() => setShowSourcesPanel(true)}
-                    >
-                        <FileText size={16} />
-                        Источники
-                    </button>
-                    <button
-                        className={styles.primaryBtn}
-                        onClick={() => setShowImportModal(true)}
-                    >
-                        Импорт из Confluence
-                    </button>
-                </div>
+                {activeTab === 'list' && (
+                    <div className={styles.pageHeaderActions}>
+                        <button
+                            className={styles.primaryBlackBtn}
+                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
+                        >
+                            Создать тест-кейс
+                        </button>
+                    </div>
+                )}
+                {activeTab === 'plans' && onCreatePlan && (
+                    <div className={styles.pageHeaderActions}>
+                        <button
+                            className={styles.primaryBlackBtn}
+                            onClick={onCreatePlan}
+                        >
+                            Создать план
+                        </button>
+                    </div>
+                )}
+                {activeTab === 'runs' && onCreateRun && (
+                    <div className={styles.pageHeaderActions}>
+                        <button
+                            className={styles.primaryBlackBtn}
+                            onClick={onCreateRun}
+                        >
+                            Создать прогон
+                        </button>
+                    </div>
+                )}
+                {activeTab === 'sources' && (
+                    <div className={styles.pageHeaderActions}>
+                        <button
+                            className={styles.primaryBlackBtn}
+                            onClick={() => setIsImportModalOpen(true)}
+                        >
+                            Импортировать источник
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Content based on active tab */}
             <div className={styles.content} key={`${projectId}-${activeTab}`}>
-                {activeTab === 'stats' && <ProjectDashboard testCases={testCases} />}
                 {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
+                {activeTab === 'runs' && <TestRunsTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreateRun(() => action)} />}
+                {activeTab === 'plans' && <TestPlansTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreatePlan(() => action)} />}
+                {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
+                {activeTab === 'sources' && <SourcesTab projectId={projectId} />}
             </div>
 
-            {/* Import Modal */}
-            {showImportModal && (
-                <div className={styles.modalOverlay} onClick={() => setShowImportModal(false)}>
-                    <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-                        <h2>Импорт из Confluence</h2>
-                        <form onSubmit={handleImportFromConfluence}>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="title">Название</label>
-                                <input
-                                    type="text"
-                                    id="title"
-                                    name="title"
-                                    placeholder="Например: User Story - Авторизация"
-                                />
-                            </div>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="confluenceUrl">URL страницы *</label>
-                                <input
-                                    type="url"
-                                    id="confluenceUrl"
-                                    name="confluenceUrl"
-                                    required
-                                    placeholder="https://wiki.company.com/pages/viewpage.action?pageId=12345"
-                                />
-                            </div>
-                            <div className={styles.formGroup}>
-                                <label htmlFor="confluencePageId">Page ID</label>
-                                <input
-                                    type="text"
-                                    id="confluencePageId"
-                                    name="confluencePageId"
-                                    placeholder="12345"
-                                />
-                            </div>
-                            <div className={styles.modalActions}>
-                                <button
-                                    type="button"
-                                    className={styles.secondaryBtn}
-                                    onClick={() => setShowImportModal(false)}
-                                >
-                                    Отмена
-                                </button>
-                                <button type="submit" className={styles.primaryBtn}>
-                                    Импортировать
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Sources Panel */}
-            <SourcesPanel
-                isOpen={showSourcesPanel}
-                onClose={() => setShowSourcesPanel(false)}
+            {/* Import Source Modal */}
+            <ImportSourceModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
                 projectId={projectId}
             />
         </div>

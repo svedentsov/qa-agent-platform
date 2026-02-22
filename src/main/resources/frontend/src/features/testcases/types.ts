@@ -28,7 +28,8 @@ export const ProjectStatus = {
 export const SourceType = {
   CONFLUENCE: 'CONFLUENCE',
   MANUAL: 'MANUAL',
-  FILE: 'FILE'
+  FILE: 'FILE',
+  KNOWLEDGE_PAGE: 'KNOWLEDGE_PAGE'
 } as const;
 
 export const DraftStatus = {
@@ -94,6 +95,7 @@ export interface TestCaseProject {
   confluenceUrl?: string;
   jiraProjectKey?: string;
   status: ProjectStatusType;
+  sortOrder?: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -108,6 +110,7 @@ export interface TestCaseSource {
   sourceType: SourceTypeType;
   confluenceUrl?: string;
   confluencePageId?: string;
+  knowledgePageId?: string;
   title: string;
   contentPreview?: string;
   contentHash?: string;
@@ -121,7 +124,6 @@ export interface DraftItem {
   title: string;
   description?: string;
   priority: PriorityType;
-  tags: string[];
 }
 
 export interface ChecklistDraft {
@@ -159,7 +161,6 @@ export interface TestCase {
   steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
-  tags?: string[];
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -182,6 +183,13 @@ export interface ImportFromConfluenceRequest {
   title?: string;
 }
 
+export interface ImportFromKnowledgeRequest {
+  projectId: string;
+  knowledgePageId: string;
+  title?: string;
+  content?: string;
+}
+
 export interface CreateTestCaseRequest {
   projectId: string;
   sourceId?: string;
@@ -195,7 +203,6 @@ export interface CreateTestCaseRequest {
   steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
-  tags?: string[];
 }
 
 export interface UpdateTestCaseRequest {
@@ -208,7 +215,6 @@ export interface UpdateTestCaseRequest {
   steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
-  tags?: string[];
 }
 
 export interface UpdateDraftRequest {
@@ -227,4 +233,1568 @@ export interface GenerateDraftRequest {
 
 export interface GenerateTestCasesRequest {
   assignedTo?: string;
+}
+
+// ==================== Pipeline Types ====================
+
+export const PipelineStatus = {
+  RUNNING: 'RUNNING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type PipelineStatusType = typeof PipelineStatus[keyof typeof PipelineStatus];
+
+export const PipelineStatusLabels: Record<PipelineStatusType, string> = {
+  [PipelineStatus.RUNNING]: 'Выполняется',
+  [PipelineStatus.COMPLETED]: 'Завершён',
+  [PipelineStatus.FAILED]: 'Ошибка',
+  [PipelineStatus.CANCELLED]: 'Отменён'
+};
+
+export const PipelineStatusColors: Record<PipelineStatusType, string> = {
+  [PipelineStatus.RUNNING]: '#17a2b8',
+  [PipelineStatus.COMPLETED]: '#28a745',
+  [PipelineStatus.FAILED]: '#dc3545',
+  [PipelineStatus.CANCELLED]: '#6c757d'
+};
+
+export interface PipelineExecution {
+  id: string;
+  pipelineName: string;
+  status: PipelineStatusType;
+  triggeredBy: string;
+  inputArguments: Record<string, unknown>;
+  outputResult?: Record<string, unknown>;
+  stageResults?: PipelineStageResult[];
+  errorMessage?: string;
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+}
+
+export interface PipelineStageResult {
+  stageName: string;
+  status: string;
+  startedAt: string;
+  completedAt?: string;
+  durationMs?: number;
+  result?: Record<string, unknown>;
+  error?: string;
+}
+
+export interface PipelineGenerationRequest {
+  sourceId?: string;
+  options?: PipelineOptions;
+}
+
+export interface PipelineOptions {
+  generateDrafts?: boolean;
+  autoApprove?: boolean;
+  targetCount?: number;
+}
+
+export interface EnhancedPipelineRequest {
+  sourceId?: string;
+  includeReview?: boolean;
+  includeSimilarityCheck?: boolean;
+  includePriorityAnalysis?: boolean;
+}
+
+// ==================== Agent Execution Types ====================
+
+export const AgentStatus = {
+  PENDING: 'PENDING',
+  RUNNING: 'RUNNING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED'
+} as const;
+
+export type AgentStatusType = typeof AgentStatus[keyof typeof AgentStatus];
+
+export interface AgentExecution {
+  executionId: string;
+  agentName: string;
+  status: AgentStatusType;
+  summary?: string;
+  result?: Record<string, unknown>;
+  durationMs: number;
+  completedAt?: string;
+}
+
+export interface AgentAction {
+  id: string;
+  name: string;
+  displayName: string;
+  description: string;
+  category: 'ANALYSIS' | 'GENERATION' | 'REVIEW';
+  icon: string;
+  availableForStatus: TestCaseStatusType[];
+}
+
+// ==================== Approval Types ====================
+
+export const ApprovalStatus = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED'
+} as const;
+
+export type ApprovalStatusType = typeof ApprovalStatus[keyof typeof ApprovalStatus];
+
+export const ApprovalType = {
+  GENERATION: 'GENERATION',
+  REVIEW: 'REVIEW',
+  EDIT: 'EDIT',
+  DETAILING: 'DETAILING'
+} as const;
+
+export type ApprovalTypeType = typeof ApprovalType[keyof typeof ApprovalType];
+
+export interface PendingApproval {
+  id: string;
+  testCaseId?: string;
+  draftId?: string;
+  projectId?: string;
+  approvalType: ApprovalTypeType;
+  status: ApprovalStatusType;
+  context?: Record<string, unknown>;
+  requestedBy: string;
+  createdAt: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
+  comment?: string;
+  rejectionReason?: string;
+}
+
+// ==================== Notification Types ====================
+
+export const NotificationType = {
+  SUCCESS: 'SUCCESS',
+  ERROR: 'ERROR',
+  WARNING: 'WARNING',
+  INFO: 'INFO',
+  APPROVAL_REQUIRED: 'APPROVAL_REQUIRED',
+  APPROVAL_GRANTED: 'APPROVAL_GRANTED',
+  APPROVAL_REJECTED: 'APPROVAL_REJECTED',
+  PIPELINE_COMPLETED: 'PIPELINE_COMPLETED',
+  PIPELINE_FAILED: 'PIPELINE_FAILED',
+  SYSTEM: 'SYSTEM'
+} as const;
+
+export type NotificationTypeType = typeof NotificationType[keyof typeof NotificationType];
+
+export const NotificationSeverity = {
+  INFO: 'INFO',
+  WARNING: 'WARNING',
+  ERROR: 'ERROR',
+  SUCCESS: 'SUCCESS'
+} as const;
+
+export type NotificationSeverityType = typeof NotificationSeverity[keyof typeof NotificationSeverity];
+
+export interface Notification {
+  id: string;
+  userId: string;
+  type: NotificationTypeType;
+  title: string;
+  message?: string;
+  severity: NotificationSeverityType;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  isRead: boolean;
+  readAt?: string;
+  createdAt: string;
+  expiresAt?: string;
+}
+
+// ==================== Test Run Types ====================
+
+export const RunType = {
+  MANUAL: 'MANUAL',
+  AUTOMATED: 'AUTOMATED',
+  MIXED: 'MIXED'
+} as const;
+
+export const RunStatus = {
+  PLANNED: 'PLANNED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
+  PAUSED: 'PAUSED'
+} as const;
+
+export const ResultStatus = {
+  PASSED: 'PASSED',
+  FAILED: 'FAILED',
+  BLOCKED: 'BLOCKED',
+  SKIPPED: 'SKIPPED',
+  NOT_RUN: 'NOT_RUN'
+} as const;
+
+export type RunTypeType = typeof RunType[keyof typeof RunType];
+export type RunStatusType = typeof RunStatus[keyof typeof RunStatus];
+export type ResultStatusType = typeof ResultStatus[keyof typeof ResultStatus];
+
+export const RunStatusLabels: Record<RunStatusType, string> = {
+  [RunStatus.PLANNED]: 'Запланирован',
+  [RunStatus.IN_PROGRESS]: 'В выполнении',
+  [RunStatus.COMPLETED]: 'Завершён',
+  [RunStatus.CANCELLED]: 'Отменён',
+  [RunStatus.PAUSED]: 'Приостановлен'
+};
+
+export const RunStatusColors: Record<RunStatusType, string> = {
+  [RunStatus.PLANNED]: '#6c757d',
+  [RunStatus.IN_PROGRESS]: '#17a2b8',
+  [RunStatus.COMPLETED]: '#28a745',
+  [RunStatus.CANCELLED]: '#dc3545',
+  [RunStatus.PAUSED]: '#ffc107'
+};
+
+export const ResultStatusLabels: Record<ResultStatusType, string> = {
+  [ResultStatus.PASSED]: 'Пройден',
+  [ResultStatus.FAILED]: 'Провален',
+  [ResultStatus.BLOCKED]: 'Заблокирован',
+  [ResultStatus.SKIPPED]: 'Пропущен',
+  [ResultStatus.NOT_RUN]: 'Не выполнен'
+};
+
+export const ResultStatusColors: Record<ResultStatusType, string> = {
+  [ResultStatus.PASSED]: '#28a745',
+  [ResultStatus.FAILED]: '#dc3545',
+  [ResultStatus.BLOCKED]: '#fd7e14',
+  [ResultStatus.SKIPPED]: '#6c757d',
+  [ResultStatus.NOT_RUN]: '#adb5bd'
+};
+
+export interface TestRun {
+  id: string;
+  projectId: string;
+  suiteId?: string;
+  name: string;
+  description?: string;
+  type: RunTypeType;
+  status: RunStatusType;
+  plannedStartDate?: string;
+  plannedEndDate?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  totalCases: number;
+  passedCount: number;
+  failedCount: number;
+  blockedCount: number;
+  skippedCount: number;
+  notRunCount: number;
+  environment?: string;
+  browser?: string;
+  os?: string;
+  version?: string;
+  configuration?: Record<string, unknown>;
+  jiraSprintId?: string;
+  buildNumber?: string;
+  branch?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string;
+  updatedAt?: string;
+  completedBy?: string;
+  completedAt?: string;
+  completionNotes?: string;
+}
+
+export interface TestRunResult {
+  id: string;
+  runId: string;
+  testCaseId: string;
+  testCaseTitle?: string;
+  status: ResultStatusType;
+  actualResult?: string;
+  comments?: string;
+  defects?: string[];
+  durationSeconds?: number;
+  executedBy?: string;
+  executedAt?: string;
+}
+
+export interface RunStatistics {
+  totalCases: number;
+  passedCount: number;
+  failedCount: number;
+  blockedCount: number;
+  skippedCount: number;
+  notRunCount: number;
+  passRate: number;
+  progressRate: number;
+  averageDuration?: number;
+}
+
+// ==================== Test Suite Types ====================
+
+export const SuiteType = {
+  FUNCTIONAL: 'FUNCTIONAL',
+  REGRESSION: 'REGRESSION',
+  SMOKE: 'SMOKE',
+  INTEGRATION: 'INTEGRATION',
+  E2E: 'E2E',
+  PERFORMANCE: 'PERFORMANCE',
+  SECURITY: 'SECURITY',
+  ACCEPTANCE: 'ACCEPTANCE',
+  EXPLORATORY: 'EXPLORATORY'
+} as const;
+
+export const SuiteStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED'
+} as const;
+
+export type SuiteTypeType = typeof SuiteType[keyof typeof SuiteType];
+export type SuiteStatusType = typeof SuiteStatus[keyof typeof SuiteStatus];
+
+export const SuiteTypeLabels: Record<SuiteTypeType, string> = {
+  [SuiteType.FUNCTIONAL]: 'Функциональные',
+  [SuiteType.REGRESSION]: 'Регрессия',
+  [SuiteType.SMOKE]: 'Дымовые',
+  [SuiteType.INTEGRATION]: 'Интеграционные',
+  [SuiteType.E2E]: 'E2E',
+  [SuiteType.PERFORMANCE]: 'Производительность',
+  [SuiteType.SECURITY]: 'Безопасность',
+  [SuiteType.ACCEPTANCE]: 'Приёмочные',
+  [SuiteType.EXPLORATORY]: 'Исследовательские'
+};
+
+export const SuiteStatusLabels: Record<SuiteStatusType, string> = {
+  [SuiteStatus.DRAFT]: 'Черновик',
+  [SuiteStatus.ACTIVE]: 'Активен',
+  [SuiteStatus.ARCHIVED]: 'Архивирован'
+};
+
+export interface TestSuite {
+  id: string;
+  projectId: string;
+  parentSuiteId?: string;
+  name: string;
+  description?: string;
+  type: SuiteTypeType;
+  status: SuiteStatusType;
+  priority: number;
+  estimatedDurationMinutes?: number;
+  tags?: string[];
+  testCaseCount: number;
+  lastRunAt?: string;
+  lastRunStatus?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface TestSuiteItem {
+  id: string;
+  suiteId: string;
+  testCaseId: string;
+  testCase?: TestCase;
+  orderIndex: number;
+  isEnabled: boolean;
+  customPriority?: string;
+  notes?: string;
+  addedBy: string;
+  addedAt: string;
+}
+
+// ==================== Comment Types ====================
+
+export const CommentType = {
+  COMMENT: 'COMMENT',
+  QUESTION: 'QUESTION',
+  REVIEW: 'REVIEW',
+  DEFECT_REPORT: 'DEFECT_REPORT'
+} as const;
+
+export type CommentTypeType = typeof CommentType[keyof typeof CommentType];
+
+export interface TestCaseComment {
+  id: string;
+  testCaseId: string;
+  parentCommentId?: string;
+  content: string;
+  commentType: CommentTypeType;
+  mentions?: string[];
+  reactions?: Record<string, string[]>;
+  isResolved: boolean;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// ==================== Template Types ====================
+
+export const TemplateCategory = {
+  SMOKE: 'SMOKE',
+  REGRESSION: 'REGRESSION',
+  FUNCTIONAL: 'FUNCTIONAL',
+  API: 'API',
+  UI: 'UI',
+  INTEGRATION: 'INTEGRATION',
+  PERFORMANCE: 'PERFORMANCE',
+  SECURITY: 'SECURITY'
+} as const;
+
+export type TemplateCategoryType = typeof TemplateCategory[keyof typeof TemplateCategory];
+
+export const TemplateCategoryLabels: Record<TemplateCategoryType, string> = {
+  [TemplateCategory.SMOKE]: 'Дымовые тесты',
+  [TemplateCategory.REGRESSION]: 'Регрессия',
+  [TemplateCategory.FUNCTIONAL]: 'Функциональные',
+  [TemplateCategory.API]: 'API тесты',
+  [TemplateCategory.UI]: 'UI тесты',
+  [TemplateCategory.INTEGRATION]: 'Интеграционные',
+  [TemplateCategory.PERFORMANCE]: 'Производительность',
+  [TemplateCategory.SECURITY]: 'Безопасность'
+};
+
+export interface TestCaseTemplate {
+  id: string;
+  name: string;
+  description?: string;
+  category: TemplateCategoryType;
+  testType: TestCaseTypeType;
+  isDefault: boolean;
+  isActive: boolean;
+  templateContent: {
+    title?: string;
+    description?: string;
+    preconditions?: string;
+    steps?: TestCaseStep[];
+    expectedResult?: string;
+    tags?: string[];
+  };
+  usageCount: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// ==================== Version Types ====================
+
+export interface TestCaseVersion {
+  id: string;
+  testCaseId: string;
+  versionNumber: number;
+  title: string;
+  description?: string;
+  type: TestCaseTypeType;
+  priority: PriorityType;
+  status: TestCaseStatusType;
+  preconditions?: string;
+  steps: TestCaseStep[];
+  expectedResult: string;
+  testData?: Record<string, unknown>;
+  tags?: string[];
+  changeReason?: string;
+  changedBy: string;
+  changedAt: string;
+}
+
+export interface VersionDiff {
+  version1: TestCaseVersion;
+  version2: TestCaseVersion;
+  changes: Array<{
+    field: string;
+    oldValue: unknown;
+    newValue: unknown;
+  }>;
+}
+
+// ==================== Analytics Types ====================
+
+export interface ProjectAnalytics {
+  projectId: string;
+  totalTestCases: number;
+  activeTestCases: number;
+  draftTestCases: number;
+  archivedTestCases: number;
+  totalRuns: number;
+  activeRuns: number;
+  totalSuites: number;
+  totalDefects: number;
+  activeDefects: number;
+  averagePassRate: number;
+  lastRunAt?: string;
+}
+
+export interface DashboardData {
+  summary: {
+    totalTestCases: number;
+    activeRuns: number;
+    pendingApprovals: number;
+  };
+  recentRuns: TestRun[];
+  passRateTrend: Array<{ date: string; rate: number }>;
+}
+
+export interface QualityMetrics {
+  coveragePercentage: number;
+  automationPercentage: number;
+  averageExecutionTime: number;
+  flakyTestsCount: number;
+  staleTestsCount: number;
+  defectDensity: number;
+}
+
+export interface CoverageReport {
+  totalRequirements: number;
+  coveredRequirements: number;
+  uncoveredRequirements: number;
+  coveragePercentage: number;
+  byModule: Array<{
+    module: string;
+    total: number;
+    covered: number;
+    percentage: number;
+  }>;
+}
+
+export interface TestCaseStatistics {
+  testCaseId: string;
+  totalExecutions: number;
+  passCount: number;
+  failCount: number;
+  passRate: number;
+  averageDuration?: number;
+  lastExecution?: string;
+  lastResult?: ResultStatusType;
+  linkedDefectsCount: number;
+}
+
+export interface TrendAnalysis {
+  data: Array<{
+    date: string;
+    value: number;
+  }>;
+  trend: 'IMPROVING' | 'DECLINING' | 'STABLE';
+  averageValue: number;
+}
+
+// ==================== SSE Event Types ====================
+
+export const PipelineEventType = {
+  STARTED: 'STARTED',
+  STAGE_STARTED: 'STAGE_STARTED',
+  STAGE_COMPLETED: 'STAGE_COMPLETED',
+  PROGRESS_UPDATE: 'PROGRESS_UPDATE',
+  WAITING_APPROVAL: 'WAITING_APPROVAL',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type PipelineEventTypeType = typeof PipelineEventType[keyof typeof PipelineEventType];
+
+export interface PipelineExecutionEvent {
+  executionId: string;
+  pipelineName: string;
+  type: PipelineEventTypeType;
+  stage: number;
+  totalStages: number;
+  stageName: string;
+  progress: number;
+  data: Record<string, unknown>;
+  timestamp: string;
+}
+
+// ==================== Extended Types ====================
+
+export const AutomationStatus = {
+  NOT_AUTOMATED: 'NOT_AUTOMATED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  AUTOMATED: 'AUTOMATED',
+  CANNOT_AUTOMATE: 'CANNOT_AUTOMATE'
+} as const;
+
+export const Complexity = {
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH'
+} as const;
+
+export type AutomationStatusType = typeof AutomationStatus[keyof typeof AutomationStatus];
+export type ComplexityType = typeof Complexity[keyof typeof Complexity];
+
+export const AutomationStatusLabels: Record<AutomationStatusType, string> = {
+  [AutomationStatus.NOT_AUTOMATED]: 'Не автоматизирован',
+  [AutomationStatus.IN_PROGRESS]: 'В процессе',
+  [AutomationStatus.AUTOMATED]: 'Автоматизирован',
+  [AutomationStatus.CANNOT_AUTOMATE]: 'Нельзя автоматизировать'
+};
+
+export const ComplexityLabels: Record<ComplexityType, string> = {
+  [Complexity.LOW]: 'Низкая',
+  [Complexity.MEDIUM]: 'Средняя',
+  [Complexity.HIGH]: 'Высокая'
+};
+
+// ==================== Favorite Types ====================
+
+export interface TestCaseFavorite {
+  id: string;
+  testCaseId: string;
+  testCaseTitle: string;
+  userId: string;
+  createdAt: string;
+}
+
+// ==================== Saved Filter Types ====================
+
+export interface SavedFilter {
+  id: string;
+  projectId?: string;
+  userId: string;
+  name: string;
+  description?: string;
+  filterConfig: Record<string, unknown>;
+  isPublic: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSavedFilterRequest {
+  projectId?: string;
+  name: string;
+  description?: string;
+  filterConfig: Record<string, unknown>;
+  isPublic?: boolean;
+}
+
+// ==================== Label Types ====================
+
+export interface TestCaseLabel {
+  id: string;
+  projectId: string;
+  name: string;
+  color: string;
+  icon?: string;
+  description?: string;
+  priority: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface CreateLabelRequest {
+  name: string;
+  color?: string;
+  icon?: string;
+  description?: string;
+  priority?: number;
+}
+
+// ==================== Bulk Operation Types ====================
+
+export const BulkOperationType = {
+  STATUS_CHANGE: 'STATUS_CHANGE',
+  PRIORITY_CHANGE: 'PRIORITY_CHANGE',
+  TYPE_CHANGE: 'TYPE_CHANGE',
+  TAG_ADD: 'TAG_ADD',
+  TAG_REMOVE: 'TAG_REMOVE',
+  LABEL_ADD: 'LABEL_ADD',
+  LABEL_REMOVE: 'LABEL_REMOVE',
+  OWNER_CHANGE: 'OWNER_CHANGE',
+  REVIEWER_CHANGE: 'REVIEWER_CHANGE',
+  MOVE_TO_PROJECT: 'MOVE_TO_PROJECT',
+  AUTOMATION_STATUS_CHANGE: 'AUTOMATION_STATUS_CHANGE',
+  COMPLEXITY_CHANGE: 'COMPLEXITY_CHANGE',
+  DELETE: 'DELETE',
+  ARCHIVE: 'ARCHIVE',
+  RESTORE: 'RESTORE',
+  CLONE: 'CLONE'
+} as const;
+
+export type BulkOperationTypeType = typeof BulkOperationType[keyof typeof BulkOperationType];
+
+export const BulkOperationTypeLabels: Record<BulkOperationTypeType, string> = {
+  [BulkOperationType.STATUS_CHANGE]: 'Изменить статус',
+  [BulkOperationType.PRIORITY_CHANGE]: 'Изменить приоритет',
+  [BulkOperationType.TYPE_CHANGE]: 'Изменить тип',
+  [BulkOperationType.TAG_ADD]: 'Добавить теги',
+  [BulkOperationType.TAG_REMOVE]: 'Удалить теги',
+  [BulkOperationType.LABEL_ADD]: 'Добавить лейблы',
+  [BulkOperationType.LABEL_REMOVE]: 'Удалить лейблы',
+  [BulkOperationType.OWNER_CHANGE]: 'Изменить владельца',
+  [BulkOperationType.REVIEWER_CHANGE]: 'Изменить ревьюера',
+  [BulkOperationType.MOVE_TO_PROJECT]: 'Переместить в проект',
+  [BulkOperationType.AUTOMATION_STATUS_CHANGE]: 'Изменить статус автоматизации',
+  [BulkOperationType.COMPLEXITY_CHANGE]: 'Изменить сложность',
+  [BulkOperationType.DELETE]: 'Удалить',
+  [BulkOperationType.ARCHIVE]: 'Архивировать',
+  [BulkOperationType.RESTORE]: 'Восстановить',
+  [BulkOperationType.CLONE]: 'Клонировать'
+};
+
+export const BulkOperationStatus = {
+  PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type BulkOperationStatusType = typeof BulkOperationStatus[keyof typeof BulkOperationStatus];
+
+export interface BulkOperation {
+  id: string;
+  projectId: string;
+  userId: string;
+  operationType: BulkOperationTypeType;
+  totalCount: number;
+  processedCount: number;
+  successCount: number;
+  errorCount: number;
+  status: BulkOperationStatusType;
+  errors: Array<{ testCaseId: string; error: string }>;
+  createdAt: string;
+  completedAt?: string;
+}
+
+export interface BulkOperationRequest {
+  operationType: BulkOperationTypeType;
+  targetIds: string[];
+  operationConfig: Record<string, unknown>;
+}
+
+// ==================== Analytics Types ====================
+
+export interface ProjectAnalytics {
+  projectId: string;
+  projectName: string;
+  totalTestCases: number;
+  activeTestCases: number;
+  draftTestCases: number;
+  archivedTestCases: number;
+  automatedTestCases: number;
+  totalRuns: number;
+  activeRuns: number;
+  totalSuites: number;
+  totalDefects: number;
+  openDefects: number;
+  avgPassRate: number;
+  avgExecutionTimeSeconds?: number;
+  coveragePercentage: number;
+  flakyTestsCount: number;
+  staleTestsCount: number;
+  lastRunAt?: string;
+  statusDistribution: Array<{ status: string; count: number }>;
+  priorityDistribution: Array<{ priority: string; count: number }>;
+  typeDistribution: Array<{ type: string; count: number }>;
+}
+
+export interface DashboardData {
+  summary: SummaryStats;
+  recentActivities: RecentActivity[];
+  passRateTrend: TrendPoint[];
+  flakyTestCases: FlakyTestCase[];
+  staleTestCases: StaleTestCase[];
+}
+
+export interface SummaryStats {
+  totalTestCases: number;
+  activeRuns: number;
+  pendingApprovals: number;
+  avgPassRate: number;
+  automatedCount: number;
+  automationPercentage: number;
+}
+
+export interface RecentActivity {
+  type: string;
+  entityId: string;
+  entityTitle: string;
+  action: string;
+  user: string;
+  timestamp: string;
+}
+
+export interface TrendPoint {
+  date: string;
+  value: number;
+}
+
+export interface FlakyTestCase {
+  id: string;
+  title: string;
+  flakyScore: number;
+  totalExecutions: number;
+  passRate?: number;
+}
+
+export interface StaleTestCase {
+  id: string;
+  title: string;
+  lastExecutedAt?: string;
+  daysSinceExecution: number;
+}
+
+
+// ==================== Test Plan Types ====================
+
+export const PlanType = {
+  FUNCTIONAL: 'FUNCTIONAL',
+  REGRESSION: 'REGRESSION',
+  SMOKE: 'SMOKE',
+  INTEGRATION: 'INTEGRATION',
+  E2E: 'E2E',
+  PERFORMANCE: 'PERFORMANCE',
+  SECURITY: 'SECURITY',
+  ACCEPTANCE: 'ACCEPTANCE',
+  EXPLORATORY: 'EXPLORATORY'
+} as const;
+
+export const PlanStatus = {
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'COMPLETED',
+  ARCHIVED: 'ARCHIVED'
+} as const;
+
+export type PlanTypeType = typeof PlanType[keyof typeof PlanType];
+export type PlanStatusType = typeof PlanStatus[keyof typeof PlanStatus];
+
+export const PlanTypeLabels: Record<PlanTypeType, string> = {
+  [PlanType.FUNCTIONAL]: 'Функциональные',
+  [PlanType.REGRESSION]: 'Регрессия',
+  [PlanType.SMOKE]: 'Дымовые',
+  [PlanType.INTEGRATION]: 'Интеграционные',
+  [PlanType.E2E]: 'E2E',
+  [PlanType.PERFORMANCE]: 'Производительность',
+  [PlanType.SECURITY]: 'Безопасность',
+  [PlanType.ACCEPTANCE]: 'Приёмочные',
+  [PlanType.EXPLORATORY]: 'Исследовательские'
+};
+
+export const PlanStatusLabels: Record<PlanStatusType, string> = {
+  [PlanStatus.DRAFT]: 'Черновик',
+  [PlanStatus.ACTIVE]: 'Активен',
+  [PlanStatus.IN_PROGRESS]: 'В выполнении',
+  [PlanStatus.COMPLETED]: 'Завершён',
+  [PlanStatus.ARCHIVED]: 'Архивирован'
+};
+
+export const PlanStatusColors: Record<PlanStatusType, string> = {
+  [PlanStatus.DRAFT]: '#6c757d',
+  [PlanStatus.ACTIVE]: '#17a2b8',
+  [PlanStatus.IN_PROGRESS]: '#ffc107',
+  [PlanStatus.COMPLETED]: '#28a745',
+  [PlanStatus.ARCHIVED]: '#6c757d'
+};
+
+export interface TestPlan {
+  id: string;
+  projectId: string;
+  parentPlanId?: string;
+  name: string;
+  description?: string;
+  type: PlanTypeType;
+  status: PlanStatusType;
+  priority?: number;
+  estimatedDurationMinutes?: number;
+  tags?: string[];
+  testCaseCount: number;
+  lastRunAt?: string;
+  lastRunStatus?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface TestPlanItem {
+  id: string;
+  planId: string;
+  testCaseId: string;
+  testCase?: TestCase;
+  orderIndex: number;
+  isEnabled: boolean;
+  customPriority?: PriorityType;
+  notes?: string;
+  addedBy: string;
+  addedAt: string;
+}
+
+// ==================== Clone Types ====================
+
+export interface CloneRequest {
+  sourceTestCaseId: string;
+  newTitle?: string;
+  copyTags?: boolean;
+  copyLabels?: boolean;
+  copyAttachments?: boolean;
+}
+
+export interface CloneResponse {
+  originalId: string;
+  clonedId: string;
+  clonedTitle: string;
+}
+
+// ==================== Quick Edit Types ====================
+
+export interface QuickEditRequest {
+  testCaseId: string;
+  field: string;
+  newValue: unknown;
+}
+
+export interface QuickEditResponse {
+  testCaseId: string;
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
+  updatedAt: string;
+}
+
+// ==================== Extended Test Case ====================
+
+export interface ExtendedTestCase extends TestCase {
+  projectName: string;
+  labels: TestCaseLabel[];
+  automationStatus?: AutomationStatusType;
+  automationNotes?: string;
+  estimatedDurationMinutes?: number;
+  complexity?: ComplexityType;
+  owner?: string;
+  reviewer?: string;
+  lastExecutedAt?: string;
+  lastExecutionStatus?: string;
+  executionCount: number;
+  isFavorite: boolean;
+  metrics?: ExecutionMetrics;
+  customFields?: Record<string, unknown>;
+}
+
+export interface ExecutionMetrics {
+  totalExecutions: number;
+  passedCount: number;
+  failedCount: number;
+  passRate?: number;
+  avgDurationSeconds?: number;
+  flakyScore?: number;
+  stabilityTrend?: string;
+}
+
+// ==================== Agent-TestCase Collaboration Types ====================
+
+export const AgentRole = {
+  OWNER: 'OWNER',
+  CONTRIBUTOR: 'CONTRIBUTOR',
+  REVIEWER: 'REVIEWER',
+  OBSERVER: 'OBSERVER',
+  DELEGATE: 'DELEGATE'
+} as const;
+
+export type AgentRoleType = typeof AgentRole[keyof typeof AgentRole];
+
+export const AgentRoleLabels: Record<AgentRoleType, string> = {
+  [AgentRole.OWNER]: 'Владелец',
+  [AgentRole.CONTRIBUTOR]: 'Участник',
+  [AgentRole.REVIEWER]: 'Ревьюер',
+  [AgentRole.OBSERVER]: 'Наблюдатель',
+  [AgentRole.DELEGATE]: 'Делегат'
+};
+
+// Agent-TestCase Mapping
+export interface AgentTestCaseMapping {
+  id: string;
+  agentName: string;
+  testCaseId: string;
+  projectId?: string;
+  role: AgentRoleType;
+  assignedAt: string;
+  assignedBy?: string;
+  isActive: boolean;
+  autoAssigned: boolean;
+  assignmentCriteria?: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Agent Delegation
+export const DelegationStatus = {
+  PENDING: 'PENDING',
+  ACCEPTED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type DelegationStatusType = typeof DelegationStatus[keyof typeof DelegationStatus];
+
+export const DelegationStatusLabels: Record<DelegationStatusType, string> = {
+  [DelegationStatus.PENDING]: 'Ожидает',
+  [DelegationStatus.ACCEPTED]: 'Принято',
+  [DelegationStatus.REJECTED]: 'Отклонено',
+  [DelegationStatus.COMPLETED]: 'Завершено',
+  [DelegationStatus.CANCELLED]: 'Отменено'
+};
+
+export interface AgentDelegation {
+  id: string;
+  delegatorAgent: string;
+  delegateAgent: string;
+  testCaseId?: string;
+  projectId?: string;
+  taskType: string;
+  taskDescription?: string;
+  status: DelegationStatusType;
+  priority: number;
+  dueAt?: string;
+  context?: Record<string, unknown>;
+  result?: Record<string, unknown>;
+  delegationReason?: string;
+  rejectionReason?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Collaboration Timeline
+export const CollaborationEventType = {
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+  REVIEWED: 'REVIEWED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  COMMENTED: 'COMMENTED',
+  DELEGATED: 'DELEGATED',
+  COMPLETED: 'COMPLETED',
+  BLOCKED: 'BLOCKED',
+  UNBLOCKED: 'UNBLOCKED',
+  MENTIONED: 'MENTIONED',
+  STATUS_CHANGED: 'STATUS_CHANGED'
+} as const;
+
+export type CollaborationEventTypeType = typeof CollaborationEventType[keyof typeof CollaborationEventType];
+
+export const CollaborationEventTypeLabels: Record<CollaborationEventTypeType, string> = {
+  [CollaborationEventType.CREATED]: 'Создан',
+  [CollaborationEventType.UPDATED]: 'Обновлён',
+  [CollaborationEventType.REVIEWED]: 'Проверен',
+  [CollaborationEventType.APPROVED]: 'Одобрен',
+  [CollaborationEventType.REJECTED]: 'Отклонён',
+  [CollaborationEventType.COMMENTED]: 'Прокомментирован',
+  [CollaborationEventType.DELEGATED]: 'Делегирован',
+  [CollaborationEventType.COMPLETED]: 'Завершён',
+  [CollaborationEventType.BLOCKED]: 'Заблокирован',
+  [CollaborationEventType.UNBLOCKED]: 'Разблокирован',
+  [CollaborationEventType.MENTIONED]: 'Упомянут',
+  [CollaborationEventType.STATUS_CHANGED]: 'Статус изменён'
+};
+
+export interface CollaborationTimelineEvent {
+  id: string;
+  testCaseId: string;
+  projectId?: string;
+  agentName: string;
+  eventType: CollaborationEventTypeType;
+  eventData?: Record<string, unknown>;
+  previousValue?: Record<string, unknown>;
+  newValue?: Record<string, unknown>;
+  description?: string;
+  relatedAgent?: string;
+  isAiGenerated: boolean;
+  createdAt: string;
+}
+
+// Agent Approval Workflow
+export const WorkflowType = {
+  GENERATION: 'GENERATION',
+  REVIEW: 'REVIEW',
+  EDITION: 'EDITION',
+  DETAILING: 'DETAILING',
+  APPROVAL: 'APPROVAL'
+} as const;
+
+export type WorkflowTypeType = typeof WorkflowType[keyof typeof WorkflowType];
+
+export const ApprovalType2 = {
+  AUTO: 'AUTO',
+  MANUAL: 'MANUAL',
+  DELEGATED: 'DELEGATED'
+} as const;
+
+export type ApprovalType2Type = typeof ApprovalType2[keyof typeof ApprovalType2];
+
+export const WorkflowStatus = {
+  PENDING: 'PENDING',
+  IN_REVIEW: 'IN_REVIEW',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type WorkflowStatusType = typeof WorkflowStatus[keyof typeof WorkflowStatus];
+
+export const WorkflowTypeLabels: Record<WorkflowTypeType, string> = {
+  [WorkflowType.GENERATION]: 'Генерация',
+  [WorkflowType.REVIEW]: 'Ревью',
+  [WorkflowType.EDITION]: 'Редактирование',
+  [WorkflowType.DETAILING]: 'Детализация',
+  [WorkflowType.APPROVAL]: 'Утверждение'
+};
+
+export const WorkflowStatusLabels: Record<WorkflowStatusType, string> = {
+  [WorkflowStatus.PENDING]: 'Ожидает',
+  [WorkflowStatus.IN_REVIEW]: 'На проверке',
+  [WorkflowStatus.APPROVED]: 'Одобрено',
+  [WorkflowStatus.REJECTED]: 'Отклонено',
+  [WorkflowStatus.CANCELLED]: 'Отменено'
+};
+
+export interface AgentApprovalWorkflow {
+  id: string;
+  testCaseId?: string;
+  draftId?: string;
+  projectId?: string;
+  workflowType: WorkflowTypeType;
+  requestingAgent: string;
+  approvingAgent?: string;
+  approvalType: ApprovalType2Type;
+  status: WorkflowStatusType;
+  priority: number;
+  context?: Record<string, unknown>;
+  approvalNotes?: string;
+  rejectionReason?: string;
+  dueAt?: string;
+  approvedAt?: string;
+  rejectedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Agent Performance Metrics
+export interface AgentPerformanceMetrics {
+  id: string;
+  agentName: string;
+  projectId?: string;
+  testCaseId?: string;
+  totalTasks: number;
+  completedTasks: number;
+  failedTasks: number;
+  avgCompletionTimeSeconds?: number;
+  qualityScore?: number;
+  collaborationScore?: number;
+  lastTaskAt?: string;
+  calculatedAt: string;
+}
+
+// Test Case Pairs
+export const PairType = {
+  REGRESSION: 'REGRESSION',
+  DEPENDENCY: 'DEPENDENCY',
+  SIMILAR: 'SIMILAR',
+  COMPLEMENTARY: 'COMPLEMENTARY'
+} as const;
+
+export type PairTypeType = typeof PairType[keyof typeof PairType];
+
+export const PairTypeLabels: Record<PairTypeType, string> = {
+  [PairType.REGRESSION]: 'Регрессия',
+  [PairType.DEPENDENCY]: 'Зависимость',
+  [PairType.SIMILAR]: 'Похожие',
+  [PairType.COMPLEMENTARY]: 'Дополнительные'
+};
+
+export interface TestCasePair {
+  id: string;
+  primaryTestCaseId: string;
+  pairedTestCaseId: string;
+  projectId?: string;
+  pairType: PairTypeType;
+  similarityScore?: number;
+  reason?: string;
+  isActive: boolean;
+  createdByAgent?: string;
+  createdAt: string;
+}
+
+// Test Case Recommendations
+export const RecommendationType = {
+  SIMILAR: 'SIMILAR',
+  RELATED: 'RELATED',
+  BLOCKING: 'BLOCKING',
+  DEPENDENT: 'DEPENDENT',
+  ALTERNATIVE: 'ALTERNATIVE'
+} as const;
+
+export type RecommendationTypeType = typeof RecommendationType[keyof typeof RecommendationType];
+
+export const RecommendationTypeLabels: Record<RecommendationTypeType, string> = {
+  [RecommendationType.SIMILAR]: 'Похожие',
+  [RecommendationType.RELATED]: 'Связанные',
+  [RecommendationType.BLOCKING]: 'Блокирующие',
+  [RecommendationType.DEPENDENT]: 'Зависимые',
+  [RecommendationType.ALTERNATIVE]: 'Альтернативные'
+};
+
+export interface TestCaseRecommendation {
+  id: string;
+  sourceTestCaseId: string;
+  recommendedTestCaseId: string;
+  projectId?: string;
+  recommendationType: RecommendationTypeType;
+  confidenceScore?: number;
+  reason?: string;
+  generatedByAgent?: string;
+  isRelevant?: boolean;
+  feedbackNote?: string;
+  createdAt: string;
+}
+
+// Test Case Observers
+export const ObserverType = {
+  AGENT: 'AGENT',
+  USER: 'USER',
+  SYSTEM: 'SYSTEM'
+} as const;
+
+export type ObserverTypeType = typeof ObserverType[keyof typeof ObserverType];
+
+export interface TestCaseObserver {
+  id: string;
+  testCaseId: string;
+  projectId?: string;
+  observerType: ObserverTypeType;
+  observerIdentifier: string;
+  watchEvents: string[];
+  notificationChannel?: string;
+  isActive: boolean;
+  lastNotifiedAt?: string;
+  createdAt: string;
+}
+
+// Agent Notifications
+export const AgentNotificationType = {
+  TASK_ASSIGNED: 'TASK_ASSIGNED',
+  TASK_COMPLETED: 'TASK_COMPLETED',
+  APPROVAL_REQUIRED: 'APPROVAL_REQUIRED',
+  BLOCKED: 'BLOCKED',
+  MENTIONED: 'MENTIONED',
+  DELEGATED: 'DELEGATED',
+  STATUS_CHANGED: 'STATUS_CHANGED'
+} as const;
+
+export type AgentNotificationTypeType = typeof AgentNotificationType[keyof typeof AgentNotificationType];
+
+export const AgentNotificationPriority = {
+  LOW: 'LOW',
+  NORMAL: 'NORMAL',
+  HIGH: 'HIGH',
+  URGENT: 'URGENT'
+} as const;
+
+export type AgentNotificationPriorityType = typeof AgentNotificationPriority[keyof typeof AgentNotificationPriority];
+
+export const AgentNotificationStatus = {
+  PENDING: 'PENDING',
+  SENT: 'SENT',
+  READ: 'READ',
+  ACKNOWLEDGED: 'ACKNOWLEDGED',
+  DISMISSED: 'DISMISSED'
+} as const;
+
+export type AgentNotificationStatusType = typeof AgentNotificationStatus[keyof typeof AgentNotificationStatus];
+
+export const AgentNotificationTypeLabels: Record<AgentNotificationTypeType, string> = {
+  [AgentNotificationType.TASK_ASSIGNED]: 'Назначена задача',
+  [AgentNotificationType.TASK_COMPLETED]: 'Задача завершена',
+  [AgentNotificationType.APPROVAL_REQUIRED]: 'Требуется утверждение',
+  [AgentNotificationType.BLOCKED]: 'Заблокировано',
+  [AgentNotificationType.MENTIONED]: 'Упомянуто',
+  [AgentNotificationType.DELEGATED]: 'Делегировано',
+  [AgentNotificationType.STATUS_CHANGED]: 'Статус изменён'
+};
+
+export const NotificationTypeLabels: Record<NotificationTypeType, string> = {
+  [NotificationType.SUCCESS]: 'Успех',
+  [NotificationType.ERROR]: 'Ошибка',
+  [NotificationType.WARNING]: 'Предупреждение',
+  [NotificationType.INFO]: 'Информация',
+  [NotificationType.APPROVAL_REQUIRED]: 'Требуется утверждение',
+  [NotificationType.APPROVAL_GRANTED]: 'Утверждено',
+  [NotificationType.APPROVAL_REJECTED]: 'Отклонено',
+  [NotificationType.PIPELINE_COMPLETED]: 'Pipeline завершён',
+  [NotificationType.PIPELINE_FAILED]: 'Pipeline провален',
+  [NotificationType.SYSTEM]: 'Система'
+};
+
+export const NotificationStatusLabels: Record<AgentNotificationStatusType, string> = {
+  [AgentNotificationStatus.PENDING]: 'Ожидает',
+  [AgentNotificationStatus.SENT]: 'Отправлено',
+  [AgentNotificationStatus.READ]: 'Прочитано',
+  [AgentNotificationStatus.ACKNOWLEDGED]: 'Подтверждено',
+  [AgentNotificationStatus.DISMISSED]: 'Отклонено'
+};
+
+export interface AgentNotification {
+  id: string;
+  agentName: string;
+  testCaseId?: string;
+  projectId?: string;
+  notificationType: AgentNotificationTypeType;
+  title: string;
+  message?: string;
+  priority: AgentNotificationPriorityType;
+  status: AgentNotificationStatusType;
+  context?: Record<string, unknown>;
+  actionUrl?: string;
+  sentAt?: string;
+  readAt?: string;
+  acknowledgedAt?: string;
+  createdAt: string;
+}
+
+// Agent Coverage Matrix
+export interface AgentCoverageMatrix {
+  agentName: string;
+  projectId: string;
+  projectName: string;
+  assignedCount: number;
+  activeCount: number;
+  automatedCount: number;
+  approvedCount: number;
+}
+
+// Request/Response Types
+export interface CreateAgentMappingRequest {
+  agentName: string;
+  testCaseId: string;
+  projectId?: string;
+  role?: AgentRoleType;
+  autoAssigned?: boolean;
+  assignmentCriteria?: Record<string, unknown>;
+}
+
+export interface CreateDelegationRequest {
+  delegateAgent: string;
+  testCaseId?: string;
+  projectId?: string;
+  taskType: string;
+  taskDescription?: string;
+  priority?: number;
+  dueAt?: string;
+  context?: Record<string, unknown>;
+  delegationReason?: string;
+}
+
+export interface CreateApprovalWorkflowRequest {
+  testCaseId?: string;
+  draftId?: string;
+  projectId?: string;
+  workflowType: WorkflowTypeType;
+  approvingAgent?: string;
+  approvalType?: ApprovalType2Type;
+  priority?: number;
+  context?: Record<string, unknown>;
+}
+
+export interface ApproveWorkflowRequest {
+  decision: 'APPROVED' | 'REJECTED';
+  notes?: string;
+  rejectionReason?: string;
+}
+
+export interface CreateRecommendationRequest {
+  recommendedTestCaseId: string;
+  projectId?: string;
+  recommendationType: RecommendationTypeType;
+  confidenceScore?: number;
+  reason?: string;
+}
+
+export interface CreateObserverRequest {
+  testCaseId: string;
+  projectId?: string;
+  observerType: ObserverTypeType;
+  observerIdentifier: string;
+  watchEvents?: string[];
+  notificationChannel?: string;
+}
+
+export interface UpdateRecommendationFeedbackRequest {
+  isRelevant: boolean;
+  feedbackNote?: string;
+}
+
+// Collaboration Dashboard
+export interface CollaborationDashboard {
+  activeMappings: number;
+  pendingDelegations: number;
+  pendingApprovals: number;
+  recentEvents: CollaborationTimelineEvent[];
+  agentNotifications: AgentNotification[];
+  topContributors: Array<{
+    agentName: string;
+    taskCount: number;
+    successRate: number;
+  }>;
+}
+
+// ==================== Integration Types ====================
+
+export const IntegrationType = {
+  JIRA: 'JIRA',
+  CONFLUENCE: 'CONFLUENCE',
+  CICD: 'CICD'
+} as const;
+
+export type IntegrationTypeType = typeof IntegrationType[keyof typeof IntegrationType];
+
+export const IntegrationTypeLabels: Record<IntegrationTypeType, string> = {
+  [IntegrationType.JIRA]: 'Jira',
+  [IntegrationType.CONFLUENCE]: 'Confluence',
+  [IntegrationType.CICD]: 'CI/CD'
+};
+
+export interface AgentIntegrationConfig {
+  id: string;
+  projectId?: string;
+  integrationType: IntegrationTypeType;
+  configName: string;
+  baseUrl: string;
+  apiKeyEncrypted?: string;
+  username?: string;
+  authTokenEncrypted?: string;
+  settings?: Record<string, unknown>;
+  isActive: boolean;
+  webhookUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TestCaseJiraLink {
+  id: string;
+  testCaseId: string;
+  projectId?: string;
+  jiraIssueKey: string;
+  jiraIssueType?: string;
+  jiraStatus?: string;
+  jiraPriority?: string;
+  jiraUrl?: string;
+  linkType: 'BLOCKED_BY' | 'VALIDATES' | 'COVERS' | 'DUPLICATES';
+  syncStatus: 'SYNCED' | 'PENDING' | 'ERROR';
+  lastSyncAt?: string;
+  syncError?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const CicdProvider = {
+  GITHUB_ACTIONS: 'GITHUB_ACTIONS',
+  GITLAB_CI: 'GITLAB_CI',
+  JENKINS: 'JENKINS',
+  TEAMCITY: 'TEAMCITY'
+} as const;
+
+export type CicdProviderType = typeof CicdProvider[keyof typeof CicdProvider];
+
+export const CicdProviderLabels: Record<CicdProviderType, string> = {
+  [CicdProvider.GITHUB_ACTIONS]: 'GitHub Actions',
+  [CicdProvider.GITLAB_CI]: 'GitLab CI',
+  [CicdProvider.JENKINS]: 'Jenkins',
+  [CicdProvider.TEAMCITY]: 'TeamCity'
+};
+
+export interface TestExecutionLog {
+  id: string;
+  testCaseId: string;
+  projectId?: string;
+  executionId: string;
+  cicdProvider?: CicdProviderType;
+  pipelineName?: string;
+  runUrl?: string;
+  startedAt: string;
+  finishedAt?: string;
+  durationMs?: number;
+  status: 'RUNNING' | 'PASSED' | 'FAILED' | 'SKIPPED' | 'ERROR';
+  exitCode?: number;
+  totalTests?: number;
+  passedTests?: number;
+  failedTests?: number;
+  skippedTests?: number;
+  errorMessage?: string;
+  stackTrace?: string;
+  triggeredByAgent?: string;
+  createdAt: string;
+}
+
+export const ExecutionStatusLabels: Record<string, string> = {
+  RUNNING: 'Выполняется',
+  PASSED: 'Пройден',
+  FAILED: 'Провален',
+  SKIPPED: 'Пропущен',
+  ERROR: 'Ошибка'
+};
+
+export interface AgentEditLock {
+  id: string;
+  testCaseId: string;
+  agentName: string;
+  lockType: 'EDIT' | 'VIEW';
+  lockToken: string;
+  expiresAt: string;
+  lockedFields?: string[];
+  lockReason?: string;
+  createdAt: string;
+}
+
+// Create Integration Request
+export interface CreateIntegrationConfigRequest {
+  projectId?: string;
+  integrationType: IntegrationTypeType;
+  configName: string;
+  baseUrl: string;
+  apiKeyEncrypted?: string;
+  username?: string;
+  authTokenEncrypted?: string;
+  settings?: Record<string, unknown>;
+  webhookUrl?: string;
+}
+
+// Create Jira Link Request
+export interface CreateJiraLinkRequest {
+  testCaseId: string;
+  projectId?: string;
+  jiraIssueKey: string;
+  jiraIssueType?: string;
+  jiraStatus?: string;
+  jiraPriority?: string;
+  jiraUrl?: string;
+  linkType: 'BLOCKED_BY' | 'VALIDATES' | 'COVERS' | 'DUPLICATES';
+}
+
+// Create Execution Log Request
+export interface CreateExecutionLogRequest {
+  testCaseId: string;
+  projectId?: string;
+  executionId: string;
+  cicdProvider?: CicdProviderType;
+  pipelineName?: string;
+  runUrl?: string;
+  startedAt: string;
+  finishedAt?: string;
+  durationMs?: number;
+  status: 'RUNNING' | 'PASSED' | 'FAILED' | 'SKIPPED' | 'ERROR';
+  exitCode?: number;
+  totalTests?: number;
+  passedTests?: number;
+  failedTests?: number;
+  skippedTests?: number;
+  errorMessage?: string;
+  stackTrace?: string;
+  triggeredByAgent?: string;
 }

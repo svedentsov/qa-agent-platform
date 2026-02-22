@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.SECURITY, tags = {"auth-tests", "security-testing", "rest-assured", "test-generation"})
 @RequiredArgsConstructor
 public class AuthTestBuilderAgent implements ToolAgent {
 

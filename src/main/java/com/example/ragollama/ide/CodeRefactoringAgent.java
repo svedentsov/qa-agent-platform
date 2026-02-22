@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.ARCHITECTURE, tags = {"refactoring", "diff", "code-analysis"})
 @RequiredArgsConstructor
 public class CodeRefactoringAgent implements ToolAgent {
 

@@ -43,6 +43,9 @@ import java.util.Optional;
         "com.example.ragollama.agent.metrics.domain",
         "com.example.ragollama.agent.dynamic",
         "com.example.ragollama.agent.finops.domain",
+        "com.example.ragollama.agent.history",
+        "com.example.ragollama.agent.orchestration.repository",
+        "com.example.ragollama.agent.pipelines.core.repository",
         "com.example.ragollama.evaluation.domain",
         "com.example.ragollama.shared.task",
         "com.example.ragollama.web",
@@ -54,6 +57,7 @@ import java.util.Optional;
         "com.example.ragollama.integrations.domain",
         "com.example.ragollama.knowledge.domain",
         "com.example.ragollama.knowledge.repository",
+        "com.example.ragollama.knowledge.traceability",
         "com.example.ragollama.testcases.domain"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
@@ -89,7 +93,10 @@ public class R2dbcPersistenceConfig {
                 new ListComputableGraphNodeToJsonConverter(objectMapper),
                 new JsonToListComputableGraphNodeConverter(objectMapper),
                 new ListAttachmentsToJsonConverter(objectMapper),
-                new JsonToListAttachmentsConverter(objectMapper)
+                new JsonToListAttachmentsConverter(objectMapper),
+                // Конвертеры для String[] <-> text[] (PostgreSQL array)
+                new StringArrayWritingConverter(),
+                new StringArrayReadingConverter()
         );
         return R2dbcCustomConversions.of(PostgresDialect.INSTANCE, converters);
     }
@@ -320,6 +327,46 @@ public class R2dbcPersistenceConfig {
             } catch (IOException e) {
                 return Collections.emptyList();
             }
+        }
+    }
+
+    /**
+     * Конвертер для записи String[] в PostgreSQL text[].
+     */
+    @WritingConverter
+    private static class StringArrayWritingConverter implements Converter<String[], Object> {
+        @Override
+        public Object convert(@NonNull String[] source) {
+            // Возвращаем массив как есть - r2dbc-postgres умеет работать с массивами нативно
+            return source;
+        }
+    }
+
+    /**
+     * Конвертер для чтения PostgreSQL text[] в String[].
+     */
+    @ReadingConverter
+    private static class StringArrayReadingConverter implements Converter<Object, String[]> {
+        @Override
+        public String[] convert(@NonNull Object source) {
+            if (source instanceof String[] strings) {
+                return strings;
+            }
+            if (source instanceof String str) {
+                // Если пришла строка, парсим как массив PostgreSQL
+                if (str.isBlank() || "null".equalsIgnoreCase(str.trim())) {
+                    return new String[0];
+                }
+                // Парсинг PostgreSQL array формата {elem1,elem2}
+                if (str.startsWith("{") && str.endsWith("}")) {
+                    String content = str.substring(1, str.length() - 1);
+                    if (content.isEmpty()) {
+                        return new String[0];
+                    }
+                    return content.split(",");
+                }
+            }
+            return new String[0];
         }
     }
 }

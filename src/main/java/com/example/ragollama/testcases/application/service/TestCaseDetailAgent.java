@@ -9,12 +9,14 @@ import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
@@ -38,6 +40,7 @@ public class TestCaseDetailAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
+    private final TestCaseRepository testCaseRepository;
 
     @Override
     public String getName() {
@@ -70,13 +73,21 @@ public class TestCaseDetailAgent implements ToolAgent {
                     String summary = String.format("Создано %d тест-кейсов", testCases.size());
                     log.info("{} из черновика {}", summary, draftId);
 
+                    // Извлекаем только ID тест-кейсов, чтобы избежать проблем сериализации Json полей
+                    List<String> testCaseIds = testCases.stream()
+                            .map(tc -> tc.getId().toString())
+                            .toList();
+
                     return new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
                             summary,
                             Map.of(
-                                    "testCases", testCases,
-                                    "count", testCases.size()
+                                    "testCaseIds", testCaseIds,
+                                    "count", testCases.size(),
+                                    "draftId", draftId,
+                                    "projectId", projectId,
+                                    "sourceId", sourceId
                             )
                     );
                 })
@@ -95,86 +106,126 @@ public class TestCaseDetailAgent implements ToolAgent {
             List<Map<String, Object>> items, String sourceContent,
             String projectId, String sourceId, String draftId) {
 
-        return Mono.fromCallable(() -> {
-            List<TestCase> testCases = new java.util.ArrayList<>();
+        log.info("Начинаем генерацию {} тест-кейсов для черновика {}", items.size(), draftId);
 
-            for (Map<String, Object> item : items) {
-                String itemTitle = (String) item.get("title");
-                String itemDesc = (String) item.get("description");
-                String priority = (String) item.getOrDefault("priority", "MEDIUM");
+        // Последовательная обработка элементов с немедленным сохранением успешных
+        return Flux.fromIterable(items)
+                .index() // Добавляем индекс для логирования
+                .concatMap(tuple -> {
+                    long index = tuple.getT1();
+                    Map<String, Object> item = tuple.getT2();
+                    String itemTitle = (String) item.get("title");
+                    String itemDesc = (String) item.get("description");
+                    String priority = (String) item.getOrDefault("priority", "MEDIUM");
 
-                try {
-                    TestCase testCase = generateSingleTestCase(
-                            itemTitle, itemDesc, sourceContent,
-                            projectId, sourceId, draftId, priority
-                    );
-                    testCases.add(testCase);
-                } catch (Exception e) {
-                    log.error("Ошибка генерации тест-кейса для '{}': {}", itemTitle, e.getMessage());
-                }
-            }
+                    log.info("[{} / {}] Обработка пункта: '{}'", index + 1, items.size(), itemTitle);
 
-            return testCases;
-        }).flatMap(Mono::just);
+                    return generateSingleTestCaseReactive(itemTitle, itemDesc, sourceContent,
+                                    projectId, sourceId, draftId, priority)
+                            // Таймаут на всю операцию генерации одного тест-кейса
+                            .timeout(java.time.Duration.ofMinutes(2))
+                            // При успешной генерации - сразу сохраняем в БД
+                            .flatMap(testCase -> testCaseRepository.save(testCase)
+                                    .doOnSuccess(saved -> log.info("[{} / {}] Сохранен тест-кейс '{}'",
+                                            index + 1, items.size(), saved.getTitle()))
+                            )
+                            .doOnError(e -> log.error("[{} / {}] Ошибка при обработке '{}': {}",
+                                    index + 1, items.size(), itemTitle, e.getMessage(), e))
+                            .onErrorResume(e -> {
+                                // Любая ошибка - пропускаем элемент и продолжаем с остальными
+                                log.warn("[{} / {}] Пропускаем пункт '{}' из-за ошибки",
+                                        index + 1, items.size(), itemTitle);
+                                return Mono.empty();
+                            })
+                            .doFinally(sig -> log.debug("[{} / {}] Завершена обработка '{}' (сигнал: {})",
+                                    index + 1, items.size(), itemTitle, sig));
+                })
+                .collectList()
+                .doOnNext(saved -> log.info("Завершено. Успешно создано и сохранено {} тест-кейсов из {} пунктов черновика",
+                        saved.size(), items.size()));
     }
 
-    private TestCase generateSingleTestCase(String itemTitle, String itemDesc, String sourceContent,
-                                            String projectId, String sourceId, String draftId, String priority) throws Exception {
-        String promptText = promptService.render("testCaseDetailPrompt", Map.of(
-                "checklist_item", itemTitle + ": " + itemDesc,
-                "feature_description", sourceContent,
-                "context", "Создано из чек-листа"
-        ));
+    private Mono<TestCase> generateSingleTestCaseReactive(String itemTitle, String itemDesc,
+                                                           String sourceContent, String projectId,
+                                                           String sourceId, String draftId, String priority) {
+        log.debug("Генерация тест-кейса для: {}", itemTitle);
 
-        var result = llmClient.callChat(new Prompt(promptText), ModelCapability.BALANCED, true).block();
-        if (result == null) {
-            throw new RuntimeException("LLM вернул пустой ответ");
-        }
+        return promptService.renderAsync("testCaseDetailPrompt", Map.of(
+                        "checklist_item", itemTitle + ": " + itemDesc,
+                        "feature_description", sourceContent,
+                        "context", "Создано из чек-листа"
+                ))
+                .flatMap(promptText -> {
+                    log.debug("Отправка запроса к LLM для: {}", itemTitle);
+                    return llmClient.callChat(new Prompt(promptText), ModelCapability.BALANCED, true);
+                })
+                .flatMap(result -> {
+                    if (result == null) {
+                        return Mono.error(new RuntimeException("LLM вернул пустой ответ"));
+                    }
 
-        String jsonResponse = result.getT1();
-        Map<String, Object> tcData = parseAndValidateTestCaseResponse(jsonResponse);
+                    String jsonResponse = result.getT1();
+                    log.debug("Получен ответ от LLM для: {} (длина: {})", itemTitle, jsonResponse.length());
 
-        TestCase.TestType type = parseTestType((String) tcData.get("type"));
-        TestCase.Priority testPriority = parsePriority(priority);
+                    return Mono.fromCallable(() -> parseAndValidateTestCaseResponse(jsonResponse))
+                            .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+                })
+                .flatMap(tcData -> {
+                    log.debug("Успешно распарсен тест-кейс: {}", tcData.get("title"));
 
-        // Парсинг шагов с поддержкой новой структуры (объекты с testData и expectedResult)
-        List<TestCaseStep> steps = parseSteps(tcData.get("steps"));
-        @SuppressWarnings("unchecked")
-        List<String> preconditions = (List<String>) tcData.getOrDefault("preconditions", List.of());
-        @SuppressWarnings("unchecked")
-        Map<String, Object> testData = (Map<String, Object>) tcData.get("testData");
+                    TestCase.TestType type = parseTestType((String) tcData.get("type"));
+                    TestCase.Priority testPriority = parsePriority(priority);
 
-        String stepsJson;
-        String testDataJson;
-        String tagsJson = "[]";
-        try {
-            stepsJson = objectMapper.writeValueAsString(steps);
-            testDataJson = objectMapper.writeValueAsString(testData);
-        } catch (Exception e) {
-            throw new RuntimeException("Ошибка сериализации JSON полей", e);
-        }
+                    // Парсинг шагов с поддержкой новой структуры (объекты с testData и expectedResult)
+                    List<TestCaseStep> steps = parseSteps(tcData.get("steps"));
+                    @SuppressWarnings("unchecked")
+                    List<String> preconditions = (List<String>) tcData.getOrDefault("preconditions", List.of());
 
-        return TestCase.builder()
-                .projectId(UUID.fromString(projectId))
-                .sourceId(UUID.fromString(sourceId))
-                .checklistDraftId(UUID.fromString(draftId))
-                .title((String) tcData.get("title"))
-                .description(itemDesc)
-                .type(type)
-                .priority(testPriority)
-                .status(TestCase.TestCaseStatus.DRAFT)
-                .preconditions(String.join("\n", preconditions))
-                .stepsJson(Json.of(stepsJson))
-                .expectedResult((String) tcData.get("expectedResult"))
-                .testDataJson(Json.of(testDataJson))
-                .tagsJson(Json.of(tagsJson))
-                .automated(false)
-                .createdBy("test-case-detail-agent")
-                .createdAt(OffsetDateTime.now())
-                .updatedAt(OffsetDateTime.now())
-                .build();
+                    // Обработка testData - может быть Map или String
+                    Object testDataRaw = tcData.get("testData");
+                    Map<String, Object> testData;
+                    if (testDataRaw instanceof Map<?, ?>) {
+                        testData = (Map<String, Object>) testDataRaw;
+                    } else if (testDataRaw instanceof String) {
+                        testData = Map.of("value", testDataRaw);
+                    } else {
+                        testData = Map.of();
+                    }
+
+                    String stepsJson;
+                    String testDataJson;
+                    try {
+                        stepsJson = objectMapper.writeValueAsString(steps);
+                        testDataJson = objectMapper.writeValueAsString(testData);
+                    } catch (Exception e) {
+                        return Mono.error(new RuntimeException("Ошибка сериализации JSON полей", e));
+                    }
+
+                    TestCase testCase = TestCase.builder()
+                            .projectId(UUID.fromString(projectId))
+                            .sourceId(UUID.fromString(sourceId))
+                            .checklistDraftId(UUID.fromString(draftId))
+                            .title((String) tcData.get("title"))
+                            .description(itemDesc)
+                            .type(type)
+                            .priority(testPriority)
+                            .status(TestCase.TestCaseStatus.DRAFT)
+                            .preconditions(String.join("\n", preconditions))
+                            .stepsJson(Json.of(stepsJson))
+                            .expectedResult((String) tcData.get("expectedResult"))
+                            .testDataJson(Json.of(testDataJson))
+                            .automated(false)
+                            .createdBy("test-case-detail-agent")
+                            .createdAt(OffsetDateTime.now())
+                            .updatedAt(OffsetDateTime.now())
+                            .build();
+
+                    return Mono.just(testCase);
+                });
     }
 
+
+    @SuppressWarnings("unchecked")
     private Map<String, Object> parseAndValidateTestCaseResponse(String jsonResponse) {
         if (jsonResponse == null || jsonResponse.trim().isEmpty()) {
             throw new IllegalArgumentException("Пустой ответ от LLM");
@@ -184,9 +235,28 @@ public class TestCaseDetailAgent implements ToolAgent {
             if (cleanedJson.isEmpty()) {
                 throw new IllegalArgumentException("Не найден JSON блок в ответе LLM");
             }
-            @SuppressWarnings("unchecked")
-            Map<String, Object> result = objectMapper.readValue(cleanedJson, Map.class);
-            return result;
+
+            // Сначала парсим как Object, чтобы определить тип
+            Object parsed = objectMapper.readValue(cleanedJson, Object.class);
+
+            if (parsed instanceof List<?>) {
+                // Если массив, берем первый элемент
+                List<?> list = (List<?>) parsed;
+                if (list.isEmpty()) {
+                    throw new IllegalArgumentException("LLM вернул пустой массив");
+                }
+                Object first = list.get(0);
+                if (first instanceof Map<?, ?>) {
+                    return (Map<String, Object>) first;
+                } else {
+                    throw new IllegalArgumentException("Первый элемент массива не является объектом");
+                }
+            } else if (parsed instanceof Map<?, ?>) {
+                // Обычный объект
+                return (Map<String, Object>) parsed;
+            } else {
+                throw new IllegalArgumentException("Ответ LLM не является объектом или массивом");
+            }
         } catch (Exception e) {
             throw new RuntimeException("Не удалось распарсить тест-кейс: " + e.getMessage(), e);
         }
@@ -227,9 +297,9 @@ public class TestCaseDetailAgent implements ToolAgent {
                 if (stepObj instanceof Map<?, ?>) {
                     // Новый формат: объект с полями step, testData, expectedResult
                     Map<String, Object> stepMap = (Map<String, Object>) stepObj;
-                    String step = (String) stepMap.get("step");
-                    String testData = (String) stepMap.get("testData");
-                    String expectedResult = (String) stepMap.get("expectedResult");
+                    String step = convertToString(stepMap.get("step"));
+                    String testData = convertToString(stepMap.get("testData"));
+                    String expectedResult = convertToString(stepMap.get("expectedResult"));
                     steps.add(new TestCaseStep(step, testData, expectedResult));
                 } else if (stepObj instanceof String) {
                     // Старый формат: просто строка
@@ -239,5 +309,23 @@ public class TestCaseDetailAgent implements ToolAgent {
         }
 
         return steps;
+    }
+
+    /**
+     * Конвертирует значение из LLM в строку (обрабатывает String, Map, List и т.д.)
+     */
+    private String convertToString(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String str) {
+            return str;
+        }
+        // Если это Map или List, конвертируем в JSON строку
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception e) {
+            return value.toString();
+        }
     }
 }

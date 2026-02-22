@@ -12,7 +12,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.UX_UI, tags = {"accessibility", "a11y", "wcag", "audit"})
 @RequiredArgsConstructor
 public class AccessibilityAuditorAgent implements QaAgent {
 

@@ -3,6 +3,8 @@ package com.example.ragollama.testcases.application.service;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.knowledge.domain.KnowledgePage;
+import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.testcases.api.dto.ChecklistDraftResponse;
 import com.example.ragollama.testcases.api.dto.GenerateDraftRequest;
 import com.example.ragollama.testcases.api.dto.GenerateTestCasesRequest;
@@ -10,8 +12,10 @@ import com.example.ragollama.testcases.api.dto.TestCaseResponse;
 import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.entity.TestCase.TestCaseStatus;
 import com.example.ragollama.testcases.domain.entity.TestCaseSource;
 import com.example.ragollama.testcases.domain.entity.TestCaseWorkflow;
+import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -38,6 +42,7 @@ public class TestCaseWorkflowService {
 
     private final TestCaseManagementService managementService;
     private final AgentOrchestratorService orchestratorService;
+    private final KnowledgePageRepository knowledgePageRepository;
     private final ObjectMapper objectMapper;
 
     private static final int MAX_RETRY_ATTEMPTS = 3;
@@ -67,25 +72,56 @@ public class TestCaseWorkflowService {
                     TestCaseWorkflow workflow = entry.getValue();
                     UUID workflowId = workflow.getId();
 
-                    AgentContext context = new AgentContext(Map.of(
-                            TestCaseDraftAgent.SOURCE_CONTENT_KEY, source.getContent(),
-                            TestCaseDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
-                            TestCaseDraftAgent.PROJECT_ID_KEY, source.getProjectId().toString()
-                    ));
-                    context = context.withSessionId(workflowId);
+                    // Получаем content с fallback на загрузку из Knowledge
+                    Mono<String> contentMono;
+                    if (source.getContent() != null && !source.getContent().isBlank()) {
+                        contentMono = Mono.just(source.getContent());
+                    } else if (source.getKnowledgePageId() != null) {
+                        // Fallback: загружаем content из Knowledge Page
+                        log.info("Content отсутствует в источнике {}, загружаем из Knowledge Page {}",
+                                sourceId, source.getKnowledgePageId());
+                        try {
+                            UUID knowledgePageUuid = UUID.fromString(source.getKnowledgePageId());
+                            contentMono = knowledgePageRepository.findById(knowledgePageUuid)
+                                    .map(KnowledgePage::getContent)
+                                    .switchIfEmpty(Mono.error(new WorkflowException(
+                                            "Knowledge Page не найдена: " + source.getKnowledgePageId())));
+                        } catch (IllegalArgumentException e) {
+                            return Mono.error(new WorkflowException(
+                                    "Неверный формат knowledgePageId: " + source.getKnowledgePageId()));
+                        }
+                    } else {
+                        return Mono.error(new WorkflowException("Источник не содержит контента (content is null)"));
+                    }
 
-                    return orchestratorService.invoke("test-case-draft-generator", context)
-                            .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
-                                    .filter(throwable -> !(throwable instanceof IllegalStateException))
-                                    .doBeforeRetry(retrySignal ->
-                                            log.warn("Повторная попытка генерации черновика (попытка {} из {})",
-                                                    retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
-                            .flatMap(results -> processDraftGenerationResult(results, workflowId, request, initiatedBy))
-                            .onErrorResume(e -> {
-                                log.error("Ошибка генерации черновика после {} попыток: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
-                                return handleWorkflowError(workflowId, initiatedBy, "Ошибка генерации черновика: " + e.getMessage())
-                                        .then(Mono.error(new WorkflowException("Ошибка генерации черновика: " + e.getMessage(), e)));
-                            });
+                    UUID projectId = source.getProjectId();
+                    if (projectId == null) {
+                        return Mono.error(new WorkflowException("Источник не привязан к проекту (projectId is null)"));
+                    }
+
+                    final UUID finalWorkflowId = workflowId;
+                    final UUID finalProjectId = projectId;
+                    return contentMono.flatMap(sourceContent -> {
+                        AgentContext context = new AgentContext(Map.of(
+                                TestCaseDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
+                                TestCaseDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
+                                TestCaseDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
+                        ));
+                        context = context.withSessionId(finalWorkflowId);
+
+                        return orchestratorService.invoke("test-case-draft-generator", context)
+                                .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
+                                        .filter(throwable -> !(throwable instanceof IllegalStateException))
+                                        .doBeforeRetry(retrySignal ->
+                                                log.warn("Повторная попытка генерации черновика (попытка {} из {})",
+                                                        retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
+                                .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, request, initiatedBy))
+                                .onErrorResume(e -> {
+                                    log.error("Ошибка генерации черновика после {} попыток: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
+                                    return handleWorkflowError(finalWorkflowId, initiatedBy, "Ошибка генерации черновика: " + e.getMessage())
+                                            .then(Mono.error(new WorkflowException("Ошибка генерации черновика: " + e.getMessage(), e)));
+                                });
+                    });
                 });
     }
 
@@ -104,22 +140,21 @@ public class TestCaseWorkflowService {
                     .then(Mono.error(new WorkflowException("Ошибка генерации: " + result.summary())));
         }
 
-        ChecklistDraft draft = (ChecklistDraft) result.details().get("draft");
+        // Теперь агент возвращает draftId вместо полного объекта draft
+        String draftIdStr = (String) result.details().get("draftId");
 
-        if (draft == null) {
+        if (draftIdStr == null || draftIdStr.isEmpty()) {
             return handleWorkflowError(workflowId, initiatedBy, "Агент вернул пустой черновик")
                     .then(Mono.error(new WorkflowException("Агент вернул пустой черновик")));
         }
 
-        return managementService.createDraft(draft)
-                .flatMap(savedDraft -> {
-                    UUID draftId = savedDraft.id(); // Исправлено с getId() на id()
-                    return managementService.pauseWorkflow(workflowId,
-                                    request.assignedTo() != null ? request.assignedTo() : initiatedBy,
-                                    "{\"draftId\": \"" + draftId + "\"}")
-                            .thenReturn(savedDraft);
-                })
-                .doOnSuccess(savedDraft -> log.info("Черновик {} создан, ожидает ревью", savedDraft.id())); // Исправлено с getId() на id()
+        // Загружаем созданный черновик из БД (getDraft возвращает ChecklistDraftResponse)
+        UUID draftId = UUID.fromString(draftIdStr);
+        return managementService.pauseWorkflow(workflowId,
+                        request.assignedTo() != null ? request.assignedTo() : initiatedBy,
+                        "{\"draftId\": \"" + draftId + "\"}")
+                .then(managementService.getDraft(draftId))
+                .doOnSuccess(response -> log.info("Черновик {} создан, ожидает ревью", response.id()));
     }
 
     private Mono<TestCaseWorkflow> handleWorkflowError(UUID workflowId, String assignedTo, String errorMessage) {
@@ -213,50 +248,58 @@ public class TestCaseWorkflowService {
                     .then(Mono.error(new RuntimeException("Ошибка детализации: " + result.summary())));
         }
 
+        // Теперь агент возвращает testCaseIds вместо полных объектов TestCase
         @SuppressWarnings("unchecked")
-        List<TestCase> testCases = (List<TestCase>) result.data().get("testCases");
+        List<String> testCaseIds = (List<String>) result.details().get("testCaseIds");
 
-        return Flux.fromIterable(testCases)
-                .flatMap(tc -> {
-                    // Десериализация JSON полей
-                    List<TestCaseStep> steps = List.of();
-                    Map<String, Object> testData = Map.of();
-                    List<String> tags = List.of();
-                    try {
-                        if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
-                            steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {});
-                        }
-                        if (tc.getTestDataJson() != null && tc.getTestDataJson().asString() != null) {
-                            testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {});
-                        }
-                        if (tc.getTagsJson() != null && tc.getTagsJson().asString() != null) {
-                            tags = objectMapper.readValue(tc.getTagsJson().asString(), new TypeReference<List<String>>() {});
-                        }
-                    } catch (Exception e) {
-                        log.error("Ошибка десериализации JSON полей тест-кейса: {}", e.getMessage());
-                    }
+        if (testCaseIds == null || testCaseIds.isEmpty()) {
+            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул ID тест-кейсов")
+                    .then(Mono.error(new RuntimeException("Агент не вернул ID тест-кейсов")));
+        }
 
-                    var createRequest = new com.example.ragollama.testcases.api.dto.CreateTestCaseRequest(
-                            tc.getProjectId(),
-                            tc.getSourceId(),
-                            tc.getChecklistDraftId(),
-                            tc.getTitle(),
-                            tc.getDescription(),
-                            tc.getType(),
-                            tc.getPriority(),
-                            tc.getStatus(),
-                            tc.getPreconditions(),
-                            steps,
-                            tc.getExpectedResult(),
-                            testData,
-                            tags
-                    );
-                    return managementService.createTestCase(createRequest, "test-case-detail-agent")
-                            .onErrorResume(e -> {
-                                log.error("Ошибка сохранения тест-кейса '{}': {}", tc.getTitle(), e.getMessage());
-                                return Mono.empty();
-                            });
-                })
+        // Загружаем созданные тест-кейсы из БД по их ID
+        return Flux.fromIterable(testCaseIds)
+                .flatMap(testCaseId -> managementService.getTestCaseEntity(UUID.fromString(testCaseId))
+                        .flatMap(tc -> {
+                            // Десериализация JSON полей
+                            List<TestCaseStep> steps = List.of();
+                            Map<String, Object> testData = Map.of();
+                            try {
+                                if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
+                                    steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {});
+                                }
+                                if (tc.getTestDataJson() != null && tc.getTestDataJson().asString() != null) {
+                                    testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {});
+                                }
+                            } catch (Exception e) {
+                                log.error("Ошибка десериализации JSON полей тест-кейса {}: {}", testCaseId, e.getMessage());
+                            }
+
+                            var createRequest = new com.example.ragollama.testcases.api.dto.CreateTestCaseRequest(
+                                    tc.getProjectId(),
+                                    tc.getSourceId(),
+                                    tc.getChecklistDraftId(),
+                                    tc.getTitle(),
+                                    tc.getDescription(),
+                                    tc.getType(),
+                                    tc.getPriority(),
+                                    tc.getStatus(),
+                                    tc.getPreconditions(),
+                                    steps,
+                                    tc.getExpectedResult(),
+                                    testData
+                            );
+                            return managementService.createTestCase(createRequest, "test-case-detail-agent")
+                                    .onErrorResume(e -> {
+                                        log.error("Ошибка сохранения тест-кейса '{}': {}", tc.getTitle(), e.getMessage());
+                                        return Mono.empty();
+                                    });
+                        })
+                        .onErrorResume(e -> {
+                            log.error("Ошибка загрузки тест-кейса {}: {}", testCaseId, e.getMessage());
+                            return Mono.empty();
+                        })
+                )
                 .collectList()
                 .flatMap(savedTestCases -> {
                     return managementService.pauseWorkflow(workflowId,
@@ -281,6 +324,122 @@ public class TestCaseWorkflowService {
                     return managementService.completeWorkflow(workflowId);
                 })
                 .then();
+    }
+
+    // ==================== Автоматические переходы статусов ====================
+
+    /**
+     * Перевод тест-кейса в статус DETAILING при запуске детализации.
+     */
+    public Mono<TestCase> startDetailing(UUID testCaseId, String userName) {
+        log.info("Перевод тест-кейса {} в статус DETAILING by {}", testCaseId, userName);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.DRAFT)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.DETAILING);
+                    tc.setUpdatedBy(userName);
+                    return managementService.saveTestCaseEntity(tc);
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или не в статусе DRAFT")));
+    }
+
+    /**
+     * Перевод в PENDING_APPROVAL после генерации/детализации.
+     */
+    public Mono<TestCase> submitForApproval(UUID testCaseId, UUID approvalId, String userName) {
+        log.info("Перевод тест-кейса {} в статус PENDING_APPROVAL by {}", testCaseId, userName);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.DETAILING 
+                            || tc.getStatus() == TestCaseStatus.EDITING)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.PENDING_APPROVAL);
+                    tc.setUpdatedBy(userName);
+                    return managementService.saveTestCaseEntity(tc)
+                            .doOnSuccess(saved -> log.info(
+                                    "Тест-кейс {} переведён в PENDING_APPROVAL, approvalId={}",
+                                    saved.getId(), approvalId));
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или не в статусе DETAILING/EDITING")));
+    }
+
+    /**
+     * Утверждение тест-кейса.
+     */
+    public Mono<TestCase> approve(UUID testCaseId, String approvedBy) {
+        log.info("Утверждение тест-кейса {} by {}", testCaseId, approvedBy);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.APPROVED);
+                    tc.setApprovedBy(approvedBy);
+                    tc.setApprovedAt(java.time.OffsetDateTime.now());
+                    tc.setUpdatedBy(approvedBy);
+                    return managementService.saveTestCaseEntity(tc)
+                            .doOnSuccess(saved -> log.info("Тест-кейс {} утверждён", saved.getId()));
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или не в статусе PENDING_APPROVAL")));
+    }
+
+    /**
+     * Активация утвержденного тест-кейса.
+     */
+    public Mono<TestCase> activate(UUID testCaseId, String userName) {
+        log.info("Активация тест-кейса {} by {}", testCaseId, userName);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.APPROVED)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.ACTIVE);
+                    tc.setUpdatedBy(userName);
+                    return managementService.saveTestCaseEntity(tc)
+                            .doOnSuccess(saved -> log.info("Тест-кейс {} активирован", saved.getId()));
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или не в статусе APPROVED")));
+    }
+
+    /**
+     * Отклонение с возвратом на редактирование.
+     */
+    public Mono<TestCase> reject(UUID testCaseId, String reason, String rejectedBy) {
+        log.info("Отклонение тест-кейса {} by {}. Причина: {}", testCaseId, rejectedBy, reason);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.EDITING);
+                    tc.setUpdatedBy(rejectedBy);
+                    // Сохраняем причину отклонения в метаданных (если есть поле metadata)
+                    return managementService.saveTestCaseEntity(tc)
+                            .doOnSuccess(saved -> log.info("Тест-кейс {} отклонён и возвращён на редактирование", 
+                                    saved.getId()));
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или не в статусе PENDING_APPROVAL")));
+    }
+
+    /**
+     * Перевод тест-кейса в архив.
+     */
+    public Mono<TestCase> archive(UUID testCaseId, String userName) {
+        log.info("Архивирование тест-кейса {} by {}", testCaseId, userName);
+        
+        return managementService.getTestCaseEntity(testCaseId)
+                .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)
+                .flatMap(tc -> {
+                    tc.setStatus(TestCaseStatus.ARCHIVED);
+                    tc.setUpdatedBy(userName);
+                    return managementService.saveTestCaseEntity(tc)
+                            .doOnSuccess(saved -> log.info("Тест-кейс {} архивирован", saved.getId()));
+                })
+                .switchIfEmpty(Mono.error(new WorkflowException(
+                        "Тест-кейс не найден или уже архивирован")));
     }
 
     // ==================== Статистика ====================

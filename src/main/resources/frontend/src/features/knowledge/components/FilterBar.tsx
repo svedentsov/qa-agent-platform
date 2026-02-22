@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { Download, RefreshCw, AlertTriangle, Trash, Settings } from 'lucide-react';
+import { Download, RefreshCw, AlertTriangle, Trash, Settings, Play } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import { TypeFilter, DateFilter } from '../types';
 import styles from '../KnowledgeBase.module.css';
@@ -17,6 +17,7 @@ interface FilterBarProps {
     onBulkReindex: () => void;
     onReindexFailed: () => void;
     onBulkDelete: () => void;
+    onBulkGenerateTests?: () => void;
     onOpenConfig: () => void;
 }
 
@@ -54,6 +55,7 @@ export const FilterBar: FC<FilterBarProps> = ({
     onBulkReindex,
     onReindexFailed,
     onBulkDelete,
+    onBulkGenerateTests,
     onOpenConfig
 }) => {
     return (
@@ -88,6 +90,16 @@ export const FilterBar: FC<FilterBarProps> = ({
                         <Trash size={18} />
                     </button>
                 </Tooltip>
+                {onBulkGenerateTests && (
+                    <Tooltip content={selectedCount > 0 ? `Сгенерировать тесты из ${selectedCount} выбранных` : 'Выберите страницы для генерации тестов'} position="top">
+                        <button
+                            className={`${styles.bulkActionBtn} ${styles.bulkActionAlwaysEnabled} ${styles.bulkGenerateBtn} ${selectedCount > 0 ? styles.bulkGenerateActive : ''}`}
+                            onClick={onBulkGenerateTests}
+                        >
+                            <Play size={18} />
+                        </button>
+                    </Tooltip>
+                )}
             </div>
             <div className={styles.filterRight}>
                 <button className={styles.configBtn} onClick={onOpenConfig}>

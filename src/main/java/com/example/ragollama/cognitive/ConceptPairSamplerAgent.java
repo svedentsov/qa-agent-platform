@@ -11,7 +11,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"concept", "sampling", "knowledge-graph", "neo4j"})
 @RequiredArgsConstructor
 public class ConceptPairSamplerAgent implements ToolAgent {
 

@@ -19,13 +19,16 @@ public class WebSocketConfig {
     private final SymbioteWebSocketHandler symbioteWebSocketHandler;
     @Qualifier("systemStateWebSocketHandler")
     private final WebSocketHandler systemStateWebSocketHandler;
+    @Qualifier("agentCollaborationWebSocketHandler")
+    private final WebSocketHandler agentCollaborationWebSocketHandler;
 
     @Bean
     public HandlerMapping handlerMapping() {
         SimpleUrlHandlerMapping mapping = new SimpleUrlHandlerMapping();
         mapping.setUrlMap(Map.of(
                 "/api/v1/symbiote/analyze", symbioteWebSocketHandler,
-                "/api/v1/state-stream", systemStateWebSocketHandler
+                "/api/v1/state-stream", systemStateWebSocketHandler,
+                "/api/v1/testcases/collaboration/ws", agentCollaborationWebSocketHandler
         ));
         mapping.setOrder(1);
         return mapping;

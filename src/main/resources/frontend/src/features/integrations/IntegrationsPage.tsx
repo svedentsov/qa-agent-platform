@@ -1,6 +1,6 @@
 import React, { FC, useEffect, useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play } from 'lucide-react';
+import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useThemeStore } from '../../state/useThemeStore';
@@ -10,6 +10,7 @@ import { IntegrationTypeModal } from './components/IntegrationTypeModal';
 import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
 import { IntegrationTypeId } from './IntegrationsConfig';
 import { useRouter } from '../../hooks/useRouter';
+import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './IntegrationsPage.module.css';
 import { formatDateTimeFull } from '../../utils/formatters';
 
@@ -129,39 +130,61 @@ export const IntegrationsPage: FC = () => {
         if (pathname === '/integrations/add') navigate('/integrations');
     };
 
-    const containerClass = `${styles.container} ${contentLayout === 'centered' ? styles.centered : ''}`;
+    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+
+    const handleAddClick = () => {
+        setIsTypeModalOpen(true);
+    };
 
     return (
-        <div className={styles.pageWrapper}>
-            <div className={containerClass}>
-                <div role="grid" className={styles.grid}>
-                    <div role="row" className={styles.headerRow}>
-                        <div role="columnheader" className={styles.headerCell}>Название</div>
-                        <div role="columnheader" className={styles.headerCell}>Описание</div>
-                        <div role="columnheader" className={styles.headerCell}>Тип</div>
-                        <div role="columnheader" className={styles.headerCell}>Посл. синх.</div>
-                        <div role="columnheader" className={styles.headerCell}>Статус</div>
-                        <div role="columnheader" className={styles.headerCell}>Артефакты</div>
-                        <div role="columnheader" className={styles.headerCell}>Ошибки</div>
-                        <div role="columnheader" className={`${styles.headerCell} ${styles.actionsHeader}`}>Действия</div>
-                    </div>
-
-                    {isLoading ? (
-                        <div className={styles.loading}>Загрузка...</div>
-                    ) : filteredIntegrations.length > 0 ? (
-                        filteredIntegrations.map(item => (
-                            <IntegrationRow
-                                key={item.id}
-                                integration={item}
-                                onEdit={() => handleEdit(item.id!)}
-                                onDelete={() => { if(confirm('Удалить?')) deleteMutation.mutate(item.id!); }}
-                            />
-                        ))
-                    ) : (
-                        <div className={styles.empty}>
-                            {searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
+        <div className={containerClass}>
+            <div className={sharedStyles.layout}>
+                <div className={sharedStyles.content}>
+                    <div className={sharedStyles.contentInner}>
+                        {/* Page Header */}
+                        <div className={sharedStyles.pageHeader}>
+                            <h1 className={sharedStyles.pageTitle}>Внешние интеграции</h1>
+                            <div className={sharedStyles.pageHeaderActions}>
+                                <button
+                                    className={sharedStyles.primaryButton}
+                                    onClick={handleAddClick}
+                                >
+                                    <Plus size={18} />
+                                    <span>Добавить</span>
+                                </button>
+                            </div>
                         </div>
-                    )}
+
+                        <div role="grid" className={styles.grid}>
+                            <div role="row" className={styles.headerRow}>
+                                <div role="columnheader" className={styles.headerCell}>Название</div>
+                                <div role="columnheader" className={styles.headerCell}>Описание</div>
+                                <div role="columnheader" className={styles.headerCell}>Тип</div>
+                                <div role="columnheader" className={styles.headerCell}>Посл. синх.</div>
+                                <div role="columnheader" className={styles.headerCell}>Статус</div>
+                                <div role="columnheader" className={styles.headerCell}>Артефакты</div>
+                                <div role="columnheader" className={styles.headerCell}>Ошибки</div>
+                                <div role="columnheader" className={`${styles.headerCell} ${styles.actionsHeader}`}>Действия</div>
+                            </div>
+
+                            {isLoading ? (
+                                <div className={styles.loading}>Загрузка...</div>
+                            ) : filteredIntegrations.length > 0 ? (
+                                filteredIntegrations.map(item => (
+                                    <IntegrationRow
+                                        key={item.id}
+                                        integration={item}
+                                        onEdit={() => handleEdit(item.id!)}
+                                        onDelete={() => { if(confirm('Удалить?')) deleteMutation.mutate(item.id!); }}
+                                    />
+                                ))
+                            ) : (
+                                <div className={styles.empty}>
+                                    {searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </div>
 

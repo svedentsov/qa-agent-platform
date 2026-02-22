@@ -21,7 +21,6 @@ public record TestCaseTemplateResponse(
         Map<String, TemplateSection> structure,
         String promptTemplate,
         List<TemplateExample> examples,
-        List<String> tags,
         boolean isDefault,
         boolean isActive,
         String createdBy,

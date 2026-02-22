@@ -89,7 +89,6 @@ export const TestCasesTableRow: React.FC<TestCasesTableRowProps> = ({
   isSelected,
   onSelect,
 }) => {
-
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [contextMenuPosition, setContextMenuPosition] = useState<{ top: number; left: number } | null>(null);
@@ -138,9 +137,22 @@ export const TestCasesTableRow: React.FC<TestCasesTableRowProps> = ({
       case 'title':
         return (
           <>
-            <span className={styles.titleText} title={testCase.title}>
+            <a 
+              href={`/tms/${testCase.id}`} 
+              className={styles.titleLink}
+              title={testCase.title}
+              onClick={(e) => {
+                // Обычный клик - открываем в текущей вкладке через onEdit
+                // Ctrl+Click / Cmd+Click - браузер сам откроет в новой вкладке
+                if (e.ctrlKey || e.metaKey) {
+                  return; // Позволяем браузеру обработать стандартное поведение
+                }
+                e.preventDefault();
+                onEdit(testCase);
+              }}
+            >
               {testCase.title}
-            </span>
+            </a>
             {testCase.tags && testCase.tags.length > 0 && (
               <span className={styles.tags}>
                 {testCase.tags.slice(0, 2).join(', ')}
@@ -195,7 +207,6 @@ export const TestCasesTableRow: React.FC<TestCasesTableRowProps> = ({
         ref={rowRef}
         role="row"
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''}`}
-        onClick={() => onEdit(testCase)}
         onContextMenu={handleContextMenu}
       >
         {/* Checkbox cell */}

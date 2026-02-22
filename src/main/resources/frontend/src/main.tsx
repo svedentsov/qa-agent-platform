@@ -6,6 +6,8 @@ import { Toaster } from 'react-hot-toast';
 
 import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
+import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
+import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
 import { PromptEditorPage } from './features/prompts';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -39,6 +41,8 @@ const queryClient = new QueryClient({
 
 const routes = [
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
+    { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
+    { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
     { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: IntegrationsPageToolbar },
@@ -85,12 +89,13 @@ const PageRouter = () => {
     // Unified интерфейс тест-кейса (создание/редактирование)
     // Создание нового тест-кейса: /tms/new
     if (pathname === '/tms/new') {
-        return <TestCaseUnifiedPage />;
+        return <TestCaseUnifiedPage key="new" />;
     }
 
     // Редактор тест-кейса (создание/редактирование) - /tms/{uuid}/edit
+    // Используем pathname как key, чтобы компонент перемонтировался при переходе с /tms/new
     if (pathname.startsWith('/tms/') && pathname.endsWith('/edit')) {
-        return <TestCaseUnifiedPage />;
+        return <TestCaseUnifiedPage key={pathname} />;
     }
 
     // Перенаправление со старого URL просмотра /tms/{uuid} на /tms/{uuid}/edit

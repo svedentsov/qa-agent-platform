@@ -1,5 +1,6 @@
 package com.example.ragollama.agent.registry;
 
+import com.example.ragollama.agent.AgentCategory;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.QaAgent;
@@ -32,7 +33,7 @@ public class AgentRegistryService {
 
         agentMap.put(name, agent);
         definitionMap.put(name, definition);
-        log.info("Registered agent: {} [{}]", name, definition.level());
+        log.info("Registered agent: {} [{}] category={}", name, definition.level(), definition.category());
     }
 
     public Optional<QaAgent> getAgent(String agentName) {
@@ -49,16 +50,57 @@ public class AgentRegistryService {
         return Map.copyOf(definitionMap);
     }
 
+    /**
+     * Получить всех агентов определенной категории.
+     */
+    public List<AgentDefinition> getAgentsByCategory(AgentCategory category) {
+        return definitionMap.values().stream()
+                .filter(def -> def.category() == category)
+                .sorted(Comparator.comparing(AgentDefinition::name))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Получить все уникальные категории агентов.
+     */
+    public Set<AgentCategory> getUsedCategories() {
+        return definitionMap.values().stream()
+                .map(AgentDefinition::category)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(AgentCategory.class)));
+    }
+
+    /**
+     * Получить количество агентов по категориям.
+     */
+    public Map<AgentCategory, Long> getAgentCountByCategory() {
+        return definitionMap.values().stream()
+                .collect(Collectors.groupingBy(
+                        def -> def.category() != null ? def.category() : AgentCategory.ANALYTICS,
+                        Collectors.counting()
+                ));
+    }
+
     private AgentDefinition createDefinition(QaAgent agent) {
         Class<?> targetClass = AopUtils.getTargetClass(agent);
         AgentMetadata metadata = targetClass.getAnnotation(AgentMetadata.class);
+        
         AgentLevel level = (metadata != null) ? metadata.level() : AgentLevel.L2;
+        AgentCategory category = (metadata != null) ? metadata.category() : AgentCategory.ANALYTICS;
+        List<String> tags = (metadata != null) ? Arrays.asList(metadata.tags()) : List.of();
+        boolean requiresApproval = agent.requiresApproval();
 
         return new AgentDefinition(
                 agent.getName(),
                 agent.getDescription(),
                 targetClass.getName(),
-                level
+                level,
+                category,
+                tags,
+                requiresApproval,
+                null,  // lastRunAt - will be populated from history
+                null,  // createdAt
+                null   // updatedAt
         );
     }
 }

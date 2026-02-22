@@ -66,10 +66,16 @@ public class DocumentIngestionService {
             finalMetadata.put("allowedRoles", request.allowedRoles());
         }
 
+        // Сохраняем ID целевой коллекции в метаданных для последующей привязки
+        if (request.targetCollectionId() != null) {
+            finalMetadata.put("targetCollectionId", request.targetCollectionId().toString());
+        }
+
         return DocumentJob.builder()
                 .sourceName(request.sourceName())
                 .textContent(request.text())
                 .status(JobStatus.PENDING)
+                .sourceType(DocumentJob.SourceType.MANUAL)
                 .metadata(finalMetadata)
                 .build();
     }

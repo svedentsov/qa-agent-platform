@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.annotation.Version;
+// import org.springframework.data.annotation.Version; // Отключен - см. комментарий ниже
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -68,9 +68,11 @@ public class TestCaseWorkflow {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
-    @Version
-    @Builder.Default
-    private Long version = 0L;
+    // Optimistic locking отключен - может вызывать ConcurrentModificationException
+    // при retry-логике в TestCaseWorkflowService
+    // @Version
+    // @Builder.Default
+    // private Long version = 0L;
 
     public enum WorkflowType {
         CHECKLIST_GENERATION,

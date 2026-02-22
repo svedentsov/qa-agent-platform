@@ -1,14 +1,37 @@
 .toolbar {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 1.5rem;
     flex-shrink: 0;
+    background-color: transparent;
     width: 100%;
 }
 
+.titleSection {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+}
+
+.filtersRow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: nowrap;
+    margin-left: auto;
+}
+
 .searchWrapper {
-    flex-grow: 1;
-    max-width: 400px;
+    width: 200px;
+    flex-shrink: 0;
 }
 
 .filterGroup {
@@ -53,4 +76,41 @@
 
 .filterButton:hover:not(.active) {
     color: hsl(var(--foreground));
+}
+
+.categoryFilter {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.categorySelect {
+    appearance: none;
+    background-color: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    min-width: 180px;
+    transition: border-color 0.2s ease;
+}
+
+.categorySelect:hover {
+    border-color: hsl(var(--ring));
+}
+
+.categorySelect:focus {
+    outline: none;
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
+}
+
+.selectIcon {
+    position: absolute;
+    right: 0.5rem;
+    pointer-events: none;
+    color: hsl(var(--muted-foreground));
 }

@@ -71,15 +71,15 @@ public class TestCase {
     @Column("automated_test_id")
     private UUID automatedTestId;
 
-    @Column("tags")
-    private Json tagsJson;
-
     @Column("created_by")
     private String createdBy;
 
     @CreatedDate
     @Column("created_at")
     private OffsetDateTime createdAt;
+
+    @Column("updated_by")
+    private String updatedBy;
 
     @LastModifiedDate
     @Column("updated_at")

@@ -23,7 +23,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"code-parser", "java", "git-blame", "ast"})
 @RequiredArgsConstructor
 public class CodeParserAgent implements ToolAgent {
 

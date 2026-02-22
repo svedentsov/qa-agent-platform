@@ -1,32 +1,42 @@
 import { create } from 'zustand';
-import { AgentDefinition, AgentLevel } from '../../types';
+import { AgentDefinition, AgentLevel, AgentCategory, CategoryInfo, AgentStats } from '../../types';
 import { api } from '../../api';
 
 interface AgentsPageState {
   searchTerm: string;
   levelFilter: AgentLevel | 'ALL';
+  categoryFilter: AgentCategory | 'ALL';
   allAgents: AgentDefinition[];
+  categories: CategoryInfo[];
+  stats: AgentStats | null;
   isLoading: boolean;
   error: Error | null;
   selectedAgent: AgentDefinition | null;
 
   setSearchTerm: (term: string) => void;
   setLevelFilter: (level: AgentLevel | 'ALL') => void;
+  setCategoryFilter: (category: AgentCategory | 'ALL') => void;
   selectAgent: (agent: AgentDefinition | null) => void;
   fetchAgents: () => Promise<void>;
+  fetchCategories: () => Promise<void>;
+  fetchStats: () => Promise<void>;
   resetFilters: () => void;
 }
 
 export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
   searchTerm: '',
   levelFilter: 'ALL',
+  categoryFilter: 'ALL',
   allAgents: [],
+  categories: [],
+  stats: null,
   isLoading: false,
   error: null,
   selectedAgent: null,
 
   setSearchTerm: (term) => set({ searchTerm: term }),
   setLevelFilter: (level) => set({ levelFilter: level }),
+  setCategoryFilter: (category) => set({ categoryFilter: category }),
   selectAgent: (agent) => set({ selectedAgent: agent }),
 
   fetchAgents: async () => {
@@ -41,7 +51,29 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
     }
   },
 
-  resetFilters: () => set({ searchTerm: '', levelFilter: 'ALL', selectedAgent: null }),
+  fetchCategories: async () => {
+    if (get().categories.length > 0) return;
+    
+    try {
+      const categories = await api.getAgentCategories();
+      set({ categories });
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
+    }
+  },
+
+  fetchStats: async () => {
+    if (get().stats) return;
+    
+    try {
+      const stats = await api.getAgentStats();
+      set({ stats });
+    } catch (error) {
+      console.error('Failed to fetch stats:', error);
+    }
+  },
+
+  resetFilters: () => set({ searchTerm: '', levelFilter: 'ALL', categoryFilter: 'ALL', selectedAgent: null }),
 }));
 
 export const useFilteredAgents = () => {
@@ -49,16 +81,22 @@ export const useFilteredAgents = () => {
         let filtered = state.allAgents;
 
         const isLevelFilterActive = state.levelFilter !== 'ALL';
+        const isCategoryFilterActive = state.categoryFilter !== 'ALL';
 
         if (isLevelFilterActive) {
             filtered = filtered.filter(agent => agent.level === state.levelFilter);
+        }
+
+        if (isCategoryFilterActive) {
+            filtered = filtered.filter(agent => agent.category === state.categoryFilter);
         }
 
         if (state.searchTerm) {
             const lowercasedTerm = state.searchTerm.toLowerCase();
             filtered = filtered.filter(agent =>
                 agent.name.toLowerCase().includes(lowercasedTerm) ||
-                agent.description.toLowerCase().includes(lowercasedTerm)
+                agent.description.toLowerCase().includes(lowercasedTerm) ||
+                (agent.tags && agent.tags.some(tag => tag.toLowerCase().includes(lowercasedTerm)))
             );
         }
 
@@ -71,6 +109,8 @@ export const useFilteredAgents = () => {
             isLoading: state.isLoading,
             error: state.error,
             isLevelFilterActive: isLevelFilterActive,
+            isCategoryFilterActive: isCategoryFilterActive,
+            isAnyFilterActive: isLevelFilterActive || isCategoryFilterActive || !!state.searchTerm,
         };
     });
 };

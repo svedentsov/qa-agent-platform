@@ -14,7 +14,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.CODE_GENERATION, tags = {"data-model", "r2dbc", "flyway", "sql"})
 @RequiredArgsConstructor
 public class DataModelAgent implements ToolAgent {
 

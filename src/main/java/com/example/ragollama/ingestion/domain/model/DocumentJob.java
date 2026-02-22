@@ -43,6 +43,18 @@ public class DocumentJob {
     @Column("error_message")
     private String errorMessage;
 
+    /**
+     * ID интеграции (если задача создана из внешней интеграции)
+     */
+    @Column("integration_id")
+    private UUID integrationId;
+
+    /**
+     * Тип источника: MANUAL, INTEGRATION, UPLOAD, API
+     */
+    @Column("source_type")
+    private SourceType sourceType;
+
     @CreatedDate
     @Column("created_at")
     private OffsetDateTime createdAt;
@@ -59,5 +71,12 @@ public class DocumentJob {
     public void markAsFailed(String reason) {
         this.status = JobStatus.FAILED;
         this.errorMessage = reason;
+    }
+
+    public enum SourceType {
+        MANUAL,      // Ручное создание
+        INTEGRATION, // Из внешней интеграции (Confluence, Jira и т.д.)
+        UPLOAD,      // Загрузка файла
+        API          // Через API
     }
 }

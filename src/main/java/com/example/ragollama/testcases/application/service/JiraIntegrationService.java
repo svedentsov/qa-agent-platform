@@ -62,7 +62,6 @@ public class JiraIntegrationService {
                 .preconditions("")
                 .stepsJson(Json.of("[]"))
                 .expectedResult("")
-                .tagsJson(Json.of("[]"))
                 .automated(false)
                 .createdAt(OffsetDateTime.now())
                 .updatedAt(OffsetDateTime.now())

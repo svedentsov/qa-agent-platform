@@ -22,7 +22,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.TESTING, tags = {"root-cause", "rca", "debugging", "failure-analysis"})
 @RequiredArgsConstructor
 public class RootCauseAnalyzerAgent implements ToolAgent {
 

@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.PERFORMANCE, tags = {"rag", "optimization", "performance", "tuning"})
 @RequiredArgsConstructor
 public class RagOptimizerAgent implements ToolAgent {
 

@@ -202,11 +202,46 @@ export interface Page<T> {
 
 export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5' | 'L6';
 
+export type AgentCategory = 
+  | 'SECURITY' 
+  | 'TESTING' 
+  | 'CODE_GENERATION' 
+  | 'ANALYTICS' 
+  | 'ARCHITECTURE' 
+  | 'COMPLIANCE' 
+  | 'DATA' 
+  | 'KNOWLEDGE' 
+  | 'PERFORMANCE' 
+  | 'UX_UI' 
+  | 'INFRASTRUCTURE' 
+  | 'INTEGRATIONS' 
+  | 'INCIDENT_RESPONSE' 
+  | 'STRATEGY';
+
+export interface CategoryInfo {
+  name: AgentCategory;
+  displayName: string;
+  description: string;
+  color: string;
+  icon: string;
+  agentCount: number;
+}
+
+export interface AgentStats {
+  totalAgents: number;
+  byCategory: Record<AgentCategory, number>;
+  byLevel: Record<string, number>;
+  requiresApprovalCount: number;
+}
+
 export interface AgentDefinition {
   name: string;
   description: string;
   implementationClass: string;
   level: AgentLevel;
+  category?: AgentCategory;
+  tags?: string[];
+  requiresApproval?: boolean;
   lastRunAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -245,4 +280,221 @@ export interface OllamaModelDetails {
     modelfile: string;
     parameters: string;
     template: string;
+}
+
+// Agent Execution History types
+export interface AgentExecutionHistoryDto {
+    id: string;
+    agentName: string;
+    pipelineName: string | null;
+    executionId: string | null;
+    status: 'RUNNING' | 'SUCCESS' | 'FAILURE';
+    inputPayload: Record<string, any>;
+    outputResult: Record<string, any>;
+    summary: string | null;
+    errorMessage: string | null;
+    durationMs: number | null;
+    startedAt: string;
+    completedAt: string | null;
+    createdAt: string;
+}
+
+export interface AgentExecutionStats {
+    agentName: string;
+    totalRuns: number;
+    successCount: number;
+    failureCount: number;
+    successRate: number;
+    averageDurationMs: number;
+}
+
+// File Test Generation types
+export interface GenerateTestsFromFileRequest {
+    fileId: string;
+    projectId?: string;
+    testTypes?: string[];
+    count?: number;
+    assignedTo?: string;
+    additionalContext?: string;
+}
+
+export interface GeneratedTestCaseResponse {
+    sourceId: string;
+    draftId?: string;
+    fileName: string;
+    testCases: GeneratedTestCase[];
+    totalCount: number;
+    positiveCount: number;
+    negativeCount: number;
+    boundaryCount: number;
+}
+
+export interface GeneratedTestCase {
+    id: string;
+    title: string;
+    description?: string;
+    type: 'POSITIVE' | 'NEGATIVE' | 'BOUNDARY';
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    preconditions?: string;
+    steps: TestCaseStep[];
+    expectedResult: string;
+    tags?: string[];
+}
+
+export interface TestCaseStep {
+    stepNumber: number;
+    action: string;
+    expectedResult?: string;
+}
+
+// Pipeline types
+export interface PipelineDefinition {
+    name: string;
+    description: string;
+    stages: PipelineStage[];
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export interface PipelineStage {
+    agents: string[];
+    parallel?: boolean;
+}
+
+export type PipelineStatus = 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'PENDING_APPROVAL';
+
+export interface PipelineExecution {
+    id: string;
+    pipelineName: string;
+    status: PipelineStatus;
+    triggeredBy?: string;
+    inputArguments?: Record<string, any>;
+    outputResult?: Record<string, any>;
+    errorMessage?: string;
+    startedAt: string;
+    completedAt?: string;
+    durationMs?: number;
+    stageResults?: StageResult[];
+}
+
+export interface StageResult {
+    stageIndex: number;
+    stageName?: string;
+    agentResults?: AgentStageResult[];
+    startedAt?: string;
+    completedAt?: string;
+    durationMs?: number;
+    status?: PipelineStatus;
+}
+
+export interface AgentStageResult {
+    agentName: string;
+    status?: PipelineStatus;
+    summary?: string;
+    output?: Record<string, any>;
+}
+
+export interface PipelineStats {
+    total: number;
+    completed: number;
+    failed: number;
+    avgDuration: number | null;
+}
+
+// Custom Pipeline types for Builder
+export interface CustomPipeline {
+    id: string;
+    name: string;
+    description?: string;
+    stages: PipelineStageConfig[];
+    createdBy?: string;
+    isTemplate: boolean;
+    tags?: string[];
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface PipelineStageConfig {
+    order: number;
+    agents: AgentConfig[];
+    parallel: boolean;
+}
+
+export interface AgentConfig {
+    agentName: string;
+    description?: string;
+    required: boolean;
+}
+
+// Pipeline Run Template types
+export interface PipelineRunTemplate {
+    id: string;
+    pipelineName: string;
+    templateName: string;
+    description?: string;
+    arguments: Record<string, any>;
+    createdBy?: string;
+    isDefault: boolean;
+    createdAt: string;
+    updatedAt: string;
+}
+
+// Execution Comparison types
+export interface ExecutionComparison {
+    execution1: PipelineExecution;
+    execution2: PipelineExecution;
+    stageDiffs: StageDiff[];
+    outputDiff: Record<string, any>;
+    durationDiffMs: number;
+}
+
+export interface StageDiff {
+    stageIndex: number;
+    status1?: PipelineStatus;
+    status2?: PipelineStatus;
+    durationMs1?: number;
+    durationMs2?: number;
+}
+
+// Traceability Matrix types
+export interface TraceabilityMatrixDto {
+    knowledgePages: KnowledgePageRow[];
+    testCases: TestCaseColumn[];
+    links: Record<string, Record<string, LinkInfo>>;
+    statistics: MatrixStatistics;
+}
+
+export interface KnowledgePageRow {
+    id: string;
+    title: string;
+    collectionId?: string;
+    collectionName?: string;
+    linkedTestsCount: number;
+}
+
+export interface TestCaseColumn {
+    id: string;
+    title: string;
+    status: string;
+    priority: string;
+    linkedDocumentsCount: number;
+}
+
+export interface LinkInfo {
+    id: string;
+    relationType: 'COVERS' | 'VALIDATES' | 'REFERENCES' | 'DEPENDS_ON';
+    confidenceScore?: number;
+    createdByAi: boolean;
+    createdAt: string;
+}
+
+export interface MatrixStatistics {
+    totalKnowledgePages: number;
+    totalTestCases: number;
+    totalLinks: number;
+    coveragePercentage: number;
+    pagesWithoutTests: number;
+    orphanTests: number;
+    aiGeneratedLinks: number;
+    manualLinks: number;
 }

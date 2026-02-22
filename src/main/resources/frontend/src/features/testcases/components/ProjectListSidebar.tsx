@@ -1,4 +1,4 @@
-import React, { useRef, useCallback, useLayoutEffect, RefObject, useMemo } from 'react';
+import React, { useRef, useCallback, useLayoutEffect, RefObject, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
@@ -47,11 +47,37 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     const navListRef = useRef<HTMLUListElement>(null);
     const isContentScrollable = useScrollDetection(contentRef);
 
-    // Fetch projects
+    // Fetch projects - MUST be called before any code that uses 'projects'
     const { data: projects = [], isLoading } = useQuery({
         queryKey: ['testCaseProjects'],
         queryFn: api.getProjects,
     });
+
+    // Drag and drop state
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+    const [isDragging, setIsDragging] = useState(false);
+
+    // Reorder projects state
+    const [orderedProjects, setOrderedProjects] = useState<TestCaseProject[]>([]);
+
+    // Sync ordered projects with fetched projects
+    React.useEffect(() => {
+        if (projects.length > 0 && orderedProjects.length === 0) {
+            setOrderedProjects(projects);
+        } else if (projects.length !== orderedProjects.length) {
+            setOrderedProjects(projects);
+        }
+    }, [projects, orderedProjects.length]);
+
+    // Use ordered projects for display, fallback to filteredProjects
+    const displayProjects = searchTerm.trim() 
+        ? orderedProjects.filter(
+            (p: TestCaseProject) =>
+                p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()))
+          )
+        : orderedProjects;
 
     // Delete project mutation
     const deleteMutation = useMutation({
@@ -65,16 +91,104 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
         },
     });
 
-    // Filter projects based on search term
-    const filteredProjects = useMemo(() => {
-        if (!searchTerm.trim()) return projects;
-        const term = searchTerm.toLowerCase();
-        return projects.filter(
-            (p: TestCaseProject) =>
-                p.name.toLowerCase().includes(term) ||
-                (p.description && p.description.toLowerCase().includes(term))
-        );
-    }, [projects, searchTerm]);
+    // Track last reorder request to prevent duplicates
+    const lastReorderRef = useRef<string>('');
+    
+    // Reorder projects mutation
+    const reorderMutation = useMutation({
+        mutationFn: async (projectIds: string[]) => {
+            // Prevent duplicate requests
+            const requestKey = projectIds.join(',');
+            if (lastReorderRef.current === requestKey) {
+                console.log('Skipping duplicate reorder request:', requestKey);
+                return;
+            }
+            lastReorderRef.current = requestKey;
+            
+            console.log('Reordering projects:', projectIds);
+            try {
+                await api.reorderProjects(projectIds);
+                console.log('Reorder success');
+            } catch (err) {
+                console.error('Reorder failed:', err);
+                lastReorderRef.current = ''; // Reset on error to allow retry
+                throw err;
+            }
+        },
+        onSuccess: () => {
+            lastReorderRef.current = '';
+            toast.success('Порядок проектов сохранён');
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+        },
+        onError: (error: any) => {
+            console.error('Reorder error details:', error);
+            lastReorderRef.current = '';
+            const message = error?.responseBody?.message || error?.message || 'Неизвестная ошибка';
+            toast.error(`Ошибка сохранения порядка: ${message}`);
+        },
+    });
+
+    // Drag handlers
+    const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
+        setDraggedIndex(index);
+        setIsDragging(true);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', index.toString());
+    }, []);
+
+    const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (draggedIndex !== null && draggedIndex !== index) {
+            setDragOverIndex(index);
+        }
+    }, [draggedIndex]);
+
+    const handleDragEnter = useCallback((e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        if (draggedIndex !== null && draggedIndex !== index) {
+            setDragOverIndex(index);
+        }
+    }, [draggedIndex]);
+
+    const handleDragLeave = useCallback((e: React.DragEvent) => {
+        // Only clear if leaving the list entirely
+        const relatedTarget = e.relatedTarget as HTMLElement;
+        if (!relatedTarget || !e.currentTarget.contains(relatedTarget)) {
+            setDragOverIndex(null);
+        }
+    }, []);
+
+    const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === dropIndex) {
+            setDraggedIndex(null);
+            setDragOverIndex(null);
+            setIsDragging(false);
+            return;
+        }
+
+        // Reorder projects
+        const newOrdered = [...orderedProjects];
+        const [draggedItem] = newOrdered.splice(draggedIndex, 1);
+        newOrdered.splice(dropIndex, 0, draggedItem);
+        
+        setOrderedProjects(newOrdered);
+
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+        setIsDragging(false);
+        
+        // Сохраняем порядок проектов на сервере
+        const projectIds = newOrdered.map(p => p.id);
+        reorderMutation.mutate(projectIds);
+    }, [draggedIndex, orderedProjects, reorderMutation]);
+
+    const handleDragEnd = useCallback(() => {
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+        setIsDragging(false);
+    }, []);
 
     const handleDeleteProject = useCallback((projectId: string) => {
         const project = projects.find(p => p.id === projectId);
@@ -131,17 +245,46 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
                     </div>
                 )}
 
-                {!isLoading && filteredProjects.length === 0 && (
+                {!isLoading && displayProjects.length === 0 && (
                     <div className={styles.emptyState}>
                         <small>{searchTerm ? 'Проекты не найдены.' : 'Нет проектов.'}</small>
                     </div>
                 )}
 
-                {!isLoading && filteredProjects.length > 0 && (
+                {!isLoading && displayProjects.length > 0 && (
                     <div className={styles.navListWrapper}>
-                        <ul ref={navListRef} className={styles.navList}>
-                            {filteredProjects.map(project => (
-                                <li key={project.id} data-highlight-id={project.id}>
+                        <ul 
+                            ref={navListRef} 
+                            className={`${styles.navList} ${isDragging ? styles.dragging : ''}`}
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'move';
+                            }}
+                            onDragLeave={handleDragLeave}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                handleDrop(e, displayProjects.length);
+                            }}
+                        >
+                            {displayProjects.map((project, index) => (
+                                <li 
+                                    key={project.id} 
+                                    data-highlight-id={project.id}
+                                    draggable={!searchTerm.trim()}
+                                    onDragStart={(e) => handleDragStart(e, index)}
+                                    onDragOver={(e) => handleDragOver(e, index)}
+                                    onDragEnter={(e) => handleDragEnter(e, index)}
+                                    onDrop={(e) => {
+                                        e.stopPropagation();
+                                        handleDrop(e, index);
+                                    }}
+                                    onDragEnd={handleDragEnd}
+                                    className={`
+                                        ${styles.draggable}
+                                        ${draggedIndex === index ? styles.draggingItem : ''}
+                                        ${dragOverIndex === index ? styles.dragOver : ''}
+                                    `}
+                                >
                                     <ProjectListItem
                                         project={project}
                                         isActive={project.id === currentProjectId}

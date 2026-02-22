@@ -39,6 +39,10 @@ public class TestCaseProject {
     @Column("status")
     private ProjectStatus status = ProjectStatus.ACTIVE;
 
+    @Builder.Default
+    @Column("sort_order")
+    private Integer sortOrder = 0;
+
     @Column("created_by")
     private String createdBy;
 

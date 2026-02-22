@@ -16,7 +16,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.KNOWLEDGE, tags = {"analogy", "creative", "problem-solving", "knowledge-graph"})
 @RequiredArgsConstructor
 public class AnalogyEngineAgent implements QaAgent {
 

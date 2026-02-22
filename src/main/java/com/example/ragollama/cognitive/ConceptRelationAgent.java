@@ -1,5 +1,6 @@
 package com.example.ragollama.cognitive;
 
+import com.example.ragollama.agent.AgentCategory;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.knowledgegraph.domain.GraphQueryService;
@@ -20,7 +21,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"concept", "relation", "knowledge-graph", "neo4j"})
 @ConditionalOnProperty(name = "app.cognitive.relation-agent.enabled", havingValue = "true")
 public class ConceptRelationAgent {
 

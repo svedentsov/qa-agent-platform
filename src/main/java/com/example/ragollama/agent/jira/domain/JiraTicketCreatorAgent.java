@@ -11,7 +11,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INTEGRATIONS, tags = {"jira", "ticket", "issue-tracking", "task-management"})
 @RequiredArgsConstructor
 public class JiraTicketCreatorAgent implements ToolAgent {
 

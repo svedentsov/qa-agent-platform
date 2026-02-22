@@ -23,7 +23,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.KNOWLEDGE, tags = {"consistency", "contradiction", "validation", "rag"})
 @RequiredArgsConstructor
 public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
 

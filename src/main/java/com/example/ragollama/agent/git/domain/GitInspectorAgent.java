@@ -12,7 +12,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @Toolbox(name = "GitAnalysisTools", description = "Инструменты для анализа Git-репозиториев: поиск измененных файлов, коммитов, diff'ов.")
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INTEGRATIONS, tags = {"git", "diff", "changed-files", "commits"})
 @RequiredArgsConstructor
 public class GitInspectorAgent implements ToolAgent {
 

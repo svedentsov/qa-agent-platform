@@ -23,7 +23,6 @@ public record TestCaseResponse(
         Map<String, Object> testData,
         boolean automated,
         UUID automatedTestId,
-        List<String> tags,
         String createdBy,
         Instant createdAt,
         Instant updatedAt,

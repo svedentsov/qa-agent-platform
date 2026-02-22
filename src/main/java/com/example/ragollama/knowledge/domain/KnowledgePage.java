@@ -22,6 +22,12 @@ public class KnowledgePage {
     private String content;
     private String status;
     private String errorMessage;
+    
+    // Версионирование
+    private Integer version;
+    private UUID previousVersionId;
+    private UUID collectionId;
+    private String changeDescription;
 
     @CreatedDate
     private OffsetDateTime createdAt;

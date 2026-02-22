@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.EXECUTIVE, tags = {"policy", "compliance", "governance", "validation"})
 @RequiredArgsConstructor
 public class PolicyGuardianAgent implements ToolAgent {
 

@@ -55,8 +55,8 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     if (node) node.indeterminate = isIndeterminate;
   }, [isIndeterminate]);
 
-  const [sortField, setSortField] = useState<SortField>('createdAt');
-  const [sortDesc, setSortDesc] = useState(true);
+  const [sortField, setSortField] = useState<SortField>('title');
+  const [sortDesc, setSortDesc] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Handle sort

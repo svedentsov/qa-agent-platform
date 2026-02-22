@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.CODE_GENERATION, tags = {"api-contract", "dto", "rest-controller", "spring"})
 @RequiredArgsConstructor
 public class ApiContractAgent implements ToolAgent {
 

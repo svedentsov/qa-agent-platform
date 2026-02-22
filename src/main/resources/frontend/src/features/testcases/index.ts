@@ -3,6 +3,14 @@ export * from './types';
 
 // API
 export * as testCaseApi from './api/testCaseApi';
+export * as testRunApi from './api/testRunApi';
+export * as testCommentApi from './api/testCommentApi';
+export * as testTemplateApi from './api/testTemplateApi';
+export * as testVersionApi from './api/testVersionApi';
+export * as testAnalyticsApi from './api/testAnalyticsApi';
+export * as testCaseExtendedApi from './api/testCaseExtendedApi';
+export * as agentCollaborationApi from './api/agentCollaborationApi';
+export * as agentIntegrationApi from './api/agentIntegrationApi';
 
 // Store
 export { useTestCasesStore } from './useTestCasesStore';
@@ -17,8 +25,16 @@ export { ProjectPanel } from './components/ProjectPanel';
 export { ProjectListSidebar } from './components/ProjectListSidebar';
 export { ProjectListItem } from './components/ProjectListItem';
 export { ProjectTestCasesContent } from './components/ProjectTestCasesContent';
-export { SourcesPanel } from './components/SourcesPanel';
+export { SourcesTab } from './components/SourcesTab';
 export { ProjectDashboard } from './components/ProjectDashboard';
+export { TestRunsTab } from './components/TestRunsTab';
+export { TestPlansTab } from './components/TestPlansTab';
+export { BulkActionsPanel } from './components/BulkActionsPanel';
+export { ProjectAnalyticsDashboard } from './components/ProjectAnalyticsDashboard';
+export { LabelsManager } from './components/LabelsManager';
+export { CollaborationDashboard } from './components/CollaborationDashboard';
+export { AssignAgentsPanel } from './components/AssignAgentsPanel';
+export { AgentNotificationsPanel } from './components/AgentNotificationsPanel';
 
 // Pages
 export { TestCasesPage } from './pages/TestCasesPage';

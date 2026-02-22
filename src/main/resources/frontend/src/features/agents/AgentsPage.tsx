@@ -1,5 +1,4 @@
 import React, { FC, useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { AgentDefinition } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
@@ -7,6 +6,7 @@ import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import { AgentDetails } from './AgentDetails';
+import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentsPage.module.css';
 
 export const AgentsPage: FC = () => {
@@ -15,7 +15,7 @@ export const AgentsPage: FC = () => {
   const selectedAgent = useAgentsPageStore(state => state.selectedAgent);
   const selectAgent = useAgentsPageStore(state => state.selectAgent);
 
-  const { filteredAgents, isLoading, error, totalCount, filteredCount, isLevelFilterActive } = useFilteredAgents();
+  const { filteredAgents, isLoading, error, isAnyFilterActive } = useFilteredAgents();
   const [testingAgent, setTestingAgent] = useState<AgentDefinition | null>(null);
   const setTitle = usePageTitleStore(state => state.setTitle);
 
@@ -33,10 +33,9 @@ export const AgentsPage: FC = () => {
     if (selectedAgent) {
         setTitle(selectedAgent.name);
     } else {
-        const countSuffix = isLevelFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`;
-        setTitle(`Каталог агентов${countSuffix}`);
+        setTitle(null);
     }
-  }, [totalCount, filteredCount, isLevelFilterActive, setTitle, selectedAgent]);
+  }, [setTitle, selectedAgent]);
 
   if (selectedAgent) {
       return (
@@ -47,21 +46,18 @@ export const AgentsPage: FC = () => {
       );
   }
 
-  const renderContent = () => {
+  const renderList = () => {
     if (isLoading) return <div className={styles.centered}><div className={styles.spinner} /></div>;
     if (error) return <div className={styles.centered}><div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div></div>;
 
-    const { searchTerm, levelFilter } = useAgentsPageStore.getState();
-    const isFiltered = searchTerm || levelFilter !== 'ALL';
-
     if (filteredAgents.length === 0) {
-        return <div className={styles.centered}><p>{isFiltered ? 'Агенты не найдены.' : 'Нет зарегистрированных агентов.'}</p></div>;
+        return <div className={styles.centered}><p>{isAnyFilterActive ? 'Агенты не найдены по заданным фильтрам.' : 'Нет зарегистрированных агентов.'}</p></div>;
     }
 
     return (
-      <div className={styles.agentListContainer}>
+      <div className={styles.listWrapper}>
         <div role="grid" className={styles.grid}>
-            <div role="row" className={styles.listHeader}>
+            <div role="row" className={styles.headerRow}>
               <div role="columnheader" className={styles.headerCell}>Имя агента</div>
               <div role="columnheader" className={styles.headerCell}>Описание</div>
               <div role="columnheader" className={styles.headerCell}>Последний запуск</div>
@@ -83,11 +79,17 @@ export const AgentsPage: FC = () => {
     );
   };
 
-  const containerClass = `${styles.agentsContainer} ${contentLayout === 'centered' ? styles.centeredLayout : ''}`;
+  const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
   return (
     <div className={containerClass}>
-      {renderContent()}
+      <div className={sharedStyles.layout}>
+        <div className={sharedStyles.content}>
+          <div className={sharedStyles.contentInner}>
+            {renderList()}
+          </div>
+        </div>
+      </div>
 
       <AgentTestModal
         isOpen={!!testingAgent}

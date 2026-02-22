@@ -3,7 +3,7 @@ package com.example.ragollama.knowledge.service;
 import com.example.ragollama.indexing.IndexingPipelineService;
 import com.example.ragollama.indexing.IndexingRequest;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
-import com.example.ragollama.knowledge.domain.KnowledgePageRepository;
+import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

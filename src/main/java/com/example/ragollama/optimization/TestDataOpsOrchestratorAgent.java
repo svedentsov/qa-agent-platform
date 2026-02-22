@@ -22,7 +22,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L4)
+@AgentMetadata(level = AgentLevel.L4, category = AgentCategory.DATA, tags = {"test-data", "orchestration", "data-generation"})
 @RequiredArgsConstructor
 public class TestDataOpsOrchestratorAgent implements ToolAgent {
 

@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"dependency", "graph", "maven", "neo4j"})
 @RequiredArgsConstructor
 public class DependencyGraphAgent implements ToolAgent {
 

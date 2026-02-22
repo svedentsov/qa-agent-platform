@@ -132,3 +132,130 @@
 .runInput { width: 100%; padding: 0.75rem; padding-right: 3rem; border-radius: var(--radius); border: 1px solid hsl(var(--border)); background-color: hsl(var(--secondary) / 0.3); resize: none; min-height: 50px; font-family: inherit; }
 .runButton { position: absolute; right: 0.75rem; bottom: 0.75rem; background: hsl(var(--primary)); color: white; border: none; border-radius: 4px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .jsonResult { font-family: var(--font-family-mono); font-size: 0.8rem; margin: 0; }
+
+/* Stats View */
+.statsContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.statsCard {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+}
+
+.statItem {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: hsl(var(--secondary) / 0.3);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+}
+
+.statIcon { color: hsl(var(--muted-foreground)); }
+.statIconSuccess { color: hsl(var(--success)); }
+.statIconDanger { color: hsl(var(--danger)); }
+
+.statValue { font-size: 1.5rem; font-weight: 600; color: hsl(var(--foreground)); }
+.statValueSuccess { font-size: 1.5rem; font-weight: 600; color: hsl(var(--success)); }
+.statValueDanger { font-size: 1.5rem; font-weight: 600; color: hsl(var(--danger)); }
+.statLabel { font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+
+.historySection {
+    background: hsl(var(--secondary) / 0.2);
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    padding: 1rem;
+}
+
+.sectionTitle {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    margin: 0 0 0.75rem 0;
+}
+
+.historyList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.historyItem {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    background: hsl(var(--background));
+    border-radius: calc(var(--radius) - 2px);
+}
+
+.historyStatus { display: flex; align-items: center; }
+.statusSuccess { color: hsl(var(--success)); }
+.statusDanger { color: hsl(var(--danger)); }
+.statusRunning { color: hsl(var(--warning)); animation: pulse 1.5s infinite; }
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.historyInfo {
+    display: flex;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+}
+
+.historyDuration { color: hsl(var(--foreground)); font-weight: 500; }
+.historyTime { color: hsl(var(--muted-foreground)); }
+.historySummary { 
+    flex: 1; 
+    font-size: 0.75rem; 
+    color: hsl(var(--muted-foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.noHistory {
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.875rem;
+    padding: 1rem;
+}
+
+/* Tools View */
+.toolsContainer, .knowledgeContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.sectionHeader {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: hsl(var(--foreground));
+}
+
+.sectionHeader h4 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.sectionDesc {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.875rem;
+    margin: 0;
+}
+
+.hint {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    opacity: 0.7;
+}

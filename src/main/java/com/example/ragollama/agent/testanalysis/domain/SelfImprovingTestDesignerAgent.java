@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"test-generation", "self-improving", "rag", "junit5"})
 @RequiredArgsConstructor
 public class SelfImprovingTestDesignerAgent implements ToolAgent {
 

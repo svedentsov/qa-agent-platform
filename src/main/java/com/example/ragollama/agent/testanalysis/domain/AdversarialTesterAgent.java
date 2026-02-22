@@ -21,7 +21,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"adversarial", "negative-testing", "edge-cases", "test-generation"})
 @RequiredArgsConstructor
 public class AdversarialTesterAgent implements ToolAgent {
 

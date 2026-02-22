@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"query-profiling", "rag", "semantic-analysis"})
 @RequiredArgsConstructor
 public class QueryProfilerAgent implements ToolAgent {
 

@@ -21,7 +21,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.DATA, tags = {"synthetic-data", "mock", "json", "test-data"})
 @RequiredArgsConstructor
 public class SyntheticDataBuilderAgent implements ToolAgent {
 

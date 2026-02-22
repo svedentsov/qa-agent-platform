@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"rag", "answer-refinement", "self-correction", "generation"})
 @RequiredArgsConstructor
 public class RagAnswerRefinerAgent implements ToolAgent {
 

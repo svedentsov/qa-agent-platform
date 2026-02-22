@@ -1,7 +1,6 @@
 package com.example.ragollama.testcases.application.mapper;
 
 import com.example.ragollama.testcases.api.dto.*;
-import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseProject;
@@ -18,7 +17,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Slf4j
 @Component
@@ -36,8 +34,7 @@ public class TestCaseMapper {
                 .toArray(String[]::new);
     }
 
-    public ProjectResponse toProjectResponse(TestCaseProject project, long totalTestCases,
-                                             long activeTestCases, long draftTestCases) {
+    public ProjectResponse toProjectResponse(TestCaseProject project, long totalTestCases, long activeTestCases, long draftTestCases) {
         return new ProjectResponse(
                 project.getId(),
                 project.getName(),
@@ -45,6 +42,7 @@ public class TestCaseMapper {
                 project.getConfluenceUrl(),
                 project.getJiraProjectKey(),
                 project.getStatus(),
+                project.getSortOrder() != null ? project.getSortOrder() : 0,
                 project.getCreatedBy(),
                 toInstant(project.getCreatedAt()),
                 toInstant(project.getUpdatedAt()),
@@ -80,7 +78,8 @@ public class TestCaseMapper {
                 draft.getSourceId(),
                 draft.getProjectId(),
                 draft.getStatus(),
-                parseJson(draft.getDraftItemsJson(), new TypeReference<List<DraftItemDto>>() {}, List.of()),
+                parseJson(draft.getDraftItemsJson(), new TypeReference<List<DraftItemDto>>() {
+                }, List.of()),
                 draft.getGeneratedByAgent(),
                 draft.isHumanReviewed(),
                 draft.getReviewedBy(),
@@ -103,12 +102,13 @@ public class TestCaseMapper {
                 testCase.getPriority(),
                 testCase.getStatus(),
                 testCase.getPreconditions(),
-                parseJson(testCase.getStepsJson(), new TypeReference<List<TestCaseStep>>() {}, List.of()),
+                parseJson(testCase.getStepsJson(), new TypeReference<List<TestCaseStep>>() {
+                }, List.of()),
                 testCase.getExpectedResult(),
-                parseJson(testCase.getTestDataJson(), new TypeReference<Map<String, Object>>() {}, Map.of()),
+                parseJson(testCase.getTestDataJson(), new TypeReference<Map<String, Object>>() {
+                }, Map.of()),
                 testCase.isAutomated(),
                 testCase.getAutomatedTestId(),
-                parseJson(testCase.getTagsJson(), new TypeReference<List<String>>() {}, List.of()),
                 testCase.getCreatedBy(),
                 toInstant(testCase.getCreatedAt()),
                 toInstant(testCase.getUpdatedAt()),
@@ -160,7 +160,6 @@ public class TestCaseMapper {
                 .stepsJson(toJson(request.steps()))
                 .expectedResult(request.expectedResult())
                 .testDataJson(toJson(request.testData()))
-                .tagsJson(toJson(request.tags()))
                 .automated(false)
                 .createdBy(createdBy)
                 .createdAt(OffsetDateTime.now())
@@ -177,7 +176,6 @@ public class TestCaseMapper {
         testCase.setPreconditions(request.preconditions());
         testCase.setStepsJson(toJson(request.steps()));
         testCase.setTestDataJson(toJson(request.testData()));
-        testCase.setTagsJson(toJson(request.tags()));
         testCase.setExpectedResult(request.expectedResult());
         testCase.setUpdatedAt(OffsetDateTime.now());
     }
@@ -198,7 +196,6 @@ public class TestCaseMapper {
                 .title(dto.title())
                 .description(dto.description())
                 .priority(dto.priority())
-                .tags(dto.tags())
                 .build();
     }
 

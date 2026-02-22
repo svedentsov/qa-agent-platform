@@ -14,9 +14,12 @@ import { FileViewerModal } from '../components/FileViewerModal';
 import { ItemEditor } from '../components/ItemEditor';
 import { FilterBar } from '../components/FilterBar';
 import { DataGrid } from '../components/DataGrid';
+import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { StatsFooter } from '../components/StatsFooter';
 import { CollectionListSidebar } from '../components/CollectionListSidebar';
 import { CollectionPanel } from '../components/CollectionPanel';
+import { KnowledgeCoverageDashboard } from '../components/KnowledgeCoverageDashboard';
+import { BarChart3 } from 'lucide-react';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import { FileDto } from '../../../types';
@@ -44,6 +47,9 @@ export const KnowledgeBasePage: FC = () => {
     const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
     const [editingCollection, setEditingCollection] = useState<KnowledgeCollection | null>(null);
+    const [isGenerateTestsModalOpen, setIsGenerateTestsModalOpen] = useState(false);
+    const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
+    const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
     const createButtonRef = useRef<HTMLButtonElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -198,6 +204,18 @@ export const KnowledgeBasePage: FC = () => {
         setEditingCollection(null);
     }, [setIsCollectionPanelOpen]);
 
+    // Generate tests handlers
+    const handleGenerateTests = useCallback((item: UnifiedItem) => {
+        setGenerateTestsItems([item]);
+        setIsGenerateTestsModalOpen(true);
+    }, []);
+
+    const handleBulkGenerateTests = useCallback(() => {
+        const selectedItems = filteredAndSortedItems.filter(i => selectedIds.has(i.id));
+        setGenerateTestsItems(selectedItems);
+        setIsGenerateTestsModalOpen(true);
+    }, [filteredAndSortedItems, selectedIds]);
+
     // Editor mode
     if (isEditing) {
         return (
@@ -278,6 +296,16 @@ export const KnowledgeBasePage: FC = () => {
                         <div className={sharedStyles.pageHeader}>
                             <h1 className={sharedStyles.pageTitle}>База знаний</h1>
                             <div className={sharedStyles.pageHeaderActions}>
+                                {/* Toggle View Mode */}
+                                <button
+                                    className={viewMode === 'dashboard' ? sharedStyles.primaryButton : sharedStyles.secondaryButton}
+                                    onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                                    title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                >
+                                    <BarChart3 size={18} />
+                                    <span>{viewMode === 'list' ? 'Аналитика' : 'Список'}</span>
+                                </button>
                                 {/* SearchInput */}
                                 <div className={sharedStyles.searchInputSmall} style={{ width: '240px' }}>
                                     <SearchInput
@@ -302,6 +330,11 @@ export const KnowledgeBasePage: FC = () => {
                             </div>
                         </div>
 
+                        {/* Coverage Dashboard View */}
+                        {viewMode === 'dashboard' ? (
+                            <KnowledgeCoverageDashboard />
+                        ) : (
+                        <>
                         <FilterBar
                             typeFilter={typeFilter}
                             dateFilter={dateFilter}
@@ -315,6 +348,7 @@ export const KnowledgeBasePage: FC = () => {
                             onBulkReindex={onBulkReindex}
                             onReindexFailed={onReindexFailed}
                             onBulkDelete={onBulkDelete}
+                            onBulkGenerateTests={handleBulkGenerateTests}
                             onOpenConfig={() => setIsConfigOpen(true)}
                         />
 
@@ -331,6 +365,13 @@ export const KnowledgeBasePage: FC = () => {
                             onEdit={handleEdit}
                             onView={handleView}
                             onDelete={handleDelete}
+                            onGenerateTests={handleGenerateTests}
+                        />
+
+                        <GenerateTestsModal
+                            isOpen={isGenerateTestsModalOpen}
+                            onClose={() => setIsGenerateTestsModalOpen(false)}
+                            items={generateTestsItems}
                         />
 
                         {totalPages > 1 && (
@@ -348,6 +389,8 @@ export const KnowledgeBasePage: FC = () => {
                             indexedCount={stats.indexedCount}
                             errorCount={stats.errorCount}
                         />
+                        </>
+                        )}
                     </div>
 
                     <KnowledgeConfigPanel isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />

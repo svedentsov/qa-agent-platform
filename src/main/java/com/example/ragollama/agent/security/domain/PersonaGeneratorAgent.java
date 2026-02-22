@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2)
+@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.SECURITY, tags = {"persona", "security-testing", "rbac", "attack-simulation"})
 @RequiredArgsConstructor
 public class PersonaGeneratorAgent implements ToolAgent {
 

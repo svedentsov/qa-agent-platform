@@ -14,7 +14,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"test-scenario", "generation", "edge-cases"})
 @RequiredArgsConstructor
 public class TestScenarioGeneratorAgent implements ToolAgent {
 

@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ARCHITECTURE, tags = {"suggestion", "code-fix", "refactoring"})
 @RequiredArgsConstructor
 public class SuggestionAgent implements ToolAgent {
 

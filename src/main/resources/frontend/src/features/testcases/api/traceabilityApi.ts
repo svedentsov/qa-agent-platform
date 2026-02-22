@@ -1,0 +1,247 @@
+import { api } from '../../../api';
+
+/**
+ * Типы для API отслеживания
+ */
+
+export type EntityType = 
+  | 'TEST_CASE' 
+  | 'KNOWLEDGE_PAGE' 
+  | 'DOCUMENT' 
+  | 'REQUIREMENT' 
+  | 'JIRA_TASK' 
+  | 'ANALYTICS_REPORT' 
+  | 'API_SPEC' 
+  | 'DESIGN_DOC';
+
+export type LinkType = 
+  | 'DERIVED_FROM' 
+  | 'VALIDATES' 
+  | 'COVERS' 
+  | 'REFERENCES' 
+  | 'IMPLEMENTS' 
+  | 'SUPERSEDES' 
+  | 'TESTED_BY' 
+  | 'COVERED_BY' 
+  | 'RELATED_TO' 
+  | 'DEPENDS_ON' 
+  | 'BLOCKS' 
+  | 'DUPLICATE_OF';
+
+export interface TraceabilityLinkDto {
+  id: string;
+  sourceEntityType: EntityType;
+  sourceEntityId: string;
+  targetEntityType: EntityType;
+  targetEntityId: string;
+  linkType: LinkType;
+  strength: number;
+  confidence: number;
+  isManual: boolean;
+  createdAt: string;
+  createdBy: string;
+  document?: DocumentInfo | null;
+}
+
+export interface DocumentInfo {
+  id: string;
+  title: string;
+  documentType: string;
+  sourceSystem: string;
+  sourceUrl: string | null;
+}
+
+export interface CreateTraceabilityLinkRequest {
+  sourceEntityType: EntityType;
+  sourceEntityId: string;
+  targetEntityType: EntityType;
+  targetEntityId: string;
+  linkType: LinkType;
+  strength?: number;
+  confidence?: number;
+  isManual?: boolean;
+  createdBy?: string;
+}
+
+export interface LinkCount {
+  outgoing: number;
+  incoming: number;
+}
+
+/**
+ * API функции для работы с отслеживанием
+ */
+
+const BASE_URL = '/tms/traceability';
+
+/**
+ * Создать новую связь
+ */
+export async function createLink(request: CreateTraceabilityLinkRequest): Promise<TraceabilityLinkDto> {
+  const response = await api.post(`${BASE_URL}/links`, request);
+  return response.data;
+}
+
+/**
+ * Создать связь между тест-кейсом и документом
+ */
+export async function linkTestCaseToDocument(
+  testCaseId: string,
+  documentId: string,
+  linkType: LinkType = 'DERIVED_FROM',
+  createdBy: string = 'system'
+): Promise<TraceabilityLinkDto> {
+  const response = await api.post(
+    `${BASE_URL}/links/test-case/${testCaseId}/document/${documentId}?linkType=${linkType}&createdBy=${createdBy}`
+  );
+  return response.data;
+}
+
+/**
+ * Создать связь между тест-кейсом и страницей базы знаний
+ */
+export async function linkTestCaseToKnowledgePage(
+  testCaseId: string,
+  knowledgePageId: string,
+  linkType: LinkType = 'DERIVED_FROM',
+  createdBy: string = 'system'
+): Promise<TraceabilityLinkDto> {
+  const response = await api.post(
+    `${BASE_URL}/links/test-case/${testCaseId}/knowledge-page/${knowledgePageId}?linkType=${linkType}&createdBy=${createdBy}`
+  );
+  return response.data;
+}
+
+/**
+ * Получить исходящие связи для сущности
+ */
+export async function getOutgoingLinks(
+  entityType: EntityType,
+  entityId: string
+): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(
+    `${BASE_URL}/links/outgoing/${entityType}/${entityId}`
+  );
+  return response.data;
+}
+
+/**
+ * Получить входящие связи для сущности
+ */
+export async function getIncomingLinks(
+  entityType: EntityType,
+  entityId: string
+): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(
+    `${BASE_URL}/links/incoming/${entityType}/${entityId}`
+  );
+  return response.data;
+}
+
+/**
+ * Получить все связи для сущности
+ */
+export async function getAllLinks(
+  entityType: EntityType,
+  entityId: string
+): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(
+    `${BASE_URL}/links/all/${entityType}/${entityId}`
+  );
+  return response.data;
+}
+
+/**
+ * Получить связи для тест-кейса с информацией о документах
+ */
+export async function getTestCaseLinks(testCaseId: string): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(`${BASE_URL}/links/test-case/${testCaseId}`);
+  return response.data;
+}
+
+/**
+ * Получить входящие связи для документа
+ */
+export async function getDocumentIncomingLinks(documentId: string): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(`${BASE_URL}/links/document/${documentId}/incoming`);
+  return response.data;
+}
+
+/**
+ * Получить связи для проекта
+ */
+export async function getProjectLinks(projectId: string): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(`${BASE_URL}/links/project/${projectId}`);
+  return response.data;
+}
+
+/**
+ * Деактивировать связь
+ */
+export async function deactivateLink(linkId: string, reason?: string): Promise<void> {
+  const url = reason 
+    ? `${BASE_URL}/links/${linkId}?reason=${encodeURIComponent(reason)}`
+    : `${BASE_URL}/links/${linkId}`;
+  await api.delete(url);
+}
+
+/**
+ * Получить количество связей для сущности
+ */
+export async function countLinks(
+  entityType: EntityType,
+  entityId: string
+): Promise<LinkCount> {
+  const response = await api.get(
+    `${BASE_URL}/links/count/${entityType}/${entityId}`
+  );
+  return response.data;
+}
+
+/**
+ * Вспомогательные функции для отображения
+ */
+
+export function getLinkTypeLabel(linkType: LinkType): string {
+  const labels: Record<LinkType, string> = {
+    DERIVED_FROM: 'Создан на основе',
+    VALIDATES: 'Проверяет',
+    COVERS: 'Покрывает',
+    REFERENCES: 'Ссылается на',
+    IMPLEMENTS: 'Реализует',
+    SUPERSEDES: 'Заменяет',
+    TESTED_BY: 'Тестируется',
+    COVERED_BY: 'Покрывается',
+    RELATED_TO: 'Связан с',
+    DEPENDS_ON: 'Зависит от',
+    BLOCKS: 'Блокирует',
+    DUPLICATE_OF: 'Дубликат'
+  };
+  return labels[linkType] || linkType;
+}
+
+export function getEntityTypeLabel(entityType: EntityType): string {
+  const labels: Record<EntityType, string> = {
+    TEST_CASE: 'Тест-кейс',
+    KNOWLEDGE_PAGE: 'Страница БЗ',
+    DOCUMENT: 'Документ',
+    REQUIREMENT: 'Требование',
+    JIRA_TASK: 'Задача Jira',
+    ANALYTICS_REPORT: 'Аналитический отчёт',
+    API_SPEC: 'API спецификация',
+    DESIGN_DOC: 'Дизайн-документ'
+  };
+  return labels[entityType] || entityType;
+}
+
+export function getSourceSystemLabel(sourceSystem: string): string {
+  const labels: Record<string, string> = {
+    CONFLUENCE: 'Confluence',
+    JIRA: 'Jira',
+    GIT: 'Git',
+    MANUAL: 'Вручную',
+    KNOWLEDGE_BASE: 'База знаний',
+    EXTERNAL_API: 'Внешний API'
+  };
+  return labels[sourceSystem] || sourceSystem;
+}

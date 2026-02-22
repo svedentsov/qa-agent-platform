@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.KNOWLEDGE, tags = {"knowledge-integration", "indexing", "graph"})
 @RequiredArgsConstructor
 public class KnowledgeIntegrationAgent implements ToolAgent {
 

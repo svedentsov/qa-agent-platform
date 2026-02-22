@@ -202,3 +202,25 @@
   padding: 48px;
   color: var(--text-secondary);
 }
+
+/* Approval Panel Container */
+.approvalPanelContainer {
+  position: fixed;
+  right: 24px;
+  top: 120px;
+  width: 600px;
+  max-height: calc(100vh - 160px);
+  z-index: 50;
+  animation: slideInRight 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

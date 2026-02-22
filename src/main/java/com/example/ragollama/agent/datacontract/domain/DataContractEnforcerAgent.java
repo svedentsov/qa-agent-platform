@@ -20,7 +20,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.DATA, tags = {"data-contract", "dto", "breaking-changes", "validation"})
 @RequiredArgsConstructor
 public class DataContractEnforcerAgent implements ToolAgent {
 

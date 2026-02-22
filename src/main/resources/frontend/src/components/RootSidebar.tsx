@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, ClipboardCheck } from 'lucide-react';
+import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, ClipboardCheck, History, GitBranch } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
@@ -79,10 +79,12 @@ export const RootSidebar: React.FC = () => {
     const navItems = [
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/knowledge", label: "База знаний", icon: <BookOpen size={20} /> },
-        { href: "/tms", label: "Тест-кейсы", icon: <ClipboardCheck size={20} /> },
+        { href: "/tms", label: "Тестирование", icon: <ClipboardCheck size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },
         { href: "/agents", label: "Агенты", icon: <Shapes size={20} /> },
+        { href: "/pipelines", label: "Пайплайны", icon: <GitBranch size={20} /> },
+        { href: "/agent-history", label: "История запусков", icon: <History size={20} /> },
         { href: "/prompts", label: "Промпты", icon: <Terminal size={20} /> },
         { href: "/settings", label: "Настройки", icon: <Settings size={20} /> },
     ];

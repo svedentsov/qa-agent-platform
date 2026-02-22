@@ -24,7 +24,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ANALYTICS, tags = {"defect-economics", "cost-analysis", "roi", "technical-debt"})
 @RequiredArgsConstructor
 public class DefectEconomicsModelerAgent implements ToolAgent {
 

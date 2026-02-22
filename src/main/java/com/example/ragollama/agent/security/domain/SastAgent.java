@@ -24,7 +24,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.SECURITY, tags = {"sast", "vulnerability", "security-scan"})
 @RequiredArgsConstructor
 public class SastAgent implements ToolAgent {
 

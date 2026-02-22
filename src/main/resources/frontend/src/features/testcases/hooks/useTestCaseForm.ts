@@ -13,7 +13,6 @@ export interface TestCaseFormData {
   preconditions: string;
   steps: TestCaseStep[];
   expectedResult: string;
-  tags: string[];
 }
 
 /**
@@ -37,7 +36,6 @@ export const initialFormData: TestCaseFormData = {
   preconditions: '',
   steps: [createEmptyStep()],
   expectedResult: '',
-  tags: [],
 };
 
 /**
@@ -82,7 +80,6 @@ export const useTestCaseForm = (
         preconditions: existingTestCase.preconditions || '',
         steps: existingTestCase.steps?.length > 0 ? existingTestCase.steps : [createEmptyStep()],
         expectedResult: existingTestCase.expectedResult || '',
-        tags: existingTestCase.tags || [],
       });
       setIsDirty(false);
     }
@@ -197,33 +194,6 @@ export const useTestCaseForm = (
   }, []);
 
   /**
-   * Добавить тег
-   */
-  const handleAddTag = useCallback((tag: string): boolean => {
-    const normalizedTag = tag.trim();
-    if (!normalizedTag) return false;
-    
-    if (formData.tags.includes(normalizedTag)) {
-      return false;
-    }
-
-    setFormData(prev => ({ ...prev, tags: [...prev.tags, normalizedTag] }));
-    setIsDirty(true);
-    return true;
-  }, [formData.tags]);
-
-  /**
-   * Удалить тег
-   */
-  const handleRemoveTag = useCallback((tagToRemove: string) => {
-    setFormData(prev => ({
-      ...prev,
-      tags: prev.tags.filter(tag => tag !== tagToRemove),
-    }));
-    setIsDirty(true);
-  }, []);
-
-  /**
    * Сбросить форму к начальным значениям
    */
   const resetForm = useCallback(() => {
@@ -246,7 +216,6 @@ export const useTestCaseForm = (
         preconditions: existingTestCase.preconditions || '',
         steps: existingTestCase.steps?.length > 0 ? existingTestCase.steps : [createEmptyStep()],
         expectedResult: existingTestCase.expectedResult || '',
-        tags: existingTestCase.tags || [],
       });
     } else {
       setFormData(initialFormData);
@@ -268,7 +237,6 @@ export const useTestCaseForm = (
     preconditions: formData.preconditions || undefined,
     steps: formData.steps.filter(s => s.step.trim()),
     expectedResult: formData.expectedResult,
-    tags: formData.tags.length > 0 ? formData.tags : undefined,
   });
 
   /**
@@ -283,7 +251,6 @@ export const useTestCaseForm = (
     preconditions: formData.preconditions || undefined,
     steps: formData.steps.filter(s => s.step.trim()),
     expectedResult: formData.expectedResult,
-    tags: formData.tags.length > 0 ? formData.tags : undefined,
   });
 
   return {
@@ -308,10 +275,6 @@ export const useTestCaseForm = (
     handleRemoveStep,
     handleMoveStep,
     handleCopyStep,
-    
-    // Обработчики тегов
-    handleAddTag,
-    handleRemoveTag,
     
     // Сброс
     resetForm,

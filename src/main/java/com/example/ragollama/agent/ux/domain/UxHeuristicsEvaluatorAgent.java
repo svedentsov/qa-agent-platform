@@ -19,7 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.UX_UI, tags = {"ux", "heuristics", "nielsen", "usability"})
 @RequiredArgsConstructor
 public class UxHeuristicsEvaluatorAgent implements ToolAgent {
 

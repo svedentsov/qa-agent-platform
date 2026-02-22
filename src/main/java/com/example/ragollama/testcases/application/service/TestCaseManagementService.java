@@ -1,5 +1,7 @@
 package com.example.ragollama.testcases.application.service;
 
+import com.example.ragollama.knowledge.domain.KnowledgePage;
+import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.shared.exception.NotFoundException;
 import com.example.ragollama.testcases.api.dto.*;
 import com.example.ragollama.testcases.application.mapper.TestCaseMapper;
@@ -27,6 +29,7 @@ public class TestCaseManagementService {
     private final TestCaseRepository testCaseRepository;
     private final TestCaseReviewRepository reviewRepository;
     private final TestCaseWorkflowRepository workflowRepository;
+    private final KnowledgePageRepository knowledgePageRepository;
     private final TestCaseMapper mapper;
 
     // ==================== Project Operations ====================
@@ -38,10 +41,16 @@ public class TestCaseManagementService {
                         return Mono.error(new IllegalArgumentException(
                                 "Проект с названием '" + request.name() + "' уже существует"));
                     }
-                    TestCaseProject project = mapper.toProjectEntity(request, createdBy);
-                    project.setCreatedAt(OffsetDateTime.now());
-                    project.setUpdatedAt(OffsetDateTime.now());
-                    return projectRepository.save(project);
+                    // Получаем максимальный sortOrder и добавляем новый проект в конец списка
+                    return projectRepository.findMaxSortOrder()
+                            .defaultIfEmpty(-1)
+                            .flatMap(maxSortOrder -> {
+                                TestCaseProject project = mapper.toProjectEntity(request, createdBy);
+                                project.setCreatedAt(OffsetDateTime.now());
+                                project.setUpdatedAt(OffsetDateTime.now());
+                                project.setSortOrder(maxSortOrder + 1);
+                                return projectRepository.save(project);
+                            });
                 })
                 .map(project -> {
                     log.info("Создан новый проект тест-кейсов: {} (id={})", project.getName(), project.getId());
@@ -50,13 +59,29 @@ public class TestCaseManagementService {
     }
 
     public Flux<ProjectResponse> getAllProjects() {
-        return projectRepository.findAllByOrderByCreatedAtDesc()
+        return projectRepository.findAllByOrderBySortOrderAscCreatedAtDesc()
                 .flatMap(this::toProjectWithStats);
     }
 
     public Flux<ProjectResponse> getActiveProjects() {
-        return projectRepository.findAllByStatusOrderByCreatedAtDesc(TestCaseProject.ProjectStatus.ACTIVE)
+        return projectRepository.findAllByStatusOrderBySortOrderAscCreatedAtDesc(TestCaseProject.ProjectStatus.ACTIVE)
                 .flatMap(this::toProjectWithStats);
+    }
+
+    @Transactional
+    public Mono<Void> reorderProjects(java.util.List<UUID> projectIds) {
+        final int[] index = {0};
+        return Flux.fromIterable(projectIds)
+                .concatMap(id -> 
+                    projectRepository.findById(id)
+                        .flatMap(project -> {
+                            project.setSortOrder(index[0]++);
+                            project.setUpdatedAt(OffsetDateTime.now());
+                            return projectRepository.save(project);
+                        })
+                )
+                .then()
+                .doOnSuccess(v -> log.info("Обновлен порядок проектов: {}", projectIds));
     }
 
     public Mono<ProjectResponse> getProject(UUID id) {
@@ -144,6 +169,84 @@ public class TestCaseManagementService {
                 });
     }
 
+    @Transactional
+    public Mono<SourceResponse> importFromFile(UUID projectId, String fileName, String content,
+                                                 String contentHash, String createdBy) {
+        return projectRepository.existsById(projectId)
+                .flatMap(exists -> {
+                    if (Boolean.FALSE.equals(exists)) {
+                        return Mono.error(new NotFoundException("Проект не найден: " + projectId));
+                    }
+                    TestCaseSource source = TestCaseSource.builder()
+                            .projectId(projectId)
+                            .sourceType(TestCaseSource.SourceType.FILE)
+                            .title(fileName)
+                            .content(content)
+                            .contentHash(contentHash)
+                            .createdBy(createdBy)
+                            .build();
+                    source.setCreatedAt(OffsetDateTime.now());
+                    source.setExtractedAt(OffsetDateTime.now());
+                    return sourceRepository.save(source);
+                })
+                .map(source -> {
+                    log.info("Импортирован источник из файла: {} (id={})", source.getTitle(), source.getId());
+                    return mapper.toSourceResponse(source);
+                });
+    }
+
+    @Transactional
+    public Mono<SourceResponse> importFromKnowledge(ImportFromKnowledgeRequest request, String createdBy) {
+        return projectRepository.existsById(request.projectId())
+                .flatMap(exists -> {
+                    if (Boolean.FALSE.equals(exists)) {
+                        return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
+                    }
+                    // Если content не передан, загружаем из Knowledge базы
+                    Mono<String> contentMono;
+                    if (request.content() != null && !request.content().isBlank()) {
+                        contentMono = Mono.just(request.content());
+                    } else {
+                        // Загружаем страницу из Knowledge по ID
+                        UUID knowledgePageUuid;
+                        try {
+                            knowledgePageUuid = UUID.fromString(request.knowledgePageId());
+                        } catch (IllegalArgumentException e) {
+                            return Mono.error(new IllegalArgumentException(
+                                    "Неверный формат knowledgePageId: " + request.knowledgePageId()));
+                        }
+                        contentMono = knowledgePageRepository.findById(knowledgePageUuid)
+                                .map(KnowledgePage::getContent)
+                                .switchIfEmpty(Mono.error(new NotFoundException(
+                                        "Страница Knowledge не найдена: " + request.knowledgePageId())));
+                    }
+
+                    return contentMono.flatMap(content -> {
+                        // Вычисляем хеш контента для отслеживания изменений
+                        String contentHash = String.valueOf(content.hashCode());
+                        String title = request.title() != null ? request.title()
+                                : "Knowledge Page - " + request.knowledgePageId();
+
+                        TestCaseSource source = TestCaseSource.builder()
+                                .projectId(request.projectId())
+                                .sourceType(TestCaseSource.SourceType.KNOWLEDGE_PAGE)
+                                .knowledgePageId(request.knowledgePageId())
+                                .title(title)
+                                .content(content)
+                                .contentHash(contentHash)
+                                .createdBy(createdBy)
+                                .build();
+                        source.setCreatedAt(OffsetDateTime.now());
+                        source.setExtractedAt(OffsetDateTime.now());
+                        return sourceRepository.save(source);
+                    });
+                })
+                .map(source -> {
+                    log.info("Импортирован источник из Knowledge: {} (id={})", source.getTitle(), source.getId());
+                    return mapper.toSourceResponse(source);
+                });
+    }
+
     public Flux<SourceResponse> getSourcesByProject(UUID projectId) {
         return sourceRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
                 .map(mapper::toSourceResponse);
@@ -152,6 +255,14 @@ public class TestCaseManagementService {
     public Mono<TestCaseSource> getSourceEntity(UUID id) {
         return sourceRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Источник не найден: " + id)));
+    }
+
+    @Transactional
+    public Mono<Void> deleteSource(UUID id) {
+        return sourceRepository.findById(id)
+                .switchIfEmpty(Mono.error(new NotFoundException("Источник не найден: " + id)))
+                .flatMap(sourceRepository::delete)
+                .doOnSuccess(v -> log.info("Источник удален: {}", id));
     }
 
     // ==================== Draft Operations ====================
@@ -214,7 +325,6 @@ public class TestCaseManagementService {
                 })
                 .flatMap(draft -> {
                     TestCaseReview review = TestCaseReview.builder()
-                            .id(UUID.randomUUID()) // Генерируем ID
                             .draftId(id)
                             .reviewer(reviewer)
                             .decision(TestCaseReview.ReviewDecision.valueOf(request.decision().name()))
@@ -322,7 +432,6 @@ public class TestCaseManagementService {
                 })
                 .flatMap(testCase -> {
                     TestCaseReview review = TestCaseReview.builder()
-                            .id(UUID.randomUUID()) // Генерируем ID
                             .testCaseId(id)
                             .reviewer(reviewer)
                             .decision(request.decision())
@@ -347,6 +456,15 @@ public class TestCaseManagementService {
     public Mono<TestCase> getTestCaseEntity(UUID id) {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)));
+    }
+
+    /**
+     * Сохранить сущность тест-кейса (для workflow операций).
+     */
+    @Transactional
+    public Mono<TestCase> saveTestCaseEntity(TestCase testCase) {
+        testCase.setUpdatedAt(OffsetDateTime.now());
+        return testCaseRepository.save(testCase);
     }
 
     // ==================== Workflow Operations ====================

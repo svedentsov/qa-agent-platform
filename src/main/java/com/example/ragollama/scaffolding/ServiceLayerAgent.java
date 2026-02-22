@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 
 @Component
-@AgentMetadata(level = AgentLevel.L3)
+@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.CODE_GENERATION, tags = {"service-layer", "code-generation", "spring"})
 @RequiredArgsConstructor
 public class ServiceLayerAgent implements ToolAgent {
 
