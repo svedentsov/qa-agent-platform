@@ -143,3 +143,17 @@ main.page-content {
     background-clip: content-box;
 }
 .customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground)); }
+
+/* Remove bold font from all tables */
+table th,
+table thead th,
+thead th,
+th,
+.headerCell,
+[class*="headerCell"],
+[class*="HeaderCell"],
+[class*="tableHeader"],
+[class*="TableHeader"],
+.markdownTable thead th {
+    font-weight: 400 !important;
+}

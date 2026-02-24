@@ -1,6 +1,5 @@
 import React, { FC, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { SearchInput } from '../../../components/SearchInput';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { usePromptStore } from '../usePromptStore';
 import { PromptSummary } from '../../../types';
@@ -9,7 +8,7 @@ import * as promptApi from '../api/promptApi';
 import styles from './PromptSidebar.module.css';
 
 export const PromptSidebar: FC = () => {
-    const { activeTabId, searchTerm, setSearchTerm, openTab, tabs } = usePromptStore();
+    const { activeTabId, searchTerm, openTab, tabs } = usePromptStore();
     const queryClient = useQueryClient();
     const debouncedSearch = useDebounce(searchTerm, 300);
 
@@ -37,9 +36,6 @@ export const PromptSidebar: FC = () => {
 
     return (
         <aside className={styles.sidebar}>
-            <div className={styles.header}>
-                <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Поиск шаблонов..." />
-            </div>
             <div className={`${styles.list} customScrollbar`}>
                 {isLoading ? <div className={styles.state}>Загрузка...</div> : (
                     <ul className={styles.ul}>

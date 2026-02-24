@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { Button } from './Button';
+import { Button } from '../../../../components/elements';
 import sharedStyles from '../../pages/styles/shared.module.css';
 
 export interface PageHeaderAction {

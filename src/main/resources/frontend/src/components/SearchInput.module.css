@@ -1,6 +1,7 @@
 .searchWrapper {
     position: relative;
     flex-grow: 1;
+    flex-shrink: 0;
 }
 
 .searchIcon {
@@ -68,4 +69,27 @@
 .clearButton:hover {
     color: hsl(var(--foreground));
     background-color: hsl(var(--accent));
+}
+
+/* Small size variant */
+.searchWrapperSmall {
+    max-width: 240px;
+}
+
+.searchWrapperSmall .searchInput {
+    height: 36px;
+    font-size: 0.8125rem;
+}
+
+.searchWrapperSmall .searchIcon {
+    left: 0.625rem;
+}
+
+.searchWrapperSmall .searchInput {
+    padding: 0.375rem 2rem;
+}
+
+.searchWrapperSmall .clearButton {
+    right: 0.375rem;
+    padding: 0.2rem;
 }

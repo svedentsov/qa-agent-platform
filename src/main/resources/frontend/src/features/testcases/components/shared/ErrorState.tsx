@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Button } from './Button';
+import { Button } from '../../../../components/elements';
 import sharedStyles from '../../pages/styles/shared.module.css';
 
 interface ErrorStateProps {

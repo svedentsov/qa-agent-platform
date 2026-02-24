@@ -4,6 +4,7 @@ import { Save, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { KnowledgeCollection } from '../types/collection.types';
 import * as api from '../api/collectionApi';
+import { ModalOverlay, Button } from '../../../components';
 import styles from './CollectionPanel.module.css';
 
 interface CollectionPanelProps {
@@ -101,77 +102,64 @@ export const CollectionPanel: React.FC<CollectionPanelProps> = ({
   const isPending = createMutation.isPending || updateMutation.isPending;
   const title = mode === 'create' ? 'Новая коллекция' : 'Редактирование коллекции';
 
-  if (!isOpen) return null;
-
-    return (
-        <div className={styles.overlay} onClick={handleClose}>
-            <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-                <h2 className={styles.title}>{title}</h2>
-
-                <form onSubmit={handleSubmit}>
-                    <div className={styles.field}>
-                        <label className={styles.label} htmlFor="collection-name">
-                            Название *
-                        </label>
-                        <input
-                            id="collection-name"
-                            type="text"
-                            className={`${styles.input} ${errors.name ? styles.error : ''}`}
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Например: Документация API"
-                            disabled={isPending}
-                            autoFocus
-                        />
-                        {errors.name && <span className={styles.errorMessage}>{errors.name}</span>}
-                    </div>
-
-                    <div className={styles.field}>
-                        <label className={styles.label} htmlFor="collection-description">
-                            Описание
-                        </label>
-                        <textarea
-                            id="collection-description"
-                            className={styles.textarea}
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Краткое описание коллекции..."
-                            disabled={isPending}
-                            rows={3}
-                        />
-                        <span className={styles.hint}>Необязательно. Помогает понять назначение коллекции.</span>
-                    </div>
-                </form>
-
-                <div className={styles.footer}>
-                    <button
-                        type="button"
-                        className={styles.cancelButton}
-                        onClick={handleClose}
-                        disabled={isPending}
-                    >
-                        Отмена
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.saveButton}
-                        onClick={handleSubmit}
-                        disabled={isPending}
-                    >
-                        {isPending ? (
-                            <>
-                                <Loader2 size={16} className="spin" />
-                                <span>Сохранение...</span>
-                            </>
-                        ) : (
-                            <>
-                                <Save size={16} />
-                                <span>Сохранить</span>
-                            </>
-                        )}
-                    </button>
-                </div>
-            </div>
+  return (
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={title}
+    >
+      <form onSubmit={handleSubmit}>
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="collection-name">
+            Название *
+          </label>
+          <input
+            id="collection-name"
+            type="text"
+            className={`${styles.input} ${errors.name ? styles.error : ''}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Например: Документация API"
+            disabled={isPending}
+            autoFocus
+          />
+          {errors.name && <span className={styles.errorMessage}>{errors.name}</span>}
         </div>
-    );
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="collection-description">
+            Описание
+          </label>
+          <textarea
+            id="collection-description"
+            className={styles.textarea}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Краткое описание коллекции..."
+            disabled={isPending}
+            rows={3}
+          />
+          <span className={styles.hint}>Необязательно. Помогает понять назначение коллекции.</span>
+        </div>
+      </form>
+
+      <div className={styles.footer}>
+        <Button
+          variant="secondary"
+          onClick={handleClose}
+          disabled={isPending}
+        >
+          Отмена
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleSubmit}
+          disabled={isPending}
+          icon={isPending ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
+        >
+          {isPending ? 'Сохранение...' : 'Сохранить'}
+        </Button>
+      </div>
+    </ModalOverlay>
+  );
 };

@@ -1,8 +1,7 @@
 import React, { FC, useEffect, useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play, Plus } from 'lucide-react';
+import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useThemeStore } from '../../state/useThemeStore';
 import { useIntegrationsStore } from './useIntegrationsStore';
 import { api, IntegrationDto } from '../../api';
@@ -10,6 +9,7 @@ import { IntegrationTypeModal } from './components/IntegrationTypeModal';
 import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
 import { IntegrationTypeId } from './IntegrationsConfig';
 import { useRouter } from '../../hooks/useRouter';
+import { SectionHeader, SearchInput, Button, Heading } from '../../components';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './IntegrationsPage.module.css';
 import { formatDateTimeFull } from '../../utils/formatters';
@@ -89,14 +89,11 @@ const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete
 
 export const IntegrationsPage: FC = () => {
     const { pathname, navigate } = useRouter();
-    const { searchTerm } = useIntegrationsStore();
+    const { searchTerm, setSearchTerm } = useIntegrationsStore();
     const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
     const [panelState, setPanelState] = useState<{ isOpen: boolean; integrationId?: string | null; initialType?: IntegrationTypeId | null; }>({ isOpen: false });
 
     useEffect(() => { if (pathname === '/integrations/add') setIsTypeModalOpen(true); }, [pathname]);
-
-    const setTitle = usePageTitleStore(state => state.setTitle);
-    useEffect(() => { setTitle('Внешние интеграции'); return () => setTitle(null); }, [setTitle]);
 
     const { data: integrations = [], isLoading, refetch } = useQuery({
         queryKey: ['integrations'],
@@ -132,29 +129,32 @@ export const IntegrationsPage: FC = () => {
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
-    const handleAddClick = () => {
-        setIsTypeModalOpen(true);
-    };
-
     return (
         <div className={containerClass}>
+            <SectionHeader
+                isPageHeader
+                title={<Heading level={2}>Интеграции</Heading>}
+                actions={
+                    <>
+                        <SearchInput
+                            value={searchTerm}
+                            onChange={setSearchTerm}
+                            placeholder="Найти интеграцию..."
+                            isAlwaysHighlighted={!!searchTerm}
+                        />
+                        <Button
+                            variant="primary"
+                            icon={<Play size={16} />}
+                            onClick={() => navigate('/integrations/add')}
+                        >
+                            Добавить интеграцию
+                        </Button>
+                    </>
+                }
+            />
             <div className={sharedStyles.layout}>
                 <div className={sharedStyles.content}>
                     <div className={sharedStyles.contentInner}>
-                        {/* Page Header */}
-                        <div className={sharedStyles.pageHeader}>
-                            <h1 className={sharedStyles.pageTitle}>Внешние интеграции</h1>
-                            <div className={sharedStyles.pageHeaderActions}>
-                                <button
-                                    className={sharedStyles.primaryButton}
-                                    onClick={handleAddClick}
-                                >
-                                    <Plus size={18} />
-                                    <span>Добавить</span>
-                                </button>
-                            </div>
-                        </div>
-
                         <div role="grid" className={styles.grid}>
                             <div role="row" className={styles.headerRow}>
                                 <div role="columnheader" className={styles.headerCell}>Название</div>

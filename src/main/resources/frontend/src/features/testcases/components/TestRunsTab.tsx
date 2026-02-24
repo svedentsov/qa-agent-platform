@@ -12,6 +12,7 @@ import {
   ResultStatusColors,
   RunStatusType
 } from '../types';
+import { Heading } from '../../../components/elements';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestRunsTabProps {
@@ -280,7 +281,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
       {/* Active runs section */}
       {activeRuns.length > 0 && (
         <div className={styles.activeRunsSection}>
-          <h3 className={styles.sectionTitle}>Активные прогоны</h3>
+          <Heading level={3} className={styles.sectionTitle}>Активные прогоны</Heading>
           <div className={styles.activeRunsGrid}>
             {activeRuns.map((run) => (
               <div key={run.id} className={styles.activeRunCard}>
@@ -824,7 +825,7 @@ const CreateRunModal: React.FC<CreateRunModalProps> = ({ projectId, onClose, onS
   return (
     <div className={styles.modalOverlay} onClick={handleClose}>
       <div className={styles.createModal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.createModalTitle}>Создать тестовый прогон</h2>
+        <Heading level={2} className={styles.createModalTitle}>Создать тестовый прогон</Heading>
 
         <form onSubmit={handleSubmit}>
           <div className={styles.formField}>
@@ -974,7 +975,7 @@ const RunDetailsModal: React.FC<RunDetailsModalProps> = ({ run, onClose, onUpdat
     <div className={styles.modalOverlay} onClick={onClose}>
       <div className={`${styles.modal} ${styles.large}`} onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
-          <h3 className={styles.modalTitle}>{run.name}</h3>
+          <Heading level={3} className={styles.modalTitle}>{run.name}</Heading>
           <span
             className={styles.statusBadge}
             style={{ backgroundColor: RunStatusColors[run.status] }}

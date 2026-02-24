@@ -1,32 +1,4 @@
-.overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal {
-  background: hsl(var(--card));
-  border-radius: 12px;
-  padding: 24px;
-  width: 100%;
-  max-width: 480px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-}
-
-.title {
-  font-size: 20px;
-  font-weight: 600;
-  color: hsl(var(--foreground));
-  margin: 0 0 20px 0;
-}
+/* ImportSourceModal - специфичные стили для формы импорта */
 
 .typeSelector {
   display: flex;
@@ -147,60 +119,4 @@
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid hsl(var(--border));
-}
-
-.cancelButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 16px;
-  height: 36px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  border: 1px solid hsl(var(--border));
-  background: hsl(var(--secondary));
-  color: hsl(var(--foreground));
-  transition: all 0.2s ease;
-}
-
-.cancelButton:hover:not(:disabled) {
-  background: hsl(var(--accent));
-}
-
-.cancelButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.submitButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 16px;
-  height: 36px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  border: none;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  transition: all 0.2s ease;
-}
-
-.submitButton:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.submitButton:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.submitButton .spin {
-  animation: spin 1s linear infinite;
 }

@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Terminal } from 'lucide-react';
 import { usePromptStore } from '../usePromptStore';
 import * as promptApi from '../api/promptApi';
+import { SectionHeader } from '../../../components';
 import { EditorToolbar } from './EditorToolbar';
 import { CodeEditor } from './CodeEditor';
 import { DiffViewer } from './DiffViewer';

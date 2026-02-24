@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Check, XCircle, Edit, MessageSquare, GitCompare } from 'lucide-react';
 import { PendingApproval } from '../types';
-import { Button } from './shared';
+import { ModalOverlay, Button } from '../../../components';
 import styles from './ApprovalDetailModal.module.css';
 
 interface ApprovalDetailModalProps {
@@ -26,8 +26,6 @@ export const ApprovalDetailModal: React.FC<ApprovalDetailModalProps> = ({
   const [comments, setComments] = useState('');
   const [mode, setMode] = useState<'view' | 'compare' | 'edit'>('view');
   const [editedContent, setEditedContent] = useState(approval.context);
-
-  if (!isOpen) return null;
 
   const handleApprove = () => {
     onApprove(approval.id, comments || undefined);
@@ -127,138 +125,128 @@ export const ApprovalDetailModal: React.FC<ApprovalDetailModalProps> = ({
   };
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <div className={styles.header}>
-          <div className={styles.headerInfo}>
-            <h2>{getApprovalTypeLabel(approval.approvalType)}</h2>
-            <span className={`${styles.statusBadge} ${styles[`status-${approval.status.toLowerCase()}`]}`}>
-              {approval.status === 'PENDING' ? 'Ожидает' : approval.status === 'APPROVED' ? 'Утверждён' : 'Отклонён'}
-            </span>
-          </div>
-          <button className={styles.closeButton} onClick={onClose}>
-            <X size={20} />
-          </button>
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      title={getApprovalTypeLabel(approval.approvalType)}
+    >
+      <div className={styles.meta}>
+        <div className={styles.metaItem}>
+          <span className={styles.metaLabel}>Запрошено:</span>
+          <span>{new Date(approval.requestedAt).toLocaleString('ru-RU')}</span>
         </div>
-
-        <div className={styles.meta}>
+        <div className={styles.metaItem}>
+          <span className={styles.metaLabel}>Автор запроса:</span>
+          <span>{approval.requestedBy}</span>
+        </div>
+        {approval.testCaseId && (
           <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Запрошено:</span>
-            <span>{new Date(approval.requestedAt).toLocaleString('ru-RU')}</span>
-          </div>
-          <div className={styles.metaItem}>
-            <span className={styles.metaLabel}>Автор запроса:</span>
-            <span>{approval.requestedBy}</span>
-          </div>
-          {approval.testCaseId && (
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>Тест-кейс ID:</span>
-              <span className={styles.idLink}>{approval.testCaseId.slice(0, 8)}</span>
-            </div>
-          )}
-        </div>
-
-        <div className={styles.content}>
-          {mode === 'view' && renderGeneratedContent()}
-          
-          {mode === 'compare' && (
-            <div className={styles.compareView}>
-              <div className={styles.compareColumn}>
-                <h4>Оригинал</h4>
-                <p className={styles.emptyState}>Нет данных для сравнения</p>
-              </div>
-              <div className={styles.compareColumn}>
-                <h4>Изменения</h4>
-                {renderGeneratedContent()}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className={styles.commentsSection}>
-          <label htmlFor="comments">
-            <MessageSquare size={16} />
-            Комментарий
-          </label>
-          <textarea
-            id="comments"
-            value={comments}
-            onChange={(e) => setComments(e.target.value)}
-            placeholder="Добавьте комментарий..."
-            rows={3}
-          />
-        </div>
-
-        {approval.status === 'PENDING' && (
-          <div className={styles.actions}>
-            <div className={styles.viewToggle}>
-              <Button
-                variant={mode === 'view' ? 'primary' : 'secondary'}
-                size="small"
-                onClick={() => setMode('view')}
-              >
-                Просмотр
-              </Button>
-              <Button
-                variant={mode === 'compare' ? 'primary' : 'secondary'}
-                size="small"
-                icon={<GitCompare size={14} />}
-                onClick={() => setMode('compare')}
-              >
-                Сравнить
-              </Button>
-            </div>
-            
-            <div className={styles.mainActions}>
-              <Button
-                variant="danger"
-                icon={<XCircle size={16} />}
-                onClick={handleReject}
-                loading={isLoading}
-              >
-                Отклонить
-              </Button>
-              <Button
-                variant="secondary"
-                icon={<Edit size={16} />}
-                onClick={handleRequestChanges}
-                loading={isLoading}
-              >
-                Запросить изменения
-              </Button>
-              <Button
-                variant="success"
-                icon={<Check size={16} />}
-                onClick={handleApprove}
-                loading={isLoading}
-              >
-                Утвердить
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {approval.status !== 'PENDING' && (
-          <div className={styles.resolvedInfo}>
-            {approval.reviewedBy && (
-              <p>
-                <strong>{approval.status === 'APPROVED' ? 'Утвердил(а):' : 'Отклонил(а):'}</strong> {approval.reviewedBy}
-              </p>
-            )}
-            {approval.reviewedAt && (
-              <p>
-                <strong>Дата:</strong> {new Date(approval.reviewedAt).toLocaleString('ru-RU')}
-              </p>
-            )}
-            {approval.comments && (
-              <p>
-                <strong>Комментарий:</strong> {approval.comments}
-              </p>
-            )}
+            <span className={styles.metaLabel}>Тест-кейс ID:</span>
+            <span className={styles.idLink}>{approval.testCaseId.slice(0, 8)}</span>
           </div>
         )}
       </div>
-    </div>
+
+      <div className={styles.content}>
+        {mode === 'view' && renderGeneratedContent()}
+        
+        {mode === 'compare' && (
+          <div className={styles.compareView}>
+            <div className={styles.compareColumn}>
+              <h4>Оригинал</h4>
+              <p className={styles.emptyState}>Нет данных для сравнения</p>
+            </div>
+            <div className={styles.compareColumn}>
+              <h4>Изменения</h4>
+              {renderGeneratedContent()}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.commentsSection}>
+        <label htmlFor="comments">
+          <MessageSquare size={16} />
+          Комментарий
+        </label>
+        <textarea
+          id="comments"
+          value={comments}
+          onChange={(e) => setComments(e.target.value)}
+          placeholder="Добавьте комментарий..."
+          rows={3}
+        />
+      </div>
+
+      {approval.status === 'PENDING' && (
+        <div className={styles.actions}>
+          <div className={styles.viewToggle}>
+            <Button
+              variant={mode === 'view' ? 'primary' : 'secondary'}
+              size="small"
+              onClick={() => setMode('view')}
+            >
+              Просмотр
+            </Button>
+            <Button
+              variant={mode === 'compare' ? 'primary' : 'secondary'}
+              size="small"
+              icon={<GitCompare size={14} />}
+              onClick={() => setMode('compare')}
+            >
+              Сравнить
+            </Button>
+          </div>
+          
+          <div className={styles.mainActions}>
+            <Button
+              variant="destructive"
+              icon={<XCircle size={16} />}
+              onClick={handleReject}
+              disabled={isLoading}
+            >
+              Отклонить
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Edit size={16} />}
+              onClick={handleRequestChanges}
+              disabled={isLoading}
+            >
+              Запросить изменения
+            </Button>
+            <Button
+              variant="primary"
+              icon={<Check size={16} />}
+              onClick={handleApprove}
+              disabled={isLoading}
+            >
+              Утвердить
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {approval.status !== 'PENDING' && (
+        <div className={styles.resolvedInfo}>
+          {approval.reviewedBy && (
+            <p>
+              <strong>{approval.status === 'APPROVED' ? 'Утвердил(а):' : 'Отклонил(а):'}</strong> {approval.reviewedBy}
+            </p>
+          )}
+          {approval.reviewedAt && (
+            <p>
+              <strong>Дата:</strong> {new Date(approval.reviewedAt).toLocaleString('ru-RU')}
+            </p>
+          )}
+          {approval.comments && (
+            <p>
+              <strong>Комментарий:</strong> {approval.comments}
+            </p>
+          )}
+        </div>
+      )}
+    </ModalOverlay>
   );
 };
 

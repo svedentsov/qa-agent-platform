@@ -7,6 +7,7 @@ import {
   rejectRequest,
   bulkApprove
 } from '../api/testCaseApi';
+import { Heading } from '../../../components/elements';
 import styles from './ApprovalQueuePanel.module.css';
 
 interface ApprovalQueuePanelProps {
@@ -185,7 +186,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <h3>Ожидают утверждения</h3>
+        <Heading level={3}>Ожидают утверждения</Heading>
         <span className={styles.count}>{approvals.length}</span>
       </div>
 

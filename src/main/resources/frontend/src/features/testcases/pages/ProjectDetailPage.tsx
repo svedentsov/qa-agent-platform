@@ -16,7 +16,8 @@ import { PipelineRunnerModal } from '../components/PipelineRunnerModal';
 import { ApprovalQueuePanel } from '../components/ApprovalQueuePanel';
 import { useRouter } from '../../../hooks/useRouter';
 import { useProjectId } from '../hooks/useTestCaseParams';
-import { Button, PageHeader } from '../components/shared';
+import { Button, PageHeader, SectionHeader } from '../components/shared';
+import { Heading } from '../../../components/elements';
 import sharedStyles from './styles/shared.module.css';
 import styles from './ProjectDetailPage.module.css';
 import toast from 'react-hot-toast';
@@ -150,7 +151,7 @@ export const ProjectDetailPage: React.FC = () => {
 
 
       <section className={styles.section}>
-        <h2 className={styles['section-title']}>Тест-кейсы</h2>
+        <Heading level={2} className={styles['section-title']}>Тест-кейсы</Heading>
         <div className={styles['testcases-list']}>
           {testCases.map(tc => (
             <div
@@ -178,7 +179,7 @@ export const ProjectDetailPage: React.FC = () => {
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles['section-title']}>Черновики</h2>
+        <Heading level={2} className={styles['section-title']}>Черновики</Heading>
         <div className={styles['drafts-list']}>
           {drafts.map(draft => (
             <div
@@ -232,7 +233,7 @@ export const ProjectDetailPage: React.FC = () => {
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles['section-title']}>Источники</h2>
+        <Heading level={2} className={styles['section-title']}>Источники</Heading>
         <div className={styles['sources-list']}>
           {sources.map(source => (
             <div key={source.id} className={styles['source-card']}>

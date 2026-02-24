@@ -1,0 +1,159 @@
+/* Элемент Button - базовые стили кнопок */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.button:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Варианты кнопок */
+.buttonPrimary {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border: 1px solid hsl(var(--primary));
+}
+
+.buttonPrimary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.buttonSecondary {
+  background-color: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+}
+
+.buttonSecondary:hover:not(:disabled) {
+  background-color: hsl(var(--accent));
+}
+
+.buttonSuccess {
+  background: hsl(var(--success));
+  color: hsl(var(--success-foreground));
+  border: 1px solid hsl(var(--success));
+}
+
+.buttonSuccess:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.buttonDanger {
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+  border: 1px solid hsl(var(--destructive));
+}
+
+.buttonDanger:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.buttonGhost {
+  background: transparent;
+  color: hsl(var(--foreground));
+  border: 1px solid transparent;
+}
+
+.buttonGhost:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+}
+
+/* Контурные кнопки */
+.buttonOutline {
+  background: transparent;
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.buttonOutline:hover:not(:disabled) {
+  background: hsl(var(--secondary));
+  border-color: hsl(var(--primary));
+}
+
+/* Кнопка-ссылка */
+.buttonLink {
+  background: transparent;
+  border: none;
+  color: hsl(var(--primary));
+  padding: 0;
+  height: auto;
+}
+
+.buttonLink:hover:not(:disabled) {
+  text-decoration: underline;
+  opacity: 0.8;
+}
+
+/* Размеры кнопок */
+.buttonSmall {
+  padding: 6px 12px;
+  height: 2rem;
+  font-size: 0.75rem;
+}
+
+.buttonMedium {
+  padding: 0 1rem;
+  height: 2.25rem;
+}
+
+.buttonLarge {
+  padding: 12px 24px;
+  height: 2.75rem;
+  font-size: 1rem;
+}
+
+/* Кнопка-иконка */
+.buttonIcon {
+  padding: 8px;
+  height: auto;
+  width: auto;
+}
+
+.buttonIcon.buttonSmall {
+  padding: 6px;
+}
+
+.buttonIcon.buttonLarge {
+  padding: 12px;
+}
+
+/* Полная ширина */
+.buttonFullWidth {
+  width: 100%;
+}
+
+/* Состояние загрузки */
+.buttonLoading {
+  cursor: wait;
+}
+
+/* Спиннер */
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

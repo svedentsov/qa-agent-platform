@@ -1,7 +1,23 @@
 .pageContainer {
     display: flex;
+    flex-direction: column;
     height: 100%;
     width: 100%;
     overflow: hidden;
     background-color: hsl(var(--background));
+}
+
+.mainContent {
+    display: flex;
+    flex-grow: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.workspace {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
 }

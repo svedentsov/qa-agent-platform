@@ -1,5 +1,6 @@
 import React, { FC, ReactNode, useMemo } from 'react';
 import { LucideIcon } from 'lucide-react';
+import { SectionHeader } from '../../../components';
 import styles from './SettingsShell.module.css';
 
 export interface NavItemDef {
@@ -62,10 +63,11 @@ export const SettingsShell: FC<SettingsShellProps> = ({
 
             <main className={`${styles.contentArea} customScrollbar`}>
                 <div className={styles.contentWrapper}>
-                    <div className={styles.pageHeader}>
-                        <h1 className={styles.pageTitle}>{pageTitle}</h1>
-                        {pageDescription && <p className={styles.pageDesc}>{pageDescription}</p>}
-                    </div>
+                    <SectionHeader
+                        isPageHeader
+                        title={pageTitle}
+                        subtitle={pageDescription}
+                    />
                     {children}
                 </div>
             </main>

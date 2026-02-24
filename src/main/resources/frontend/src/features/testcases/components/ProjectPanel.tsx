@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
 import { TestCaseProject } from '../types';
+import { ModalOverlay, Button } from '../../../components';
 import styles from './ProjectPanel.module.css';
 
 interface ProjectPanelProps {
@@ -111,92 +112,79 @@ export const ProjectPanel: React.FC<ProjectPanelProps> = ({
   const title = mode === 'edit' ? 'Редактирование проекта' : 'Новый проект';
   const submitLabel = mode === 'edit' ? 'Сохранить' : 'Создать';
 
-  if (!isOpen) return null;
-
   return (
-    <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>{title}</h2>
-
-        <form onSubmit={handleSubmit}>
-          <div className={styles.field}>
-            <label className={styles.label}>
-              Название <span className={styles.required}>*</span>
-            </label>
-            <input
-              type="text"
-              className={styles.input}
-              value={formData.name}
-              onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="Например: API Gateway Testing"
-              required
-              autoFocus
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label}>Описание</label>
-            <textarea
-              className={styles.textarea}
-              value={formData.description}
-              onChange={(e) => handleChange('description', e.target.value)}
-              placeholder="Описание проекта..."
-              rows={3}
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label}>URL Confluence</label>
-            <input
-              type="url"
-              className={styles.input}
-              value={formData.confluenceUrl}
-              onChange={(e) => handleChange('confluenceUrl', e.target.value)}
-              placeholder="https://wiki.company.com/..."
-            />
-          </div>
-
-          <div className={styles.field}>
-            <label className={styles.label}>Jira Project Key</label>
-            <input
-              type="text"
-              className={styles.input}
-              value={formData.jiraProjectKey}
-              onChange={(e) => handleChange('jiraProjectKey', e.target.value)}
-              placeholder="Например: APIGW"
-            />
-          </div>
-        </form>
-
-        <div className={styles.footer}>
-          <button
-            type="button"
-            className={styles.cancelButton}
-            onClick={handleClose}
-            disabled={isLoading}
-          >
-            Отмена
-          </button>
-          <button
-            type="submit"
-            className={styles.submitButton}
-            onClick={handleSubmit}
-            disabled={isLoading || !formData.name.trim()}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 size={16} className="spin" />
-                <span>Сохранение...</span>
-              </>
-            ) : (
-              <>
-                <Save size={16} />
-                <span>{submitLabel}</span>
-              </>
-            )}
-          </button>
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={title}
+    >
+      <form onSubmit={handleSubmit}>
+        <div className={styles.field}>
+          <label className={styles.label}>
+            Название <span className={styles.required}>*</span>
+          </label>
+          <input
+            type="text"
+            className={styles.input}
+            value={formData.name}
+            onChange={(e) => handleChange('name', e.target.value)}
+            placeholder="Например: API Gateway Testing"
+            required
+            autoFocus
+          />
         </div>
+
+        <div className={styles.field}>
+          <label className={styles.label}>Описание</label>
+          <textarea
+            className={styles.textarea}
+            value={formData.description}
+            onChange={(e) => handleChange('description', e.target.value)}
+            placeholder="Описание проекта..."
+            rows={3}
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label}>URL Confluence</label>
+          <input
+            type="url"
+            className={styles.input}
+            value={formData.confluenceUrl}
+            onChange={(e) => handleChange('confluenceUrl', e.target.value)}
+            placeholder="https://wiki.company.com/..."
+          />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label}>Jira Project Key</label>
+          <input
+            type="text"
+            className={styles.input}
+            value={formData.jiraProjectKey}
+            onChange={(e) => handleChange('jiraProjectKey', e.target.value)}
+            placeholder="Например: APIGW"
+          />
+        </div>
+      </form>
+
+      <div className={styles.footer}>
+        <Button
+          variant="secondary"
+          onClick={handleClose}
+          disabled={isLoading}
+        >
+          Отмена
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleSubmit}
+          disabled={isLoading || !formData.name.trim()}
+          icon={isLoading ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
+        >
+          {isLoading ? 'Сохранение...' : submitLabel}
+        </Button>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

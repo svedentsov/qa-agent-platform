@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import { Plus } from 'lucide-react';
 import { SearchInput } from '../../../components/SearchInput';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { Heading } from '../../../components/elements';
 import styles from './TestCasesPageToolbar.module.css';
 
 interface TestCasesPageToolbarProps {
@@ -13,7 +14,7 @@ export const TestCasesPageToolbar: FC<TestCasesPageToolbarProps> = ({ onCreatePr
 
   return (
     <div className={styles.toolbar} role="toolbar">
-      <h1 className={styles.pageTitle}>Тест-кейсы</h1>
+      <Heading level={1} className={styles.pageTitle}>Тест-кейсы</Heading>
 
       <div className={styles.rightActions}>
         <div className={styles.searchWrapper}>

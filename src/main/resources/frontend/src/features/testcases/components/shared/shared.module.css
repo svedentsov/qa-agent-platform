@@ -67,10 +67,140 @@
 .stepsList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 200px;
+  gap: 12px;
 }
 
+/* Новый стиль карточки шага в виде itemCard */
+.stepItemCard {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+
+.stepItemCard:hover {
+  border-color: hsl(var(--primary) / 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.stepItemCard:hover .stepItemActions {
+  opacity: 1;
+}
+
+/* Кружок с номером шага */
+.stepItemNumber {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Контент шага */
+.stepItemContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Группа полей */
+.stepItemGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Метка поля - стиль как у "Название", "Задача тест-кейса" */
+.stepItemLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+/* Описание шага - стиль itemTitle */
+.stepItemTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  line-height: 1.5;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  font-family: inherit;
+}
+
+.stepItemTitle:focus {
+  outline: none;
+}
+
+.stepItemTitle::placeholder {
+  color: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Описание ожидаемого результата - стиль itemDescription */
+.stepItemDescription {
+  margin: 0;
+  font-size: 14px;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+  width: 100%;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  font-family: inherit;
+}
+
+.stepItemDescription:focus {
+  outline: none;
+}
+
+.stepItemDescription::placeholder {
+  color: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Действия с шагом */
+.stepItemActions {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  background: hsl(var(--card) / 0.95);
+  padding: 4px;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+}
+
+/* Старые стили для совместимости */
 .stepCard {
   display: flex;
   align-items: stretch;

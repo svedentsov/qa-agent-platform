@@ -6,7 +6,7 @@ import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
-import { SearchInput } from '../../../components/SearchInput';
+import { SearchInput, SectionHeader, Heading } from '../../../components';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
@@ -293,42 +293,44 @@ export const KnowledgeBasePage: FC = () => {
 
                     <div className={sharedStyles.contentInner}>
                         {/* Page Header */}
-                        <div className={sharedStyles.pageHeader}>
-                            <h1 className={sharedStyles.pageTitle}>База знаний</h1>
-                            <div className={sharedStyles.pageHeaderActions}>
-                                {/* Toggle View Mode */}
-                                <button
-                                    className={viewMode === 'dashboard' ? sharedStyles.primaryButton : sharedStyles.secondaryButton}
-                                    onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
-                                    title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
-                                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                                >
-                                    <BarChart3 size={18} />
-                                    <span>{viewMode === 'list' ? 'Аналитика' : 'Список'}</span>
-                                </button>
-                                {/* SearchInput */}
-                                <div className={sharedStyles.searchInputSmall} style={{ width: '240px' }}>
+                        <SectionHeader
+                            isPageHeader
+                            title={<Heading level={2}>База знаний</Heading>}
+                            actions={
+                                <>
+                                    {/* Toggle View Mode */}
+                                    <button
+                                        className={viewMode === 'dashboard' ? sharedStyles.primaryButton : sharedStyles.secondaryButton}
+                                        onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                                        title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
+                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                    >
+                                        <BarChart3 size={18} />
+                                        <span>{viewMode === 'list' ? 'Аналитика' : 'Список'}</span>
+                                    </button>
+                                    {/* SearchInput */}
                                     <SearchInput
                                         value={searchTerm}
                                         onChange={handleSearchChange}
                                         placeholder="Поиск по базе знаний..."
                                         isAlwaysHighlighted={!!searchTerm}
+                                        size="small"
                                     />
-                                </div>
-                                {/* Кнопка Создать */}
-                                <div style={{ position: 'relative', display: 'inline-flex' }}>
-                                    <button
-                                        ref={createButtonRef}
-                                        className={sharedStyles.primaryButton}
-                                        onMouseEnter={handleCreateMouseEnter}
-                                        onMouseLeave={handleCreateMouseLeave}
-                                    >
-                                        <Plus size={18} />
-                                        <span>Создать</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                                    {/* Кнопка Создать */}
+                                    <div style={{ position: 'relative', display: 'inline-flex' }}>
+                                        <button
+                                            ref={createButtonRef}
+                                            className={sharedStyles.primaryButton}
+                                            onMouseEnter={handleCreateMouseEnter}
+                                            onMouseLeave={handleCreateMouseLeave}
+                                        >
+                                            <Plus size={18} />
+                                            <span>Создать</span>
+                                        </button>
+                                    </div>
+                                </>
+                            }
+                        />
 
                         {/* Coverage Dashboard View */}
                         {viewMode === 'dashboard' ? (

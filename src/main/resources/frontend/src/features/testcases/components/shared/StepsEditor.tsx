@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Trash2, ArrowUp, ArrowDown, Copy } from 'lucide-react';
+import { Trash2, ArrowUp, ArrowDown, Copy, Plus } from 'lucide-react';
 import { TestCaseStep } from '../../types';
 import styles from './shared.module.css';
 
@@ -9,6 +9,8 @@ interface StepsEditorProps {
   onRemoveStep: (index: number) => void;
   onMoveStep: (index: number, direction: 'up' | 'down') => void;
   onCopyStep?: (index: number) => void;
+  onAddStep?: () => void;
+  onAddStepAfter?: (index: number) => void;
   readOnly?: boolean;
   error?: string;
   className?: string;
@@ -20,6 +22,8 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
   onRemoveStep,
   onMoveStep,
   onCopyStep,
+  onAddStep,
+  onAddStepAfter,
   readOnly = false,
   error,
   className,
@@ -51,105 +55,131 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
     textarea.style.height = 'auto';
     textarea.style.height = `${textarea.scrollHeight}px`;
   };
+
   return (
     <section className={`${className || ''}`}>
       {error && <span className={styles.fieldError}>{error}</span>}
 
       <div className={styles.stepsList}>
         {steps.map((step, index) => (
-          <div key={index} id={`step-card-${index}`} className={styles.stepCard}>
-            <div className={styles.stepContent}>
-              {/* Поля в одной строке */}
-              <div className={styles.stepInputsRow}>
-                <div className={styles.stepInputGroup}>
-                  <label className={styles.stepInputLabel} htmlFor={`step-${index}`}>Шаг {index + 1}</label>
-                  <textarea
-                    id={`step-${index}`}
-                    ref={(el) => { stepTextareaRefs.current[index] = el; }}
-                    className={styles.stepTextarea}
-                    value={step.step}
-                    onChange={(e) => onStepChange(index, 'step', e.target.value)}
-                    onInput={handleTextareaInput}
-                    placeholder="Описание шага..."
-                    disabled={readOnly}
-                    readOnly={readOnly}
-                    rows={1}
-                  />
-                </div>
-
-                <div className={styles.stepInputGroup}>
-                  <label className={styles.stepInputLabel} htmlFor={`testdata-${index}`}>Тестовые данные</label>
-                  <textarea
-                    id={`testdata-${index}`}
-                    ref={(el) => { testDataTextareaRefs.current[index] = el; }}
-                    className={`${styles.stepTextarea} ${styles.stepTextareaTestData}`}
-                    value={step.testData || ''}
-                    onChange={(e) => onStepChange(index, 'testData', e.target.value)}
-                    onInput={handleTextareaInput}
-                    placeholder="Вводимые значения..."
-                    disabled={readOnly}
-                    readOnly={readOnly}
-                    rows={1}
-                  />
-                </div>
-
-                <div className={styles.stepInputGroup}>
-                  <label className={styles.stepInputLabel} htmlFor={`expected-${index}`}>Ожидаемый результат</label>
-                  <textarea
-                    id={`expected-${index}`}
-                    ref={(el) => { expectedResultTextareaRefs.current[index] = el; }}
-                    className={`${styles.stepTextarea} ${styles.stepTextareaExpected}`}
-                    value={step.expectedResult || ''}
-                    onChange={(e) => onStepChange(index, 'expectedResult', e.target.value)}
-                    onInput={handleTextareaInput}
-                    placeholder="Что должно произойти..."
-                    disabled={readOnly}
-                    readOnly={readOnly}
-                    rows={1}
-                  />
-                </div>
+          <div key={index} id={`step-card-${index}`} className={styles.stepItemCard}>
+            {/* Кружок с номером шага */}
+            <div className={styles.stepItemNumber}>{index + 1}</div>
+            
+            {/* Контент шага */}
+            <div className={styles.stepItemContent}>
+              {/* Описание шага */}
+              <div className={styles.stepItemGroup}>
+                <textarea
+                  id={`step-${index}`}
+                  ref={(el) => { stepTextareaRefs.current[index] = el; }}
+                  className={styles.stepItemTitle}
+                  value={step.step}
+                  onChange={(e) => onStepChange(index, 'step', e.target.value)}
+                  onInput={handleTextareaInput}
+                  placeholder="Описание шага..."
+                  disabled={readOnly}
+                  readOnly={readOnly}
+                  rows={1}
+                />
               </div>
-              {!readOnly && (
-                <div className={styles.stepActions}>
-                  <button
-                    type="button"
-                    className={styles.stepActionBtn}
-                    onClick={() => onMoveStep(index, 'up')}
-                    disabled={index === 0}
-                    title="Вверх"
-                  >
-                    <ArrowUp size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.stepActionBtn}
-                    onClick={() => onMoveStep(index, 'down')}
-                    disabled={index === steps.length - 1}
-                    title="Вниз"
-                  >
-                    <ArrowDown size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.stepActionBtn}
-                    onClick={() => onCopyStep?.(index)}
-                    title="Копировать"
-                  >
-                    <Copy size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.stepActionBtn} ${styles.stepActionBtnDanger}`}
-                    onClick={() => onRemoveStep(index)}
-                    title="Удалить"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              )}
+
+              {/* Тестовые данные (если есть) */}
+              <div className={styles.stepItemGroup}>
+                <label className={styles.stepItemLabel}>Тестовые данные</label>
+                <textarea
+                  id={`testdata-${index}`}
+                  ref={(el) => { testDataTextareaRefs.current[index] = el; }}
+                  className={styles.stepItemDescription}
+                  value={step.testData || ''}
+                  onChange={(e) => onStepChange(index, 'testData', e.target.value)}
+                  onInput={handleTextareaInput}
+                  placeholder="Вводимые значения..."
+                  disabled={readOnly}
+                  readOnly={readOnly}
+                  rows={1}
+                />
+              </div>
+
+              {/* Ожидаемый результат */}
+              <div className={styles.stepItemGroup}>
+                <label className={styles.stepItemLabel}>Ожидаемый результат</label>
+                <textarea
+                  id={`expected-${index}`}
+                  ref={(el) => { expectedResultTextareaRefs.current[index] = el; }}
+                  className={styles.stepItemDescription}
+                  value={step.expectedResult || ''}
+                  onChange={(e) => onStepChange(index, 'expectedResult', e.target.value)}
+                  onInput={handleTextareaInput}
+                  placeholder="Что должно произойти..."
+                  disabled={readOnly}
+                  readOnly={readOnly}
+                  rows={1}
+                />
+              </div>
             </div>
+
+            {/* Действия с шагом */}
+            {!readOnly && (
+              <div className={styles.stepItemActions}>
+                <button
+                  type="button"
+                  className={styles.stepActionBtn}
+                  onClick={() => onAddStepAfter?.(index)}
+                  title="Добавить шаг"
+                >
+                  <Plus size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.stepActionBtn}
+                  onClick={() => onMoveStep(index, 'up')}
+                  disabled={index === 0}
+                  title="Вверх"
+                >
+                  <ArrowUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.stepActionBtn}
+                  onClick={() => onMoveStep(index, 'down')}
+                  disabled={index === steps.length - 1}
+                  title="Вниз"
+                >
+                  <ArrowDown size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.stepActionBtn}
+                  onClick={() => onCopyStep?.(index)}
+                  title="Копировать"
+                >
+                  <Copy size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.stepActionBtn} ${styles.stepActionBtnDanger}`}
+                  onClick={() => onRemoveStep(index)}
+                  title="Удалить"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            )}
           </div>
         ))}
+
+        {/* Кнопка добавления шага */}
+        {!readOnly && onAddStep && (
+          <button
+            type="button"
+            className={styles.stepsAddButton}
+            onClick={onAddStep}
+          >
+            <Plus size={16} />
+            Добавить шаг
+          </button>
+        )}
       </div>
     </section>
   );

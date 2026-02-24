@@ -5,6 +5,7 @@ import {
   NotificationTypeLabels,
   NotificationStatusLabels,
 } from '../types';
+import { Heading } from '../../../components/elements';
 
 interface AgentNotificationsPanelProps {
   agentName: string;
@@ -70,7 +71,7 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
   return (
     <div className="notifications-panel">
       <div className="panel-header">
-        <h3>Уведомления агента: {agentName}</h3>
+        <Heading level={3}>Уведомления агента: {agentName}</Heading>
         <span className="unread-badge" title="Непрочитанных">
           {getUnreadCount()}
         </span>

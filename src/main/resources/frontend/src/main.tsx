@@ -18,12 +18,8 @@ import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } 
 
 import { App as ChatApp } from './features/chat/App';
 import { ChatSidebar } from './features/chat/ChatSidebar';
-import { AgentsPageToolbar } from './features/agents/components/AgentsPageToolbar';
-import { IntegrationsPageToolbar } from './features/integrations/components/IntegrationsPageToolbar';
-import { ModelsPageToolbar } from './features/models';
 
 import { RootSidebar } from './components/RootSidebar';
-import { Header } from './components/Header';
 import { ThemeApplier } from './components/ThemeApplier';
 
 import { SettingsProvider } from './features/settings/SettingsContext';
@@ -40,13 +36,13 @@ const queryClient = new QueryClient({
 });
 
 const routes = [
-    { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: AgentsPageToolbar },
+    { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: null },
     { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
     { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },
     { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
-    { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: IntegrationsPageToolbar },
-    { path: '/models', PageComponent: ModelsPage, ToolbarComponent: ModelsPageToolbar },
+    { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: null },
+    { path: '/models', PageComponent: ModelsPage, ToolbarComponent: null },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
@@ -114,16 +110,10 @@ const PageRouter = () => {
 };
 
 const AppLayout = () => {
-    const { pathname } = useRouter();
-    const route = routes.find(r => pathname.startsWith(r.path));
-
     return (
         <div id="root-layout">
             <RootSidebar />
             <div className="main-content-area">
-                <Header
-                    DefaultToolbar={route?.ToolbarComponent ?? null}
-                />
                 <main className="page-content">
                     <PageRouter />
                 </main>

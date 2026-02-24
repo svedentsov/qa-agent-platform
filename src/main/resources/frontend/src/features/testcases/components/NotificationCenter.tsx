@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Notification, NotificationType, NotificationSeverity } from '../types';
 import { useNotifications } from '../hooks/useNotifications';
+import { Heading } from '../../../components/elements';
 import styles from './NotificationCenter.module.css';
 
 interface NotificationCenterProps {
@@ -99,7 +100,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
           />
           <div className={styles.dropdown}>
             <div className={styles.header}>
-              <h3>Уведомления</h3>
+              <Heading level={3}>Уведомления</Heading>
               {unreadCount > 0 && (
                 <button 
                   className={styles.markAllButton}

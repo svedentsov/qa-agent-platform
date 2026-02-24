@@ -237,11 +237,3 @@
     color: hsl(var(--primary));
 }
 
-/* Уменьшенный SearchInput (36px вместо 40px) */
-.searchInputSmall {
-    --control-height-md: 36px;
-}
-
-.searchInputSmall input {
-    height: 36px;
-}

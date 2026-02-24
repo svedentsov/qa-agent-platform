@@ -12,6 +12,7 @@ import {
   PlanStatusType,
   PlanStatus
 } from '../types';
+import { Heading } from '../../../components/elements';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestPlansTabProps {
@@ -731,7 +732,7 @@ const CreatePlanModal: React.FC<CreatePlanModalProps> = ({ projectId, onClose, o
   return (
     <div className={styles.modalOverlay} onClick={handleClose}>
       <div className={styles.createModal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.createModalTitle}>Создать план тестирования</h2>
+        <Heading level={2} className={styles.createModalTitle}>Создать план тестирования</Heading>
 
         <form onSubmit={handleSubmit}>
           <div className={styles.formField}>
@@ -881,7 +882,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({ plan, onClose, onUp
     <div className={styles.modalOverlay} onClick={onClose}>
       <div className={`${styles.modal} ${styles.large}`} onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
-          <h3 className={styles.modalTitle}>{plan.name}</h3>
+          <Heading level={3} className={styles.modalTitle}>{plan.name}</Heading>
           <span
             className={styles.statusBadge}
             style={{ backgroundColor: getStatusColor(plan.status), color: plan.status === PlanStatus.DRAFT ? 'black' : 'white' }}

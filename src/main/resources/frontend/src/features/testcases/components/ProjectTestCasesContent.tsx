@@ -10,6 +10,7 @@ import { TestPlansTab } from './TestPlansTab';
 import { ImportSourceModal } from './ImportSourceModal';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useRouter } from '../../../hooks/useRouter';
+import { Heading, SectionHeader } from '../../../components';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {
@@ -123,92 +124,98 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         );
     }
 
+    // Функция для получения заголовка actions в зависимости от таба
+    const getActionsForTab = () => {
+        if (activeTab === 'list') {
+            return (
+                <button
+                    className={styles.primaryBlackBtn}
+                    onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
+                >
+                    Создать тест-кейс
+                </button>
+            );
+        }
+        if (activeTab === 'plans' && onCreatePlan) {
+            return (
+                <button
+                    className={styles.primaryBlackBtn}
+                    onClick={onCreatePlan}
+                >
+                    Создать план
+                </button>
+            );
+        }
+        if (activeTab === 'runs' && onCreateRun) {
+            return (
+                <button
+                    className={styles.primaryBlackBtn}
+                    onClick={onCreateRun}
+                >
+                    Создать прогон
+                </button>
+            );
+        }
+        if (activeTab === 'sources') {
+            return (
+                <button
+                    className={styles.primaryBlackBtn}
+                    onClick={() => setIsImportModalOpen(true)}
+                >
+                    Импортировать источник
+                </button>
+            );
+        }
+        return null;
+    };
+
     return (
         <div className={styles.container}>
             {/* Page Header */}
-            <div className={styles.pageHeader}>
-                <div className={styles.pageHeaderLeft}>
-                    <h1 className={styles.pageTitle}>Тестирование</h1>
-                    <div ref={tabsRef} className={styles.tabs}>
-                        <div className={styles.tabsHighlight} style={highlightStyle} aria-hidden="true" />
-                        <button
-                            data-highlight-id="list"
-                            className={`${styles.tab} ${activeTab === 'list' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('list')}
-                        >
-                            Тест-кейсы
-                        </button>
-                        <button
-                            data-highlight-id="runs"
-                            className={`${styles.tab} ${activeTab === 'runs' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('runs')}
-                        >
-                            Тестовые прогоны
-                        </button>
-                        <button
-                            data-highlight-id="plans"
-                            className={`${styles.tab} ${activeTab === 'plans' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('plans')}
-                        >
-                            Планы тестирования
-                        </button>
-                        <button
-                            data-highlight-id="sources"
-                            className={`${styles.tab} ${activeTab === 'sources' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('sources')}
-                        >
-                            Источники
-                        </button>
-                        <button
-                            data-highlight-id="reports"
-                            className={`${styles.tab} ${activeTab === 'reports' ? styles.tabActive : ''}`}
-                            onClick={() => handleTabChange('reports')}
-                        >
-                            Отчёты
-                        </button>
-                    </div>
+            <SectionHeader
+                isPageHeader
+                title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
+                actions={getActionsForTab()}
+            >
+                <div ref={tabsRef} className={styles.tabs}>
+                    <div className={styles.tabsHighlight} style={highlightStyle} aria-hidden="true" />
+                    <button
+                        data-highlight-id="list"
+                        className={`${styles.tab} ${activeTab === 'list' ? styles.tabActive : ''}`}
+                        onClick={() => handleTabChange('list')}
+                    >
+                        Тест-кейсы
+                    </button>
+                    <button
+                        data-highlight-id="runs"
+                        className={`${styles.tab} ${activeTab === 'runs' ? styles.tabActive : ''}`}
+                        onClick={() => handleTabChange('runs')}
+                    >
+                        Тестовые прогоны
+                    </button>
+                    <button
+                        data-highlight-id="plans"
+                        className={`${styles.tab} ${activeTab === 'plans' ? styles.tabActive : ''}`}
+                        onClick={() => handleTabChange('plans')}
+                    >
+                        Планы тестирования
+                    </button>
+                    <button
+                        data-highlight-id="sources"
+                        className={`${styles.tab} ${activeTab === 'sources' ? styles.tabActive : ''}`}
+                        onClick={() => handleTabChange('sources')}
+                    >
+                        Источники
+                    </button>
+                    <button
+                        data-highlight-id="reports"
+                        className={`${styles.tab} ${activeTab === 'reports' ? styles.tabActive : ''}`}
+                        onClick={() => handleTabChange('reports')}
+                    >
+                        Отчёты
+                    </button>
                 </div>
-                {activeTab === 'list' && (
-                    <div className={styles.pageHeaderActions}>
-                        <button
-                            className={styles.primaryBlackBtn}
-                            onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
-                        >
-                            Создать тест-кейс
-                        </button>
-                    </div>
-                )}
-                {activeTab === 'plans' && onCreatePlan && (
-                    <div className={styles.pageHeaderActions}>
-                        <button
-                            className={styles.primaryBlackBtn}
-                            onClick={onCreatePlan}
-                        >
-                            Создать план
-                        </button>
-                    </div>
-                )}
-                {activeTab === 'runs' && onCreateRun && (
-                    <div className={styles.pageHeaderActions}>
-                        <button
-                            className={styles.primaryBlackBtn}
-                            onClick={onCreateRun}
-                        >
-                            Создать прогон
-                        </button>
-                    </div>
-                )}
-                {activeTab === 'sources' && (
-                    <div className={styles.pageHeaderActions}>
-                        <button
-                            className={styles.primaryBlackBtn}
-                            onClick={() => setIsImportModalOpen(true)}
-                        >
-                            Импортировать источник
-                        </button>
-                    </div>
-                )}
-            </div>
+            </SectionHeader>
 
             {/* Content based on active tab */}
             <div className={styles.content} key={`${projectId}-${activeTab}`}>
@@ -216,7 +223,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 {activeTab === 'runs' && <TestRunsTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreateRun(() => action)} />}
                 {activeTab === 'plans' && <TestPlansTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreatePlan(() => action)} />}
                 {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
-                {activeTab === 'sources' && <SourcesTab projectId={projectId} />}
+                {activeTab === 'sources' && <SourcesTab key={`sources-${projectId}`} projectId={projectId} />}
             </div>
 
             {/* Import Source Modal */}

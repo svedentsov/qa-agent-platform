@@ -3,9 +3,10 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useModelsStore } from '../useModelsStore';
-import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useThemeStore } from '../../../state/useThemeStore';
+import { SearchInput, SectionHeader, Heading } from '../../../components';
 import { ModelList } from '../components/ModelList';
+import { ModelsPageToolbar } from '../components/ModelsPageToolbar';
 import * as modelsApi from '../api/modelsApi';
 import { OllamaModel } from '../../../types';
 import { SortField, ModelWithRoles } from '../types';
@@ -38,18 +39,12 @@ const getModelRoles = (modelName: string, settings: Record<string, any> | undefi
 };
 
 export const ModelsPage: FC = () => {
-    const { models, setModels, searchTerm } = useModelsStore();
+    const { models, setModels, searchTerm, setSearchTerm } = useModelsStore();
 
     const [sortField, setSortField] = useState<SortField>('modified_at');
     const [sortDesc, setSortDesc] = useState(true);
 
     const { contentLayout } = useThemeStore();
-    const setTitle = usePageTitleStore(state => state.setTitle);
-
-    useEffect(() => {
-        setTitle('Модели LLM');
-        return () => setTitle(null);
-    }, [setTitle]);
 
     const { data: loadedModels, isLoading, refetch } = useQuery({
         queryKey: ['models'],
@@ -111,7 +106,22 @@ export const ModelsPage: FC = () => {
 
     return (
         <div className={containerClass}>
-            <div className={`${sharedStyles.tableWrapper} customScrollbar`}>
+            <SectionHeader
+                isPageHeader
+                title={<Heading level={2}>Модели</Heading>}
+                actions={
+                    <>
+                        <SearchInput
+                            value={searchTerm}
+                            onChange={setSearchTerm}
+                            placeholder="Найти модель..."
+                            isAlwaysHighlighted={!!searchTerm}
+                        />
+                        <ModelsPageToolbar />
+                    </>
+                }
+            />
+            <div className={`${ sharedStyles.tableWrapper} customScrollbar`}>
                 {isLoading ? (
                     <div className={sharedStyles.loadingState}><Loader2 className="animate-spin" size={32}/></div>
                 ) : (

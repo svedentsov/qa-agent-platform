@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
 import * as knowledgeApi from '../../knowledge/api/knowledgeApi';
+import { ModalOverlay, Button, Heading } from '../../../components';
 import styles from './ImportSourceModal.module.css';
 
 interface ImportSourceModalProps {
@@ -117,142 +118,129 @@ export const ImportSourceModal: React.FC<ImportSourceModalProps> = ({
   const isLoading = importConfluenceMutation.isPending || importKnowledgeMutation.isPending;
   const selectedKnowledgePage = knowledgePages.find(p => p.id === formData.knowledgePageId);
 
-  if (!isOpen) return null;
-
   return (
-    <div className={styles.overlay} onClick={handleClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-        <h2 className={styles.title}>Импортировать источник</h2>
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Импортировать источник"
+    >
+      {/* Source Type Selector */}
+      <div className={styles.typeSelector}>
+        <button
+          type="button"
+          className={`${styles.typeButton} ${importSourceType === 'confluence' ? styles.active : ''}`}
+          onClick={() => setImportSourceType('confluence')}
+        >
+          <RefreshCw size={16} />
+          Confluence
+        </button>
+        <button
+          type="button"
+          className={`${styles.typeButton} ${importSourceType === 'knowledge' ? styles.active : ''}`}
+          onClick={() => setImportSourceType('knowledge')}
+        >
+          <BookOpen size={16} />
+          База знаний
+        </button>
+      </div>
 
-        {/* Source Type Selector */}
-        <div className={styles.typeSelector}>
-          <button
-            type="button"
-            className={`${styles.typeButton} ${importSourceType === 'confluence' ? styles.active : ''}`}
-            onClick={() => setImportSourceType('confluence')}
-          >
-            <RefreshCw size={16} />
-            Confluence
-          </button>
-          <button
-            type="button"
-            className={`${styles.typeButton} ${importSourceType === 'knowledge' ? styles.active : ''}`}
-            onClick={() => setImportSourceType('knowledge')}
-          >
-            <BookOpen size={16} />
-            База знаний
-          </button>
+      <form onSubmit={handleSubmit}>
+        <div className={styles.field}>
+          <label className={styles.label}>Название</label>
+          <input
+            type="text"
+            className={styles.input}
+            value={formData.title}
+            onChange={(e) => handleChange('title', e.target.value)}
+            placeholder={importSourceType === 'confluence' 
+              ? "Например: User Story - Авторизация" 
+              : "Оставьте пустым для использования названия страницы"}
+          />
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className={styles.field}>
-            <label className={styles.label}>Название</label>
-            <input
-              type="text"
-              className={styles.input}
-              value={formData.title}
-              onChange={(e) => handleChange('title', e.target.value)}
-              placeholder={importSourceType === 'confluence' 
-                ? "Например: User Story - Авторизация" 
-                : "Оставьте пустым для использования названия страницы"}
-            />
-          </div>
-
-          {importSourceType === 'confluence' ? (
-            <>
-              <div className={styles.field}>
-                <label className={styles.label}>
-                  URL страницы <span className={styles.required}>*</span>
-                </label>
-                <input
-                  type="url"
-                  className={styles.input}
-                  value={formData.confluenceUrl}
-                  onChange={(e) => handleChange('confluenceUrl', e.target.value)}
-                  placeholder="https://wiki.company.com/pages/viewpage.action?pageId=12345"
-                  required
-                  autoFocus
-                />
-              </div>
-
-              <div className={styles.field}>
-                <label className={styles.label}>Page ID</label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  value={formData.confluencePageId}
-                  onChange={(e) => handleChange('confluencePageId', e.target.value)}
-                  placeholder="12345"
-                />
-              </div>
-            </>
-          ) : (
+        {importSourceType === 'confluence' ? (
+          <>
             <div className={styles.field}>
               <label className={styles.label}>
-                Страница базы знаний <span className={styles.required}>*</span>
+                URL страницы <span className={styles.required}>*</span>
               </label>
-              {isLoadingKnowledgePages ? (
-                <div className={styles.loadingField}>
-                  <Loader2 className="spin" size={16} />
-                  <span>Загрузка страниц...</span>
-                </div>
-              ) : knowledgePages.length === 0 ? (
-                <div className={styles.emptyField}>
-                  <span>В базе знаний нет страниц</span>
-                </div>
-              ) : (
-                <select
-                  className={styles.select}
-                  value={formData.knowledgePageId}
-                  onChange={(e) => handleChange('knowledgePageId', e.target.value)}
-                  required
-                >
-                  <option value="">Выберите страницу...</option>
-                  {knowledgePages.map((page) => (
-                    <option key={page.id} value={page.id}>
-                      {page.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {selectedKnowledgePage && (
-                <div className={styles.hint}>
-                  ID: {selectedKnowledgePage.id?.slice(0, 8)}... | Статус: {selectedKnowledgePage.status}
-                </div>
-              )}
+              <input
+                type="url"
+                className={styles.input}
+                value={formData.confluenceUrl}
+                onChange={(e) => handleChange('confluenceUrl', e.target.value)}
+                placeholder="https://wiki.company.com/pages/viewpage.action?pageId=12345"
+                required
+                autoFocus
+              />
             </div>
-          )}
-        </form>
 
-        <div className={styles.footer}>
-          <button
-            type="button"
-            className={styles.cancelButton}
-            onClick={handleClose}
-            disabled={isLoading}
-          >
-            Отмена
-          </button>
-          <button
-            type="submit"
-            className={styles.submitButton}
-            onClick={handleSubmit}
-            disabled={isLoading || (importSourceType === 'knowledge' && knowledgePages.length === 0)}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 size={16} className="spin" />
-                <span>Импорт...</span>
-              </>
+            <div className={styles.field}>
+              <label className={styles.label}>Page ID</label>
+              <input
+                type="text"
+                className={styles.input}
+                value={formData.confluencePageId}
+                onChange={(e) => handleChange('confluencePageId', e.target.value)}
+                placeholder="12345"
+              />
+            </div>
+          </>
+        ) : (
+          <div className={styles.field}>
+            <label className={styles.label}>
+              Страница базы знаний <span className={styles.required}>*</span>
+            </label>
+            {isLoadingKnowledgePages ? (
+              <div className={styles.loadingField}>
+                <Loader2 className="spin" size={16} />
+                <span>Загрузка страниц...</span>
+              </div>
+            ) : knowledgePages.length === 0 ? (
+              <div className={styles.emptyField}>
+                <span>В базе знаний нет страниц</span>
+              </div>
             ) : (
-              <>
-                <Upload size={16} />
-                <span>Импортировать</span>
-              </>
+              <select
+                className={styles.select}
+                value={formData.knowledgePageId}
+                onChange={(e) => handleChange('knowledgePageId', e.target.value)}
+                required
+              >
+                <option value="">Выберите страницу...</option>
+                {knowledgePages.map((page) => (
+                  <option key={page.id} value={page.id}>
+                    {page.title}
+                  </option>
+                ))}
+              </select>
             )}
-          </button>
-        </div>
+            {selectedKnowledgePage && (
+              <div className={styles.hint}>
+                ID: {selectedKnowledgePage.id?.slice(0, 8)}... | Статус: {selectedKnowledgePage.status}
+              </div>
+            )}
+          </div>
+        )}
+      </form>
+
+      <div className={styles.footer}>
+        <Button
+          variant="secondary"
+          onClick={handleClose}
+          disabled={isLoading}
+        >
+          Отмена
+        </Button>
+        <Button
+          variant="primary"
+          onClick={handleSubmit}
+          disabled={isLoading || (importSourceType === 'knowledge' && knowledgePages.length === 0)}
+          icon={isLoading ? <Loader2 size={16} className="spin" /> : <Upload size={16} />}
+        >
+          {isLoading ? 'Импорт...' : 'Импортировать'}
+        </Button>
       </div>
-    </div>
+    </ModalOverlay>
   );
 };

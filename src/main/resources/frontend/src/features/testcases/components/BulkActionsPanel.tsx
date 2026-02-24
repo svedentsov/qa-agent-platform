@@ -12,6 +12,7 @@ import {
   BulkOperationRequest
 } from '../types';
 import * as api from '../api/testCaseExtendedApi';
+import { Heading } from '../../../components/elements';
 import styles from './BulkActionsPanel.module.css';
 
 interface BulkActionsPanelProps {
@@ -150,10 +151,10 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <h3 className={styles.title}>
+        <Heading level={3} className={styles.title}>
           Массовые операции
           <span className={styles.count}>{selectedIds.length} выбрано</span>
-        </h3>
+        </Heading>
         <button onClick={onClose} className={styles.closeButton}>
           <X size={20} />
         </button>
@@ -164,7 +165,7 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
           {result.status === BulkOperationStatus.COMPLETED ? (
             <>
               <CheckCircle size={48} className={styles.successIcon} />
-              <h4>Операция завершена</h4>
+              <Heading level={4}>Операция завершена</Heading>
               <p>Успешно обработано: {result.successCount}</p>
               {result.errorCount > 0 && (
                 <p className={styles.errorText}>Ошибок: {result.errorCount}</p>
@@ -173,12 +174,12 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
           ) : result.status === BulkOperationStatus.FAILED ? (
             <>
               <AlertTriangle size={48} className={styles.errorIcon} />
-              <h4>Операция не удалась</h4>
+              <Heading level={4}>Операция не удалась</Heading>
             </>
           ) : (
             <>
               <Loader2 size={48} className={styles.spinner} />
-              <h4>Выполняется...</h4>
+              <Heading level={4}>Выполняется...</Heading>
               <p>{result.processedCount} / {result.totalCount}</p>
             </>
           )}

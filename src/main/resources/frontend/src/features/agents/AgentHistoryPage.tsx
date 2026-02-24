@@ -1,12 +1,11 @@
 import React, { FC, useEffect, useState } from 'react';
-import { X, CheckCircle, XCircle, Clock, Bot, Play, Search, ExternalLink, FileText } from 'lucide-react';
+import { X, CheckCircle, XCircle, Clock, Bot, ExternalLink, FileText } from 'lucide-react';
 import { AgentExecutionHistoryDto } from '../../types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useThemeStore } from '../../state/useThemeStore';
-import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useDebounce } from '../../hooks/useDebounce';
-import { SearchInput } from '../../components/SearchInput';
 import { useRouter } from '../../hooks/useRouter';
+import { SectionHeader, SearchInput, Heading } from '../../components';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentHistoryPage.module.css';
 
@@ -162,7 +161,6 @@ export const AgentHistoryPage: FC = () => {
     });
 
     const contentLayout = useThemeStore(state => state.contentLayout);
-    const setTitle = usePageTitleStore(state => state.setTitle);
 
     useEffect(() => {
         // Если есть test_case_id в URL, загружаем выполнения для этого тест-кейса
@@ -173,17 +171,8 @@ export const AgentHistoryPage: FC = () => {
         }
         return () => {
             reset();
-            setTitle(null);
         };
-    }, [fetchExecutions, fetchExecutionsByTestCase, reset, setTitle, testCaseIdParam]);
-
-    useEffect(() => {
-        if (testCaseIdParam) {
-            setTitle(`История агентов: Тест-кейс ${testCaseIdParam.substring(0, 8)}...`);
-        } else {
-            setTitle(null);
-        }
-    }, [setTitle, testCaseIdParam]);
+    }, [fetchExecutions, fetchExecutionsByTestCase, reset, testCaseIdParam]);
 
     useEffect(() => {
         if (debouncedSearch !== searchTerm) {
@@ -303,35 +292,34 @@ export const AgentHistoryPage: FC = () => {
 
     return (
         <div className={containerClass}>
+            <SectionHeader
+                isPageHeader
+                title={<Heading level={2}>История агентов</Heading>}
+                actions={
+                    <>
+                        {testCaseIdParam && (
+                            <button
+                                className={styles.clearFilterButton}
+                                onClick={clearTestCaseFilter}
+                                title="Сбросить фильтр"
+                            >
+                                <X size={14} />
+                                Сбросить фильтр
+                            </button>
+                        )}
+                        <div style={{ width: '240px', marginLeft: 'auto' }}>
+                            <SearchInput
+                                value={localSearch}
+                                onChange={setLocalSearch}
+                                placeholder="Поиск по имени агента..."
+                            />
+                        </div>
+                    </>
+                }
+            />
             <div className={sharedStyles.layout}>
                 <div className={sharedStyles.content}>
                     <div className={sharedStyles.contentInner}>
-                        {/* Page Header */}
-                        <div className={sharedStyles.pageHeader}>
-                            <h1 className={sharedStyles.pageTitle}>
-                                {testCaseIdParam ? 'История агентов для тест-кейса' : 'История запусков агентов'}
-                            </h1>
-                            <div className={sharedStyles.pageHeaderActions}>
-                                {testCaseIdParam && (
-                                    <button
-                                        className={styles.clearFilterButton}
-                                        onClick={clearTestCaseFilter}
-                                        title="Сбросить фильтр"
-                                    >
-                                        <X size={14} />
-                                        Сбросить фильтр
-                                    </button>
-                                )}
-                                <div className={sharedStyles.searchInputSmall} style={{ width: '240px' }}>
-                                    <SearchInput
-                                        value={localSearch}
-                                        onChange={setLocalSearch}
-                                        placeholder="Поиск по имени агента..."
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
                         {/* TestCase Filter Info */}
                         {testCaseIdParam && (
                             <div className={styles.filterInfo}>

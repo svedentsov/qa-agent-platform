@@ -22,16 +22,15 @@
 }
 
 .header-content {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-shrink: 0;
+  flex: 0 0 auto;
 }
 
 .header-content h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.5rem;
   font-weight: 600;
   color: hsl(var(--foreground));
   white-space: nowrap;
@@ -46,8 +45,7 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-grow: 1;
-  justify-content: flex-end;
+  margin-left: auto;
 }
 
 /* Header Tabs Switcher */
@@ -60,9 +58,9 @@
   padding: 0.125rem;
   border-radius: var(--radius);
   border: 1px solid hsl(var(--border));
-  margin-left: auto;
   height: 2.25rem;
   box-sizing: border-box;
+  flex: 0 0 auto;
 }
 
 .header-tabsHighlight {

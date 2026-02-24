@@ -202,3 +202,29 @@
     grid-column: 1 / -1;
     background-color: hsl(var(--background));
 }
+
+.addButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 1rem;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border: none;
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+    height: var(--control-height-md);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.addButton:hover {
+    opacity: 0.9;
+}
+
+.addButton:active {
+    transform: translateY(1px);
+}

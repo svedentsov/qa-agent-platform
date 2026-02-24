@@ -7,6 +7,7 @@ import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { api } from '../../api';
 import { PipelineGraph } from './components/PipelineGraph';
 import { PipelineStatsChart } from './components/PipelineStatsChart';
+import { SectionHeader, Heading } from '../../components';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './PipelinesPage.module.css';
 
@@ -315,11 +316,10 @@ export const PipelinesPage: FC = () => {
                 <div className={sharedStyles.content}>
                     <div className={sharedStyles.contentInner}>
                         {/* Page Header */}
-                        <div className={sharedStyles.pageHeader}>
-                            <h1 className={sharedStyles.pageTitle}>Пайплайны ({pipelines.length})</h1>
-                            <div className={sharedStyles.pageHeaderActions}>
-                            </div>
-                        </div>
+                        <SectionHeader
+                            isPageHeader
+                            title={<Heading level={2}>Пайплайны ({pipelines.length})</Heading>}
+                        />
 
                         {renderContent()}
                     </div>

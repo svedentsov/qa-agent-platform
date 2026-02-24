@@ -118,7 +118,7 @@ public class TestCaseDetailAgent implements ToolAgent {
                     String itemDesc = (String) item.get("description");
                     String priority = (String) item.getOrDefault("priority", "MEDIUM");
 
-                    log.info("[{} / {}] Обработка пункта: '{}'", index + 1, items.size(), itemTitle);
+                    log.info("[{}/{}] Обработка пункта: '{}'", index + 1, items.size(), itemTitle);
 
                     return generateSingleTestCaseReactive(itemTitle, itemDesc, sourceContent,
                                     projectId, sourceId, draftId, priority)
@@ -126,18 +126,18 @@ public class TestCaseDetailAgent implements ToolAgent {
                             .timeout(java.time.Duration.ofMinutes(2))
                             // При успешной генерации - сразу сохраняем в БД
                             .flatMap(testCase -> testCaseRepository.save(testCase)
-                                    .doOnSuccess(saved -> log.info("[{} / {}] Сохранен тест-кейс '{}'",
+                                    .doOnSuccess(saved -> log.info("[{}/{}] Сохранен тест-кейс '{}'",
                                             index + 1, items.size(), saved.getTitle()))
                             )
-                            .doOnError(e -> log.error("[{} / {}] Ошибка при обработке '{}': {}",
+                            .doOnError(e -> log.error("[{}/{}] Ошибка при обработке '{}': {}",
                                     index + 1, items.size(), itemTitle, e.getMessage(), e))
                             .onErrorResume(e -> {
                                 // Любая ошибка - пропускаем элемент и продолжаем с остальными
-                                log.warn("[{} / {}] Пропускаем пункт '{}' из-за ошибки",
+                                log.warn("[{}/{}] Пропускаем пункт '{}' из-за ошибки",
                                         index + 1, items.size(), itemTitle);
                                 return Mono.empty();
                             })
-                            .doFinally(sig -> log.debug("[{} / {}] Завершена обработка '{}' (сигнал: {})",
+                            .doFinally(sig -> log.debug("[{}/{}] Завершена обработка '{}' (сигнал: {})",
                                     index + 1, items.size(), itemTitle, sig));
                 })
                 .collectList()

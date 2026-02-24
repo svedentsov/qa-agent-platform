@@ -5,6 +5,7 @@ import {
   CreateAgentMappingRequest,
   AgentRoleLabels,
 } from '../types';
+import { Heading } from '../../../components/elements';
 
 interface AssignAgentsPanelProps {
   testCaseId?: string;
@@ -97,7 +98,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
   return (
     <div className="assign-agents-panel">
       <div className="panel-header">
-        <h3>Назначение агентов</h3>
+        <Heading level={3}>Назначение агентов</Heading>
         <div className="header-actions">
           <button 
             onClick={() => setShowForm(!showForm)} 

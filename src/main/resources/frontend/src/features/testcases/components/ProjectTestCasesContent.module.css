@@ -63,7 +63,6 @@
 
 .pageTitle {
     margin: 0;
-    font-size: 1.25rem;
     font-weight: 600;
     color: hsl(var(--foreground));
     white-space: nowrap;
@@ -309,15 +308,6 @@
     flex-direction: column;
     margin-bottom: 0;
     overflow: hidden;
-}
-
-.sectionTitle {
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 1rem;
-    color: hsl(var(--foreground));
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid hsl(var(--border));
 }
 
 /* Search and Filters */
@@ -1524,13 +1514,6 @@
     max-width: 800px;
 }
 
-.modalTitle {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: hsl(var(--foreground));
-    margin: 0 0 1.5rem 0;
-}
-
 .modalHeader {
     display: flex;
     justify-content: space-between;
@@ -1546,13 +1529,6 @@
     width: 100%;
     max-width: 480px;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
-}
-
-.createModalTitle {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: hsl(var(--foreground));
-    margin: 0 0 1.5rem 0;
 }
 
 .formField {

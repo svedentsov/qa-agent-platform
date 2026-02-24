@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, X, Loader2, Tag, Edit2, Trash2 } from 'lucide-react';
 import { TestCaseLabel, CreateLabelRequest } from '../types';
 import * as api from '../api/testCaseExtendedApi';
+import { Heading } from '../../../components/elements';
 import styles from './LabelsManager.module.css';
 
 interface LabelsManagerProps {
@@ -105,7 +106,7 @@ export const LabelsManager: React.FC<LabelsManagerProps> = ({
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <h3 className={styles.title}>Лейблы</h3>
+        <Heading level={3} className={styles.title}>Лейблы</Heading>
         {editable && !isCreating && (
           <button
             onClick={() => setIsCreating(true)}

@@ -48,8 +48,8 @@ type TabId = 'details' | 'steps' | 'attachments' | 'traceability' | 'comments' |
 const TABS: HeaderTab[] = [
   { id: 'details', label: 'Подробнее' },
   { id: 'steps', label: 'Шаги' },
-  { id: 'attachments', label: 'Вложения' },
   { id: 'traceability', label: 'Отслеживание' },
+  { id: 'attachments', label: 'Вложения' },
   { id: 'comments', label: 'Комментарии' },
   { id: 'history', label: 'История' },
 ];
@@ -171,6 +171,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     handleChange,
     handleStepChange,
     handleAddStep,
+    handleAddStepAfter,
     handleRemoveStep,
     handleMoveStep,
     handleCopyStep,
@@ -635,6 +636,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                         onRemoveStep={handleRemoveStep}
                         onMoveStep={handleMoveStep}
                         onCopyStep={handleCopyStep}
+                        onAddStep={handleAddStep}
+                        onAddStepAfter={handleAddStepAfter}
                         error={errors.steps}
                       />
                     </div>

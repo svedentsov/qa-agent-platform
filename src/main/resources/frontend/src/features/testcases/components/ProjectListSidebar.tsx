@@ -8,6 +8,7 @@ import { ProjectListItem } from './ProjectListItem';
 import { SearchInput } from '../../../components/SearchInput';
 import { Plus, Loader2 } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
+import { Heading } from '../../../components/elements';
 import styles from './ProjectListSidebar.module.css';
 
 interface ProjectListSidebarProps {
@@ -217,7 +218,7 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
         <nav className={sidebarClasses}>
             <div className={styles.sidebarTop}>
                 <div className={styles.sectionHeader}>
-                    <h3 className={styles.sectionTitle}>Проекты</h3>
+                    <Heading level={3} className={styles.sectionTitle}>Проекты</Heading>
                     <Tooltip content="Создать проект" position="bottom">
                         <button
                             onClick={onCreateProject}

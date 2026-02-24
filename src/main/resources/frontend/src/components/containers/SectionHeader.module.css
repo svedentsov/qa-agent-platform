@@ -1,0 +1,114 @@
+/* Контейнер: Заголовок секции с действиями */
+
+/* Контейнер заголовка секции */
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sectionHeaderCompact {
+  margin-bottom: 12px;
+}
+
+.sectionHeaderSpacious {
+  margin-bottom: 24px;
+}
+
+/* Вариант страницы - заголовок страницы */
+.sectionHeaderPage {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background-color: hsl(var(--background));
+  margin-bottom: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  justify-content: flex-start;
+}
+
+/* Область заголовка - слева */
+.sectionTitleWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* В режиме page header заголовок не растягивается */
+.sectionHeaderPage .sectionTitleWrapper {
+  flex: 0 0 auto;
+}
+
+/* Иконка перед заголовком */
+.sectionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Заголовок секции - используем элемент Heading */
+.sectionTitle {
+  margin: 0;
+}
+
+/* Подзаголовок секции */
+.sectionSubtitle {
+  margin: 4px 0 0 0;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Область действий - справа */
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Children (например, вкладки) - выравнивание по левому краю */
+.sectionHeaderPage > *:not(.sectionTitleWrapper):not(.sectionActions) {
+  flex-shrink: 0;
+}
+
+/* Варианты секций */
+.sectionHeaderBordered {
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sectionHeaderCard {
+  padding: 16px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.sectionHeaderSecondary {
+  padding: 12px 16px;
+  background: hsl(var(--secondary));
+  border-radius: var(--radius);
+}
+
+/* Выравнивание */
+.sectionHeaderAlignStart {
+  justify-content: flex-start;
+}
+
+.sectionHeaderAlignCenter {
+  justify-content: center;
+}
+
+.sectionHeaderAlignEnd {
+  justify-content: flex-end;
+}

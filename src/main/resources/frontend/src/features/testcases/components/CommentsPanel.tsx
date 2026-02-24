@@ -7,6 +7,7 @@ import {
   CommentType,
   CommentTypeType
 } from '../types';
+import { Heading } from '../../../components/elements';
 import styles from './CommentsPanel.module.css';
 
 interface CommentsPanelProps {
@@ -170,7 +171,7 @@ export const CommentsPanel: React.FC<CommentsPanelProps> = ({ testCaseId }) => {
       <div className={styles.header}>
         <div className={styles.headerLeft}>
           <MessageCircle size={20} />
-          <h3 className={styles.title}>Комментарии</h3>
+          <Heading level={3} className={styles.title}>Комментарии</Heading>
           <span className={styles.count}>{comments.length}</span>
           {openQuestionsCount > 0 && (
             <span className={styles.openQuestions}>{openQuestionsCount} открытых вопросов</span>

@@ -2,15 +2,14 @@ import React, { FC, useState, useEffect, useCallback } from 'react';
 import { Plus, Loader2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
-import { SearchInput } from '../../../components/SearchInput';
 import { useModelsStore } from '../useModelsStore';
 import * as modelsApi from '../api/modelsApi';
 import { PullModelPanel } from './PullModelPanel';
+import { Button } from '../../../components';
 import styles from './ModelsPageToolbar.module.css';
 
 export const ModelsPageToolbar: FC = () => {
     const {
-        searchTerm, setSearchTerm,
         isPulling, pullProgress, setPullState,
         activePullTaskId, setActivePullTaskId
     } = useModelsStore();
@@ -78,43 +77,30 @@ export const ModelsPageToolbar: FC = () => {
 
     return (
         <>
-            <div className={styles.toolbar}>
-                {isPulling && (
-                    <div className={styles.pullStatusContainer}>
-                        <div className={styles.pullContent} title={pullProgress || ''}>
-                            <Loader2 className={styles.spinnerIcon} size={16} />
-                            <span>{pullProgress}</span>
-                        </div>
-                        <button
-                            className={styles.cancelPullBtn}
-                            onClick={handleCancelPull}
-                            title="Отменить загрузку"
-                        >
-                            <X size={16} />
-                        </button>
+            {isPulling && (
+                <div className={styles.pullStatusContainer}>
+                    <div className={styles.pullContent} title={pullProgress || ''}>
+                        <Loader2 className={styles.spinnerIcon} size={16} />
+                        <span>{pullProgress}</span>
                     </div>
-                )}
-
-                <div className={styles.searchWrapper}>
-                    <SearchInput
-                        value={searchTerm}
-                        onChange={setSearchTerm}
-                        placeholder="Найти модель..."
-                        isAlwaysHighlighted={!!searchTerm}
-                    />
-                </div>
-
-                <div className={styles.actions}>
                     <button
-                        className={styles.primaryButton}
-                        onClick={() => setIsPanelOpen(true)}
-                        disabled={isPulling}
+                        className={styles.cancelPullBtn}
+                        onClick={handleCancelPull}
+                        title="Отменить загрузку"
                     >
-                        <Plus size={18} />
-                        <span>Скачать модель</span>
+                        <X size={16} />
                     </button>
                 </div>
-            </div>
+            )}
+
+            <Button
+                variant="primary"
+                icon={<Plus size={18} />}
+                onClick={() => setIsPanelOpen(true)}
+                disabled={isPulling}
+            >
+                Скачать модель
+            </Button>
 
             <PullModelPanel
                 isOpen={isPanelOpen}

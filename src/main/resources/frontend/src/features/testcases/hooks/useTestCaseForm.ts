@@ -140,10 +140,22 @@ export const useTestCaseForm = (
   }, [errors]);
 
   /**
-   * Добавить новый шаг
+   * Добавить новый шаг в конец
    */
   const handleAddStep = useCallback(() => {
     setFormData(prev => ({ ...prev, steps: [...prev.steps, createEmptyStep()] }));
+    setIsDirty(true);
+  }, []);
+
+  /**
+   * Добавить новый шаг после указанного индекса
+   */
+  const handleAddStepAfter = useCallback((index: number) => {
+    setFormData(prev => {
+      const newSteps = [...prev.steps];
+      newSteps.splice(index + 1, 0, createEmptyStep());
+      return { ...prev, steps: newSteps };
+    });
     setIsDirty(true);
   }, []);
 
@@ -272,6 +284,7 @@ export const useTestCaseForm = (
     // Обработчики шагов
     handleStepChange,
     handleAddStep,
+    handleAddStepAfter,
     handleRemoveStep,
     handleMoveStep,
     handleCopyStep,

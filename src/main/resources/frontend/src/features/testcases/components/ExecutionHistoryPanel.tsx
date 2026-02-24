@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AgentExecution, AgentStatus } from '../types';
 import { getAgentHistory } from '../api/testCaseApi';
+import { Heading } from '../../../components/elements';
 import styles from './ExecutionHistoryPanel.module.css';
 
 interface ExecutionHistoryPanelProps {
@@ -119,7 +120,7 @@ export const ExecutionHistoryPanel: React.FC<ExecutionHistoryPanelProps> = ({
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <h3>История запусков</h3>
+        <Heading level={3}>История запусков</Heading>
         <span className={styles.count}>{history.length}</span>
       </div>
 

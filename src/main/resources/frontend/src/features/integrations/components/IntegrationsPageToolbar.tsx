@@ -1,7 +1,7 @@
 import React, { FC } from 'react';
 import { Plus } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
-import { SearchInput } from '../../../components/SearchInput';
+import { SearchInput } from '../../../components';
 import { useIntegrationsStore } from '../useIntegrationsStore';
 import styles from './IntegrationsPageToolbar.module.css';
 

@@ -179,7 +179,7 @@
     border-collapse: collapse;
 }
 .markdownTable th, .markdownTable td { padding: .5rem; border: 1px solid hsl(var(--border)); }
-.markdownTable thead th { font-weight: 600; background-color: hsl(var(--muted)); }
+.markdownTable thead th { background-color: hsl(var(--muted)); }
 .markdownTable tbody tr:nth-of-type(odd) { background-color: hsl(var(--accent)); }
 
 .messageMetaContainer {
