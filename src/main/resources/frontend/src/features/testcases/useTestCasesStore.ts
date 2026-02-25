@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+// Тип поля сортировки (синхронизирован с SortField в TestCasesTable/types.ts)
+export type SortField = 'title' | 'type' | 'priority' | 'status' | 'createdAt' | 'createdBy';
+
 interface PendingNavigation {
   path: string;
   resolve: (shouldNavigate: boolean) => void;
@@ -16,6 +19,13 @@ interface TestCasesState {
   // Ожидающая навигация (для подтверждения при несохраненных изменениях)
   pendingNavigation: PendingNavigation | null;
   setPendingNavigation: (navigation: PendingNavigation | null) => void;
+  // Глобальное состояние сортировки для навигации между тест-кейсами
+  sortField: SortField;
+  sortDesc: boolean;
+  setSortSettings: (field: SortField, desc: boolean) => void;
+  // Упорядоченный список ID тест-кейсов (для навигации)
+  sortedTestCaseIds: string[];
+  setSortedTestCaseIds: (ids: string[]) => void;
 }
 
 export const useTestCasesStore = create<TestCasesState>((set) => ({
@@ -27,4 +37,10 @@ export const useTestCasesStore = create<TestCasesState>((set) => ({
   setTestCaseFormDirty: (isDirty) => set({ isTestCaseFormDirty: isDirty }),
   pendingNavigation: null,
   setPendingNavigation: (navigation) => set({ pendingNavigation: navigation }),
+  // Сортировка по умолчанию
+  sortField: 'title',
+  sortDesc: false,
+  setSortSettings: (field, desc) => set({ sortField: field, sortDesc: desc }),
+  sortedTestCaseIds: [],
+  setSortedTestCaseIds: (ids) => set({ sortedTestCaseIds: ids }),
 }));

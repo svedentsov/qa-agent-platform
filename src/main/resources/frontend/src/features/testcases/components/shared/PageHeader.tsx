@@ -5,10 +5,13 @@ import sharedStyles from '../../pages/styles/shared.module.css';
 
 export interface PageHeaderAction {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   variant?: 'primary' | 'secondary' | 'danger' | 'success';
   icon?: React.ReactNode;
   loading?: boolean;
+  disabled?: boolean;
+  title?: string;
+  className?: string;
 }
 
 export interface HeaderTab {
@@ -94,6 +97,9 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               onClick={action.onClick}
               icon={action.icon}
               loading={action.loading}
+              disabled={action.disabled}
+              title={action.title}
+              className={action.className}
             >
               {action.label}
             </Button>

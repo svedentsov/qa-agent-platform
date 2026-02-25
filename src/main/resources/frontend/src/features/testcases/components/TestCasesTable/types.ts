@@ -2,7 +2,7 @@ import { TestCase } from '../../types';
 
 export type ColumnKey = 'checkbox' | 'title' | 'type' | 'priority' | 'status' | 'createdAt' | 'createdBy' | 'actions';
 
-export type SortField = Exclude<ColumnKey, 'checkbox' | 'actions'>;
+// SortField теперь определяется в useTestCasesStore.ts
 
 export interface ColumnConfig {
   key: ColumnKey;

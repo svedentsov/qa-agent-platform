@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Save,
@@ -8,7 +8,9 @@ import {
   Folder,
   Paperclip,
   Play,
-  History
+  History,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { TestCaseType, Priority, TestCaseStatus, ReviewDecision, ReviewDecisionType, TestCaseProject } from '../types';
 import * as api from '../api/testCaseApi';
@@ -74,6 +76,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const storeProjectId = useTestCasesStore((state) => state.selectedProjectId);
   const setStoreProjectId = useTestCasesStore((state) => state.setSelectedProjectId);
   const setTestCaseFormDirty = useTestCasesStore((state) => state.setTestCaseFormDirty);
+  // Получаем упорядоченный список ID тест-кейсов для навигации
+  const sortedTestCaseIds = useTestCasesStore((state) => state.sortedTestCaseIds);
 
   // Определяем режим работы
   const urlParams = new URLSearchParams(window.location.search);
@@ -345,6 +349,37 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     }
   }, [selectedProjectId, storeProjectId, setStoreProjectId]);
 
+  // Навигация между тест-кейсами - ДОЛЖНО быть до условных возвратов!
+  const navigationInfo = useMemo(() => {
+    if (isCreateMode || !testCaseId || sortedTestCaseIds.length === 0) {
+      return { currentIndex: -1, totalCount: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
+    }
+    
+    const currentIndex = sortedTestCaseIds.indexOf(testCaseId);
+    const totalCount = sortedTestCaseIds.length;
+    const hasPrev = currentIndex > 0;
+    const hasNext = currentIndex < totalCount - 1 && currentIndex !== -1;
+    
+    return {
+      currentIndex,
+      totalCount,
+      hasPrev,
+      hasNext,
+      prevId: hasPrev ? sortedTestCaseIds[currentIndex - 1] : null,
+      nextId: hasNext ? sortedTestCaseIds[currentIndex + 1] : null,
+    };
+  }, [isCreateMode, testCaseId, sortedTestCaseIds]);
+
+  // Обработчик навигации к предыдущему/следующему тест-кейсу
+  const handleNavigateToTestCase = useCallback((id: string) => {
+    if (isDirty) {
+      const confirmed = confirm('Есть несохраненные изменения. Перейти к другому тест-кейсу без сохранения?');
+      if (!confirmed) return;
+      setTestCaseFormDirty(false);
+    }
+    navigate(`/tms/${id}/edit`);
+  }, [isDirty, setTestCaseFormDirty, navigate]);
+
   // Синхронизируем isDirty локального хука с глобальным store
   useEffect(() => {
     setTestCaseFormDirty(isDirty);
@@ -398,6 +433,27 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   // Формирование действий в хедере
   const getHeaderActions = (): PageHeaderAction[] => {
     const actions: PageHeaderAction[] = [];
+
+    // Кнопки навигации между тест-кейсами (только в режиме редактирования)
+    if (isEditMode && navigationInfo.totalCount > 0) {
+      actions.push({
+        label: '',
+        icon: <ChevronLeft size={16} />,
+        variant: 'secondary',
+        onClick: () => navigationInfo.prevId && handleNavigateToTestCase(navigationInfo.prevId),
+        disabled: !navigationInfo.hasPrev,
+        title: navigationInfo.hasPrev ? 'Предыдущий тест-кейс' : 'Нет предыдущего тест-кейса',
+      });
+      
+      actions.push({
+        label: '',
+        icon: <ChevronRight size={16} />,
+        variant: 'secondary',
+        onClick: () => navigationInfo.nextId && handleNavigateToTestCase(navigationInfo.nextId),
+        disabled: !navigationInfo.hasNext,
+        title: navigationInfo.hasNext ? 'Следующий тест-кейс' : 'Нет следующего тест-кейса',
+      });
+    }
 
     actions.push({
       label: 'Закрыть',

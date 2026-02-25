@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import { TestCase } from '../../types';
 import { useTableSettings } from './useTableSettings';
 import { TestCasesTableRow } from './TestCasesTableRow';
 import { Pagination } from './Pagination';
-import { SortField, PAGE_SIZE_OPTIONS } from './types';
+import { PAGE_SIZE_OPTIONS } from './types';
+import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import styles from './TestCasesTable.module.css';
 
 interface TestCasesTableProps {
@@ -55,29 +56,32 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     if (node) node.indeterminate = isIndeterminate;
   }, [isIndeterminate]);
 
-  const [sortField, setSortField] = useState<SortField>('title');
-  const [sortDesc, setSortDesc] = useState(false);
+  // Глобальное состояние сортировки из store
+  const storeSortField = useTestCasesStore((state) => state.sortField);
+  const storeSortDesc = useTestCasesStore((state) => state.sortDesc);
+  const setSortSettings = useTestCasesStore((state) => state.setSortSettings);
+  const setSortedTestCaseIds = useTestCasesStore((state) => state.setSortedTestCaseIds);
+
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Handle sort
+  // Handle sort - сохраняем в глобальный store
   const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDesc(!sortDesc);
+    if (storeSortField === field) {
+      setSortSettings(field, !storeSortDesc);
     } else {
-      setSortField(field);
-      setSortDesc(true);
+      setSortSettings(field, true);
     }
     setCurrentPage(1);
   };
 
-  // Sort test cases
+  // Sort test cases - используем глобальное состояние сортировки
   const sortedTestCases = useMemo(() => {
     return [...testCases].sort((a, b) => {
-      let valA: any = a[sortField];
-      let valB: any = b[sortField];
+      let valA: any = a[storeSortField];
+      let valB: any = b[storeSortField];
 
       // Handle date fields
-      if (sortField === 'createdAt' || sortField === 'updatedAt') {
+      if (storeSortField === 'createdAt' || storeSortField === 'updatedAt') {
         valA = new Date(valA).getTime();
         valB = new Date(valB).getTime();
       }
@@ -88,11 +92,17 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         valB = valB.toLowerCase();
       }
 
-      if (valA < valB) return sortDesc ? 1 : -1;
-      if (valA > valB) return sortDesc ? -1 : 1;
+      if (valA < valB) return storeSortDesc ? 1 : -1;
+      if (valA > valB) return storeSortDesc ? -1 : 1;
       return 0;
     });
-  }, [testCases, sortField, sortDesc]);
+  }, [testCases, storeSortField, storeSortDesc]);
+
+  // Сохраняем отсортированные ID в store для навигации
+  useEffect(() => {
+    const sortedIds = sortedTestCases.map(tc => tc.id);
+    setSortedTestCaseIds(sortedIds);
+  }, [sortedTestCases, setSortedTestCaseIds]);
 
   // Paginate test cases
   const totalPages = Math.ceil(sortedTestCases.length / pageSize);
@@ -161,8 +171,8 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                 {firstColumn.key !== 'actions' && (
                   <span className={styles.sortableHeader}>
                     {firstColumn.label}
-                    {firstColumn.sortable && sortField === firstColumn.key && (
-                      sortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                    {firstColumn.sortable && storeSortField === firstColumn.key && (
+                      storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
                     )}
                   </span>
                 )}
@@ -180,8 +190,8 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                 {column.key !== 'actions' && (
                   <span className={styles.sortableHeader}>
                     {column.label}
-                    {column.sortable && sortField === column.key && (
-                      sortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                    {column.sortable && storeSortField === column.key && (
+                      storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
                     )}
                   </span>
                 )}

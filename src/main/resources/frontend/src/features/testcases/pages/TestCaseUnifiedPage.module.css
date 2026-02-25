@@ -689,3 +689,16 @@
     transform: translateX(0);
   }
 }
+
+/* Navigation Item Styles */
+.navigationItem {
+  min-width: 70px;
+  font-size: 0.75rem !important;
+  color: hsl(var(--muted-foreground)) !important;
+  cursor: default !important;
+  opacity: 1 !important;
+}
+
+.navigationItem:hover {
+  background: transparent !important;
+}
