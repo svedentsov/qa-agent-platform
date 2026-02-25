@@ -7,11 +7,17 @@ import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { api } from '../../api';
 import { PipelineGraph } from './components/PipelineGraph';
 import { PipelineStatsChart } from './components/PipelineStatsChart';
-import { SectionHeader, Heading } from '../../components';
+import { SectionHeader, Heading, Tabs } from '../../components';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './PipelinesPage.module.css';
 
 type DetailTab = 'structure' | 'stats' | 'history';
+
+const PIPELINE_TABS = [
+    { id: 'structure', label: 'Структура', icon: <GitBranch size={14} /> },
+    { id: 'stats', label: 'Статистика', icon: <BarChart3 size={14} /> },
+    { id: 'history', label: 'История', icon: <History size={14} /> },
+];
 
 const StatusBadge: FC<{ status: string }> = ({ status }) => {
     const getStatusStyle = () => {
@@ -84,6 +90,10 @@ const PipelineDetailPanel: FC<{
         return `${(ms / 1000).toFixed(1)}с`;
     };
 
+    const handleTabChange = (tabId: string) => {
+        setActiveTab(tabId as DetailTab);
+    };
+
     return (
         <>
             <div className={styles.overlay} onClick={onClose} />
@@ -96,29 +106,11 @@ const PipelineDetailPanel: FC<{
                 </div>
 
                 {/* Tabs */}
-                <div className={styles.tabs}>
-                    <button
-                        className={`${styles.tab} ${activeTab === 'structure' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('structure')}
-                    >
-                        <GitBranch size={14} />
-                        Структура
-                    </button>
-                    <button
-                        className={`${styles.tab} ${activeTab === 'stats' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('stats')}
-                    >
-                        <BarChart3 size={14} />
-                        Статистика
-                    </button>
-                    <button
-                        className={`${styles.tab} ${activeTab === 'history' ? styles.activeTab : ''}`}
-                        onClick={() => setActiveTab('history')}
-                    >
-                        <History size={14} />
-                        История
-                    </button>
-                </div>
+                <Tabs
+                    tabs={PIPELINE_TABS}
+                    activeTab={activeTab}
+                    onChange={handleTabChange}
+                />
 
                 <div className={styles.detailBody}>
                     {activeTab === 'structure' && (

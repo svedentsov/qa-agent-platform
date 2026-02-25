@@ -16,7 +16,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
   onChange,
   placeholder = "Поиск...",
   isAlwaysHighlighted = false,
-  size = 'default',
+  size = 'small',
   ...props
 }, ref) => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

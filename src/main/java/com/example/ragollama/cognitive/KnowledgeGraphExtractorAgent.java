@@ -1,6 +1,7 @@
 package com.example.ragollama.cognitive;
 
 import com.example.ragollama.agent.*;
+import com.example.ragollama.shared.config.properties.AppProperties;
 import com.example.ragollama.shared.exception.LlmJsonResponseParseException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
@@ -34,8 +35,11 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
     private final TokenizationService tokenizationService;
+    private final AppProperties appProperties;
 
-    private static final int MAX_INPUT_TOKENS = 1024;
+    private static final String PROMPT_TEMPLATE = "knowledgeGraphExtractorPrompt";
+    private static final int OUTPUT_RESERVE_TOKENS = 1024;
+    private static final int MIN_TEXT_TOKENS = 256;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record KnowledgeGraph(List<GraphNode> nodes, List<GraphRelationship> relationships) {
@@ -67,16 +71,49 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String textContent = (String) context.payload().get("text_content");
-        String safeText = tokenizationService.truncate(textContent, MAX_INPUT_TOKENS);
-
-        return promptService.renderAsync("knowledgeGraphExtractorPrompt", Map.of("text_content", safeText))
-                .flatMap(promptString -> performExtractionWithRetry(new Prompt(promptString)))
+        
+        return calculateMaxTextTokens()
+                .flatMap(maxTextTokens -> {
+                    String safeText = tokenizationService.truncate(textContent, maxTextTokens);
+                    log.debug("Graph extraction: text truncated from {} to {} tokens (max allowed: {})",
+                            tokenizationService.countTokens(textContent),
+                            tokenizationService.countTokens(safeText),
+                            maxTextTokens);
+                    
+                    return promptService.renderAsync(PROMPT_TEMPLATE, Map.of("text_content", safeText))
+                            .flatMap(promptString -> performExtractionWithRetry(new Prompt(promptString)));
+                })
                 .map(graph -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
                         "Successfully extracted " + (graph.nodes() != null ? graph.nodes().size() : 0) + " nodes",
                         Map.of("knowledgeGraph", graph)
                 ));
+    }
+
+    /**
+     * Вычисляет максимальное количество токенов для текста на основе:
+     * contextWindow - promptTokens - outputReserve
+     */
+    private Mono<Integer> calculateMaxTextTokens() {
+        return promptService.renderAsync(PROMPT_TEMPLATE, Map.of("text_content", ""))
+                .map(emptyPrompt -> {
+                    int promptTokens = tokenizationService.countTokens(emptyPrompt);
+                    int contextWindow = appProperties.context().maxTokens();
+                    int maxTextTokens = contextWindow - promptTokens - OUTPUT_RESERVE_TOKENS;
+                    
+                    log.info("Context calculation: window={}, promptTokens={}, outputReserve={}, calculatedMaxText={}",
+                            contextWindow, promptTokens, OUTPUT_RESERVE_TOKENS, maxTextTokens);
+                    
+                    if (maxTextTokens < MIN_TEXT_TOKENS) {
+                        log.warn("Calculated max text tokens ({}) is below minimum ({}). Using minimum. " +
+                                "Context window: {}, Prompt tokens: {}, Output reserve: {}",
+                                maxTextTokens, MIN_TEXT_TOKENS, contextWindow, promptTokens, OUTPUT_RESERVE_TOKENS);
+                        return MIN_TEXT_TOKENS;
+                    }
+                    
+                    return maxTextTokens;
+                });
     }
 
     private Mono<KnowledgeGraph> performExtractionWithRetry(Prompt prompt) {

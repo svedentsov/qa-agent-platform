@@ -16,8 +16,7 @@ import { ModelsPage } from './features/models';
 import { KnowledgeBasePage } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/testcases';
 
-import { App as ChatApp } from './features/chat/App';
-import { ChatSidebar } from './features/chat/ChatSidebar';
+import { ChatPage } from './features/chat/ChatPage';
 
 import { RootSidebar } from './components/RootSidebar';
 import { ThemeApplier } from './components/ThemeApplier';
@@ -46,11 +45,10 @@ const routes = [
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
-    { path: '/chat', PageComponent: ChatApp, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {
-    const { pathname, sessionId, navigate } = useRouter();
+    const { pathname, navigate } = useRouter();
 
     // Перенаправление со старого URL /files на /knowledge
     if (pathname.startsWith('/files')) {
@@ -59,12 +57,7 @@ const PageRouter = () => {
     }
 
     if (pathname.startsWith('/chat') || pathname === '/') {
-        return (
-            <div className="chat-page-layout">
-                <ChatSidebar currentSessionId={sessionId} />
-                {sessionId ? <ChatApp sessionId={sessionId} /> : <WelcomePage />}
-            </div>
-        );
+        return <ChatPage />;
     }
 
     // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage

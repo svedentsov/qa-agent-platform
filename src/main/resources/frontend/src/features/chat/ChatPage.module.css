@@ -1,0 +1,20 @@
+.chatLoadingContainer {
+    flex-grow: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: hsl(var(--background));
+}
+
+.chatLoadingSpinner {
+    width: 2rem;
+    height: 2rem;
+    border: 0.25em solid hsl(var(--primary));
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}

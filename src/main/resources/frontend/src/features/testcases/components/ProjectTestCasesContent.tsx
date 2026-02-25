@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
@@ -8,9 +8,8 @@ import { SourcesTab } from './SourcesTab';
 import { TestRunsTab } from './TestRunsTab';
 import { TestPlansTab } from './TestPlansTab';
 import { ImportSourceModal } from './ImportSourceModal';
-import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useRouter } from '../../../hooks/useRouter';
-import { Heading, SectionHeader } from '../../../components';
+import { Heading, SectionHeader, Tabs } from '../../../components';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {
@@ -21,11 +20,18 @@ interface ProjectTestCasesContentProps {
 
 type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'sources';
 
+const TEST_TABS = [
+    { id: 'list', label: 'Тест-кейсы' },
+    { id: 'runs', label: 'Тестовые прогоны' },
+    { id: 'plans', label: 'Планы тестирования' },
+    { id: 'sources', label: 'Источники' },
+    { id: 'reports', label: 'Отчёты' },
+];
+
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
     projectId,
     onCreateTestCase
 }) => {
-    const tabsRef = useRef<HTMLDivElement>(null);
     const { pathname, search, navigate } = useRouter();
     
     // Callbacks for header actions from child components
@@ -45,15 +51,10 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     };
     
     const [activeTab, setActiveTab] = useState<TabType>(getInitialTab);
-    const [highlightKey, setHighlightKey] = useState(0);
-    
-    // Use sliding highlight for tabs - recalculate when project or tab changes
-    const highlightStyle = useSlidingHighlight(tabsRef, activeTab, { direction: 'horizontal' }, [projectId, highlightKey]);
     
     // Update URL when tab changes
-    const handleTabChange = (tab: TabType) => {
-        setActiveTab(tab);
-        setHighlightKey(prev => prev + 1);
+    const handleTabChange = (tab: string) => {
+        setActiveTab(tab as TabType);
         const newUrl = `${pathname}?tab=${tab}`;
         window.history.replaceState({ pathname, tab }, '', newUrl);
     };
@@ -80,7 +81,6 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         else if (tabFromUrl === 'sources') newTab = 'sources';
         
         setActiveTab(newTab);
-        setHighlightKey(prev => prev + 1);
     }, [projectId]); // Only trigger on projectId change
 
     // Fetch project data
@@ -98,14 +98,6 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     });
 
     const isLoading = isProjectLoading || isTestCasesLoading;
-
-    // Force recalculate highlight when loading completes or project changes
-    useEffect(() => {
-        if (!isLoading && tabsRef.current) {
-            // Increment highlightKey to force recalculation of sliding highlight
-            setHighlightKey(prev => prev + 1);
-        }
-    }, [isLoading, projectId]);
 
     if (isLoading) {
         return (
@@ -177,44 +169,11 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
                 actions={getActionsForTab()}
             >
-                <div ref={tabsRef} className={styles.tabs}>
-                    <div className={styles.tabsHighlight} style={highlightStyle} aria-hidden="true" />
-                    <button
-                        data-highlight-id="list"
-                        className={`${styles.tab} ${activeTab === 'list' ? styles.tabActive : ''}`}
-                        onClick={() => handleTabChange('list')}
-                    >
-                        Тест-кейсы
-                    </button>
-                    <button
-                        data-highlight-id="runs"
-                        className={`${styles.tab} ${activeTab === 'runs' ? styles.tabActive : ''}`}
-                        onClick={() => handleTabChange('runs')}
-                    >
-                        Тестовые прогоны
-                    </button>
-                    <button
-                        data-highlight-id="plans"
-                        className={`${styles.tab} ${activeTab === 'plans' ? styles.tabActive : ''}`}
-                        onClick={() => handleTabChange('plans')}
-                    >
-                        Планы тестирования
-                    </button>
-                    <button
-                        data-highlight-id="sources"
-                        className={`${styles.tab} ${activeTab === 'sources' ? styles.tabActive : ''}`}
-                        onClick={() => handleTabChange('sources')}
-                    >
-                        Источники
-                    </button>
-                    <button
-                        data-highlight-id="reports"
-                        className={`${styles.tab} ${activeTab === 'reports' ? styles.tabActive : ''}`}
-                        onClick={() => handleTabChange('reports')}
-                    >
-                        Отчёты
-                    </button>
-                </div>
+                <Tabs
+                    tabs={TEST_TABS}
+                    activeTab={activeTab}
+                    onChange={handleTabChange}
+                />
             </SectionHeader>
 
             {/* Content based on active tab */}

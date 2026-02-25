@@ -314,7 +314,6 @@ export const KnowledgeBasePage: FC = () => {
                                         onChange={handleSearchChange}
                                         placeholder="Поиск по базе знаний..."
                                         isAlwaysHighlighted={!!searchTerm}
-                                        size="small"
                                     />
                                     {/* Кнопка Создать */}
                                     <div style={{ position: 'relative', display: 'inline-flex' }}>

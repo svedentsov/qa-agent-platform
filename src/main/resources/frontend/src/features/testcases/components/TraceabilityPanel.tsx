@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   ExternalLink, 
@@ -15,6 +15,7 @@ import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
 import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel } from '../api/traceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
+import { KnowledgeLinkModal } from './KnowledgeLinkModal';
 import styles from './TraceabilityPanel.module.css';
 
 interface TraceabilityPanelProps {
@@ -31,6 +32,9 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 }) => {
   const navigate = useRouter().navigate;
   const queryClient = useQueryClient();
+  
+  // Состояние модального окна добавления из Базы знаний
+  const [showKnowledgeLinkModal, setShowKnowledgeLinkModal] = useState(false);
 
   // Загрузка связей тест-кейса
   const { 
@@ -83,6 +87,13 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
       groups[type].push(link);
     });
     return groups;
+  }, [links]);
+
+  // Получаем ID страниц Базы знаний из связей (для исключения при добавлении)
+  const linkedKnowledgePageIds = React.useMemo(() => {
+    return links
+      .filter(link => link.document?.sourceSystem === 'KNOWLEDGE_BASE')
+      .map(link => link.targetEntityId);
   }, [links]);
 
   // Форматирование даты
@@ -240,11 +251,22 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         </div>
       )}
 
-      {/* Кнопка добавления связи (для будущего расширения) */}
-      {/* <button className={styles.addLinkBtn}>
+      {/* Кнопка добавления связи из Базы знаний */}
+      <button 
+        className={styles.addLinkBtn}
+        onClick={() => setShowKnowledgeLinkModal(true)}
+      >
         <Plus size={16} />
-        Добавить связь
-      </button> */}
+        Прикрепить из Базы знаний
+      </button>
+
+      {/* Модальное окно добавления из Базы знаний */}
+      <KnowledgeLinkModal
+        isOpen={showKnowledgeLinkModal}
+        onClose={() => setShowKnowledgeLinkModal(false)}
+        testCaseId={testCaseId}
+        linkedPageIds={linkedKnowledgePageIds}
+      />
     </div>
   );
 };

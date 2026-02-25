@@ -33,11 +33,23 @@ export function useSlidingHighlight(
         const activeButton = container.querySelector(`[data-highlight-id="${activeItemId}"]`) as HTMLElement;
 
         if (activeButton) {
+          // Получаем computed стили контейнера для учёта padding
+          const containerStyle = window.getComputedStyle(container);
+          const paddingLeft = parseFloat(containerStyle.paddingLeft) || 0;
+          const paddingTop = parseFloat(containerStyle.paddingTop) || 0;
+          
+          // Вычисляем позицию относительно контейнера с учётом padding
+          const containerRect = container.getBoundingClientRect();
+          const buttonRect = activeButton.getBoundingClientRect();
+          
+          const offsetX = buttonRect.left - containerRect.left;
+          const offsetY = buttonRect.top - containerRect.top;
+          
           const newStyle: Omit<HighlightStyle, 'transition'> = {
             opacity: 1,
             transform: direction === 'horizontal'
-              ? `translateX(${activeButton.offsetLeft}px)`
-              : `translateY(${activeButton.offsetTop}px)`,
+              ? `translateX(${offsetX}px)`
+              : `translateY(${offsetY}px)`,
             ...(direction === 'horizontal' && { width: `${activeButton.offsetWidth}px` }),
             ...(direction === 'vertical' && { height: `${activeButton.offsetHeight}px` }),
           };

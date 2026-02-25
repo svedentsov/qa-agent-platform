@@ -111,7 +111,6 @@ export const AgentsPage: FC = () => {
               value={searchTerm}
               onChange={setSearchTerm}
               placeholder="Найти агента..."
-              size="small"
             />
             
             {/* Level Filter */}

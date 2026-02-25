@@ -19,3 +19,7 @@ export { ModalOverlay } from './ModalOverlay';
 // Inputs
 export { SearchInput } from './SearchInput';
 export type { SearchInputProps, SearchInputSize } from './SearchInput';
+
+// Tabs
+export { Tabs } from './Tabs';
+export type { TabsProps, Tab } from './Tabs';

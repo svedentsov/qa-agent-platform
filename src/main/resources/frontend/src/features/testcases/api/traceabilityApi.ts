@@ -72,7 +72,7 @@ export interface LinkCount {
  * API функции для работы с отслеживанием
  */
 
-const BASE_URL = '/tms/traceability';
+const BASE_URL = '/traceability';
 
 /**
  * Создать новую связь
