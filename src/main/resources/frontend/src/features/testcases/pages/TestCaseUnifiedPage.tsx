@@ -8,9 +8,7 @@ import {
   Folder,
   Paperclip,
   Play,
-  History,
-  ChevronLeft,
-  ChevronRight
+  History
 } from 'lucide-react';
 import { TestCaseType, Priority, TestCaseStatus, ReviewDecision, ReviewDecisionType, TestCaseProject } from '../types';
 import * as api from '../api/testCaseApi';
@@ -26,7 +24,7 @@ import { useRouter } from '../../../hooks/useRouter';
 import { useTestCaseId } from '../hooks/useTestCaseParams';
 import { formatDateTime } from '../utils/formatters';
 import { useTestCaseForm, usePipelineEvents } from '../hooks';
-import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, AIReviewPanel, SimilarTestCasesModal, Button } from '../components/shared';
+import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, AIReviewPanel, SimilarTestCasesModal, Button, TestCaseSkeleton } from '../components/shared';
 import { TraceabilityPanel } from '../components/TraceabilityPanel';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
@@ -123,8 +121,11 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const [panelMode, setPanelMode] = useState<'create' | 'edit'>('create');
   const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
 
-  // Tabs state
-  const [activeTab, setActiveTab] = useState<TabId>('details');
+  // Tabs state - инициализируем из URL параметра tab
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const tabParam = urlParams.get('tab');
+    return (tabParam && TABS.some(t => t.id === tabParam) ? tabParam : 'details') as TabId;
+  });
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabsHighlightStyle = useSlidingHighlight(tabsRef, activeTab, { direction: 'horizontal' });
 
@@ -188,8 +189,11 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const preconditionsRef = useRef<HTMLTextAreaElement>(null);
   const expectedResultRef = useRef<HTMLTextAreaElement>(null);
 
-  // Авто-ресайз при загрузке данных
+  // Авто-ресайз при загрузке данных и переключении вкладок
   useEffect(() => {
+    // Ресайз выполняем только когда вкладка "Подробнее" активна
+    if (activeTab !== 'details') return;
+
     const resizeTextarea = (ref: React.RefObject<HTMLTextAreaElement>) => {
       if (ref.current) {
         ref.current.style.height = 'auto';
@@ -197,10 +201,15 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       }
     };
 
-    resizeTextarea(descriptionRef);
-    resizeTextarea(preconditionsRef);
-    resizeTextarea(expectedResultRef);
-  }, [formData.description, formData.preconditions, formData.expectedResult]);
+    // Небольшая задержка для корректного рендера DOM после переключения вкладки
+    const timer = setTimeout(() => {
+      resizeTextarea(descriptionRef);
+      resizeTextarea(preconditionsRef);
+      resizeTextarea(expectedResultRef);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [formData.description, formData.preconditions, formData.expectedResult, activeTab]);
 
   // Мутация создания
   const createMutation = useMutation({
@@ -377,8 +386,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       if (!confirmed) return;
       setTestCaseFormDirty(false);
     }
-    navigate(`/tms/${id}/edit`);
-  }, [isDirty, setTestCaseFormDirty, navigate]);
+    // Сохраняем текущую вкладку при навигации
+    navigate(`/tms/${id}/edit?tab=${activeTab}`);
+  }, [isDirty, setTestCaseFormDirty, navigate, activeTab]);
 
   // Синхронизируем isDirty локального хука с глобальным store
   useEffect(() => {
@@ -407,9 +417,23 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     };
   }, [setTestCaseFormDirty]);
 
-  // Загрузка
+  // Загрузка - показываем скелетон вместо полноэкранного лоадера
   if (isLoadingTestCase) {
-    return <LoadingState message="Загрузка тест-кейса..." />;
+    return (
+      <div className={styles.pageWrapper}>
+        <div className={styles.layout}>
+          <ProjectListSidebar
+            currentProjectId={effectiveProjectId || null}
+            onSelectProject={handleSelectProject}
+            onCreateProject={handleCreateProject}
+            onEditProject={handleEditProject}
+            onArchiveProject={handleArchiveProject}
+            onUnarchiveProject={handleUnarchiveProject}
+          />
+          <TestCaseSkeleton />
+        </div>
+      </div>
+    );
   }
 
   // Ошибка загрузки
@@ -434,27 +458,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const getHeaderActions = (): PageHeaderAction[] => {
     const actions: PageHeaderAction[] = [];
 
-    // Кнопки навигации между тест-кейсами (только в режиме редактирования)
-    if (isEditMode && navigationInfo.totalCount > 0) {
-      actions.push({
-        label: '',
-        icon: <ChevronLeft size={16} />,
-        variant: 'secondary',
-        onClick: () => navigationInfo.prevId && handleNavigateToTestCase(navigationInfo.prevId),
-        disabled: !navigationInfo.hasPrev,
-        title: navigationInfo.hasPrev ? 'Предыдущий тест-кейс' : 'Нет предыдущего тест-кейса',
-      });
-      
-      actions.push({
-        label: '',
-        icon: <ChevronRight size={16} />,
-        variant: 'secondary',
-        onClick: () => navigationInfo.nextId && handleNavigateToTestCase(navigationInfo.nextId),
-        disabled: !navigationInfo.hasNext,
-        title: navigationInfo.hasNext ? 'Следующий тест-кейс' : 'Нет следующего тест-кейса',
-      });
-    }
-
     actions.push({
       label: 'Закрыть',
       variant: 'secondary',
@@ -469,6 +472,20 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     });
 
     return actions;
+  };
+
+  // Навигация между тест-кейсами
+  const getNavigation = () => {
+    if (!isEditMode || navigationInfo.totalCount === 0) return undefined;
+    
+    return {
+      currentIndex: navigationInfo.currentIndex,
+      totalCount: navigationInfo.totalCount,
+      hasPrev: navigationInfo.hasPrev,
+      hasNext: navigationInfo.hasNext,
+      onPrev: navigationInfo.prevId ? () => handleNavigateToTestCase(navigationInfo.prevId!) : undefined,
+      onNext: navigationInfo.nextId ? () => handleNavigateToTestCase(navigationInfo.nextId!) : undefined,
+    };
   };
 
   return (
@@ -498,9 +515,15 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                 actions={getHeaderActions()}
                 tabs={TABS}
                 activeTab={activeTab}
-                onTabChange={(tabId) => setActiveTab(tabId as TabId)}
+                onTabChange={(tabId) => {
+                  setActiveTab(tabId as TabId);
+                  // Обновляем URL при переключении вкладки
+                  const newUrl = `${window.location.pathname}?tab=${tabId}`;
+                  window.history.replaceState(null, '', newUrl);
+                }}
                 tabsHighlightStyle={tabsHighlightStyle}
                 tabsRef={tabsRef}
+                navigation={getNavigation()}
               />
 
               <div className={styles.scrollableContent}>

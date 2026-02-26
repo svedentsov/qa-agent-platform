@@ -199,10 +199,10 @@ public class TestCaseVersionService {
     public static class VersionDiff {
         private Integer version1;
         private Integer version2;
-        private java.util.List<FieldChange> changes = new java.util.ArrayList<>();
+        private java.util.List<FieldChange> diff = new java.util.ArrayList<>();
 
         public void addChange(String field, String oldValue, String newValue) {
-            changes.add(new FieldChange(field, oldValue, newValue));
+            diff.add(new FieldChange(field, oldValue, newValue));
         }
     }
 

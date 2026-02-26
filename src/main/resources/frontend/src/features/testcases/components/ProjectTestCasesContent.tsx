@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/testCaseApi';
+import * as testRunApi from '../api/testRunApi';
+import * as testPlanApi from '../api/testPlanApi';
 import { ProjectDashboard } from './ProjectDashboard';
 import { TestCasesList } from './TestCasesList';
 import { SourcesTab } from './SourcesTab';
@@ -10,6 +11,7 @@ import { TestPlansTab } from './TestPlansTab';
 import { ImportSourceModal } from './ImportSourceModal';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Tabs } from '../../../components';
+import { TestingPageSkeleton } from './shared';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {
@@ -98,14 +100,47 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     });
 
     const isLoading = isProjectLoading || isTestCasesLoading;
+    
+    // QueryClient для предзагрузки данных
+    const queryClient = useQueryClient();
+    
+    // Фоновая предзагрузка данных для всех вкладок
+    useEffect(() => {
+        if (!projectId) return;
+        
+        // Предзагружаем данные для всех вкладок параллельно
+        const prefetchData = async () => {
+            // Тестовые прогоны
+            queryClient.prefetchQuery({
+                queryKey: ['testRuns', projectId],
+                queryFn: () => testRunApi.getRunsByProject(projectId),
+            });
+            
+            // Активные прогоны
+            queryClient.prefetchQuery({
+                queryKey: ['activeTestRuns', projectId],
+                queryFn: () => testRunApi.getActiveRuns(projectId),
+            });
+            
+            // Планы тестирования
+            queryClient.prefetchQuery({
+                queryKey: ['testPlans', projectId],
+                queryFn: () => testPlanApi.getPlansByProject(projectId),
+            });
+            
+            // Источники
+            queryClient.prefetchQuery({
+                queryKey: ['sources', projectId],
+                queryFn: () => api.getSourcesByProject(projectId),
+            });
+        };
+        
+        prefetchData();
+    }, [projectId, queryClient]);
 
+    // Показываем скелетон вместо полноэкранного лоадера
     if (isLoading) {
-        return (
-            <div className={styles.loadingState}>
-                <Loader2 className={styles.spinner} size={32} />
-                <span>Загрузка...</span>
-            </div>
-        );
+        return <TestingPageSkeleton />;
     }
 
     if (!project) {
@@ -176,8 +211,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 />
             </SectionHeader>
 
-            {/* Content based on active tab */}
-            <div className={styles.content} key={`${projectId}-${activeTab}`}>
+            {/* Content based on active tab - без key чтобы не ре-маунтить при переключении */}
+            <div className={styles.content}>
                 {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
                 {activeTab === 'runs' && <TestRunsTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreateRun(() => action)} />}
                 {activeTab === 'plans' && <TestPlansTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreatePlan(() => action)} />}

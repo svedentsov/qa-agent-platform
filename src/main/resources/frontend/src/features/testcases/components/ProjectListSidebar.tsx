@@ -1,4 +1,4 @@
-import React, { useRef, useCallback, useLayoutEffect, RefObject, useState } from 'react';
+import React, { useRef, useCallback, useLayoutEffect, RefObject, useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
@@ -59,26 +59,32 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
     const [isDragging, setIsDragging] = useState(false);
 
-    // Reorder projects state
-    const [orderedProjects, setOrderedProjects] = useState<TestCaseProject[]>([]);
+    // Reorder projects state - используем projects напрямую как начальное значение
+    const [orderedProjects, setOrderedProjects] = useState<TestCaseProject[]>(() => [...projects]);
 
-    // Sync ordered projects with fetched projects
+    // Sync ordered projects with fetched projects только когда projects изменился
+    const prevProjectsLengthRef = useRef(projects.length);
     React.useEffect(() => {
-        if (projects.length > 0 && orderedProjects.length === 0) {
-            setOrderedProjects(projects);
-        } else if (projects.length !== orderedProjects.length) {
-            setOrderedProjects(projects);
+        // Обновляем только если изменилось количество или состав проектов
+        if (projects.length !== prevProjectsLengthRef.current || 
+            (projects.length > 0 && orderedProjects.length === 0)) {
+            prevProjectsLengthRef.current = projects.length;
+            setOrderedProjects([...projects]);
         }
-    }, [projects, orderedProjects.length]);
+    }, [projects]);
 
     // Use ordered projects for display, fallback to filteredProjects
-    const displayProjects = searchTerm.trim() 
-        ? orderedProjects.filter(
-            (p: TestCaseProject) =>
-                p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()))
-          )
-        : orderedProjects;
+    const displayProjects = useMemo(() => {
+        const source = orderedProjects.length > 0 ? orderedProjects : projects;
+        if (searchTerm.trim()) {
+            return source.filter(
+                (p: TestCaseProject) =>
+                    p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()))
+            );
+        }
+        return source;
+    }, [orderedProjects, projects, searchTerm]);
 
     // Delete project mutation
     const deleteMutation = useMutation({

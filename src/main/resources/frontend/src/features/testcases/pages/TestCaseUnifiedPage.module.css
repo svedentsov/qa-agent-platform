@@ -56,7 +56,6 @@
   padding: 3rem 2rem;
   text-align: center;
   color: hsl(var(--muted-foreground));
-  animation: fadeIn 0.2s ease-out;
 }
 
 .noSelectionIcon {
@@ -409,28 +408,15 @@
   }
 }
 
-/* Animation for mode transitions */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .mainColumn,
 .sidebarColumn {
-  animation: fadeIn 0.2s ease-out;
+  /* Animation removed */
 }
 
 /* Steps Tab - Full Width */
 .stepsTabContent {
   width: 100%;
   max-width: 100%;
-  animation: fadeIn 0.2s ease-out;
 }
 
 /* Steps with Navigation - Two Column Layout */
@@ -438,7 +424,6 @@
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 24px;
-  animation: fadeIn 0.2s ease-out;
 }
 
 .stepsEditorColumn {
@@ -665,7 +650,6 @@
   width: 400px;
   max-height: calc(100vh - 160px);
   z-index: 50;
-  animation: slideInRight 0.3s ease-out;
 }
 
 /* Approval Panel Container */
@@ -676,18 +660,6 @@
   width: 600px;
   max-height: calc(100vh - 160px);
   z-index: 50;
-  animation: slideInRight 0.3s ease-out;
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 /* Navigation Item Styles */
@@ -701,4 +673,78 @@
 
 .navigationItem:hover {
   background: transparent !important;
+}
+
+/* Skeleton Loading Styles */
+@keyframes skeleton-pulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.skeletonTitle {
+  width: 200px;
+  height: 20px;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 4px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonTab {
+  width: 80px;
+  height: 28px;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 4px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonButton {
+  width: 80px;
+  height: 32px;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 6px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonButtonPrimary {
+  width: 90px;
+  height: 32px;
+  background: hsl(var(--primary) / 0.3);
+  border-radius: 6px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonLabel {
+  width: 120px;
+  height: 14px;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 3px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonInput {
+  width: 100%;
+  height: 36px;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 6px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonTextarea {
+  width: 100%;
+  height: 60px;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 6px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeletonSelect {
+  width: 100%;
+  height: 36px;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 6px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
 }

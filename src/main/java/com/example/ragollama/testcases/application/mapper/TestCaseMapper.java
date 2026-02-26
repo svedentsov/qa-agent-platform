@@ -5,6 +5,7 @@ import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseProject;
 import com.example.ragollama.testcases.domain.entity.TestCaseSource;
+import com.example.ragollama.testcases.domain.entity.TestCaseVersion;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -197,6 +198,35 @@ public class TestCaseMapper {
                 .description(dto.description())
                 .priority(dto.priority())
                 .build();
+    }
+
+    /**
+     * Преобразует сущность TestCaseVersion в DTO для API ответа.
+     * Конвертирует Json поля в нативные Java типы для корректной сериализации Jackson.
+     */
+    public TestCaseVersionResponse toVersionResponse(TestCaseVersion version) {
+        return new TestCaseVersionResponse(
+                version.getId(),
+                version.getTestCaseId(),
+                version.getVersionNumber(),
+                version.getTitle(),
+                version.getDescription(),
+                version.getType(),
+                version.getPriority(),
+                version.getStatus(),
+                version.getPreconditions(),
+                parseJson(version.getSteps(), new TypeReference<List<TestCaseStep>>() {}, List.of()),
+                version.getExpectedResult(),
+                parseJson(version.getTestData(), new TypeReference<Map<String, Object>>() {}, Map.of()),
+                version.getAutomated(),
+                version.getChangeType(),
+                version.getChangeSummary(),
+                version.getChangedFields(),
+                parseJson(version.getDiff(), new TypeReference<Map<String, Object>>() {}, Map.of()),
+                version.getChangedBy(),
+                toInstant(version.getChangedAt()),
+                version.getPreviousVersionId()
+        );
     }
 
     private Json toJson(Object value) {

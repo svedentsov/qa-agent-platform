@@ -32,11 +32,11 @@ export const getCurrentVersion = async (testCaseId: string): Promise<TestCaseVer
  */
 export const compareVersions = async (
   testCaseId: string,
-  fromVersion: number,
-  toVersion: number
+  version1: number,
+  version2: number
 ): Promise<{ from: TestCaseVersion; to: TestCaseVersion; diff: any }> => {
   const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/versions/compare`, {
-    params: { fromVersion, toVersion },
+    params: { version1, version2 },
   });
   return response.data;
 };

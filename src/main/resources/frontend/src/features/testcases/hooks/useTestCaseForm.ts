@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { TestCase, TestCaseType, Priority, TestCaseStatus, CreateTestCaseRequest, UpdateTestCaseRequest, TestCaseStep } from '../types';
 
 /**
@@ -39,6 +39,23 @@ export const initialFormData: TestCaseFormData = {
 };
 
 /**
+ * Преобразовать TestCase в FormData
+ */
+const testCaseToFormData = (tc: TestCase | null | undefined): TestCaseFormData => {
+  if (!tc) return initialFormData;
+  return {
+    title: tc.title || '',
+    description: tc.description || '',
+    type: tc.type || TestCaseType.POSITIVE,
+    priority: tc.priority || Priority.MEDIUM,
+    status: tc.status || TestCaseStatus.DRAFT,
+    preconditions: tc.preconditions || '',
+    steps: tc.steps?.length > 0 ? tc.steps : [createEmptyStep()],
+    expectedResult: tc.expectedResult || '',
+  };
+};
+
+/**
  * Правила валидации полей
  */
 export interface ValidationRules {
@@ -64,24 +81,24 @@ export const useTestCaseForm = (
   existingTestCase?: TestCase | null,
   validationRules: ValidationRules = defaultValidationRules
 ) => {
-  const [formData, setFormData] = useState<TestCaseFormData>(initialFormData);
+  // Реф для отслеживания ID текущего тест-кейса (для определения переключения)
+  const lastTestCaseIdRef = useRef<string | null>(null);
+  
+  // Инициализируем форму данными сразу при первом рендере
+  const [formData, setFormData] = useState<TestCaseFormData>(() => testCaseToFormData(existingTestCase));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isDirty, setIsDirty] = useState(false);
 
-  // Инициализация формы данными существующего тест-кейса
+  // Обновляем форму только при переключении на ДРУГОЙ тест-кейс
   useEffect(() => {
-    if (existingTestCase) {
-      setFormData({
-        title: existingTestCase.title || '',
-        description: existingTestCase.description || '',
-        type: existingTestCase.type || TestCaseType.POSITIVE,
-        priority: existingTestCase.priority || Priority.MEDIUM,
-        status: existingTestCase.status || TestCaseStatus.DRAFT,
-        preconditions: existingTestCase.preconditions || '',
-        steps: existingTestCase.steps?.length > 0 ? existingTestCase.steps : [createEmptyStep()],
-        expectedResult: existingTestCase.expectedResult || '',
-      });
+    const currentId = existingTestCase?.id || null;
+    
+    // Обновляем только если ID изменился (переключение между тест-кейсами)
+    if (currentId !== lastTestCaseIdRef.current) {
+      lastTestCaseIdRef.current = currentId;
+      setFormData(testCaseToFormData(existingTestCase));
       setIsDirty(false);
+      setErrors({});
     }
   }, [existingTestCase]);
 

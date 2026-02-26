@@ -30,6 +30,7 @@ public class TestCaseManagementService {
     private final TestCaseReviewRepository reviewRepository;
     private final TestCaseWorkflowRepository workflowRepository;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final TestCaseVersionService versionService;
     private final TestCaseMapper mapper;
 
     // ==================== Project Operations ====================
@@ -399,9 +400,15 @@ public class TestCaseManagementService {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)))
                 .flatMap(testCase -> {
-                    mapper.updateTestCaseFromRequest(testCase, request);
-                    testCase.setUpdatedAt(OffsetDateTime.now());
-                    return testCaseRepository.save(testCase);
+                    // Создаём версию до обновления
+                    return versionService.createVersion(id, TestCaseVersion.ChangeType.UPDATED, "Обновление тест-кейса", updatedBy)
+                            .then(testCaseRepository.findById(id))
+                            .flatMap(savedTestCase -> {
+                                mapper.updateTestCaseFromRequest(savedTestCase, request);
+                                savedTestCase.setUpdatedBy(updatedBy);
+                                savedTestCase.setUpdatedAt(OffsetDateTime.now());
+                                return testCaseRepository.save(savedTestCase);
+                            });
                 })
                 .map(testCase -> {
                     log.info("Обновлен тест-кейс: {} (by {})", id, updatedBy);

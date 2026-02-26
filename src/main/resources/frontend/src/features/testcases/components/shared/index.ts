@@ -20,6 +20,8 @@ export type { PageHeaderProps, PageHeaderAction, HeaderTab } from './PageHeader'
 // Состояния
 export { LoadingState } from './LoadingState';
 export { ErrorState } from './ErrorState';
+export { TestCaseSkeleton } from './TestCaseSkeleton';
+export { TestingPageSkeleton } from './TestingPageSkeleton';
 
 // Информационные компоненты
 export { InfoCard } from './InfoCard';
