@@ -125,6 +125,7 @@ public class DocumentRegistry {
      * Типы документов в реестре
      */
     public enum DocumentType {
+        FILE,               // Загруженный файл
         ANALYTICS,          // Аналитика
         REQUIREMENT,        // Требование
         DESIGN,             // Дизайн
@@ -144,6 +145,7 @@ public class DocumentRegistry {
         CONFLUENCE,         // Confluence
         JIRA,               // Jira
         GIT,                // Git репозиторий
+        FILE,               // Загруженный файл
         MANUAL,             // Ручной ввод
         KNOWLEDGE_BASE,     // База знаний
         EXTERNAL_API        // Внешний API

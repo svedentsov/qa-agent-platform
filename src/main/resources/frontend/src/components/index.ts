@@ -1,15 +1,29 @@
 // Глобальные UI компоненты
+
 // Элементы - базовые строительные блоки
-export { Heading, Button } from './elements';
+export { 
+  Heading, 
+  Button, 
+  Input, 
+  Select, 
+  Textarea, 
+  Checkbox 
+} from './elements';
 export type { 
   HeadingLevel, HeadingVariant, HeadingSize, HeadingProps,
-  ButtonVariant, ButtonSize, ButtonProps
+  ButtonVariant, ButtonSize, ButtonProps,
+  InputSize, InputProps,
+  SelectSize, SelectOption, SelectProps,
+  TextareaSize, TextareaProps,
+  CheckboxProps
 } from './elements';
 
 // Контейнеры - составные компоненты из элементов
-export { SectionHeader } from './containers';
+export { SectionHeader, FormGroup, CollapsibleSection } from './containers';
 export type { 
-  SectionHeaderSpacing, SectionHeaderVariant, SectionHeaderAlign, SectionHeaderProps 
+  SectionHeaderSpacing, SectionHeaderVariant, SectionHeaderAlign, SectionHeaderProps,
+  FormGroupProps,
+  CollapsibleSectionProps
 } from './containers';
 
 // Модальные окна

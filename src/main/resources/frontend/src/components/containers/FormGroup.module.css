@@ -1,0 +1,30 @@
+/* FormGroup - молекула группы формы */
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.required {
+  color: hsl(var(--destructive));
+  margin-left: 0.25rem;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  margin: 0;
+}
+
+.error {
+  font-size: 0.75rem;
+  color: hsl(var(--destructive));
+  margin: 0;
+}

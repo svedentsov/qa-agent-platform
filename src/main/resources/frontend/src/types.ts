@@ -180,6 +180,7 @@ export interface FileDto {
   createdAt: string;
   updatedAt: string;
   userName: string;
+  projectId?: string;
 }
 
 export type UploadStatus = 'pending' | 'uploading' | 'success' | 'error';

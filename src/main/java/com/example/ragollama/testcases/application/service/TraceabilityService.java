@@ -8,6 +8,7 @@ import com.example.ragollama.testcases.domain.entity.TraceabilityLink.LinkType;
 import com.example.ragollama.testcases.domain.repository.DocumentRegistryRepository;
 import com.example.ragollama.testcases.domain.repository.TraceabilityHistoryRepository;
 import com.example.ragollama.testcases.domain.repository.TraceabilityLinkRepository;
+import com.example.ragollama.web.FileMetadataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class TraceabilityService {
     private final TraceabilityLinkRepository linkRepository;
     private final DocumentRegistryRepository documentRepository;
     private final TraceabilityHistoryRepository historyRepository;
+    private final FileMetadataRepository fileMetadataRepository;
     private final ObjectMapper objectMapper;
 
     // === Создание связей ===
@@ -87,6 +89,20 @@ public class TraceabilityService {
                         DocumentRegistry.SourceSystem.KNOWLEDGE_BASE
                 )
                 .switchIfEmpty(createDocumentFromKnowledgePage(knowledgePageId, createdBy))
+                .flatMap(document -> linkTestCaseToDocument(testCaseId, document.getId(), linkType, createdBy));
+    }
+
+    /**
+     * Создать связь между тест-кейсом и загруженным файлом
+     */
+    @Transactional
+    public Mono<TraceabilityLink> linkTestCaseToFile(
+            UUID testCaseId, UUID fileId, LinkType linkType, String createdBy) {
+        return documentRepository.findByExternalIdAndSourceSystem(
+                        fileId.toString(),
+                        DocumentRegistry.SourceSystem.FILE
+                )
+                .switchIfEmpty(createDocumentFromFile(fileId, createdBy))
                 .flatMap(document -> linkTestCaseToDocument(testCaseId, document.getId(), linkType, createdBy));
     }
 
@@ -227,6 +243,19 @@ public class TraceabilityService {
                 .createdBy(createdBy)
                 .build();
         return documentRepository.save(document);
+    }
+
+    private Mono<DocumentRegistry> createDocumentFromFile(UUID fileId, String createdBy) {
+        return fileMetadataRepository.findById(fileId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("File not found: " + fileId)))
+                .map(file -> DocumentRegistry.builder()
+                        .externalId(fileId.toString())
+                        .documentType(DocumentRegistry.DocumentType.FILE)
+                        .title(file.getFileName())
+                        .sourceSystem(DocumentRegistry.SourceSystem.FILE)
+                        .createdBy(createdBy)
+                        .build())
+                .flatMap(documentRepository::save);
     }
 
     private Mono<TraceabilityHistory> recordHistory(

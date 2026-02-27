@@ -20,4 +20,6 @@ public interface FileMetadataRepository extends ReactiveCrudRepository<FileMetad
     Flux<FileMetadata> findByUserNameOrderByCreatedAtDesc(String userName);
 
     Mono<Void> deleteAllByIdIn(Collection<UUID> ids);
+
+    Flux<FileMetadata> findByProjectId(UUID projectId);
 }

@@ -156,6 +156,7 @@ public class FileManagerService {
                         .fileSize(row.get("file_size", Long.class))
                         .createdAt(row.get("created_at", OffsetDateTime.class))
                         .updatedAt(row.get("updated_at", OffsetDateTime.class))
+                        .projectId(row.get("project_id", UUID.class))
                         .build())
                 .all();
 
@@ -266,6 +267,26 @@ public class FileManagerService {
                             });
                 })
                 .then();
+    }
+
+    @Transactional
+    public Mono<FileMetadata> linkFileToProject(UUID fileId, UUID projectId) {
+        String username = getCurrentUsername();
+        return fileMetadataRepository.findById(fileId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
+                .flatMap(metadata -> {
+                    if (!metadata.getUserName().equals(username)) {
+                        return Mono.error(new AccessDeniedException("Доступ запрещен."));
+                    }
+                    metadata.setProjectId(projectId);
+                    log.info("Файл {} привязан к проекту {}", metadata.getFileName(), projectId);
+                    return fileMetadataRepository.save(metadata);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public Flux<FileMetadata> getFilesByProject(UUID projectId) {
+        return fileMetadataRepository.findByProjectId(projectId);
     }
 
     private void validateFile(FilePart filePart) {

@@ -1,6 +1,6 @@
 import React, { FC, useState, useEffect, useRef } from 'react';
 import * as ReactDOM from 'react-dom';
-import { Pencil, Trash2, MoreVertical, Download, Loader2, Book, FileText, Play } from 'lucide-react';
+import { Pencil, Trash2, MoreVertical, Download, Loader2, Book, FileText, Play, FolderPlus, Link } from 'lucide-react';
 import { UnifiedItem } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { formatFileSize } from '../../../utils/formatters';
@@ -18,6 +18,7 @@ interface UnifiedRowProps {
     onDelete: () => void;
     onView?: () => void;
     onGenerateTests?: () => void;
+    onLinkToProject?: (item: UnifiedItem) => void;
 }
 
 export const UnifiedRow: FC<UnifiedRowProps> = ({
@@ -28,7 +29,8 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
     onEdit,
     onDelete,
     onView,
-    onGenerateTests
+    onGenerateTests,
+    onLinkToProject
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
@@ -115,12 +117,31 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
         }
     };
 
+    const handleLinkToProject = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (onLinkToProject) {
+            onLinkToProject(item);
+            setIsMenuOpen(false);
+            setIsDropdownOpen(false);
+        }
+    };
+
     const contextMenu = isMenuOpen ? (
         <div className={`${styles.actionMenuDropdown} action-menu-root`} style={{ top: menuPosition.top, left: menuPosition.left }}>
             <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onEdit(); setIsMenuOpen(false); }}>
                 <Pencil size={14} /><span>Правка</span>
             </button>
             {item.type === 'page' && onGenerateTests && (
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }}>
+                    <Play size={14} /><span>Сгенерировать тесты</span>
+                </button>
+            )}
+            {item.type === 'file' && onLinkToProject && (
+                <button className={styles.actionMenuItem} onClick={handleLinkToProject}>
+                    <FolderPlus size={14} /><span>Привязать к проекту</span>
+                </button>
+            )}
+            {item.type === 'file' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }}>
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>
@@ -141,6 +162,16 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
                 <Pencil size={14} /><span>Правка</span>
             </button>
             {item.type === 'page' && onGenerateTests && (
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }}>
+                    <Play size={14} /><span>Сгенерировать тесты</span>
+                </button>
+            )}
+            {item.type === 'file' && onLinkToProject && (
+                <button className={styles.actionMenuItem} onClick={handleLinkToProject}>
+                    <FolderPlus size={14} /><span>Привязать к проекту</span>
+                </button>
+            )}
+            {item.type === 'file' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }}>
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>

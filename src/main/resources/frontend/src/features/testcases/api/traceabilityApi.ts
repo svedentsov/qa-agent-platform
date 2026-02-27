@@ -113,6 +113,21 @@ export async function linkTestCaseToKnowledgePage(
 }
 
 /**
+ * Создать связь между тест-кейсом и загруженным файлом
+ */
+export async function linkTestCaseToFile(
+  testCaseId: string,
+  fileId: string,
+  linkType: LinkType = 'DERIVED_FROM',
+  createdBy: string = 'system'
+): Promise<TraceabilityLinkDto> {
+  const response = await api.post(
+    `${BASE_URL}/links/test-case/${testCaseId}/file/${fileId}?linkType=${linkType}&createdBy=${createdBy}`
+  );
+  return response.data;
+}
+
+/**
  * Получить исходящие связи для сущности
  */
 export async function getOutgoingLinks(
@@ -239,6 +254,7 @@ export function getSourceSystemLabel(sourceSystem: string): string {
     CONFLUENCE: 'Confluence',
     JIRA: 'Jira',
     GIT: 'Git',
+    FILE: 'Файл',
     MANUAL: 'Вручную',
     KNOWLEDGE_BASE: 'База знаний',
     EXTERNAL_API: 'Внешний API'

@@ -18,6 +18,7 @@ interface DataGridProps {
     onView: (item: UnifiedItem) => void;
     onDelete: (item: UnifiedItem) => void;
     onGenerateTests?: (item: UnifiedItem) => void;
+    onLinkToProject?: (item: UnifiedItem) => void;
 }
 
 export const DataGrid: FC<DataGridProps> = ({
@@ -33,7 +34,8 @@ export const DataGrid: FC<DataGridProps> = ({
     onEdit,
     onView,
     onDelete,
-    onGenerateTests
+    onGenerateTests,
+    onLinkToProject
 }) => {
     const isIndeterminate = selectedIds.size > 0 && selectedIds.size < items.length;
     const isAllSelected = items.length > 0 && selectedIds.size === items.length;
@@ -74,6 +76,7 @@ export const DataGrid: FC<DataGridProps> = ({
                             onDelete={() => onDelete(item)}
                             onView={() => onView(item)}
                             onGenerateTests={onGenerateTests ? () => onGenerateTests(item) : undefined}
+                            onLinkToProject={onLinkToProject}
                         />
                     )) : <div className={styles.centered}>{searchTerm ? 'Ничего не найдено' : 'База знаний пуста'}</div>}
             </div>

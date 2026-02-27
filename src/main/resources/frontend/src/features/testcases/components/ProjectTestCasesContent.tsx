@@ -8,7 +8,7 @@ import { TestCasesList } from './TestCasesList';
 import { SourcesTab } from './SourcesTab';
 import { TestRunsTab } from './TestRunsTab';
 import { TestPlansTab } from './TestPlansTab';
-import { ImportSourceModal } from './ImportSourceModal';
+import { SourceAttachModal } from './SourceAttachModal';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Tabs } from '../../../components';
 import { TestingPageSkeleton } from './shared';
@@ -26,7 +26,7 @@ const TEST_TABS = [
     { id: 'list', label: 'Тест-кейсы' },
     { id: 'runs', label: 'Тестовые прогоны' },
     { id: 'plans', label: 'Планы тестирования' },
-    { id: 'sources', label: 'Источники' },
+    { id: 'sources', label: 'Отслеживание' },
     { id: 'reports', label: 'Отчёты' },
 ];
 
@@ -217,14 +217,25 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 {activeTab === 'runs' && <TestRunsTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreateRun(() => action)} />}
                 {activeTab === 'plans' && <TestPlansTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreatePlan(() => action)} />}
                 {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
-                {activeTab === 'sources' && <SourcesTab key={`sources-${projectId}`} projectId={projectId} />}
+                {activeTab === 'sources' && (
+                    <SourcesTab
+                        key={`sources-${projectId}`}
+                        projectId={projectId}
+                        onAttachSource={() => setIsImportModalOpen(true)}
+                    />
+                )}
             </div>
 
             {/* Import Source Modal */}
-            <ImportSourceModal
+            <SourceAttachModal
                 isOpen={isImportModalOpen}
                 onClose={() => setIsImportModalOpen(false)}
+                title="Добавить источники"
                 projectId={projectId}
+                allowConfluence
+                allowKnowledge
+                allowFiles
+                fileScope="unlinked"
             />
         </div>
     );

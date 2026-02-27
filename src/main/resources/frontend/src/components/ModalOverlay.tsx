@@ -5,6 +5,8 @@ interface ModalOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  headerActions?: ReactNode;
+  hideClose?: boolean;
   children: ReactNode;
   maxWidth?: string;
   className?: string;
@@ -27,6 +29,8 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
   isOpen,
   onClose,
   title,
+  headerActions,
+  hideClose = false,
   children,
   maxWidth = '480px',
   className = '',
@@ -69,25 +73,29 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
         {title && (
           <div className={styles.header}>
             <h2 id="modal-overlay-title" className={styles.title}>{title}</h2>
-            <button 
-              className={styles.closeButton} 
-              onClick={onClose}
-              aria-label="Закрыть окно"
-            >
-              <svg 
-                width="20" 
-                height="20" 
-                viewBox="0 0 24 24" 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="2" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
+            {headerActions ? (
+              <div className={styles.headerActions}>{headerActions}</div>
+            ) : !hideClose ? (
+              <button 
+                className={styles.closeButton} 
+                onClick={onClose}
+                aria-label="Закрыть окно"
               >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+                <svg 
+                  width="20" 
+                  height="20" 
+                  viewBox="0 0 24 24" 
+                  fill="none" 
+                  stroke="currentColor" 
+                  strokeWidth="2" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            ) : null}
           </div>
         )}
         <div className={styles.content}>
@@ -99,3 +107,4 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
 };
 
 export default ModalOverlay;
+

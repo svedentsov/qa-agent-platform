@@ -203,30 +203,31 @@ public class TestCaseManagementService {
                     if (Boolean.FALSE.equals(exists)) {
                         return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
                     }
-                    // Если content не передан, загружаем из Knowledge базы
-                    Mono<String> contentMono;
-                    if (request.content() != null && !request.content().isBlank()) {
-                        contentMono = Mono.just(request.content());
-                    } else {
-                        // Загружаем страницу из Knowledge по ID
-                        UUID knowledgePageUuid;
-                        try {
-                            knowledgePageUuid = UUID.fromString(request.knowledgePageId());
-                        } catch (IllegalArgumentException e) {
-                            return Mono.error(new IllegalArgumentException(
-                                    "Неверный формат knowledgePageId: " + request.knowledgePageId()));
-                        }
-                        contentMono = knowledgePageRepository.findById(knowledgePageUuid)
-                                .map(KnowledgePage::getContent)
-                                .switchIfEmpty(Mono.error(new NotFoundException(
-                                        "Страница Knowledge не найдена: " + request.knowledgePageId())));
+                    
+                    // Загружаем страницу из Knowledge по ID для получения content и title
+                    UUID knowledgePageUuid;
+                    try {
+                        knowledgePageUuid = UUID.fromString(request.knowledgePageId());
+                    } catch (IllegalArgumentException e) {
+                        return Mono.error(new IllegalArgumentException(
+                                "Неверный формат knowledgePageId: " + request.knowledgePageId()));
                     }
+                    
+                    Mono<KnowledgePage> knowledgePageMono = knowledgePageRepository.findById(knowledgePageUuid)
+                            .switchIfEmpty(Mono.error(new NotFoundException(
+                                    "Страница Knowledge не найдена: " + request.knowledgePageId())));
 
-                    return contentMono.flatMap(content -> {
+                    return knowledgePageMono.flatMap(knowledgePage -> {
+                        // Используем переданный content или загружаем из страницы
+                        String content = request.content() != null && !request.content().isBlank()
+                                ? request.content()
+                                : knowledgePage.getContent();
+                        
+                        // Используем переданный title или загружаем из страницы
+                        String title = request.title() != null ? request.title() : knowledgePage.getTitle();
+                        
                         // Вычисляем хеш контента для отслеживания изменений
                         String contentHash = String.valueOf(content.hashCode());
-                        String title = request.title() != null ? request.title()
-                                : "Knowledge Page - " + request.knowledgePageId();
 
                         TestCaseSource source = TestCaseSource.builder()
                                 .projectId(request.projectId())

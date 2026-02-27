@@ -15,8 +15,8 @@ import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
 import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel } from '../api/traceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
-import { KnowledgeLinkModal } from './KnowledgeLinkModal';
-import styles from './TraceabilityPanel.module.css';
+import { SourceAttachModal } from './SourceAttachModal';
+import styles from './shared/SourceTraceability.module.css';
 
 interface TraceabilityPanelProps {
   testCaseId: string;
@@ -33,8 +33,8 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   const navigate = useRouter().navigate;
   const queryClient = useQueryClient();
   
-  // Состояние модального окна добавления из Базы знаний
-  const [showKnowledgeLinkModal, setShowKnowledgeLinkModal] = useState(false);
+  // Состояние модального окна прикрепления источника
+  const [showAttachModal, setShowAttachModal] = useState(false);
 
   // Загрузка связей тест-кейса
   const { 
@@ -89,13 +89,6 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     return groups;
   }, [links]);
 
-  // Получаем ID страниц Базы знаний из связей (для исключения при добавлении)
-  const linkedKnowledgePageIds = React.useMemo(() => {
-    return links
-      .filter(link => link.document?.sourceSystem === 'KNOWLEDGE_BASE')
-      .map(link => link.targetEntityId);
-  }, [links]);
-
   // Форматирование даты
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('ru-RU', {
@@ -107,9 +100,24 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     });
   };
 
+  const getSourceBadgeClass = (sourceSystem?: string) => {
+    switch (sourceSystem) {
+      case 'CONFLUENCE':
+        return styles.badgeInfo;
+      case 'KNOWLEDGE_BASE':
+        return styles.badgeSuccess;
+      case 'FILE':
+        return styles.badgeNeutral;
+      case 'MANUAL':
+        return styles.badgeWarning;
+      default:
+        return styles.badgePrimary;
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className={styles.loading}>
+      <div className={styles.stateBlock}>
         <Loader2 className="animate-spin" size={24} />
         <span>Загрузка связей...</span>
       </div>
@@ -118,9 +126,9 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 
   if (error) {
     return (
-      <div className={styles.error}>
-        <AlertTriangle size={24} />
-        <span>Ошибка загрузки связей</span>
+      <div className={styles.stateBlock}>
+        <AlertTriangle size={24} className={styles.stateIcon} />
+        <span className={styles.stateTitle}>Ошибка загрузки связей</span>
         <button onClick={() => refetch()} className={styles.retryBtn}>
           Повторить
         </button>
@@ -151,29 +159,31 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 
       {/* Список связей */}
       {links.length === 0 ? (
-        <div className={styles.emptyState}>
-          <GitBranch size={48} className={styles.emptyIcon} />
-          <p>Нет связей для отслеживания</p>
-          <small>
+        <div className={styles.stateBlock}>
+          <GitBranch size={48} className={styles.stateIcon} />
+          <p className={styles.stateTitle}>Нет связей для отслеживания</p>
+          <small className={styles.stateHint}>
             Связи создаются автоматически при генерации тест-кейсов 
             из документов или можно добавить вручную
           </small>
         </div>
       ) : (
-        <div className={styles.linksList}>
+        <div className={styles.list}>
           {Object.entries(groupedLinks).map(([linkType, typeLinks]) => (
-            <div key={linkType} className={styles.linkGroup}>
-              <div className={styles.groupHeader}>
-                <span className={styles.groupLabel}>
-                  {getLinkTypeLabel(linkType as api.LinkType)}
-                </span>
-                <span className={styles.groupCount}>{typeLinks.length}</span>
-              </div>
+            <div key={linkType} className={styles.group}>
+              {linkType !== 'DERIVED_FROM' && (
+                <div className={styles.groupHeader}>
+                  <span className={styles.groupLabel}>
+                    {getLinkTypeLabel(linkType as api.LinkType)}
+                  </span>
+                  <span className={styles.groupCount}>{typeLinks.length}</span>
+                </div>
+              )}
               
               {typeLinks.map(link => (
-                <div key={link.id} className={styles.linkCard}>
-                  <div className={styles.linkMain}>
-                    <div className={styles.linkIcon}>
+                <div key={link.id} className={styles.card}>
+                  <div className={styles.cardMain}>
+                    <div className={styles.cardIcon}>
                       {link.document?.sourceSystem === 'KNOWLEDGE_BASE' ? (
                         <BookOpen size={18} />
                       ) : (
@@ -181,28 +191,28 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                       )}
                     </div>
                     
-                    <div className={styles.linkContent}>
-                      <div className={styles.linkTitle}>
+                    <div className={styles.cardContent}>
+                      <div className={styles.cardTitle}>
                         {link.document?.title || `Документ ${link.targetEntityId.slice(0, 8)}`}
                       </div>
                       
-                      <div className={styles.linkMeta}>
-                        <span className={styles.sourceBadge}>
+                      <div className={styles.cardMeta}>
+                        <span className={`${styles.badge} ${getSourceBadgeClass(link.document?.sourceSystem)}`}>
                           {link.document?.sourceSystem 
                             ? getSourceSystemLabel(link.document.sourceSystem)
                             : 'Документ'}
                         </span>
-                        <span className={styles.linkDate}>
+                        <span className={styles.metaText}>
                           {formatDate(link.createdAt)}
                         </span>
                         {link.isManual && (
-                          <span className={styles.manualBadge}>Ручная</span>
+                          <span className={`${styles.badge} ${styles.badgeWarning}`}>Ручная</span>
                         )}
                       </div>
                     </div>
                   </div>
                   
-                  <div className={styles.linkActions}>
+                  <div className={styles.actions}>
                     {link.document?.sourceUrl && (
                       <a
                         href={link.document.sourceUrl}
@@ -226,7 +236,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                     )}
                     
                     <button
-                      className={`${styles.actionBtn} ${styles.deleteBtn}`}
+                      className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
                       onClick={() => handleDeleteLink(link)}
                       disabled={deleteMutation.isPending}
                       title="Удалить связь"
@@ -251,21 +261,23 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         </div>
       )}
 
-      {/* Кнопка добавления связи из Базы знаний */}
+      {/* Кнопка добавления источника */}
       <button 
-        className={styles.addLinkBtn}
-        onClick={() => setShowKnowledgeLinkModal(true)}
+        className={styles.addBtn}
+        onClick={() => setShowAttachModal(true)}
       >
         <Plus size={16} />
-        Прикрепить из Базы знаний
+        Прикрепить источник
       </button>
 
-      {/* Модальное окно добавления из Базы знаний */}
-      <KnowledgeLinkModal
-        isOpen={showKnowledgeLinkModal}
-        onClose={() => setShowKnowledgeLinkModal(false)}
+      {/* Модальное окно добавления источника */}
+      <SourceAttachModal
+        isOpen={showAttachModal}
+        onClose={() => setShowAttachModal(false)}
+        title="Добавить источники"
         testCaseId={testCaseId}
-        linkedPageIds={linkedKnowledgePageIds}
+        allowKnowledge
+        allowFiles
       />
     </div>
   );

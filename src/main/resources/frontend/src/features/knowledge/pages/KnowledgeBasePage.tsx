@@ -15,6 +15,7 @@ import { ItemEditor } from '../components/ItemEditor';
 import { FilterBar } from '../components/FilterBar';
 import { DataGrid } from '../components/DataGrid';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
+import { LinkToProjectModal } from '../components/LinkToProjectModal';
 import { StatsFooter } from '../components/StatsFooter';
 import { CollectionListSidebar } from '../components/CollectionListSidebar';
 import { CollectionPanel } from '../components/CollectionPanel';
@@ -49,6 +50,8 @@ export const KnowledgeBasePage: FC = () => {
     const [editingCollection, setEditingCollection] = useState<KnowledgeCollection | null>(null);
     const [isGenerateTestsModalOpen, setIsGenerateTestsModalOpen] = useState(false);
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
+    const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
+    const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
     const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
     const createButtonRef = useRef<HTMLButtonElement>(null);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -216,6 +219,12 @@ export const KnowledgeBasePage: FC = () => {
         setIsGenerateTestsModalOpen(true);
     }, [filteredAndSortedItems, selectedIds]);
 
+    // Link to project handler
+    const handleLinkToProject = useCallback((item: UnifiedItem) => {
+        setLinkToProjectItem(item);
+        setIsLinkToProjectModalOpen(true);
+    }, []);
+
     // Editor mode
     if (isEditing) {
         return (
@@ -246,13 +255,6 @@ export const KnowledgeBasePage: FC = () => {
             onMouseEnter={handleCreateMouseEnter}
             onMouseLeave={handleCreateMouseLeave}
         >
-            <button
-                className={styles.dropdownItem}
-                onClick={handleCreatePage}
-            >
-                <FileText size={16} />
-                <span>Текстовый документ</span>
-            </button>
             <button
                 className={styles.dropdownItem}
                 onClick={handleUploadFile}
@@ -315,16 +317,16 @@ export const KnowledgeBasePage: FC = () => {
                                         placeholder="Поиск по базе знаний..."
                                         isAlwaysHighlighted={!!searchTerm}
                                     />
-                                    {/* Кнопка Создать */}
+                                    {/* Кнопка Создать документ с меню при наведении */}
                                     <div style={{ position: 'relative', display: 'inline-flex' }}>
                                         <button
                                             ref={createButtonRef}
                                             className={sharedStyles.primaryButton}
+                                            onClick={handleCreatePage}
                                             onMouseEnter={handleCreateMouseEnter}
                                             onMouseLeave={handleCreateMouseLeave}
                                         >
-                                            <Plus size={18} />
-                                            <span>Создать</span>
+                                            <span>Создать документ</span>
                                         </button>
                                     </div>
                                 </>
@@ -367,12 +369,23 @@ export const KnowledgeBasePage: FC = () => {
                             onView={handleView}
                             onDelete={handleDelete}
                             onGenerateTests={handleGenerateTests}
+                            onLinkToProject={handleLinkToProject}
                         />
 
                         <GenerateTestsModal
                             isOpen={isGenerateTestsModalOpen}
                             onClose={() => setIsGenerateTestsModalOpen(false)}
                             items={generateTestsItems}
+                        />
+
+                        <LinkToProjectModal
+                            isOpen={isLinkToProjectModalOpen}
+                            onClose={() => setIsLinkToProjectModalOpen(false)}
+                            item={linkToProjectItem}
+                            onLinked={() => {
+                                // Refresh the file list after linking
+                                setLinkToProjectItem(null);
+                            }}
                         />
 
                         {totalPages > 1 && (

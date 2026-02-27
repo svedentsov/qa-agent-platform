@@ -259,6 +259,21 @@ export const api = {
             body: JSON.stringify(request)
         })
     ),
+    linkFileToProject: (fileId: string, projectId: string | null) => handleApi(() => 
+        apiClient<FileDto>(`/files/${fileId}/project`, {
+            method: 'PUT',
+            body: projectId ? JSON.stringify(projectId) : null
+        })
+    ),
+    unlinkFileFromProject: (fileId: string) => handleApi(() => 
+        apiClient<FileDto>(`/files/${fileId}/project`, {
+            method: 'PUT',
+            body: JSON.stringify(null)
+        })
+    ),
+    getFilesByProject: (projectId: string) => handleApi(() => 
+        apiClient<FileDto[]>(`/files/by-project/${projectId}`)
+    ),
 
     getAgents: (params?: { category?: string; level?: string; query?: string }) => {
         const queryParams = new URLSearchParams();

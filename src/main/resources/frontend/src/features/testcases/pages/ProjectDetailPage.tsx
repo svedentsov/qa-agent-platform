@@ -233,7 +233,7 @@ export const ProjectDetailPage: React.FC = () => {
       </section>
 
       <section className={styles.section}>
-        <Heading level={2} className={styles['section-title']}>Источники</Heading>
+        <Heading level={2} className={styles['section-title']}>Отслеживание</Heading>
         <div className={styles['sources-list']}>
           {sources.map(source => (
             <div key={source.id} className={styles['source-card']}>

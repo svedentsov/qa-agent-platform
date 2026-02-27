@@ -95,6 +95,25 @@ public class TraceabilityController {
                 });
     }
 
+    /**
+     * Создать связь между тест-кейсом и загруженным файлом
+     */
+    @PostMapping("/links/test-case/{testCaseId}/file/{fileId}")
+    public Mono<ResponseEntity<TraceabilityLinkDto>> linkTestCaseToFile(
+            @PathVariable UUID testCaseId,
+            @PathVariable UUID fileId,
+            @RequestParam(defaultValue = "DERIVED_FROM") String linkType,
+            @RequestParam(defaultValue = "system") String createdBy) {
+        return traceabilityService.linkTestCaseToFile(
+                        testCaseId, fileId, LinkType.valueOf(linkType), createdBy)
+                .map(TraceabilityLinkDto::from)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Failed to link test case to file", e);
+                    return Mono.just(ResponseEntity.badRequest().build());
+                });
+    }
+
     // === Получение связей ===
 
     /**

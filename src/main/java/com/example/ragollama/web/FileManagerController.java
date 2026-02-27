@@ -96,4 +96,22 @@ public class FileManagerController {
         return fileTestGenerationService.generateTestsFromFile(request, userName)
                 .map(ResponseEntity::ok);
     }
+
+    @PutMapping("/{fileId}/project")
+    @Operation(summary = "Привязать файл к проекту тест-кейсов")
+    public Mono<ResponseEntity<FileMetadata>> linkFileToProject(
+            @PathVariable UUID fileId,
+            @RequestBody(required = false) UUID projectId) {
+        return fileManagerService.linkFileToProject(fileId, projectId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/by-project/{projectId}")
+    @Operation(summary = "Получить файлы, привязанные к проекту")
+    public Mono<ResponseEntity<List<FileMetadata>>> getFilesByProject(@PathVariable UUID projectId) {
+        return fileManagerService.getFilesByProject(projectId)
+                .collectList()
+                .map(ResponseEntity::ok);
+    }
 }

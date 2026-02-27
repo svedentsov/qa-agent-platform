@@ -57,4 +57,8 @@ public class FileMetadata {
     @Column("updated_at")
     @JsonProperty("updatedAt")
     private OffsetDateTime updatedAt;
+
+    @Column("project_id")
+    @JsonProperty("projectId")
+    private UUID projectId;
 }
