@@ -3,8 +3,8 @@ package com.example.ragollama.testcases.api.controller;
 import com.example.ragollama.testcases.api.dto.TestCaseTemplateRequest;
 import com.example.ragollama.testcases.api.dto.TestCaseTemplateResponse;
 import com.example.ragollama.testcases.application.service.TestCaseTemplateService;
-import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.TestType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -64,14 +64,14 @@ public class TestCaseTemplateController {
     @GetMapping("/type/{type}")
     @Operation(summary = "Получить шаблоны по типу теста")
     public Flux<TestCaseTemplateResponse> getTemplatesByType(
-            @PathVariable TestCase.TestType type) {
+            @PathVariable TestType type) {
         return templateService.getTemplatesByType(type);
     }
 
     @GetMapping("/default/{type}")
     @Operation(summary = "Получить шаблон по умолчанию для типа теста")
     public Mono<ResponseEntity<TestCaseTemplateResponse>> getDefaultTemplate(
-            @PathVariable TestCase.TestType type) {
+            @PathVariable TestType type) {
         return templateService.getDefaultTemplateForType(type)
                 .map(ResponseEntity::ok)
                 .onErrorReturn(ResponseEntity.notFound().build());

@@ -1,6 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,11 +28,11 @@ public record CreateTestCaseRequest(
         String description,
 
         @NotNull(message = "Тип тест-кейса обязателен")
-        TestCase.TestType type,
+        TestType type,
 
-        TestCase.Priority priority,  // default MEDIUM
+        Priority priority,  // default MEDIUM
 
-        TestCase.TestCaseStatus status,  // default DRAFT
+        TestCaseStatus status,  // default DRAFT
 
         String preconditions,
 

@@ -7,6 +7,8 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.testcases.application.service.AgentCollaborationEventService;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseProject;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.TestCaseProjectRepository;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -144,13 +146,13 @@ public class TestCoverageAnalyzerAgent extends TestCaseAgent {
         Map<String, Object> stats = new HashMap<>();
 
         stats.put("totalTestCases", testCases.size());
-        stats.put("positiveTests", testCases.stream().filter(t -> t.getType() == TestCase.TestType.POSITIVE).count());
-        stats.put("negativeTests", testCases.stream().filter(t -> t.getType() == TestCase.TestType.NEGATIVE).count());
-        stats.put("edgeCaseTests", testCases.stream().filter(t -> t.getType() == TestCase.TestType.EDGE_CASE).count());
-        stats.put("securityTests", testCases.stream().filter(t -> t.getType() == TestCase.TestType.SECURITY).count());
-        stats.put("performanceTests", testCases.stream().filter(t -> t.getType() == TestCase.TestType.PERFORMANCE).count());
+        stats.put("positiveTests", testCases.stream().filter(t -> t.getType() == TestType.POSITIVE).count());
+        stats.put("negativeTests", testCases.stream().filter(t -> t.getType() == TestType.NEGATIVE).count());
+        stats.put("edgeCaseTests", testCases.stream().filter(t -> t.getType() == TestType.EDGE_CASE).count());
+        stats.put("securityTests", testCases.stream().filter(t -> t.getType() == TestType.SECURITY).count());
+        stats.put("performanceTests", testCases.stream().filter(t -> t.getType() == TestType.PERFORMANCE).count());
         stats.put("automatedTests", testCases.stream().filter(TestCase::isAutomated).count());
-        stats.put("highPriorityTests", testCases.stream().filter(t -> t.getPriority() == TestCase.Priority.HIGH).count());
+        stats.put("highPriorityTests", testCases.stream().filter(t -> t.getPriority() == Priority.HIGH).count());
 
         return stats;
     }

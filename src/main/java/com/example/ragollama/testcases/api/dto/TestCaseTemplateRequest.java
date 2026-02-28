@@ -1,7 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -18,12 +19,12 @@ public record TestCaseTemplateRequest(
         String description,
 
         @NotNull(message = "Тип теста обязателен")
-        TestCase.TestType type,
+        TestType type,
 
         @NotNull(message = "Категория обязательна")
         TestCaseTemplate.TemplateCategory category,
 
-        TestCase.Priority defaultPriority,
+        Priority defaultPriority,
 
         // Структура шаблона: секции и их описание
         Map<String, TemplateSection> structure,
@@ -38,7 +39,7 @@ public record TestCaseTemplateRequest(
         boolean isActive
 ) {
     public TestCaseTemplateRequest {
-        if (defaultPriority == null) defaultPriority = TestCase.Priority.MEDIUM;
+        if (defaultPriority == null) defaultPriority = Priority.MEDIUM;
         if (isActive == false) isActive = true;
     }
 
@@ -50,7 +51,8 @@ public record TestCaseTemplateRequest(
             String description,
             boolean required,
             String placeholder
-    ) {}
+    ) {
+    }
 
     /**
      * Пример тест-кейса для шаблона.
@@ -60,5 +62,6 @@ public record TestCaseTemplateRequest(
             String description,
             List<String> steps,
             String expectedResult
-    ) {}
+    ) {
+    }
 }

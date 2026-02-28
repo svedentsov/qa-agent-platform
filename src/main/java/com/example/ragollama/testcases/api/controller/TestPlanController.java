@@ -1,9 +1,9 @@
 package com.example.ragollama.testcases.api.controller;
 
+import com.example.ragollama.testcases.application.service.TestPlanService;
 import com.example.ragollama.testcases.domain.entity.TestPlan;
 import com.example.ragollama.testcases.domain.entity.TestPlanItem;
-import com.example.ragollama.testcases.domain.entity.TestCase;
-import com.example.ragollama.testcases.application.service.TestPlanService;
+import com.example.ragollama.testcases.domain.model.Priority;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,7 +39,7 @@ public class TestPlanController {
     public Mono<ResponseEntity<TestPlan>> createPlan(
             @Valid @RequestBody CreatePlanRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestPlan plan = TestPlan.builder()
                 .projectId(request.projectId())
                 .parentPlanId(request.parentPlanId())
@@ -87,7 +86,7 @@ public class TestPlanController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePlanRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestPlan updates = new TestPlan();
         updates.setName(request.name());
         updates.setDescription(request.description());
@@ -140,7 +139,7 @@ public class TestPlanController {
             @PathVariable UUID planId,
             @Valid @RequestBody AddTestCaseRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         return planService.addTestCaseToPlan(planId, request.testCaseId(), userName)
                 .map(item -> ResponseEntity.status(HttpStatus.CREATED).body(item));
     }
@@ -152,7 +151,7 @@ public class TestPlanController {
             @PathVariable UUID planId,
             @Valid @RequestBody AddTestCasesRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         return planService.addTestCasesToPlan(planId, request.testCaseIds(), userName);
     }
 
@@ -190,7 +189,7 @@ public class TestPlanController {
     public Mono<ResponseEntity<TestPlanItem>> updatePlanItem(
             @PathVariable UUID itemId,
             @RequestBody UpdatePlanItemRequest request) {
-        
+
         TestPlanItem updates = new TestPlanItem();
         updates.setIsEnabled(request.isEnabled());
         updates.setCustomPriority(request.customPriority());
@@ -223,7 +222,7 @@ public class TestPlanController {
             @PathVariable UUID planId,
             @RequestBody ClonePlanRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         return planService.clonePlan(planId, request.newName(), userName)
                 .map(cloned -> ResponseEntity.status(HttpStatus.CREATED).body(cloned));
     }
@@ -241,33 +240,39 @@ public class TestPlanController {
     // ==================== DTO Records ====================
 
     public record CreatePlanRequest(
-        UUID projectId,
-        UUID parentPlanId,
-        String name,
-        String description,
-        TestPlan.PlanType type,
-        Integer priority,
-        Integer estimatedDurationMinutes
-    ) {}
+            UUID projectId,
+            UUID parentPlanId,
+            String name,
+            String description,
+            TestPlan.PlanType type,
+            Integer priority,
+            Integer estimatedDurationMinutes
+    ) {
+    }
 
     public record UpdatePlanRequest(
-        String name,
-        String description,
-        TestPlan.PlanType type,
-        TestPlan.PlanStatus status,
-        Integer priority,
-        Integer estimatedDurationMinutes
-    ) {}
+            String name,
+            String description,
+            TestPlan.PlanType type,
+            TestPlan.PlanStatus status,
+            Integer priority,
+            Integer estimatedDurationMinutes
+    ) {
+    }
 
-    public record AddTestCaseRequest(UUID testCaseId) {}
+    public record AddTestCaseRequest(UUID testCaseId) {
+    }
 
-    public record AddTestCasesRequest(List<UUID> testCaseIds) {}
+    public record AddTestCasesRequest(List<UUID> testCaseIds) {
+    }
 
     public record UpdatePlanItemRequest(
-        Boolean isEnabled,
-        TestCase.Priority customPriority,
-        String notes
-    ) {}
+            Boolean isEnabled,
+            Priority customPriority,
+            String notes
+    ) {
+    }
 
-    public record ClonePlanRequest(String newName) {}
+    public record ClonePlanRequest(String newName) {
+    }
 }

@@ -1,11 +1,9 @@
 package com.example.ragollama.testcases.application.mapper;
 
 import com.example.ragollama.testcases.api.dto.*;
-import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
-import com.example.ragollama.testcases.domain.entity.TestCase;
-import com.example.ragollama.testcases.domain.entity.TestCaseProject;
-import com.example.ragollama.testcases.domain.entity.TestCaseSource;
-import com.example.ragollama.testcases.domain.entity.TestCaseVersion;
+import com.example.ragollama.testcases.domain.entity.*;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -155,8 +153,8 @@ public class TestCaseMapper {
                 .title(request.title())
                 .description(request.description())
                 .type(request.type())
-                .priority(request.priority() != null ? request.priority() : TestCase.Priority.MEDIUM)
-                .status(request.status() != null ? request.status() : TestCase.TestCaseStatus.DRAFT)
+                .priority(request.priority() != null ? request.priority() : Priority.MEDIUM)
+                .status(request.status() != null ? request.status() : TestCaseStatus.DRAFT)
                 .preconditions(request.preconditions())
                 .stepsJson(toJson(request.steps()))
                 .expectedResult(request.expectedResult())
@@ -215,14 +213,17 @@ public class TestCaseMapper {
                 version.getPriority(),
                 version.getStatus(),
                 version.getPreconditions(),
-                parseJson(version.getSteps(), new TypeReference<List<TestCaseStep>>() {}, List.of()),
+                parseJson(version.getSteps(), new TypeReference<List<TestCaseStep>>() {
+                }, List.of()),
                 version.getExpectedResult(),
-                parseJson(version.getTestData(), new TypeReference<Map<String, Object>>() {}, Map.of()),
+                parseJson(version.getTestData(), new TypeReference<Map<String, Object>>() {
+                }, Map.of()),
                 version.getAutomated(),
                 version.getChangeType(),
                 version.getChangeSummary(),
                 version.getChangedFields(),
-                parseJson(version.getDiff(), new TypeReference<Map<String, Object>>() {}, Map.of()),
+                parseJson(version.getDiff(), new TypeReference<Map<String, Object>>() {
+                }, Map.of()),
                 version.getChangedBy(),
                 toInstant(version.getChangedAt()),
                 version.getPreviousVersionId()

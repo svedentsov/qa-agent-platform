@@ -1,10 +1,9 @@
 package com.example.ragollama.testcases.api.dto;
 
 import com.example.ragollama.testcases.domain.entity.TestCaseBulkOperation;
-import com.example.ragollama.testcases.domain.entity.TestCaseLabel;
-import com.example.ragollama.testcases.domain.entity.TestCase.TestType;
-import com.example.ragollama.testcases.domain.entity.TestCase.Priority;
-import com.example.ragollama.testcases.domain.entity.TestCase.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -16,7 +15,8 @@ import java.util.UUID;
  */
 public final class ExtendedTestCaseDtos {
 
-    private ExtendedTestCaseDtos() {}
+    private ExtendedTestCaseDtos() {
+    }
 
     // ==================== Favorites ====================
 
@@ -26,7 +26,8 @@ public final class ExtendedTestCaseDtos {
             String testCaseTitle,
             String userId,
             OffsetDateTime createdAt
-    ) {}
+    ) {
+    }
 
     // ==================== Saved Filters ====================
 
@@ -36,7 +37,8 @@ public final class ExtendedTestCaseDtos {
             String description,
             Map<String, Object> filterConfig,
             boolean isPublic
-    ) {}
+    ) {
+    }
 
     public record SavedFilterResponse(
             UUID id,
@@ -48,7 +50,8 @@ public final class ExtendedTestCaseDtos {
             boolean isPublic,
             OffsetDateTime createdAt,
             OffsetDateTime updatedAt
-    ) {}
+    ) {
+    }
 
     // ==================== Labels ====================
 
@@ -58,7 +61,8 @@ public final class ExtendedTestCaseDtos {
             String icon,
             String description,
             int priority
-    ) {}
+    ) {
+    }
 
     public record LabelResponse(
             UUID id,
@@ -70,7 +74,8 @@ public final class ExtendedTestCaseDtos {
             int priority,
             String createdBy,
             OffsetDateTime createdAt
-    ) {}
+    ) {
+    }
 
     // ==================== Bulk Operations ====================
 
@@ -78,7 +83,8 @@ public final class ExtendedTestCaseDtos {
             TestCaseBulkOperation.OperationType operationType,
             List<UUID> targetIds,
             Map<String, Object> operationConfig
-    ) {}
+    ) {
+    }
 
     public record BulkOperationResponse(
             UUID id,
@@ -93,12 +99,14 @@ public final class ExtendedTestCaseDtos {
             List<BulkOperationError> errors,
             OffsetDateTime createdAt,
             OffsetDateTime completedAt
-    ) {}
+    ) {
+    }
 
     public record BulkOperationError(
             UUID testCaseId,
             String error
-    ) {}
+    ) {
+    }
 
     // ==================== Extended Test Case ====================
 
@@ -136,7 +144,8 @@ public final class ExtendedTestCaseDtos {
             boolean isFavorite,
             ExecutionMetricsSummary metrics,
             Map<String, Object> customFields
-    ) {}
+    ) {
+    }
 
     public record ExecutionMetricsSummary(
             int totalExecutions,
@@ -146,7 +155,8 @@ public final class ExtendedTestCaseDtos {
             Double avgDurationSeconds,
             Double flakyScore,
             String stabilityTrend
-    ) {}
+    ) {
+    }
 
     // ==================== Analytics ====================
 
@@ -172,11 +182,17 @@ public final class ExtendedTestCaseDtos {
             List<StatusDistribution> statusDistribution,
             List<PriorityDistribution> priorityDistribution,
             List<TypeDistribution> typeDistribution
-    ) {}
+    ) {
+    }
 
-    public record StatusDistribution(String status, int count) {}
-    public record PriorityDistribution(String priority, int count) {}
-    public record TypeDistribution(String type, int count) {}
+    public record StatusDistribution(String status, int count) {
+    }
+
+    public record PriorityDistribution(String priority, int count) {
+    }
+
+    public record TypeDistribution(String type, int count) {
+    }
 
     // ==================== Dashboard ====================
 
@@ -187,7 +203,8 @@ public final class ExtendedTestCaseDtos {
             List<FlakyTestCase> flakyTestCases,
             List<StaleTestCase> staleTestCases,
             List<UpcomingSchedule> upcomingSchedules
-    ) {}
+    ) {
+    }
 
     public record SummaryStats(
             int totalTestCases,
@@ -197,7 +214,8 @@ public final class ExtendedTestCaseDtos {
             double avgPassRate,
             int automatedCount,
             double automationPercentage
-    ) {}
+    ) {
+    }
 
     public record RecentActivity(
             String type,
@@ -206,12 +224,14 @@ public final class ExtendedTestCaseDtos {
             String action,
             String user,
             OffsetDateTime timestamp
-    ) {}
+    ) {
+    }
 
     public record TrendPoint(
             String date,
             double value
-    ) {}
+    ) {
+    }
 
     public record FlakyTestCase(
             UUID id,
@@ -219,21 +239,24 @@ public final class ExtendedTestCaseDtos {
             double flakyScore,
             int totalExecutions,
             Double passRate
-    ) {}
+    ) {
+    }
 
     public record StaleTestCase(
             UUID id,
             String title,
             OffsetDateTime lastExecutedAt,
             int daysSinceExecution
-    ) {}
+    ) {
+    }
 
     public record UpcomingSchedule(
             UUID id,
             String name,
             OffsetDateTime scheduledAt,
             String scheduleType
-    ) {}
+    ) {
+    }
 
     // ==================== Export/Import ====================
 
@@ -243,7 +266,8 @@ public final class ExtendedTestCaseDtos {
             Map<String, Object> filterConfig,
             boolean includeHistory,
             boolean includeMetrics
-    ) {}
+    ) {
+    }
 
     public record ExportResponse(
             UUID exportId,
@@ -252,7 +276,8 @@ public final class ExtendedTestCaseDtos {
             String status,
             String downloadUrl,
             OffsetDateTime createdAt
-    ) {}
+    ) {
+    }
 
     public record ImportRequest(
             ImportType importType,
@@ -260,7 +285,8 @@ public final class ExtendedTestCaseDtos {
             String fileContent,
             boolean skipDuplicates,
             boolean updateExisting
-    ) {}
+    ) {
+    }
 
     public record ImportResponse(
             UUID importId,
@@ -272,13 +298,15 @@ public final class ExtendedTestCaseDtos {
             String status,
             List<ImportError> errors,
             OffsetDateTime createdAt
-    ) {}
+    ) {
+    }
 
     public record ImportError(
             int row,
             String field,
             String error
-    ) {}
+    ) {
+    }
 
     public enum ExportType {
         EXCEL, CSV, JSON, XML, PDF
@@ -295,13 +323,15 @@ public final class ExtendedTestCaseDtos {
             String newTitle,
             boolean copyLabels,
             boolean copyAttachments
-    ) {}
+    ) {
+    }
 
     public record CloneResponse(
             UUID originalId,
             UUID clonedId,
             String clonedTitle
-    ) {}
+    ) {
+    }
 
     // ==================== Quick Edit ====================
 
@@ -309,7 +339,8 @@ public final class ExtendedTestCaseDtos {
             UUID testCaseId,
             String field,
             Object newValue
-    ) {}
+    ) {
+    }
 
     public record QuickEditResponse(
             UUID testCaseId,
@@ -317,7 +348,8 @@ public final class ExtendedTestCaseDtos {
             Object oldValue,
             Object newValue,
             OffsetDateTime updatedAt
-    ) {}
+    ) {
+    }
 
     // ==================== Search ====================
 
@@ -344,7 +376,8 @@ public final class ExtendedTestCaseDtos {
             int size,
             String sortBy,
             String sortDirection
-    ) {}
+    ) {
+    }
 
     public record SearchResultResponse(
             List<ExtendedTestCaseResponse> items,
@@ -353,5 +386,6 @@ public final class ExtendedTestCaseDtos {
             int currentPage,
             int pageSize,
             Map<String, Long> facets
-    ) {}
+    ) {
+    }
 }

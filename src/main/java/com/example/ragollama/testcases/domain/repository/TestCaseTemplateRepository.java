@@ -1,7 +1,7 @@
 package com.example.ragollama.testcases.domain.repository;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.TestType;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
@@ -28,12 +28,12 @@ public interface TestCaseTemplateRepository extends R2dbcRepository<TestCaseTemp
     /**
      * Находит шаблоны по типу теста.
      */
-    Flux<TestCaseTemplate> findAllByTypeAndIsActiveTrue(TestCase.TestType type);
+    Flux<TestCaseTemplate> findAllByTypeAndIsActiveTrue(TestType type);
 
     /**
      * Находит шаблон по умолчанию для типа теста.
      */
-    Mono<TestCaseTemplate> findByTypeAndIsDefaultTrueAndIsActiveTrue(TestCase.TestType type);
+    Mono<TestCaseTemplate> findByTypeAndIsDefaultTrueAndIsActiveTrue(TestType type);
 
     /**
      * Находит шаблон по умолчанию для категории.

@@ -5,6 +5,9 @@ import com.example.ragollama.testcases.api.dto.JiraSyncRequest;
 import com.example.ragollama.testcases.api.dto.JiraSyncResponse;
 import com.example.ragollama.testcases.domain.entity.JiraSyncRecord;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.JiraSyncRecordRepository;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,8 +25,6 @@ import reactor.core.publisher.Mono;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Base64;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -56,9 +57,9 @@ public class JiraIntegrationService {
                 .projectId(projectId)
                 .title(fields.get("summary").asText())
                 .description(extractDescription(fields))
-                .type(TestCase.TestType.POSITIVE)
-                .priority(TestCase.Priority.MEDIUM)
-                .status(TestCase.TestCaseStatus.DRAFT)
+                .type(TestType.POSITIVE)
+                .priority(Priority.MEDIUM)
+                .status(TestCaseStatus.DRAFT)
                 .preconditions("")
                 .stepsJson(Json.of("[]"))
                 .expectedResult("")
@@ -95,8 +96,19 @@ public class JiraIntegrationService {
         return fields.has("description") ? fields.get("description").asText() : "";
     }
 
-    public Mono<JiraSyncResponse> syncFromJira(JiraSyncRequest request, String syncedBy) { return Mono.empty(); }
-    public Mono<Boolean> testConnection() { return Mono.just(false); }
-    public Flux<JsonNode> getProjects() { return Flux.empty(); }
-    public Mono<JsonNode> getIssue(String key) { return Mono.empty(); }
+    public Mono<JiraSyncResponse> syncFromJira(JiraSyncRequest request, String syncedBy) {
+        return Mono.empty();
+    }
+
+    public Mono<Boolean> testConnection() {
+        return Mono.just(false);
+    }
+
+    public Flux<JsonNode> getProjects() {
+        return Flux.empty();
+    }
+
+    public Mono<JsonNode> getIssue(String key) {
+        return Mono.empty();
+    }
 }

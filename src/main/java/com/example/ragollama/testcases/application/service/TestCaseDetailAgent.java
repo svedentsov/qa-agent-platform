@@ -9,6 +9,9 @@ import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -121,7 +124,7 @@ public class TestCaseDetailAgent implements ToolAgent {
                     log.info("[{}/{}] Обработка пункта: '{}'", index + 1, items.size(), itemTitle);
 
                     return generateSingleTestCaseReactive(itemTitle, itemDesc, sourceContent,
-                                    projectId, sourceId, draftId, priority)
+                            projectId, sourceId, draftId, priority)
                             // Таймаут на всю операцию генерации одного тест-кейса
                             .timeout(java.time.Duration.ofMinutes(2))
                             // При успешной генерации - сразу сохраняем в БД
@@ -146,8 +149,8 @@ public class TestCaseDetailAgent implements ToolAgent {
     }
 
     private Mono<TestCase> generateSingleTestCaseReactive(String itemTitle, String itemDesc,
-                                                           String sourceContent, String projectId,
-                                                           String sourceId, String draftId, String priority) {
+                                                          String sourceContent, String projectId,
+                                                          String sourceId, String draftId, String priority) {
         log.debug("Генерация тест-кейса для: {}", itemTitle);
 
         return promptService.renderAsync("testCaseDetailPrompt", Map.of(
@@ -173,8 +176,8 @@ public class TestCaseDetailAgent implements ToolAgent {
                 .flatMap(tcData -> {
                     log.debug("Успешно распарсен тест-кейс: {}", tcData.get("title"));
 
-                    TestCase.TestType type = parseTestType((String) tcData.get("type"));
-                    TestCase.Priority testPriority = parsePriority(priority);
+                    TestType type = parseTestType((String) tcData.get("type"));
+                    Priority testPriority = parsePriority(priority);
 
                     // Парсинг шагов с поддержкой новой структуры (объекты с testData и expectedResult)
                     List<TestCaseStep> steps = parseSteps(tcData.get("steps"));
@@ -209,7 +212,7 @@ public class TestCaseDetailAgent implements ToolAgent {
                             .description(itemDesc)
                             .type(type)
                             .priority(testPriority)
-                            .status(TestCase.TestCaseStatus.DRAFT)
+                            .status(TestCaseStatus.DRAFT)
                             .preconditions(String.join("\n", preconditions))
                             .stepsJson(Json.of(stepsJson))
                             .expectedResult((String) tcData.get("expectedResult"))
@@ -262,19 +265,19 @@ public class TestCaseDetailAgent implements ToolAgent {
         }
     }
 
-    private TestCase.TestType parseTestType(String typeStr) {
+    private TestType parseTestType(String typeStr) {
         try {
-            return TestCase.TestType.valueOf(typeStr.toUpperCase());
+            return TestType.valueOf(typeStr.toUpperCase());
         } catch (Exception e) {
-            return TestCase.TestType.POSITIVE;
+            return TestType.POSITIVE;
         }
     }
 
-    private TestCase.Priority parsePriority(String priorityStr) {
+    private Priority parsePriority(String priorityStr) {
         try {
-            return TestCase.Priority.valueOf(priorityStr.toUpperCase());
+            return Priority.valueOf(priorityStr.toUpperCase());
         } catch (Exception e) {
-            return TestCase.Priority.MEDIUM;
+            return Priority.MEDIUM;
         }
     }
 

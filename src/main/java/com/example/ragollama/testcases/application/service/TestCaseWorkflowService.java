@@ -5,17 +5,12 @@ import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
-import com.example.ragollama.testcases.api.dto.ChecklistDraftResponse;
-import com.example.ragollama.testcases.api.dto.GenerateDraftRequest;
-import com.example.ragollama.testcases.api.dto.GenerateTestCasesRequest;
-import com.example.ragollama.testcases.api.dto.TestCaseResponse;
-import com.example.ragollama.testcases.api.dto.TestCaseStep;
+import com.example.ragollama.testcases.api.dto.*;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
-import com.example.ragollama.testcases.domain.entity.TestCase.TestCaseStatus;
 import com.example.ragollama.testcases.domain.entity.TestCaseSource;
 import com.example.ragollama.testcases.domain.entity.TestCaseWorkflow;
-import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -207,9 +202,11 @@ public class TestCaseWorkflowService {
                         String jsonString = draftItemsJson.asString();
                         if (jsonString != null && !jsonString.isEmpty()) {
                             try {
-                                List<ChecklistDraft.DraftItem> items = objectMapper.readValue(jsonString, new TypeReference<List<ChecklistDraft.DraftItem>>() {});
+                                List<ChecklistDraft.DraftItem> items = objectMapper.readValue(jsonString, new TypeReference<List<ChecklistDraft.DraftItem>>() {
+                                });
                                 draftItems = items.stream()
-                                        .map(item -> objectMapper.convertValue(item, new TypeReference<Map<String, Object>>() {}))
+                                        .map(item -> objectMapper.convertValue(item, new TypeReference<Map<String, Object>>() {
+                                        }))
                                         .collect(Collectors.toList());
                             } catch (Exception e) {
                                 log.error("Ошибка десериализации draftItems: {}", e.getMessage());
@@ -266,10 +263,12 @@ public class TestCaseWorkflowService {
                             Map<String, Object> testData = Map.of();
                             try {
                                 if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
-                                    steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {});
+                                    steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {
+                                    });
                                 }
                                 if (tc.getTestDataJson() != null && tc.getTestDataJson().asString() != null) {
-                                    testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {});
+                                    testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {
+                                    });
                                 }
                             } catch (Exception e) {
                                 log.error("Ошибка десериализации JSON полей тест-кейса {}: {}", testCaseId, e.getMessage());
@@ -333,7 +332,7 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> startDetailing(UUID testCaseId, String userName) {
         log.info("Перевод тест-кейса {} в статус DETAILING by {}", testCaseId, userName);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.DRAFT)
                 .flatMap(tc -> {
@@ -350,10 +349,10 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> submitForApproval(UUID testCaseId, UUID approvalId, String userName) {
         log.info("Перевод тест-кейса {} в статус PENDING_APPROVAL by {}", testCaseId, userName);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
-                .filter(tc -> tc.getStatus() == TestCaseStatus.DETAILING 
-                            || tc.getStatus() == TestCaseStatus.EDITING)
+                .filter(tc -> tc.getStatus() == TestCaseStatus.DETAILING
+                        || tc.getStatus() == TestCaseStatus.EDITING)
                 .flatMap(tc -> {
                     tc.setStatus(TestCaseStatus.PENDING_APPROVAL);
                     tc.setUpdatedBy(userName);
@@ -371,7 +370,7 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> approve(UUID testCaseId, String approvedBy) {
         log.info("Утверждение тест-кейса {} by {}", testCaseId, approvedBy);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
                 .flatMap(tc -> {
@@ -391,7 +390,7 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> activate(UUID testCaseId, String userName) {
         log.info("Активация тест-кейса {} by {}", testCaseId, userName);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.APPROVED)
                 .flatMap(tc -> {
@@ -409,7 +408,7 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> reject(UUID testCaseId, String reason, String rejectedBy) {
         log.info("Отклонение тест-кейса {} by {}. Причина: {}", testCaseId, rejectedBy, reason);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
                 .flatMap(tc -> {
@@ -417,7 +416,7 @@ public class TestCaseWorkflowService {
                     tc.setUpdatedBy(rejectedBy);
                     // Сохраняем причину отклонения в метаданных (если есть поле metadata)
                     return managementService.saveTestCaseEntity(tc)
-                            .doOnSuccess(saved -> log.info("Тест-кейс {} отклонён и возвращён на редактирование", 
+                            .doOnSuccess(saved -> log.info("Тест-кейс {} отклонён и возвращён на редактирование",
                                     saved.getId()));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
@@ -429,7 +428,7 @@ public class TestCaseWorkflowService {
      */
     public Mono<TestCase> archive(UUID testCaseId, String userName) {
         log.info("Архивирование тест-кейса {} by {}", testCaseId, userName);
-        
+
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)
                 .flatMap(tc -> {

@@ -6,6 +6,9 @@ import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.testcases.application.service.AgentCollaborationEventService;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -123,17 +126,17 @@ public class TestCaseQualityGateAgent extends TestCaseAgent {
 
         stats.put("totalTestCases", testCases.size());
         stats.put("activeTestCases", testCases.stream()
-                .filter(t -> t.getStatus() == TestCase.TestCaseStatus.ACTIVE).count());
+                .filter(t -> t.getStatus() == TestCaseStatus.ACTIVE).count());
         stats.put("draftTestCases", testCases.stream()
-                .filter(t -> t.getStatus() == TestCase.TestCaseStatus.DRAFT).count());
+                .filter(t -> t.getStatus() == TestCaseStatus.DRAFT).count());
         stats.put("positiveTests", testCases.stream()
-                .filter(t -> t.getType() == TestCase.TestType.POSITIVE).count());
+                .filter(t -> t.getType() == TestType.POSITIVE).count());
         stats.put("negativeTests", testCases.stream()
-                .filter(t -> t.getType() == TestCase.TestType.NEGATIVE).count());
+                .filter(t -> t.getType() == TestType.NEGATIVE).count());
         stats.put("edgeCaseTests", testCases.stream()
-                .filter(t -> t.getType() == TestCase.TestType.EDGE_CASE).count());
+                .filter(t -> t.getType() == TestType.EDGE_CASE).count());
         stats.put("highPriorityTests", testCases.stream()
-                .filter(t -> t.getPriority() == TestCase.Priority.HIGH).count());
+                .filter(t -> t.getPriority() == Priority.HIGH).count());
 
         return stats;
     }

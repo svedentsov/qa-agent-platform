@@ -1,5 +1,8 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -94,15 +97,4 @@ public class TestCase {
     @ReadOnlyProperty
     @Column("search_vector")
     private String searchVector;
-
-    public enum TestType {
-        POSITIVE, NEGATIVE, EDGE_CASE, SECURITY, PERFORMANCE, USABILITY,
-        COMPATIBILITY, REGRESSION, SMOKE, E2E, API, UI, UNIT, INTEGRATION
-    }
-
-    public enum Priority { HIGH, MEDIUM, LOW }
-
-    public enum TestCaseStatus {
-        DRAFT, DETAILING, EDITING, PENDING_APPROVAL, APPROVED, ACTIVE, ARCHIVED
-    }
 }

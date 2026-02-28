@@ -2,7 +2,10 @@ package com.example.ragollama.testcases.config;
 
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.testanalysis.domain.*;
-import com.example.ragollama.testcases.application.service.agents.*;
+import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator;
+import com.example.ragollama.testcases.application.service.agents.TestCasePrioritizerAgent;
+import com.example.ragollama.testcases.application.service.agents.TestCaseReviewerAgent;
+import com.example.ragollama.testcases.application.service.agents.TestCaseSimilarityAgent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -20,19 +23,16 @@ public class TestCaseAgentsConfig {
 
     private final TestCaseAgentOrchestrator orchestrator;
 
-    // L3 Specialists
+    // L3 Specialists from testanalysis.domain
     private final AdversarialTesterAgent adversarialTesterAgent;
-    private final TestCoverageAnalyzerAgent testCoverageAnalyzerAgent;
     private final TestCaseGeneratorAgent testCaseGeneratorAgent;
     private final TestDesignerAgent testDesignerAgent;
-    private final TestCaseClusteringAgent testCaseClusteringAgent;
     private final TestDebtAnalyzerAgent testDebtAnalyzerAgent;
     private final RequirementTracerAgent requirementTracerAgent;
+    private final TestVerifierAgent testVerifierAgent;
+    private final TestPrioritizerAgent testPrioritizerAgent;
 
-    // L4 Orchestrators
-    private final TestCaseQualityGateAgent testCaseQualityGateAgent;
-
-    // Existing agents
+    // Existing agents from testcases package
     private final TestCaseReviewerAgent testCaseReviewerAgent;
     private final TestCaseSimilarityAgent testCaseSimilarityAgent;
     private final TestCasePrioritizerAgent testCasePrioritizerAgent;
@@ -44,19 +44,16 @@ public class TestCaseAgentsConfig {
     public void registerAgents() {
         log.info("Registering TestCase AI Agents...");
 
-        // Register L3 Specialists
+        // Register L3 Specialists from testanalysis.domain
         registerAgent(adversarialTesterAgent);
-        registerAgent(testCoverageAnalyzerAgent);
         registerAgent(testCaseGeneratorAgent);
         registerAgent(testDesignerAgent);
-        registerAgent(testCaseClusteringAgent);
         registerAgent(testDebtAnalyzerAgent);
         registerAgent(requirementTracerAgent);
+        registerAgent(testVerifierAgent);
+        registerAgent(testPrioritizerAgent);
 
-        // Register L4 Orchestrators
-        registerAgent(testCaseQualityGateAgent);
-
-        // Register existing agents
+        // Register existing agents from testcases package
         registerAgent(testCaseReviewerAgent);
         registerAgent(testCaseSimilarityAgent);
         registerAgent(testCasePrioritizerAgent);

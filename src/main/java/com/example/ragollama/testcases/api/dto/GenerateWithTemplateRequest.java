@@ -1,6 +1,6 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.TestType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -38,7 +38,7 @@ public class GenerateWithTemplateRequest {
     /**
      * Тип теста для генерации (обязателен, если не указан templateId).
      */
-    private TestCase.TestType testType;
+    private TestType testType;
 
     @NotBlank(message = "Контекст генерации обязателен")
     private String context;

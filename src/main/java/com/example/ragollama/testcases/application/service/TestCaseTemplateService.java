@@ -2,8 +2,8 @@ package com.example.ragollama.testcases.application.service;
 
 import com.example.ragollama.testcases.api.dto.TestCaseTemplateRequest;
 import com.example.ragollama.testcases.api.dto.TestCaseTemplateResponse;
-import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.TestCaseTemplateRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -57,12 +57,12 @@ public class TestCaseTemplateService {
                 .map(this::toResponse);
     }
 
-    public Flux<TestCaseTemplateResponse> getTemplatesByType(TestCase.TestType type) {
+    public Flux<TestCaseTemplateResponse> getTemplatesByType(TestType type) {
         return templateRepository.findAllByTypeAndIsActiveTrue(type)
                 .map(this::toResponse);
     }
 
-    public Mono<TestCaseTemplateResponse> getDefaultTemplateForType(TestCase.TestType type) {
+    public Mono<TestCaseTemplateResponse> getDefaultTemplateForType(TestType type) {
         return templateRepository.findByTypeAndIsDefaultTrueAndIsActiveTrue(type)
                 .map(this::toResponse)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException(
@@ -115,7 +115,7 @@ public class TestCaseTemplateService {
                             .replace("{{type}}", template.getType().name())
                             .replace("{{category}}", template.getCategory().name());
                 })
-                .switchIfEmpty(Mono.just(getDefaultPrompt(TestCase.TestType.POSITIVE)));
+                .switchIfEmpty(Mono.just(getDefaultPrompt(TestType.POSITIVE)));
     }
 
     // ... getDefaultPrompt ... (оставляем без изменений)
@@ -147,9 +147,11 @@ public class TestCaseTemplateService {
                 template.getType(),
                 template.getCategory(),
                 template.getDefaultPriority(),
-                fromJson(template.getStructureJson(), new TypeReference<Map<String, TestCaseTemplateResponse.TemplateSection>>() {}),
+                fromJson(template.getStructureJson(), new TypeReference<Map<String, TestCaseTemplateResponse.TemplateSection>>() {
+                }),
                 template.getPromptTemplate(),
-                fromJson(template.getExamplesJson(), new TypeReference<List<TestCaseTemplateResponse.TemplateExample>>() {}),
+                fromJson(template.getExamplesJson(), new TypeReference<List<TestCaseTemplateResponse.TemplateExample>>() {
+                }),
                 template.isDefault(),
                 template.isActive(),
                 template.getCreatedBy(),
@@ -178,7 +180,7 @@ public class TestCaseTemplateService {
         }
     }
 
-    private String getDefaultPrompt(TestCase.TestType type) {
+    private String getDefaultPrompt(TestType type) {
         return "Default prompt"; // Placeholder
     }
 }

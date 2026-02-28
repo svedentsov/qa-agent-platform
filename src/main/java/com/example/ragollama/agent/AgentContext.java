@@ -29,6 +29,17 @@ public record AgentContext(
     }
 
     /**
+     * Получает значение из payload по ключу с значением по умолчанию.
+     */
+    public Object getInputOrDefault(String key, Object defaultValue) {
+        if (payload == null || !payload.containsKey(key)) {
+            return defaultValue;
+        }
+        Object value = payload.get(key);
+        return value != null ? value : defaultValue;
+    }
+
+    /**
      * Получает значение из payload по ключу с типизацией.
      */
     public <T> Optional<T> getPayloadValue(String key, Class<T> type) {

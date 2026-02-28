@@ -1,9 +1,11 @@
 package com.example.ragollama.testcases.application.service;
 
 import com.example.ragollama.testcases.api.dto.*;
-import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.application.mapper.TestCaseMapper;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -20,7 +22,10 @@ import reactor.core.publisher.Mono;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -225,9 +230,9 @@ public class TestCaseImportExportService {
             TestCaseImportDto dto = new TestCaseImportDto();
             dto.setTitle(unescapeCsv(columns[1]));
             dto.setDescription(unescapeCsv(columns[2]));
-            dto.setType(parseEnum(columns[3], TestCase.TestType.class, TestCase.TestType.POSITIVE));
-            dto.setPriority(parseEnum(columns[4], TestCase.Priority.class, TestCase.Priority.MEDIUM));
-            dto.setStatus(parseEnum(columns[5], TestCase.TestCaseStatus.class, TestCase.TestCaseStatus.DRAFT));
+            dto.setType(parseEnum(columns[3], TestType.class, TestType.POSITIVE));
+            dto.setPriority(parseEnum(columns[4], Priority.class, Priority.MEDIUM));
+            dto.setStatus(parseEnum(columns[5], TestCaseStatus.class, TestCaseStatus.DRAFT));
             dto.setPreconditions(unescapeCsv(columns[6]));
             dto.setSteps(parseStepsFromCsv(columns[7]));
             dto.setExpectedResult(unescapeCsv(columns[8]));
@@ -256,7 +261,8 @@ public class TestCaseImportExportService {
         // Пробуем распарсить как JSON (новый формат)
         if (unescaped.trim().startsWith("[")) {
             try {
-                return objectMapper.readValue(unescaped, new TypeReference<List<TestCaseStep>>() {});
+                return objectMapper.readValue(unescaped, new TypeReference<List<TestCaseStep>>() {
+                });
             } catch (JsonProcessingException e) {
                 log.warn("Не удалось распарсить шаги как JSON, пробуем как строку: {}", e.getMessage());
             }
@@ -311,7 +317,8 @@ public class TestCaseImportExportService {
      */
     private List<TestCaseImportDto> parseJson(String content) {
         try {
-            return objectMapper.readValue(content, new TypeReference<List<TestCaseImportDto>>() {});
+            return objectMapper.readValue(content, new TypeReference<List<TestCaseImportDto>>() {
+            });
         } catch (JsonProcessingException e) {
             log.error("Ошибка парсинга JSON", e);
             throw new RuntimeException("Failed to parse JSON", e);
@@ -342,7 +349,7 @@ public class TestCaseImportExportService {
 
         ImportTestCasesRequest.ImportOptions options = request.options() != null
                 ? request.options()
-                : new ImportTestCasesRequest.ImportOptions(false, false, TestCase.TestCaseStatus.DRAFT, TestCase.Priority.MEDIUM);
+                : new ImportTestCasesRequest.ImportOptions(false, false, TestCaseStatus.DRAFT, Priority.MEDIUM);
 
         List<ImportTestCasesResponse.ImportError> errors = new ArrayList<>();
         List<UUID> importedIds = new ArrayList<>();
@@ -429,7 +436,7 @@ public class TestCaseImportExportService {
                 .sourceId(request.sourceId())
                 .title(dto.getTitle())
                 .description(dto.getDescription())
-                .type(dto.getType() != null ? dto.getType() : TestCase.TestType.POSITIVE)
+                .type(dto.getType() != null ? dto.getType() : TestType.POSITIVE)
                 .priority(dto.getPriority() != null ? dto.getPriority() : options.defaultPriority())
                 .status(options.defaultStatus())
                 .preconditions(dto.getPreconditions())
@@ -491,14 +498,15 @@ public class TestCaseImportExportService {
             byte[] content,
             String contentType,
             String filename
-    ) {}
+    ) {
+    }
 
     public static class TestCaseImportDto {
         private String title;
         private String description;
-        private TestCase.TestType type;
-        private TestCase.Priority priority;
-        private TestCase.TestCaseStatus status;
+        private TestType type;
+        private Priority priority;
+        private TestCaseStatus status;
         private String preconditions;
         private List<TestCaseStep> steps;
         private String expectedResult;
@@ -506,45 +514,115 @@ public class TestCaseImportExportService {
         private boolean automated;
 
         // Getters and Setters
-        public String getTitle() { return title; }
-        public void setTitle(String title) { this.title = title; }
-        public String getDescription() { return description; }
-        public void setDescription(String description) { this.description = description; }
-        public TestCase.TestType getType() { return type; }
-        public void setType(TestCase.TestType type) { this.type = type; }
-        public TestCase.Priority getPriority() { return priority; }
-        public void setPriority(TestCase.Priority priority) { this.priority = priority; }
-        public TestCase.TestCaseStatus getStatus() { return status; }
-        public void setStatus(TestCase.TestCaseStatus status) { this.status = status; }
-        public String getPreconditions() { return preconditions; }
-        public void setPreconditions(String preconditions) { this.preconditions = preconditions; }
-        public List<TestCaseStep> getSteps() { return steps; }
-        public void setSteps(List<TestCaseStep> steps) { this.steps = steps; }
-        public String getExpectedResult() { return expectedResult; }
-        public void setExpectedResult(String expectedResult) { this.expectedResult = expectedResult; }
-        public List<String> getTags() { return tags; }
-        public void setTags(List<String> tags) { this.tags = tags; }
-        public boolean isAutomated() { return automated; }
-        public void setAutomated(boolean automated) { this.automated = automated; }
+        public String getTitle() {
+            return title;
+        }
+
+        public void setTitle(String title) {
+            this.title = title;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public void setDescription(String description) {
+            this.description = description;
+        }
+
+        public TestType getType() {
+            return type;
+        }
+
+        public void setType(TestType type) {
+            this.type = type;
+        }
+
+        public Priority getPriority() {
+            return priority;
+        }
+
+        public void setPriority(Priority priority) {
+            this.priority = priority;
+        }
+
+        public TestCaseStatus getStatus() {
+            return status;
+        }
+
+        public void setStatus(TestCaseStatus status) {
+            this.status = status;
+        }
+
+        public String getPreconditions() {
+            return preconditions;
+        }
+
+        public void setPreconditions(String preconditions) {
+            this.preconditions = preconditions;
+        }
+
+        public List<TestCaseStep> getSteps() {
+            return steps;
+        }
+
+        public void setSteps(List<TestCaseStep> steps) {
+            this.steps = steps;
+        }
+
+        public String getExpectedResult() {
+            return expectedResult;
+        }
+
+        public void setExpectedResult(String expectedResult) {
+            this.expectedResult = expectedResult;
+        }
+
+        public List<String> getTags() {
+            return tags;
+        }
+
+        public void setTags(List<String> tags) {
+            this.tags = tags;
+        }
+
+        public boolean isAutomated() {
+            return automated;
+        }
+
+        public void setAutomated(boolean automated) {
+            this.automated = automated;
+        }
     }
 
     public static class TestCaseExportWrapper {
         private List<TestCaseResponse> testCases;
 
-        public TestCaseExportWrapper() {}
+        public TestCaseExportWrapper() {
+        }
 
         public TestCaseExportWrapper(List<TestCaseResponse> testCases) {
             this.testCases = testCases;
         }
 
-        public List<TestCaseResponse> getTestCases() { return testCases; }
-        public void setTestCases(List<TestCaseResponse> testCases) { this.testCases = testCases; }
+        public List<TestCaseResponse> getTestCases() {
+            return testCases;
+        }
+
+        public void setTestCases(List<TestCaseResponse> testCases) {
+            this.testCases = testCases;
+        }
     }
 
     public static class TestCaseImportWrapper {
         private List<TestCaseImportDto> testCases;
 
-        public List<TestCaseImportDto> getTestCases() { return testCases; }
-        public void setTestCases(List<TestCaseImportDto> testCases) { this.testCases = testCases; }
+        public List<TestCaseImportDto> getTestCases() {
+            return testCases;
+        }
+
+        public void setTestCases(List<TestCaseImportDto> testCases) {
+            this.testCases = testCases;
+        }
     }
 }

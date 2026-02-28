@@ -1,6 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -12,9 +14,9 @@ import java.util.UUID;
  */
 public record TestCaseSearchRequest(
         UUID projectId,
-        List<TestCase.TestCaseStatus> statuses,
-        List<TestCase.TestType> types,
-        List<TestCase.Priority> priorities,
+        List<TestCaseStatus> statuses,
+        List<TestType> types,
+        List<Priority> priorities,
         String searchText,
         Boolean automated,
 

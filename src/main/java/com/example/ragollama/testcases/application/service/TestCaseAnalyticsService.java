@@ -1,197 +1,139 @@
 package com.example.ragollama.testcases.application.service;
 
+import com.example.ragollama.testcases.api.dto.ExtendedTestCaseDtos.*;
+import com.example.ragollama.testcases.domain.entity.TestCaseProject;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.repository.TestCaseExecutionMetricsRepository;
+import com.example.ragollama.testcases.domain.repository.TestCaseFavoriteRepository;
+import com.example.ragollama.testcases.domain.repository.TestCaseProjectRepository;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
-import com.example.ragollama.testcases.domain.repository.TestRunRepository;
-import com.example.ragollama.testcases.domain.repository.TestRunResultRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Сервис для аналитики тест-кейсов.
  */
 @Slf4j
-@Service
+@Service("testCaseAnalyticsService")
 @RequiredArgsConstructor
 public class TestCaseAnalyticsService {
 
     private final TestCaseRepository testCaseRepository;
-    private final TestRunRepository runRepository;
-    private final TestRunResultRepository resultRepository;
+    private final TestCaseProjectRepository projectRepository;
+    private final TestCaseExecutionMetricsRepository metricsRepository;
+    private final TestCaseFavoriteRepository favoriteRepository;
 
-    // ==================== Project Analytics ====================
-
-    public Mono<ProjectAnalytics> getProjectAnalytics(UUID projectId) {
+    public Mono<ProjectAnalyticsResponse> getProjectAnalytics(UUID projectId) {
         return Mono.zip(
                 testCaseRepository.countByProjectId(projectId),
-                runRepository.countByProjectId(projectId),
-                runRepository.calculateAveragePassRate(projectId).defaultIfEmpty(0.0)
-        ).map(tuple -> {
-            ProjectAnalytics analytics = new ProjectAnalytics();
-            analytics.setTotalTestCases(tuple.getT1());
-            analytics.setTotalRuns(tuple.getT2());
-            analytics.setAveragePassRate(tuple.getT3());
-            return analytics;
-        });
-    }
-
-    public Mono<TrendAnalysis> getPassRateTrend(UUID projectId, int days) {
-        OffsetDateTime from = OffsetDateTime.now().minusDays(days);
-        // В реальной реализации здесь будет запрос к БД
-        return Mono.just(new TrendAnalysis("PASS_RATE", days, new ArrayList<>()));
-    }
-
-    // ==================== Test Case Analytics ====================
-
-    public Mono<TestCaseStatistics> getTestCaseStatistics(UUID testCaseId) {
-        return resultRepository.countByTestCaseId(testCaseId)
-                .flatMap(totalRuns -> {
-                    if (totalRuns == 0) {
-                        return Mono.just(new TestCaseStatistics(0, 0, 0, 0, 0.0, null));
-                    }
-                    return Mono.zip(
-                            resultRepository.countByTestCaseId(testCaseId),
-                            resultRepository.countExecutedByTestRunId(testCaseId).defaultIfEmpty(0L)
-                    ).map(tuple -> {
-                        long total = tuple.getT1();
-                        long executed = tuple.getT2();
-                        double passRate = executed > 0 ? (executed * 100.0 / total) : 0.0;
-                        return new TestCaseStatistics(total, executed, 0, 0, passRate, null);
-                    });
-                });
-    }
-
-    public Flux<TestRunResultRepository.StatusCount> getExecutionHistory(UUID testCaseId, int limit) {
-        // Возвращает историю выполнения тест-кейса
-        return resultRepository.findRecentResultsForTestCase(null, testCaseId, limit)
-                .map(result -> {
-                    // Адаптируем для StatusCount
-                    return new TestRunResultRepository.StatusCount() {
-                        @Override
-                        public String getStatus() {
-                            return result.getStatus().name();
-                        }
-                        @Override
-                        public Long getCount() {
-                            return 1L;
-                        }
-                    };
-                });
-    }
-
-    // ==================== Coverage Analytics ====================
-
-    public Mono<CoverageReport> getCoverageReport(UUID projectId) {
-        return Mono.zip(
-                testCaseRepository.countByProjectId(projectId),
-                testCaseRepository.countAutomatedByProjectId(projectId).defaultIfEmpty(0L)
+                testCaseRepository.countByProjectIdAndStatus(projectId, TestCaseStatus.ACTIVE),
+                testCaseRepository.countByProjectIdAndStatus(projectId, TestCaseStatus.DRAFT),
+                testCaseRepository.countByProjectIdAndStatus(projectId, TestCaseStatus.ARCHIVED),
+                metricsRepository.getAveragePassRateByProjectId(projectId),
+                metricsRepository.countFlakyTestCases(projectId, 0.3),
+                projectRepository.findById(projectId)
         ).map(tuple -> {
             long total = tuple.getT1();
-            long automated = tuple.getT2();
-            CoverageReport report = new CoverageReport();
-            report.setTotalTestCases(total);
-            report.setAutomatedTestCases(automated);
-            report.setManualTestCases(total - automated);
-            report.setAutomationRate(total > 0 ? (automated * 100.0 / total) : 0.0);
-            return report;
+            long active = tuple.getT2();
+            long draft = tuple.getT3();
+            long archived = tuple.getT4();
+            Double avgPassRate = tuple.getT5() != null ? tuple.getT5() * 100 : 0.0;
+            long flakyCount = tuple.getT6();
+            TestCaseProject project = tuple.getT7();
+
+            return new ProjectAnalyticsResponse(
+                    projectId,
+                    project != null ? project.getName() : "Unknown",
+                    (int) total,
+                    (int) active,
+                    (int) draft,
+                    (int) archived,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    avgPassRate,
+                    null,
+                    0.0,
+                    (int) flakyCount,
+                    0,
+                    null,
+                    List.of(new StatusDistribution("ACTIVE", (int) active),
+                            new StatusDistribution("DRAFT", (int) draft),
+                            new StatusDistribution("ARCHIVED", (int) archived)),
+                    List.of(),
+                    List.of()
+            );
         });
     }
 
-    // ==================== Quality Metrics ====================
-
-    public Mono<QualityMetrics> getQualityMetrics(UUID projectId) {
+    public Mono<DashboardResponse> getDashboard(UUID projectId, String userId) {
         return Mono.zip(
-                getProjectAnalytics(projectId),
-                getCoverageReport(projectId)
-        ).map(tuple -> {
-            QualityMetrics metrics = new QualityMetrics();
-            metrics.setProjectAnalytics(tuple.getT1());
-            metrics.setCoverageReport(tuple.getT2());
-            return metrics;
-        });
+                getSummaryStats(projectId),
+                getRecentActivities(projectId, 10).collectList(),
+                getPassRateTrend(projectId, 30).collectList(),
+                getFlakyTestCases(projectId, 0.3, 5).collectList(),
+                getStaleTestCases(projectId, 30, 5).collectList(),
+                getUpcomingSchedules(projectId, 5).collectList()
+        ).map(tuple -> new DashboardResponse(
+                tuple.getT1(),
+                tuple.getT2(),
+                tuple.getT3(),
+                tuple.getT4(),
+                tuple.getT5(),
+                tuple.getT6()
+        ));
     }
 
-    // ==================== Dashboard ====================
-
-    public Mono<DashboardData> getDashboardData(UUID projectId) {
+    private Mono<SummaryStats> getSummaryStats(UUID projectId) {
         return Mono.zip(
-                getProjectAnalytics(projectId),
-                getCoverageReport(projectId),
-                runRepository.findRecentByProjectId(projectId, 5).collectList()
-        ).map(tuple -> {
-            DashboardData dashboard = new DashboardData();
-            dashboard.setAnalytics(tuple.getT1());
-            dashboard.setCoverage(tuple.getT2());
-            dashboard.setRecentRuns(tuple.getT3());
-            return dashboard;
-        });
+                testCaseRepository.countByProjectId(projectId),
+                favoriteRepository.findByUserId("system").count(),
+                metricsRepository.getAveragePassRateByProjectId(projectId)
+        ).map(tuple -> new SummaryStats(
+                tuple.getT1().intValue(),
+                0,
+                0,
+                0,
+                tuple.getT3() != null ? tuple.getT3() * 100 : 0.0,
+                0,
+                0.0
+        ));
     }
 
-    // ==================== DTOs ====================
-
-    @lombok.Data
-    public static class ProjectAnalytics {
-        private long totalTestCases;
-        private long totalRuns;
-        private double averagePassRate;
-        private Map<String, Long> byType;
-        private Map<String, Long> byPriority;
-        private Map<String, Long> byStatus;
+    private Flux<RecentActivity> getRecentActivities(UUID projectId, int limit) {
+        return Flux.empty();
     }
 
-    @lombok.Data
-    @lombok.AllArgsConstructor
-    @lombok.NoArgsConstructor
-    public static class TestCaseStatistics {
-        private long totalExecutions;
-        private long passedCount;
-        private long failedCount;
-        private long defectCount;
-        private double passRate;
-        private String lastExecutionStatus;
+    private Flux<TrendPoint> getPassRateTrend(UUID projectId, int days) {
+        return Flux.empty();
     }
 
-    @lombok.Data
-    @lombok.AllArgsConstructor
-    public static class TrendAnalysis {
-        private String metric;
-        private int periodDays;
-        private List<DataPoint> dataPoints;
+    private Flux<FlakyTestCase> getFlakyTestCases(UUID projectId, double threshold, int limit) {
+        return metricsRepository.findFlakyTestCases(threshold, limit)
+                .flatMap(metrics -> testCaseRepository.findById(metrics.getTestCaseId())
+                        .map(tc -> new FlakyTestCase(
+                                tc.getId(),
+                                tc.getTitle(),
+                                metrics.getFlakyScore(),
+                                metrics.getTotalExecutions(),
+                                metrics.getPassRate()
+                        )));
     }
 
-    @lombok.Data
-    @lombok.AllArgsConstructor
-    @lombok.NoArgsConstructor
-    public static class DataPoint {
-        private OffsetDateTime date;
-        private double value;
+    private Flux<StaleTestCase> getStaleTestCases(UUID projectId, int daysSinceExecution, int limit) {
+        return Flux.empty();
     }
 
-    @lombok.Data
-    public static class CoverageReport {
-        private long totalTestCases;
-        private long automatedTestCases;
-        private long manualTestCases;
-        private double automationRate;
-        private Map<String, Double> byComponent;
-    }
-
-    @lombok.Data
-    public static class QualityMetrics {
-        private ProjectAnalytics projectAnalytics;
-        private CoverageReport coverageReport;
-        private double healthScore;
-    }
-
-    @lombok.Data
-    public static class DashboardData {
-        private ProjectAnalytics analytics;
-        private CoverageReport coverage;
-        private List<?> recentRuns;
+    private Flux<UpcomingSchedule> getUpcomingSchedules(UUID projectId, int limit) {
+        return Flux.empty();
     }
 }

@@ -1,184 +1,116 @@
 package com.example.ragollama.testcases.api.controller;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator;
-import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator.AgentInfo;
-import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator.ExecutionMode;
-import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator.WorkflowType;
-import com.example.ragollama.testcases.application.service.agents.TestCaseAgentOrchestrator.WorkflowResult;
+import com.example.ragollama.agent.history.AgentExecutionHistory;
+import com.example.ragollama.agent.history.AgentExecutionHistoryService;
+import com.example.ragollama.testcases.application.service.AgentExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * REST API для запуска и управления AI-агентами тест-кейсов.
+ * REST контроллер для AI-агентов, работающих с тест-кейсами.
  */
+@Slf4j
 @RestController
-@RequestMapping("/api/v1/testcases/agents")
+@RequestMapping("/api/v1/tms")
 @RequiredArgsConstructor
-@Tag(name = "TestCase Agents", description = "API для управления AI-агентами тест-кейсов")
+@Tag(name = "Test Case Agents", description = "API для AI-агентов тест-кейсов")
 public class TestCaseAgentController {
 
-    private final TestCaseAgentOrchestrator orchestrator;
+    private final AgentExecutionService agentExecutionService;
+    private final AgentExecutionHistoryService historyService;
 
-    // ==================== Agent Info ====================
-
-    @GetMapping
-    @Operation(summary = "Получить список доступных агентов")
-    public Mono<ResponseEntity<List<AgentInfo>>> getAvailableAgents() {
-        return Mono.just(ResponseEntity.ok(orchestrator.getAvailableAgents()));
-    }
-
-    @GetMapping("/for-status/{status}")
-    @Operation(summary = "Получить агентов, доступных для статуса тест-кейса")
-    public Mono<ResponseEntity<List<AgentInfo>>> getAgentsForStatus(
-            @PathVariable String status) {
-        return Mono.just(ResponseEntity.ok(orchestrator.getAgentsForStatus(status)));
-    }
-
-    // ==================== Single Agent Execution ====================
-
-    @PostMapping("/{agentName}/execute")
-    @Operation(summary = "Запустить отдельного агента")
-    public Mono<ResponseEntity<AgentResult>> executeAgent(
-            @PathVariable String agentName,
-            @RequestBody AgentExecutionRequest request) {
-        
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", request.getTestCaseId())
-                .input("projectId", request.getProjectId())
-                .inputs(request.getInput() != null ? request.getInput() : Map.of())
-                .build();
-
-        return orchestrator.runAgent(agentName, context)
+    @PostMapping("/test-cases/{id}/agents/review")
+    @Operation(summary = "Запустить AI-ревью тест-кейса")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> runReviewAgent(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return agentExecutionService.executeAgentForTestCase(
+                        "test-case-reviewer", Map.of("testCaseId", id), id, null, userName)
                 .map(ResponseEntity::ok);
     }
 
-    // ==================== Workflow Execution ====================
+    @PostMapping("/test-cases/{id}/agents/similar")
+    @Operation(summary = "Найти похожие тест-кейсы")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> findSimilarCases(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0.7") double minSimilarity,
+            @RequestParam(defaultValue = "10") int maxResults,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("testCaseId", id);
+        params.put("minSimilarity", minSimilarity);
+        params.put("maxResults", maxResults);
 
-    @PostMapping("/workflow")
-    @Operation(summary = "Запустить workflow агентов")
-    public Mono<ResponseEntity<WorkflowResult>> executeWorkflow(
-            @RequestBody WorkflowExecutionRequest request) {
-        
-        WorkflowType workflowType = WorkflowType.valueOf(request.getWorkflowType());
-        ExecutionMode mode = request.getMode() != null 
-                ? ExecutionMode.valueOf(request.getMode()) 
-                : ExecutionMode.SEMI_AUTO;
-
-        return orchestrator.runWorkflow(
-                workflowType,
-                request.getTestCaseId(),
-                request.getProjectId(),
-                mode,
-                request.getInput() != null ? request.getInput() : Map.of()
-        ).map(ResponseEntity::ok);
-    }
-
-    @PostMapping("/workflow/full-review")
-    @Operation(summary = "Запустить полный анализ тест-кейса")
-    public Mono<ResponseEntity<WorkflowResult>> executeFullReview(
-            @RequestBody WorkflowExecutionRequest request) {
-        
-        return orchestrator.runWorkflow(
-                WorkflowType.FULL_REVIEW,
-                request.getTestCaseId(),
-                request.getProjectId(),
-                request.getMode() != null ? ExecutionMode.valueOf(request.getMode()) : ExecutionMode.SEMI_AUTO,
-                request.getInput() != null ? request.getInput() : Map.of()
-        ).map(ResponseEntity::ok);
-    }
-
-    @PostMapping("/workflow/quick-check")
-    @Operation(summary = "Запустить быструю проверку тест-кейса")
-    public Mono<ResponseEntity<WorkflowResult>> executeQuickCheck(
-            @RequestBody WorkflowExecutionRequest request) {
-        
-        return orchestrator.runWorkflow(
-                WorkflowType.QUICK_CHECK,
-                request.getTestCaseId(),
-                request.getProjectId(),
-                request.getMode() != null ? ExecutionMode.valueOf(request.getMode()) : ExecutionMode.SEMI_AUTO,
-                request.getInput() != null ? request.getInput() : Map.of()
-        ).map(ResponseEntity::ok);
-    }
-
-    @PostMapping("/workflow/duplicate-scan")
-    @Operation(summary = "Запустить поиск дубликатов")
-    public Mono<ResponseEntity<WorkflowResult>> executeDuplicateScan(
-            @RequestBody WorkflowExecutionRequest request) {
-        
-        return orchestrator.runWorkflow(
-                WorkflowType.DUPLICATE_SCAN,
-                request.getTestCaseId(),
-                request.getProjectId(),
-                request.getMode() != null ? ExecutionMode.valueOf(request.getMode()) : ExecutionMode.SEMI_AUTO,
-                request.getInput() != null ? request.getInput() : Map.of()
-        ).map(ResponseEntity::ok);
-    }
-
-    @PostMapping("/workflow/priority-analysis")
-    @Operation(summary = "Запустить анализ приоритета")
-    public Mono<ResponseEntity<WorkflowResult>> executePriorityAnalysis(
-            @RequestBody WorkflowExecutionRequest request) {
-        
-        return orchestrator.runWorkflow(
-                WorkflowType.PRIORITY_ANALYSIS,
-                request.getTestCaseId(),
-                request.getProjectId(),
-                request.getMode() != null ? ExecutionMode.valueOf(request.getMode()) : ExecutionMode.SEMI_AUTO,
-                request.getInput() != null ? request.getInput() : Map.of()
-        ).map(ResponseEntity::ok);
-    }
-
-    // ==================== Parallel Execution ====================
-
-    @PostMapping("/parallel")
-    @Operation(summary = "Запустить несколько агентов параллельно")
-    public Mono<ResponseEntity<Map<String, AgentResult>>> executeAgentsParallel(
-            @RequestBody ParallelExecutionRequest request) {
-        
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", request.getTestCaseId())
-                .input("projectId", request.getProjectId())
-                .inputs(request.getInput() != null ? request.getInput() : Map.of())
-                .build();
-
-        return orchestrator.runAgentsParallel(request.getAgentNames(), context)
+        return agentExecutionService.executeAgentForTestCase(
+                        "test-case-similarity", params, id, null, userName)
                 .map(ResponseEntity::ok);
     }
 
-    // ==================== DTOs ====================
-
-    @lombok.Data
-    public static class AgentExecutionRequest {
-        private UUID testCaseId;
-        private UUID projectId;
-        private Map<String, Object> input;
+    @PostMapping("/test-cases/{id}/agents/priority")
+    @Operation(summary = "Анализ приоритета тест-кейса")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> analyzePriority(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return agentExecutionService.executeAgentForTestCase(
+                        "test-case-prioritizer", Map.of("testCaseId", id), id, null, userName)
+                .map(ResponseEntity::ok);
     }
 
-    @lombok.Data
-    public static class WorkflowExecutionRequest {
-        private String workflowType;
-        private UUID testCaseId;
-        private UUID projectId;
-        private String mode;
-        private Map<String, Object> input;
+    @PostMapping("/test-cases/{id}/agents/tags")
+    @Operation(summary = "Предложить умные теги")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> suggestTags(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return agentExecutionService.executeAgentForTestCase(
+                        "test-case-smart-tagger", Map.of("testCaseId", id), id, null, userName)
+                .map(ResponseEntity::ok);
     }
 
-    @lombok.Data
-    public static class ParallelExecutionRequest {
-        private List<String> agentNames;
-        private UUID testCaseId;
-        private UUID projectId;
-        private Map<String, Object> input;
+    @PostMapping("/test-cases/{id}/agents/dependencies")
+    @Operation(summary = "Анализ зависимостей тест-кейса")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> analyzeDependencies(
+            @PathVariable UUID id,
+            @RequestBody List<UUID> relatedTestCaseIds,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("testCaseId", id);
+        params.put("relatedTestCaseIds", relatedTestCaseIds);
+
+        return agentExecutionService.executeAgentForTestCase(
+                        "test-case-dependency-analyzer", params, id, null, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/projects/{projectId}/agents/duplicates")
+    @Operation(summary = "Поиск дубликатов в проекте")
+    public Mono<ResponseEntity<AgentExecutionService.AgentExecutionResult>> findDuplicates(
+            @PathVariable UUID projectId,
+            @RequestParam(defaultValue = "0.85") double threshold,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("projectId", projectId);
+        params.put("threshold", threshold);
+
+        return agentExecutionService.executeAgentForProject(
+                        "test-case-deduplicator", params, projectId, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/test-cases/{id}/agents/history")
+    @Operation(summary = "История запусков агентов для тест-кейса")
+    public Flux<AgentExecutionHistory> getAgentHistory(@PathVariable UUID id) {
+        return historyService.getTestCaseHistory(id);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
@@ -38,12 +39,12 @@ public record ImportTestCasesRequest(
     public record ImportOptions(
             boolean skipDuplicates,      // пропускать дубликаты по названию
             boolean updateExisting,      // обновлять существующие тест-кейсы
-            TestCase.TestCaseStatus defaultStatus,  // статус по умолчанию
-            TestCase.Priority defaultPriority       // приоритет по умолчанию
+            TestCaseStatus defaultStatus,  // статус по умолчанию
+            Priority defaultPriority       // приоритет по умолчанию
     ) {
         public ImportOptions {
-            if (defaultStatus == null) defaultStatus = TestCase.TestCaseStatus.DRAFT;
-            if (defaultPriority == null) defaultPriority = TestCase.Priority.MEDIUM;
+            if (defaultStatus == null) defaultStatus = TestCaseStatus.DRAFT;
+            if (defaultPriority == null) defaultPriority = Priority.MEDIUM;
         }
     }
 }

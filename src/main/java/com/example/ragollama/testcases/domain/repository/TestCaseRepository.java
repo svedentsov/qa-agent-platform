@@ -1,6 +1,7 @@
 package com.example.ragollama.testcases.domain.repository;
 
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.data.repository.query.Param;
@@ -17,7 +18,7 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
     Flux<TestCase> findAllByChecklistDraftIdOrderByCreatedAtAsc(UUID draftId);
 
-    Mono<Long> countByProjectIdAndStatus(UUID projectId, TestCase.TestCaseStatus status);
+    Mono<Long> countByProjectIdAndStatus(UUID projectId, TestCaseStatus status);
 
     Mono<Long> countByProjectId(UUID projectId);
 

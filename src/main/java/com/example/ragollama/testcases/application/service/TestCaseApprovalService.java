@@ -6,6 +6,7 @@ import com.example.ragollama.agent.orchestration.model.PendingApproval.ApprovalT
 import com.example.ragollama.agent.orchestration.repository.PendingApprovalRepository;
 import com.example.ragollama.agent.pipelines.core.service.PipelineEventService;
 import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,26 +50,26 @@ public class TestCaseApprovalService {
             ApprovalType approvalType,
             Map<String, Object> context,
             String requestedBy) {
-        
-        log.info("Creating approval request for test case {}, type: {}, by: {}", 
+
+        log.info("Creating approval request for test case {}, type: {}, by: {}",
                 testCaseId, approvalType, requestedBy);
-        
+
         return testCaseRepository.findById(testCaseId)
-            .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
-            .flatMap(testCase -> {
-                PendingApproval approval = PendingApproval.builder()
-                    .testCaseId(testCaseId)
-                    .projectId(testCase.getProjectId())
-                    .approvalType(approvalType)
-                    .status(ApprovalStatus.PENDING)
-                    .actionToApprove("Test case approval: " + approvalType)
-                    .context(serializeContext(context))
-                    .createdAt(Instant.now())
-                    .build();
-                
-                return approvalRepository.save(approval);
-            })
-            .doOnSuccess(approval -> log.info("Created approval request: {}", approval.getId()));
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
+                .flatMap(testCase -> {
+                    PendingApproval approval = PendingApproval.builder()
+                            .testCaseId(testCaseId)
+                            .projectId(testCase.getProjectId())
+                            .approvalType(approvalType)
+                            .status(ApprovalStatus.PENDING)
+                            .actionToApprove("Test case approval: " + approvalType)
+                            .context(serializeContext(context))
+                            .createdAt(Instant.now())
+                            .build();
+
+                    return approvalRepository.save(approval);
+                })
+                .doOnSuccess(approval -> log.info("Created approval request: {}", approval.getId()));
     }
 
     /**
@@ -87,21 +88,21 @@ public class TestCaseApprovalService {
             ApprovalType approvalType,
             Map<String, Object> context,
             String requestedBy) {
-        
+
         log.info("Creating approval request for draft {}, type: {}", draftId, approvalType);
-        
+
         PendingApproval approval = PendingApproval.builder()
-            .draftId(draftId)
-            .projectId(projectId)
-            .approvalType(approvalType)
-            .status(ApprovalStatus.PENDING)
-            .actionToApprove("Draft approval: " + approvalType)
-            .context(serializeContext(context))
-            .createdAt(Instant.now())
-            .build();
-        
+                .draftId(draftId)
+                .projectId(projectId)
+                .approvalType(approvalType)
+                .status(ApprovalStatus.PENDING)
+                .actionToApprove("Draft approval: " + approvalType)
+                .context(serializeContext(context))
+                .createdAt(Instant.now())
+                .build();
+
         return approvalRepository.save(approval)
-            .doOnSuccess(a -> log.info("Created draft approval request: {}", a.getId()));
+                .doOnSuccess(a -> log.info("Created draft approval request: {}", a.getId()));
     }
 
     /**
@@ -112,7 +113,7 @@ public class TestCaseApprovalService {
      */
     public Flux<PendingApproval> getPendingApprovals(String userId) {
         return approvalRepository.findByStatusAndApproverIsNull(ApprovalStatus.PENDING)
-            .concatWith(approvalRepository.findByStatusAndApprover(ApprovalStatus.PENDING, userId));
+                .concatWith(approvalRepository.findByStatusAndApprover(ApprovalStatus.PENDING, userId));
     }
 
     /**
@@ -155,28 +156,28 @@ public class TestCaseApprovalService {
      */
     public Mono<PendingApproval> approve(UUID approvalId, String approvedBy, String comments) {
         log.info("Approving request {} by {}", approvalId, approvedBy);
-        
+
         return approvalRepository.findById(approvalId.toString())
-            .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
-            .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
-            .flatMap(approval -> {
-                approval.setStatus(ApprovalStatus.APPROVED);
-                approval.setApprovedBy(approvedBy);
-                approval.setApprovedAt(Instant.now());
-                approval.setComment(comments);
-                
-                return approvalRepository.save(approval)
-                    .flatMap(saved -> {
-                        // Обновляем статус тест-кейса
-                        if (saved.getTestCaseId() != null) {
-                            return updateTestCaseStatus(saved.getTestCaseId(), 
-                                    TestCase.TestCaseStatus.APPROVED, approvedBy)
-                                .thenReturn(saved);
-                        }
-                        return Mono.just(saved);
-                    });
-            })
-            .doOnSuccess(a -> log.info("Approved: {}", approvalId));
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
+                .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
+                .flatMap(approval -> {
+                    approval.setStatus(ApprovalStatus.APPROVED);
+                    approval.setApprovedBy(approvedBy);
+                    approval.setApprovedAt(Instant.now());
+                    approval.setComment(comments);
+
+                    return approvalRepository.save(approval)
+                            .flatMap(saved -> {
+                                // Обновляем статус тест-кейса
+                                if (saved.getTestCaseId() != null) {
+                                    return updateTestCaseStatus(saved.getTestCaseId(),
+                                            TestCaseStatus.APPROVED, approvedBy)
+                                            .thenReturn(saved);
+                                }
+                                return Mono.just(saved);
+                            });
+                })
+                .doOnSuccess(a -> log.info("Approved: {}", approvalId));
     }
 
     /**
@@ -189,28 +190,28 @@ public class TestCaseApprovalService {
      */
     public Mono<PendingApproval> reject(UUID approvalId, String rejectedBy, String rejectionReason) {
         log.info("Rejecting request {} by {}: {}", approvalId, rejectedBy, rejectionReason);
-        
+
         return approvalRepository.findById(approvalId.toString())
-            .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
-            .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
-            .flatMap(approval -> {
-                approval.setStatus(ApprovalStatus.REJECTED);
-                approval.setRejectedBy(rejectedBy);
-                approval.setRejectedAt(Instant.now());
-                approval.setRejectionReason(rejectionReason);
-                
-                return approvalRepository.save(approval)
-                    .flatMap(saved -> {
-                        // Возвращаем тест-кейс на редактирование
-                        if (saved.getTestCaseId() != null) {
-                            return updateTestCaseStatus(saved.getTestCaseId(), 
-                                    TestCase.TestCaseStatus.EDITING, rejectedBy)
-                                .thenReturn(saved);
-                        }
-                        return Mono.just(saved);
-                    });
-            })
-            .doOnSuccess(a -> log.info("Rejected: {}", approvalId));
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
+                .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
+                .flatMap(approval -> {
+                    approval.setStatus(ApprovalStatus.REJECTED);
+                    approval.setRejectedBy(rejectedBy);
+                    approval.setRejectedAt(Instant.now());
+                    approval.setRejectionReason(rejectionReason);
+
+                    return approvalRepository.save(approval)
+                            .flatMap(saved -> {
+                                // Возвращаем тест-кейс на редактирование
+                                if (saved.getTestCaseId() != null) {
+                                    return updateTestCaseStatus(saved.getTestCaseId(),
+                                            TestCaseStatus.EDITING, rejectedBy)
+                                            .thenReturn(saved);
+                                }
+                                return Mono.just(saved);
+                            });
+                })
+                .doOnSuccess(a -> log.info("Rejected: {}", approvalId));
     }
 
     /**
@@ -223,26 +224,26 @@ public class TestCaseApprovalService {
      */
     public Mono<Long> bulkApprove(List<UUID> approvalIds, String approvedBy, String comments) {
         log.info("Bulk approving {} requests by {}", approvalIds.size(), approvedBy);
-        
+
         return Flux.fromIterable(approvalIds)
-            .flatMap(id -> approve(id, approvedBy, comments))
-            .count();
+                .flatMap(id -> approve(id, approvedBy, comments))
+                .count();
     }
 
     /**
      * Массовое отклонение.
      *
-     * @param approvalIds      список ID запросов
-     * @param rejectedBy       кто отклонил
-     * @param rejectionReason  причина отклонения
+     * @param approvalIds     список ID запросов
+     * @param rejectedBy      кто отклонил
+     * @param rejectionReason причина отклонения
      * @return количество отклоненных
      */
     public Mono<Long> bulkReject(List<UUID> approvalIds, String rejectedBy, String rejectionReason) {
         log.info("Bulk rejecting {} requests by {}", approvalIds.size(), rejectedBy);
-        
+
         return Flux.fromIterable(approvalIds)
-            .flatMap(id -> reject(id, rejectedBy, rejectionReason))
-            .count();
+                .flatMap(id -> reject(id, rejectedBy, rejectionReason))
+                .count();
     }
 
     /**
@@ -270,16 +271,16 @@ public class TestCaseApprovalService {
      * Обновить статус тест-кейса.
      */
     private Mono<TestCase> updateTestCaseStatus(
-            UUID testCaseId, 
-            TestCase.TestCaseStatus newStatus,
+            UUID testCaseId,
+            TestCaseStatus newStatus,
             String updatedBy) {
-        
+
         return testCaseRepository.findById(testCaseId)
-            .flatMap(testCase -> {
-                testCase.setStatus(newStatus);
-                testCase.setUpdatedAt(OffsetDateTime.now());
-                return testCaseRepository.save(testCase);
-            });
+                .flatMap(testCase -> {
+                    testCase.setStatus(newStatus);
+                    testCase.setUpdatedAt(OffsetDateTime.now());
+                    return testCaseRepository.save(testCase);
+                });
     }
 
     /**

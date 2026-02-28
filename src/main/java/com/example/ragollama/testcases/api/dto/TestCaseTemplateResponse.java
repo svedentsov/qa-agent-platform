@@ -1,7 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestType;
 
 import java.time.Instant;
 import java.util.List;
@@ -15,9 +16,9 @@ public record TestCaseTemplateResponse(
         UUID id,
         String name,
         String description,
-        TestCase.TestType type,
+        TestType type,
         TestCaseTemplate.TemplateCategory category,
-        TestCase.Priority defaultPriority,
+        Priority defaultPriority,
         Map<String, TemplateSection> structure,
         String promptTemplate,
         List<TemplateExample> examples,
@@ -35,7 +36,8 @@ public record TestCaseTemplateResponse(
             String description,
             boolean required,
             String placeholder
-    ) {}
+    ) {
+    }
 
     /**
      * Пример тест-кейса.
@@ -45,5 +47,6 @@ public record TestCaseTemplateResponse(
             String description,
             List<String> steps,
             String expectedResult
-    ) {}
+    ) {
+    }
 }

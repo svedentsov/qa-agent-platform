@@ -7,17 +7,18 @@ import com.example.ragollama.testcases.api.dto.TestCaseStep;
 import com.example.ragollama.testcases.domain.entity.ChecklistDraft;
 import com.example.ragollama.testcases.domain.entity.TestCase;
 import com.example.ragollama.testcases.domain.entity.TestCaseTemplate;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import com.example.ragollama.testcases.domain.repository.ChecklistDraftRepository;
 import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
 import com.example.ragollama.testcases.domain.repository.TestCaseTemplateRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
@@ -41,7 +42,7 @@ public class TemplatedTestCaseGenerationService {
     public Mono<List<TestCase>> generateWithTemplate(
             UUID draftId,
             UUID templateId,
-            TestCase.TestType testType,
+            TestType testType,
             String context,
             Map<String, String> variables,
             String userName) {
@@ -143,8 +144,8 @@ public class TemplatedTestCaseGenerationService {
                 .title((String) tcData.get("title"))
                 .description(itemDesc)
                 .type(template.getType())
-                .priority(TestCase.Priority.valueOf(priority))
-                .status(TestCase.TestCaseStatus.DRAFT)
+                .priority(Priority.valueOf(priority))
+                .status(TestCaseStatus.DRAFT)
                 .preconditions(String.join("\n", (List<String>) tcData.getOrDefault("preconditions", List.of())))
                 .stepsJson(Json.of(stepsJson))
                 .expectedResult((String) tcData.get("expectedResult"))
@@ -190,6 +191,11 @@ public class TemplatedTestCaseGenerationService {
     }
 
     // ... (остальные методы private без изменений) ...
-    private String buildPromptFromTemplate(TestCaseTemplate template, String context, String itemTitle, String itemDesc, Map<String, String> variables) { return ""; }
-    private Map<String, Object> parseTestCaseResponse(String jsonResponse) { return Map.of(); }
+    private String buildPromptFromTemplate(TestCaseTemplate template, String context, String itemTitle, String itemDesc, Map<String, String> variables) {
+        return "";
+    }
+
+    private Map<String, Object> parseTestCaseResponse(String jsonResponse) {
+        return Map.of();
+    }
 }

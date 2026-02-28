@@ -1,6 +1,8 @@
 package com.example.ragollama.testcases.api.dto;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 
 import java.time.Instant;
 import java.util.List;
@@ -14,9 +16,9 @@ public record TestCaseResponse(
         UUID checklistDraftId,
         String title,
         String description,
-        TestCase.TestType type,
-        TestCase.Priority priority,
-        TestCase.TestCaseStatus status,
+        TestType type,
+        Priority priority,
+        TestCaseStatus status,
         String preconditions,
         List<TestCaseStep> steps,
         String expectedResult,

@@ -1,5 +1,7 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestType;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,13 +33,13 @@ public class TestCaseTemplate {
     private String description;
 
     @Column("type")
-    private TestCase.TestType type;
+    private TestType type;
 
     @Column("category")
     private TemplateCategory category;
 
     @Column("default_priority")
-    private TestCase.Priority defaultPriority;
+    private Priority defaultPriority;
 
     @Column("structure")
     private Json structureJson;

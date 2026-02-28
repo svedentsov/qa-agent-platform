@@ -1,5 +1,8 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import com.example.ragollama.testcases.domain.model.Priority;
+import com.example.ragollama.testcases.domain.model.TestCaseStatus;
+import com.example.ragollama.testcases.domain.model.TestType;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -40,13 +43,13 @@ public class TestCaseVersion {
     private String description;
 
     @Column("type")
-    private TestCase.TestType type;
+    private TestType type;
 
     @Column("priority")
-    private TestCase.Priority priority;
+    private Priority priority;
 
     @Column("status")
-    private TestCase.TestCaseStatus status;
+    private TestCaseStatus status;
 
     @Column("preconditions")
     private String preconditions;

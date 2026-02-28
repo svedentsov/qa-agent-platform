@@ -1,5 +1,6 @@
 package com.example.ragollama.testcases.domain.entity;
 
+import com.example.ragollama.testcases.domain.model.Priority;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -42,7 +43,7 @@ public class TestPlanItem {
     private Boolean isEnabled = true;
 
     @Column("custom_priority")
-    private TestCase.Priority customPriority;
+    private Priority customPriority;
 
     @Column("custom_test_data")
     private Json customTestData;
