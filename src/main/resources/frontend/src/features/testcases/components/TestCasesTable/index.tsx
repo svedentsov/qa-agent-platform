@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronUp, ChevronDown } from 'lucide-react';
+import { ChevronUp, ChevronDown, Settings } from 'lucide-react';
 import { TestCase } from '../../types';
 import { useTableSettings } from './useTableSettings';
 import { TestCasesTableRow } from './TestCasesTableRow';
 import { Pagination } from './Pagination';
+import { ColumnSettings } from './ColumnSettings';
 import { PAGE_SIZE_OPTIONS } from './types';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import styles from './TestCasesTable.module.css';
@@ -18,6 +19,11 @@ interface TestCasesTableProps {
   onSelectAll?: () => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
+  // Column settings props
+  allColumns?: { key: string; label: string; visible: boolean; order: number; width: string; sortable: boolean }[];
+  onToggleColumnVisibility?: (key: string) => void;
+  onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
+  onResetSettings?: () => void;
 }
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -29,6 +35,10 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onSelectAll,
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
+  allColumns: externalAllColumns,
+  onToggleColumnVisibility,
+  onMoveColumn,
+  onResetSettings,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
   const {
@@ -42,7 +52,17 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     isIndeterminate: internalIsIndeterminate,
     selectAll: internalSelectAll,
     selectRow: internalSelectRow,
+    allColumns: internalAllColumns,
+    toggleColumnVisibility: internalToggleColumnVisibility,
+    moveColumn: internalMoveColumn,
+    resetSettings: internalResetSettings,
   } = useTableSettings(testCaseIds);
+
+  // Use external column settings if provided, otherwise use internal
+  const allColumns = externalAllColumns ?? internalAllColumns;
+  const toggleColumnVisibility = onToggleColumnVisibility ?? internalToggleColumnVisibility;
+  const moveColumn = onMoveColumn ?? internalMoveColumn;
+  const resetSettings = onResetSettings ?? internalResetSettings;
 
   // Use external selection state if provided, otherwise use internal
   const selectedIds = externalSelectedIds ?? internalSelectedIds;
@@ -141,64 +161,116 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
 
   return (
     <div className={styles.tableContainer}>
-      {/* Table */}
+      {/* Table body - scrollable with sticky header inside */}
       <div className={styles.tableWrapper}>
+        {/* Header - sticky inside scrollable area */}
+        <div
+          className={styles.headerGrid}
+          style={{ gridTemplateColumns }}
+        >
+          {/* Checkbox column */}
+          <div role="columnheader" className={`${styles.headerCell} ${styles.checkboxCell}`}>
+            <input
+              ref={headerCheckboxRef}
+              type="checkbox"
+              className={styles.checkbox}
+              checked={isAllSelected}
+              onChange={selectAll}
+            />
+          </div>
+          {/* First column (title) */}
+          {firstColumn && (
+            <div
+              key={firstColumn.key}
+              role="columnheader"
+              className={`${styles.headerCell} ${styles.firstDataCell} ${firstColumn.key === 'actions' ? styles.actionsHeader : ''} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? styles.headerRight : ''} ${!firstColumn.sortable ? styles.noSort : ''}`}
+              style={{ width: firstColumn.width }}
+              onClick={() => firstColumn.sortable && handleSort(firstColumn.key as SortField)}
+            >
+              {firstColumn.key === 'actions' ? (
+                <ColumnSettings
+                  columns={allColumns}
+                  onToggleVisibility={toggleColumnVisibility}
+                  onMoveColumn={moveColumn}
+                  onReset={resetSettings}
+                  trigger={
+                    <button className={styles.settingsIconBtn} title="Настройка колонок">
+                      <Settings size={16} />
+                    </button>
+                  }
+                />
+              ) : (
+                <span className={`${styles.sortableHeader} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? styles.sortableHeaderRight : ''}`}>
+                  {['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? (
+                    <>
+                      <span className={styles.sortIconPlaceholder}>
+                        {firstColumn.sortable && storeSortField === firstColumn.key && (
+                          storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                        )}
+                      </span>
+                      {firstColumn.label}
+                    </>
+                  ) : (
+                    <>
+                      {firstColumn.label}
+                      {firstColumn.sortable && storeSortField === firstColumn.key && (
+                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                      )}
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          )}
+          {/* Other columns */}
+          {otherColumns.map((column) => (
+            <div
+              key={column.key}
+              role="columnheader"
+              className={`${styles.headerCell} ${column.key === 'actions' ? styles.actionsHeader : ''} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? styles.headerRight : ''} ${!column.sortable ? styles.noSort : ''}`}
+              style={{ width: column.width }}
+              onClick={() => column.sortable && handleSort(column.key as SortField)}
+            >
+              {column.key === 'actions' ? (
+                <ColumnSettings
+                  columns={allColumns}
+                  onToggleVisibility={toggleColumnVisibility}
+                  onMoveColumn={moveColumn}
+                  onReset={resetSettings}
+                  trigger={
+                    <button className={styles.settingsIconBtn} title="Настройка колонок">
+                      <Settings size={16} />
+                    </button>
+                  }
+                />
+              ) : (
+                <span className={`${styles.sortableHeader} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? styles.sortableHeaderRight : ''}`}>
+                  {['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? (
+                    <>
+                      {column.sortable && storeSortField === column.key && (
+                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                      )}
+                      {column.label}
+                    </>
+                  ) : (
+                    <>
+                      {column.label}
+                      {column.sortable && storeSortField === column.key && (
+                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
+                      )}
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Table rows */}
         <div
           className={styles.grid}
           style={{ gridTemplateColumns }}
         >
-          {/* Header */}
-          <div role="row" className={styles.headerRow}>
-            {/* Checkbox column */}
-            <div role="columnheader" className={`${styles.headerCell} ${styles.checkboxCell}`}>
-              <input
-                ref={headerCheckboxRef}
-                type="checkbox"
-                className={styles.checkbox}
-                checked={isAllSelected}
-                onChange={selectAll}
-              />
-            </div>
-            {/* First column (title) */}
-            {firstColumn && (
-              <div
-                key={firstColumn.key}
-                role="columnheader"
-                className={`${styles.headerCell} ${firstColumn.key === 'actions' ? styles.actionsHeader : ''} ${!firstColumn.sortable ? styles.noSort : ''}`}
-                style={{ width: firstColumn.width }}
-                onClick={() => firstColumn.sortable && handleSort(firstColumn.key as SortField)}
-              >
-                {firstColumn.key !== 'actions' && (
-                  <span className={styles.sortableHeader}>
-                    {firstColumn.label}
-                    {firstColumn.sortable && storeSortField === firstColumn.key && (
-                      storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                    )}
-                  </span>
-                )}
-              </div>
-            )}
-            {/* Other columns */}
-            {otherColumns.map((column) => (
-              <div
-                key={column.key}
-                role="columnheader"
-                className={`${styles.headerCell} ${column.key === 'actions' ? styles.actionsHeader : ''} ${!column.sortable ? styles.noSort : ''}`}
-                style={{ width: column.width }}
-                onClick={() => column.sortable && handleSort(column.key as SortField)}
-              >
-                {column.key !== 'actions' && (
-                  <span className={styles.sortableHeader}>
-                    {column.label}
-                    {column.sortable && storeSortField === column.key && (
-                      storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                    )}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-
           {/* Rows */}
           {paginatedTestCases.map((testCase) => (
             <TestCasesTableRow

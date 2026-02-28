@@ -19,6 +19,34 @@
   max-width: 100%;
   contain: layout;
   overscroll-behavior: contain;
+  /* Overlay scrollbar - отображается поверх содержимого, не занимая место */
+  scrollbar-gutter: auto;
+  scrollbar-width: thin;
+}
+
+/* WebKit browsers: overlay scrollbar */
+.tableWrapper::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tableWrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 4px;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Скроллбар поверх контента для WebKit */
+@supports (overflow: overlay) {
+  .tableWrapper {
+    overflow-y: overlay;
+  }
 }
 
 /* Grid */
@@ -46,6 +74,19 @@
   will-change: transform;
 }
 
+/* Header Grid - sticky inside scrollable area */
+.headerGrid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  table-layout: fixed;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
 /* Header Row */
 .headerRow {
   display: contents;
@@ -57,9 +98,6 @@
   font-size: 0.8rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid hsl(var(--border));
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -81,8 +119,44 @@
   color: hsl(var(--foreground));
 }
 
+/* Правые колонки: иконка слева от текста с зарезервированным местом */
+.sortableHeaderRight {
+  flex-direction: row;
+}
+
+.sortableHeaderRight .sortIcon {
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Placeholder для иконки сортировки (зарезервированное место) */
+.sortIconPlaceholder {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .actionsHeader {
   justify-content: center;
+}
+
+/* Actions column cell - centered */
+.actions {
+  justify-content: center;
+}
+
+/* Right-aligned headers and cells */
+.headerRight {
+  justify-content: flex-end;
+}
+
+.cellRight {
+  justify-content: flex-end;
+  text-align: right;
 }
 
 /* Header and Cell Fillers for full-width table */
@@ -146,14 +220,19 @@
   background-color: hsl(var(--primary) / 0.1);
 }
 
-/* Checkbox Cell - aligned with page title */
+/* Checkbox Cell - centered with equal spacing */
 .checkboxCell {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  padding-left: 1rem !important;
-  padding-right: 0.5rem !important;
-  width: 44px;
+  justify-content: center;
+  padding: 0 !important;
+  width: 42px;
+  min-width: 42px;
+}
+
+/* First data cell (title) - no left padding to match checkbox spacing */
+.firstDataCell {
+  padding-left: 0 !important;
 }
 
 .checkbox {
@@ -205,12 +284,12 @@
 .checkbox:indeterminate::after {
   content: '';
   position: absolute;
-  left: 3px;
-  top: 7px;
+  left: 50%;
+  top: 50%;
   width: 10px;
   height: 2px;
   background-color: white;
-  transform: none;
+  transform: translate(-50%, -50%);
 }
 
 .checkbox:disabled {

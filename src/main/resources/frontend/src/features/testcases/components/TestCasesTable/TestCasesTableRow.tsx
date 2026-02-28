@@ -224,7 +224,7 @@ export const TestCasesTableRow: React.FC<TestCasesTableRowProps> = ({
           <div
             key={firstColumn.key}
             role="cell"
-            className={`${styles.cell} ${styles[firstColumn.key]}`}
+            className={`${styles.cell} ${styles[firstColumn.key]} ${styles.firstDataCell} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? styles.cellRight : ''}`}
             style={{ width: firstColumn.width }}
           >
             {renderCell(firstColumn)}
@@ -235,7 +235,7 @@ export const TestCasesTableRow: React.FC<TestCasesTableRowProps> = ({
           <div
             key={column.key}
             role="cell"
-            className={`${styles.cell} ${styles[column.key]}`}
+            className={`${styles.cell} ${styles[column.key]} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? styles.cellRight : ''}`}
             style={{ width: column.width }}
           >
             {renderCell(column)}

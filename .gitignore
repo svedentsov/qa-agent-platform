@@ -81,3 +81,10 @@ replay_pid*
 .env
 .env.local
 .env.*.local
+
+# ===================================================================
+# Node.js (только в корне проекта - UI находится в src/main/resources/frontend)
+# ===================================================================
+/package.json
+/package-lock.json
+/node_modules/

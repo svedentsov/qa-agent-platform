@@ -195,9 +195,9 @@ export const useTableSettings = (testCaseIds: string[] = []) => {
     .sort((a, b) => a.order - b.order);
 
   // Get grid template columns CSS value
-  // Checkbox (44px) + visible columns (except checkbox)
+  // Checkbox (42px) + visible columns (except checkbox)
   const gridTemplateColumns = (() => {
-    const widths = ['44px']; // checkbox column
+    const widths = ['42px']; // checkbox column
     visibleColumns
       .filter(col => col.key !== 'checkbox')
       .forEach(col => widths.push(col.width));

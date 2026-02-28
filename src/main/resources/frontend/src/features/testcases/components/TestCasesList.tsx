@@ -1,13 +1,12 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Filter, X, Settings, Copy, Trash2, LayoutList, LayoutGrid } from 'lucide-react';
+import { Plus, Search, Filter, X, Copy, Trash2, LayoutList, LayoutGrid } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase, TestCaseTypeType, PriorityType, TestCaseStatusType } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
 import { TestCasesTable } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
-import { ColumnSettings } from './TestCasesTable/ColumnSettings';
 import { useTableSettings } from './TestCasesTable/useTableSettings';
 import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
@@ -338,21 +337,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 {hasActiveFilters && <span className={styles.filterBadge}>!</span>}
                             </button>
                             
-                            {/* Column Settings - only show in list mode */}
-                            {viewMode === 'list' && (
-                                <ColumnSettings
-                                    columns={allColumns}
-                                    onToggleVisibility={toggleColumnVisibility}
-                                    onMoveColumn={moveColumn}
-                                    onReset={resetSettings}
-                                    trigger={
-                                        <button className={styles.filterToggle} title="Настройка колонок">
-                                            <Settings size={18} />
-                                        </button>
-                                    }
-                                />
-                            )}
-                            
                             {/* View Mode Toggle */}
                             <div 
                                 className={styles.viewModeToggle}
@@ -480,6 +464,10 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             onSelectAll={selectAll}
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
+                            allColumns={allColumns}
+                            onToggleColumnVisibility={toggleColumnVisibility}
+                            onMoveColumn={moveColumn}
+                            onResetSettings={resetSettings}
                         />
                     </div>
                 )}

@@ -4,6 +4,7 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.AgentResult.Status;
+import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.testcases.application.service.AgentCollaborationEventService;
 import com.example.ragollama.testcases.domain.entity.AgentApprovalWorkflow;
 import com.example.ragollama.testcases.domain.repository.AgentApprovalWorkflowRepository;
@@ -35,7 +36,7 @@ public class TestCaseAgentOrchestrator {
 
     private final AgentCollaborationEventService eventService;
     private final AgentApprovalWorkflowRepository workflowRepository;
-    private final Map<String, TestCaseAgent> agents = new ConcurrentHashMap<>();
+    private final Map<String, QaAgent> agents = new ConcurrentHashMap<>();
 
     // Режимы выполнения
     public enum ExecutionMode {
@@ -56,18 +57,18 @@ public class TestCaseAgentOrchestrator {
     /**
      * Регистрирует агента в оркестраторе.
      */
-    public void registerAgent(TestCaseAgent agent) {
-        String name = agent.getAgentName();
+    public void registerAgent(QaAgent agent) {
+        String name = agent.getName();
         agents.put(name, agent);
-        log.info("Registered agent: {} (level: {}, requiresApproval: {})", 
-                name, agent.getAgentLevel(), agent.requiresApproval());
+        log.info("Registered agent: {} (requiresApproval: {})", 
+                name, agent.requiresApproval());
     }
 
     /**
      * Запускает отдельного агента.
      */
     public Mono<AgentResult> runAgent(String agentName, AgentContext context) {
-        TestCaseAgent agent = agents.get(agentName);
+        QaAgent agent = agents.get(agentName);
         if (agent == null) {
             return Mono.just(new AgentResult(
                 agentName,
@@ -197,7 +198,7 @@ public class TestCaseAgentOrchestrator {
      * Запускает агента с контекстом workflow.
      */
     private Mono<WorkflowContext> runAgentWithContext(String agentName, WorkflowContext context) {
-        TestCaseAgent agent = agents.get(agentName);
+        QaAgent agent = agents.get(agentName);
         if (agent == null) {
             return Mono.just(context);
         }
@@ -233,7 +234,7 @@ public class TestCaseAgentOrchestrator {
      * Запускает агента с ожиданием утверждения.
      */
     private Mono<WorkflowContext> runAgentWithApproval(
-            TestCaseAgent agent,
+            QaAgent agent,
             AgentContext agentContext,
             WorkflowContext workflowContext) {
         
@@ -243,7 +244,7 @@ public class TestCaseAgentOrchestrator {
         approval.setTestCaseId(workflowContext.getTestCaseId());
         approval.setProjectId(workflowContext.getProjectId());
         approval.setWorkflowType(AgentApprovalWorkflow.WorkflowType.REVIEW.name());
-        approval.setRequestingAgent(agent.getAgentName());
+        approval.setRequestingAgent(agent.getName());
         approval.setApprovalType("MANUAL");
         approval.setStatus(AgentApprovalWorkflow.Status.PENDING.name());
         approval.setPriority(1);
@@ -256,10 +257,10 @@ public class TestCaseAgentOrchestrator {
                     return eventService.publishEvent(
                             eventService.eventBuilder()
                                     .eventType(AgentCollaborationEventService.EventType.WORKFLOW_PENDING)
-                                    .agentName(agent.getAgentName())
+                                    .agentName(agent.getName())
                                     .testCaseId(workflowContext.getTestCaseId())
                                     .projectId(workflowContext.getProjectId())
-                                    .description("Waiting for approval: " + agent.getAgentName())
+                                    .description("Waiting for approval: " + agent.getName())
                                     .data(Map.of("workflowId", saved.getId()))
                                     .build()
                     ).then(Mono.just(workflowContext));
@@ -289,13 +290,18 @@ public class TestCaseAgentOrchestrator {
     public List<AgentInfo> getAvailableAgents() {
         return agents.values().stream()
                 .map(agent -> {
-                    AgentMetadata meta = agent.getMetadata();
+                    AgentMetadata meta = agent.getClass().getAnnotation(AgentMetadata.class);
+                    String name = agent.getName();
+                    String description = agent.getDescription();
+                    String level = meta != null ? meta.level().name() : "L2";
+                    String[] categories = meta != null ? meta.categories() : new String[0];
+                    boolean requiresApproval = agent.requiresApproval();
                     return new AgentInfo(
-                            meta.name(),
-                            meta.description(),
-                            meta.level().name(),
-                            meta.categories(),
-                            meta.requiresApproval()
+                            name,
+                            description,
+                            level,
+                            categories,
+                            requiresApproval
                     );
                 })
                 .sorted(Comparator.comparing(AgentInfo::getName))
@@ -308,28 +314,36 @@ public class TestCaseAgentOrchestrator {
     public List<AgentInfo> getAgentsForStatus(String testCaseStatus) {
         return agents.values().stream()
                 .filter(agent -> isAgentAvailableForStatus(agent, testCaseStatus))
-                .map(agent -> new AgentInfo(
-                        agent.getAgentName(),
-                        agent.getAgentName() + " agent", // description
-                        agent.getAgentLevel().name(),
-                        agent.getCategories(),
-                        agent.requiresApproval()
-                ))
+                .map(agent -> {
+                    AgentMetadata meta = agent.getClass().getAnnotation(AgentMetadata.class);
+                    String name = agent.getName();
+                    String description = agent.getDescription();
+                    String level = meta != null ? meta.level().name() : "L2";
+                    String[] categories = meta != null ? meta.categories() : new String[0];
+                    boolean requiresApproval = agent.requiresApproval();
+                    return new AgentInfo(
+                            name,
+                            description,
+                            level,
+                            categories,
+                            requiresApproval
+                    );
+                })
                 .sorted(Comparator.comparing(AgentInfo::getName))
                 .toList();
     }
 
-    private boolean isAgentAvailableForStatus(TestCaseAgent agent, String status) {
+    private boolean isAgentAvailableForStatus(QaAgent agent, String status) {
         // Определяем доступность агента в зависимости от статуса
         // Это можно расширить через конфигурацию
         return switch (status) {
             case "DRAFT", "DETAILING", "EDITING" -> 
                     List.of("test-case-reviewer", "test-case-similarity", "test-case-prioritizer")
-                            .contains(agent.getAgentName());
+                            .contains(agent.getName());
             case "PENDING_APPROVAL" -> 
-                    List.of("test-case-reviewer").contains(agent.getAgentName());
+                    List.of("test-case-reviewer").contains(agent.getName());
             case "APPROVED", "ACTIVE" -> 
-                    agents.containsKey(agent.getAgentName());
+                    agents.containsKey(agent.getName());
             default -> true;
         };
     }

@@ -677,6 +677,10 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+    margin: 0 1.5rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
 }
 
 .testCaseCard {
