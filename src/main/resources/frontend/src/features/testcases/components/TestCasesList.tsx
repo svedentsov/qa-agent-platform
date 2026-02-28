@@ -1,13 +1,15 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Filter, X, Settings, Copy, Trash2 } from 'lucide-react';
+import { Plus, Search, Filter, X, Settings, Copy, Trash2, LayoutList, LayoutGrid } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase, TestCaseTypeType, PriorityType, TestCaseStatusType } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
 import { TestCasesTable } from './TestCasesTable';
+import { TestCasesGrid } from './TestCasesGrid';
 import { ColumnSettings } from './TestCasesTable/ColumnSettings';
 import { useTableSettings } from './TestCasesTable/useTableSettings';
+import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface Filters {
@@ -37,7 +39,17 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const queryClient = useQueryClient();
     const [showFilters, setShowFilters] = useState(false);
     const [filters, setFilters] = useState<Filters>(initialFilters);
+    const [viewMode, setViewMode] = useState<'list' | 'grid'>(() => {
+        // Восстанавливаем режим из localStorage
+        const saved = localStorage.getItem('testCasesViewMode');
+        return (saved === 'grid' || saved === 'list') ? saved : 'list';
+    });
     const carouselRef = useRef<HTMLDivElement>(null);
+
+    // Сохраняем режим отображения при его изменении
+    useEffect(() => {
+        localStorage.setItem('testCasesViewMode', viewMode);
+    }, [viewMode]);
 
     // Handle horizontal scroll with mouse wheel
     const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -64,6 +76,9 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     // Check if any filter is active
     const hasActiveFilters = filters.types.length > 0 || filters.priorities.length > 0 || filters.statuses.length > 0 || filters.search;
+
+    // Получаем настройки сортировки из store
+    const { sortField, sortDesc } = useTestCasesStore();
 
     // Fetch test cases
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
@@ -103,6 +118,38 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
             return true;
         });
     }, [testCases, filters]);
+
+    // Сортируем тест-кейсы (используется в обоих режимах)
+    const sortedTestCases = useMemo(() => {
+        const sorted = [...filteredTestCases].sort((a, b) => {
+            let comparison = 0;
+            switch (sortField) {
+                case 'title':
+                    comparison = a.title.localeCompare(b.title, 'ru');
+                    break;
+                case 'type':
+                    comparison = a.type.localeCompare(b.type);
+                    break;
+                case 'priority':
+                    const priorityOrder = { 'HIGH': 0, 'MEDIUM': 1, 'LOW': 2 };
+                    comparison = (priorityOrder[a.priority] ?? 2) - (priorityOrder[b.priority] ?? 2);
+                    break;
+                case 'status':
+                    comparison = a.status.localeCompare(b.status);
+                    break;
+                case 'createdAt':
+                    comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+                    break;
+                case 'createdBy':
+                    comparison = a.createdBy.localeCompare(b.createdBy, 'ru');
+                    break;
+                default:
+                    comparison = 0;
+            }
+            return sortDesc ? -comparison : comparison;
+        });
+        return sorted;
+    }, [filteredTestCases, sortField, sortDesc]);
 
     // Table settings - moved after filteredTestCases declaration
     const testCaseIds = filteredTestCases.map(tc => tc.id);
@@ -291,18 +338,40 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 {hasActiveFilters && <span className={styles.filterBadge}>!</span>}
                             </button>
                             
-                            {/* Column Settings */}
-                            <ColumnSettings
-                                columns={allColumns}
-                                onToggleVisibility={toggleColumnVisibility}
-                                onMoveColumn={moveColumn}
-                                onReset={resetSettings}
-                                trigger={
-                                    <button className={styles.filterToggle} title="Настройка колонок">
-                                        <Settings size={18} />
-                                    </button>
-                                }
-                            />
+                            {/* Column Settings - only show in list mode */}
+                            {viewMode === 'list' && (
+                                <ColumnSettings
+                                    columns={allColumns}
+                                    onToggleVisibility={toggleColumnVisibility}
+                                    onMoveColumn={moveColumn}
+                                    onReset={resetSettings}
+                                    trigger={
+                                        <button className={styles.filterToggle} title="Настройка колонок">
+                                            <Settings size={18} />
+                                        </button>
+                                    }
+                                />
+                            )}
+                            
+                            {/* View Mode Toggle */}
+                            <div 
+                                className={styles.viewModeToggle}
+                                onClick={() => setViewMode(prev => prev === 'list' ? 'grid' : 'list')}
+                                title={viewMode === 'list' ? 'Переключить на карточки' : 'Переключить на список'}
+                            >
+                                <button
+                                    className={`${styles.viewModeBtn} ${viewMode === 'list' ? styles.viewModeBtnActive : ''}`}
+                                    tabIndex={-1}
+                                >
+                                    <LayoutList size={16} />
+                                </button>
+                                <button
+                                    className={`${styles.viewModeBtn} ${viewMode === 'grid' ? styles.viewModeBtnActive : ''}`}
+                                    tabIndex={-1}
+                                >
+                                    <LayoutGrid size={16} />
+                                </button>
+                            </div>
                         </div>
                     </div>
                     )}
@@ -376,7 +445,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     </div>
                 )}
 
-                {/* Test Cases Table */}
+                {/* Test Cases Table or Grid */}
                 {filteredTestCases.length === 0 && !hasActiveFilters ? (
                     <div className={styles.emptySection}>
                         <p>У вас пока нет тест-кейсов. Создайте первый тест-кейс, чтобы начать работу.</p>
@@ -393,6 +462,13 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     <div className={styles.emptySection}>
                         <p>Нет тест-кейсов, соответствующих фильтрам</p>
                     </div>
+                ) : viewMode === 'grid' ? (
+                    <TestCasesGrid
+                        testCases={sortedTestCases}
+                        onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
+                        selectedIds={selectedIds}
+                        onSelectRow={selectRow}
+                    />
                 ) : (
                     <div className={styles.tableWrapper}>
                         <TestCasesTable

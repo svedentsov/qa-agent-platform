@@ -110,8 +110,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               </span>
               <div className={sharedStyles['navigation-buttons']}>
                 <Button
-                  variant="secondary"
-                  size="small"
+                  variant="ghost"
                   iconOnly
                   icon={<ChevronUp size={16} />}
                   onClick={navigation.onPrev}
@@ -119,8 +118,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                   title={navigation.hasPrev ? 'Предыдущий тест-кейс' : 'Нет предыдущего тест-кейса'}
                 />
                 <Button
-                  variant="secondary"
-                  size="small"
+                  variant="ghost"
                   iconOnly
                   icon={<ChevronDown size={16} />}
                   onClick={navigation.onNext}

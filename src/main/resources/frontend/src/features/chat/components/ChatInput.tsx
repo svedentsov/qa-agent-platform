@@ -3,9 +3,6 @@ import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign } from
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
-import { useStreamingStore } from '../../../state/streamingStore';
-import { useOperationTimer } from '../../../hooks/useOperationTimer';
-import { formatStopwatchTime } from '../../../utils/formatters';
 import { useQueryClient } from '@tanstack/react-query';
 import { FileDto } from '@/types';
 import styles from './ChatInput.module.css';
@@ -41,9 +38,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
     const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
 
-    const activeStream = useStreamingStore(state => state.activeStreams.values().next().value);
-    const elapsedTime = useOperationTimer(isLoading, activeStream?.startTime ?? null);
-
     // Устанавливаем фокус на поле ввода при монтировании компонента (открытие/создание чата)
     useEffect(() => {
         editorRef.current?.focus();
@@ -72,7 +66,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                             <div
                                 ref={editorRef}
                                 className={styles.editableArea}
-                                contentEditable={!isLoading}
+                                contentEditable={true}
                                 onInput={handleInput}
                                 onKeyDown={handleKeyDown}
                                 placeholder="Задайте вопрос... (/ агент, @ знания)"
@@ -139,22 +133,29 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     <AtSign size={18} />
                                 </button>
                             </Tooltip>
+                            <div className={styles.toolbarSpacer} />
+                            <Tooltip
+                                content={
+                                    isLoading ? "Остановить генерацию" : (
+                                        <div className={styles.submitTooltip}>
+                                            <span>Отправить запрос (Enter)</span>
+                                            <span>Новая строка (Shift + Enter)</span>
+                                        </div>
+                                    )
+                                }
+                                position="top"
+                            >
+                                <button
+                                    type="button"
+                                    onClick={isLoading ? onStopGenerating : submitMessage}
+                                    disabled={!isLoading && isSendDisabled}
+                                    className={styles.submitButton}
+                                >
+                                    {isLoading ? <Square size={18} fill="currentColor" /> : <Send size={18} />}
+                                </button>
+                            </Tooltip>
                         </div>
                     </div>
-
-                    <button
-                        type="button"
-                        onClick={isLoading ? onStopGenerating : submitMessage}
-                        disabled={!isLoading && isSendDisabled}
-                        className={`${styles.submitButton} ${isLoading ? styles.stopState : ''}`}
-                    >
-                        {isLoading ? (
-                            <div className={styles.stopButtonContent}>
-                                <Square size={16} fill="currentColor" />
-                                <span className={styles.stopButtonTimer}>{formatStopwatchTime(elapsedTime)}</span>
-                            </div>
-                        ) : <Send size={20} />}
-                    </button>
                 </div>
 
                 {mentionState.isOpen && (
