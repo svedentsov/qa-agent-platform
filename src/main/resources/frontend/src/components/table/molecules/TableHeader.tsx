@@ -1,0 +1,66 @@
+import React from 'react';
+import { TableHeaderProps, ColumnDef } from '../types';
+import { TableCheckbox } from '../atoms/TableCheckbox';
+import { TableHeaderCell } from '../atoms/TableHeaderCell';
+import styles from '../styles/Table.module.css';
+
+export const TableHeader = <T,>({
+  columns,
+  gridTemplateColumns,
+  isAllSelected,
+  isIndeterminate,
+  onSelectAll,
+  onSort,
+  sortState,
+  renderColumnSettings,
+}: TableHeaderProps<T>) => {
+  const visibleColumns = columns.filter(col => col.visible).sort((a, b) => a.order - b.order);
+  
+  // Найти первую колонку с данными (после чекбокса)
+  const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
+
+  return (
+    <div className={styles.headerGrid} style={{ gridTemplateColumns }}>
+      {visibleColumns.map((col, index) => {
+        if (col.key === 'checkbox') {
+          return (
+            <div key={col.key} className={`${styles.headerCell} ${styles.checkboxCell}`}>
+              {onSelectAll && (
+                <TableCheckbox
+                  checked={isAllSelected}
+                  indeterminate={isIndeterminate}
+                  onChange={onSelectAll}
+                />
+              )}
+            </div>
+          );
+        }
+
+        if (col.key === 'actions') {
+          return (
+            <div key={col.key} className={`${styles.headerCell} ${styles.headerCellActions}`}>
+              {renderColumnSettings?.()}
+            </div>
+          );
+        }
+
+        return (
+          <TableHeaderCell
+            key={col.key}
+            width={col.width}
+            align={col.align}
+            sortable={col.sortable}
+            sorted={sortState?.field === col.key}
+            desc={sortState?.field === col.key ? sortState.desc : true}
+            isFirst={col.key === firstDataColumnKey}
+            onSort={() => onSort?.(col.key)}
+          >
+            {col.renderHeader ? col.renderHeader(col) : col.label}
+          </TableHeaderCell>
+        );
+      })}
+    </div>
+  );
+};
+
+export default TableHeader;

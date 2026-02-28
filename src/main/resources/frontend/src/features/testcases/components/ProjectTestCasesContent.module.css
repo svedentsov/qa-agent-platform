@@ -1060,210 +1060,6 @@
     gap: 0.5rem;
 }
 
-/* Runs Table Container */
-.runsTableContainer {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    width: 100%;
-    background-color: hsl(var(--background));
-    overflow: hidden;
-    contain: layout style paint;
-    min-height: 200px;
-}
-
-/* Runs Table Wrapper */
-.runsTableWrapper {
-    flex-grow: 1;
-    overflow-y: auto;
-    overflow-x: hidden;
-    background-color: hsl(var(--background));
-    max-width: 100%;
-    contain: layout;
-    overscroll-behavior: contain;
-}
-
-/* Runs Grid */
-.runsGrid {
-    display: grid;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    align-items: center;
-    grid-template-columns: 1fr 120px 120px 80px 140px 140px;
-}
-
-/* Runs Header Row */
-.runsHeaderRow {
-    display: contents;
-}
-
-.runsHeaderCell {
-    background-color: hsl(var(--background));
-    color: hsl(var(--muted-foreground));
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid hsl(var(--border));
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    white-space: nowrap;
-    height: 40px;
-    box-sizing: border-box;
-    cursor: default;
-    user-select: none;
-}
-
-.runsHeaderCell.sortable {
-    cursor: pointer;
-}
-
-.runsHeaderCell.sortable:hover {
-    color: hsl(var(--foreground));
-}
-
-/* Runs Table Row */
-.runsTableRow {
-    display: contents;
-}
-
-.runsTableRow > div {
-    min-height: 50px;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid hsl(var(--border));
-    display: flex;
-    align-items: center;
-    background-color: transparent;
-    transition: background-color 0.1s ease;
-    color: hsl(var(--foreground));
-    font-size: 0.875rem;
-    box-sizing: border-box;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: visible;
-}
-
-.runsTableRow:hover > div {
-    background-color: hsl(var(--accent) / 0.5);
-}
-
-/* Runs Cell */
-.runsCell {
-    min-height: 50px;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid hsl(var(--border));
-    display: flex;
-    align-items: center;
-    background-color: transparent;
-    transition: background-color 0.1s ease;
-    color: hsl(var(--foreground));
-    font-size: 0.875rem;
-    box-sizing: border-box;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: visible;
-}
-
-.colName {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    overflow: hidden;
-    min-width: 0;
-}
-
-.runName {
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: hsl(var(--foreground));
-}
-
-.runNameLink {
-    color: hsl(var(--foreground));
-    text-decoration: none;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: color 0.2s;
-    cursor: pointer;
-}
-
-.runNameLink:hover {
-    color: hsl(var(--primary));
-    text-decoration: underline;
-}
-
-.runDescription {
-    font-size: 0.75rem;
-    color: hsl(var(--muted-foreground));
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.colStatus {
-    display: flex;
-}
-
-.statusBadge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius);
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: white;
-}
-
-.colProgress {
-    display: flex;
-}
-
-.miniProgress {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.75rem;
-}
-
-.miniProgressBar {
-    width: 60px;
-    height: 4px;
-    background: hsl(var(--muted));
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.miniProgressFill {
-    height: 100%;
-    background: hsl(var(--primary));
-}
-
-.colPassRate {
-    font-size: 0.875rem;
-    font-weight: 500;
-}
-
-.passRateValue {
-    font-weight: 600;
-}
-
-.colDate {
-    font-size: 0.8125rem;
-    color: hsl(var(--muted-foreground));
-}
-
-.colActions {
-    display: flex;
-    gap: 0.25rem;
-    justify-content: flex-start;
-}
 
 /* Statistics Grid */
 .statsGrid {
@@ -2015,6 +1811,181 @@
 
 .runsTableRow.selected:hover > div {
     background-color: hsl(var(--primary) / 0.1);
+}
+
+/* ============================================
+   RUNS TABLE (TestRunsTab)
+   ============================================ */
+.runsTableContainer {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    background-color: hsl(var(--background));
+    overflow: hidden;
+    contain: layout style paint;
+    min-height: 200px;
+}
+
+.runsTableWrapper {
+    flex-grow: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    background-color: hsl(var(--background));
+    max-width: 100%;
+    contain: layout;
+    overscroll-behavior: contain;
+}
+
+.runsGrid {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+}
+
+.runsHeaderRow {
+    display: contents;
+}
+
+.runsHeaderCell {
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    height: 40px;
+    box-sizing: border-box;
+    cursor: default;
+    user-select: none;
+}
+
+.runsHeaderCell.sortable {
+    cursor: pointer;
+}
+
+.runsHeaderCell.sortable:hover {
+    color: hsl(var(--foreground));
+}
+
+.runsTableRow {
+    display: contents;
+}
+
+.runsTableRow > div {
+    min-height: 50px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.runsTableRow:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
+}
+
+.runsCell {
+    min-height: 50px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    display: flex;
+    align-items: center;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.colName {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.runNameLink {
+    color: hsl(var(--foreground));
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.2s;
+    cursor: pointer;
+}
+
+.runNameLink:hover {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+}
+
+.runDescription {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.miniProgress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+}
+
+.miniProgressBar {
+    width: 60px;
+    height: 4px;
+    background: hsl(var(--muted));
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.miniProgressFill {
+    height: 100%;
+    background: hsl(var(--primary));
+}
+
+.passRateValue {
+    font-weight: 600;
+}
+
+.colDate {
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Status Badge */
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: white;
 }
 
 /* Skeleton Loading Styles */

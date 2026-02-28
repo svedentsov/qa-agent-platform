@@ -1,0 +1,144 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { ColumnDef, TableSettings, DEFAULT_PAGE_SIZE } from '../types';
+
+const STORAGE_KEY_PREFIX = 'table-settings-';
+
+export function useTableSettings<T>(
+  tableId: string,
+  defaultColumns: ColumnDef<T>[],
+  defaultPageSize: number = DEFAULT_PAGE_SIZE
+) {
+  const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
+
+  const [settings, setSettings] = useState<TableSettings>(() => ({
+    columns: defaultColumns,
+    pageSize: defaultPageSize,
+  }));
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored) as TableSettings;
+        setSettings(parsed);
+      }
+    } catch (e) {
+      console.error('Failed to load table settings:', e);
+    }
+    setIsLoaded(true);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (isLoaded) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(settings));
+      } catch (e) {
+        console.error('Failed to save table settings:', e);
+      }
+    }
+  }, [settings, storageKey, isLoaded]);
+
+  const toggleColumnVisibility = useCallback((key: string) => {
+    setSettings(prev => ({
+      ...prev,
+      columns: prev.columns.map(col =>
+        col.key === key ? { ...col, visible: !col.visible } : col
+      ),
+    }));
+  }, []);
+
+  const moveColumn = useCallback((key: string, direction: 'up' | 'down') => {
+    setSettings(prev => {
+      const columns = [...prev.columns];
+      const index = columns.findIndex(col => col.key === key);
+      if (index === -1) return prev;
+
+      const newIndex = direction === 'up' ? index - 1 : index + 1;
+      if (newIndex < 0 || newIndex >= columns.length) return prev;
+
+      [columns[index], columns[newIndex]] = [columns[newIndex], columns[index]];
+      columns.forEach((col, i) => col.order = i);
+
+      return { ...prev, columns };
+    });
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    setSettings({
+      columns: defaultColumns,
+      pageSize: defaultPageSize,
+    });
+  }, [defaultColumns, defaultPageSize]);
+
+  const setPageSize = useCallback((pageSize: number) => {
+    setSettings(prev => ({ ...prev, pageSize }));
+  }, []);
+
+  const visibleColumns = useMemo(
+    () => settings.columns.filter(col => col.visible).sort((a, b) => a.order - b.order),
+    [settings.columns]
+  );
+
+  const gridTemplateColumns = useMemo(
+    () => visibleColumns.map(col => col.width).join(' '),
+    [visibleColumns]
+  );
+
+  return {
+    columns: settings.columns,
+    visibleColumns,
+    pageSize: settings.pageSize,
+    setPageSize,
+    isLoaded,
+    toggleColumnVisibility,
+    moveColumn,
+    resetSettings,
+    gridTemplateColumns,
+  };
+}
+
+export function useTableSelection(itemIds: string[]) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [itemIds.join(',')]);
+
+  const selectRow = useCallback((id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAll = useCallback(() => {
+    setSelectedIds(prev => {
+      if (prev.size === itemIds.length) {
+        return new Set();
+      }
+      return new Set(itemIds);
+    });
+  }, [itemIds]);
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+  }, []);
+
+  const isAllSelected = selectedIds.size === itemIds.length && itemIds.length > 0;
+  const isIndeterminate = selectedIds.size > 0 && selectedIds.size < itemIds.length;
+
+  return {
+    selectedIds,
+    isAllSelected,
+    isIndeterminate,
+    selectAll,
+    selectRow,
+    clearSelection,
+  };
+}

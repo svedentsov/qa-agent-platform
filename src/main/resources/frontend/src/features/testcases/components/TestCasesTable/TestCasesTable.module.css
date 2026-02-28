@@ -220,16 +220,6 @@
   background-color: hsl(var(--primary) / 0.1);
 }
 
-/* Checkbox Cell - centered with equal spacing */
-.checkboxCell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 !important;
-  width: 42px;
-  min-width: 42px;
-}
-
 /* First data cell (title) - no left padding to match checkbox spacing */
 .firstDataCell {
   padding-left: 0 !important;

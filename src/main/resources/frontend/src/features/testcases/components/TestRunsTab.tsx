@@ -13,6 +13,7 @@ import {
   RunStatusType
 } from '../types';
 import { Heading } from '../../../components/elements';
+import { TestRunsTable } from './TestRunsTable';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestRunsTabProps {
@@ -25,15 +26,6 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
   const [selectedRun, setSelectedRun] = useState<TestRun | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
-  
-  // Selection state
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  const [dropdownPosition, setDropdownPosition] = useState<{ x: number; y: number } | null>(null);
-  const [contextMenuId, setContextMenuId] = useState<string | null>(null);
-  const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const contextMenuRef = useRef<HTMLDivElement>(null);
   
   // Filters
   const [statusFilter, setStatusFilter] = useState<RunStatusType | 'all'>('all');
@@ -51,59 +43,14 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
     }
   }, [onRegisterCreateAction]);
 
-  // Close menu on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setActiveMenuId(null);
-      }
-      if (contextMenuRef.current && !contextMenuRef.current.contains(event.target as Node)) {
-        setContextMenuPosition(null);
-        setContextMenuId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Close context menu on escape key
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setContextMenuPosition(null);
-        setContextMenuId(null);
-        setActiveMenuId(null);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Handle context menu (right-click)
-  const handleContextMenu = useCallback((e: React.MouseEvent, run: TestRun) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    // Close dropdown menu if open
-    setActiveMenuId(null);
-    
-    // Calculate position to keep menu within viewport
-    const menuWidth = 160;
-    const menuHeight = 200;
-    let x = e.clientX;
-    let y = e.clientY;
-    
-    if (x + menuWidth > window.innerWidth) {
-      x = window.innerWidth - menuWidth - 8;
+  // Handle horizontal scroll with mouse wheel
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (carouselRef.current) {
+      e.preventDefault();
+      carouselRef.current.scrollLeft += e.deltaY;
     }
-    if (y + menuHeight > window.innerHeight) {
-      y = window.innerHeight - menuHeight - 8;
-    }
-    
-    setContextMenuPosition({ x, y });
-    setContextMenuId(run.id);
-  }, []);
-
+  };
+  
   // Fetch runs
   const { data: runs = [], isLoading } = useQuery({
     queryKey: ['testRuns', projectId],
@@ -139,43 +86,6 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
   const toggleStatusFilter = (status: RunStatusType) => {
     setStatusFilter(prev => prev === status ? 'all' : status);
   };
-
-  // Handle horizontal scroll with mouse wheel
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (carouselRef.current) {
-      e.preventDefault();
-      carouselRef.current.scrollLeft += e.deltaY;
-    }
-  };
-  
-  // Selection handlers
-  const handleSelectAll = useCallback(() => {
-    if (selectedIds.size === filteredRuns.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredRuns.map(r => r.id)));
-    }
-  }, [filteredRuns, selectedIds.size]);
-
-  const handleSelectRow = useCallback((id: string) => {
-    setSelectedIds(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-  }, []);
-
-  const isAllSelected = filteredRuns.length > 0 && selectedIds.size === filteredRuns.length;
-  const isIndeterminate = selectedIds.size > 0 && selectedIds.size < filteredRuns.length;
-
-  // Header checkbox ref for indeterminate state
-  const headerCheckboxRef = useCallback((node: HTMLInputElement | null) => {
-    if (node) node.indeterminate = isIndeterminate;
-  }, [isIndeterminate]);
   
   // Fetch active runs
   const { data: activeRuns = [] } = useQuery({
@@ -207,36 +117,8 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
     mutationFn: (runId: string) => api.deleteRun(runId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
-      setSelectedIds(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(runId);
-        return newSet;
-      });
     },
   });
-
-  // Menu actions
-  const handleMenuAction = (action: string, run: TestRun) => {
-    setActiveMenuId(null);
-    setContextMenuPosition(null);
-    setContextMenuId(null);
-    switch (action) {
-      case 'start':
-        startRunMutation.mutate(run.id);
-        break;
-      case 'complete':
-        completeRunMutation.mutate(run.id);
-        break;
-      case 'open':
-        setSelectedRun(run);
-        break;
-      case 'delete':
-        if (confirm('Удалить прогон?')) {
-          deleteRunMutation.mutate(run.id);
-        }
-        break;
-    }
-  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -264,6 +146,22 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
       minute: '2-digit',
     });
   };
+
+  const handleOpenRun = useCallback((run: TestRun) => {
+    setSelectedRun(run);
+  }, []);
+
+  const handleStartRun = useCallback((run: TestRun) => {
+    startRunMutation.mutate(run.id);
+  }, [startRunMutation]);
+
+  const handleCompleteRun = useCallback((run: TestRun) => {
+    completeRunMutation.mutate(run.id);
+  }, [completeRunMutation]);
+
+  const handleDeleteRun = useCallback((run: TestRun) => {
+    deleteRunMutation.mutate(run.id);
+  }, [deleteRunMutation]);
 
   if (isLoading) {
     return (
@@ -482,259 +380,16 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
           </div>
         ) : (
           <div className={styles.tableWrapper}>
-            <div className={styles.runsTableContainer}>
-              <div className={styles.runsTableWrapper}>
-                <div className={styles.runsGrid} style={{ gridTemplateColumns: '44px 1fr 120px 120px 80px 140px 60px' }}>
-                  {/* Header Row */}
-                  <div role="row" className={styles.runsHeaderRow}>
-                    <div role="columnheader" className={`${styles.runsHeaderCell} ${styles.checkboxCell}`}>
-                      <input
-                        ref={headerCheckboxRef}
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={isAllSelected}
-                        onChange={handleSelectAll}
-                      />
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Название
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Статус
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Прогресс
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Pass Rate
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Дата
-                    </div>
-                    <div role="columnheader" className={`${styles.runsHeaderCell} ${styles.actionsHeader}`}>
-                    </div>
-                  </div>
-
-                  {/* Data Rows */}
-                  {filteredRuns.map((run) => (
-                    <div 
-                      key={run.id} 
-                      role="row" 
-                      className={`${styles.runsTableRow} ${selectedIds.has(run.id) ? styles.selected : ''}`}
-                      onContextMenu={(e) => handleContextMenu(e, run)}
-                    >
-                      <div role="cell" className={`${styles.runsCell} ${styles.checkboxCell}`}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={selectedIds.has(run.id)}
-                          onChange={() => handleSelectRow(run.id)}
-                        />
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <div className={styles.colName}>
-                          <a 
-                            href="#" 
-                            className={styles.runNameLink}
-                            title={run.name}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setSelectedRun(run);
-                            }}
-                          >
-                            {run.name}
-                          </a>
-                          {run.description && (
-                            <span className={styles.runDescription}>{run.description}</span>
-                          )}
-                        </div>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span
-                          className={styles.statusBadge}
-                          style={{ backgroundColor: RunStatusColors[run.status] }}
-                        >
-                          {getStatusIcon(run.status)}
-                          {RunStatusLabels[run.status]}
-                        </span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <div className={styles.miniProgress}>
-                          <div className={styles.miniProgressBar}>
-                            <div
-                              className={styles.miniProgressFill}
-                              style={{ width: `${run.totalCases > 0 ? ((run.passedCount + run.failedCount + run.blockedCount + run.skippedCount) / run.totalCases) * 100 : 0}%` }}
-                            />
-                          </div>
-                          <span>{run.totalCases > 0 ? Math.round(((run.passedCount + run.failedCount + run.blockedCount + run.skippedCount) / run.totalCases) * 100) : 0}%</span>
-                        </div>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span
-                          className={styles.passRateValue}
-                          style={{ color: run.totalCases > 0 && (run.passedCount / run.totalCases) >= 0.8 ? '#28a745' : run.totalCases > 0 && (run.passedCount / run.totalCases) >= 0.5 ? '#ffc107' : '#dc3545' }}
-                        >
-                          {run.totalCases > 0 ? Math.round((run.passedCount / run.totalCases) * 100) : 0}%
-                        </span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span className={styles.colDate}>
-                          {run.createdAt ? formatDate(run.createdAt) : '-'}
-                        </span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <button
-                          className={styles.menuBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (activeMenuId === run.id) {
-                              setActiveMenuId(null);
-                            } else {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setDropdownPosition({ x: rect.right, y: rect.bottom });
-                              setActiveMenuId(run.id);
-                            }
-                          }}
-                        >
-                          <MoreHorizontal size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <TestRunsTable
+              runs={filteredRuns}
+              onOpen={handleOpenRun}
+              onStart={handleStartRun}
+              onComplete={handleCompleteRun}
+              onDelete={handleDeleteRun}
+            />
           </div>
         )}
       </section>
-
-      {/* Dropdown Menu (from three-dot button) */}
-      {activeMenuId && dropdownPosition && (
-        <div 
-          ref={menuRef}
-          className={styles.contextDropdown}
-          style={{ 
-            left: dropdownPosition.x - 160, 
-            top: dropdownPosition.y
-          }}
-        >
-          {(() => {
-            const run = filteredRuns.find(r => r.id === activeMenuId);
-            if (!run) return null;
-            
-            return (
-              <>
-                {run.status === RunStatus.PLANNED && (
-                  <button
-                    className={styles.menuItem}
-                    onClick={() => handleMenuAction('start', run)}
-                  >
-                    <Play size={14} />
-                    Запустить
-                  </button>
-                )}
-                {run.status === RunStatus.IN_PROGRESS && (
-                  <>
-                    <button
-                      className={styles.menuItem}
-                      onClick={() => handleMenuAction('open', run)}
-                    >
-                      <PlayCircle size={14} />
-                      Открыть
-                    </button>
-                    <button
-                      className={styles.menuItem}
-                      onClick={() => handleMenuAction('complete', run)}
-                    >
-                      <CheckCircle size={14} />
-                      Завершить
-                    </button>
-                  </>
-                )}
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('open', run)}
-                >
-                  <Edit size={14} />
-                  Детали
-                </button>
-                <div className={styles.menuDivider} />
-                <button
-                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                  onClick={() => handleMenuAction('delete', run)}
-                >
-                  <Trash2 size={14} />
-                  Удалить
-                </button>
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* Context Menu */}
-      {contextMenuPosition && contextMenuId && (
-        <div 
-          ref={contextMenuRef}
-          className={styles.contextDropdown}
-          style={{ 
-            left: contextMenuPosition.x, 
-            top: contextMenuPosition.y
-          }}
-        >
-          {(() => {
-            const run = filteredRuns.find(r => r.id === contextMenuId);
-            if (!run) return null;
-            
-            return (
-              <>
-                {run.status === RunStatus.PLANNED && (
-                  <button
-                    className={styles.menuItem}
-                    onClick={() => handleMenuAction('start', run)}
-                  >
-                    <Play size={14} />
-                    Запустить
-                  </button>
-                )}
-                {run.status === RunStatus.IN_PROGRESS && (
-                  <>
-                    <button
-                      className={styles.menuItem}
-                      onClick={() => handleMenuAction('open', run)}
-                    >
-                      <PlayCircle size={14} />
-                      Открыть
-                    </button>
-                    <button
-                      className={styles.menuItem}
-                      onClick={() => handleMenuAction('complete', run)}
-                    >
-                      <CheckCircle size={14} />
-                      Завершить
-                    </button>
-                  </>
-                )}
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('open', run)}
-                >
-                  <Edit size={14} />
-                  Детали
-                </button>
-                <div className={styles.menuDivider} />
-                <button
-                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                  onClick={() => handleMenuAction('delete', run)}
-                >
-                  <Trash2 size={14} />
-                  Удалить
-                </button>
-              </>
-            );
-          })()}
-        </div>
-      )}
 
       {/* Create Run Modal */}
       {isCreateModalOpen && (

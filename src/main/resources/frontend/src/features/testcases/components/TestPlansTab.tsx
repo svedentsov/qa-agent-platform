@@ -13,6 +13,7 @@ import {
   PlanStatus
 } from '../types';
 import { Heading } from '../../../components/elements';
+import { TestPlansTable } from './TestPlansTable';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestPlansTabProps {
@@ -25,15 +26,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
   const [selectedPlan, setSelectedPlan] = useState<TestPlan | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
-  
-  // Selection state
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  const [dropdownPosition, setDropdownPosition] = useState<{ x: number; y: number } | null>(null);
-  const [contextMenuId, setContextMenuId] = useState<string | null>(null);
-  const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number; y: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const contextMenuRef = useRef<HTMLDivElement>(null);
   
   // Filters
   const [typeFilter, setTypeFilter] = useState<PlanType | 'all'>('all');
@@ -51,58 +43,13 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     }
   }, [onRegisterCreateAction]);
 
-  // Close menu on outside click
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setActiveMenuId(null);
-      }
-      if (contextMenuRef.current && !contextMenuRef.current.contains(event.target as Node)) {
-        setContextMenuPosition(null);
-        setContextMenuId(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Close context menu on escape key
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setContextMenuPosition(null);
-        setContextMenuId(null);
-        setActiveMenuId(null);
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Handle context menu (right-click)
-  const handleContextMenu = useCallback((e: React.MouseEvent, plan: TestPlan) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    // Close dropdown menu if open
-    setActiveMenuId(null);
-    
-    // Calculate position to keep menu within viewport
-    const menuWidth = 160;
-    const menuHeight = 200;
-    let x = e.clientX;
-    let y = e.clientY;
-    
-    if (x + menuWidth > window.innerWidth) {
-      x = window.innerWidth - menuWidth - 8;
+  // Handle horizontal scroll with mouse wheel
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (carouselRef.current) {
+      e.preventDefault();
+      carouselRef.current.scrollLeft += e.deltaY;
     }
-    if (y + menuHeight > window.innerHeight) {
-      y = window.innerHeight - menuHeight - 8;
-    }
-    
-    setContextMenuPosition({ x, y });
-    setContextMenuId(plan.id);
-  }, []);
+  };
 
   // Fetch plans
   const { data: plans = [], isLoading } = useQuery({
@@ -137,43 +84,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
   const toggleStatusFilter = (status: PlanStatusType) => {
     setStatusFilter(prev => prev === status ? 'all' : status);
   };
-
-  // Handle horizontal scroll with mouse wheel
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (carouselRef.current) {
-      e.preventDefault();
-      carouselRef.current.scrollLeft += e.deltaY;
-    }
-  };
-  
-  // Selection handlers
-  const handleSelectAll = useCallback(() => {
-    if (selectedIds.size === filteredPlans.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(filteredPlans.map(p => p.id)));
-    }
-  }, [filteredPlans, selectedIds.size]);
-
-  const handleSelectRow = useCallback((id: string) => {
-    setSelectedIds(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
-  }, []);
-
-  const isAllSelected = filteredPlans.length > 0 && selectedIds.size === filteredPlans.length;
-  const isIndeterminate = selectedIds.size > 0 && selectedIds.size < filteredPlans.length;
-
-  // Header checkbox ref for indeterminate state
-  const headerCheckboxRef = useCallback((node: HTMLInputElement | null) => {
-    if (node) node.indeterminate = isIndeterminate;
-  }, [isIndeterminate]);
   
   // Create run from plan mutation
   const createRunMutation = useMutation({
@@ -192,11 +102,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     mutationFn: (planId: string) => api.deletePlan(planId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
-      setSelectedIds(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(planId);
-        return newSet;
-      });
     },
   });
 
@@ -217,29 +122,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     },
   });
 
-  // Menu actions
-  const handleMenuAction = (action: string, plan: TestPlan) => {
-    setActiveMenuId(null);
-    setContextMenuPosition(null);
-    setContextMenuId(null);
-    switch (action) {
-      case 'run':
-        createRunMutation.mutate(plan.id);
-        break;
-      case 'clone':
-        clonePlanMutation.mutate({ planId: plan.id, newName: `${plan.name} (копия)` });
-        break;
-      case 'archive':
-        archivePlanMutation.mutate(plan.id);
-        break;
-      case 'delete':
-        if (confirm('Вы уверены, что хотите удалить этот план?')) {
-          deletePlanMutation.mutate(plan.id);
-        }
-        break;
-    }
-  };
-
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('ru-RU', {
       day: '2-digit',
@@ -248,18 +130,25 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     });
   };
 
-  const getStatusColor = (status: PlanStatusType) => {
-    switch (status) {
-      case PlanStatus.ACTIVE:
-        return '#28a745';
-      case PlanStatus.DRAFT:
-        return '#ffc107';
-      case PlanStatus.ARCHIVED:
-        return '#6c757d';
-      default:
-        return undefined;
-    }
-  };
+  const handleOpenPlan = useCallback((plan: TestPlan) => {
+    setSelectedPlan(plan);
+  }, []);
+
+  const handleCreateRun = useCallback((plan: TestPlan) => {
+    createRunMutation.mutate(plan.id);
+  }, [createRunMutation]);
+
+  const handleClonePlan = useCallback((plan: TestPlan) => {
+    clonePlanMutation.mutate({ planId: plan.id, newName: `${plan.name} (копия)` });
+  }, [clonePlanMutation]);
+
+  const handleArchivePlan = useCallback((plan: TestPlan) => {
+    archivePlanMutation.mutate(plan.id);
+  }, [archivePlanMutation]);
+
+  const handleDeletePlan = useCallback((plan: TestPlan) => {
+    deletePlanMutation.mutate(plan.id);
+  }, [deletePlanMutation]);
 
   if (isLoading) {
     return (
@@ -423,219 +312,17 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
           </div>
         ) : (
           <div className={styles.tableWrapper}>
-            <div className={styles.runsTableContainer}>
-              <div className={styles.runsTableWrapper}>
-                <div className={styles.runsGrid} style={{ gridTemplateColumns: '44px 1fr 100px 100px 120px 140px 60px' }}>
-                  {/* Header Row */}
-                  <div role="row" className={styles.runsHeaderRow}>
-                    <div role="columnheader" className={`${styles.runsHeaderCell} ${styles.checkboxCell}`}>
-                      <input
-                        ref={headerCheckboxRef}
-                        type="checkbox"
-                        className={styles.checkbox}
-                        checked={isAllSelected}
-                        onChange={handleSelectAll}
-                      />
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Название
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Тип
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Статус
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Тест-кейсов
-                    </div>
-                    <div role="columnheader" className={styles.runsHeaderCell}>
-                      Последний прогон
-                    </div>
-                    <div role="columnheader" className={`${styles.runsHeaderCell} ${styles.actionsHeader}`}>
-                    </div>
-                  </div>
-
-                  {/* Data Rows */}
-                  {filteredPlans.map((plan) => (
-                    <div 
-                      key={plan.id} 
-                      role="row" 
-                      className={`${styles.runsTableRow} ${selectedIds.has(plan.id) ? styles.selected : ''}`}
-                      onContextMenu={(e) => handleContextMenu(e, plan)}
-                    >
-                      <div role="cell" className={`${styles.runsCell} ${styles.checkboxCell}`}>
-                        <input
-                          type="checkbox"
-                          className={styles.checkbox}
-                          checked={selectedIds.has(plan.id)}
-                          onChange={() => handleSelectRow(plan.id)}
-                        />
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <div className={styles.colName}>
-                          <a 
-                            href="#" 
-                            className={styles.runNameLink}
-                            title={plan.name}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setSelectedPlan(plan);
-                            }}
-                          >
-                            {plan.name}
-                          </a>
-                          {plan.description && (
-                            <span className={styles.runDescription}>{plan.description}</span>
-                          )}
-                        </div>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span className={styles.planBadge}>{PlanTypeLabels[plan.type]}</span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span
-                          className={styles.statusBadge}
-                          style={{ backgroundColor: getStatusColor(plan.status), color: plan.status === PlanStatus.DRAFT ? 'black' : 'white' }}
-                        >
-                          {PlanStatusLabels[plan.status]}
-                        </span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span>{plan.testCaseCount}</span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <span className={styles.colDate}>
-                          {plan.lastRunAt ? formatDate(plan.lastRunAt) : '-'}
-                        </span>
-                      </div>
-                      <div role="cell" className={styles.runsCell}>
-                        <button
-                          className={styles.menuBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (activeMenuId === plan.id) {
-                              setActiveMenuId(null);
-                            } else {
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setDropdownPosition({ x: rect.right, y: rect.bottom });
-                              setActiveMenuId(plan.id);
-                            }
-                          }}
-                        >
-                          <MoreHorizontal size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <TestPlansTable
+              plans={filteredPlans}
+              onOpen={handleOpenPlan}
+              onCreateRun={handleCreateRun}
+              onClone={handleClonePlan}
+              onArchive={handleArchivePlan}
+              onDelete={handleDeletePlan}
+            />
           </div>
         )}
       </section>
-
-      {/* Dropdown Menu (from three-dot button) */}
-      {activeMenuId && dropdownPosition && (
-        <div 
-          ref={menuRef}
-          className={styles.contextDropdown}
-          style={{ 
-            left: dropdownPosition.x - 160, 
-            top: dropdownPosition.y
-          }}
-        >
-          {(() => {
-            const plan = filteredPlans.find(p => p.id === activeMenuId);
-            if (!plan) return null;
-            
-            return (
-              <>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('run', plan)}
-                >
-                  <PlayCircle size={14} />
-                  Создать прогон
-                </button>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('clone', plan)}
-                >
-                  <Copy size={14} />
-                  Клонировать
-                </button>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('archive', plan)}
-                >
-                  <Archive size={14} />
-                  Архивировать
-                </button>
-                <div className={styles.menuDivider} />
-                <button
-                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                  onClick={() => handleMenuAction('delete', plan)}
-                >
-                  <Trash2 size={14} />
-                  Удалить
-                </button>
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* Context Menu */}
-      {contextMenuPosition && contextMenuId && (
-        <div 
-          ref={contextMenuRef}
-          className={styles.contextDropdown}
-          style={{ 
-            left: contextMenuPosition.x, 
-            top: contextMenuPosition.y
-          }}
-        >
-          {(() => {
-            const plan = filteredPlans.find(p => p.id === contextMenuId);
-            if (!plan) return null;
-            
-            return (
-              <>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('run', plan)}
-                >
-                  <PlayCircle size={14} />
-                  Создать прогон
-                </button>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('clone', plan)}
-                >
-                  <Copy size={14} />
-                  Клонировать
-                </button>
-                <button
-                  className={styles.menuItem}
-                  onClick={() => handleMenuAction('archive', plan)}
-                >
-                  <Archive size={14} />
-                  Архивировать
-                </button>
-                <div className={styles.menuDivider} />
-                <button
-                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                  onClick={() => handleMenuAction('delete', plan)}
-                >
-                  <Trash2 size={14} />
-                  Удалить
-                </button>
-              </>
-            );
-          })()}
-        </div>
-      )}
 
       {/* Create Modal */}
       {isCreateModalOpen && (
