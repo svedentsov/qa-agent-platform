@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   Folder,
   Paperclip,
-  Play,
   History
 } from 'lucide-react';
 import { TestCaseType, Priority, TestCaseStatus, ReviewDecision, ReviewDecisionType, TestCaseProject } from '../types';
@@ -15,20 +14,15 @@ import * as api from '../api/testCaseApi';
 import { ReviewModal } from '../components/ReviewModal';
 import { ProjectListSidebar } from '../components/ProjectListSidebar';
 import { ProjectPanel } from '../components/ProjectPanel';
-import { PipelineRunnerModal } from '../components/PipelineRunnerModal';
-import { AgentActionsPanel } from '../components/AgentActionsPanel';
-import { ApprovalQueuePanel } from '../components/ApprovalQueuePanel';
-import { ExecutionHistoryPanel } from '../components/ExecutionHistoryPanel';
-import { NotificationCenter } from '../components/NotificationCenter';
+import { PipelineRunnerModal } from '../components/PipelineRunnerModal'
 import { useRouter } from '../../../hooks/useRouter';
 import { useTestCaseId } from '../hooks/useTestCaseParams';
 import { formatDateTime } from '../utils/formatters';
-import { useTestCaseForm, usePipelineEvents } from '../hooks';
-import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, AIReviewPanel, SimilarTestCasesModal, Button, TestCaseSkeleton } from '../components/shared';
+import { useTestCaseForm } from '../hooks';
+import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, TestCaseSkeleton } from '../components/shared';
 import { TraceabilityPanel } from '../components/TraceabilityPanel';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
-import { useAIAgents } from '../hooks';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
 import sharedStyles from './styles/shared.module.css';
@@ -91,20 +85,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const [reviewDecision, setReviewDecision] = useState<ReviewDecisionType>(ReviewDecision.APPROVED);
   const [reviewComments, setReviewComments] = useState('');
 
-  // AI Agents integration
-  const {
-    reviewResult,
-    similarCases,
-    isLoading: isAILoading,
-    reviewWithAI,
-    findSimilar,
-  } = useAIAgents();
-  const [showSimilarModal, setShowSimilarModal] = useState(false);
-
-  // Pipeline & Agent Integration State
+  // Pipeline state
   const [showPipelineModal, setShowPipelineModal] = useState(false);
-  const [showHistoryPanel, setShowHistoryPanel] = useState(false);
-  const [showApprovalPanel, setShowApprovalPanel] = useState(false);
 
   // Project selection state - initialize from effective projectId
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId);
@@ -675,31 +657,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           </select>
                         </div>
 
-                        {/* AI: Поиск похожих тест-кейсов */}
-                        {!isCreateMode && existingTestCase && (
-                          <div className={styles.stackField}>
-                            <Button
-                              variant="secondary"
-                              size="small"
-                              onClick={async () => {
-                                await findSimilar(existingTestCase, effectiveProjectId);
-                                setShowSimilarModal(true);
-                              }}
-                              loading={isAILoading}
-                            >
-                              🔍 Найти похожие
-                            </Button>
-                          </div>
-                        )}
-
-                        {/* AI Review Panel */}
-                        {!isCreateMode && existingTestCase && (
-                          <AIReviewPanel
-                            result={reviewResult}
-                            isLoading={isAILoading}
-                            onReview={() => reviewWithAI(existingTestCase)}
-                          />
-                        )}
                       </div>
                     </div>
                   </>
@@ -798,15 +755,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                 isSubmitting={reviewMutation.isPending}
               />
 
-              {/* AI: Модалка похожих тест-кейсов */}
-              <SimilarTestCasesModal
-                isOpen={showSimilarModal}
-                onClose={() => setShowSimilarModal(false)}
-                similarCases={similarCases}
-                currentTestCaseTitle={existingTestCase?.title || ''}
-                onViewTestCase={(id) => navigate(`/tms/${id}/edit`)}
-                isLoading={isAILoading}
-              />
             </>
           )}
         </div>
@@ -835,42 +783,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
         }}
       />
 
-      {/* Agent Actions Panel - показываем только для существующих тест-кейсов */}
-      {!isCreateMode && existingTestCase && (
-        <div className={styles.agentPanelContainer}>
-          <AgentActionsPanel
-            testCase={existingTestCase}
-            onActionComplete={(action, result) => {
-              toast.success(`Действие "${action}" выполнено`);
-            }}
-          />
-        </div>
-      )}
-
-      {/* Execution History Panel */}
-      {!isCreateMode && testCaseId && testCaseId !== 'new' && showHistoryPanel && (
-        <div className={styles.historyPanelContainer}>
-          <ExecutionHistoryPanel
-            testCaseId={testCaseId}
-            onRerun={(execution) => {
-              toast.info(`Повторный запуск ${execution.agentName}`);
-            }}
-          />
-        </div>
-      )}
-
-      {/* Approval Queue Panel */}
-      {showApprovalPanel && (
-        <div className={styles.approvalPanelContainer}>
-          <ApprovalQueuePanel
-            projectId={effectiveProjectId}
-            onApprovalHandled={(approvalId, approved) => {
-              toast.success(approved ? 'Запрос утверждён' : 'Запрос отклонён');
-              queryClient.invalidateQueries({ queryKey: ['testCases', effectiveProjectId] });
-            }}
-          />
-        </div>
-      )}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -84,14 +85,28 @@ public class DraftController {
     }
 
     @PostMapping("/{id}/generate-test-cases")
-    @Operation(summary = "Сгенерировать детальные тест-кейсы из черновика")
-    public Mono<ResponseEntity<List<TestCaseResponse>>> generateTestCasesFromDraft(
+    @Operation(summary = "Сгенерировать детальные тест-кейсы из черновика (асинхронно)")
+    public Mono<ResponseEntity<Map<String, Object>>> generateTestCasesFromDraft(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateTestCasesRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        log.info("Запуск генерации тест-кейсов из черновика {} пользователем {}", id, userName);
+        log.info("Запуск асинхронной генерации тест-кейсов из черновика {} пользователем {}", id, userName);
 
-        return workflowService.startTestCaseGeneration(id, request, userName)
-                .map(testCases -> ResponseEntity.accepted().body(testCases));
+        // Запускаем генерацию в фоне и немедленно возвращаем ответ
+        workflowService.startTestCaseGeneration(id, request, userName)
+                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .subscribe(
+                        result -> log.info("Генерация тест-кейсов завершена для черновика {}. Создано: {}", 
+                                id, result.size()),
+                        error -> log.error("Ошибка генерации тест-кейсов для черновика {}: {}", 
+                                id, error.getMessage(), error)
+                );
+
+        return Mono.just(ResponseEntity.accepted()
+                .body(Map.of(
+                        "message", "Генерация тест-кейсов запущена",
+                        "draftId", id.toString(),
+                        "status", "IN_PROGRESS"
+                )));
     }
 }

@@ -9,6 +9,7 @@ import { SourcesTab } from './SourcesTab';
 import { TestRunsTab } from './TestRunsTab';
 import { TestPlansTab } from './TestPlansTab';
 import { SourceAttachModal } from './SourceAttachModal';
+import AIAgentsPanel from './AIAgentsPanel';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Tabs } from '../../../components';
 import { TestingPageSkeleton } from './shared';
@@ -20,7 +21,7 @@ interface ProjectTestCasesContentProps {
     onCreateTestCase?: () => void;
 }
 
-type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'sources';
+type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'sources' | 'agents';
 
 const TEST_TABS = [
     { id: 'list', label: 'Тест-кейсы' },
@@ -28,6 +29,7 @@ const TEST_TABS = [
     { id: 'plans', label: 'Планы тестирования' },
     { id: 'sources', label: 'Отслеживание' },
     { id: 'reports', label: 'Отчёты' },
+    { id: 'agents', label: 'AI Агенты' },
 ];
 
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
@@ -49,6 +51,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (tab === 'plans') return 'plans';
         if (tab === 'reports') return 'reports';
         if (tab === 'sources') return 'sources';
+        if (tab === 'agents') return 'agents';
         return 'list';
     };
     
@@ -81,6 +84,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         else if (tabFromUrl === 'plans') newTab = 'plans';
         else if (tabFromUrl === 'reports') newTab = 'reports';
         else if (tabFromUrl === 'sources') newTab = 'sources';
+        else if (tabFromUrl === 'agents') newTab = 'agents';
         
         setActiveTab(newTab);
     }, [projectId]); // Only trigger on projectId change
@@ -223,6 +227,11 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                         projectId={projectId}
                         onAttachSource={() => setIsImportModalOpen(true)}
                     />
+                )}
+                {activeTab === 'agents' && (
+                    <div className={styles.agentsTabContent}>
+                        <AIAgentsPanel projectId={projectId} />
+                    </div>
                 )}
             </div>
 

@@ -17,16 +17,3 @@ export { usePipelineEvents } from './usePipelineEvents';
 
 // Хук для работы с уведомлениями
 export { useNotifications } from './useNotifications';
-
-// Хуки для real-time событий совместной работы агентов
-export {
-  useAgentCollaborationEvents,
-  useAgentProgress,
-  CollaborationEventType,
-  type CollaborationEventTypeType,
-  type AgentCollaborationEvent,
-  type SubscriptionParams,
-  type ConnectionState,
-  type UseAgentCollaborationEventsOptions,
-  type UseAgentCollaborationEventsResult,
-} from './useAgentCollaborationEvents';

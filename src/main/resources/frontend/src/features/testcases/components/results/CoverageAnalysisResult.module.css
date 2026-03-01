@@ -1,0 +1,492 @@
+.container {
+  padding: 16px;
+  background: var(--bg-primary, #1a1a2e);
+  border-radius: 12px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color, #2a2a4a);
+}
+
+.coverageCircle {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+}
+
+.circleChart {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.circleBg {
+  fill: none;
+  stroke: var(--bg-secondary, #16213e);
+  stroke-width: 3;
+}
+
+.circleFill {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.5s ease;
+}
+
+.circleFill.excellent {
+  stroke: #10b981;
+}
+
+.circleFill.good {
+  stroke: #22c55e;
+}
+
+.circleFill.moderate {
+  stroke: #f59e0b;
+}
+
+.circleFill.poor {
+  stroke: #ef4444;
+}
+
+.coverageValue {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.coverageNumber {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.coveragePercent {
+  font-size: 14px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.headerInfo {
+  flex: 1;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+/* Type Coverage */
+.typeCoverage {
+  margin-bottom: 24px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.typeBars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.typeBar {
+  display: grid;
+  grid-template-columns: 120px 1fr 50px;
+  align-items: center;
+  gap: 12px;
+}
+
+.typeLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.typeLabel .positive {
+  color: #10b981;
+}
+
+.typeLabel .negative {
+  color: #f59e0b;
+}
+
+.typeLabel .edgeCase {
+  color: #8b5cf6;
+}
+
+.barContainer {
+  height: 8px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+.positiveBar {
+  background: linear-gradient(90deg, #10b981, #34d399);
+}
+
+.negativeBar {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.edgeCaseBar {
+  background: linear-gradient(90deg, #8b5cf6, #a78bfa);
+}
+
+.typeValue {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+  text-align: right;
+}
+
+/* Sections */
+.section {
+  margin-bottom: 20px;
+}
+
+/* Gaps List */
+.gapsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gapCard {
+  padding: 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+}
+
+.gapCard.high {
+  border-left-color: #ef4444;
+}
+
+.gapCard.medium {
+  border-left-color: #f59e0b;
+}
+
+.gapCard.low {
+  border-left-color: #3b82f6;
+}
+
+.gapHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.severityIcon {
+  flex-shrink: 0;
+}
+
+.severityIcon.high {
+  color: #ef4444;
+}
+
+.severityIcon.medium {
+  color: #f59e0b;
+}
+
+.severityIcon.low {
+  color: #3b82f6;
+}
+
+.gapArea {
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.severityBadge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.severityBadge.high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.severityBadge.medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.severityBadge.low {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.gapDescription {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  line-height: 1.5;
+}
+
+.suggestedTests {
+  margin-bottom: 12px;
+  padding: 12px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 6px;
+}
+
+.suggestedLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary, #9ca3af);
+  margin-bottom: 8px;
+}
+
+.suggestedTests ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.suggestedTests li {
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  margin-bottom: 4px;
+}
+
+.actionButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: var(--accent-color, #6366f1);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.actionButton:hover {
+  background: var(--accent-hover, #4f46e5);
+}
+
+/* Risks List */
+.risksList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.riskCard {
+  padding: 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+}
+
+.riskCard.high {
+  border-left-color: #ef4444;
+}
+
+.riskCard.medium {
+  border-left-color: #f59e0b;
+}
+
+.riskCard.low {
+  border-left-color: #3b82f6;
+}
+
+.riskHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.riskArea {
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.riskBadge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.riskBadge.high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.riskBadge.medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.riskBadge.low {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.riskContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.riskReason,
+.riskMitigation {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  line-height: 1.5;
+}
+
+.riskReason strong,
+.riskMitigation strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--accent-color, #6366f1);
+  border: 1px solid var(--accent-color, #6366f1);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.linkButton:hover {
+  background: var(--accent-color, #6366f1);
+  color: white;
+}
+
+/* Actions List */
+.actionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+}
+
+.actionPriority {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.priorityBadge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.priorityBadge.high {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.priorityBadge.medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.priorityBadge.low {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.effortBadge {
+  font-size: 10px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.actionText {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  line-height: 1.5;
+}
+
+/* Recommendations */
+.recommendationsList {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.recommendationItem {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+/* Severity classes for reuse */
+.high {
+  color: #ef4444;
+}
+
+.medium {
+  color: #f59e0b;
+}
+
+.low {
+  color: #3b82f6;
+}

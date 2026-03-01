@@ -31,6 +31,54 @@ public class TestCaseCrudController {
 
     private final TestCaseCrudService testCaseCrudService;
 
+    // ==================== Short paths for UI ====================
+    // Using regex to match UUID pattern and avoid conflicts with other routes
+
+    @PostMapping
+    @Operation(summary = "Создать тест-кейс")
+    public Mono<ResponseEntity<TestCaseResponse>> createTestCaseShort(
+            @Valid @RequestBody CreateTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.createTestCase(request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
+    @GetMapping("/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
+    @Operation(summary = "Получить тест-кейс по ID")
+    public Mono<ResponseEntity<TestCaseResponse>> getTestCaseShort(@PathVariable UUID id) {
+        return testCaseCrudService.getTestCase(id)
+                .map(ResponseEntity::ok);
+    }
+
+    @PutMapping("/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
+    @Operation(summary = "Обновить тест-кейс")
+    public Mono<ResponseEntity<TestCaseResponse>> updateTestCaseShort(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.updateTestCase(id, request, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}/review")
+    @Operation(summary = "Ревью тест-кейса")
+    public Mono<ResponseEntity<TestCaseResponse>> reviewTestCaseShort(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReviewTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.reviewTestCase(id, request, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @DeleteMapping("/{id:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}}")
+    @Operation(summary = "Удалить тест-кейс")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> deleteTestCaseShort(@PathVariable UUID id) {
+        return testCaseCrudService.deleteTestCase(id);
+    }
+
+    // ==================== Long paths ====================
+
     @PostMapping("/test-cases")
     @Operation(summary = "Создать тест-кейс вручную")
     public Mono<ResponseEntity<TestCaseResponse>> createTestCase(

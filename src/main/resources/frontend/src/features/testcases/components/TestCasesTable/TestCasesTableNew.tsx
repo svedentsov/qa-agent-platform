@@ -132,7 +132,8 @@ export const TestCasesTableNew: React.FC<TestCasesTableProps> = ({
 
   const columnsWithRenderers = useMemo((): ColumnDef<TestCase>[] => {
     return columns.map(col => {
-      if (col.key === 'checkbox') return col;
+      // Не добавляем render для checkbox и actions - они обрабатываются в TableRow
+      if (col.key === 'checkbox' || col.key === 'actions') return col;
 
       return {
         ...col,

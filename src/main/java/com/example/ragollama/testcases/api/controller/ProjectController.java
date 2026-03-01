@@ -1,7 +1,9 @@
 package com.example.ragollama.testcases.api.controller;
 
+import com.example.ragollama.testcases.api.dto.ChecklistDraftResponse;
 import com.example.ragollama.testcases.api.dto.CreateProjectRequest;
 import com.example.ragollama.testcases.api.dto.ProjectResponse;
+import com.example.ragollama.testcases.application.service.DraftService;
 import com.example.ragollama.testcases.application.service.ProjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +31,7 @@ import java.util.UUID;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final DraftService draftService;
 
     @PostMapping
     @Operation(summary = "Создать новый проект для тест-кейсов")
@@ -56,6 +59,12 @@ public class ProjectController {
     public Mono<ResponseEntity<ProjectResponse>> getProject(@PathVariable UUID id) {
         return projectService.getProject(id)
                 .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/{id}/drafts")
+    @Operation(summary = "Получить черновики чек-листов проекта")
+    public Flux<ChecklistDraftResponse> getProjectDrafts(@PathVariable UUID id) {
+        return draftService.getDraftsByProject(id);
     }
 
     @PostMapping("/{id}/archive")

@@ -1,0 +1,366 @@
+.container {
+  padding: 16px;
+  background: var(--bg-primary, #1a1a2e);
+  border-radius: 12px;
+  border: 1px solid var(--border-color, #2a2a4a);
+  color: var(--text-primary, #e0e0e0);
+}
+
+.container.pending {
+  border-color: var(--border-color, #2a2a4a);
+}
+
+.container.running {
+  border-color: var(--accent-color, #6366f1);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.1);
+}
+
+.container.success {
+  border-color: #10b981;
+}
+
+.container.error {
+  border-color: #ef4444;
+}
+
+.container.cancelled {
+  border-color: #f59e0b;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.agentInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.agentIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.agentDetails {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agentName {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.statusLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.statusIcon {
+  font-size: 14px;
+}
+
+.statusIcon.pending {
+  color: var(--text-secondary, #9ca3af);
+}
+
+.statusIcon.running {
+  color: var(--accent-color, #6366f1);
+  animation: spin 1s linear infinite;
+}
+
+.statusIcon.success {
+  color: #10b981;
+}
+
+.statusIcon.error {
+  color: #ef4444;
+}
+
+.statusIcon.cancelled {
+  color: #f59e0b;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--bg-secondary, #16213e);
+  border: 1px solid var(--border-color, #2a2a4a);
+  border-radius: 6px;
+  color: var(--text-secondary, #9ca3af);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.actionButton:hover {
+  border-color: var(--accent-color, #6366f1);
+  color: var(--accent-color, #6366f1);
+}
+
+/* Progress Section */
+.progressSection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.progressBar {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progressFill.pending {
+  background: var(--text-secondary, #9ca3af);
+}
+
+.progressFill.running {
+  background: linear-gradient(90deg, var(--accent-color, #6366f1), #818cf8);
+  animation: progressPulse 1.5s ease-in-out infinite;
+}
+
+.progressFill.success {
+  background: #10b981;
+}
+
+.progressFill.error {
+  background: #ef4444;
+}
+
+.progressFill.cancelled {
+  background: #f59e0b;
+}
+
+@keyframes progressPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.progressText {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+  min-width: 40px;
+  text-align: right;
+}
+
+/* Current Step */
+.currentStep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(99, 102, 241, 0.1);
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  margin-bottom: 12px;
+}
+
+.stepIcon {
+  color: var(--accent-color, #6366f1);
+}
+
+/* Message */
+.message {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.message.pending {
+  background: rgba(156, 163, 175, 0.1);
+  color: var(--text-secondary, #9ca3af);
+}
+
+.message.running {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--text-primary, #e0e0e0);
+}
+
+.message.success {
+  background: rgba(16, 185, 129, 0.1);
+  color: #34d399;
+}
+
+.message.error {
+  background: rgba(239, 68, 68, 0.1);
+  color: #f87171;
+}
+
+.message.cancelled {
+  background: rgba(245, 158, 11, 0.1);
+  color: #fbbf24;
+}
+
+/* Error Section */
+.errorSection {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  color: #f87171;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.errorIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Steps Timeline */
+.stepsTimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.timelineStep {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.timelineMarker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: var(--bg-secondary, #16213e);
+  border: 2px solid var(--border-color, #2a2a4a);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary, #9ca3af);
+  flex-shrink: 0;
+}
+
+.timelineStep.success .timelineMarker {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #10b981;
+}
+
+.timelineStep.error .timelineMarker {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.timelineStep.running .timelineMarker {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: var(--accent-color, #6366f1);
+  color: var(--accent-color, #6366f1);
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+.timelineContent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.timelineName {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.timelineMessage {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.stepProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.stepProgressBar {
+  flex: 1;
+  height: 4px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.stepProgressFill {
+  height: 100%;
+  background: var(--accent-color, #6366f1);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.stepProgress span {
+  font-size: 11px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+/* Footer */
+.footer {
+  display: flex;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #2a2a4a);
+}
+
+.timeInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}

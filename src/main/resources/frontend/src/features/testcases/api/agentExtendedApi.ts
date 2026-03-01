@@ -1,6 +1,21 @@
-import { AgentResult } from './agentExecutionApi';
-
 const BASE_URL = '/api/v1/testcases/agents';
+
+// Base AgentResult type
+export interface BaseAgentResult {
+  status: 'SUCCESS' | 'FAILURE' | 'PARTIAL';
+  output?: unknown;
+  error?: string;
+}
+
+// Extended AgentResult with metrics
+export interface AgentResult extends BaseAgentResult {
+  metrics?: {
+    duration?: number;
+    model?: string;
+    tokensUsed?: number;
+    [key: string]: unknown;
+  };
+}
 
 // ==================== Types ====================
 

@@ -1,6 +1,6 @@
 import { PipelineExecution, PipelineExecutionEvent, PipelineOptions } from '../types';
 
-const API_BASE = '/api/tms';
+const API_BASE = '/api/v1/tms';
 
 // ==================== Pipeline Execution ====================
 

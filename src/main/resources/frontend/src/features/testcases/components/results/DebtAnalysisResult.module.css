@@ -1,0 +1,480 @@
+.container {
+  padding: 16px;
+  background: var(--bg-primary, #1a1a2e);
+  border-radius: 12px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color, #2a2a4a);
+}
+
+.scoreSection {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.scoreCircle {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid;
+}
+
+.scoreCircle.critical {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.scoreCircle.warning {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.scoreCircle.good {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.scoreValue {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.scoreInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.trendUp {
+  color: #ef4444;
+}
+
+.trendDown {
+  color: #10b981;
+}
+
+.trendStable {
+  color: #6b7280;
+}
+
+.statsGrid {
+  display: flex;
+  gap: 24px;
+}
+
+.statItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.statValue {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.statLabel {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+/* Sections */
+.section {
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.criticalIcon {
+  color: #ef4444;
+}
+
+/* Critical Items */
+.criticalList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.criticalCard {
+  padding: 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid;
+}
+
+.criticalCard.highImpact {
+  border-left-color: #ef4444;
+}
+
+.criticalCard.mediumImpact {
+  border-left-color: #f59e0b;
+}
+
+.criticalCard.lowImpact {
+  border-left-color: #3b82f6;
+}
+
+.criticalHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.criticalId {
+  padding: 4px 8px;
+  background: var(--bg-tertiary, #0f0f23);
+  border: 1px solid var(--border-color, #2a2a4a);
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: monospace;
+  color: var(--accent-color, #6366f1);
+  cursor: pointer;
+}
+
+.criticalId:hover {
+  border-color: var(--accent-color, #6366f1);
+}
+
+.criticalTitle {
+  flex: 1;
+  font-weight: 500;
+  color: var(--text-primary, #e0e0e0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.impactBadge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.impactBadge.highImpact {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.impactBadge.mediumImpact {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.impactBadge.lowImpact {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.criticalContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.criticalIssue,
+.criticalRecommendation {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  line-height: 1.5;
+}
+
+.criticalIssue strong,
+.criticalRecommendation strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.fixButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--accent-color, #6366f1);
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  color: white;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.fixButton:hover {
+  background: var(--accent-hover, #4f46e5);
+}
+
+/* Categories */
+.categoriesList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.categoryCard {
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.categoryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.categoryHeader:hover {
+  background: var(--bg-tertiary, #0f0f23);
+}
+
+.categoryInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.expandIcon {
+  color: var(--text-secondary, #9ca3af);
+}
+
+.categoryName {
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.categoryCount {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+  background: var(--bg-tertiary, #0f0f23);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.categoryScore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 150px;
+}
+
+.scoreBar {
+  flex: 1;
+  height: 6px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.scoreBarFill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.scoreBarFill.critical {
+  background: #ef4444;
+}
+
+.scoreBarFill.warning {
+  background: #f59e0b;
+}
+
+.scoreBarFill.good {
+  background: #10b981;
+}
+
+.scoreText {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+  min-width: 24px;
+  text-align: right;
+}
+
+.categoryContent {
+  padding: 16px;
+  border-top: 1px solid var(--border-color, #2a2a4a);
+  background: var(--bg-tertiary, #0f0f23);
+}
+
+.categoryDescription {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.itemsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemCard {
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 6px;
+}
+
+.itemHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.itemId {
+  padding: 2px 6px;
+  background: var(--bg-tertiary, #0f0f23);
+  border: 1px solid var(--border-color, #2a2a4a);
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: monospace;
+  color: var(--accent-color, #6366f1);
+  cursor: pointer;
+}
+
+.itemId:hover {
+  border-color: var(--accent-color, #6366f1);
+}
+
+.effortBadge {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.effortBadge.highEffort {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.effortBadge.mediumEffort {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.effortBadge.lowEffort {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.itemIssue {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  margin-bottom: 6px;
+}
+
+.itemRecommendation {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--accent-color, #6366f1);
+}
+
+/* Priority Actions */
+.actionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+}
+
+.actionPriority {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.priorityNumber {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.actionText {
+  flex: 1;
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  line-height: 1.5;
+}
+
+/* Recommendations */
+.recommendationsList {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.recommendationsList li {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+
+/* Impact classes */
+.highImpact {
+  color: #ef4444;
+}
+
+.mediumImpact {
+  color: #f59e0b;
+}
+
+.lowImpact {
+  color: #3b82f6;
+}

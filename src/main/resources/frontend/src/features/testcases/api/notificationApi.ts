@@ -1,6 +1,6 @@
 import { Notification } from '../types';
 
-const API_BASE = '/api/tms';
+const API_BASE = '/api/v1/tms';
 
 // ==================== Notifications ====================
 

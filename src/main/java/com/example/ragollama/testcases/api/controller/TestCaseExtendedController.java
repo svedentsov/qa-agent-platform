@@ -1,7 +1,12 @@
 package com.example.ragollama.testcases.api.controller;
 
 import com.example.ragollama.testcases.api.dto.ExtendedTestCaseDtos.*;
-import com.example.ragollama.testcases.application.service.*;
+import com.example.ragollama.testcases.application.service.BulkOperationService;
+import com.example.ragollama.testcases.application.service.CloneService;
+import com.example.ragollama.testcases.application.service.FavoriteService;
+import com.example.ragollama.testcases.application.service.FilterService;
+import com.example.ragollama.testcases.application.service.LabelService;
+import com.example.ragollama.testcases.application.service.TestCaseAnalyticsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -196,6 +201,24 @@ public class TestCaseExtendedController {
             @Valid @RequestBody QuickEditRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return cloneService.quickEdit(request, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    // ==================== Analytics ====================
+
+    @GetMapping("/projects/{projectId}/analytics")
+    @Operation(summary = "Получить аналитику проекта")
+    public Mono<ResponseEntity<ProjectAnalyticsResponse>> getProjectAnalytics(@PathVariable UUID projectId) {
+        return analyticsService.getProjectAnalytics(projectId)
+                .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/projects/{projectId}/dashboard")
+    @Operation(summary = "Получить данные для дашборда")
+    public Mono<ResponseEntity<DashboardResponse>> getDashboardData(
+            @PathVariable UUID projectId,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return analyticsService.getDashboard(projectId, userName)
                 .map(ResponseEntity::ok);
     }
 }

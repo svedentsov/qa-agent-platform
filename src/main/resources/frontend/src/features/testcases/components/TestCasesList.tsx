@@ -5,7 +5,7 @@ import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase, TestCaseTypeType, PriorityType, TestCaseStatusType } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
-import { TestCasesTable } from './TestCasesTable';
+import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import { useTableSettings } from './TestCasesTable/useTableSettings';
 import { useTestCasesStore } from '../useTestCasesStore';
@@ -455,7 +455,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     />
                 ) : (
                     <div className={styles.tableWrapper}>
-                        <TestCasesTable
+                        <TestCasesTableNew
                             testCases={filteredTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onDelete={handleDelete}

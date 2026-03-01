@@ -3,6 +3,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TablePaginationProps } from '../types';
 import styles from '../styles/Table.module.css';
 
+// Atoms
+import { PaginationButton } from '../atoms/PaginationButton';
+import { PaginationEllipsis } from '../atoms/PaginationEllipsis';
+import { PaginationInfoDropdown } from '../atoms/PaginationInfoDropdown';
+
 export const TablePagination: React.FC<TablePaginationProps> = ({
   currentPage,
   totalPages,
@@ -51,60 +56,50 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
     return pages;
   };
 
-  if (totalPages <= 1) return null;
-
   return (
     <div className={styles.pagination}>
       <div className={styles.paginationInfo}>
-        <span>
-          {startItem}-{endItem} из {totalItems}
-        </span>
-        <select
-          className={styles.pageSizeSelect}
-          value={pageSize}
-          onChange={(e) => onPageSizeChange(Number(e.target.value))}
-        >
-          {pageSizeOptions.map((size) => (
-            <option key={size} value={size}>
-              {size} / стр
-            </option>
-          ))}
-        </select>
+        <PaginationInfoDropdown
+          startItem={startItem}
+          endItem={endItem}
+          totalItems={totalItems}
+          pageSize={pageSize}
+          pageSizeOptions={pageSizeOptions}
+          onPageSizeChange={onPageSizeChange}
+        />
       </div>
 
       <div className={styles.paginationControls}>
-        <button
-          className={styles.pageBtn}
+        <PaginationButton
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
           title="Предыдущая страница"
         >
           <ChevronLeft size={16} />
-        </button>
+        </PaginationButton>
 
         {getPageNumbers().map((page, index) => (
           <React.Fragment key={index}>
             {page === '...' ? (
-              <span className={styles.ellipsis}>...</span>
+              <PaginationEllipsis />
             ) : (
-              <button
-                className={`${styles.pageBtn} ${currentPage === page ? styles.active : ''}`}
+              <PaginationButton
+                active={currentPage === page}
                 onClick={() => onPageChange(page as number)}
               >
                 {page}
-              </button>
+              </PaginationButton>
             )}
           </React.Fragment>
         ))}
 
-        <button
-          className={styles.pageBtn}
+        <PaginationButton
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
           title="Следующая страница"
         >
           <ChevronRight size={16} />
-        </button>
+        </PaginationButton>
       </div>
     </div>
   );

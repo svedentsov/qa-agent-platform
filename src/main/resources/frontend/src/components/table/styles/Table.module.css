@@ -15,6 +15,7 @@
   overflow: hidden;
   contain: layout style paint;
   min-height: 200px;
+  margin-bottom: 1rem;
 }
 
 /* ============================================
@@ -554,12 +555,13 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 1.5rem;
+  padding: 0 1.5rem;
   border-top: 1px solid hsl(var(--border));
   background-color: hsl(var(--background));
   font-size: 0.8rem;
   color: hsl(var(--muted-foreground));
-  min-height: 36px;
+  height: 40px;
+  box-sizing: border-box;
 }
 
 .paginationInfo {
@@ -568,19 +570,68 @@
   gap: 1rem;
 }
 
-.pageSizeSelect {
-  padding: 0.375rem 0.5rem;
-  background: hsl(var(--background));
+.paginationInfoTrigger {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 0.15s;
+  user-select: none;
+}
+
+.paginationInfoTrigger:hover {
+  background-color: hsl(var(--accent));
+}
+
+.paginationInfoText {
+  white-space: nowrap;
+}
+
+.paginationInfoChevron {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s;
+}
+
+.paginationInfoChevron.open {
+  transform: rotate(180deg);
+}
+
+.pageSizeDropdown {
+  position: fixed;
+  background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 9999;
+  min-width: 100px;
+  overflow: hidden;
+}
+
+.pageSizeOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  background: transparent;
   color: hsl(var(--foreground));
   font-size: 0.875rem;
   cursor: pointer;
+  transition: background-color 0.15s;
+  text-align: left;
 }
 
-.pageSizeSelect:focus {
-  outline: none;
-  border-color: hsl(var(--primary));
+.pageSizeOption:hover {
+  background-color: hsl(var(--accent));
+}
+
+.pageSizeOption.selected {
+  background-color: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
 }
 
 .paginationControls {

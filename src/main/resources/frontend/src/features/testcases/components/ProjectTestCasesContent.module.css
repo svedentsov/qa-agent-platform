@@ -1454,6 +1454,14 @@
     background: hsl(var(--accent));
 }
 
+/* AI Agents Tab Content */
+.agentsTabContent {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 1.5rem;
+}
+
 /* Plans List */
 .plansList {
     display: flex;

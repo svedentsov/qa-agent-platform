@@ -1,17 +1,19 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
-  FiCpu, FiPlay, FiChevronDown, FiChevronRight, FiCheck, FiX,
+  FiCpu, FiPlay, FiChevronDown, FiX,
   FiAlertTriangle, FiZap, FiLayers, FiTarget, FiGitBranch,
-  FiFileText, FiClock, FiShield, FiCheckCircle
+  FiFileText, FiClock, FiShield, FiCheckCircle, FiSettings,
+  FiRepeat, FiTrendingUp, FiMoreVertical
 } from 'react-icons/fi';
 import styles from './AIAgentsPanel.module.css';
-import agentExtendedApi, {
-  GeneratedTestCase,
-  CoverageAnalysis,
-  ClusteringResult,
-  DebtAnalysis,
-  QualityGateResult
-} from '../api/agentExtendedApi';
+import agentExtendedApi from '../api/agentExtendedApi';
+import {
+  AgentExecutionProgress,
+  AgentResultViewer,
+  AgentResult,
+  TestCaseGeneratorModal,
+  GeneratedTestCase
+} from './';
 
 // ==================== Types ====================
 
@@ -24,6 +26,7 @@ interface AgentConfig {
   category: string;
   requiresApproval: boolean;
   params: AgentParam[];
+  resultType: AgentResult['type'];
 }
 
 interface AgentParam {
@@ -35,13 +38,17 @@ interface AgentParam {
   placeholder?: string;
 }
 
-interface AgentResult {
+interface ExecutionRecord {
+  id: string;
   agentId: string;
   agentName: string;
-  status: 'SUCCESS' | 'FAILURE' | 'PENDING';
-  data?: unknown;
-  metrics?: Record<string, unknown>;
-  timestamp: Date;
+  status: 'pending' | 'running' | 'success' | 'error';
+  progress: number;
+  currentStep?: string;
+  result?: AgentResult;
+  startedAt: string;
+  completedAt?: string;
+  error?: string;
 }
 
 interface AIAgentsPanelProps {
@@ -61,6 +68,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Генерация',
     requiresApproval: false,
+    resultType: 'TEST_CASES',
     params: [
       { key: 'testCaseId', label: 'ID тест-кейса', type: 'text', required: true },
     ]
@@ -73,6 +81,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Анализ',
     requiresApproval: false,
+    resultType: 'COVERAGE_ANALYSIS',
     params: [
       { key: 'projectId', label: 'ID проекта', type: 'text' },
       { key: 'testCaseId', label: 'ID тест-кейса', type: 'text' },
@@ -86,6 +95,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Генерация',
     requiresApproval: false,
+    resultType: 'TEST_CASES',
     params: [
       { key: 'requirements', label: 'Требования', type: 'textarea', required: true, placeholder: 'Введите описание требований...' },
       { key: 'targetCount', label: 'Количество тестов', type: 'number', placeholder: 'Оставьте пустым для автоматического определения' },
@@ -111,6 +121,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Генерация',
     requiresApproval: false,
+    resultType: 'TEST_CASES',
     params: [
       { key: 'requirements', label: 'Требования', type: 'textarea', placeholder: 'Описание требований...' },
       { key: 'feature', label: 'Функция', type: 'text', placeholder: 'Название функции' },
@@ -125,6 +136,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Анализ',
     requiresApproval: false,
+    resultType: 'CLUSTERING',
     params: [
       { key: 'projectId', label: 'ID проекта', type: 'text' },
       { key: 'testCaseId', label: 'ID тест-кейса (для поиска похожих)', type: 'text' },
@@ -138,6 +150,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Анализ',
     requiresApproval: false,
+    resultType: 'DEBT_ANALYSIS',
     params: [
       { key: 'projectId', label: 'ID проекта', type: 'text' },
     ]
@@ -150,6 +163,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L3',
     category: 'Трассировка',
     requiresApproval: false,
+    resultType: 'GENERIC',
     params: [
       { key: 'testCaseId', label: 'ID тест-кейса', type: 'text' },
       { key: 'projectId', label: 'ID проекта', type: 'text' },
@@ -164,6 +178,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
     level: 'L4',
     category: 'Контроль качества',
     requiresApproval: true,
+    resultType: 'QUALITY_GATE',
     params: [
       { key: 'projectId', label: 'ID проекта', type: 'text', required: true },
       { key: 'releaseVersion', label: 'Версия релиза', type: 'text', placeholder: 'Например: 1.0.0' },
@@ -180,13 +195,13 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
   testCaseId,
   onTestCasesGenerated
 }) => {
-  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
-    new Set(CATEGORY_ORDER)
-  );
   const [selectedAgent, setSelectedAgent] = useState<AgentConfig | null>(null);
   const [paramValues, setParamValues] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<AgentResult[]>([]);
+  const [executions, setExecutions] = useState<ExecutionRecord[]>([]);
+  const [selectedResult, setSelectedResult] = useState<AgentResult | null>(null);
+  const [showGeneratorModal, setShowGeneratorModal] = useState(false);
+  const [activeView, setActiveView] = useState<'agents' | 'history'>('agents');
+  const [filterCategory, setFilterCategory] = useState<string>('');
 
   // Initialize default values
   React.useEffect(() => {
@@ -198,19 +213,13 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
     }
   }, [projectId, testCaseId]);
 
-  const toggleCategory = useCallback((category: string) => {
-    setExpandedCategories(prev => {
-      const next = new Set(prev);
-      if (next.has(category)) {
-        next.delete(category);
-      } else {
-        next.add(category);
-      }
-      return next;
-    });
-  }, []);
-
   const openAgentModal = useCallback((agent: AgentConfig) => {
+    // Для генератора тест-кейсов открываем специальный модал
+    if (agent.id === 'test-case-generator') {
+      setShowGeneratorModal(true);
+      return;
+    }
+    
     setSelectedAgent(agent);
     // Pre-fill params
     const defaultValues: Record<string, string> = {};
@@ -237,7 +246,28 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
   const executeAgent = useCallback(async () => {
     if (!selectedAgent) return;
 
-    setLoading(true);
+    const executionId = `${selectedAgent.id}-${Date.now()}`;
+    const execution: ExecutionRecord = {
+      id: executionId,
+      agentId: selectedAgent.id,
+      agentName: selectedAgent.name,
+      status: 'running',
+      progress: 0,
+      startedAt: new Date().toISOString(),
+    };
+
+    setExecutions(prev => [execution, ...prev]);
+    closeModal();
+
+    // Simulate progress updates
+    const progressInterval = setInterval(() => {
+      setExecutions(prev => prev.map(e => 
+        e.id === executionId 
+          ? { ...e, progress: Math.min(e.progress + 10, 90) }
+          : e
+      ));
+    }, 500);
+
     try {
       let result;
       const params = { ...paramValues };
@@ -253,16 +283,6 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
           result = await agentExtendedApi.executeCoverageAnalyzer({
             projectId: params.projectId,
             testCaseId: params.testCaseId,
-          });
-          break;
-        case 'test-case-generator':
-          result = await agentExtendedApi.executeTestCaseGenerator({
-            projectId: params.projectId,
-            sourceId: params.sourceId,
-            requirements: params.requirements,
-            targetCount: params.targetCount ? parseInt(params.targetCount) : undefined,
-            testType: params.testType,
-            priority: params.priority,
           });
           break;
         case 'test-designer':
@@ -300,165 +320,270 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
           throw new Error(`Unknown agent: ${selectedAgent.id}`);
       }
 
+      clearInterval(progressInterval);
+
       const agentResult: AgentResult = {
+        id: executionId,
         agentId: selectedAgent.id,
         agentName: selectedAgent.name,
-        status: result.status as 'SUCCESS' | 'FAILURE' | 'PENDING',
-        data: result.output,
-        metrics: result.metrics,
-        timestamp: new Date(),
+        type: selectedAgent.resultType,
+        status: result.status === 'SUCCESS' ? 'SUCCESS' : 'ERROR',
+        output: result.output,
+        metadata: {
+          duration: result.metrics?.duration,
+          model: result.metrics?.model,
+          tokensUsed: result.metrics?.tokensUsed,
+        },
+        executedAt: new Date().toISOString(),
       };
 
-      setResults(prev => [agentResult, ...prev]);
+      setExecutions(prev => prev.map(e => 
+        e.id === executionId 
+          ? { 
+              ...e, 
+              status: 'success', 
+              progress: 100, 
+              result: agentResult,
+              completedAt: new Date().toISOString()
+            }
+          : e
+      ));
 
       // Handle generated test cases
-      if (selectedAgent.id === 'test-case-generator' && result.output) {
-        const output = result.output as { generatedTestCases?: GeneratedTestCase[] };
-        if (output.generatedTestCases && onTestCasesGenerated) {
-          onTestCasesGenerated(output.generatedTestCases);
+      if (result.output) {
+        const output = result.output as { generatedTestCases?: GeneratedTestCase[]; testCases?: GeneratedTestCase[] };
+        const testCases = output.generatedTestCases || output.testCases;
+        if (testCases && onTestCasesGenerated) {
+          onTestCasesGenerated(testCases);
         }
       }
 
-      closeModal();
     } catch (error) {
-      console.error('Agent execution failed:', error);
-      const errorResult: AgentResult = {
-        agentId: selectedAgent.id,
-        agentName: selectedAgent.name,
-        status: 'FAILURE',
-        data: { error: error instanceof Error ? error.message : 'Unknown error' },
-        timestamp: new Date(),
-      };
-      setResults(prev => [errorResult, ...prev]);
-    } finally {
-      setLoading(false);
+      clearInterval(progressInterval);
+      
+      setExecutions(prev => prev.map(e => 
+        e.id === executionId 
+          ? { 
+              ...e, 
+              status: 'error', 
+              progress: 100,
+              error: error instanceof Error ? error.message : 'Unknown error',
+              completedAt: new Date().toISOString()
+            }
+          : e
+      ));
     }
-  }, [selectedAgent, paramValues, onTestCasesGenerated, closeModal]);
+  }, [selectedAgent, paramValues, onTestCasesGenerated]);
 
-  const clearResults = useCallback(() => {
-    setResults([]);
+  const clearHistory = useCallback(() => {
+    setExecutions([]);
   }, []);
 
-  // Group agents by category
-  const agentsByCategory = React.useMemo(() => {
-    const grouped: Record<string, AgentConfig[]> = {};
-    AGENT_CONFIGS.forEach(agent => {
-      if (!grouped[agent.category]) {
-        grouped[agent.category] = [];
-      }
-      grouped[agent.category].push(agent);
-    });
-    return grouped;
-  }, []);
+  const runningExecutions = useMemo(() => 
+    executions.filter(e => e.status === 'running'), 
+    [executions]
+  );
+
+  const completedExecutions = useMemo(() => 
+    executions.filter(e => e.status !== 'running'), 
+    [executions]
+  );
+
+  // Filter agents by category
+  const filteredAgents = useMemo(() => {
+    if (!filterCategory) return AGENT_CONFIGS;
+    return AGENT_CONFIGS.filter(agent => agent.category === filterCategory);
+  }, [filterCategory]);
+
+  // Get category badge color
+  const getCategoryColor = (category: string): string => {
+    switch (category) {
+      case 'Генерация': return 'hsl(142, 76%, 36%)';
+      case 'Анализ': return 'hsl(221, 83%, 53%)';
+      case 'Трассировка': return 'hsl(262, 83%, 58%)';
+      case 'Контроль качества': return 'hsl(25, 95%, 53%)';
+      default: return 'hsl(var(--primary))';
+    }
+  };
 
   return (
     <div className={styles.aiAgentsPanel}>
+      {/* Header */}
       <div className={styles.panelHeader}>
-        <h3 className={styles.panelTitle}>
-          <FiCpu />
-          AI Агенты
-        </h3>
+        <div className={styles.panelTabsRow}>
+          <button 
+            className={`${styles.panelTab} ${activeView === 'agents' ? styles.active : ''}`}
+            onClick={() => setActiveView('agents')}
+          >
+            <FiSettings />
+            Агенты
+          </button>
+          <button 
+            className={`${styles.panelTab} ${activeView === 'history' ? styles.active : ''}`}
+            onClick={() => setActiveView('history')}
+          >
+            <FiRepeat />
+            История
+            {executions.length > 0 && (
+              <span className={styles.badge}>{executions.length}</span>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className={styles.agentCategories}>
-        {CATEGORY_ORDER.map(category => {
-          const agents = agentsByCategory[category];
-          if (!agents || agents.length === 0) return null;
+      {/* Running Executions */}
+      {runningExecutions.length > 0 && (
+        <div className={styles.runningSection}>
+          {runningExecutions.map(execution => (
+            <AgentExecutionProgress
+              key={execution.id}
+              agentName={execution.agentName}
+              status="running"
+              progress={execution.progress}
+              currentStep={execution.currentStep}
+              startedAt={execution.startedAt}
+            />
+          ))}
+        </div>
+      )}
 
-          const isExpanded = expandedCategories.has(category);
-
-          return (
-            <div key={category} className={styles.category}>
-              <div
-                className={styles.categoryHeader}
-                onClick={() => toggleCategory(category)}
+      {/* Agents View - Table */}
+      {activeView === 'agents' && (
+        <div className={styles.tableContainer}>
+          {/* Filter Bar */}
+          <div className={styles.filterBar}>
+            <div className={styles.filterChips}>
+              <button
+                className={`${styles.filterChip} ${!filterCategory ? styles.active : ''}`}
+                onClick={() => setFilterCategory('')}
               >
-                <span className={styles.categoryTitle}>
+                Все
+              </button>
+              {CATEGORY_ORDER.map(category => (
+                <button
+                  key={category}
+                  className={`${styles.filterChip} ${filterCategory === category ? styles.active : ''}`}
+                  onClick={() => setFilterCategory(category)}
+                >
                   {category}
-                  <span className={styles.categoryBadge}>{agents.length}</span>
-                </span>
-                <span className={`${styles.categoryToggle} ${isExpanded ? styles.expanded : ''}`}>
-                  <FiChevronDown />
-                </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className={styles.tableWrapper}>
+            <div className={styles.grid} style={{ gridTemplateColumns: '180px 1fr 100px 80px 60px' }}>
+              {/* Header */}
+              <div className={styles.headerRow}>
+                <div className={styles.headerCell}>Название</div>
+                <div className={styles.headerCell}>Описание</div>
+                <div className={styles.headerCell}>Категория</div>
+                <div className={styles.headerCell}>Уровень</div>
+                <div className={styles.headerCell}></div>
               </div>
 
-              {isExpanded && (
-                <div className={styles.categoryContent}>
-                  {agents.map(agent => (
-                    <div key={agent.id} className={styles.agentCard}>
-                      <div className={styles.agentIcon}>
-                        {agent.icon}
+              {/* Rows */}
+              {filteredAgents.map(agent => (
+                <div key={agent.id} className={styles.tableRow}>
+                  <div className={styles.cell}>
+                    <div className={styles.agentNameCell}>
+                      <span className={styles.agentIconSmall}>{agent.icon}</span>
+                      <span className={styles.agentNameText}>{agent.name}</span>
+                    </div>
+                  </div>
+                  <div className={styles.cell}>
+                    <span className={styles.descriptionText}>{agent.description}</span>
+                  </div>
+                  <div className={styles.cell}>
+                    <span 
+                      className={styles.categoryBadge}
+                      style={{ backgroundColor: getCategoryColor(agent.category) }}
+                    >
+                      {agent.category}
+                    </span>
+                  </div>
+                  <div className={styles.cell}>
+                    <span className={`${styles.levelBadge} ${agent.level === 'L4' ? styles.l4 : ''}`}>
+                      {agent.level}
+                    </span>
+                  </div>
+                  <div className={styles.cell}>
+                    <button
+                      className={styles.runButtonSmall}
+                      onClick={() => openAgentModal(agent)}
+                      title="Запустить"
+                    >
+                      <FiPlay />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* History View */}
+      {activeView === 'history' && (
+        <div className={styles.historySection}>
+          {completedExecutions.length === 0 ? (
+            <div className={styles.emptyHistory}>
+              <FiRepeat className={styles.emptyIcon} />
+              <p>История выполнений пуста</p>
+            </div>
+          ) : (
+            <>
+              <div className={styles.historyHeader}>
+                <span>Выполнения ({completedExecutions.length})</span>
+                <button className={styles.clearButton} onClick={clearHistory}>
+                  Очистить
+                </button>
+              </div>
+              <div className={styles.tableWrapper}>
+                <div className={styles.grid} style={{ gridTemplateColumns: '1fr 100px 120px 60px' }}>
+                  {/* Header */}
+                  <div className={styles.headerRow}>
+                    <div className={styles.headerCell}>Агент</div>
+                    <div className={styles.headerCell}>Статус</div>
+                    <div className={styles.headerCell}>Время</div>
+                    <div className={styles.headerCell}></div>
+                  </div>
+
+                  {/* Rows */}
+                  {completedExecutions.map(execution => (
+                    <div 
+                      key={execution.id} 
+                      className={`${styles.tableRow} ${styles[execution.status]}`}
+                      onClick={() => execution.result && setSelectedResult(execution.result)}
+                    >
+                      <div className={styles.cell}>
+                        <span className={styles.agentNameText}>{execution.agentName}</span>
                       </div>
-                      <div className={styles.agentInfo}>
-                        <div className={styles.agentName}>{agent.name}</div>
-                        <div className={styles.agentDescription}>{agent.description}</div>
-                        <div className={styles.agentMeta}>
-                          <span className={`${styles.agentLevel} ${agent.level === 'L4' ? styles.l4 : ''}`}>
-                            {agent.level}
-                          </span>
-                          {agent.requiresApproval && (
-                            <span className={`${styles.agentLevel} ${styles.requiresApproval}`}>
-                              <FiAlertTriangle /> Требует утверждения
-                            </span>
-                          )}
-                        </div>
+                      <div className={styles.cell}>
+                        <span className={`${styles.statusBadge} ${styles[execution.status]}`}>
+                          {execution.status === 'success' && 'Успешно'}
+                          {execution.status === 'error' && 'Ошибка'}
+                        </span>
                       </div>
-                      <div className={styles.agentActions}>
-                        <button
-                          className={styles.runButton}
-                          onClick={() => openAgentModal(agent)}
-                        >
-                          <FiPlay />
-                          Запустить
-                        </button>
+                      <div className={styles.cell}>
+                        <span className={styles.timeText}>
+                          {new Date(execution.startedAt).toLocaleTimeString('ru-RU')}
+                        </span>
+                      </div>
+                      <div className={styles.cell}>
+                        {execution.result && (
+                          <button className={styles.viewButton} title="Просмотр">
+                            <FiMoreVertical />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Results Section */}
-      {results.length > 0 && (
-        <div className={styles.resultsSection}>
-          <div className={styles.resultsHeader}>
-            <span className={styles.resultsTitle}>Результаты ({results.length})</span>
-            <button className={styles.clearResults} onClick={clearResults}>
-              Очистить
-            </button>
-          </div>
-
-          {results.map((result, index) => (
-            <div key={index} className={styles.resultCard}>
-              <div className={styles.resultHeader}>
-                <span className={styles.resultAgentName}>{result.agentName}</span>
-                <span className={`${styles.resultStatus} ${result.status.toLowerCase()}`}>
-                  {result.status === 'SUCCESS' && <FiCheck />}
-                  {result.status === 'FAILURE' && <FiX />}
-                  {result.status === 'PENDING' && <FiAlertTriangle />}
-                  {result.status}
-                </span>
               </div>
-              <div className={styles.resultContent}>
-                <pre className={styles.resultData}>
-                  {JSON.stringify(result.data, null, 2)}
-                </pre>
-                {result.metrics && Object.keys(result.metrics).length > 0 && (
-                  <div className={styles.resultMetrics}>
-                    {Object.entries(result.metrics).map(([key, value]) => (
-                      <span key={key} className={styles.metricBadge}>
-                        <span className={styles.metricLabel}>{key}:</span>
-                        <span className={styles.metricValue}>{String(value)}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
+            </>
+          )}
         </div>
       )}
 
@@ -522,21 +647,32 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
               <button
                 className={styles.submitButton}
                 onClick={executeAgent}
-                disabled={loading}
               >
-                {loading ? (
-                  <>
-                    <span className={styles.spinner} />
-                    Выполняется...
-                  </>
-                ) : (
-                  <>
-                    <FiPlay />
-                    Запустить
-                  </>
-                )}
+                <FiPlay />
+                Запустить
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Test Case Generator Modal */}
+      <TestCaseGeneratorModal
+        isOpen={showGeneratorModal}
+        onClose={() => setShowGeneratorModal(false)}
+        projectId={projectId}
+        onTestCasesGenerated={onTestCasesGenerated}
+      />
+
+      {/* Result Viewer Modal */}
+      {selectedResult && (
+        <div className={styles.modalOverlay} onClick={() => setSelectedResult(null)}>
+          <div className={styles.resultModal} onClick={e => e.stopPropagation()}>
+            <AgentResultViewer
+              result={selectedResult}
+              onClose={() => setSelectedResult(null)}
+              onSaveTestCases={onTestCasesGenerated}
+            />
           </div>
         </div>
       )}

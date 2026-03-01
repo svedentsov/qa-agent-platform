@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig({
+  root: __dirname,
   plugins: [react()],
   resolve: {
     alias: {
@@ -18,12 +22,12 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../static/assets',
+    outDir: path.resolve(__dirname, '../static/assets'),
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {
       input: {
-        main: './src/main.tsx',
+        main: path.resolve(__dirname, './src/main.tsx'),
       },
       output: {
         entryFileNames: `[name].js`,

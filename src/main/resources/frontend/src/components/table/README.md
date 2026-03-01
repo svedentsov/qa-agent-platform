@@ -10,7 +10,11 @@ components/table/
 │   ├── TableCheckbox.tsx     # Чекбокс для таблицы
 │   ├── TableSortIcon.tsx     # Иконка сортировки
 │   ├── TableCell.tsx         # Ячейка таблицы
-│   └── TableHeaderCell.tsx   # Ячейка заголовка
+│   ├── TableHeaderCell.tsx   # Ячейка заголовка
+│   ├── PaginationButton.tsx  # Кнопка пагинации
+│   ├── PaginationInfo.tsx    # Информация о записях ("1-40 из 140")
+│   ├── PaginationEllipsis.tsx # Многоточие в пагинации
+│   └── PageSizeSelect.tsx    # Выбор размера страницы
 ├── molecules/                # Молекулы - комбинации атомов
 │   ├── TableHeader.tsx       # Заголовок таблицы
 │   ├── TableRow.tsx          # Строка таблицы

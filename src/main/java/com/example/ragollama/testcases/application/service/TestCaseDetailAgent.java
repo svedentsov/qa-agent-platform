@@ -204,6 +204,17 @@ public class TestCaseDetailAgent implements ToolAgent {
                         return Mono.error(new RuntimeException("Ошибка сериализации JSON полей", e));
                     }
 
+                    // Обработка expectedResult - гарантируем, что не будет null
+                    String expectedResult = (String) tcData.get("expectedResult");
+                    if (expectedResult == null || expectedResult.isBlank()) {
+                        // Пытаемся извлечь из последнего шага
+                        if (!steps.isEmpty() && steps.get(steps.size() - 1).expectedResult() != null) {
+                            expectedResult = steps.get(steps.size() - 1).expectedResult();
+                        } else {
+                            expectedResult = "Успешное выполнение тест-кейса";
+                        }
+                    }
+
                     TestCase testCase = TestCase.builder()
                             .projectId(UUID.fromString(projectId))
                             .sourceId(UUID.fromString(sourceId))
@@ -215,7 +226,7 @@ public class TestCaseDetailAgent implements ToolAgent {
                             .status(TestCaseStatus.DRAFT)
                             .preconditions(String.join("\n", preconditions))
                             .stepsJson(Json.of(stepsJson))
-                            .expectedResult((String) tcData.get("expectedResult"))
+                            .expectedResult(expectedResult)
                             .testDataJson(Json.of(testDataJson))
                             .automated(false)
                             .createdBy("test-case-detail-agent")
@@ -243,23 +254,49 @@ public class TestCaseDetailAgent implements ToolAgent {
             Object parsed = objectMapper.readValue(cleanedJson, Object.class);
 
             if (parsed instanceof List<?>) {
-                // Если массив, берем первый элемент
+                // Если массив, ищем первый объект-элемент
                 List<?> list = (List<?>) parsed;
                 if (list.isEmpty()) {
                     throw new IllegalArgumentException("LLM вернул пустой массив");
                 }
-                Object first = list.get(0);
-                if (first instanceof Map<?, ?>) {
-                    return (Map<String, Object>) first;
-                } else {
-                    throw new IllegalArgumentException("Первый элемент массива не является объектом");
+                
+                // Ищем первый элемент, который является Map (объектом)
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?>) {
+                        log.debug("Найден объект в массиве на позиции {}", list.indexOf(item));
+                        return (Map<String, Object>) item;
+                    }
                 }
+                
+                // Если ни одного объекта не найдено, логируем и пробуем создать из первого элемента
+                Object first = list.get(0);
+                log.warn("Массив не содержит объектов. Первый элемент типа: {}, значение: {}", 
+                        first != null ? first.getClass().getSimpleName() : "null",
+                        first != null ? first.toString().substring(0, Math.min(100, first.toString().length())) : "null");
+                
+                // Если первый элемент - строка, возможно это просто название тест-кейса
+                if (first instanceof String str && !str.isBlank()) {
+                    log.info("Создаём тест-кейс из строкового элемента: {}", str.substring(0, Math.min(50, str.length())));
+                    return Map.of(
+                        "title", str,
+                        "type", "POSITIVE",
+                        "steps", List.of(),
+                        "expectedResult", "Успешное выполнение",
+                        "preconditions", List.of()
+                    );
+                }
+                
+                throw new IllegalArgumentException("Массив не содержит объектов-тест-кейсов. Тип первого элемента: " + 
+                        (first != null ? first.getClass().getSimpleName() : "null"));
             } else if (parsed instanceof Map<?, ?>) {
                 // Обычный объект
                 return (Map<String, Object>) parsed;
             } else {
-                throw new IllegalArgumentException("Ответ LLM не является объектом или массивом");
+                throw new IllegalArgumentException("Ответ LLM не является объектом или массивом. Тип: " + 
+                        (parsed != null ? parsed.getClass().getSimpleName() : "null"));
             }
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException("Не удалось распарсить тест-кейс: " + e.getMessage(), e);
         }

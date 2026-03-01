@@ -1,0 +1,281 @@
+.container {
+  background: var(--bg-primary, #1a1a2e);
+  border-radius: 12px;
+  border: 1px solid var(--border-color, #2a2a4a);
+  overflow: hidden;
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--bg-secondary, #16213e);
+  border-bottom: 1px solid var(--border-color, #2a2a4a);
+}
+
+.headerInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.typeIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.headerText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.agentName {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.statusBadge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.statusBadge.success {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.statusBadge.partial {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.statusBadge.error {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 1px solid var(--border-color, #2a2a4a);
+  border-radius: 8px;
+  color: var(--text-secondary, #9ca3af);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.actionButton:hover {
+  border-color: var(--accent-color, #6366f1);
+  color: var(--accent-color, #6366f1);
+}
+
+.copied {
+  color: #10b981;
+}
+
+/* Export Dropdown */
+.exportDropdown {
+  position: relative;
+}
+
+.exportMenu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 4px;
+  background: var(--bg-secondary, #16213e);
+  border: 1px solid var(--border-color, #2a2a4a);
+  border-radius: 8px;
+  padding: 4px;
+  display: none;
+  z-index: 10;
+  min-width: 100px;
+}
+
+.exportDropdown:hover .exportMenu {
+  display: block;
+}
+
+.exportMenu button {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-primary, #e0e0e0);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.exportMenu button:hover {
+  background: var(--bg-tertiary, #0f0f23);
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color, #2a2a4a);
+}
+
+.tab {
+  padding: 12px 20px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary, #9ca3af);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab:hover {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.tab.active {
+  color: var(--accent-color, #6366f1);
+  border-bottom-color: var(--accent-color, #6366f1);
+}
+
+/* Content */
+.content {
+  padding: 20px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.resultContent {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Generic Result */
+.genericResult {
+  padding: 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+}
+
+.jsonOutput {
+  margin: 0;
+  padding: 0;
+  font-family: 'Fira Code', 'Consolas', monospace;
+  font-size: 12px;
+  color: var(--text-primary, #e0e0e0);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Raw Output Section */
+.rawOutputSection {
+  margin-top: 16px;
+  border-top: 1px solid var(--border-color, #2a2a4a);
+  padding-top: 16px;
+}
+
+.rawOutputToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary, #9ca3af);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.rawOutputToggle:hover {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.rawJson {
+  margin: 12px 0 0 0;
+  padding: 16px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 8px;
+  font-family: 'Fira Code', 'Consolas', monospace;
+  font-size: 11px;
+  color: var(--text-secondary, #9ca3af);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Metadata Content */
+.metadataContent {
+  padding: 4px;
+}
+
+.metadataGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.metadataItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+}
+
+.metadataIcon {
+  font-size: 18px;
+  color: var(--accent-color, #6366f1);
+  flex-shrink: 0;
+}
+
+.metadataInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.metadataLabel {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.metadataValue {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary, #e0e0e0);
+  word-break: break-word;
+}

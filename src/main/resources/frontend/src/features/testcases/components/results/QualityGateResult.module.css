@@ -1,0 +1,659 @@
+.container {
+  padding: 16px;
+  background: var(--bg-primary, #1a1a2e);
+  border-radius: 12px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Decision Header */
+.decisionHeader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.decisionHeader.go {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(52, 211, 153, 0.1));
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.decisionHeader.noGo {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(248, 113, 113, 0.1));
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.decisionHeader.conditionalGo {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 191, 36, 0.1));
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.decisionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  font-size: 24px;
+}
+
+.decisionHeader.go .decisionIcon {
+  background: rgba(16, 185, 129, 0.2);
+  color: #10b981;
+}
+
+.decisionHeader.noGo .decisionIcon {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.decisionHeader.conditionalGo .decisionIcon {
+  background: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+}
+
+.decisionContent {
+  flex: 1;
+}
+
+.decisionTitle {
+  margin: 0 0 4px 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.decisionHeader.go .decisionTitle {
+  color: #10b981;
+}
+
+.decisionHeader.noGo .decisionTitle {
+  color: #ef4444;
+}
+
+.decisionHeader.conditionalGo .decisionTitle {
+  color: #f59e0b;
+}
+
+.decisionStats {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.decisionStats strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+.statusBadge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.statusBadge.go {
+  background: rgba(16, 185, 129, 0.2);
+  color: #10b981;
+}
+
+.statusBadge.noGo {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
+.statusBadge.conditionalGo {
+  background: rgba(245, 158, 11, 0.2);
+  color: #f59e0b;
+}
+
+/* Blockers */
+.blockers {
+  margin-bottom: 20px;
+  padding: 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.blockersTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ef4444;
+}
+
+.blockerIcon {
+  color: #ef4444;
+}
+
+.blockersList {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.blockerItem {
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  margin-bottom: 6px;
+}
+
+/* Sections */
+.section {
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Criteria List */
+.criteriaList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.criterionCard {
+  padding: 12px 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid;
+}
+
+.criterionCard.passed {
+  border-left-color: #10b981;
+}
+
+.criterionCard.failed {
+  border-left-color: #ef4444;
+}
+
+.criterionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.criterionName {
+  font-weight: 500;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.passedBadge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.passedBadge.passed {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.passedBadge.failed {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.criterionValues {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.valueItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.valueLabel {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.valueNumber {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.valueNumber.excellent {
+  color: #10b981;
+}
+
+.valueNumber.good {
+  color: #22c55e;
+}
+
+.valueNumber.moderate {
+  color: #f59e0b;
+}
+
+.valueNumber.poor {
+  color: #ef4444;
+}
+
+.arrow {
+  color: var(--text-secondary, #9ca3af);
+}
+
+.weightBadge {
+  margin-left: auto;
+  padding: 2px 8px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.criterionNotes {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+  font-style: italic;
+}
+
+/* Risk Assessment */
+.riskOverview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.riskOverview.critical {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.riskOverview.high {
+  background: rgba(249, 115, 22, 0.2);
+  border: 1px solid rgba(249, 115, 22, 0.3);
+}
+
+.riskOverview.medium {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.riskOverview.low {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.riskLabel {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.riskValue {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.riskOverview.critical .riskValue {
+  color: #f87171;
+}
+
+.riskOverview.high .riskValue {
+  color: #fb923c;
+}
+
+.riskOverview.medium .riskValue {
+  color: #fbbf24;
+}
+
+.riskOverview.low .riskValue {
+  color: #34d399;
+}
+
+.risksList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.riskCard {
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid;
+}
+
+.riskCard.critical {
+  border-left-color: #ef4444;
+}
+
+.riskCard.high {
+  border-left-color: #f97316;
+}
+
+.riskCard.medium {
+  border-left-color: #f59e0b;
+}
+
+.riskCard.low {
+  border-left-color: #10b981;
+}
+
+.riskHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.riskArea {
+  font-weight: 500;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.severityBadge {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.severityBadge.critical {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.severityBadge.high {
+  background: rgba(249, 115, 22, 0.2);
+  color: #fb923c;
+}
+
+.severityBadge.medium {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.severityBadge.low {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.riskContent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.riskDescription {
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.riskMitigation {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.riskMitigation strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Conditions */
+.conditionsList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conditionItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.conditionItem svg {
+  color: #f59e0b;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Recommendations */
+.recommendationsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recommendationCard {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 8px;
+  border-left: 3px solid;
+}
+
+.recommendationCard.highPriority {
+  border-left-color: #ef4444;
+}
+
+.recommendationCard.mediumPriority {
+  border-left-color: #f59e0b;
+}
+
+.recommendationCard.lowPriority {
+  border-left-color: #3b82f6;
+}
+
+.recommendationPriority {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  height: fit-content;
+}
+
+.highPriority .recommendationPriority {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.mediumPriority .recommendationPriority {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.lowPriority .recommendationPriority {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.recommendationContent {
+  flex: 1;
+}
+
+.recommendationText {
+  font-size: 13px;
+  color: var(--text-primary, #e0e0e0);
+  margin-bottom: 4px;
+}
+
+.recommendationImpact {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.recommendationImpact strong {
+  color: var(--text-primary, #e0e0e0);
+}
+
+/* Sign Off */
+.signOff {
+  padding: 16px;
+  background: var(--bg-secondary, #16213e);
+  border-radius: 12px;
+  border: 1px solid var(--border-color, #2a2a4a);
+}
+
+.signOffHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.signOffTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.confidenceBar {
+  position: relative;
+  width: 150px;
+  height: 8px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 4px;
+  overflow: visible;
+}
+
+.confidenceFill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.confidenceFill.excellent {
+  background: #10b981;
+}
+
+.confidenceFill.good {
+  background: #22c55e;
+}
+
+.confidenceFill.moderate {
+  background: #f59e0b;
+}
+
+.confidenceFill.poor {
+  background: #ef4444;
+}
+
+.confidenceValue {
+  position: absolute;
+  right: 0;
+  top: -20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nextSteps {
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.nextSteps strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text-primary, #e0e0e0);
+}
+
+.nextSteps ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.nextSteps li {
+  margin-bottom: 4px;
+}
+
+.signOffActions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rejectButton {
+  background: transparent;
+  border: 1px solid var(--border-color, #2a2a4a);
+  color: var(--text-secondary, #9ca3af);
+}
+
+.rejectButton:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.approveButton {
+  background: var(--accent-color, #6366f1);
+  color: white;
+}
+
+.approveButton:hover:not(:disabled) {
+  background: var(--accent-hover, #4f46e5);
+}
+
+.approveButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Severity classes */
+.critical {
+  color: #ef4444;
+}
+
+.high {
+  color: #f97316;
+}
+
+.medium {
+  color: #f59e0b;
+}
+
+.low {
+  color: #10b981;
+}
