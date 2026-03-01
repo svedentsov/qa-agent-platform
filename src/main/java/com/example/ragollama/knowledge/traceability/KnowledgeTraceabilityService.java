@@ -1,7 +1,7 @@
 package com.example.ragollama.knowledge.traceability;
 
-import com.example.ragollama.testcases.domain.entity.TestCase;
-import com.example.ragollama.testcases.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.entity.TestCase;
+import com.example.ragollama.tms.domain.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

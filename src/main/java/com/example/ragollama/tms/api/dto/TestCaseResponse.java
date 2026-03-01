@@ -1,0 +1,34 @@
+package com.example.ragollama.tms.api.dto;
+
+import com.example.ragollama.tms.domain.model.Priority;
+import com.example.ragollama.tms.domain.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.model.TestType;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public record TestCaseResponse(
+        UUID id,
+        UUID projectId,
+        UUID sourceId,
+        UUID checklistDraftId,
+        String title,
+        String description,
+        TestType type,
+        Priority priority,
+        TestCaseStatus status,
+        String preconditions,
+        List<TestCaseStep> steps,
+        String expectedResult,
+        Map<String, Object> testData,
+        boolean automated,
+        UUID automatedTestId,
+        String createdBy,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt,
+        String approvedBy,
+        OffsetDateTime approvedAt
+) {
+}

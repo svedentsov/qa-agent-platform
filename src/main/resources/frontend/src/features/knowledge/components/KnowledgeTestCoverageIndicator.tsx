@@ -142,7 +142,7 @@ export const KnowledgeTestRelationsList: React.FC<KnowledgeTestRelationsListProp
             </div>
             <div className={styles.relationActions}>
               <a 
-                href={`/testcases/${testCase.id}`} 
+                href=../tms/${testCase.id}`} 
                 className={styles.viewLink}
                 target="_blank"
                 rel="noopener noreferrer"

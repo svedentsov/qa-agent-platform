@@ -1,0 +1,405 @@
+/* Grid Container - обёртка с пагинацией */
+.gridContainer {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Grid Container - одна карточка на строку */
+.grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 1.5rem;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Item Card - стиль как в DraftDetailPage */
+.itemCard {
+    display: flex;
+    gap: 16px;
+    padding: 16px;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+}
+
+.itemCard:hover {
+    border-color: hsl(var(--primary) / 0.3);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* Item Content */
+.itemContent {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Item Header */
+.itemHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+/* Item Title */
+.itemTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    flex: 1;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.itemTitle:hover {
+    text-decoration: underline;
+}
+
+/* Item Tags */
+.itemTags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+/* Type Badge */
+.typeBadge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.typePositive {
+    background: hsl(142 76% 36% / 0.15);
+    color: hsl(142 76% 36%);
+}
+
+.typeNegative {
+    background: hsl(0 72% 51% / 0.15);
+    color: hsl(0 72% 51%);
+}
+
+.typeEdgeCase {
+    background: hsl(38 92% 50% / 0.15);
+    color: hsl(38 92% 50%);
+}
+
+/* Priority Badge */
+.priorityBadge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.priorityHigh {
+    background: hsl(var(--destructive) / 0.15);
+    color: hsl(var(--destructive));
+}
+
+.priorityMedium {
+    background: hsl(38 92% 50% / 0.15);
+    color: hsl(38 92% 50%);
+}
+
+.priorityLow {
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+}
+
+/* Status Badge */
+.statusBadge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    background: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+}
+
+/* Item Description */
+.itemDescription {
+    margin: 0;
+    font-size: 14px;
+    color: hsl(var(--muted-foreground));
+    line-height: 1.5;
+}
+
+/* Steps Section - такой же стиль как itemDescription */
+.stepsSection {
+    margin-top: 4px;
+}
+
+.stepsList {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.stepItem {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 14px;
+    color: hsl(var(--muted-foreground));
+    line-height: 1.5;
+}
+
+.stepNumber {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.stepText {
+    color: hsl(var(--muted-foreground));
+    line-height: 1.5;
+}
+
+.moreSteps {
+    font-size: 12px;
+    color: hsl(var(--muted-foreground));
+    padding-left: 20px;
+}
+
+/* Item Footer */
+.itemFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.footerLeft {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.footerRight {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.stepsCount {
+    font-size: 12px;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.3);
+    padding: 2px 8px;
+    border-radius: var(--radius);
+}
+
+.metaInfo {
+    font-size: 12px;
+    color: hsl(var(--muted-foreground));
+}
+
+.metaLabel {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.7;
+}
+
+/* Empty State */
+.emptyGrid {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem;
+    color: hsl(var(--muted-foreground));
+    text-align: center;
+}
+
+/* Pagination Footer */
+.pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    font-size: 0.8rem;
+    color: hsl(var(--muted-foreground));
+    height: 40px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.paginationInfo {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.paginationInfoTrigger {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color 0.15s;
+    user-select: none;
+}
+
+.paginationInfoTrigger:hover {
+    background-color: hsl(var(--accent));
+}
+
+.paginationInfoText {
+    white-space: nowrap;
+}
+
+.paginationInfoChevron {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.2s;
+}
+
+.paginationInfoChevron.open {
+    transform: rotate(180deg);
+}
+
+.pageSizeDropdown {
+    position: fixed;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 100px;
+    overflow: hidden;
+}
+
+.pageSizeOption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.pageSizeOption:hover {
+    background-color: hsl(var(--accent));
+}
+
+.pageSizeOption.selected {
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+}
+
+.paginationControls {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.pageBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 0.5rem;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.pageBtn:hover:not(:disabled) {
+    background: hsl(var(--accent));
+}
+
+.pageBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pageBtn.active {
+    background: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.ellipsis {
+    padding: 0 0.5rem;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .grid {
+        padding: 0 1rem;
+    }
+    
+    .itemHeader {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .itemTags {
+        align-self: flex-start;
+    }
+    
+    .itemFooter {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+    
+    .footerRight {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+
+    .pagination {
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+        height: auto;
+    }
+
+    .paginationInfo {
+        width: 100%;
+        justify-content: space-between;
+    }
+}

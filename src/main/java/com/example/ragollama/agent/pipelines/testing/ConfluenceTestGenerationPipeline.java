@@ -3,7 +3,7 @@ package com.example.ragollama.agent.pipelines.testing;
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.integrations.domain.ConfluenceFetcherAgent;
-import com.example.ragollama.agent.testanalysis.domain.TestCaseGeneratorAgent;
+import com.example.ragollama.tms.application.service.agents.TestCaseGeneratorAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

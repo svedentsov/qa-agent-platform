@@ -97,7 +97,7 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
 
   // Переход к тест-кейсу
   const goToTestCase = (testCaseId: string) => {
-    navigate(`/testcases/${testCaseId}`);
+    navigate(`/tms/${testCaseId}`);
   };
 
   // Экспорт в CSV

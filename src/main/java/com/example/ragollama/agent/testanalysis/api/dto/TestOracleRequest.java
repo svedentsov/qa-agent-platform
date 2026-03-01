@@ -1,7 +1,7 @@
 package com.example.ragollama.agent.testanalysis.api.dto;
 
 import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.testanalysis.model.GeneratedTestCase;
+import com.example.ragollama.tms.domain.model.GeneratedTestCase;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

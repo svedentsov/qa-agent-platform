@@ -1,18 +1,16 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ColumnDef, TableSettings, DEFAULT_PAGE_SIZE } from '../types';
+import { ColumnDef, TableSettings } from '../types';
 
 const STORAGE_KEY_PREFIX = 'table-settings-';
 
 export function useTableSettings<T>(
   tableId: string,
-  defaultColumns: ColumnDef<T>[],
-  defaultPageSize: number = DEFAULT_PAGE_SIZE
+  defaultColumns: ColumnDef<T>[]
 ) {
   const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
 
   const [settings, setSettings] = useState<TableSettings>(() => ({
     columns: defaultColumns,
-    pageSize: defaultPageSize,
   }));
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -67,13 +65,8 @@ export function useTableSettings<T>(
   const resetSettings = useCallback(() => {
     setSettings({
       columns: defaultColumns,
-      pageSize: defaultPageSize,
     });
-  }, [defaultColumns, defaultPageSize]);
-
-  const setPageSize = useCallback((pageSize: number) => {
-    setSettings(prev => ({ ...prev, pageSize }));
-  }, []);
+  }, [defaultColumns]);
 
   const visibleColumns = useMemo(
     () => settings.columns.filter(col => col.visible).sort((a, b) => a.order - b.order),
@@ -88,8 +81,6 @@ export function useTableSettings<T>(
   return {
     columns: settings.columns,
     visibleColumns,
-    pageSize: settings.pageSize,
-    setPageSize,
     isLoaded,
     toggleColumnVisibility,
     moveColumn,

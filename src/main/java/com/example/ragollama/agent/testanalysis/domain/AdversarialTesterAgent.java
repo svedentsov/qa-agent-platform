@@ -1,7 +1,7 @@
 package com.example.ragollama.agent.testanalysis.domain;
 
 import com.example.ragollama.agent.*;
-import com.example.ragollama.agent.testanalysis.model.GeneratedTestCase;
+import com.example.ragollama.tms.domain.model.GeneratedTestCase;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;

@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.testanalysis.domain;
 
-import com.example.ragollama.agent.testanalysis.model.DeduplicationResult;
+import com.example.ragollama.tms.domain.model.DeduplicationResult;
 import com.example.ragollama.rag.agent.QueryProcessingPipeline;
 import com.example.ragollama.rag.retrieval.HybridRetrievalStrategy;
 import com.example.ragollama.rag.retrieval.RetrievalProperties;

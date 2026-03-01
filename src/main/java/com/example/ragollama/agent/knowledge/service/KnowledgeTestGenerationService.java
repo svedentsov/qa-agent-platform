@@ -7,7 +7,7 @@ import com.example.ragollama.agent.knowledge.domain.KnowledgeToTestAgent;
 import com.example.ragollama.agent.knowledge.model.ExtractedRequirement;
 import com.example.ragollama.agent.testanalysis.model.TestCase;
 import com.example.ragollama.knowledge.traceability.KnowledgeTraceabilityService;
-import com.example.ragollama.testcases.application.service.TestCaseManagementService;
+import com.example.ragollama.tms.application.service.TestCaseManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

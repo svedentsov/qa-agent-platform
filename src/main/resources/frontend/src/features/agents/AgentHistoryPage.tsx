@@ -201,7 +201,7 @@ export const AgentHistoryPage: FC = () => {
 
     // Переход к странице тест-кейса
     const goToTestCase = (tcId: string) => {
-        navigate(`/testcases/${tcId}`);
+        navigate(`/tms/${tcId}`);
     };
 
     // Сброс фильтра по тест-кейсу

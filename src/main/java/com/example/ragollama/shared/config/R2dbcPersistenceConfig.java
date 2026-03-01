@@ -58,7 +58,7 @@ import java.util.Optional;
         "com.example.ragollama.knowledge.domain",
         "com.example.ragollama.knowledge.repository",
         "com.example.ragollama.knowledge.traceability",
-        "com.example.ragollama.testcases.domain"})
+        "com.example.ragollama.tms.domain"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor

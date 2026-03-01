@@ -11,7 +11,7 @@ import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.knowledge.traceability.KnowledgeTestRelation;
 import com.example.ragollama.knowledge.traceability.KnowledgeTraceabilityService;
-import com.example.ragollama.testcases.application.service.TestCaseManagementService;
+import com.example.ragollama.tms.application.service.TestCaseManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

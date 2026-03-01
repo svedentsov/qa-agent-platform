@@ -3,7 +3,7 @@ import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, Clipb
 import { useRouter } from '../hooks/useRouter';
 import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
-import { useTestCasesStore } from '../features/testcases/useTestCasesStore';
+import { useTestCasesStore } from '../features/tms/useTestCasesStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';

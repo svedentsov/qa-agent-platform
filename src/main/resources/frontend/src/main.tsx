@@ -14,7 +14,7 @@ import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
 import { KnowledgeBasePage } from './features/knowledge';
-import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/testcases';
+import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 
 import { ChatPage } from './features/chat/ChatPage';
 

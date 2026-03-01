@@ -2,13 +2,13 @@ package com.example.ragollama.web;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.testanalysis.domain.TestCaseGeneratorAgent;
+import com.example.ragollama.tms.application.service.agents.TestCaseGeneratorAgent;
 import com.example.ragollama.agent.testanalysis.model.TestCase;
 import com.example.ragollama.ingestion.ContentExtractionService;
 import com.example.ragollama.knowledge.traceability.KnowledgeTraceabilityService;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
-import com.example.ragollama.testcases.api.dto.SourceResponse;
-import com.example.ragollama.testcases.application.service.TestCaseManagementService;
+import com.example.ragollama.tms.api.dto.SourceResponse;
+import com.example.ragollama.tms.application.service.TestCaseManagementService;
 import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
 import com.example.ragollama.web.dto.GenerateTestsFromFileRequest;
 import lombok.RequiredArgsConstructor;

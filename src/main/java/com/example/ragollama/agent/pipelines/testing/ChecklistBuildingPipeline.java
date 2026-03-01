@@ -4,7 +4,7 @@ import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
 import com.example.ragollama.agent.analytics.domain.ImpactAnalyzerAgent;
 import com.example.ragollama.agent.git.domain.GitInspectorAgent;
-import com.example.ragollama.agent.testanalysis.domain.ChecklistBuilderAgent;
+import com.example.ragollama.tms.application.service.agents.ChecklistBuilderAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

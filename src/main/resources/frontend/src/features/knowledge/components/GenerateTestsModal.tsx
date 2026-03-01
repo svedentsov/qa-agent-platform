@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Play, Loader2, FileText, File, Settings, Link } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { UnifiedItem } from '../types';
-import { TestCaseProject } from '../../testcases/types';
-import * as testCaseApi from '../../testcases/api/testCaseApi';
+import { TestCaseProject } from '../../tms/types';
+import * as testCaseApi from '../../tms/api/testCaseApi';
 import { generateTestsFromFile, api } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { 

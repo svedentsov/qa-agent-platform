@@ -19,7 +19,6 @@ export interface ColumnDef<T = unknown> {
 
 export interface TableSettings {
   columns: ColumnDef[];
-  pageSize: number;
 }
 
 export interface TableCheckboxProps {
@@ -82,16 +81,6 @@ export interface TableRowProps<T = unknown> {
   getItemId: (item: T) => string;
 }
 
-export interface TablePaginationProps {
-  currentPage: number;
-  totalPages: number;
-  pageSize: number;
-  totalItems: number;
-  pageSizeOptions: number[];
-  onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
-}
-
 export interface TableColumnSettingsProps {
   columns: ColumnDef[];
   onToggleVisibility: (key: string) => void;
@@ -125,9 +114,6 @@ export interface DataTableProps<T = unknown> {
   isIndeterminate?: boolean;
   sortState?: SortState;
   onSort?: (field: string) => void;
-  pageSize?: number;
-  pageSizeOptions?: number[];
-  onPageSizeChange?: (size: number) => void;
   renderActions?: (item: T) => React.ReactNode;
   renderColumnSettings?: () => React.ReactNode;
   columnSettings?: {
@@ -140,9 +126,6 @@ export interface DataTableProps<T = unknown> {
   emptyMessage?: string;
   className?: string;
 }
-
-export const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
-export const DEFAULT_PAGE_SIZE = 25;
 
 // Ширина столбца с чекбоксом (18px чекбокс + 16px отступы с каждой стороны = 50px)
 export const CHECKBOX_COLUMN_WIDTH = '50px';

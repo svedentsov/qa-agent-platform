@@ -118,7 +118,7 @@ export const deleteRelationBetween = async (
 export const getLinkedTestCases = async (
   knowledgePageId: string
 ): Promise<KnowledgeTestRelationWithTestCase[]> => {
-  const response = await api.get<KnowledgeTestRelationWithTestCase[]>(`/knowledge/traceability/knowledge/${knowledgePageId}/testcases`);
+  const response = await api.get<KnowledgeTestRelationWithTestCase[]>(`/knowledge/traceability/knowledge/${knowledgePageId}/test-cases`);
   return response.data;
 };
 

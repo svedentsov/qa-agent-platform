@@ -2,7 +2,7 @@ package com.example.ragollama.agent.pipelines.testing;
 
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.testcases.application.service.TestCaseDraftAgent;
+import com.example.ragollama.tms.application.service.TestCaseDraftAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
