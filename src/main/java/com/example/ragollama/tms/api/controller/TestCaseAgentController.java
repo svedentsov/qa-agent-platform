@@ -4,7 +4,6 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.history.AgentExecutionHistory;
 import com.example.ragollama.agent.history.AgentExecutionHistoryService;
-import com.example.ragollama.tms.application.dto.AgentExecutionResult;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
 import com.example.ragollama.tms.application.service.AgentExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,10 +20,10 @@ import java.util.UUID;
 
 /**
  * REST контроллер для AI-агентов, работающих с тест-кейсами.
- * 
+ * <p>
  * Рефакторинг: наследует AbstractAgentController для унификации запуска агентов.
  * Использует AgentContextBuilder для создания контекста.
- * 
+ *
  * @see AbstractAgentController
  * @see AgentContextBuilder
  */
@@ -49,7 +48,7 @@ public class TestCaseAgentController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> runReviewAgent(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.forTestCase(id);
         return executeWithContext("test-case-reviewer", context);
     }
@@ -61,13 +60,13 @@ public class TestCaseAgentController extends AbstractAgentController {
             @RequestParam(defaultValue = "0.7") double minSimilarity,
             @RequestParam(defaultValue = "10") int maxResults,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.create(
                 AgentContextBuilder.Params.create()
                         .testCaseId(id)
                         .input("minSimilarity", minSimilarity)
                         .input("maxResults", maxResults));
-        
+
         return executeWithContext("test-case-similarity", context);
     }
 
@@ -76,7 +75,7 @@ public class TestCaseAgentController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> analyzePriority(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.forTestCase(id);
         return executeWithContext("test-case-prioritizer", context);
     }
@@ -86,7 +85,7 @@ public class TestCaseAgentController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> suggestTags(
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.forTestCase(id);
         return executeWithContext("test-case-smart-tagger", context);
     }
@@ -97,7 +96,7 @@ public class TestCaseAgentController extends AbstractAgentController {
             @PathVariable UUID id,
             @RequestBody List<UUID> relatedTestCaseIds,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.forDependencyAnalysis(id, relatedTestCaseIds);
         return executeWithContext("test-case-dependency-analyzer", context);
     }
@@ -108,7 +107,7 @@ public class TestCaseAgentController extends AbstractAgentController {
             @PathVariable UUID projectId,
             @RequestParam(defaultValue = "0.85") double threshold,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         AgentContext context = contextBuilder.forDeduplication(projectId, threshold);
         return executeWithContext("test-case-deduplicator", context);
     }

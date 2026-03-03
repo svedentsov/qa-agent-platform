@@ -33,11 +33,6 @@ public class CiTriggerAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
         String jobName = (String) context.payload().get("jobName");

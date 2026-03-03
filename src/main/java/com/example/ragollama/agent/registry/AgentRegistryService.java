@@ -88,7 +88,6 @@ public class AgentRegistryService {
         AgentLevel level = (metadata != null) ? metadata.level() : AgentLevel.L2;
         AgentCategory category = (metadata != null) ? metadata.category() : AgentCategory.ANALYTICS;
         List<String> tags = (metadata != null) ? Arrays.asList(metadata.tags()) : List.of();
-        boolean requiresApproval = agent.requiresApproval();
 
         return new AgentDefinition(
                 agent.getName(),
@@ -97,7 +96,6 @@ public class AgentRegistryService {
                 level,
                 category,
                 tags,
-                requiresApproval,
                 null,  // lastRunAt - will be populated from history
                 null,  // createdAt
                 null   // updatedAt

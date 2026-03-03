@@ -12,6 +12,7 @@ export * as testCaseExtendedApi from './api/testCaseExtendedApi';
 export * as agentCollaborationApi from './api/agentCollaborationApi';
 export * as agentIntegrationApi from './api/agentIntegrationApi';
 export * as agentExtendedApi from './api/agentExtendedApi';
+export * as conversationalDataApi from './api/conversationalDataApi';
 
 // Store
 export { useTestCasesStore } from './useTestCasesStore';
@@ -37,6 +38,8 @@ export { CollaborationDashboard } from './components/CollaborationDashboard';
 export { AssignAgentsPanel } from './components/AssignAgentsPanel';
 export { AgentNotificationsPanel } from './components/AgentNotificationsPanel';
 export { default as AIAgentsPanel } from './components/AIAgentsPanel';
+export { ConversationalDataGenerator } from './components/ConversationalDataGenerator';
+export { ConversationalDataModal } from './components/ConversationalDataModal';
 
 // Pages
 export { TestCasesPage } from './pages/TestCasesPage';

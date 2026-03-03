@@ -26,14 +26,6 @@ import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent: Анализирует покрытие тестами по требованиям, коду и рискам.
- * <p>
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder и AgentResultBuilder.
- *
- * @see AbstractLlmAgent
- * @see TestCaseStatisticsCollector
- * @see AgentPromptBuilder
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -41,8 +33,7 @@ import java.util.stream.Collectors;
         name = "test-coverage-analyzer",
         description = "Анализирует покрытие тестами и выявляет пробелы",
         level = AgentLevel.L3,
-        categories = {"TESTING", "ANALYSIS", "QUALITY"},
-        requiresApproval = false)
+        categories = {"TESTING", "ANALYSIS", "QUALITY"})
 public class TestCoverageAnalyzerAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

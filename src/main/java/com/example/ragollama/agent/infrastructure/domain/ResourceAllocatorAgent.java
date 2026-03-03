@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.infrastructure.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.infrastructure.model.ResourceAllocation;
 import com.example.ragollama.agent.infrastructure.tools.ResourceOptimizer;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +24,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "InfrastructureTools", description = "Инструменты для управления инфраструктурой.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"resource-allocation", "optimization", "kubernetes", "cost"})
-@RequiresApproval(false)
 @RequiredArgsConstructor
 public class ResourceAllocatorAgent implements ToolAgent {
 

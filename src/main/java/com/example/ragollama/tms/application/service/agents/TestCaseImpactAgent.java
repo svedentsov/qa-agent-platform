@@ -6,8 +6,8 @@ import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.example.ragollama.tms.application.dto.agent.results.AgentResults.ImpactResult;
 import com.example.ragollama.tms.application.dto.agent.results.AgentResults.ImpactRecommendation;
+import com.example.ragollama.tms.application.dto.agent.results.AgentResults.ImpactResult;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.support.AgentPromptBuilder;
 import com.example.ragollama.tms.domain.entity.TestCase;
@@ -19,20 +19,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent: Анализирует изменения в коде и определяет какие тест-кейсы могут быть затронуты.
- * 
- * Мигрирован на AbstractLlmAgent для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder и AgentResultBuilder.
- * 
- * @see AbstractLlmAgent
- * @see AgentPromptBuilder
- * @see ImpactResult
- * @see ImpactRecommendation
  */
 @Slf4j
 @Component
@@ -40,9 +31,7 @@ import java.util.stream.Collectors;
         name = "test-case-impact",
         description = "Анализирует изменения в коде и определяет затронутые тест-кейсы",
         level = AgentLevel.L3,
-        categories = {"TESTING", "IMPACT_ANALYSIS", "REGRESSION"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "IMPACT_ANALYSIS", "REGRESSION"})
 public class TestCaseImpactAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

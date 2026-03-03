@@ -56,17 +56,17 @@ public class AgentContextBuilder {
      * Создаёт контекст для генерации тест-кейсов с дополнительными параметрами.
      */
     public AgentContext forGeneration(
-            UUID projectId, 
+            UUID projectId,
             UUID sourceId,
-            String requirements, 
+            String requirements,
             Integer targetCount,
             String testType,
             String priority) {
-        
+
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId)
                 .input("requirements", requirements);
-        
+
         if (sourceId != null) {
             builder.input("sourceId", sourceId);
         }
@@ -79,7 +79,7 @@ public class AgentContextBuilder {
         if (priority != null) {
             builder.input("priority", priority);
         }
-        
+
         return builder.build();
     }
 
@@ -89,11 +89,11 @@ public class AgentContextBuilder {
     public AgentContext forQualityGate(UUID projectId, String releaseVersion) {
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId);
-        
+
         if (releaseVersion != null) {
             builder.input("releaseVersion", releaseVersion);
         }
-        
+
         return builder.build();
     }
 
@@ -101,20 +101,20 @@ public class AgentContextBuilder {
      * Создаёт контекст для анализа качества с критериями.
      */
     public AgentContext forQualityGate(
-            UUID projectId, 
-            String releaseVersion, 
+            UUID projectId,
+            String releaseVersion,
             Map<String, Object> qualityCriteria) {
-        
+
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId);
-        
+
         if (releaseVersion != null) {
             builder.input("releaseVersion", releaseVersion);
         }
         if (qualityCriteria != null && !qualityCriteria.isEmpty()) {
             builder.input("qualityCriteria", qualityCriteria);
         }
-        
+
         return builder.build();
     }
 
@@ -154,7 +154,7 @@ public class AgentContextBuilder {
      */
     public AgentContext forRequirementTracing(UUID testCaseId, UUID projectId, String requirements) {
         AgentContext.Builder builder = AgentContext.builder();
-        
+
         if (testCaseId != null) {
             builder.input("testCaseId", testCaseId);
         }
@@ -164,7 +164,7 @@ public class AgentContextBuilder {
         if (requirements != null) {
             builder.input("requirements", requirements);
         }
-        
+
         return builder.build();
     }
 
@@ -173,7 +173,7 @@ public class AgentContextBuilder {
      */
     public AgentContext forTestDesign(String requirements, String feature, String userStory) {
         AgentContext.Builder builder = AgentContext.builder();
-        
+
         if (requirements != null) {
             builder.input("requirements", requirements);
         }
@@ -183,7 +183,7 @@ public class AgentContextBuilder {
         if (userStory != null) {
             builder.input("userStory", userStory);
         }
-        
+
         return builder.build();
     }
 
@@ -215,11 +215,11 @@ public class AgentContextBuilder {
     public AgentContext forCoverageAnalysis(UUID projectId, UUID testCaseId) {
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId);
-        
+
         if (testCaseId != null) {
             builder.input("testCaseId", testCaseId);
         }
-        
+
         return builder.build();
     }
 
@@ -238,11 +238,11 @@ public class AgentContextBuilder {
     public AgentContext forImpactAnalysis(UUID projectId, java.util.List<String> changedFiles) {
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId);
-        
+
         if (changedFiles != null && !changedFiles.isEmpty()) {
             builder.input("changedFiles", changedFiles);
         }
-        
+
         return builder.build();
     }
 
@@ -250,14 +250,14 @@ public class AgentContextBuilder {
      * Создаёт контекст для анализа влияния с детальными изменениями.
      */
     public AgentContext forImpactAnalysis(
-            UUID projectId, 
+            UUID projectId,
             java.util.List<String> changedFiles,
             Map<String, Object> codeChanges,
             String analysisType) {
-        
+
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId);
-        
+
         if (changedFiles != null && !changedFiles.isEmpty()) {
             builder.input("changedFiles", changedFiles);
         }
@@ -267,7 +267,7 @@ public class AgentContextBuilder {
         if (analysisType != null) {
             builder.input("analysisType", analysisType);
         }
-        
+
         return builder.build();
     }
 
@@ -277,11 +277,11 @@ public class AgentContextBuilder {
     public AgentContext forPriorityAnalysis(UUID testCaseId, UUID projectId) {
         AgentContext.Builder builder = AgentContext.builder()
                 .input("testCaseId", testCaseId);
-        
+
         if (projectId != null) {
             builder.input("projectId", projectId);
         }
-        
+
         return builder.build();
     }
 
@@ -291,11 +291,11 @@ public class AgentContextBuilder {
     public AgentContext forReview(UUID testCaseId, String requirements) {
         AgentContext.Builder builder = AgentContext.builder()
                 .input("testCaseId", testCaseId);
-        
+
         if (requirements != null) {
             builder.input("requirements", requirements);
         }
-        
+
         return builder.build();
     }
 
@@ -319,11 +319,11 @@ public class AgentContextBuilder {
             String testType,
             String priority,
             String additionalContext) {
-        
+
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId)
                 .input("requirements", requirements);
-        
+
         if (sourceId != null) {
             builder.input("sourceId", sourceId);
         }
@@ -339,7 +339,7 @@ public class AgentContextBuilder {
         if (additionalContext != null) {
             builder.input("additionalContext", additionalContext);
         }
-        
+
         return builder.build();
     }
 
@@ -348,11 +348,11 @@ public class AgentContextBuilder {
      */
     public AgentContext forAgent(String agentName, Map<String, Object> params) {
         AgentContext.Builder builder = AgentContext.builder();
-        
+
         if (params != null) {
             params.forEach(builder::input);
         }
-        
+
         return builder.build();
     }
 
@@ -364,18 +364,18 @@ public class AgentContextBuilder {
             UUID testCaseId,
             UUID projectId,
             String mode) {
-        
+
         AgentContext.Builder builder = AgentContext.builder()
                 .input("workflowType", workflowType)
                 .input("mode", mode != null ? mode : "AUTO");
-        
+
         if (testCaseId != null) {
             builder.input("testCaseId", testCaseId);
         }
         if (projectId != null) {
             builder.input("projectId", projectId);
         }
-        
+
         return builder.build();
     }
 

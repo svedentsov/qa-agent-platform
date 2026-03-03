@@ -19,16 +19,14 @@ import java.util.stream.Collectors;
 /**
  * L2 Tool Agent для генерации чек-листов.
  * Генерирует чек-лист для ручного тестирования по описанию функциональности.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
         level = AgentLevel.L2,
-        categories = {"TESTING", "CHECKLIST"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "CHECKLIST"})
 public class ChecklistGeneratorAgent extends TestCaseAgent {
 
     public static final String FEATURE_DESCRIPTION_KEY = "featureDescription";
@@ -50,11 +48,11 @@ public class ChecklistGeneratorAgent extends TestCaseAgent {
     @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
         String featureDescription = (String) context.getInput(FEATURE_DESCRIPTION_KEY);
-        
+
         if (featureDescription == null || featureDescription.isBlank()) {
             return Mono.just(AgentResult.failure(getAgentName(), "featureDescription is required"));
         }
-        
+
         return llmClient.callWithTemplate("checklist-generator", Map.of("feature_description", featureDescription), ModelCapability.BALANCED)
                 .map(llmResponse -> {
                     List<String> checklistItems = parseToList(llmResponse);

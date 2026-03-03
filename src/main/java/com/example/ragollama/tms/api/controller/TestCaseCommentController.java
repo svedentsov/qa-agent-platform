@@ -2,8 +2,8 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.tms.api.dto.TestCaseCommentDto;
 import com.example.ragollama.tms.api.dto.TestCaseCommentMapper;
-import com.example.ragollama.tms.domain.entity.TestCaseComment;
 import com.example.ragollama.tms.application.service.TestCaseCommentService;
+import com.example.ragollama.tms.domain.entity.TestCaseComment;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -39,7 +38,7 @@ public class TestCaseCommentController {
             @PathVariable UUID testCaseId,
             @Valid @RequestBody CreateCommentRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestCaseComment comment = TestCaseComment.builder()
                 .testCaseId(testCaseId)
                 .parentCommentId(request.parentCommentId())
@@ -177,13 +176,16 @@ public class TestCaseCommentController {
     // ==================== DTO Records ====================
 
     public record CreateCommentRequest(
-        UUID parentCommentId,
-        String content,
-        TestCaseComment.CommentType type,
-        String[] mentions
-    ) {}
+            UUID parentCommentId,
+            String content,
+            TestCaseComment.CommentType type,
+            String[] mentions
+    ) {
+    }
 
-    public record UpdateCommentRequest(String content) {}
+    public record UpdateCommentRequest(String content) {
+    }
 
-    public record AddReactionRequest(String reaction) {}
+    public record AddReactionRequest(String reaction) {
+    }
 }

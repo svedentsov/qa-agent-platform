@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.feedback.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.feedback.model.FeedbackClusterReport;
 import com.example.ragollama.agent.feedback.tools.FeedbackClusterer;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +24,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "FeedbackAnalysisTools", description = "Инструменты для анализа и кластеризации фидбэка.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.ANALYTICS, tags = {"feedback", "clustering", "analysis"})
-@RequiresApproval(false)
 @RequiredArgsConstructor
 public class UserFeedbackClustererAgent implements ToolAgent {
 

@@ -1,17 +1,13 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentCategory;
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.testanalysis.model.TestOracleReport;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.domain.model.GeneratedTestCase;
-import com.example.ragollama.agent.testanalysis.model.TestOracleReport;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -24,18 +20,16 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для трассировки требований.
  * Анализирует сгенерированные тесты, связывает их с требованиями и находит пробелы в покрытии.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
-        level = AgentLevel.L3, 
-        category = AgentCategory.XAI, 
+        level = AgentLevel.L3,
+        category = AgentCategory.XAI,
         tags = {"traceability", "requirements", "coverage", "test-mapping"},
-        categories = {"TESTING", "TRACEABILITY"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "TRACEABILITY"})
 public class RequirementTracerAgent extends TestCaseAgent {
 
     private final UnifiedLlmClient llmClient;

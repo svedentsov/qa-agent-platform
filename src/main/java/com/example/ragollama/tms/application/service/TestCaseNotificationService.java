@@ -13,7 +13,6 @@ import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -30,11 +29,11 @@ public class TestCaseNotificationService {
     /**
      * Создать уведомление.
      *
-     * @param userId           ID пользователя
-     * @param type             тип уведомления
-     * @param title            заголовок
-     * @param message          сообщение
-     * @param severity         уровень важности
+     * @param userId            ID пользователя
+     * @param type              тип уведомления
+     * @param title             заголовок
+     * @param message           сообщение
+     * @param severity          уровень важности
      * @param relatedEntityType тип связанной сущности
      * @param relatedEntityId   ID связанной сущности
      * @return созданное уведомление
@@ -47,9 +46,9 @@ public class TestCaseNotificationService {
             Severity severity,
             String relatedEntityType,
             UUID relatedEntityId) {
-        
+
         log.debug("Creating notification for user {}: {}", userId, title);
-        
+
         Notification notification = Notification.builder()
                 .userId(userId)
                 .type(type)
@@ -62,7 +61,7 @@ public class TestCaseNotificationService {
                 .createdAt(Instant.now())
                 .expiresAt(Instant.now().plus(30, ChronoUnit.DAYS))
                 .build();
-        
+
         return notificationRepository.save(notification)
                 .doOnSuccess(n -> log.info("Created notification: {} for user: {}", n.getId(), userId));
     }
@@ -100,13 +99,13 @@ public class TestCaseNotificationService {
     /**
      * Уведомление об отклонении тест-кейса.
      */
-    public Mono<Notification> notifyRejected(String userId, UUID testCaseId, String testCaseName, 
-                                              String rejectedBy, String reason) {
+    public Mono<Notification> notifyRejected(String userId, UUID testCaseId, String testCaseName,
+                                             String rejectedBy, String reason) {
         return createNotification(
                 userId,
                 NotificationType.APPROVAL_REJECTED,
                 "Тест-кейс отклонён",
-                String.format("Тест-кейс '%s' был отклонён пользователем %s. Причина: %s", 
+                String.format("Тест-кейс '%s' был отклонён пользователем %s. Причина: %s",
                         testCaseName, rejectedBy, reason),
                 Severity.ERROR,
                 "TestCase",
@@ -117,30 +116,30 @@ public class TestCaseNotificationService {
     /**
      * Уведомление о завершении генерации тест-кейса.
      */
-    public Mono<Notification> notifyGenerationComplete(String userId, UUID testCaseId, 
-                                                        String testCaseName, boolean success) {
+    public Mono<Notification> notifyGenerationComplete(String userId, UUID testCaseId,
+                                                       String testCaseName, boolean success) {
         NotificationType type = success ? NotificationType.TEST_CASE_GENERATED : NotificationType.AGENT_FAILURE;
         Severity severity = success ? Severity.INFO : Severity.ERROR;
         String title = success ? "Генерация завершена" : "Ошибка генерации";
-        String message = success 
+        String message = success
                 ? String.format("Тест-кейс '%s' успешно сгенерирован", testCaseName)
                 : String.format("Не удалось сгенерировать тест-кейс '%s'", testCaseName);
-        
+
         return createNotification(userId, type, title, message, severity, "TestCase", testCaseId);
     }
 
     /**
      * Уведомление о завершении пайплайна.
      */
-    public Mono<Notification> notifyPipelineComplete(String userId, UUID executionId, 
-                                                      String pipelineName, boolean success) {
+    public Mono<Notification> notifyPipelineComplete(String userId, UUID executionId,
+                                                     String pipelineName, boolean success) {
         NotificationType type = success ? NotificationType.PIPELINE_COMPLETED : NotificationType.PIPELINE_FAILED;
         Severity severity = success ? Severity.INFO : Severity.ERROR;
         String title = success ? "Пайплайн завершён" : "Пайплайн завершился с ошибкой";
-        String message = success 
+        String message = success
                 ? String.format("Пайплайн '%s' успешно выполнен", pipelineName)
                 : String.format("Пайплайн '%s' завершился с ошибкой", pipelineName);
-        
+
         return createNotification(userId, type, title, message, severity, "PipelineExecution", executionId);
     }
 
@@ -244,11 +243,11 @@ public class TestCaseNotificationService {
     /**
      * Массовое создание уведомлений.
      */
-    public Mono<Long> notifyUsers(List<String> userIds, NotificationType type, 
-                                   String title, String message, Severity severity,
-                                   String relatedEntityType, UUID relatedEntityId) {
+    public Mono<Long> notifyUsers(List<String> userIds, NotificationType type,
+                                  String title, String message, Severity severity,
+                                  String relatedEntityType, UUID relatedEntityId) {
         log.info("Creating notifications for {} users: {}", userIds.size(), title);
-        
+
         return Flux.fromIterable(userIds)
                 .flatMap(userId -> createNotification(
                         userId, type, title, message, severity, relatedEntityType, relatedEntityId))
@@ -259,7 +258,7 @@ public class TestCaseNotificationService {
      * Уведомить всех участников проекта.
      */
     public Mono<Long> notifyProjectMembers(UUID projectId, NotificationType type,
-                                            String title, String message, Severity severity) {
+                                           String title, String message, Severity severity) {
         // В реальной реализации здесь будет запрос к сервису проектов
         // для получения списка участников
         log.info("Notifying project {} members: {}", projectId, title);

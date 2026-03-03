@@ -77,5 +77,6 @@ public record TestCaseReviewResult(
 
             @Schema(description = "Непокрытые аспекты требований")
             List<String> uncoveredAspects
-    ) {}
+    ) {
+    }
 }

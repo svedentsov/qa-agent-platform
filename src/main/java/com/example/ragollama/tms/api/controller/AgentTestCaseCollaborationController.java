@@ -12,7 +12,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -330,19 +329,19 @@ public class AgentTestCaseCollaborationController {
     @Operation(summary = "Получить dashboard совместной работы")
     public Mono<java.util.HashMap<String, Object>> getDashboard(@PathVariable UUID projectId) {
         return Mono.zip(
-                        mappingRepository.findAllByProjectId(projectId).count(),
-                        delegationRepository.findAllByProjectId(projectId)
-                                .filter(d -> d.getStatus().equals(AgentDelegation.Status.PENDING.name())).count(),
-                        workflowRepository.findAllByStatusAndProjectId(
-                                AgentApprovalWorkflow.Status.PENDING.name(), projectId).count(),
-                        timelineRepository.findTop10ByProjectIdOrderByCreatedAtDesc(projectId).collectList()
-                ).map(tuple -> {
-                    java.util.HashMap<String, Object> stats = new java.util.HashMap<>();
-                    stats.put("activeMappings", tuple.getT1());
-                    stats.put("pendingDelegations", tuple.getT2());
-                    stats.put("pendingApprovals", tuple.getT3());
-                    stats.put("recentEvents", tuple.getT4());
-                    return stats;
-                });
+                mappingRepository.findAllByProjectId(projectId).count(),
+                delegationRepository.findAllByProjectId(projectId)
+                        .filter(d -> d.getStatus().equals(AgentDelegation.Status.PENDING.name())).count(),
+                workflowRepository.findAllByStatusAndProjectId(
+                        AgentApprovalWorkflow.Status.PENDING.name(), projectId).count(),
+                timelineRepository.findTop10ByProjectIdOrderByCreatedAtDesc(projectId).collectList()
+        ).map(tuple -> {
+            java.util.HashMap<String, Object> stats = new java.util.HashMap<>();
+            stats.put("activeMappings", tuple.getT1());
+            stats.put("pendingDelegations", tuple.getT2());
+            stats.put("pendingApprovals", tuple.getT3());
+            stats.put("recentEvents", tuple.getT4());
+            return stats;
+        });
     }
 }

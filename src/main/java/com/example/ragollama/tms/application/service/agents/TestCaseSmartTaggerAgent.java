@@ -1,10 +1,6 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentCategory;
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
@@ -23,18 +19,16 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для умного тегирования тест-кейсов.
  * Автоматически определяет релевантные теги на основе содержания.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
-        level = AgentLevel.L3, 
-        category = AgentCategory.TESTING, 
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
         tags = {"tagging", "test-cases", "categorization", "auto-tagging"},
-        categories = {"TESTING", "TAGGING"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "TAGGING"})
 public class TestCaseSmartTaggerAgent extends TestCaseAgent {
 
     public static final String TEST_CASE_KEY = "testCase";

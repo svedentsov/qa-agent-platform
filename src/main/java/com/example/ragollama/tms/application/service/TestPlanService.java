@@ -282,7 +282,7 @@ public class TestPlanService {
                             .build();
 
                     return planRepository.save(clone)
-                            .flatMap(savedClone -> 
+                            .flatMap(savedClone ->
                                     itemRepository.findAllByPlanIdOrderBySortOrderAsc(planId)
                                             .flatMap(item -> {
                                                 TestPlanItem clonedItem = TestPlanItem.builder()

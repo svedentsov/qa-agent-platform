@@ -33,11 +33,6 @@ public class JiraTicketCreatorAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String title = (String) context.payload().get("title");
         String description = (String) context.payload().get("description");

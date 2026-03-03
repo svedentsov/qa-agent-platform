@@ -3,16 +3,15 @@ package com.example.ragollama.tms.application.service.agents;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.support.AgentPromptBuilder;
 import com.example.ragollama.tms.application.service.agents.support.AgentResultBuilder;
 import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,12 +23,6 @@ import java.util.UUID;
  * - Унифицированный вызов LLM с обработкой ошибок
  * - Парсинг ответов через JsonExtractorUtil
  * - Интеграцию с AgentPromptBuilder и AgentResultBuilder
- * 
- * @see TestCaseAgent
- * @see UnifiedLlmClient
- * @see JsonExtractorUtil
- * @see AgentPromptBuilder
- * @see AgentResultBuilder
  */
 @Slf4j
 public abstract class AbstractLlmAgent extends TestCaseAgent {
@@ -76,7 +69,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
     /**
      * Выполняет вызов LLM с заданным промптом через UnifiedLlmClient.
      * Использует модель по умолчанию (BALANCED).
-     * 
+     *
      * @param prompt промпт для LLM
      * @return ответ LLM как строка
      */
@@ -87,7 +80,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет вызов LLM с указанной capability.
-     * 
+     *
      * @param prompt     промпт для LLM
      * @param capability требуемая capability модели
      * @return ответ LLM как строка
@@ -99,7 +92,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет вызов LLM с ожиданием JSON ответа.
-     * 
+     *
      * @param prompt     промпт для LLM
      * @param capability требуемая capability модели
      * @return ответ LLM как строка (JSON)
@@ -111,7 +104,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет вызов LLM с обработкой ошибок и fallback значением.
-     * 
+     *
      * @param prompt   промпт для LLM
      * @param fallback значение, возвращаемое при ошибке
      * @return ответ LLM или fallback
@@ -119,7 +112,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
     protected Mono<String> executeLlmCallWithFallback(String prompt, String fallback) {
         return executeLlmCall(prompt)
                 .onErrorResume(e -> {
-                    log.warn("LLM call failed, using fallback for agent {}: {}", 
+                    log.warn("LLM call failed, using fallback for agent {}: {}",
                             getAgentName(), e.getMessage());
                     return Mono.just(fallback);
                 });
@@ -127,7 +120,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет вызов LLM с шаблоном промпта.
-     * 
+     *
      * @param templateName имя шаблона
      * @param params       параметры для шаблона
      * @return ответ LLM как строка
@@ -142,15 +135,15 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет вызов LLM с шаблоном промпта и указанной capability.
-     * 
+     *
      * @param templateName имя шаблона
      * @param params       параметры для шаблона
      * @param capability   требуемая capability модели
      * @return ответ LLM как строка
      */
     protected Mono<String> executeLlmCallWithTemplate(
-            String templateName, 
-            Map<String, Object> params, 
+            String templateName,
+            Map<String, Object> params,
             ModelCapability capability) {
         if (llmClient != null) {
             return llmClient.callWithTemplate(templateName, params, capability)
@@ -161,7 +154,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет быстрый LLM запрос (FASTEST capability).
-     * 
+     *
      * @param prompt промпт для LLM
      * @return ответ LLM
      */
@@ -171,7 +164,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
 
     /**
      * Выполняет надежный LLM запрос (FAST_RELIABLE capability).
-     * 
+     *
      * @param prompt промпт для LLM
      * @return ответ LLM
      */
@@ -270,12 +263,12 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
             String testCaseDescription,
             String analysisTask,
             String jsonFormat) {
-        
+
         StringBuilder context = new StringBuilder();
         context.append("## Тест-кейс\n");
         context.append("**Название:** ").append(safeStr(testCaseTitle)).append("\n");
         context.append("**Описание:** ").append(safeStr(testCaseDescription)).append("\n");
-        
+
         return buildPromptWithJsonFormat(context.toString(), analysisTask, jsonFormat);
     }
 
@@ -288,7 +281,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
     /**
      * Выполняет анализ тест-кейса через LLM с использованием AgentPromptBuilder.
      *
-     * @param testCase       тест-кейс для анализа
+     * @param testCase        тест-кейс для анализа
      * @param taskDescription описание задачи
      * @param jsonFormat      ожидаемый JSON формат
      * @return результат анализа как Map
@@ -297,7 +290,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
             TestCase testCase,
             String taskDescription,
             String jsonFormat) {
-        
+
         if (promptBuilder != null) {
             String prompt = promptBuilder.buildTestCaseAnalysisPrompt(
                     testCase, taskDescription, jsonFormat);
@@ -308,14 +301,14 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
                         return Mono.just(Map.of("error", e.getMessage()));
                     });
         }
-        
+
         // Fallback на старый метод
         String prompt = buildTestCaseAnalysisPrompt(
                 testCase.getTitle(),
                 testCase.getDescription(),
                 taskDescription,
                 jsonFormat);
-        
+
         return executeLlmCall(prompt)
                 .map(this::parseToMap)
                 .onErrorResume(e -> {
@@ -336,7 +329,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
             String testCasesSummary,
             String taskDescription,
             String jsonFormat) {
-        
+
         if (promptBuilder != null) {
             String prompt = promptBuilder.buildTestCasesListPrompt(
                     testCasesSummary, taskDescription, jsonFormat);
@@ -347,12 +340,12 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
                         return Mono.just(Map.of("error", e.getMessage()));
                     });
         }
-        
+
         String prompt = buildPromptWithJsonFormat(
                 "## Тест-кейсы:\n" + testCasesSummary,
                 taskDescription,
                 jsonFormat);
-        
+
         return executeLlmCall(prompt)
                 .map(this::parseToMap)
                 .onErrorResume(e -> {
@@ -377,7 +370,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
             String testCasesSummary,
             String taskDescription,
             String jsonFormat) {
-        
+
         if (promptBuilder != null) {
             String prompt = promptBuilder.buildProjectAnalysisPrompt(
                     projectName, statistics, testCasesSummary, taskDescription, jsonFormat);
@@ -388,14 +381,14 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
                         return Mono.just(Map.of("error", e.getMessage()));
                     });
         }
-        
+
         // Fallback
         StringBuilder context = new StringBuilder();
         context.append("## Проект: ").append(projectName).append("\n");
         context.append("## Статистика:\n");
         statistics.forEach((k, v) -> context.append("- ").append(k).append(": ").append(v).append("\n"));
         context.append("\n## Тест-кейсы:\n").append(testCasesSummary);
-        
+
         String prompt = buildPromptWithJsonFormat(context.toString(), taskDescription, jsonFormat);
         return executeLlmCall(prompt)
                 .map(this::parseToMap)

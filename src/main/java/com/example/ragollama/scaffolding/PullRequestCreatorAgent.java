@@ -35,11 +35,6 @@ public class PullRequestCreatorAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     public Mono<AgentResult> execute(AgentContext context) {
         // --- ЛОГИКА-ЗАГЛУШКА ---
         return Mono.fromCallable(() -> {

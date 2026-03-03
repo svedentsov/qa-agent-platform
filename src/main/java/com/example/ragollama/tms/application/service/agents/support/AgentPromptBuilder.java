@@ -105,11 +105,11 @@ public class AgentPromptBuilder {
     /**
      * Строит промпт для анализа проекта.
      *
-     * @param projectName   название проекта
-     * @param statistics    статистика проекта
+     * @param projectName      название проекта
+     * @param statistics       статистика проекта
      * @param testCasesSummary сводка тест-кейсов
-     * @param task          описание задачи
-     * @param jsonFormat    ожидаемый JSON формат ответа
+     * @param task             описание задачи
+     * @param jsonFormat       ожидаемый JSON формат ответа
      * @return сформированный промпт
      */
     public String buildProjectAnalysisPrompt(

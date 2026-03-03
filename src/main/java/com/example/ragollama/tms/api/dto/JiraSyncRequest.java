@@ -47,5 +47,6 @@ public record JiraSyncRequest(
             boolean overwriteExisting,  // Перезаписывать существующие
             boolean createNew,          // Создавать новые
             boolean deleteOrphaned      // Удалять неактуальные
-    ) {}
+    ) {
+    }
 }

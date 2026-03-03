@@ -20,11 +20,6 @@ import java.util.stream.Collectors;
 
 /**
  * L2 Tool Agent: Анализирует и оценивает качество кода автотеста на Java.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -32,9 +27,7 @@ import java.util.stream.Collectors;
         name = "test-verifier",
         description = "Анализирует и оценивает качество кода автотеста",
         level = AgentLevel.L2,
-        categories = {"TESTING", "QUALITY", "CODE_REVIEW"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "QUALITY", "CODE_REVIEW"})
 public class TestVerifier extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

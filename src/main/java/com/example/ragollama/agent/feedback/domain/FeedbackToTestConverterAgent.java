@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.feedback.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.feedback.model.ConvertedTestCase;
 import com.example.ragollama.agent.feedback.tools.FeedbackToTestConverter;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +24,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "TestConversionTools", description = "Инструменты для конвертации фидбэка в тесты.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.TESTING, tags = {"feedback", "test-generation", "golden-dataset", "conversion"})
-@RequiresApproval(false)
 @RequiredArgsConstructor
 public class FeedbackToTestConverterAgent implements ToolAgent {
 

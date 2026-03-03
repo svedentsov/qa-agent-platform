@@ -99,250 +99,6 @@
   color: hsl(var(--primary-foreground));
 }
 
-/* Table Wrapper */
-.tableWrapper {
-  flex-grow: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background-color: hsl(var(--background));
-  max-width: 100%;
-  contain: layout;
-  overscroll-behavior: contain;
-  scrollbar-gutter: auto;
-  scrollbar-width: thin;
-}
-
-.tableWrapper::-webkit-scrollbar {
-  width: 8px;
-}
-
-.tableWrapper::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tableWrapper::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
-  border-radius: 4px;
-}
-
-.tableWrapper::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
-}
-
-/* Grid */
-.grid {
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  align-items: center;
-  table-layout: fixed;
-}
-
-/* Header Row */
-.headerRow {
-  display: contents;
-}
-
-.headerCell {
-  background-color: hsl(var(--background));
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  white-space: nowrap;
-  height: 40px;
-  box-sizing: border-box;
-  cursor: default;
-  user-select: none;
-}
-
-/* Table Row */
-.tableRow {
-  display: contents;
-}
-
-.tableRow > div {
-  min-height: 50px;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
-  display: flex;
-  align-items: center;
-  background-color: transparent;
-  transition: background-color 0.1s ease;
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  box-sizing: border-box;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.tableRow:hover > div {
-  background-color: hsl(var(--accent) / 0.5);
-  cursor: pointer;
-}
-
-/* Cell */
-.cell {
-  min-height: 50px;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
-  display: flex;
-  align-items: center;
-  background-color: transparent;
-  transition: background-color 0.1s ease;
-  color: hsl(var(--foreground));
-  font-size: 0.875rem;
-  box-sizing: border-box;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-/* Agent Name Cell */
-.agentNameCell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow: hidden;
-}
-
-.agentIconSmall {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: hsl(var(--primary) / 0.1);
-  border-radius: var(--radius);
-  color: hsl(var(--primary));
-  flex-shrink: 0;
-}
-
-.agentIconSmall svg {
-  width: 14px;
-  height: 14px;
-}
-
-.agentNameText {
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.descriptionText {
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8125rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Category Badge */
-.categoryBadge {
-  font-size: 0.6875rem;
-  padding: 2px 8px;
-  border-radius: 10px;
-  color: white;
-  font-weight: 500;
-}
-
-/* Level Badge */
-.levelBadge {
-  font-size: 0.6875rem;
-  padding: 2px 8px;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  border-radius: 4px;
-  font-weight: 500;
-}
-
-.levelBadge.l4 {
-  background: hsl(25, 95%, 53%);
-  color: white;
-}
-
-/* Run Button Small */
-.runButtonSmall {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.runButtonSmall:hover {
-  opacity: 0.9;
-}
-
-/* Status Badge */
-.statusBadge {
-  font-size: 0.75rem;
-  padding: 2px 8px;
-  border-radius: var(--radius);
-  font-weight: 500;
-}
-
-.statusBadge.success {
-  background: hsl(142, 76%, 36% / 0.15);
-  color: hsl(142, 76%, 36%);
-}
-
-.statusBadge.error {
-  background: hsl(var(--destructive) / 0.1);
-  color: hsl(var(--destructive));
-}
-
-/* Time Text */
-.timeText {
-  color: hsl(var(--muted-foreground));
-  font-size: 0.8125rem;
-}
-
-/* View Button */
-.viewButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: hsl(var(--muted-foreground));
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.viewButton:hover {
-  background: hsl(var(--background));
-  border-color: hsl(var(--border));
-  color: hsl(var(--foreground));
-}
-
-/* Row Status Styles */
-.tableRow.success > div {
-  border-left: 3px solid hsl(142, 76%, 36%);
-}
-
-.tableRow.error > div {
-  border-left: 3px solid hsl(var(--destructive));
-}
-
 /* Running Section */
 .runningSection {
   display: flex;
@@ -590,4 +346,255 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ============================================
+   TABLE STYLES (Atomic Design)
+   ============================================ */
+
+/* Table Wrapper */
+.tableWrapper {
+  flex-grow: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: hsl(var(--background));
+  max-width: 100%;
+  contain: layout;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+  scrollbar-width: thin;
+}
+
+.tableWrapper::-webkit-scrollbar {
+  width: 8px;
+}
+
+.tableWrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 4px;
+}
+
+.tableWrapper::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Grid Layout */
+.grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+}
+
+/* Header Row */
+.headerRow {
+  display: contents;
+}
+
+.headerCell {
+  background-color: hsl(var(--background));
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  height: 44px;
+  box-sizing: border-box;
+  cursor: default;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Table Row */
+.tableRow {
+  display: contents;
+  cursor: pointer;
+}
+
+.tableRow > .cell {
+  min-height: 52px;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  background-color: transparent;
+  transition: background-color 0.15s ease;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.tableRow:hover > .cell {
+  background-color: hsl(var(--accent) / 0.5);
+}
+
+.tableRow.success > .cell {
+  background-color: hsl(142, 76%, 36% / 0.05);
+}
+
+.tableRow.error > .cell {
+  background-color: hsl(var(--destructive) / 0.05);
+}
+
+/* Cell */
+.cell {
+  min-height: 52px;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  background-color: transparent;
+  transition: background-color 0.15s ease;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Agent Name Cell */
+.agentNameCell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+}
+
+.agentIconSmall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: hsl(var(--primary) / 0.1);
+  border-radius: var(--radius);
+  color: hsl(var(--primary));
+  flex-shrink: 0;
+}
+
+.agentNameText {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Description Text */
+.descriptionText {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Category Badge */
+.categoryBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: white;
+  white-space: nowrap;
+}
+
+/* Level Badge */
+.levelBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+}
+
+.levelBadge.l4 {
+  background-color: hsl(25, 95%, 53% / 0.15);
+  color: hsl(25, 95%, 53%);
+}
+
+/* Run Button Small */
+.runButtonSmall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: hsl(var(--primary));
+  border: none;
+  border-radius: var(--radius);
+  color: hsl(var(--primary-foreground));
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.runButtonSmall:hover {
+  opacity: 0.9;
+  transform: scale(1.05);
+}
+
+/* Status Badge */
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.statusBadge.success {
+  background-color: hsl(142, 76%, 36% / 0.15);
+  color: hsl(142, 76%, 36%);
+}
+
+.statusBadge.error {
+  background-color: hsl(var(--destructive) / 0.15);
+  color: hsl(var(--destructive));
+}
+
+/* Time Text */
+.timeText {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* View Button */
+.viewButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.viewButton:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
 }

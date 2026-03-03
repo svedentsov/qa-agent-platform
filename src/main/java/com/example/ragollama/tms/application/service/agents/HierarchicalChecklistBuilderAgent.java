@@ -22,19 +22,12 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для построения иерархических чек-листов.
  * Строит иерархический, контекстно-богатый план тестирования.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
 @AgentMetadata(
         level = AgentLevel.L3,
-        categories = {"TESTING", "CHECKLIST", "PLANNING"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "CHECKLIST", "PLANNING"})
 public class HierarchicalChecklistBuilderAgent extends AbstractLlmAgent {
 
     private final PromptService promptService;
@@ -59,14 +52,14 @@ public class HierarchicalChecklistBuilderAgent extends AbstractLlmAgent {
     protected Mono<AgentResult> doExecute(AgentContext context) {
         String goal = (String) context.getInput("goal");
         String analysisJson = (String) context.getInput("analysis_results_json");
-        
+
         if (goal == null || goal.isBlank()) {
             return Mono.just(AgentResult.failure(getAgentName(), "goal is required"));
         }
         if (analysisJson == null || analysisJson.isBlank()) {
             return Mono.just(AgentResult.failure(getAgentName(), "analysis_results_json is required"));
         }
-        
+
         return promptService.renderAsync("hierarchicalChecklistBuilderPrompt", Map.of(
                         "goal", goal,
                         "analysis_results_json", analysisJson

@@ -36,11 +36,6 @@ public @interface AgentMetadata {
     String[] tags() default {};
     
     /**
-     * Требует ли агент утверждения человеком.
-     */
-    boolean requiresApproval() default false;
-    
-    /**
      * Категории, к которым относится агент.
      */
     String[] categories() default {};

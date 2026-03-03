@@ -15,6 +15,7 @@ import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
 import { KnowledgeBasePage } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
+import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -45,6 +46,7 @@ const routes = [
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
+    { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {

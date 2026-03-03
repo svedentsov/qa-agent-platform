@@ -35,7 +35,7 @@ public class TestCaseCommentService {
         }
 
         return commentRepository.save(comment)
-                .doOnSuccess(c -> log.info("Создан комментарий {} для тест-кейса {}", 
+                .doOnSuccess(c -> log.info("Создан комментарий {} для тест-кейса {}",
                         c.getId(), c.getTestCaseId()));
     }
 
@@ -117,19 +117,19 @@ public class TestCaseCommentService {
                 .flatMap(comment -> {
                     // Реакции хранятся как JSON: {"👍": ["user1", "user2"], "❤️": ["user3"]}
                     // Для простоты используем мапу
-                    java.util.Map<String, java.util.List<String>> reactions = 
-                            comment.getReactions() != null 
+                    java.util.Map<String, java.util.List<String>> reactions =
+                            comment.getReactions() != null
                                     ? new java.util.HashMap<>(parseReactions(comment.getReactions().asString()))
                                     : new java.util.HashMap<>();
-                    
+
                     reactions.computeIfAbsent(reaction, k -> new java.util.ArrayList<>())
                             .add(username);
-                    
+
                     // Убираем дубликаты
                     reactions.put(reaction, reactions.get(reaction).stream()
                             .distinct()
                             .collect(java.util.stream.Collectors.toList()));
-                    
+
                     try {
                         comment.setReactions(io.r2dbc.postgresql.codec.Json.of(
                                 new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(reactions)));
@@ -137,7 +137,7 @@ public class TestCaseCommentService {
                         log.error("Error serializing reactions", e);
                     }
                     comment.setUpdatedAt(OffsetDateTime.now());
-                    
+
                     return commentRepository.save(comment);
                 })
                 .doOnSuccess(c -> log.debug("Добавлена реакция {} к комментарию {}", reaction, commentId));
@@ -148,16 +148,16 @@ public class TestCaseCommentService {
         return commentRepository.findById(commentId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Комментарий не найден: " + commentId)))
                 .flatMap(comment -> {
-                    java.util.Map<String, java.util.List<String>> reactions = 
+                    java.util.Map<String, java.util.List<String>> reactions =
                             parseReactions(comment.getReactions().asString());
-                    
+
                     if (reactions.containsKey(reaction)) {
                         reactions.get(reaction).remove(username);
                         if (reactions.get(reaction).isEmpty()) {
                             reactions.remove(reaction);
                         }
                     }
-                    
+
                     try {
                         comment.setReactions(io.r2dbc.postgresql.codec.Json.of(
                                 new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(reactions)));
@@ -165,7 +165,7 @@ public class TestCaseCommentService {
                         log.error("Error serializing reactions", e);
                     }
                     comment.setUpdatedAt(OffsetDateTime.now());
-                    
+
                     return commentRepository.save(comment);
                 });
     }

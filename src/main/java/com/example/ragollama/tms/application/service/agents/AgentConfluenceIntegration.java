@@ -8,7 +8,6 @@ import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.support.AgentPromptBuilder;
-import com.example.ragollama.tms.application.service.agents.support.AgentResultBuilder;
 import com.example.ragollama.tms.domain.entity.TestCase;
 import com.example.ragollama.tms.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,16 +16,13 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * L3 Specialist Agent: Интеграция с Confluence.
  * Создаёт документацию, обновляет страницы в Confluence.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -34,9 +30,7 @@ import java.util.*;
         name = "agent-confluence-integration",
         description = "Интегрирует тест-кейсы с Confluence: создаёт документацию, обновляет страницы",
         level = AgentLevel.L3,
-        categories = {"INTEGRATION", "CONFLUENCE", "DOCUMENTATION"},
-        requiresApproval = false
-)
+        categories = {"INTEGRATION", "CONFLUENCE", "DOCUMENTATION"})
 public class AgentConfluenceIntegration extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

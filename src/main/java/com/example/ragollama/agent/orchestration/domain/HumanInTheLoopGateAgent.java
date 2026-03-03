@@ -45,11 +45,6 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     public boolean canHandle(AgentContext context) {
         Map<String, Object> payload = context.payload();
         return payload.containsKey(ACTION_TO_APPROVE_KEY) || payload.containsKey(APPROVAL_ID_KEY);

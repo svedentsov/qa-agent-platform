@@ -25,11 +25,6 @@ import java.util.stream.Collectors;
 /**
  * L2 Tool Agent: Анализирует и оптимизирует тестовые наборы
  * для повышения эффективности и скорости выполнения.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -37,9 +32,7 @@ import java.util.stream.Collectors;
         name = "test-suite-optimizer",
         description = "Оптимизирует тестовые наборы для эффективности",
         level = AgentLevel.L2,
-        categories = {"TESTING", "OPTIMIZATION"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "OPTIMIZATION"})
 public class TestSuiteOptimizer extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

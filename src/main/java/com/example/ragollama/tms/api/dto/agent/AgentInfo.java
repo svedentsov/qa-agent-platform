@@ -12,15 +12,13 @@ public record AgentInfo(
         String name,
         String description,
         String level,
-        List<String> categories,
-        boolean requiresApproval
+        List<String> categories
 ) {
-    public AgentInfo(String name, String description, String level, List<String> categories, boolean requiresApproval) {
+    public AgentInfo(String name, String description, String level, List<String> categories) {
         this.name = name;
         this.description = description;
         this.level = level;
         this.categories = categories;
-        this.requiresApproval = requiresApproval;
     }
 
     /**
@@ -34,8 +32,7 @@ public record AgentInfo(
                 metadata.name(),
                 metadata.description(),
                 metadata.level().name(),
-                Arrays.asList(metadata.categories()),
-                metadata.requiresApproval()
+                Arrays.asList(metadata.categories())
         );
     }
 }

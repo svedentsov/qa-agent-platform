@@ -18,17 +18,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent: Рекомендует связанные тест-кейсы на основе анализа контекста и истории.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -36,9 +30,7 @@ import java.util.stream.Collectors;
         name = "test-case-recommendation",
         description = "Рекомендует связанные тест-кейсы на основе анализа контекста и истории",
         level = AgentLevel.L3,
-        categories = {"TESTING", "RECOMMENDATIONS", "ANALYSIS"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "RECOMMENDATIONS", "ANALYSIS"})
 public class TestCaseRecommendationAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

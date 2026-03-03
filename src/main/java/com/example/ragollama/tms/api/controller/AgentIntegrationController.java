@@ -7,7 +7,6 @@ import com.example.ragollama.tms.domain.repository.AgentIntegrationConfigReposit
 import com.example.ragollama.tms.domain.repository.TestCaseJiraLinkRepository;
 import com.example.ragollama.tms.domain.repository.TestExecutionLogRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -28,7 +27,7 @@ public class AgentIntegrationController {
 
     @GetMapping("/configs")
     public Flux<AgentIntegrationConfig> getAllConfigs(@RequestParam(required = false) UUID projectId,
-                                                       @RequestParam(required = false) String integrationType) {
+                                                      @RequestParam(required = false) String integrationType) {
         if (projectId != null && integrationType != null) {
             return integrationConfigRepository.findByProjectIdAndIntegrationType(projectId, integrationType);
         } else if (projectId != null) {
@@ -58,7 +57,7 @@ public class AgentIntegrationController {
 
     @GetMapping("/jira/links")
     public Flux<TestCaseJiraLink> getJiraLinks(@RequestParam(required = false) UUID testCaseId,
-                                                @RequestParam(required = false) UUID projectId) {
+                                               @RequestParam(required = false) UUID projectId) {
         if (testCaseId != null) {
             return jiraLinkRepository.findByTestCaseId(testCaseId);
         } else if (projectId != null) {
@@ -82,9 +81,9 @@ public class AgentIntegrationController {
 
     @GetMapping("/cicd/executions")
     public Flux<TestExecutionLog> getExecutions(@RequestParam(required = false) UUID testCaseId,
-                                                 @RequestParam(required = false) UUID projectId,
-                                                 @RequestParam(required = false) String provider,
-                                                 @RequestParam(required = false) String status) {
+                                                @RequestParam(required = false) UUID projectId,
+                                                @RequestParam(required = false) String provider,
+                                                @RequestParam(required = false) String status) {
         if (testCaseId != null) {
             return executionLogRepository.findByTestCaseId(testCaseId);
         } else if (provider != null) {

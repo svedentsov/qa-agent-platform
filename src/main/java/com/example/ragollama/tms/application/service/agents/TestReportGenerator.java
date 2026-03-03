@@ -20,16 +20,14 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * L2 Tool Agent: Генерирует отчёты о тестировании для различных стейкхолдеров.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -37,9 +35,7 @@ import java.util.stream.Collectors;
         name = "test-report-generator",
         description = "Генерирует отчёты о тестировании для стейкхолдеров",
         level = AgentLevel.L2,
-        categories = {"TESTING", "REPORTING"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "REPORTING"})
 public class TestReportGenerator extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

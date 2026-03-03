@@ -36,11 +36,6 @@ public class DeploymentRollbackAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String culpritCommitSha = (String) context.payload().get("culpritCommitSha");
         String jobName = ciProperties.rollbackJobName();

@@ -24,11 +24,11 @@ public interface TestCaseFavoriteRepository extends R2dbcRepository<TestCaseFavo
      * Найти избранные тест-кейсы пользователя в проекте.
      */
     @Query("""
-        SELECT f.* FROM test_case_favorites f
-        JOIN test_cases tc ON f.test_case_id = tc.id
-        WHERE f.user_id = :userId AND tc.project_id = :projectId
-        ORDER BY f.created_at DESC
-        """)
+            SELECT f.* FROM test_case_favorites f
+            JOIN test_cases tc ON f.test_case_id = tc.id
+            WHERE f.user_id = :userId AND tc.project_id = :projectId
+            ORDER BY f.created_at DESC
+            """)
     Flux<TestCaseFavorite> findByUserIdAndProjectId(String userId, UUID projectId);
 
     /**

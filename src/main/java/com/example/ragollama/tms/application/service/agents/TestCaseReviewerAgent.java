@@ -15,18 +15,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.*;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * L3 Specialist Agent: Выполняет AI-ревью тест-кейса.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder для построения промптов
- * и AgentResultBuilder для формирования результатов.
- * 
- * @see AbstractLlmAgent
- * @see AgentPromptBuilder
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -34,9 +27,7 @@ import java.util.*;
         name = "test-case-reviewer",
         description = "Выполняет AI-ревью тест-кейса: оценивает качество, находит проблемы и даёт рекомендации",
         level = AgentLevel.L3,
-        categories = {"TESTING", "REVIEW", "QUALITY"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "REVIEW", "QUALITY"})
 public class TestCaseReviewerAgent extends AbstractLlmAgent {
 
     public static final String TEST_CASE_KEY = "testCase";

@@ -58,7 +58,7 @@ public class AgentCollaborationWebSocketHandler implements WebSocketHandler {
 
     private SubscriptionParams parseQueryParams(String query) {
         SubscriptionParams params = new SubscriptionParams();
-        
+
         if (query == null || query.isEmpty()) {
             params.subscriptionType = SubscriptionType.ALL;
             return params;

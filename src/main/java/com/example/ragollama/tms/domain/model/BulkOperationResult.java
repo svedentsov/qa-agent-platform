@@ -54,7 +54,8 @@ public record BulkOperationResult(
 
             @Schema(description = "Сообщение об ошибке")
             String message
-    ) {}
+    ) {
+    }
 
     /**
      * Builder для удобного создания результата.

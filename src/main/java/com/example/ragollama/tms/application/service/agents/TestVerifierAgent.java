@@ -4,11 +4,11 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.testanalysis.model.TestValidationResult;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
-import com.example.ragollama.agent.testanalysis.model.TestValidationResult;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -20,19 +20,12 @@ import java.util.Map;
 /**
  * L2 Tool Agent для верификации кода автотестов.
  * Анализирует и оценивает качество кода автотеста на Java.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
 @AgentMetadata(
         level = AgentLevel.L2,
-        categories = {"TESTING", "VERIFICATION"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "VERIFICATION"})
 public class TestVerifierAgent extends AbstractLlmAgent {
 
     public TestVerifierAgent(
@@ -51,13 +44,13 @@ public class TestVerifierAgent extends AbstractLlmAgent {
     @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
         String testCode = (String) context.getInput("testCode");
-        
+
         if (testCode == null || testCode.isBlank()) {
             return Mono.just(AgentResult.failure(getAgentName(), "testCode is required"));
         }
-        
+
         log.info("TestVerifierAgent: запуск анализа для предоставленного кода теста.");
-        
+
         return executeLlmCallWithTemplate("testVerifierPrompt", Map.of("testCode", testCode))
                 .map(this::parseLlmResponse)
                 .map(validationResult -> resultBuilder()
@@ -67,7 +60,7 @@ public class TestVerifierAgent extends AbstractLlmAgent {
                         .buildWithTiming())
                 .onErrorResume(e -> {
                     log.error("TestVerifierAgent: ошибка анализа", e);
-                    return Mono.just(AgentResult.failure(getAgentName(), 
+                    return Mono.just(AgentResult.failure(getAgentName(),
                             "Ошибка верификации теста: " + e.getMessage()));
                 });
     }

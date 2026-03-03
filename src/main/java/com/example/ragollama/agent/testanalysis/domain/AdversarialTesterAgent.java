@@ -16,6 +16,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -49,12 +50,35 @@ public class AdversarialTesterAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String requirements = (String) context.payload().get("requirementsText");
         GeneratedTestCase initialTest = (GeneratedTestCase) context.payload().get("initialTestCase");
+        
+        // Валидация входных данных
+        if (requirements == null || requirements.isBlank()) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Отсутствуют требования (requirementsText) для анализа",
+                    Map.of()
+            ));
+        }
+        if (initialTest == null) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Отсутствует исходный тест-кейс (initialTestCase) для анализа",
+                    Map.of()
+            ));
+        }
+        
         try {
             String initialTestJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(initialTest);
-            return promptService.renderAsync("adversarialTesterPrompt", Map.of(
-                            "requirements", requirements,
-                            "initial_test_json", initialTestJson
-                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+            
+            // Используем HashMap вместо Map.of() для поддержки null-значений
+            Map<String, Object> promptParams = new HashMap<>();
+            promptParams.put("requirements", requirements);
+            promptParams.put("initial_test_json", initialTestJson);
+            
+            return promptService.renderAsync("adversarialTesterPrompt", promptParams)
+                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(adversarialCases -> {
                         log.info("AdversarialTesterAgent сгенерировал {} дополнительных тестов.", adversarialCases.size());

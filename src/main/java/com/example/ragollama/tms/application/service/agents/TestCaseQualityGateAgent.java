@@ -16,17 +16,14 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * L4 Orchestrator Agent: Оценивает качество тестирования по критериям
  * и принимает решение о готовности релиза.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
- * @see TestCaseStatisticsCollector
  */
 @Slf4j
 @Component
@@ -34,9 +31,7 @@ import java.util.*;
         name = "test-quality-gate",
         description = "Оценивает качество тестирования и принимает решение о готовности релиза",
         level = AgentLevel.L4,
-        categories = {"TESTING", "QUALITY", "RELEASE"},
-        requiresApproval = true
-)
+        categories = {"TESTING", "QUALITY", "RELEASE"})
 public class TestCaseQualityGateAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

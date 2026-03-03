@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.domain.repository;
 
 import com.example.ragollama.tms.domain.entity.DocumentRegistry;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentType;
 import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentStatus;
+import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentType;
 import com.example.ragollama.tms.domain.entity.DocumentRegistry.SourceSystem;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
@@ -24,10 +24,10 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти документ по внешнему ID и системе-источнику
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE external_id = :externalId 
-          AND source_system = :sourceSystem
-        """)
+            SELECT * FROM document_registry 
+            WHERE external_id = :externalId 
+              AND source_system = :sourceSystem
+            """)
     Mono<DocumentRegistry> findByExternalIdAndSourceSystem(String externalId, SourceSystem sourceSystem);
 
     /**
@@ -42,23 +42,23 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти все документы определённого типа
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE document_type = :documentType 
-          AND status = 'ACTIVE'
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM document_registry 
+            WHERE document_type = :documentType 
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            """)
     Flux<DocumentRegistry> findByType(DocumentType documentType);
 
     /**
      * Найти документы по типу и системе-источнику
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE document_type = :documentType 
-          AND source_system = :sourceSystem
-          AND status = 'ACTIVE'
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM document_registry 
+            WHERE document_type = :documentType 
+              AND source_system = :sourceSystem
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            """)
     Flux<DocumentRegistry> findByTypeAndSourceSystem(DocumentType documentType, SourceSystem sourceSystem);
 
     // === Поиск по системе-источнику ===
@@ -67,11 +67,11 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти все документы из определённой системы
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE source_system = :sourceSystem 
-          AND status = 'ACTIVE'
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM document_registry 
+            WHERE source_system = :sourceSystem 
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            """)
     Flux<DocumentRegistry> findBySourceSystem(SourceSystem sourceSystem);
 
     // === Поиск по статусу ===
@@ -80,10 +80,10 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти все документы с определённым статусом
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE status = :status
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM document_registry 
+            WHERE status = :status
+            ORDER BY created_at DESC
+            """)
     Flux<DocumentRegistry> findByStatus(DocumentStatus status);
 
     // === Поиск по родительскому документу (версионирование) ===
@@ -92,21 +92,21 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти все версии документа
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE parent_id = :parentId
-        ORDER BY version DESC
-        """)
+            SELECT * FROM document_registry 
+            WHERE parent_id = :parentId
+            ORDER BY version DESC
+            """)
     Flux<DocumentRegistry> findVersions(UUID parentId);
 
     /**
      * Найти последнюю версию документа
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE parent_id = :parentId
-        ORDER BY version DESC
-        LIMIT 1
-        """)
+            SELECT * FROM document_registry 
+            WHERE parent_id = :parentId
+            ORDER BY version DESC
+            LIMIT 1
+            """)
     Mono<DocumentRegistry> findLatestVersion(UUID parentId);
 
     // === Полнотекстовый поиск ===
@@ -115,24 +115,24 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Полнотекстовый поиск по названию и содержимому
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE to_tsvector('russian', title, coalesce(content, '')) @@ to_tsquery('russian', :query)
-          AND status = 'ACTIVE'
-        ORDER BY created_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM document_registry 
+            WHERE to_tsvector('russian', title, coalesce(content, '')) @@ to_tsquery('russian', :query)
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
     Flux<DocumentRegistry> searchByText(String query, int limit);
 
     /**
      * Поиск по названию (ILIKE)
      */
     @Query("""
-        SELECT * FROM document_registry 
-        WHERE title ILIKE '%' || :title || '%'
-          AND status = 'ACTIVE'
-        ORDER BY created_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM document_registry 
+            WHERE title ILIKE '%' || :title || '%'
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
     Flux<DocumentRegistry> findByTitleContaining(String title, int limit);
 
     // === Подсчёт ===
@@ -169,10 +169,10 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти документ, связанный со страницей базы знаний
      */
     @Query("""
-        SELECT dr.* FROM document_registry dr
-        JOIN knowledge_pages kp ON kp.document_registry_id = dr.id
-        WHERE kp.id = :knowledgePageId
-        """)
+            SELECT dr.* FROM document_registry dr
+            JOIN knowledge_pages kp ON kp.document_registry_id = dr.id
+            WHERE kp.id = :knowledgePageId
+            """)
     Mono<DocumentRegistry> findByKnowledgePageId(UUID knowledgePageId);
 
     // === Связь с Test Case Sources ===
@@ -181,12 +181,12 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
      * Найти документы, импортированные как источники тест-кейсов
      */
     @Query("""
-        SELECT DISTINCT dr.* FROM document_registry dr
-        JOIN test_case_sources tcs ON tcs.knowledge_page_id::text = dr.external_id
-        WHERE tcs.project_id = :projectId
-          AND dr.source_system = 'KNOWLEDGE_BASE'
-          AND dr.status = 'ACTIVE'
-        ORDER BY dr.created_at DESC
-        """)
+            SELECT DISTINCT dr.* FROM document_registry dr
+            JOIN test_case_sources tcs ON tcs.knowledge_page_id::text = dr.external_id
+            WHERE tcs.project_id = :projectId
+              AND dr.source_system = 'KNOWLEDGE_BASE'
+              AND dr.status = 'ACTIVE'
+            ORDER BY dr.created_at DESC
+            """)
     Flux<DocumentRegistry> findImportedByProject(UUID projectId);
 }

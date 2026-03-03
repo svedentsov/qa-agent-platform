@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.filesystem.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.filesystem.model.FileSystemResult;
 import com.example.ragollama.agent.filesystem.tools.FileOperations;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +24,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "FileSystemTools", description = "Инструменты для работы с файловой системой.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"filesystem", "file-operations", "io", "storage"})
-@RequiresApproval(true) // Требует утверждения!
 @RequiredArgsConstructor
 public class FileSystemAgent implements ToolAgent {
 

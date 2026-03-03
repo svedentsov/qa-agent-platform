@@ -332,8 +332,8 @@ public class AgentResultBuilder {
     /**
      * Создаёт результат, требующий утверждения.
      *
-     * @param agentName      имя агента
-     * @param data           данные
+     * @param agentName       имя агента
+     * @param data            данные
      * @param approvalMessage сообщение для утверждения
      * @return AgentResult
      */
@@ -347,7 +347,7 @@ public class AgentResultBuilder {
     /**
      * Создаёт результат ошибки.
      *
-     * @param agentName   имя агента
+     * @param agentName    имя агента
      * @param errorMessage сообщение об ошибке
      * @return AgentResult
      */

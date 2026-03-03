@@ -42,13 +42,8 @@ public class AutonomousDeveloperAgent implements ToolAgent {
     }
 
 
-    @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     @SuppressWarnings("unchecked")
+    @Override
     public Mono<AgentResult> execute(AgentContext context) {
         AgentOrchestratorService orchestratorService = orchestratorServiceProvider.getObject();
 

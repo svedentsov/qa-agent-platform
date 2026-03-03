@@ -3,21 +3,11 @@ package com.example.ragollama.tms.api.controller;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.testanalysis.domain.AdversarialTesterAgent;
-import com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest;
-import com.example.ragollama.tms.api.dto.agent.AgentInfo;
-import com.example.ragollama.tms.api.dto.agent.ParallelExecutionRequest;
-import com.example.ragollama.tms.api.dto.agent.WorkflowExecutionRequest;
-import com.example.ragollama.tms.api.dto.agent.WorkflowResult;
+import com.example.ragollama.tms.api.dto.agent.*;
 import com.example.ragollama.tms.api.dto.agent.requests.AgentRequests;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
 import com.example.ragollama.tms.application.service.AgentContextBuilder.Params;
-import com.example.ragollama.tms.application.service.agents.TestCaseClusteringAgent;
-import com.example.ragollama.tms.application.service.agents.TestCaseGeneratorAgent;
-import com.example.ragollama.tms.application.service.agents.TestCaseQualityGateAgent;
-import com.example.ragollama.tms.application.service.agents.TestCoverageAnalyzerAgent;
-import com.example.ragollama.tms.application.service.agents.TestDebtAnalyzerAgent;
-import com.example.ragollama.tms.application.service.agents.TestDesignerAgent;
-import com.example.ragollama.tms.application.service.agents.RequirementTracerAgent;
+import com.example.ragollama.tms.application.service.agents.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +15,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * REST API для расширенной работы с AI-агентами тест-кейсов.
@@ -58,14 +46,14 @@ public class TestCaseAgentExtendedController {
     @Operation(summary = "Получить список доступных агентов")
     public Mono<ResponseEntity<List<AgentInfo>>> getAvailableAgents() {
         List<AgentInfo> agents = List.of(
-                new AgentInfo("adversarial-tester", "Генерация негативных и граничных тестов", "L3", List.of("testing", "security"), false),
-                new AgentInfo("coverage-analyzer", "Анализ покрытия тестами", "L3", List.of("testing", "analytics"), false),
-                new AgentInfo("test-generator", "Генерация тест-кейсов из требований", "L3", List.of("testing", "generation"), false),
-                new AgentInfo("test-designer", "Проектирование happy path теста", "L3", List.of("testing", "design"), false),
-                new AgentInfo("clustering", "Кластеризация тест-кейсов", "L3", List.of("testing", "analytics"), false),
-                new AgentInfo("debt-analyzer", "Анализ тестового техдолга", "L3", List.of("testing", "analytics"), false),
-                new AgentInfo("requirement-tracer", "Трассировка тестов к требованиям", "L3", List.of("testing", "traceability"), false),
-                new AgentInfo("quality-gate", "Оценка готовности к релизу", "L3", List.of("testing", "quality"), true)
+                new AgentInfo("adversarial-tester", "Генерация негативных и граничных тестов", "L3", List.of("testing", "security")),
+                new AgentInfo("coverage-analyzer", "Анализ покрытия тестами", "L3", List.of("testing", "analytics")),
+                new AgentInfo("test-generator", "Генерация тест-кейсов из требований", "L3", List.of("testing", "generation")),
+                new AgentInfo("test-designer", "Проектирование happy path теста", "L3", List.of("testing", "design")),
+                new AgentInfo("clustering", "Кластеризация тест-кейсов", "L3", List.of("testing", "analytics")),
+                new AgentInfo("debt-analyzer", "Анализ тестового техдолга", "L3", List.of("testing", "analytics")),
+                new AgentInfo("requirement-tracer", "Трассировка тестов к требованиям", "L3", List.of("testing", "traceability")),
+                new AgentInfo("quality-gate", "Оценка готовности к релизу", "L3", List.of("testing", "quality"))
         );
         return Mono.just(ResponseEntity.ok(agents));
     }
@@ -76,18 +64,18 @@ public class TestCaseAgentExtendedController {
         // Возвращаем агентов в зависимости от статуса
         List<AgentInfo> agents = switch (status.toUpperCase()) {
             case "DRAFT" -> List.of(
-                    new AgentInfo("test-designer", "Проектирование happy path теста", "L3", List.of("testing", "design"), false),
-                    new AgentInfo("test-generator", "Генерация тест-кейсов из требований", "L3", List.of("testing", "generation"), false)
+                    new AgentInfo("test-designer", "Проектирование happy path теста", "L3", List.of("testing", "design")),
+                    new AgentInfo("test-generator", "Генерация тест-кейсов из требований", "L3", List.of("testing", "generation"))
             );
             case "IN_REVIEW" -> List.of(
-                    new AgentInfo("adversarial-tester", "Генерация негативных и граничных тестов", "L3", List.of("testing", "security"), false),
-                    new AgentInfo("coverage-analyzer", "Анализ покрытия тестами", "L3", List.of("testing", "analytics"), false),
-                    new AgentInfo("requirement-tracer", "Трассировка тестов к требованиям", "L3", List.of("testing", "traceability"), false)
+                    new AgentInfo("adversarial-tester", "Генерация негативных и граничных тестов", "L3", List.of("testing", "security")),
+                    new AgentInfo("coverage-analyzer", "Анализ покрытия тестами", "L3", List.of("testing", "analytics")),
+                    new AgentInfo("requirement-tracer", "Трассировка тестов к требованиям", "L3", List.of("testing", "traceability"))
             );
             case "APPROVED", "ACTIVE" -> List.of(
-                    new AgentInfo("clustering", "Кластеризация тест-кейсов", "L3", List.of("testing", "analytics"), false),
-                    new AgentInfo("debt-analyzer", "Анализ тестового техдолга", "L3", List.of("testing", "analytics"), false),
-                    new AgentInfo("quality-gate", "Оценка готовности к релизу", "L3", List.of("testing", "quality"), true)
+                    new AgentInfo("clustering", "Кластеризация тест-кейсов", "L3", List.of("testing", "analytics")),
+                    new AgentInfo("debt-analyzer", "Анализ тестового техдолга", "L3", List.of("testing", "analytics")),
+                    new AgentInfo("quality-gate", "Оценка готовности к релизу", "L3", List.of("testing", "quality"))
             );
             default -> new ArrayList<>();
         };

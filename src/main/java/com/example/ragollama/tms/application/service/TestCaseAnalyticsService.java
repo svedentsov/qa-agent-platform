@@ -1,14 +1,6 @@
 package com.example.ragollama.tms.application.service;
 
-import com.example.ragollama.tms.api.dto.AnalyticsDto.DashboardResponse;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.FlakyTestCase;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.ProjectAnalyticsResponse;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.RecentActivity;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.StaleTestCase;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.SummaryStats;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.TrendPoint;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.UpcomingSchedule;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.StatusDistribution;
+import com.example.ragollama.tms.api.dto.AnalyticsDto.*;
 import com.example.ragollama.tms.domain.entity.TestCaseProject;
 import com.example.ragollama.tms.domain.model.TestCaseStatus;
 import com.example.ragollama.tms.domain.repository.TestCaseExecutionMetricsRepository;

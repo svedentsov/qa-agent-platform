@@ -15,19 +15,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent: Группирует тест-кейсы по семантической схожести.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder для построения промптов
- * и AgentResultBuilder для формирования результатов.
- * 
- * @see AbstractLlmAgent
- * @see AgentPromptBuilder
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -35,9 +30,7 @@ import java.util.stream.Collectors;
         name = "test-case-clustering",
         description = "Группирует тест-кейсы по семантической схожести",
         level = AgentLevel.L3,
-        categories = {"TESTING", "ANALYSIS", "CLUSTERING"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "ANALYSIS", "CLUSTERING"})
 public class TestCaseClusteringAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

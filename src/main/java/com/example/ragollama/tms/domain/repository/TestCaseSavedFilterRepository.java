@@ -34,11 +34,11 @@ public interface TestCaseSavedFilterRepository extends R2dbcRepository<TestCaseS
      * Найти все доступные фильтры (пользователя и публичные).
      */
     @Query("""
-        SELECT * FROM test_case_saved_filters
-        WHERE (user_id = :userId OR is_public = true)
-        AND (project_id = :projectId OR project_id IS NULL)
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM test_case_saved_filters
+            WHERE (user_id = :userId OR is_public = true)
+            AND (project_id = :projectId OR project_id IS NULL)
+            ORDER BY created_at DESC
+            """)
     Flux<TestCaseSavedFilter> findAvailableFilters(UUID projectId, String userId);
 
     /**

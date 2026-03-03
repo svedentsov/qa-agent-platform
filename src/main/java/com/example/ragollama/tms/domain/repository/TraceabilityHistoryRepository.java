@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.domain.repository;
 
 import com.example.ragollama.tms.domain.entity.TraceabilityHistory;
-import com.example.ragollama.tms.domain.entity.TraceabilityHistory.EventType;
 import com.example.ragollama.tms.domain.entity.TraceabilityHistory.ChangeSource;
+import com.example.ragollama.tms.domain.entity.TraceabilityHistory.EventType;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.stereotype.Repository;
@@ -23,21 +23,21 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Найти всю историю для конкретной связи
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE link_id = :linkId
-        ORDER BY changed_at DESC
-        """)
+            SELECT * FROM traceability_history 
+            WHERE link_id = :linkId
+            ORDER BY changed_at DESC
+            """)
     Flux<TraceabilityHistory> findByLinkId(UUID linkId);
 
     /**
      * Найти последние N записей истории для связи
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE link_id = :linkId
-        ORDER BY changed_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_history 
+            WHERE link_id = :linkId
+            ORDER BY changed_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityHistory> findByLinkIdLimited(UUID linkId, int limit);
 
     // === Поиск по типу события ===
@@ -46,11 +46,11 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Найти все события определённого типа
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE event_type = :eventType
-        ORDER BY changed_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_history 
+            WHERE event_type = :eventType
+            ORDER BY changed_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityHistory> findByEventType(EventType eventType, int limit);
 
     // === Поиск по источнику изменения ===
@@ -59,11 +59,11 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Найти все изменения от определённого источника
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE change_source = :changeSource
-        ORDER BY changed_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_history 
+            WHERE change_source = :changeSource
+            ORDER BY changed_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityHistory> findByChangeSource(ChangeSource changeSource, int limit);
 
     // === Поиск по пользователю ===
@@ -72,11 +72,11 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Найти все изменения, сделанные пользователем
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE changed_by = :changedBy
-        ORDER BY changed_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_history 
+            WHERE changed_by = :changedBy
+            ORDER BY changed_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityHistory> findByChangedBy(String changedBy, int limit);
 
     // === Поиск по времени ===
@@ -85,20 +85,20 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Найти изменения за период
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        WHERE changed_at >= :fromDate AND changed_at <= :toDate
-        ORDER BY changed_at DESC
-        """)
+            SELECT * FROM traceability_history 
+            WHERE changed_at >= :fromDate AND changed_at <= :toDate
+            ORDER BY changed_at DESC
+            """)
     Flux<TraceabilityHistory> findByDateRange(String fromDate, String toDate);
 
     /**
      * Найти последние изменения
      */
     @Query("""
-        SELECT * FROM traceability_history 
-        ORDER BY changed_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_history 
+            ORDER BY changed_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityHistory> findRecent(int limit);
 
     // === Подсчёт ===
@@ -121,10 +121,10 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      * Подсчитать количество изменений по источникам
      */
     @Query("""
-        SELECT change_source, COUNT(*) as count 
-        FROM traceability_history 
-        GROUP BY change_source
-        """)
+            SELECT change_source, COUNT(*) as count 
+            FROM traceability_history 
+            GROUP BY change_source
+            """)
     Flux<ChangeSourceCount> countGroupedBySource();
 
     /**
@@ -132,6 +132,7 @@ public interface TraceabilityHistoryRepository extends R2dbcRepository<Traceabil
      */
     interface ChangeSourceCount {
         ChangeSource getChangeSource();
+
         Long getCount();
     }
 }

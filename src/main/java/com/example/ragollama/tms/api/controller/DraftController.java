@@ -96,9 +96,9 @@ public class DraftController {
         workflowService.startTestCaseGeneration(id, request, userName)
                 .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
                 .subscribe(
-                        result -> log.info("Генерация тест-кейсов завершена для черновика {}. Создано: {}", 
+                        result -> log.info("Генерация тест-кейсов завершена для черновика {}. Создано: {}",
                                 id, result.size()),
-                        error -> log.error("Ошибка генерации тест-кейсов для черновика {}: {}", 
+                        error -> log.error("Ошибка генерации тест-кейсов для черновика {}: {}",
                                 id, error.getMessage(), error)
                 );
 

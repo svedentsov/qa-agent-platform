@@ -55,7 +55,7 @@ public class AgentCollaborationEventService {
     public Mono<AgentCollaborationEvent> publishEvent(AgentCollaborationEvent event) {
         event.setEventId(UUID.randomUUID());
         event.setTimestamp(OffsetDateTime.now());
-        
+
         return saveTimelineEvent(event)
                 .doOnNext(saved -> {
                     // Отправляем событие всем подписчикам
@@ -64,7 +64,7 @@ public class AgentCollaborationEventService {
                         log.warn("Failed to emit event: {}", result);
                     }
                 })
-                .doOnNext(saved -> log.debug("Published collaboration event: {} from agent {}", 
+                .doOnNext(saved -> log.debug("Published collaboration event: {} from agent {}",
                         saved.getEventType(), saved.getAgentName()));
     }
 
@@ -77,7 +77,7 @@ public class AgentCollaborationEventService {
             AgentNotification.NotificationType notificationType,
             String title,
             String message) {
-        
+
         return publishEvent(event)
                 .flatMap(saved -> createNotification(saved, targetAgent, notificationType, title, message)
                         .thenReturn(saved));
@@ -111,7 +111,7 @@ public class AgentCollaborationEventService {
      */
     public Flux<AgentCollaborationEvent> subscribeToAgentEvents(String agentName) {
         return eventSink.asFlux()
-                .filter(event -> agentName.equals(event.getAgentName()) || 
+                .filter(event -> agentName.equals(event.getAgentName()) ||
                         agentName.equals(event.getTargetAgent()));
     }
 
@@ -119,7 +119,7 @@ public class AgentCollaborationEventService {
 
     private Mono<AgentCollaborationEvent> saveTimelineEvent(AgentCollaborationEvent event) {
         CollaborationTimeline timeline = new CollaborationTimeline();
-        timeline.setId(event.getEventId());
+        // Не устанавливаем ID - пусть база данных сгенерирует его автоматически
         timeline.setTestCaseId(event.getTestCaseId());
         timeline.setProjectId(event.getProjectId());
         timeline.setAgentName(event.getAgentName());
@@ -131,6 +131,7 @@ public class AgentCollaborationEventService {
         timeline.setCreatedAt(event.getTimestamp());
 
         return timelineRepository.save(timeline)
+                .doOnNext(saved -> event.setEventId(saved.getId()))
                 .map(saved -> event);
     }
 
@@ -140,9 +141,9 @@ public class AgentCollaborationEventService {
             AgentNotification.NotificationType notificationType,
             String title,
             String message) {
-        
+
         AgentNotification notification = new AgentNotification();
-        notification.setId(UUID.randomUUID());
+        // Не устанавливаем ID - пусть база данных сгенерирует его автоматически
         notification.setAgentName(targetAgent);
         notification.setTestCaseId(event.getTestCaseId());
         notification.setProjectId(event.getProjectId());

@@ -23,25 +23,25 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти все активные исходящие связи для сущности
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE source_entity_type = :entityType 
-          AND source_entity_id = :entityId 
-          AND valid_to IS NULL
-        ORDER BY strength DESC, created_at DESC
-        """)
+            SELECT * FROM traceability_links 
+            WHERE source_entity_type = :entityType 
+              AND source_entity_id = :entityId 
+              AND valid_to IS NULL
+            ORDER BY strength DESC, created_at DESC
+            """)
     Flux<TraceabilityLink> findOutgoingLinks(EntityType entityType, UUID entityId);
 
     /**
      * Найти исходящие связи по типу
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE source_entity_type = :entityType 
-          AND source_entity_id = :entityId 
-          AND link_type = :linkType
-          AND valid_to IS NULL
-        ORDER BY strength DESC, created_at DESC
-        """)
+            SELECT * FROM traceability_links 
+            WHERE source_entity_type = :entityType 
+              AND source_entity_id = :entityId 
+              AND link_type = :linkType
+              AND valid_to IS NULL
+            ORDER BY strength DESC, created_at DESC
+            """)
     Flux<TraceabilityLink> findOutgoingLinksByType(EntityType entityType, UUID entityId, LinkType linkType);
 
     // === Поиск входящих связей (к сущности) ===
@@ -50,25 +50,25 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти все активные входящие связи для сущности
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE target_entity_type = :entityType 
-          AND target_entity_id = :entityId 
-          AND valid_to IS NULL
-        ORDER BY strength DESC, created_at DESC
-        """)
+            SELECT * FROM traceability_links 
+            WHERE target_entity_type = :entityType 
+              AND target_entity_id = :entityId 
+              AND valid_to IS NULL
+            ORDER BY strength DESC, created_at DESC
+            """)
     Flux<TraceabilityLink> findIncomingLinks(EntityType entityType, UUID entityId);
 
     /**
      * Найти входящие связи по типу
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE target_entity_type = :entityType 
-          AND target_entity_id = :entityId 
-          AND link_type = :linkType
-          AND valid_to IS NULL
-        ORDER BY strength DESC, created_at DESC
-        """)
+            SELECT * FROM traceability_links 
+            WHERE target_entity_type = :entityType 
+              AND target_entity_id = :entityId 
+              AND link_type = :linkType
+              AND valid_to IS NULL
+            ORDER BY strength DESC, created_at DESC
+            """)
     Flux<TraceabilityLink> findIncomingLinksByType(EntityType entityType, UUID entityId, LinkType linkType);
 
     // === Поиск всех связей для сущности ===
@@ -77,12 +77,12 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти все активные связи (входящие и исходящие) для сущности
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE (source_entity_type = :entityType AND source_entity_id = :entityId)
-           OR (target_entity_type = :entityType AND target_entity_id = :entityId)
-          AND valid_to IS NULL
-        ORDER BY created_at DESC
-        """)
+            SELECT * FROM traceability_links 
+            WHERE (source_entity_type = :entityType AND source_entity_id = :entityId)
+               OR (target_entity_type = :entityType AND target_entity_id = :entityId)
+              AND valid_to IS NULL
+            ORDER BY created_at DESC
+            """)
     Flux<TraceabilityLink> findAllLinksForEntity(EntityType entityType, UUID entityId);
 
     // === Поиск по типу связи ===
@@ -91,12 +91,12 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти все активные связи определённого типа
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE link_type = :linkType 
-          AND valid_to IS NULL
-        ORDER BY created_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_links 
+            WHERE link_type = :linkType 
+              AND valid_to IS NULL
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityLink> findByLinkType(LinkType linkType, int limit);
 
     // === Проверка существования связи ===
@@ -105,16 +105,16 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Проверить существование активной связи между сущностями
      */
     @Query("""
-        SELECT COUNT(*) > 0 FROM traceability_links 
-        WHERE source_entity_type = :sourceType 
-          AND source_entity_id = :sourceId
-          AND target_entity_type = :targetType 
-          AND target_entity_id = :targetId
-          AND link_type = :linkType
-          AND valid_to IS NULL
-        """)
-    Mono<Boolean> existsActiveLink(EntityType sourceType, UUID sourceId, 
-                                    EntityType targetType, UUID targetId, LinkType linkType);
+            SELECT COUNT(*) > 0 FROM traceability_links 
+            WHERE source_entity_type = :sourceType 
+              AND source_entity_id = :sourceId
+              AND target_entity_type = :targetType 
+              AND target_entity_id = :targetId
+              AND link_type = :linkType
+              AND valid_to IS NULL
+            """)
+    Mono<Boolean> existsActiveLink(EntityType sourceType, UUID sourceId,
+                                   EntityType targetType, UUID targetId, LinkType linkType);
 
     // === Подсчёт связей ===
 
@@ -122,22 +122,22 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Подсчитать количество исходящих связей для сущности
      */
     @Query("""
-        SELECT COUNT(*) FROM traceability_links 
-        WHERE source_entity_type = :entityType 
-          AND source_entity_id = :entityId 
-          AND valid_to IS NULL
-        """)
+            SELECT COUNT(*) FROM traceability_links 
+            WHERE source_entity_type = :entityType 
+              AND source_entity_id = :entityId 
+              AND valid_to IS NULL
+            """)
     Mono<Long> countOutgoingLinks(EntityType entityType, UUID entityId);
 
     /**
      * Подсчитать количество входящих связей для сущности
      */
     @Query("""
-        SELECT COUNT(*) FROM traceability_links 
-        WHERE target_entity_type = :entityType 
-          AND target_entity_id = :entityId 
-          AND valid_to IS NULL
-        """)
+            SELECT COUNT(*) FROM traceability_links 
+            WHERE target_entity_type = :entityType 
+              AND target_entity_id = :entityId 
+              AND valid_to IS NULL
+            """)
     Mono<Long> countIncomingLinks(EntityType entityType, UUID entityId);
 
     // === Деактивация связей ===
@@ -146,34 +146,34 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Деактивировать связь (установить valid_to)
      */
     @Query("""
-        UPDATE traceability_links 
-        SET valid_to = NOW(), updated_at = NOW()
-        WHERE id = :id AND valid_to IS NULL
-        """)
+            UPDATE traceability_links 
+            SET valid_to = NOW(), updated_at = NOW()
+            WHERE id = :id AND valid_to IS NULL
+            """)
     Mono<Integer> deactivateLink(UUID id);
 
     /**
      * Деактивировать все исходящие связи для сущности
      */
     @Query("""
-        UPDATE traceability_links 
-        SET valid_to = NOW(), updated_at = NOW()
-        WHERE source_entity_type = :entityType 
-          AND source_entity_id = :entityId 
-          AND valid_to IS NULL
-        """)
+            UPDATE traceability_links 
+            SET valid_to = NOW(), updated_at = NOW()
+            WHERE source_entity_type = :entityType 
+              AND source_entity_id = :entityId 
+              AND valid_to IS NULL
+            """)
     Mono<Integer> deactivateAllOutgoingLinks(EntityType entityType, UUID entityId);
 
     /**
      * Деактивировать все входящие связи для сущности
      */
     @Query("""
-        UPDATE traceability_links 
-        SET valid_to = NOW(), updated_at = NOW()
-        WHERE target_entity_type = :entityType 
-          AND target_entity_id = :entityId 
-          AND valid_to IS NULL
-        """)
+            UPDATE traceability_links 
+            SET valid_to = NOW(), updated_at = NOW()
+            WHERE target_entity_type = :entityType 
+              AND target_entity_id = :entityId 
+              AND valid_to IS NULL
+            """)
     Mono<Integer> deactivateAllIncomingLinks(EntityType entityType, UUID entityId);
 
     // === Поиск для графового представления ===
@@ -182,13 +182,13 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти все связи в пределах проекта (через test_cases)
      */
     @Query("""
-        SELECT tl.* FROM traceability_links tl
-        JOIN test_cases tc ON tl.source_entity_id = tc.id
-        WHERE tc.project_id = :projectId
-          AND tl.source_entity_type = 'TEST_CASE'
-          AND tl.valid_to IS NULL
-        ORDER BY tl.created_at DESC
-        """)
+            SELECT tl.* FROM traceability_links tl
+            JOIN test_cases tc ON tl.source_entity_id = tc.id
+            WHERE tc.project_id = :projectId
+              AND tl.source_entity_type = 'TEST_CASE'
+              AND tl.valid_to IS NULL
+            ORDER BY tl.created_at DESC
+            """)
     Flux<TraceabilityLink> findTestCaseLinksByProject(UUID projectId);
 
     // === Исторические связи ===
@@ -197,10 +197,10 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
      * Найти историю связей для сущности (включая деактивированные)
      */
     @Query("""
-        SELECT * FROM traceability_links 
-        WHERE source_entity_id = :entityId OR target_entity_id = :entityId
-        ORDER BY created_at DESC
-        LIMIT :limit
-        """)
+            SELECT * FROM traceability_links 
+            WHERE source_entity_id = :entityId OR target_entity_id = :entityId
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
     Flux<TraceabilityLink> findLinkHistory(UUID entityId, int limit);
 }

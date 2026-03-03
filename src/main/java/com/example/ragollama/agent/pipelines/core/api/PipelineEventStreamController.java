@@ -67,12 +67,12 @@ public class PipelineEventStreamController {
             @Parameter(hidden = true) 
             @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         
-        log.info("User {} subscribed to all pipeline events", userName);
+        log.debug("User {} subscribed to all pipeline events", userName);
         
         return eventService.getUserEventStream(userName)
                 .doOnNext(event -> log.debug("SSE user event sent: {} to user {}", 
                         event.type(), userName))
-                .doOnCancel(() -> log.info("User {} unsubscribed from events", userName))
+                .doOnCancel(() -> log.debug("User {} unsubscribed from events", userName))
                 .doOnError(e -> log.error("User event stream error for {}: {}", 
                         userName, e.getMessage()));
     }

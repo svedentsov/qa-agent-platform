@@ -4,7 +4,6 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
 import com.example.ragollama.tms.application.service.AgentExecutionService;
-import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +16,7 @@ import java.util.UUID;
 /**
  * Базовый абстрактный контроллер для AI-агентов.
  * Предоставляет унифицированные методы для запуска агентов.
- * 
+ *
  * @see AgentExecutionService
  * @see AgentContextBuilder
  */
@@ -42,7 +41,7 @@ public abstract class AbstractAgentController {
             String agentName,
             UUID testCaseId,
             UUID projectId) {
-        
+
         AgentContext context = contextBuilder.forTestCaseInProject(testCaseId, projectId);
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
@@ -51,9 +50,9 @@ public abstract class AbstractAgentController {
     /**
      * Выполняет агента для тест-кейса с дополнительными параметрами.
      *
-     * @param agentName       имя агента
-     * @param testCaseId      ID тест-кейса
-     * @param projectId       ID проекта
+     * @param agentName        имя агента
+     * @param testCaseId       ID тест-кейса
+     * @param projectId        ID проекта
      * @param additionalParams дополнительные параметры
      * @return результат выполнения
      */
@@ -62,14 +61,14 @@ public abstract class AbstractAgentController {
             UUID testCaseId,
             UUID projectId,
             Map<String, Object> additionalParams) {
-        
+
         AgentContext context = contextBuilder.create(
                 AgentContextBuilder.Params.create()
                         .testCaseId(testCaseId)
                         .projectId(projectId)
                         .inputAll(additionalParams)
         );
-        
+
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
     }
@@ -86,7 +85,7 @@ public abstract class AbstractAgentController {
     protected Mono<ResponseEntity<AgentResult>> executeForProject(
             String agentName,
             UUID projectId) {
-        
+
         AgentContext context = contextBuilder.forProject(projectId);
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
@@ -95,8 +94,8 @@ public abstract class AbstractAgentController {
     /**
      * Выполняет агента для проекта с дополнительными параметрами.
      *
-     * @param agentName       имя агента
-     * @param projectId       ID проекта
+     * @param agentName        имя агента
+     * @param projectId        ID проекта
      * @param additionalParams дополнительные параметры
      * @return результат выполнения
      */
@@ -104,13 +103,13 @@ public abstract class AbstractAgentController {
             String agentName,
             UUID projectId,
             Map<String, Object> additionalParams) {
-        
+
         AgentContext context = contextBuilder.create(
                 AgentContextBuilder.Params.create()
                         .projectId(projectId)
                         .inputAll(additionalParams)
         );
-        
+
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
     }
@@ -127,7 +126,7 @@ public abstract class AbstractAgentController {
     protected Mono<ResponseEntity<AgentResult>> executeWithContext(
             String agentName,
             AgentContext context) {
-        
+
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
     }
@@ -142,7 +141,7 @@ public abstract class AbstractAgentController {
     protected Mono<ResponseEntity<AgentResult>> executeWithParams(
             String agentName,
             AgentContextBuilder.Params params) {
-        
+
         AgentContext context = contextBuilder.create(params);
         return agentExecutionService.executeAgent(agentName, context)
                 .map(ResponseEntity::ok);
@@ -160,12 +159,12 @@ public abstract class AbstractAgentController {
     protected Mono<ResponseEntity<Map<String, AgentResult>>> executeParallel(
             java.util.List<String> agentNames,
             AgentContext context) {
-        
+
         java.util.List<Mono<Map.Entry<String, AgentResult>>> monos = agentNames.stream()
                 .map(name -> agentExecutionService.executeAgent(name, context)
                         .map(result -> Map.entry(name, result)))
                 .toList();
-        
+
         return Mono.zip(monos, results -> {
             Map<String, AgentResult> resultMap = new HashMap<>();
             for (Object obj : results) {

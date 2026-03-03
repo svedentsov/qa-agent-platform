@@ -39,9 +39,6 @@ public class WorkflowStepProcessor {
     public Mono<StepProcessingResult> processStep(ComputableGraph.Node node, ExecutionState currentState) {
         return Mono.defer(() -> {
             QaAgent agent = resolveAgent(node.agentName());
-            if (shouldPauseForApproval(agent, currentState)) {
-                return handleApprovalRequired(agent, currentState);
-            }
             AgentContext stepContext = prepareContext(node, currentState);
             
             // Начинаем запись истории выполнения
@@ -73,23 +70,6 @@ public class WorkflowStepProcessor {
     private QaAgent resolveAgent(String agentName) {
         return toolRegistryService.getAgent(agentName)
                 .orElseThrow(() -> new IllegalArgumentException("Агент '" + agentName + "' не найден в реестре."));
-    }
-
-    private boolean shouldPauseForApproval(QaAgent agent, ExecutionState state) {
-        return agent.requiresApproval() && !state.isResumedAfterApproval();
-    }
-
-    private Mono<StepProcessingResult> handleApprovalRequired(QaAgent agent, ExecutionState state) {
-        log.info("Шаг {} ('{}') требует утверждения. Приостановка выполнения.",
-                state.getCurrentStepIndex(), agent.getName());
-        state.setStatus(ExecutionState.Status.PENDING_APPROVAL);
-        AgentResult approvalResult = new AgentResult(
-                "human-in-the-loop-gate",
-                AgentResult.Status.SUCCESS,
-                "Требуется утверждение для шага: " + agent.getName(),
-                Map.of("executionId", state.getId(), "actionToApprove", agent.getName())
-        );
-        return Mono.just(StepProcessingResult.stop(approvalResult));
     }
 
     private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state) {

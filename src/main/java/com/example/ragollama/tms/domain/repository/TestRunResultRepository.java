@@ -87,6 +87,7 @@ public interface TestRunResultRepository extends R2dbcRepository<TestRunResult, 
      */
     interface StatusCount {
         String getStatus();
+
         Long getCount();
     }
 }

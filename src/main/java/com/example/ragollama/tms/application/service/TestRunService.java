@@ -3,10 +3,9 @@ package com.example.ragollama.tms.application.service;
 import com.example.ragollama.shared.exception.NotFoundException;
 import com.example.ragollama.tms.domain.entity.TestRun;
 import com.example.ragollama.tms.domain.entity.TestRunResult;
-import com.example.ragollama.tms.domain.entity.TestPlanItem;
+import com.example.ragollama.tms.domain.repository.TestPlanItemRepository;
 import com.example.ragollama.tms.domain.repository.TestRunRepository;
 import com.example.ragollama.tms.domain.repository.TestRunResultRepository;
-import com.example.ragollama.tms.domain.repository.TestPlanItemRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -197,7 +196,7 @@ public class TestRunService {
                 .switchIfEmpty(Mono.error(new NotFoundException("Результат не найден: " + resultId)))
                 .flatMap(result -> {
                     boolean wasNotExecuted = result.getStatus() == TestRunResult.ResultStatus.NOT_RUN;
-                    
+
                     if (updates.getStatus() != null) {
                         result.setStatus(updates.getStatus());
                     }
@@ -245,13 +244,13 @@ public class TestRunService {
 
     @Transactional
     public Mono<TestRunResult> executeTest(
-            UUID runId, 
-            UUID testCaseId, 
+            UUID runId,
+            UUID testCaseId,
             TestRunResult.ResultStatus status,
             String actualResult,
             String comments,
             String executedBy) {
-        
+
         return resultRepository.findByTestRunIdAndTestCaseId(runId, testCaseId)
                 .switchIfEmpty(Mono.error(new NotFoundException(
                         "Результат для тест-кейса " + testCaseId + " в прогоне " + runId + " не найден")))
@@ -266,7 +265,7 @@ public class TestRunService {
                     result.setUpdatedAt(OffsetDateTime.now());
                     return resultRepository.save(result);
                 })
-                .doOnSuccess(r -> log.info("Выполнен тест {} в прогоне {} со статусом {}", 
+                .doOnSuccess(r -> log.info("Выполнен тест {} в прогоне {} со статусом {}",
                         testCaseId, runId, status));
     }
 
@@ -293,7 +292,7 @@ public class TestRunService {
                     stats.setBlocked(statusMap.getOrDefault("BLOCKED", 0L));
                     stats.setSkipped(statusMap.getOrDefault("SKIPPED", 0L));
                     stats.setNotRun(statusMap.getOrDefault("NOT_RUN", 0L));
-                    stats.setTotal(stats.getPassed() + stats.getFailed() + stats.getBlocked() + 
+                    stats.setTotal(stats.getPassed() + stats.getFailed() + stats.getBlocked() +
                             stats.getSkipped() + stats.getNotRun());
                     stats.setExecuted(stats.getPassed() + stats.getFailed() + stats.getBlocked() + stats.getSkipped());
                     if (stats.getTotal() > 0) {

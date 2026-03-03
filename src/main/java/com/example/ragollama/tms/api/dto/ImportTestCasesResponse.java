@@ -23,7 +23,8 @@ public record ImportTestCasesResponse(
             int rowNumber,
             String title,
             String errorMessage
-    ) {}
+    ) {
+    }
 
     /**
      * Создает успешный ответ.

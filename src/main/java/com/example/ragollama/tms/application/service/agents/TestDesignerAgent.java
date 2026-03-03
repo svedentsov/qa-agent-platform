@@ -1,10 +1,6 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentCategory;
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
@@ -22,18 +18,16 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для дизайна тест-кейсов.
  * Генерирует позитивный 'happy path' тест на основе требований.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
-        level = AgentLevel.L3, 
-        category = AgentCategory.TESTING, 
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
         tags = {"test-design", "happy-path", "test-generation", "requirements"},
-        categories = {"TESTING", "DESIGN"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "DESIGN"})
 public class TestDesignerAgent extends TestCaseAgent {
 
     private final UnifiedLlmClient llmClient;
@@ -59,11 +53,11 @@ public class TestDesignerAgent extends TestCaseAgent {
     @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
         String requirements = (String) context.getInput("requirementsText");
-        
+
         if (requirements == null || requirements.isBlank()) {
             return Mono.just(AgentResult.failure(getAgentName(), "requirementsText is required"));
         }
-        
+
         return llmClient.callWithTemplateForJson("test-designer", Map.of("requirements", requirements), ModelCapability.BALANCED)
                 .map(this::parseLlmResponse)
                 .map(testCase -> {

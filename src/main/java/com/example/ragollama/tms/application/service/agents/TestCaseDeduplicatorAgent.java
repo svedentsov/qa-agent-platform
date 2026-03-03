@@ -21,9 +21,7 @@ import java.util.Map;
         name = "test-case-deduplicator",
         description = "Находит семантически похожие (дублирующиеся) тест-кейсы в базе знаний.",
         level = AgentLevel.L2,
-        categories = {"TESTING", "DEDUPLICATION"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "DEDUPLICATION"})
 public class TestCaseDeduplicatorAgent extends TestCaseAgent {
 
     private final com.example.ragollama.agent.testanalysis.domain.TestCaseDeduplicationService deduplicationService;
@@ -46,7 +44,7 @@ public class TestCaseDeduplicatorAgent extends TestCaseAgent {
         String testCaseContent = (String) context.getInput("testCaseContent");
 
         if (testCaseId == null || testCaseContent == null) {
-            return Mono.just(AgentResult.failure(getAgentName(), 
+            return Mono.just(AgentResult.failure(getAgentName(),
                     "testCaseId and testCaseContent are required"));
         }
 

@@ -26,13 +26,6 @@
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    transition: border-color 0.2s, box-shadow 0.2s;
-    cursor: pointer;
-}
-
-.itemCard:hover {
-    border-color: hsl(var(--primary) / 0.3);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
 /* Item Content */
@@ -60,11 +53,6 @@
     color: hsl(var(--foreground));
     flex: 1;
     line-height: 1.4;
-    cursor: pointer;
-}
-
-.itemTitle:hover {
-    text-decoration: underline;
 }
 
 /* Item Tags */

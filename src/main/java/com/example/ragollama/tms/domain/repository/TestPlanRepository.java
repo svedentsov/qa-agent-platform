@@ -36,7 +36,7 @@ public interface TestPlanRepository extends R2dbcRepository<TestPlan, UUID> {
             ORDER BY name
             """)
     Flux<TestPlan> searchByProjectIdAndText(
-            @Param("projectId") UUID projectId, 
+            @Param("projectId") UUID projectId,
             @Param("search") String search);
 
     @Query("""

@@ -23,6 +23,7 @@ import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, Page
 import { TraceabilityPanel } from '../components/TraceabilityPanel';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
+import { ConversationalDataModal } from '../components/ConversationalDataModal';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
 import sharedStyles from './styles/shared.module.css';
@@ -87,6 +88,9 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Pipeline state
   const [showPipelineModal, setShowPipelineModal] = useState(false);
+  
+  // Conversational Data Generator state
+  const [showDataGenerator, setShowDataGenerator] = useState(false);
 
   // Project selection state - initialize from effective projectId
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId);
@@ -657,6 +661,18 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           </select>
                         </div>
 
+                        {/* Кнопка генерации тестовых данных */}
+                        <div className={styles.stackField}>
+                          <label className={styles.stackLabel}>Тестовые данные</label>
+                          <button
+                            type="button"
+                            className={styles.generateDataButton}
+                            onClick={() => setShowDataGenerator(true)}
+                          >
+                            🧪 Сгенерировать данные
+                          </button>
+                        </div>
+
                       </div>
                     </div>
                   </>
@@ -780,6 +796,18 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
         onPipelineComplete={(execution) => {
           toast.success(`Пайплайн завершён: ${execution.pipelineName}`);
           queryClient.invalidateQueries({ queryKey: ['testCases', effectiveProjectId] });
+        }}
+      />
+
+      {/* Conversational Data Generator Modal */}
+      <ConversationalDataModal
+        isOpen={showDataGenerator}
+        onClose={() => setShowDataGenerator(false)}
+        projectId={effectiveProjectId}
+        testCaseId={testCaseId !== 'new' ? testCaseId : undefined}
+        onDataGenerated={(data) => {
+          toast.success(`Сгенерировано ${data.length} записей`);
+          // TODO: можно добавить логику сохранения данных
         }}
       />
 

@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.domain.entity.DocumentRegistry;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentType;
 import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentStatus;
+import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentType;
 import com.example.ragollama.tms.domain.entity.DocumentRegistry.SourceSystem;
 import com.example.ragollama.tms.domain.repository.DocumentRegistryRepository;
 import lombok.RequiredArgsConstructor;

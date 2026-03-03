@@ -1,10 +1,9 @@
 package com.example.ragollama.tms.api.controller;
 
-import com.example.ragollama.tms.domain.entity.TestRun;
-import com.example.ragollama.tms.domain.entity.TestRunResult;
 import com.example.ragollama.tms.application.service.TestRunService;
 import com.example.ragollama.tms.application.service.TestRunService.RunStatistics;
-import io.r2dbc.postgresql.codec.Json;
+import com.example.ragollama.tms.domain.entity.TestRun;
+import com.example.ragollama.tms.domain.entity.TestRunResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,7 +38,7 @@ public class TestRunController {
     public Mono<ResponseEntity<TestRun>> createRun(
             @Valid @RequestBody CreateRunRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestRun run = TestRun.builder()
                 .projectId(request.projectId())
                 .planId(request.planId())
@@ -93,7 +92,7 @@ public class TestRunController {
             @PathVariable UUID id,
             @Valid @RequestBody UpdateRunRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestRun updates = new TestRun();
         updates.setName(request.name());
         updates.setDescription(request.description());
@@ -132,7 +131,7 @@ public class TestRunController {
             @PathVariable UUID id,
             @RequestBody(required = false) CompleteRunRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         String notes = request != null ? request.notes() : null;
         return runService.completeRun(id, userName, notes)
                 .map(ResponseEntity::ok);
@@ -168,7 +167,7 @@ public class TestRunController {
             @PathVariable UUID resultId,
             @Valid @RequestBody UpdateResultRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         TestRunResult updates = new TestRunResult();
         updates.setStatus(request.status());
         updates.setActualResult(request.actualResult());
@@ -187,10 +186,10 @@ public class TestRunController {
             @PathVariable UUID testCaseId,
             @Valid @RequestBody ExecuteTestRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
-        
+
         return runService.executeTest(
-                runId, 
-                testCaseId, 
+                runId,
+                testCaseId,
                 request.status(),
                 request.actualResult(),
                 request.comments(),
@@ -232,46 +231,51 @@ public class TestRunController {
     // ==================== DTO Records ====================
 
     public record CreateRunRequest(
-        UUID projectId,
-        UUID planId,
-        String name,
-        String description,
-        TestRun.RunType type,
-        OffsetDateTime plannedStartDate,
-        OffsetDateTime plannedEndDate,
-        String environment,
-        String browser,
-        String os,
-        String version,
-        String jiraSprintId,
-        String buildNumber,
-        String branch
-    ) {}
+            UUID projectId,
+            UUID planId,
+            String name,
+            String description,
+            TestRun.RunType type,
+            OffsetDateTime plannedStartDate,
+            OffsetDateTime plannedEndDate,
+            String environment,
+            String browser,
+            String os,
+            String version,
+            String jiraSprintId,
+            String buildNumber,
+            String branch
+    ) {
+    }
 
     public record UpdateRunRequest(
-        String name,
-        String description,
-        OffsetDateTime plannedStartDate,
-        OffsetDateTime plannedEndDate,
-        String environment,
-        String browser,
-        String os,
-        String version
-    ) {}
+            String name,
+            String description,
+            OffsetDateTime plannedStartDate,
+            OffsetDateTime plannedEndDate,
+            String environment,
+            String browser,
+            String os,
+            String version
+    ) {
+    }
 
-    public record CompleteRunRequest(String notes) {}
+    public record CompleteRunRequest(String notes) {
+    }
 
     public record UpdateResultRequest(
-        TestRunResult.ResultStatus status,
-        String actualResult,
-        String comments,
-        String[] defects,
-        Integer durationSeconds
-    ) {}
+            TestRunResult.ResultStatus status,
+            String actualResult,
+            String comments,
+            String[] defects,
+            Integer durationSeconds
+    ) {
+    }
 
     public record ExecuteTestRequest(
-        TestRunResult.ResultStatus status,
-        String actualResult,
-        String comments
-    ) {}
+            TestRunResult.ResultStatus status,
+            String actualResult,
+            String comments
+    ) {
+    }
 }

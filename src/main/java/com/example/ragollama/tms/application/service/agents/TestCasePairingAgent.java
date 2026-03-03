@@ -18,17 +18,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent: Анализирует тест-кейсы и находит пары для регрессионного тестирования.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -36,9 +30,7 @@ import java.util.stream.Collectors;
         name = "test-case-pairing",
         description = "Находит пары тест-кейсов для регрессионного тестирования по зависимостям",
         level = AgentLevel.L3,
-        categories = {"TESTING", "REGRESSION", "ANALYSIS"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "REGRESSION", "ANALYSIS"})
 public class TestCasePairingAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

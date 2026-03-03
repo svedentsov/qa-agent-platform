@@ -1,10 +1,6 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentCategory;
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.agent.analytics.domain.AnalyticsService;
 import com.example.ragollama.agent.testanalysis.domain.FlakinessTrackerAgent;
 import com.example.ragollama.agent.testanalysis.model.FlakinessReport;
@@ -28,18 +24,16 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для анализа тестового техдолга.
  * Анализирует различные источники и составляет комплексный отчет о тестовом техническом долге.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
-        level = AgentLevel.L3, 
-        category = AgentCategory.TESTING, 
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
         tags = {"test-debt", "technical-debt", "flaky-tests", "analysis"},
-        categories = {"TESTING", "TECH_DEBT"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "TECH_DEBT"})
 public class TestDebtAnalyzerAgent extends TestCaseAgent {
 
     private final AnalyticsService analyticsService;

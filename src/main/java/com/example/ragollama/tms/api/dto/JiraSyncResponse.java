@@ -24,7 +24,8 @@ public record JiraSyncResponse(
             int updated,
             int skipped,
             int failed
-    ) {}
+    ) {
+    }
 
     /**
      * Детали синхронизации конкретного тест-кейса.
@@ -35,7 +36,8 @@ public record JiraSyncResponse(
             String jiraIssueKey,
             SyncAction action,
             String status
-    ) {}
+    ) {
+    }
 
     /**
      * Действие при синхронизации.
@@ -55,7 +57,8 @@ public record JiraSyncResponse(
             UUID testCaseId,
             String testCaseTitle,
             String errorMessage
-    ) {}
+    ) {
+    }
 
     /**
      * Создает успешный ответ.

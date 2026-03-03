@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { TestCase, TestTypeLabels, PriorityLabels } from '../types';
 import { StatusBadge } from './StatusBadge';
 import styles from './TestCasesGrid.module.css';
@@ -52,25 +52,6 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
         return `${day}.${month}.${year} ${hours}:${minutes}`;
     };
 
-    const handleClick = (e: React.MouseEvent, tc: TestCase) => {
-        // Средняя кнопка мыши (button=1) или Ctrl+ЛКМ - открыть в новой вкладке
-        if (e.button === 1 || (e.button === 0 && e.ctrlKey)) {
-            e.preventDefault();
-            window.open(`/tms/${tc.id}/edit`, '_blank');
-        } else if (e.button === 0) {
-            // Обычный ЛКМ - открыть в текущей вкладке
-            onEdit(tc);
-        }
-    };
-
-    const handleMouseDown = (e: React.MouseEvent, tc: TestCase) => {
-        // Для средней кнопки мыши нужен mousedown
-        if (e.button === 1) {
-            e.preventDefault();
-            window.open(`/tms/${tc.id}/edit`, '_blank');
-        }
-    };
-
     return (
         <div className={styles.gridContainer}>
             <div className={styles.grid}>
@@ -78,8 +59,6 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                     <div
                         key={tc.id}
                         className={styles.itemCard}
-                        onClick={(e) => handleClick(e, tc)}
-                        onMouseDown={(e) => handleMouseDown(e, tc)}
                     >
                         <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>

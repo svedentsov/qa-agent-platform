@@ -22,14 +22,14 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Object> collectFullStats(List<TestCase> testCases) {
         Map<String, Object> stats = new HashMap<>();
-        
+
         stats.put("totalTestCases", testCases.size());
-        
+
         // Статус
         stats.put("activeTestCases", countByStatus(testCases, TestCaseStatus.ACTIVE));
         stats.put("draftTestCases", countByStatus(testCases, TestCaseStatus.DRAFT));
         stats.put("archivedTestCases", countByStatus(testCases, TestCaseStatus.ARCHIVED));
-        
+
         // Типы тестов
         stats.put("positiveTests", countByType(testCases, TestType.POSITIVE));
         stats.put("negativeTests", countByType(testCases, TestType.NEGATIVE));
@@ -39,32 +39,32 @@ public class TestCaseStatisticsCollector {
         stats.put("integrationTests", countByType(testCases, TestType.INTEGRATION));
         stats.put("unitTests", countByType(testCases, TestType.UNIT));
         stats.put("e2eTests", countByType(testCases, TestType.E2E));
-        
+
         // Приоритеты
         stats.put("highPriorityTests", countByPriority(testCases, Priority.HIGH));
         stats.put("mediumPriorityTests", countByPriority(testCases, Priority.MEDIUM));
         stats.put("lowPriorityTests", countByPriority(testCases, Priority.LOW));
         stats.put("criticalPriorityTests", countByPriority(testCases, Priority.HIGH));
-        
+
         // Автоматизация
         stats.put("automatedTests", testCases.stream().filter(TestCase::isAutomated).count());
         stats.put("manualTests", testCases.stream().filter(tc -> !tc.isAutomated()).count());
-        
+
         // Проценты
         int total = testCases.size();
         if (total > 0) {
-            stats.put("automationRate", 
+            stats.put("automationRate",
                     (double) testCases.stream().filter(TestCase::isAutomated).count() / total * 100);
-            stats.put("positiveTestsPercentage", 
+            stats.put("positiveTestsPercentage",
                     (double) countByType(testCases, TestType.POSITIVE) / total * 100);
-            stats.put("negativeTestsPercentage", 
+            stats.put("negativeTestsPercentage",
                     (double) countByType(testCases, TestType.NEGATIVE) / total * 100);
         } else {
             stats.put("automationRate", 0.0);
             stats.put("positiveTestsPercentage", 0.0);
             stats.put("negativeTestsPercentage", 0.0);
         }
-        
+
         return stats;
     }
 
@@ -73,7 +73,7 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Object> collectCoverageStats(List<TestCase> testCases) {
         Map<String, Object> stats = new HashMap<>();
-        
+
         stats.put("totalTestCases", testCases.size());
         stats.put("positiveTests", countByType(testCases, TestType.POSITIVE));
         stats.put("negativeTests", countByType(testCases, TestType.NEGATIVE));
@@ -82,7 +82,7 @@ public class TestCaseStatisticsCollector {
         stats.put("performanceTests", countByType(testCases, TestType.PERFORMANCE));
         stats.put("automatedTests", testCases.stream().filter(TestCase::isAutomated).count());
         stats.put("highPriorityTests", countByPriority(testCases, Priority.HIGH));
-        
+
         return stats;
     }
 
@@ -91,7 +91,7 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Object> collectQualityGateStats(List<TestCase> testCases) {
         Map<String, Object> stats = new HashMap<>();
-        
+
         stats.put("totalTestCases", testCases.size());
         stats.put("activeTestCases", countByStatus(testCases, TestCaseStatus.ACTIVE));
         stats.put("draftTestCases", countByStatus(testCases, TestCaseStatus.DRAFT));
@@ -100,13 +100,13 @@ public class TestCaseStatisticsCollector {
         stats.put("edgeCaseTests", countByType(testCases, TestType.EDGE_CASE));
         stats.put("highPriorityTests", countByPriority(testCases, Priority.HIGH));
         stats.put("automatedTests", testCases.stream().filter(TestCase::isAutomated).count());
-        
+
         // Дополнительные метрики для quality gate
         int total = testCases.size();
         if (total > 0) {
             long activeCount = countByStatus(testCases, TestCaseStatus.ACTIVE);
             long automatedCount = testCases.stream().filter(TestCase::isAutomated).count();
-            
+
             stats.put("activePercentage", (double) activeCount / total * 100);
             stats.put("automationPercentage", (double) automatedCount / total * 100);
             stats.put("testTypeBalance", calculateTypeBalance(testCases));
@@ -115,7 +115,7 @@ public class TestCaseStatisticsCollector {
             stats.put("automationPercentage", 0.0);
             stats.put("testTypeBalance", 0.0);
         }
-        
+
         return stats;
     }
 
@@ -124,11 +124,11 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Long> collectTypeDistribution(List<TestCase> testCases) {
         Map<String, Long> distribution = new HashMap<>();
-        
+
         for (TestType type : TestType.values()) {
             distribution.put(type.name(), countByType(testCases, type));
         }
-        
+
         return distribution;
     }
 
@@ -137,11 +137,11 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Long> collectPriorityDistribution(List<TestCase> testCases) {
         Map<String, Long> distribution = new HashMap<>();
-        
+
         for (Priority priority : Priority.values()) {
             distribution.put(priority.name(), countByPriority(testCases, priority));
         }
-        
+
         return distribution;
     }
 
@@ -150,11 +150,11 @@ public class TestCaseStatisticsCollector {
      */
     public Map<String, Long> collectStatusDistribution(List<TestCase> testCases) {
         Map<String, Long> distribution = new HashMap<>();
-        
+
         for (TestCaseStatus status : TestCaseStatus.values()) {
             distribution.put(status.name(), countByStatus(testCases, status));
         }
-        
+
         return distribution;
     }
 
@@ -186,17 +186,17 @@ public class TestCaseStatisticsCollector {
         if (testCases.isEmpty()) {
             return 1.0;
         }
-        
+
         int total = testCases.size();
         long positive = countByType(testCases, TestType.POSITIVE);
         long negative = countByType(testCases, TestType.NEGATIVE);
         long edgeCase = countByType(testCases, TestType.EDGE_CASE);
-        
+
         // Идеальное распределение: 50% positive, 30% negative, 20% edge case
         double positiveDeviation = Math.abs(positive / (double) total - 0.5);
         double negativeDeviation = Math.abs(negative / (double) total - 0.3);
         double edgeCaseDeviation = Math.abs(edgeCase / (double) total - 0.2);
-        
+
         // Баланс = 1 - среднее отклонение от идеала
         return Math.max(0, 1 - (positiveDeviation + negativeDeviation + edgeCaseDeviation) / 3);
     }

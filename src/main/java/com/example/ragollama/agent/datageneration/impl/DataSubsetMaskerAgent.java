@@ -37,11 +37,6 @@ public class DataSubsetMaskerAgent implements ToolAgent {
     }
 
     @Override
-    public boolean requiresApproval() {
-        return true;
-    }
-
-    @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("tableSchema") && context.payload().containsKey("goal");
     }

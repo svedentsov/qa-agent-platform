@@ -68,7 +68,8 @@ public class TestCaseCommentMapper {
             if (json == null || json.isBlank()) {
                 return null;
             }
-            return objectMapper.readValue(json, new TypeReference<Map<String, String[]>>() {});
+            return objectMapper.readValue(json, new TypeReference<Map<String, String[]>>() {
+            });
         } catch (Exception e) {
             log.error("Error parsing reactions JSON", e);
             return null;
@@ -85,7 +86,8 @@ public class TestCaseCommentMapper {
             if (json == null || json.isBlank()) {
                 return null;
             }
-            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
+            return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {
+            });
         } catch (Exception e) {
             log.error("Error parsing attachments JSON", e);
             return null;

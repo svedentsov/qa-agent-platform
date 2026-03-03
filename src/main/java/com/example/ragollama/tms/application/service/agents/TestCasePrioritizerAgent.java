@@ -12,8 +12,8 @@ import com.example.ragollama.tms.application.dto.agent.results.AgentResults.Prio
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.support.AgentPromptBuilder;
 import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
 import com.example.ragollama.tms.domain.repository.TestCaseExecutionMetricsRepository;
+import com.example.ragollama.tms.domain.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -24,26 +24,14 @@ import java.util.*;
 /**
  * L3 Specialist Agent: Анализ и рекомендация приоритета тест-кейса.
  * Анализирует критичность и рекомендует оптимальный приоритет.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder, AgentResultBuilder
- * и общие DTO из AgentResults.
- * 
- * @see AbstractLlmAgent
- * @see AgentPromptBuilder
- * @see PriorityAnalysis
- * @see PriorityRecommendation
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
 @AgentMetadata(
-    name = "test-case-prioritizer",
-    description = "Рекомендация по приоритету на основе критичности",
-    level = AgentLevel.L3,
-    categories = {"TESTING", "ANALYSIS"},
-    requiresApproval = false
-)
+        name = "test-case-prioritizer",
+        description = "Рекомендация по приоритету на основе критичности",
+        level = AgentLevel.L3,
+        categories = {"TESTING", "ANALYSIS"})
 public class TestCasePrioritizerAgent extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;
@@ -84,7 +72,7 @@ public class TestCasePrioritizerAgent extends AbstractLlmAgent {
 
                     return publishProgress(10, "Loading test case data", testCaseId, null)
                             .then(Mono.defer(() -> loadExecutionMetrics(testCaseId)))
-                            .flatMap(metrics -> 
+                            .flatMap(metrics ->
                                     publishProgress(30, "Analyzing priority factors", testCaseId, null)
                                             .then(Mono.defer(() -> analyzePriority(testCase, metrics))));
                 });
@@ -130,7 +118,7 @@ public class TestCasePrioritizerAgent extends AbstractLlmAgent {
 
     private double calculateTypeScore(String type) {
         if (type == null) return 0.5;
-        
+
         return switch (type.toUpperCase()) {
             case "POSITIVE" -> 0.7;
             case "NEGATIVE" -> 0.8;
@@ -147,7 +135,7 @@ public class TestCasePrioritizerAgent extends AbstractLlmAgent {
         Integer failCount = (Integer) metrics.getOrDefault("failCount", 0);
         Integer totalExecutions = (Integer) metrics.getOrDefault("totalExecutions", 1);
         double failRate = totalExecutions > 0 ? (double) failCount / totalExecutions : 0;
-        
+
         if (failRate > 0.3) {
             score += 0.2;
         }
@@ -181,10 +169,10 @@ public class TestCasePrioritizerAgent extends AbstractLlmAgent {
             Map<String, Object> parsed = parseToMap(response);
             double contentScore = ((Number) parsed.getOrDefault("contentScore", 0.5)).doubleValue();
             String businessImpact = (String) parsed.getOrDefault("businessImpact", "Не определено");
-            
+
             @SuppressWarnings("unchecked")
             List<String> riskFactors = (List<String>) parsed.getOrDefault("riskFactors", new ArrayList<>());
-            
+
             return new ContentAnalysisResult(contentScore, businessImpact, riskFactors);
         } catch (Exception e) {
             log.warn("Failed to parse content analysis", e);
@@ -193,10 +181,10 @@ public class TestCasePrioritizerAgent extends AbstractLlmAgent {
     }
 
     private PriorityRecommendation calculateRecommendation(PriorityAnalysis analysis) {
-        double weightedScore = 
+        double weightedScore =
                 analysis.getTypeScore() * 0.2 +
-                analysis.getExecutionScore() * 0.2 +
-                analysis.getContentScore() * 0.6;
+                        analysis.getExecutionScore() * 0.2 +
+                        analysis.getContentScore() * 0.6;
 
         String recommendedPriority;
         int confidence;

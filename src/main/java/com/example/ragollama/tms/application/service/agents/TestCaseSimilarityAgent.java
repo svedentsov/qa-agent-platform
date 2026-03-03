@@ -22,15 +22,6 @@ import java.util.stream.Collectors;
 /**
  * L3 Specialist Agent: Поиск похожих тест-кейсов.
  * Находит дубликаты и семантически похожие тест-кейсы в проекте.
- * <p>
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * Использует AgentPromptBuilder, AgentResultBuilder
- * и общие DTO из AgentResults.
- *
- * @see AbstractLlmAgent
- * @see AgentPromptBuilder
- * @see SimilarityResult
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -38,9 +29,7 @@ import java.util.stream.Collectors;
         name = "test-case-similarity",
         description = "Поиск дубликатов и похожих тест-кейсов в проекте",
         level = AgentLevel.L3,
-        categories = {"TESTING", "ANALYSIS"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "ANALYSIS"})
 public class TestCaseSimilarityAgent extends AbstractLlmAgent {
 
     public static final String SOURCE_TEST_CASE_KEY = "sourceTestCase";

@@ -21,9 +21,7 @@ import java.util.stream.Collectors;
 @Component
 @AgentMetadata(
         level = AgentLevel.L3,
-        categories = {"TESTING", "BULK_OPERATIONS"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "BULK_OPERATIONS"})
 public class TestCaseBulkOperationsAgent extends TestCaseAgent {
 
     public static final String TEST_CASES_KEY = "testCases";

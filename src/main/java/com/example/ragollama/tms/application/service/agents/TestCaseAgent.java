@@ -1,10 +1,6 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.QaAgent;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService.EventBuilder;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService.EventType;
@@ -46,9 +42,9 @@ public abstract class TestCaseAgent implements QaAgent {
      */
     @Override
     public boolean canHandle(AgentContext context) {
-        return extractTestCaseId(context) != null 
-            || context.getInput("testCaseId") != null
-            || context.getInput("testCase") != null;
+        return extractTestCaseId(context) != null
+                || context.getInput("testCaseId") != null
+                || context.getInput("testCase") != null;
     }
 
     /**
@@ -81,7 +77,7 @@ public abstract class TestCaseAgent implements QaAgent {
 
     /**
      * Выполняет основную логику агента.
-     * 
+     *
      * @param context контекст выполнения с входными данными
      * @return результат выполнения агента
      */
@@ -112,9 +108,9 @@ public abstract class TestCaseAgent implements QaAgent {
 
         return eventService.publishEvent(eventBuilder.build())
                 .flatMap(startEvent -> doExecute(context)
-                        .doOnNext(result -> log.info("Agent {} completed with status: {}", 
+                        .doOnNext(result -> log.info("Agent {} completed with status: {}",
                                 agentName, result.status()))
-                        .doOnError(error -> log.error("Agent {} failed: {}", 
+                        .doOnError(error -> log.error("Agent {} failed: {}",
                                 agentName, error.getMessage()))
                         .flatMap(result -> publishCompletionEvent(result, testCaseId, projectId))
                         .onErrorResume(error -> publishFailureEvent(error, testCaseId, projectId)
@@ -145,9 +141,6 @@ public abstract class TestCaseAgent implements QaAgent {
     /**
      * Проверяет, требует ли агент утверждения человеком.
      */
-    public boolean requiresApproval() {
-        return getMetadata().requiresApproval();
-    }
 
     /**
      * Возвращает категории, к которым относится агент.

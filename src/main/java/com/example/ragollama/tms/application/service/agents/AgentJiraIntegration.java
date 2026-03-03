@@ -18,16 +18,14 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * L3 Specialist Agent: Интеграция с Jira.
  * Создаёт задачи, синхронизирует статусы, связывает баги.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -35,9 +33,7 @@ import java.util.*;
         name = "agent-jira-integration",
         description = "Интегрирует тест-кейсы с Jira: создаёт задачи, синхронизирует статусы",
         level = AgentLevel.L3,
-        categories = {"INTEGRATION", "JIRA", "TESTING"},
-        requiresApproval = false
-)
+        categories = {"INTEGRATION", "JIRA", "TESTING"})
 public class AgentJiraIntegration extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

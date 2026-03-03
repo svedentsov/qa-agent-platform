@@ -1,6 +1,9 @@
 package com.example.ragollama.tms.domain.entity;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -16,37 +19,37 @@ public class AgentComment {
 
     @Id
     private UUID id;
-    
+
     private UUID testCaseId;
     private UUID projectId;
-    
+
     // Author
     private String authorAgent;
     private String authorType; // AGENT, HUMAN, SYSTEM
-    
+
     // Content
     private String content;
     private String commentType; // REVIEW, SUGGESTION, QUESTION, ISSUE, RESOLUTION
-    
+
     // Mentions
     private String[] mentions;
-    
+
     // Related entities
     private UUID parentCommentId;
     private UUID relatedTestCaseId;
     private UUID relatedDelegationId;
-    
+
     // Status
     private Boolean isResolved;
     private String resolvedBy;
     private OffsetDateTime resolvedAt;
-    
+
     // Reactions (JSON)
     private String reactions;
-    
+
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
-    
+
     public enum CommentType {
         REVIEW,
         SUGGESTION,
@@ -54,7 +57,7 @@ public class AgentComment {
         ISSUE,
         RESOLUTION
     }
-    
+
     public enum AuthorType {
         AGENT,
         HUMAN,

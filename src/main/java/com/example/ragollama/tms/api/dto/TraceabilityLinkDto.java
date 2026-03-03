@@ -2,8 +2,6 @@ package com.example.ragollama.tms.api.dto;
 
 import com.example.ragollama.tms.domain.entity.DocumentRegistry;
 import com.example.ragollama.tms.domain.entity.TraceabilityLink;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.EntityType;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.LinkType;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -82,5 +80,6 @@ public record TraceabilityLinkDto(
             String documentType,
             String sourceSystem,
             String sourceUrl
-    ) {}
+    ) {
+    }
 }

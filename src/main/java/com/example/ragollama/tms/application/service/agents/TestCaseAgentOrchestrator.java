@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Сервис оркестрации AI-агентов для тест-кейсов.
  * Управляет выполнением, координацией и workflow агентов.
- * 
+ * <p>
  * Возможности:
  * - Запуск отдельных агентов
  * - Последовательное выполнение цепочек агентов
@@ -60,8 +60,7 @@ public class TestCaseAgentOrchestrator {
     public void registerAgent(QaAgent agent) {
         String name = agent.getName();
         agents.put(name, agent);
-        log.info("Registered agent: {} (requiresApproval: {})", 
-                name, agent.requiresApproval());
+        log.info("Registered agent: {}", name);
     }
 
     /**
@@ -71,10 +70,10 @@ public class TestCaseAgentOrchestrator {
         QaAgent agent = agents.get(agentName);
         if (agent == null) {
             return Mono.just(new AgentResult(
-                agentName,
-                Status.FAILURE,
-                "Agent not found: " + agentName,
-                Map.of("error", "Agent not found")
+                    agentName,
+                    Status.FAILURE,
+                    "Agent not found: " + agentName,
+                    Map.of("error", "Agent not found")
             ));
         }
 
@@ -90,8 +89,8 @@ public class TestCaseAgentOrchestrator {
             UUID projectId,
             ExecutionMode mode,
             Map<String, Object> input) {
-        
-        log.info("Starting workflow {} for testCase {} with mode {}", 
+
+        log.info("Starting workflow {} for testCase {} with mode {}",
                 workflowType, testCaseId, mode);
 
         WorkflowContext context = new WorkflowContext();
@@ -179,12 +178,12 @@ public class TestCaseAgentOrchestrator {
             List<WorkflowStep> steps,
             Map<String, Object> results,
             String resultKey) {
-        
+
         return runAgentWithContext(agentName, context)
                 .map(ctx -> {
                     Object result = ctx.getResults().get(agentName);
                     if (result instanceof AgentResult ar) {
-                        steps.add(new WorkflowStep(agentName, 
+                        steps.add(new WorkflowStep(agentName,
                                 ar.status().name(),
                                 System.currentTimeMillis()));
                         results.put(resultKey, ar);
@@ -218,11 +217,6 @@ public class TestCaseAgentOrchestrator {
                 .payload(payload)
                 .build();
 
-        // Проверяем, требует ли агент утверждения
-        if (agent.requiresApproval() && context.getExecutionMode() != ExecutionMode.AUTO) {
-            return runAgentWithApproval(agent, agentContext, context);
-        }
-
         return agent.execute(agentContext)
                 .map(result -> {
                     context.addResult(agentName, result);
@@ -237,7 +231,7 @@ public class TestCaseAgentOrchestrator {
             QaAgent agent,
             AgentContext agentContext,
             WorkflowContext workflowContext) {
-        
+
         // Создаём workflow для утверждения
         AgentApprovalWorkflow approval = new AgentApprovalWorkflow();
         approval.setId(UUID.randomUUID());
@@ -273,7 +267,7 @@ public class TestCaseAgentOrchestrator {
     public Mono<Map<String, AgentResult>> runAgentsParallel(
             List<String> agentNames,
             AgentContext context) {
-        
+
         List<Mono<Map.Entry<String, AgentResult>>> agentRuns = agentNames.stream()
                 .filter(agents::containsKey)
                 .map(name -> agents.get(name).execute(context)
@@ -295,13 +289,11 @@ public class TestCaseAgentOrchestrator {
                     String description = agent.getDescription();
                     String level = meta != null ? meta.level().name() : "L2";
                     String[] categories = meta != null ? meta.categories() : new String[0];
-                    boolean requiresApproval = agent.requiresApproval();
                     return new AgentInfo(
                             name,
                             description,
                             level,
-                            categories,
-                            requiresApproval
+                            categories
                     );
                 })
                 .sorted(Comparator.comparing(AgentInfo::getName))
@@ -320,13 +312,11 @@ public class TestCaseAgentOrchestrator {
                     String description = agent.getDescription();
                     String level = meta != null ? meta.level().name() : "L2";
                     String[] categories = meta != null ? meta.categories() : new String[0];
-                    boolean requiresApproval = agent.requiresApproval();
                     return new AgentInfo(
                             name,
                             description,
                             level,
-                            categories,
-                            requiresApproval
+                            categories
                     );
                 })
                 .sorted(Comparator.comparing(AgentInfo::getName))
@@ -337,13 +327,11 @@ public class TestCaseAgentOrchestrator {
         // Определяем доступность агента в зависимости от статуса
         // Это можно расширить через конфигурацию
         return switch (status) {
-            case "DRAFT", "DETAILING", "EDITING" -> 
+            case "DRAFT", "DETAILING", "EDITING" ->
                     List.of("test-case-reviewer", "test-case-similarity", "test-case-prioritizer")
                             .contains(agent.getName());
-            case "PENDING_APPROVAL" -> 
-                    List.of("test-case-reviewer").contains(agent.getName());
-            case "APPROVED", "ACTIVE" -> 
-                    agents.containsKey(agent.getName());
+            case "PENDING_APPROVAL" -> List.of("test-case-reviewer").contains(agent.getName());
+            case "APPROVED", "ACTIVE" -> agents.containsKey(agent.getName());
             default -> true;
         };
     }
@@ -352,7 +340,7 @@ public class TestCaseAgentOrchestrator {
             WorkflowContext context,
             List<WorkflowStep> steps,
             Map<String, Object> results) {
-        
+
         WorkflowResult result = new WorkflowResult();
         result.setWorkflowType(context.getWorkflowType());
         result.setTestCaseId(context.getTestCaseId());
@@ -455,6 +443,5 @@ public class TestCaseAgentOrchestrator {
         private String description;
         private String level;
         private String[] categories;
-        private boolean requiresApproval;
     }
 }

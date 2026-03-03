@@ -34,8 +34,7 @@ public class DocumentationGeneratorService {
                             .map(definition -> new AgentDocInfo(
                                     definition.name(),
                                     definition.description(),
-                                    definition.level(),
-                                    agentRegistryService.getAgent(definition.name()).map(QaAgent::requiresApproval).orElse(false)
+                                    definition.level()
                             ))
                             .collect(Collectors.groupingBy(AgentDocInfo::level));
 
@@ -63,6 +62,6 @@ public class DocumentationGeneratorService {
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    public record AgentDocInfo(String name, String description, AgentLevel level, boolean requiresApproval) {
+    public record AgentDocInfo(String name, String description, AgentLevel level) {
     }
 }

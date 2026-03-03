@@ -21,11 +21,6 @@ import java.util.stream.Collectors;
 /**
  * L3 Specialist Agent: Анализирует результаты тестовых прогонов,
  * выявляет тренды и паттерны падений.
- * 
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
- * 
- * @see AbstractLlmAgent
- * @see UnifiedLlmClient
  */
 @Slf4j
 @Component
@@ -33,9 +28,7 @@ import java.util.stream.Collectors;
         name = "test-run-analytics",
         description = "Анализирует результаты тестовых прогонов и выявляет тренды",
         level = AgentLevel.L3,
-        categories = {"TESTING", "ANALYTICS", "REPORTING"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "ANALYTICS", "REPORTING"})
 public class TestRunAnalytics extends AbstractLlmAgent {
 
     private final TestCaseRepository testCaseRepository;

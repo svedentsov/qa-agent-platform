@@ -7,7 +7,7 @@ import { TestCase } from '../types';
 import { useRouter } from '../../../hooks/useRouter';
 import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
-import { useTableSettings } from './TestCasesTable/useTableSettings';
+import { useTableSelection } from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -75,21 +75,16 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         return sorted;
     }, [testCases, sortField, sortDesc]);
 
-    // Table settings
+    // Table selection
     const testCaseIds = testCases.map(tc => tc.id);
     const {
-        visibleColumns,
-        toggleColumnVisibility,
-        moveColumn,
-        resetSettings,
-        allColumns,
         selectedIds,
         clearSelection,
         isAllSelected,
         isIndeterminate,
         selectAll,
         selectRow,
-    } = useTableSettings(testCaseIds);
+    } = useTableSelection(testCaseIds);
 
     const selectedCount = selectedIds.size;
     const hasSelected = selectedCount > 0;
@@ -232,10 +227,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             onSelectAll={selectAll}
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
-                            allColumns={allColumns}
-                            onToggleColumnVisibility={toggleColumnVisibility}
-                            onMoveColumn={moveColumn}
-                            onResetSettings={resetSettings}
                         />
                     </div>
                 )}

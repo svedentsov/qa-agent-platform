@@ -27,7 +27,7 @@ public interface AgentNotificationRepository extends R2dbcRepository<AgentNotifi
     @Modifying
     @Query("UPDATE agent_notifications SET status = 'READ', read_at = NOW() WHERE agent_name = :agentName AND status != 'READ'")
     Mono<Void> markAsReadByAgentName(@Param("agentName") String agentName);
-    
+
     @Modifying
     @Query("DELETE FROM agent_notifications WHERE agent_name = :agentName AND status = :status")
     Mono<Void> deleteByAgentNameAndStatus(@Param("agentName") String agentName, @Param("status") String status);

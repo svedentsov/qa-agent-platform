@@ -71,7 +71,7 @@ public class TestCaseVersionService {
         VersionDiff diff = new VersionDiff();
         diff.setVersion1(v1.getVersionNumber());
         diff.setVersion2(v2.getVersionNumber());
-        
+
         if (!equals(v1.getTitle(), v2.getTitle())) {
             diff.addChange("title", v1.getTitle(), v2.getTitle());
         }
@@ -79,7 +79,7 @@ public class TestCaseVersionService {
             diff.addChange("description", v1.getDescription(), v2.getDescription());
         }
         if (v1.getType() != v2.getType()) {
-            diff.addChange("type", 
+            diff.addChange("type",
                     v1.getType() != null ? v1.getType().name() : null,
                     v2.getType() != null ? v2.getType().name() : null);
         }
@@ -95,11 +95,11 @@ public class TestCaseVersionService {
             diff.addChange("expectedResult", v1.getExpectedResult(), v2.getExpectedResult());
         }
         if (v1.getAutomated() != v2.getAutomated()) {
-            diff.addChange("automated", 
-                    String.valueOf(v1.getAutomated()), 
+            diff.addChange("automated",
+                    String.valueOf(v1.getAutomated()),
                     String.valueOf(v2.getAutomated()));
         }
-        
+
         return diff;
     }
 
@@ -114,43 +114,43 @@ public class TestCaseVersionService {
     @Transactional
     public Mono<TestCase> restoreVersion(UUID testCaseId, Integer versionNumber, String restoredBy) {
         return Mono.zip(
-                testCaseRepository.findById(testCaseId)
-                        .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + testCaseId))),
-                getVersion(testCaseId, versionNumber)
-        ).flatMap(tuple -> {
-            TestCase testCase = tuple.getT1();
-            TestCaseVersion version = tuple.getT2();
+                        testCaseRepository.findById(testCaseId)
+                                .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + testCaseId))),
+                        getVersion(testCaseId, versionNumber)
+                ).flatMap(tuple -> {
+                    TestCase testCase = tuple.getT1();
+                    TestCaseVersion version = tuple.getT2();
 
-            // Восстанавливаем данные из версии
-            testCase.setTitle(version.getTitle());
-            testCase.setDescription(version.getDescription());
-            testCase.setType(version.getType());
-            testCase.setPriority(version.getPriority());
-            testCase.setPreconditions(version.getPreconditions());
-            testCase.setStepsJson(version.getSteps());
-            testCase.setExpectedResult(version.getExpectedResult());
-            testCase.setTestDataJson(version.getTestData());
-            testCase.setAutomated(version.getAutomated());
-            testCase.setUpdatedBy(restoredBy);
-            testCase.setUpdatedAt(OffsetDateTime.now());
+                    // Восстанавливаем данные из версии
+                    testCase.setTitle(version.getTitle());
+                    testCase.setDescription(version.getDescription());
+                    testCase.setType(version.getType());
+                    testCase.setPriority(version.getPriority());
+                    testCase.setPreconditions(version.getPreconditions());
+                    testCase.setStepsJson(version.getSteps());
+                    testCase.setExpectedResult(version.getExpectedResult());
+                    testCase.setTestDataJson(version.getTestData());
+                    testCase.setAutomated(version.getAutomated());
+                    testCase.setUpdatedBy(restoredBy);
+                    testCase.setUpdatedAt(OffsetDateTime.now());
 
-            return testCaseRepository.save(testCase);
-        })
-        .doOnSuccess(tc -> log.info("Восстановлена версия {} тест-кейса {} (by {})", 
-                versionNumber, testCaseId, restoredBy));
+                    return testCaseRepository.save(testCase);
+                })
+                .doOnSuccess(tc -> log.info("Восстановлена версия {} тест-кейса {} (by {})",
+                        versionNumber, testCaseId, restoredBy));
     }
 
     // ==================== Version Creation ====================
 
     @Transactional
-    public Mono<TestCaseVersion> createVersion(UUID testCaseId, TestCaseVersion.ChangeType changeType, 
-            String changeSummary, String changedBy) {
+    public Mono<TestCaseVersion> createVersion(UUID testCaseId, TestCaseVersion.ChangeType changeType,
+                                               String changeSummary, String changedBy) {
         return testCaseRepository.findById(testCaseId)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + testCaseId)))
                 .flatMap(testCase -> {
                     return versionRepository.findMaxVersionNumber(testCaseId)
                             .defaultIfEmpty(0)
-                .flatMap(maxVersion -> {
+                            .flatMap(maxVersion -> {
                                 TestCaseVersion version = TestCaseVersion.builder()
                                         .testCaseId(testCaseId)
                                         .versionNumber(maxVersion + 1)

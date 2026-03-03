@@ -1,13 +1,16 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronUp, ChevronDown, Settings } from 'lucide-react';
+import React, { useMemo, useCallback, useState, useEffect } from 'react';
 import { TestCase } from '../../types';
-import { useTableSettings } from './useTableSettings';
-import { TestCasesTableRow } from './TestCasesTableRow';
-import { Pagination } from './Pagination';
-import { ColumnSettings } from './ColumnSettings';
-import { PAGE_SIZE_OPTIONS } from './types';
+import {
+  DataTable,
+  ColumnDef,
+  useTableSettings,
+  useTableSelection,
+  CHECKBOX_COLUMN_WIDTH,
+  SortState,
+} from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
-import styles from './TestCasesTable.module.css';
+import { StatusBadge } from '../StatusBadge';
+import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestCasesTableProps {
   testCases: TestCase[];
@@ -20,11 +23,31 @@ interface TestCasesTableProps {
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   // Column settings props
-  allColumns?: { key: string; label: string; visible: boolean; order: number; width: string; sortable: boolean }[];
+  allColumns?: ColumnDef<TestCase>[];
   onToggleColumnVisibility?: (key: string) => void;
   onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
   onResetSettings?: () => void;
 }
+
+const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
+  { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
+  { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'center' },
+  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
+  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 4, align: 'center' },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 5, align: 'right' },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 6, align: 'right' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 7, align: 'center' },
+];
+
+const formatDate = (dateString: string): string => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   testCases,
@@ -41,40 +64,34 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onResetSettings,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
+
   const {
-    visibleColumns,
-    gridTemplateColumns,
-    pageSize,
+    columns,
     isLoaded,
-    setPageSize,
+    toggleColumnVisibility: internalToggleColumnVisibility,
+    moveColumn: internalMoveColumn,
+    resetSettings: internalResetSettings,
+  } = useTableSettings<TestCase>('testcases-table', DEFAULT_COLUMNS);
+
+  const {
     selectedIds: internalSelectedIds,
     isAllSelected: internalIsAllSelected,
     isIndeterminate: internalIsIndeterminate,
     selectAll: internalSelectAll,
     selectRow: internalSelectRow,
-    allColumns: internalAllColumns,
-    toggleColumnVisibility: internalToggleColumnVisibility,
-    moveColumn: internalMoveColumn,
-    resetSettings: internalResetSettings,
-  } = useTableSettings(testCaseIds);
+  } = useTableSelection(testCaseIds);
 
   // Use external column settings if provided, otherwise use internal
-  const allColumns = externalAllColumns ?? internalAllColumns;
   const toggleColumnVisibility = onToggleColumnVisibility ?? internalToggleColumnVisibility;
   const moveColumn = onMoveColumn ?? internalMoveColumn;
   const resetSettings = onResetSettings ?? internalResetSettings;
 
   // Use external selection state if provided, otherwise use internal
-  const selectedIds = externalSelectedIds ?? internalSelectedIds;
-  const isAllSelected = externalIsAllSelected ?? internalIsAllSelected;
-  const isIndeterminate = externalIsIndeterminate ?? internalIsIndeterminate;
-  const selectAll = onSelectAll ?? internalSelectAll;
-  const selectRow = onSelectRow ?? internalSelectRow;
-
-  // Header checkbox ref for indeterminate state
-  const headerCheckboxRef = React.useCallback((node: HTMLInputElement | null) => {
-    if (node) node.indeterminate = isIndeterminate;
-  }, [isIndeterminate]);
+  const activeSelectedIds = externalSelectedIds ?? internalSelectedIds;
+  const activeIsAllSelected = externalIsAllSelected ?? internalIsAllSelected;
+  const activeIsIndeterminate = externalIsIndeterminate ?? internalIsIndeterminate;
+  const activeSelectAll = onSelectAll ?? internalSelectAll;
+  const activeSelectRow = onSelectRow ?? internalSelectRow;
 
   // Глобальное состояние сортировки из store
   const storeSortField = useTestCasesStore((state) => state.sortField);
@@ -82,28 +99,31 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   const setSortSettings = useTestCasesStore((state) => state.setSortSettings);
   const setSortedTestCaseIds = useTestCasesStore((state) => state.setSortedTestCaseIds);
 
-  const [currentPage, setCurrentPage] = useState(1);
+  // Преобразуем состояние сортировки из store в формат SortState
+  const sortState: SortState = useMemo(() => ({
+    field: storeSortField,
+    desc: storeSortDesc,
+  }), [storeSortField, storeSortDesc]);
 
   // Handle sort - сохраняем в глобальный store
-  const handleSort = (field: SortField) => {
+  const handleSort = useCallback((field: string) => {
     if (storeSortField === field) {
-      setSortSettings(field, !storeSortDesc);
+      setSortSettings(field as SortField, !storeSortDesc);
     } else {
-      setSortSettings(field, true);
+      setSortSettings(field as SortField, true);
     }
-    setCurrentPage(1);
-  };
+  }, [storeSortField, storeSortDesc, setSortSettings]);
 
   // Sort test cases - используем глобальное состояние сортировки
   const sortedTestCases = useMemo(() => {
     return [...testCases].sort((a, b) => {
-      let valA: any = a[storeSortField];
-      let valB: any = b[storeSortField];
+      let valA: unknown = a[storeSortField as keyof TestCase];
+      let valB: unknown = b[storeSortField as keyof TestCase];
 
       // Handle date fields
       if (storeSortField === 'createdAt' || storeSortField === 'updatedAt') {
-        valA = new Date(valA).getTime();
-        valB = new Date(valB).getTime();
+        valA = new Date(valA as string).getTime();
+        valB = new Date(valB as string).getTime();
       }
 
       // Handle string comparison (case insensitive)
@@ -124,181 +144,110 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     setSortedTestCaseIds(sortedIds);
   }, [sortedTestCases, setSortedTestCaseIds]);
 
-  // Paginate test cases
-  const totalPages = Math.ceil(sortedTestCases.length / pageSize);
-  const paginatedTestCases = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return sortedTestCases.slice(start, start + pageSize);
-  }, [sortedTestCases, currentPage, pageSize]);
+  // Column renderers
+  const columnsWithRenderers = useMemo((): ColumnDef<TestCase>[] => {
+    return columns.map(col => {
+      if (col.key === 'checkbox') return col;
 
-  // Handle page change
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
+      return {
+        ...col,
+        render: (testCase: TestCase) => {
+          switch (col.key) {
+            case 'title':
+              return (
+                <div className={styles.titleCell}>
+                  <a 
+                    href={`/tms/${testCase.id}`} 
+                    className={styles.titleLink}
+                    title={testCase.title}
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey) {
+                        return;
+                      }
+                      e.preventDefault();
+                      onEdit(testCase);
+                    }}
+                  >
+                    {testCase.title}
+                  </a>
+                  {testCase.tags && testCase.tags.length > 0 && (
+                    <span className={styles.tags}>
+                      {testCase.tags.slice(0, 2).join(', ')}
+                      {testCase.tags.length > 2 && '...'}
+                    </span>
+                  )}
+                </div>
+              );
 
-  // Handle page size change
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setCurrentPage(1);
+            case 'type':
+              return <StatusBadge status={testCase.type} type="type" />;
+
+            case 'priority':
+              return <StatusBadge status={testCase.priority} type="priority" />;
+
+            case 'status':
+              return <StatusBadge status={testCase.status} type="status" />;
+
+            case 'createdAt':
+              return (
+                <span className={styles.dateCell}>
+                  {formatDate(testCase.createdAt)}
+                </span>
+              );
+
+            case 'createdBy':
+              return (
+                <span className={styles.authorCell} title={testCase.createdBy}>
+                  {testCase.createdBy}
+                </span>
+              );
+
+            default:
+              return null;
+          }
+        },
+      };
+    });
+  }, [columns, onEdit]);
+
+  const handleEdit = useCallback((testCase: TestCase) => {
+    onEdit(testCase);
+  }, [onEdit]);
+
+  const handleDelete = useCallback((testCase: TestCase) => {
+    if (confirm(`Удалить тест-кейс "${testCase.title}"?`)) {
+      onDelete(testCase);
+    }
+  }, [onDelete]);
+
+  const columnSettings = {
+    allColumns: columns,
+    onToggleVisibility: toggleColumnVisibility,
+    onMoveColumn: moveColumn,
+    onReset: resetSettings,
   };
 
   if (!isLoaded) {
     return <div className={styles.loading}>Загрузка...</div>;
   }
 
-  if (testCases.length === 0) {
-    return (
-      <div className={styles.emptyState}>
-        <p>Тест-кейсы не найдены</p>
-      </div>
-    );
-  }
-
-  // Split columns: skip checkbox, first column (title) and the rest
-  const columnsWithoutCheckbox = visibleColumns.filter(col => col.key !== 'checkbox');
-  const firstColumn = columnsWithoutCheckbox[0];
-  const otherColumns = columnsWithoutCheckbox.slice(1);
-
   return (
-    <div className={styles.tableContainer}>
-      {/* Table body - scrollable with sticky header inside */}
-      <div className={styles.tableWrapper}>
-        {/* Header - sticky inside scrollable area */}
-        <div
-          className={styles.headerGrid}
-          style={{ gridTemplateColumns }}
-        >
-          {/* Checkbox column */}
-          <div role="columnheader" className={`${styles.headerCell} ${styles.checkboxCell}`}>
-            <input
-              ref={headerCheckboxRef}
-              type="checkbox"
-              className={styles.checkbox}
-              checked={isAllSelected}
-              onChange={selectAll}
-            />
-          </div>
-          {/* First column (title) */}
-          {firstColumn && (
-            <div
-              key={firstColumn.key}
-              role="columnheader"
-              className={`${styles.headerCell} ${styles.firstDataCell} ${firstColumn.key === 'actions' ? styles.actionsHeader : ''} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? styles.headerRight : ''} ${!firstColumn.sortable ? styles.noSort : ''}`}
-              style={{ width: firstColumn.width }}
-              onClick={() => firstColumn.sortable && handleSort(firstColumn.key as SortField)}
-            >
-              {firstColumn.key === 'actions' ? (
-                <ColumnSettings
-                  columns={allColumns}
-                  onToggleVisibility={toggleColumnVisibility}
-                  onMoveColumn={moveColumn}
-                  onReset={resetSettings}
-                  trigger={
-                    <button className={styles.settingsIconBtn} title="Настройка колонок">
-                      <Settings size={16} />
-                    </button>
-                  }
-                />
-              ) : (
-                <span className={`${styles.sortableHeader} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? styles.sortableHeaderRight : ''}`}>
-                  {['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(firstColumn.key) ? (
-                    <>
-                      <span className={styles.sortIconPlaceholder}>
-                        {firstColumn.sortable && storeSortField === firstColumn.key && (
-                          storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                        )}
-                      </span>
-                      {firstColumn.label}
-                    </>
-                  ) : (
-                    <>
-                      {firstColumn.label}
-                      {firstColumn.sortable && storeSortField === firstColumn.key && (
-                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                      )}
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
-          )}
-          {/* Other columns */}
-          {otherColumns.map((column) => (
-            <div
-              key={column.key}
-              role="columnheader"
-              className={`${styles.headerCell} ${column.key === 'actions' ? styles.actionsHeader : ''} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? styles.headerRight : ''} ${!column.sortable ? styles.noSort : ''}`}
-              style={{ width: column.width }}
-              onClick={() => column.sortable && handleSort(column.key as SortField)}
-            >
-              {column.key === 'actions' ? (
-                <ColumnSettings
-                  columns={allColumns}
-                  onToggleVisibility={toggleColumnVisibility}
-                  onMoveColumn={moveColumn}
-                  onReset={resetSettings}
-                  trigger={
-                    <button className={styles.settingsIconBtn} title="Настройка колонок">
-                      <Settings size={16} />
-                    </button>
-                  }
-                />
-              ) : (
-                <span className={`${styles.sortableHeader} ${['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? styles.sortableHeaderRight : ''}`}>
-                  {['type', 'priority', 'status', 'createdAt', 'createdBy'].includes(column.key) ? (
-                    <>
-                      {column.sortable && storeSortField === column.key && (
-                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                      )}
-                      {column.label}
-                    </>
-                  ) : (
-                    <>
-                      {column.label}
-                      {column.sortable && storeSortField === column.key && (
-                        storeSortDesc ? <ChevronDown size={14} /> : <ChevronUp size={14} />
-                      )}
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Table rows */}
-        <div
-          className={styles.grid}
-          style={{ gridTemplateColumns }}
-        >
-          {/* Rows */}
-          {paginatedTestCases.map((testCase) => (
-            <TestCasesTableRow
-              key={testCase.id}
-              testCase={testCase}
-              columns={visibleColumns}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              isSelected={selectedIds.has(testCase.id)}
-              onSelect={(e) => { e.stopPropagation(); selectRow(testCase.id); }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          pageSize={pageSize}
-          totalItems={sortedTestCases.length}
-          pageSizeOptions={PAGE_SIZE_OPTIONS}
-          onPageChange={handlePageChange}
-          onPageSizeChange={handlePageSizeChange}
-        />
-      )}
-    </div>
+    <DataTable<TestCase>
+      data={sortedTestCases}
+      columns={columnsWithRenderers}
+      getItemId={(testCase) => testCase.id}
+      onEdit={handleEdit}
+      onDelete={handleDelete}
+      selectedIds={activeSelectedIds}
+      onSelectRow={activeSelectRow}
+      onSelectAll={activeSelectAll}
+      isAllSelected={activeIsAllSelected}
+      isIndeterminate={activeIsIndeterminate}
+      sortState={sortState}
+      onSort={handleSort}
+      columnSettings={columnSettings}
+      emptyMessage="Тест-кейсы не найдены"
+    />
   );
 };
 

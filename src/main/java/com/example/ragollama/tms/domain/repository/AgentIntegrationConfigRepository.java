@@ -10,13 +10,13 @@ import java.util.UUID;
 
 @Repository
 public interface AgentIntegrationConfigRepository extends ReactiveCrudRepository<AgentIntegrationConfig, UUID> {
-    
+
     Flux<AgentIntegrationConfig> findByProjectId(UUID projectId);
-    
+
     Flux<AgentIntegrationConfig> findByProjectIdAndIntegrationType(UUID projectId, String integrationType);
-    
+
     Mono<AgentIntegrationConfig> findByProjectIdAndIntegrationTypeAndConfigName(
             UUID projectId, String integrationType, String configName);
-    
+
     Mono<Void> deleteByProjectIdAndIntegrationType(UUID projectId, String integrationType);
 }

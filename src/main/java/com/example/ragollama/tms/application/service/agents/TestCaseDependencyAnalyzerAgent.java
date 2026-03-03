@@ -22,16 +22,14 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для анализа зависимостей между тест-кейсами.
  * Определяет порядок выполнения и взаимосвязи тестов.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
         level = AgentLevel.L3,
-        categories = {"TESTING", "DEPENDENCY_ANALYSIS"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "DEPENDENCY_ANALYSIS"})
 public class TestCaseDependencyAnalyzerAgent extends TestCaseAgent {
 
     public static final String TARGET_TEST_CASE_KEY = "targetTestCase";

@@ -12,16 +12,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public record TraceabilityLinkInfo(
         @Schema(description = "Идентификатор тест-кейса")
         String testCaseId,
-        
+
         @Schema(description = "Идентификатор требования")
         String requirementId,
-        
+
         @Schema(description = "Название требования")
         String requirementTitle,
-        
+
         @Schema(description = "Тип покрытия: FULL, PARTIAL, NONE")
         String coverageType,
-        
+
         @Schema(description = "Уровень доверия связи (0.0 - 1.0)")
         double confidence
 ) {

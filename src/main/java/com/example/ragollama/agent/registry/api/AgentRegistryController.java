@@ -109,15 +109,10 @@ public class AgentRegistryController {
                         java.util.stream.Collectors.counting()
                 ));
         
-        long requiresApproval = agents.stream()
-                .filter(AgentDefinition::requiresApproval)
-                .count();
-        
         return Mono.just(new AgentStats(
                 agents.size(),
                 byCategory,
-                byLevel,
-                requiresApproval
+                byLevel
         ));
     }
 
@@ -148,7 +143,6 @@ public class AgentRegistryController {
     public record AgentStats(
             long totalAgents,
             Map<AgentCategory, Long> byCategory,
-            Map<String, Long> byLevel,
-            long requiresApprovalCount
+            Map<String, Long> byLevel
     ) {}
 }

@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.testing.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.testing.model.GeneratedApiTest;
 import com.example.ragollama.agent.testing.tools.SpecToTestConverter;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +24,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "SpecTestTools", description = "Инструменты для генерации тестов из спецификаций.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.TESTING, tags = {"openapi", "test-generation", "restassured", "api-test"})
-@RequiresApproval(false)
 @RequiredArgsConstructor
 public class SpecToTestGeneratorAgent implements ToolAgent {
 

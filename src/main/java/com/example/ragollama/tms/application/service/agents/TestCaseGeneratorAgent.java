@@ -1,10 +1,6 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.AgentCategory;
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
-import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.*;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
@@ -25,18 +21,16 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для генерации тест-кейсов.
  * Поддерживает генерацию различных типов тестов: positive, negative, edge case.
- * 
+ * <p>
  * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
  */
 @Slf4j
 @Component
 @AgentMetadata(
-        level = AgentLevel.L3, 
-        category = AgentCategory.TESTING, 
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
         tags = {"test-case", "generation", "qa"},
-        categories = {"TESTING", "GENERATION"},
-        requiresApproval = false
-)
+        categories = {"TESTING", "GENERATION"})
 public class TestCaseGeneratorAgent extends TestCaseAgent {
 
     public static final String REQUIREMENTS_KEY = "requirementsText";

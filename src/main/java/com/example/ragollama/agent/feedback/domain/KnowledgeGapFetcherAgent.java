@@ -1,6 +1,12 @@
 package com.example.ragollama.agent.feedback.domain;
 
-import com.example.ragollama.agent.*;
+import com.example.ragollama.agent.AgentCategory;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentLevel;
+import com.example.ragollama.agent.AgentMetadata;
+import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.agent.ToolAgent;
+import com.example.ragollama.agent.Toolbox;
 import com.example.ragollama.agent.feedback.model.KnowledgeGapReport;
 import com.example.ragollama.agent.feedback.tools.KnowledgeGapAnalyzer;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +23,6 @@ import java.util.Map;
 @Component
 @Toolbox(name = "KnowledgeGapTools", description = "Инструменты для анализа пробелов в знаниях.")
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.KNOWLEDGE, tags = {"knowledge-gap", "analysis", "feedback", "rag"})
-@RequiresApproval(false)
 @RequiredArgsConstructor
 public class KnowledgeGapFetcherAgent implements ToolAgent {
 

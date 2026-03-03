@@ -24,7 +24,4 @@ public interface QaAgent {
     String getDescription();
     boolean canHandle(AgentContext context);
     Mono<AgentResult> execute(AgentContext context);
-    default boolean requiresApproval() {
-        return false;
-    }
 }

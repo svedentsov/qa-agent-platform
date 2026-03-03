@@ -32,9 +32,6 @@ public record AgentDefinition(
         @Schema(description = "Теги для дополнительной классификации")
         List<String> tags,
 
-        @Schema(description = "Требуется ли подтверждение перед выполнением")
-        boolean requiresApproval,
-
         @Schema(description = "Время последнего запуска")
         String lastRunAt,
 
@@ -48,6 +45,6 @@ public record AgentDefinition(
          * Конструктор для обратной совместимости без категории и тегов.
          */
         public AgentDefinition(String name, String description, String implementationClass, AgentLevel level) {
-                this(name, description, implementationClass, level, AgentCategory.ANALYTICS, List.of(), false, null, null, null);
+                this(name, description, implementationClass, level, AgentCategory.ANALYTICS, List.of(), null, null, null);
         }
 }
