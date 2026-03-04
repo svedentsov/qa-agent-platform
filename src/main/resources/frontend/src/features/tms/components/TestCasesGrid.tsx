@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useCallback } from 'react';
+import { Pencil, Copy, Trash2 } from 'lucide-react';
 import { TestCase, TestTypeLabels, PriorityLabels } from '../types';
 import { StatusBadge } from './StatusBadge';
+import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
 import styles from './TestCasesGrid.module.css';
 
 interface TestCasesGridProps {
     testCases: TestCase[];
     onEdit: (testCase: TestCase) => void;
+    onClone?: (testCase: TestCase) => void;
+    onDelete?: (testCase: TestCase) => void;
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
 }
@@ -13,9 +17,31 @@ interface TestCasesGridProps {
 export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     testCases,
     onEdit,
+    onClone,
+    onDelete,
     selectedIds,
     onSelectRow,
 }) => {
+    // Обработчики действий
+    const handleEdit = useCallback((tc: TestCase) => {
+        onEdit(tc);
+    }, [onEdit]);
+
+    const handleClone = useCallback((tc: TestCase) => {
+        onClone?.(tc);
+    }, [onClone]);
+
+    const handleDelete = useCallback((tc: TestCase) => {
+        onDelete?.(tc);
+    }, [onDelete]);
+
+    // Формирование пунктов контекстного меню для карточки
+    const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
+        { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => handleEdit(tc) },
+        ...(onClone ? [{ label: 'Клонировать', icon: <Copy size={14} />, onClick: () => handleClone(tc) }] : []),
+        { label: 'Удалить', icon: <Trash2 size={14} />, onClick: () => handleDelete(tc), danger: true },
+    ];
+
     const getTypeLabel = (type: string) => {
         return TestTypeLabels[type as keyof typeof TestTypeLabels] || type;
     };
@@ -56,11 +82,15 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
         <div className={styles.gridContainer}>
             <div className={styles.grid}>
                 {testCases.map((tc) => (
-                    <div
+                    <ContextMenu
                         key={tc.id}
-                        className={styles.itemCard}
+                        items={getContextMenuItems(tc)}
+                        trigger="contextmenu"
                     >
-                        <div className={styles.itemContent}>
+                        <div
+                            className={styles.itemCard}
+                        >
+                            <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
                                 <h4 className={styles.itemTitle}>{tc.title}</h4>
                                 <div className={styles.itemTags}>
@@ -122,8 +152,9 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     </span>
                                 </div>
                             </div>
+                            </div>
                         </div>
-                    </div>
+                    </ContextMenu>
                 ))}
             </div>
         </div>

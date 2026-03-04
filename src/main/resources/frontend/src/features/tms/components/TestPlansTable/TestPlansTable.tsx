@@ -200,6 +200,10 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
     onOpen(plan);
   }, [onOpen]);
 
+  const handleClone = useCallback((plan: TestPlan) => {
+    onClone(plan);
+  }, [onClone]);
+
   const handleDelete = useCallback((plan: TestPlan) => {
     if (confirm(`Удалить план "${plan.name}"?`)) {
       onDelete(plan);
@@ -223,6 +227,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
       columns={columnsWithRenderers}
       getItemId={(plan) => plan.id}
       onEdit={handleEdit}
+      onClone={handleClone}
       onDelete={handleDelete}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}

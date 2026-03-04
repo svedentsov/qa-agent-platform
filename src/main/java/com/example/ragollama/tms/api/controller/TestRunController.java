@@ -114,6 +114,17 @@ public class TestRunController {
         return runService.deleteRun(id);
     }
 
+    @PostMapping("/{id}/clone")
+    @Operation(summary = "Клонировать тестовый прогон")
+    public Mono<ResponseEntity<TestRun>> cloneRun(
+            @PathVariable UUID id,
+            @RequestBody(required = false) CloneRunRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        String newName = request != null ? request.newName() : null;
+        return runService.cloneRun(id, newName, userName)
+                .map(ResponseEntity::ok);
+    }
+
     // ==================== Run Lifecycle ====================
 
     @PostMapping("/{id}/start")
@@ -261,6 +272,9 @@ public class TestRunController {
     }
 
     public record CompleteRunRequest(String notes) {
+    }
+
+    public record CloneRunRequest(String newName) {
     }
 
     public record UpdateResultRequest(

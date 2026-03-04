@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Play, Pause, CheckCircle, XCircle, Clock, Loader2, Plus, PlayCircle, StopCircle, Download } from 'lucide-react';
+import { Play, Pause, CheckCircle, XCircle, Clock, Loader2, Plus, PlayCircle, StopCircle, Download, Copy, Trash2 } from 'lucide-react';
 import * as api from '../api/testRunApi';
 import * as testCaseApi from '../api/testCaseApi';
 import {
@@ -14,6 +14,9 @@ import {
 } from '../types';
 import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
+import { useTableSelection } from '../../../components/table';
+import { BulkActionButton } from '../../../components/table-toolbar';
+import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestRunsTabProps {
@@ -50,6 +53,20 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
     enabled: !!projectId,
   });
 
+  // Table selection
+  const runIds = runs.map(r => r.id);
+  const {
+    selectedIds,
+    clearSelection,
+    isAllSelected,
+    isIndeterminate,
+    selectAll,
+    selectRow,
+  } = useTableSelection(runIds);
+
+  const selectedCount = selectedIds.size;
+  const hasSelected = selectedCount > 0;
+
   // Start run mutation
   const startRunMutation = useMutation({
     mutationFn: (runId: string) => api.startRun(runId),
@@ -72,7 +89,57 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
   const deleteRunMutation = useMutation({
     mutationFn: (runId: string) => api.deleteRun(runId),
     onSuccess: () => {
+      toast.success('Тестовый прогон удален');
       queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка удаления: ${error.message}`);
+    },
+  });
+
+  // Bulk delete mutation
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map(id => api.deleteRun(id)));
+    },
+    onSuccess: () => {
+      toast.success(`Удалено ${selectedCount} тестовых прогонов`);
+      queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
+      clearSelection();
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка удаления: ${error.message}`);
+    },
+  });
+
+  // Clone run mutation
+  const cloneRunMutation = useMutation({
+    mutationFn: ({ runId, newName }: { runId: string; newName: string }) =>
+      api.cloneRun(runId, newName),
+    onSuccess: () => {
+      toast.success('Тестовый прогон скопирован');
+      queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка копирования: ${error.message}`);
+    },
+  });
+
+  // Bulk clone mutation
+  const bulkCloneMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const runNames = new Map(runs.map(r => [r.id, r.name]));
+      await Promise.all(ids.map(id => 
+        api.cloneRun(id, `${runNames.get(id) || 'Прогон'} (копия)`)
+      ));
+    },
+    onSuccess: () => {
+      toast.success(`Скопировано ${selectedCount} тестовых прогонов`);
+      queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
+      clearSelection();
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка копирования: ${error.message}`);
     },
   });
 
@@ -118,6 +185,23 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
   const handleDeleteRun = useCallback((run: TestRun) => {
     deleteRunMutation.mutate(run.id);
   }, [deleteRunMutation]);
+
+  const handleCloneRun = useCallback((run: TestRun) => {
+    cloneRunMutation.mutate({ runId: run.id, newName: `${run.name} (копия)` });
+  }, [cloneRunMutation]);
+
+  // Bulk action handlers
+  const handleCloneSelected = async () => {
+    if (selectedCount === 0) return;
+    bulkCloneMutation.mutate(Array.from(selectedIds));
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedCount === 0) return;
+    if (confirm(`Удалить ${selectedCount} выбранных тестовых прогонов? Это действие нельзя отменить.`)) {
+      bulkDeleteMutation.mutate(Array.from(selectedIds));
+    }
+  };
 
   if (isLoading) {
     return (
@@ -185,6 +269,32 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
 
       {/* Runs List Section */}
       <section className={styles.section}>
+        {/* Header with actions */}
+        {runs.length > 0 && (
+          <div className={styles.testCasesHeader}>
+            <div className={styles.headerActionsLeft}>
+              {/* Bulk Actions */}
+              <BulkActionButton
+                icon={<Copy size={18} />}
+                selectedCount={selectedCount}
+                tooltipWithSelection="Клонировать {count} выбранных"
+                tooltipWithoutSelection="Выберите прогоны для клонирования"
+                onClick={handleCloneSelected}
+                disabled={bulkCloneMutation.isPending}
+              />
+              <BulkActionButton
+                icon={<Trash2 size={18} />}
+                variant="danger"
+                selectedCount={selectedCount}
+                tooltipWithSelection="Удалить {count} выбранных"
+                tooltipWithoutSelection="Выберите прогоны для удаления"
+                onClick={handleDeleteSelected}
+                disabled={bulkDeleteMutation.isPending}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Runs Table */}
         {runs.length === 0 ? (
           <div className={styles.emptySection}>
@@ -206,6 +316,12 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
               onStart={handleStartRun}
               onComplete={handleCompleteRun}
               onDelete={handleDeleteRun}
+              onClone={handleCloneRun}
+              selectedIds={selectedIds}
+              onSelectRow={selectRow}
+              onSelectAll={selectAll}
+              isAllSelected={isAllSelected}
+              isIndeterminate={isIndeterminate}
             />
           </div>
         )}

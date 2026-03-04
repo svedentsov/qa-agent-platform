@@ -103,6 +103,7 @@ export const TableRow = <T,>({
                 ) : (
                   <RowActionsMenu
                     onEdit={handleEdit}
+                    onClone={onClone ? handleClone : undefined}
                     onDelete={handleDelete}
                   />
                 )}

@@ -109,6 +109,14 @@ export const deleteRun = async (id: string): Promise<void> => {
   await api.delete(`${BASE_URL}/${id}`);
 };
 
+/**
+ * Клонировать тестовый прогон
+ */
+export const cloneRun = async (id: string, newName: string): Promise<TestRun> => {
+  const response = await api.post(`${BASE_URL}/${id}/clone`, { newName });
+  return response.data;
+};
+
 // ==================== Run Lifecycle ====================
 
 /**

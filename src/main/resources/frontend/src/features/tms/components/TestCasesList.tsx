@@ -249,6 +249,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         <TestCasesGrid
                             testCases={sortedTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
+                            onClone={handleClone}
+                            onDelete={handleDelete}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                         />

@@ -17,6 +17,7 @@ interface TestRunsTableProps {
   onStart: (run: TestRun) => void;
   onComplete: (run: TestRun) => void;
   onDelete: (run: TestRun) => void;
+  onClone?: (run: TestRun) => void;
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
@@ -67,6 +68,7 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
   onStart,
   onComplete,
   onDelete,
+  onClone,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -244,6 +246,7 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
       columns={columnsWithRenderers}
       getItemId={(run) => run.id}
       onEdit={handleEdit}
+      onClone={onClone}
       onDelete={handleDelete}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}

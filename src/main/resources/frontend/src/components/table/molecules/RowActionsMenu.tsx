@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Pencil, Trash2 } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Copy } from 'lucide-react';
 import styles from '../styles/Table.module.css';
 
 export interface RowActionItem {
@@ -12,6 +12,7 @@ export interface RowActionItem {
 
 interface RowActionsMenuProps {
   onEdit?: () => void;
+  onClone?: () => void;
   onDelete?: () => void;
   items?: RowActionItem[];
 }
@@ -23,6 +24,7 @@ interface RowActionsMenuProps {
  */
 export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   onEdit,
+  onClone,
   onDelete,
   items: customItems,
 }) => {
@@ -39,6 +41,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   // Стандартные пункты меню
   const defaultItems: RowActionItem[] = [
     { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => onEdit?.() },
+    ...(onClone ? [{ label: 'Клонировать', icon: <Copy size={14} />, onClick: () => onClone() }] : []),
     { label: 'Удалить', icon: <Trash2 size={14} />, onClick: () => onDelete?.(), danger: true },
   ];
 

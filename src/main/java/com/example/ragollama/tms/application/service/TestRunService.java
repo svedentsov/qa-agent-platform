@@ -179,6 +179,54 @@ public class TestRunService {
                 .doOnSuccess(v -> log.info("Удалён тестовый прогон: {}", id));
     }
 
+    @Transactional
+    public Mono<TestRun> cloneRun(UUID id, String newName, String clonedBy) {
+        return runRepository.findById(id)
+                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найден: " + id)))
+                .flatMap(originalRun -> {
+                    // Создаём копию прогона
+                    TestRun clonedRun = TestRun.builder()
+                            .projectId(originalRun.getProjectId())
+                            .planId(originalRun.getPlanId())
+                            .name(newName != null ? newName : originalRun.getName() + " (копия)")
+                            .description(originalRun.getDescription())
+                            .type(originalRun.getType())
+                            .status(TestRun.RunStatus.PLANNED)
+                            .plannedStartDate(originalRun.getPlannedStartDate())
+                            .plannedEndDate(originalRun.getPlannedEndDate())
+                            .environment(originalRun.getEnvironment())
+                            .browser(originalRun.getBrowser())
+                            .os(originalRun.getOs())
+                            .version(originalRun.getVersion())
+                            .jiraSprintId(originalRun.getJiraSprintId())
+                            .buildNumber(originalRun.getBuildNumber())
+                            .branch(originalRun.getBranch())
+                            .configuration(originalRun.getConfiguration())
+                            .createdBy(clonedBy)
+                            .createdAt(OffsetDateTime.now())
+                            .updatedBy(clonedBy)
+                            .updatedAt(OffsetDateTime.now())
+                            .build();
+
+                    return runRepository.save(clonedRun)
+                            .flatMap(savedRun -> {
+                                // Клонируем результаты оригинального прогона
+                                return resultRepository.findAllByTestRunIdOrderByCreatedAtAsc(id)
+                                        .flatMap(originalResult -> {
+                                            TestRunResult clonedResult = TestRunResult.builder()
+                                                    .testRunId(savedRun.getId())
+                                                    .testCaseId(originalResult.getTestCaseId())
+                                                    .status(TestRunResult.ResultStatus.NOT_RUN)
+                                                    .createdAt(OffsetDateTime.now())
+                                                    .build();
+                                            return resultRepository.save(clonedResult);
+                                        })
+                                        .then(Mono.just(savedRun));
+                            });
+                })
+                .doOnSuccess(r -> log.info("Клонирован тестовый прогон: {} -> {} (by {})", id, r.getId(), clonedBy));
+    }
+
     // ==================== Result Operations ====================
 
     public Flux<TestRunResult> getRunResults(UUID runId) {

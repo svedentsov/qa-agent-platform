@@ -291,6 +291,7 @@ export const useTestCaseForm = (
     // Сеттеры
     setFormData,
     setErrors,
+    setIsDirty,
     
     // Валидация
     validate,

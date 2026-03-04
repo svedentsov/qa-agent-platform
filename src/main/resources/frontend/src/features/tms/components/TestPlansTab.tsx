@@ -14,6 +14,9 @@ import {
 } from '../types';
 import { Heading } from '../../../components/elements';
 import { TestPlansTable } from './TestPlansTable';
+import { useTableSelection } from '../../../components/table';
+import { BulkActionButton } from '../../../components/table-toolbar';
+import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestPlansTabProps {
@@ -42,6 +45,20 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     queryFn: () => api.getPlansByProject(projectId),
     enabled: !!projectId,
   });
+
+  // Table selection
+  const planIds = plans.map(p => p.id);
+  const {
+    selectedIds,
+    clearSelection,
+    isAllSelected,
+    isIndeterminate,
+    selectAll,
+    selectRow,
+  } = useTableSelection(planIds);
+
+  const selectedCount = selectedIds.size;
+  const hasSelected = selectedCount > 0;
   
   // Create run from plan mutation
   const createRunMutation = useMutation({
@@ -59,7 +76,26 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
   const deletePlanMutation = useMutation({
     mutationFn: (planId: string) => api.deletePlan(planId),
     onSuccess: () => {
+      toast.success('План тестирования удален');
       queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка удаления: ${error.message}`);
+    },
+  });
+
+  // Bulk delete mutation
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map(id => api.deletePlan(id)));
+    },
+    onSuccess: () => {
+      toast.success(`Удалено ${selectedCount} планов тестирования`);
+      queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
+      clearSelection();
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка удаления: ${error.message}`);
     },
   });
 
@@ -76,7 +112,29 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     mutationFn: ({ planId, newName }: { planId: string; newName: string }) =>
       api.clonePlan(planId, newName),
     onSuccess: () => {
+      toast.success('План тестирования скопирован');
       queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка копирования: ${error.message}`);
+    },
+  });
+
+  // Bulk clone mutation
+  const bulkCloneMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const planNames = new Map(plans.map(p => [p.id, p.name]));
+      await Promise.all(ids.map(id => 
+        api.clonePlan(id, `${planNames.get(id) || 'План'} (копия)`)
+      ));
+    },
+    onSuccess: () => {
+      toast.success(`Скопировано ${selectedCount} планов тестирования`);
+      queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
+      clearSelection();
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка копирования: ${error.message}`);
     },
   });
 
@@ -108,6 +166,19 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     deletePlanMutation.mutate(plan.id);
   }, [deletePlanMutation]);
 
+  // Bulk action handlers
+  const handleCloneSelected = async () => {
+    if (selectedCount === 0) return;
+    bulkCloneMutation.mutate(Array.from(selectedIds));
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedCount === 0) return;
+    if (confirm(`Удалить ${selectedCount} выбранных планов тестирования? Это действие нельзя отменить.`)) {
+      bulkDeleteMutation.mutate(Array.from(selectedIds));
+    }
+  };
+
   if (isLoading) {
     return (
       <div className={styles.loadingState}>
@@ -121,6 +192,32 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
     <div className={styles.testCasesListContainer}>
       {/* Plans List Section */}
       <section className={styles.section}>
+        {/* Header with actions */}
+        {plans.length > 0 && (
+          <div className={styles.testCasesHeader}>
+            <div className={styles.headerActionsLeft}>
+              {/* Bulk Actions */}
+              <BulkActionButton
+                icon={<Copy size={18} />}
+                selectedCount={selectedCount}
+                tooltipWithSelection="Клонировать {count} выбранных"
+                tooltipWithoutSelection="Выберите планы для клонирования"
+                onClick={handleCloneSelected}
+                disabled={bulkCloneMutation.isPending}
+              />
+              <BulkActionButton
+                icon={<Trash2 size={18} />}
+                variant="danger"
+                selectedCount={selectedCount}
+                tooltipWithSelection="Удалить {count} выбранных"
+                tooltipWithoutSelection="Выберите планы для удаления"
+                onClick={handleDeleteSelected}
+                disabled={bulkDeleteMutation.isPending}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Plans Table */}
         {plans.length === 0 ? (
           <div className={styles.emptySection}>
@@ -143,6 +240,11 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegiste
               onClone={handleClonePlan}
               onArchive={handleArchivePlan}
               onDelete={handleDeletePlan}
+              selectedIds={selectedIds}
+              onSelectRow={selectRow}
+              onSelectAll={selectAll}
+              isAllSelected={isAllSelected}
+              isIndeterminate={isIndeterminate}
             />
           </div>
         )}

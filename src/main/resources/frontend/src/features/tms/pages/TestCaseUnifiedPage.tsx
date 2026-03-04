@@ -164,6 +164,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     handleCopyStep,
     getCreatePayload,
     getUpdatePayload,
+    setIsDirty,
   } = useTestCaseForm(existingTestCase);
 
   // Refs для textarea полей
@@ -198,7 +199,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     mutationFn: (data: Parameters<typeof api.createTestCase>[0]) => api.createTestCase(data),
     onSuccess: (newTestCase) => {
       toast.success('Тест-кейс создан');
-      setTestCaseFormDirty(false); // Сбрасываем флаг изменений
+      setTestCaseFormDirty(false); // Сбрасываем флаг изменений в store
+      setIsDirty(false); // Сбрасываем локальный флаг isDirty
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
       // Переход на страницу редактирования созданного тест-кейса
       if (newTestCase?.id) {
@@ -219,7 +221,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       api.updateTestCase(id, data),
     onSuccess: () => {
       toast.success('Тест-кейс обновлен');
-      setTestCaseFormDirty(false); // Сбрасываем флаг изменений
+      setTestCaseFormDirty(false); // Сбрасываем флаг изменений в store
+      setIsDirty(false); // Сбрасываем локальный флаг isDirty
       queryClient.invalidateQueries({ queryKey: ['testCase', testCaseId] });
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
     },
