@@ -42,6 +42,14 @@ public class ProjectController {
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
 
+    @PostMapping("/quick")
+    @Operation(summary = "Быстрое создание проекта с автогенерированным названием")
+    public Mono<ResponseEntity<ProjectResponse>> createProjectQuick(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return projectService.createProjectWithAutoName(userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
     @GetMapping
     @Operation(summary = "Получить список всех проектов")
     public Flux<ProjectResponse> getAllProjects() {

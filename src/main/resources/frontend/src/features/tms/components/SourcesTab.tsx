@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -6,6 +6,7 @@ import * as api from '../api/testCaseApi';
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { SourceTypeType } from '../types';
+import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './shared/SourceTraceability.module.css';
 
 interface SourcesTabProps {
@@ -23,6 +24,7 @@ const SOURCE_TYPE_LABELS: Record<SourceTypeType, string> = {
 export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSource }) => {
   const navigate = useRouter().navigate;
   const queryClient = useQueryClient();
+  const { startGeneration, stopGeneration } = useTestCasesStore();
 
   // Fetch sources
   const { data: sources = [], isLoading } = useQuery({
@@ -52,11 +54,21 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     },
   });
 
-  // Fetch drafts for showing generation status
-  const { data: drafts = [] } = useQuery({
-    queryKey: ['checklistDrafts', projectId],
-    queryFn: () => api.getDraftsByProject(projectId),
-    enabled: !!projectId,
+  // Fetch test cases for each source
+  const { data: sourceTestCases = {} } = useQuery({
+    queryKey: ['sourceTestCases', projectId, sources],
+    queryFn: async () => {
+      const results: Record<string, api.TestCase[]> = {};
+      for (const source of sources) {
+        try {
+          results[source.id] = await api.getTestCasesBySource(source.id);
+        } catch {
+          results[source.id] = [];
+        }
+      }
+      return results;
+    },
+    enabled: !!projectId && sources.length > 0,
   });
 
   // Delete source mutation
@@ -71,19 +83,56 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     },
   });
 
-  // Generate draft mutation
+  // Ref для отслеживания polling интервала
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Generate test cases mutation
   const generateDraftMutation = useMutation({
     mutationFn: (sourceId: string) => api.generateDraft(sourceId, {}),
-    onSuccess: () => {
-      toast.success('Генерация черновика запущена');
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ['checklistDrafts', projectId] });
-      }, 2000);
+    onSuccess: (_, sourceId) => {
+      toast.success('Генерация тест-кейсов запущена');
+      // Инвалидируем кэш тест-кейсов проекта для обновления вкладки "Тест-кейсы"
+      queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+      
+      // Запускаем polling для обновления данных каждые 3 секунды в течение 60 секунд
+      let pollingCount = 0;
+      const maxPollingCount = 20; // 20 * 3 сек = 60 сек
+      
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+      
+      pollingIntervalRef.current = setInterval(() => {
+        pollingCount++;
+        // Обновляем тест-кейсы проекта
+        queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+        queryClient.invalidateQueries({ queryKey: ['sourceTestCases', projectId] });
+        
+        if (pollingCount >= maxPollingCount) {
+          if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+          }
+          // Останавливаем состояние генерации
+          stopGeneration();
+        }
+      }, 3000);
     },
     onError: (error: Error) => {
       toast.error(`Ошибка: ${error.message}`);
+      // Останавливаем состояние генерации при ошибке
+      stopGeneration();
     },
   });
+
+  // Очищаем polling при размонтировании компонента
+  useEffect(() => {
+    return () => {
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
+    };
+  }, []);
 
   const handleDeleteSource = (sourceId: string, sourceTitle: string) => {
     if (confirm(`Удалить источник "${sourceTitle}"? Это действие нельзя отменить.`)) {
@@ -98,11 +147,16 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   };
 
   const handleGenerateDraft = (sourceId: string) => {
+    // Находим название источника и запускаем состояние генерации сразу
+    const source = sources.find(s => s.id === sourceId);
+    const sourceTitle = source?.title || null;
+    startGeneration(sourceId, sourceTitle);
+    
     generateDraftMutation.mutate(sourceId);
   };
 
-  const getDraftsForSource = (sourceId: string) => {
-    return drafts.filter(d => d.sourceId === sourceId);
+  const getTestCasesForSource = (sourceId: string) => {
+    return sourceTestCases[sourceId] || [];
   };
 
   const sortedSources = React.useMemo(() => {
@@ -196,7 +250,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
       ) : (
         <div className={styles.list}>
           {sortedSources.map((source) => {
-            const sourceDrafts = getDraftsForSource(source.id);
+            const sourceTestCasesList = getTestCasesForSource(source.id);
             return (
               <div key={source.id} className={styles.card}>
                 <div className={styles.cardMain}>
@@ -224,15 +278,15 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                         </a>
                       )}
                     </div>
-                    {sourceDrafts.length > 0 && (
+                    {sourceTestCasesList.length > 0 && (
                       <div className={styles.metaPills}>
-                        {sourceDrafts.map((draft) => (
+                        {sourceTestCasesList.map((tc) => (
                           <span
-                            key={draft.id}
+                            key={tc.id}
                             className={styles.metaPill}
-                            onClick={() => navigate(`/tms/drafts/${draft.id}`)}
+                            onClick={() => navigate(`/tms/test-cases/${tc.id}`)}
                           >
-                            #{draft.id.slice(0, 6)} - {draft.status}
+                            #{tc.id.slice(0, 6)} {tc.title}
                           </span>
                         ))}
                       </div>

@@ -27,6 +27,7 @@ public record TestCaseResponse(
         UUID automatedTestId,
         String createdBy,
         OffsetDateTime createdAt,
+        String updatedBy,
         OffsetDateTime updatedAt,
         String approvedBy,
         OffsetDateTime approvedAt

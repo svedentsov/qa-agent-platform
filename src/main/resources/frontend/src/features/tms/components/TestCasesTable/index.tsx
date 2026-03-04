@@ -1,4 +1,5 @@
 import React, { useMemo, useCallback, useState, useEffect } from 'react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { TestCase } from '../../types';
 import {
   DataTable,
@@ -7,14 +8,17 @@ import {
   useTableSelection,
   CHECKBOX_COLUMN_WIDTH,
   SortState,
+  GenerationRowConfig,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { StatusBadge } from '../StatusBadge';
 import styles from '../../../../components/table/styles/Table.module.css';
+import tableStyles from './TestCasesTable.module.css';
 
 interface TestCasesTableProps {
   testCases: TestCase[];
   onEdit: (testCase: TestCase) => void;
+  onClone?: (testCase: TestCase) => void;
   onDelete: (testCase: TestCase) => void;
   // Selection props - passed from parent
   selectedIds?: Set<string>;
@@ -27,17 +31,19 @@ interface TestCasesTableProps {
   onToggleColumnVisibility?: (key: string) => void;
   onMoveColumn?: (key: string, direction: 'up' | 'down') => void;
   onResetSettings?: () => void;
+  // Generation row
+  generationRow?: GenerationRowConfig;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'center' },
-  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
-  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 4, align: 'center' },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'right' },
+  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
+  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 4, align: 'right' },
   { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 5, align: 'right' },
   { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 6, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 7, align: 'center' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 7, align: 'right' },
 ];
 
 const formatDate = (dateString: string): string => {
@@ -52,6 +58,7 @@ const formatDate = (dateString: string): string => {
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   testCases,
   onEdit,
+  onClone,
   onDelete,
   selectedIds: externalSelectedIds,
   onSelectRow,
@@ -62,6 +69,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onToggleColumnVisibility,
   onMoveColumn,
   onResetSettings,
+  generationRow,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
 
@@ -214,10 +222,12 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     onEdit(testCase);
   }, [onEdit]);
 
+  const handleClone = useCallback((testCase: TestCase) => {
+    onClone?.(testCase);
+  }, [onClone]);
+
   const handleDelete = useCallback((testCase: TestCase) => {
-    if (confirm(`Удалить тест-кейс "${testCase.title}"?`)) {
-      onDelete(testCase);
-    }
+    onDelete(testCase);
   }, [onDelete]);
 
   const columnSettings = {
@@ -236,7 +246,9 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       data={sortedTestCases}
       columns={columnsWithRenderers}
       getItemId={(testCase) => testCase.id}
+      generationRow={generationRow}
       onEdit={handleEdit}
+      onClone={handleClone}
       onDelete={handleDelete}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}

@@ -9,12 +9,12 @@ import { SearchInput } from '../../../components/SearchInput';
 import { Plus, Loader2 } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import { Heading } from '../../../components/elements';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './ProjectListSidebar.module.css';
 
 interface ProjectListSidebarProps {
     currentProjectId: string | null;
     onSelectProject: (projectId: string) => void;
-    onCreateProject: () => void;
     onEditProject: (project: TestCaseProject) => void;
     onArchiveProject: (projectId: string) => void;
     onUnarchiveProject: (projectId: string) => void;
@@ -37,7 +37,6 @@ const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
 export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     currentProjectId,
     onSelectProject,
-    onCreateProject,
     onEditProject,
     onArchiveProject,
     onUnarchiveProject,
@@ -47,12 +46,32 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     const contentRef = useRef<HTMLDivElement>(null);
     const navListRef = useRef<HTMLUListElement>(null);
     const isContentScrollable = useScrollDetection(contentRef);
+    const { navigate } = useRouter();
 
     // Fetch projects - MUST be called before any code that uses 'projects'
     const { data: projects = [], isLoading } = useQuery({
         queryKey: ['testCaseProjects'],
         queryFn: api.getProjects,
     });
+
+    // Quick create project mutation
+    const createProjectMutation = useMutation({
+        mutationFn: api.createProjectQuick,
+        onSuccess: (newProject) => {
+            toast.success('Проект создан');
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+            // Переходим к созданному проекту
+            navigate(`/tms/projects/${newProject.id}`);
+        },
+        onError: (error: Error) => {
+            toast.error(`Ошибка создания проекта: ${error.message}`);
+        },
+    });
+
+    // Handler for quick project creation
+    const handleCreateProject = useCallback(() => {
+        createProjectMutation.mutate();
+    }, [createProjectMutation]);
 
     // Drag and drop state
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -227,11 +246,16 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
                     <Heading level={3} className={styles.sectionTitle}>Проекты</Heading>
                     <Tooltip content="Создать проект" position="bottom">
                         <button
-                            onClick={onCreateProject}
+                            onClick={handleCreateProject}
                             className={styles.addProjectButton}
                             aria-label="Создать новый проект"
+                            disabled={createProjectMutation.isPending}
                         >
-                            <Plus size={20} strokeWidth={2.5} />
+                            {createProjectMutation.isPending ? (
+                                <Loader2 size={20} className={styles.spinner} />
+                            ) : (
+                                <Plus size={20} strokeWidth={2.5} />
+                            )}
                         </button>
                     </Tooltip>
                 </div>

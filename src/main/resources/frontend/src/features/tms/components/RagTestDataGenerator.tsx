@@ -352,7 +352,24 @@ export const RagTestDataGenerator: React.FC<RagTestDataGeneratorProps> = ({
                 </div>
                 
                 <div className={styles.scenarioExpected}>
-                  <strong>Ожидаемое поведение:</strong> {scenario.expectedBehavior}
+                  <strong>Ожидаемое поведение:</strong>
+                  <ul className={styles.expectedBehaviorList}>
+                    {scenario.expectedBehavior?.expectedResponseType && (
+                      <li>Тип ответа: {scenario.expectedBehavior.expectedResponseType}</li>
+                    )}
+                    {scenario.expectedBehavior?.shouldAskClarification && (
+                      <li>Требуется уточнение</li>
+                    )}
+                    {scenario.expectedBehavior?.shouldAcknowledgeUncertainty && (
+                      <li>Должен признать неуверенность</li>
+                    )}
+                    {scenario.expectedBehavior?.expectedClarificationQuestions?.length > 0 && (
+                      <li>Вопросы уточнения: {scenario.expectedBehavior.expectedClarificationQuestions.join(', ')}</li>
+                    )}
+                    {scenario.expectedBehavior?.expectedKeywords?.length > 0 && (
+                      <li>Ключевые слова: {scenario.expectedBehavior.expectedKeywords.join(', ')}</li>
+                    )}
+                  </ul>
                 </div>
                 
                 {scenario.tags.length > 0 && (

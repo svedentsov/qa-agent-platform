@@ -57,6 +57,9 @@
     <logger name="org.springframework.web" level="info"/>
     <logger name="org.springframework.security" level="info"/>
     <logger name="com.zaxxer.hikari" level="info"/>
+    <!-- Подавляем INFO от Spring Data о сканировании репозиториев -->
+    <logger name="org.springframework.data.repository.config.RepositoryConfigurationExtensionSupport" level="warn"/>
+    <logger name="org.springframework.data.repository.config.RepositoryConfigurationDelegate" level="warn"/>
 
     <!-- =================================================================== -->
     <!-- Подавляем избыточные ERROR-логи для 404 ошибок                      -->

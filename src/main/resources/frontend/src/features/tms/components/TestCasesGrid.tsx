@@ -104,13 +104,16 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         <span className={styles.metaLabel}>ID:</span> {tc.id.substring(0, 8)}
                                     </span>
                                     <span className={styles.metaInfo}>
-                                        <span className={styles.metaLabel}>Автор:</span> {tc.createdBy}
-                                    </span>
-                                    <span className={styles.metaInfo}>
                                         <span className={styles.metaLabel}>Создан:</span> {formatDate(tc.createdAt)}
                                     </span>
                                     <span className={styles.metaInfo}>
                                         <span className={styles.metaLabel}>Обновлён:</span> {formatDate(tc.updatedAt)}
+                                    </span>
+                                    <span className={styles.metaInfo}>
+                                        <span className={styles.metaLabel}>Автор:</span> {tc.createdBy}
+                                    </span>
+                                    <span className={styles.metaInfo}>
+                                        <span className={styles.metaLabel}>Обновил:</span> {tc.updatedBy || tc.createdBy}
                                     </span>
                                 </div>
                                 <div className={styles.footerRight}>

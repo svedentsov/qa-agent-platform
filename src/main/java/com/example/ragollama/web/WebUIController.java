@@ -35,7 +35,8 @@ public class WebUIController {
             "/integrations/**",
             "/knowledge/**",
             "/tms/**",
-            "/pipelines/**"})
+            "/pipelines/**",
+            "/data-tools/**"})
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

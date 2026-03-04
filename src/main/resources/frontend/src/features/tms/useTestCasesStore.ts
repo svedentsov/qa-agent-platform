@@ -8,6 +8,13 @@ interface PendingNavigation {
   resolve: (shouldNavigate: boolean) => void;
 }
 
+interface GenerationState {
+  isGenerating: boolean;
+  sourceId: string | null;
+  sourceTitle: string | null;
+  startedAt: number | null;
+}
+
 interface TestCasesState {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
@@ -26,6 +33,10 @@ interface TestCasesState {
   // Упорядоченный список ID тест-кейсов (для навигации)
   sortedTestCaseIds: string[];
   setSortedTestCaseIds: (ids: string[]) => void;
+  // Состояние генерации тест-кейсов
+  generation: GenerationState;
+  startGeneration: (sourceId: string, sourceTitle: string | null) => void;
+  stopGeneration: () => void;
 }
 
 export const useTestCasesStore = create<TestCasesState>((set) => ({
@@ -43,4 +54,27 @@ export const useTestCasesStore = create<TestCasesState>((set) => ({
   setSortSettings: (field, desc) => set({ sortField: field, sortDesc: desc }),
   sortedTestCaseIds: [],
   setSortedTestCaseIds: (ids) => set({ sortedTestCaseIds: ids }),
+  // Состояние генерации
+  generation: {
+    isGenerating: false,
+    sourceId: null,
+    sourceTitle: null,
+    startedAt: null,
+  },
+  startGeneration: (sourceId, sourceTitle) => set({
+    generation: {
+      isGenerating: true,
+      sourceId,
+      sourceTitle,
+      startedAt: Date.now(),
+    },
+  }),
+  stopGeneration: () => set({
+    generation: {
+      isGenerating: false,
+      sourceId: null,
+      sourceTitle: null,
+      startedAt: null,
+    },
+  }),
 }));

@@ -76,6 +76,7 @@ export interface TableRowProps<T = unknown> {
   onSelect?: (e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
   onEdit?: (item: T) => void;
+  onClone?: (item: T) => void;
   onDelete?: (item: T) => void;
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
@@ -101,11 +102,18 @@ export interface ActionsMenuProps {
   onClose: () => void;
 }
 
+export interface GenerationRowConfig {
+  isVisible: boolean;
+  content: React.ReactNode;
+}
+
 export interface DataTableProps<T = unknown> {
   data: T[];
   columns: ColumnDef<T>[];
   getItemId: (item: T) => string;
+  generationRow?: GenerationRowConfig;
   onEdit?: (item: T) => void;
+  onClone?: (item: T) => void;
   onDelete?: (item: T) => void;
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;

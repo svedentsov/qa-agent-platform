@@ -35,9 +35,9 @@ const DEFAULT_COLUMNS: ColumnDef<AgentConfig>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(150px, 1.5fr)', sortable: true, visible: true, order: 1 },
   { key: 'description', label: 'Описание', width: '2fr', sortable: false, visible: true, order: 2 },
-  { key: 'category', label: 'Категория', width: '140px', sortable: true, visible: true, order: 3, align: 'center' },
-  { key: 'level', label: 'Уровень', width: '80px', sortable: true, visible: true, order: 4, align: 'center' },
-  { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 5, align: 'center' },
+  { key: 'category', label: 'Категория', width: '140px', sortable: true, visible: true, order: 3, align: 'right' },
+  { key: 'level', label: 'Уровень', width: '80px', sortable: true, visible: true, order: 4, align: 'right' },
+  { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 5, align: 'right' },
 ];
 
 const getCategoryColor = (category: string): string => {

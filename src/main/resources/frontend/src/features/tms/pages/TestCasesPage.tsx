@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { Folder, Loader2, Plus } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import { ProjectListSidebar } from '../components/ProjectListSidebar';
@@ -36,6 +37,26 @@ export const TestCasesPage: React.FC = () => {
         queryKey: ['testCaseProjects'],
         queryFn: api.getProjects,
     });
+
+    // Quick create project mutation
+    const createProjectMutation = useMutation({
+        mutationFn: api.createProjectQuick,
+        onSuccess: (newProject) => {
+            toast.success('Проект создан');
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+            // Переходим к созданному проекту
+            setSelectedProjectId(newProject.id);
+            navigate(`/tms/projects/${newProject.id}`);
+        },
+        onError: (error: Error) => {
+            toast.error(`Ошибка создания проекта: ${error.message}`);
+        },
+    });
+
+    // Handler for quick project creation
+    const handleQuickCreateProject = useCallback(() => {
+        createProjectMutation.mutate();
+    }, [createProjectMutation]);
 
     // Set project from URL or auto-select first project when projects loaded
     useEffect(() => {
@@ -163,7 +184,6 @@ export const TestCasesPage: React.FC = () => {
                 <ProjectListSidebar
                     currentProjectId={selectedProjectId}
                     onSelectProject={handleSelectProject}
-                    onCreateProject={handleCreateProject}
                     onEditProject={handleEditProject}
                     onArchiveProject={handleArchiveProject}
                     onUnarchiveProject={handleUnarchiveProject}

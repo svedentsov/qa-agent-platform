@@ -135,21 +135,37 @@ public class TestCaseWorkflowService {
                     .then(Mono.error(new WorkflowException("Ошибка генерации: " + result.summary())));
         }
 
-        // Теперь агент возвращает draftId вместо полного объекта draft
-        String draftIdStr = (String) result.details().get("draftId");
+        // Теперь агент создаёт тест-кейсы напрямую и возвращает testCaseIds
+        @SuppressWarnings("unchecked")
+        List<String> testCaseIds = (List<String>) result.details().get("testCaseIds");
 
-        if (draftIdStr == null || draftIdStr.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент вернул пустой черновик")
-                    .then(Mono.error(new WorkflowException("Агент вернул пустой черновик")));
+        if (testCaseIds == null || testCaseIds.isEmpty()) {
+            return handleWorkflowError(workflowId, initiatedBy, "Агент не создал тест-кейсы")
+                    .then(Mono.error(new WorkflowException("Агент не создал тест-кейсы")));
         }
 
-        // Загружаем созданный черновик из БД (getDraft возвращает ChecklistDraftResponse)
-        UUID draftId = UUID.fromString(draftIdStr);
-        return managementService.pauseWorkflow(workflowId,
-                        request.assignedTo() != null ? request.assignedTo() : initiatedBy,
-                        "{\"draftId\": \"" + draftId + "\"}")
-                .then(managementService.getDraft(draftId))
-                .doOnSuccess(response -> log.info("Черновик {} создан, ожидает ревью", response.id()));
+        // Завершаем workflow и возвращаем ответ с информацией о созданных тест-кейсах
+        String sourceId = (String) result.details().get("sourceId");
+        String projectId = (String) result.details().get("projectId");
+        Integer itemCount = (Integer) result.details().getOrDefault("itemCount", testCaseIds.size());
+
+        return managementService.completeWorkflow(workflowId)
+                .then(Mono.just(new ChecklistDraftResponse(
+                        null, // draftId больше нет - тест-кейсы созданы напрямую
+                        sourceId != null ? UUID.fromString(sourceId) : null,
+                        projectId != null ? UUID.fromString(projectId) : null,
+                        null, // status - null т.к. это не черновик
+                        null, // draftItems больше нет
+                        "test-case-draft-generator",
+                        false,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                )))
+                .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}", 
+                        itemCount, sourceId));
     }
 
     private Mono<TestCaseWorkflow> handleWorkflowError(UUID workflowId, String assignedTo, String errorMessage) {

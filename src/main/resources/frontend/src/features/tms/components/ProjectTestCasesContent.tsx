@@ -13,6 +13,7 @@ import AIAgentsPanel from './AIAgentsPanel';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Tabs } from '../../../components';
 import { TestingPageSkeleton } from './shared';
+import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface ProjectTestCasesContentProps {

@@ -163,6 +163,7 @@ export interface TestCase {
   testData?: Record<string, unknown>;
   createdBy: string;
   createdAt: string;
+  updatedBy?: string;
   updatedAt: string;
   approvedBy?: string;
   approvedAt?: string;

@@ -110,4 +110,10 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
     // Analytics Queries
     @Query("SELECT COUNT(*) FROM test_cases WHERE project_id = :projectId AND automated = true")
     Mono<Long> countAutomatedByProjectId(@Param("projectId") UUID projectId);
+
+    // Source-based Queries
+    Flux<TestCase> findAllBySourceIdOrderByCreatedAtDesc(UUID sourceId);
+
+    @Query("SELECT COUNT(*) FROM test_cases WHERE source_id = :sourceId")
+    Mono<Long> countBySourceId(@Param("sourceId") UUID sourceId);
 }

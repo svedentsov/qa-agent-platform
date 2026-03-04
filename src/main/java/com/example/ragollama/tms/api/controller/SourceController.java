@@ -5,6 +5,7 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.integrations.domain.ConfluenceFetcherAgent;
 import com.example.ragollama.tms.api.dto.*;
 import com.example.ragollama.tms.application.service.SourceService;
+import com.example.ragollama.tms.application.service.TestCaseCrudService;
 import com.example.ragollama.tms.application.service.TestCaseWorkflowService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -33,6 +34,7 @@ public class SourceController {
 
     private final SourceService sourceService;
     private final TestCaseWorkflowService workflowService;
+    private final TestCaseCrudService crudService;
     private final ConfluenceFetcherAgent confluenceFetcherAgent;
 
     @PostMapping("/import/confluence")
@@ -112,5 +114,11 @@ public class SourceController {
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return workflowService.startDraftGeneration(id, request, userName)
                 .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/sources/{id}/test-cases")
+    @Operation(summary = "Получить тест-кейсы, созданные из источника")
+    public Flux<TestCaseResponse> getTestCasesBySource(@PathVariable UUID id) {
+        return crudService.getTestCasesBySource(id);
     }
 }

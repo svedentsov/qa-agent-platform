@@ -19,7 +19,20 @@ export function useTableSettings<T>(
       const stored = localStorage.getItem(storageKey);
       if (stored) {
         const parsed = JSON.parse(stored) as TableSettings;
-        setSettings(parsed);
+        // Merge с дефолтными значениями, чтобы новые свойства (например, align) применялись
+        // Приоритет: дефолтные значения для новых свойств, сохранённые для пользовательских настроек
+        const mergedColumns = defaultColumns.map(defaultCol => {
+          const storedCol = parsed.columns.find(c => c.key === defaultCol.key);
+          if (storedCol) {
+            return {
+              ...defaultCol,
+              visible: storedCol.visible,
+              order: storedCol.order,
+            };
+          }
+          return defaultCol;
+        });
+        setSettings({ columns: mergedColumns });
       }
     } catch (e) {
       console.error('Failed to load table settings:', e);

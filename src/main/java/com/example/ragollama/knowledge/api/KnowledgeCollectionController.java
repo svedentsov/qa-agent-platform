@@ -51,6 +51,13 @@ public class KnowledgeCollectionController {
         return collectionService.createCollection(request);
     }
 
+    @PostMapping("/quick")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Быстрое создание коллекции с автогенерированным названием")
+    public Mono<KnowledgeCollectionDto> createCollectionQuick() {
+        return collectionService.createCollectionWithAutoName();
+    }
+
     @PutMapping("/{id}")
     @Operation(summary = "Обновить коллекцию")
     public Mono<KnowledgeCollectionDto> updateCollection(

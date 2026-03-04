@@ -61,6 +61,39 @@ public class KnowledgeCollectionService {
                 .flatMap(this::enrichWithStats);
     }
 
+    /**
+     * Создаёт коллекцию с автогенерированным названием вида "Новая коллекция N".
+     * Номер N выбирается как минимальный свободный номер.
+     */
+    @Transactional
+    public Mono<KnowledgeCollectionDto> createCollectionWithAutoName() {
+        return getCurrentUsername()
+                .flatMap(username ->
+                        collectionRepository.findAllByOrderByNameAsc()
+                                .map(KnowledgeCollection::getName)
+                                .collectList()
+                                .flatMap(existingNamesList -> {
+                                    java.util.Set<String> existingNames = new java.util.HashSet<>(existingNamesList);
+                                    // Находим минимальный свободный номер
+                                    int index = 1;
+                                    while (existingNames.contains("Новая коллекция " + index)) {
+                                        index++;
+                                    }
+                                    String autoName = "Новая коллекция " + index;
+
+                                    KnowledgeCollection collection = KnowledgeCollection.builder()
+                                            .name(autoName)
+                                            .status("ACTIVE")
+                                            .createdBy(username)
+                                            .createdAt(OffsetDateTime.now())
+                                            .updatedAt(OffsetDateTime.now())
+                                            .build();
+                                    return collectionRepository.save(collection);
+                                })
+                )
+                .flatMap(this::enrichWithStats);
+    }
+
     @Transactional
     public Mono<KnowledgeCollectionDto> updateCollection(UUID id, CreateCollectionRequest request) {
         return collectionRepository.findById(id)

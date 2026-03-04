@@ -1,0 +1,74 @@
+import React, { forwardRef } from 'react';
+import { Tooltip } from '../../Tooltip';
+import styles from './TableToolbarButton.module.css';
+
+export type TableToolbarButtonVariant = 'default' | 'primary' | 'danger' | 'warning' | 'success';
+
+export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+    /** Иконка кнопки */
+    icon: React.ReactNode;
+    /** Текст подсказки */
+    tooltip?: string;
+    /** Позиция подсказки */
+    tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
+    /** Вариант кнопки */
+    variant?: TableToolbarButtonVariant;
+    /** Активное состояние */
+    active?: boolean;
+    /** Только иконка (без текста) */
+    iconOnly?: boolean;
+    /** Текст кнопки (показывается если не iconOnly) */
+    children?: React.ReactNode;
+}
+
+/**
+ * TableToolbarButton - атомарная кнопка для панели инструментов над таблицей
+ * 
+ * Использование:
+ * <TableToolbarButton icon={<Download size={18} />} tooltip="Скачать" />
+ * <TableToolbarButton icon={<Settings size={18} />} variant="primary">Конфигурация</TableToolbarButton>
+ */
+export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButtonProps>(({
+    icon,
+    tooltip,
+    tooltipPosition = 'top',
+    variant = 'default',
+    active = false,
+    iconOnly = true,
+    children,
+    disabled,
+    className = '',
+    ...props
+}, ref) => {
+    const buttonClass = [
+        styles.button,
+        styles[variant],
+        active && styles.active,
+        iconOnly ? styles.iconOnly : styles.withText,
+        className
+    ].filter(Boolean).join(' ');
+
+    const button = (
+        <button
+            ref={ref}
+            className={buttonClass}
+            disabled={disabled}
+            {...props}
+        >
+            {icon}
+            {!iconOnly && children && <span className={styles.text}>{children}</span>}
+        </button>
+    );
+
+    if (tooltip) {
+        return (
+            <Tooltip content={tooltip} position={tooltipPosition}>
+                {button}
+            </Tooltip>
+        );
+    }
+
+    return button;
+});
+
+TableToolbarButton.displayName = 'TableToolbarButton';

@@ -28,11 +28,11 @@ interface TestPlansTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestPlan>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'center' },
-  { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'right' },
+  { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
   { key: 'testCaseCount', label: 'Тест-кейсов', width: '120px', sortable: true, visible: true, order: 4, align: 'right' },
   { key: 'lastRunAt', label: 'Последний прогон', width: '140px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'center' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
 ];
 
 const formatDate = (dateStr: string) => {

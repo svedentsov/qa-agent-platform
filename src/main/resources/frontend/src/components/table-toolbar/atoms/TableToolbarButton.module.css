@@ -1,0 +1,139 @@
+/* TableToolbarButton - атомарная кнопка для панели инструментов */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.button:hover:not(:disabled) {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+.button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+/* Варианты кнопок */
+
+/* Default - стандартная кнопка */
+.default {
+    /* базовые стили */
+}
+
+.default.active {
+    background-color: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.3);
+}
+
+.default.active:hover:not(:disabled) {
+    background-color: hsl(var(--primary) / 0.2);
+    color: hsl(var(--primary));
+}
+
+/* Primary - основное действие */
+.primary {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    border-color: hsl(var(--primary));
+}
+
+.primary:hover:not(:disabled) {
+    opacity: 0.9;
+}
+
+.primary.active {
+    /* primary всегда активный вид */
+}
+
+/* Danger - опасное действие (удаление) */
+.danger {
+    /* базовые стили, неактивное состояние */
+}
+
+.danger.active {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive) / 0.3);
+}
+
+.danger.active:hover:not(:disabled) {
+    background-color: hsl(var(--destructive) / 0.2);
+    color: hsl(var(--destructive));
+}
+
+.danger:hover:not(:disabled) {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive) / 0.3);
+}
+
+/* Warning - предупреждение */
+.warning {
+    /* базовые стили */
+}
+
+.warning.active {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+    border-color: hsl(var(--destructive) / 0.3);
+}
+
+.warning.active:hover:not(:disabled) {
+    background-color: hsl(var(--destructive) / 0.2);
+    color: hsl(var(--destructive));
+}
+
+/* Success - успешное действие */
+.success {
+    /* базовые стили */
+}
+
+.success.active {
+    background-color: hsl(142, 76%, 36%, 0.1);
+    color: hsl(142, 76%, 36%);
+    border-color: hsl(142, 76%, 36%, 0.3);
+}
+
+.success.active:hover:not(:disabled) {
+    background-color: hsl(142, 76%, 36%, 0.2);
+    color: hsl(142, 76%, 36%);
+}
+
+/* Размеры */
+
+/* Только иконка */
+.iconOnly {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+/* С текстом */
+.withText {
+    height: 36px;
+    padding: 0 0.75rem;
+    gap: 0.5rem;
+}
+
+.text {
+    display: inline-flex;
+}

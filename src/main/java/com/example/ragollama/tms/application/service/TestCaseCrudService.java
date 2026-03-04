@@ -85,6 +85,11 @@ public class TestCaseCrudService {
                 .map(mapper::toTestCaseResponse);
     }
 
+    public Flux<TestCaseResponse> getTestCasesBySource(UUID sourceId) {
+        return testCaseRepository.findAllBySourceIdOrderByCreatedAtDesc(sourceId)
+                .map(mapper::toTestCaseResponse);
+    }
+
     @Transactional
     public Mono<TestCaseResponse> updateTestCase(UUID id, UpdateTestCaseRequest request, String updatedBy) {
         return testCaseRepository.findById(id)

@@ -44,6 +44,11 @@ export const createProject = async (data: CreateProjectRequest): Promise<TestCas
   return response.data;
 };
 
+export const createProjectQuick = async (): Promise<TestCaseProject> => {
+  const response = await api.post(`${BASE_URL}/projects/quick`);
+  return response.data;
+};
+
 export const archiveProject = async (id: string): Promise<void> => {
   await api.post(`${BASE_URL}/projects/${id}/archive`);
 };
@@ -114,6 +119,11 @@ export const generateDraft = async (sourceId: string, data: GenerateDraftRequest
   await api.post(`${BASE_URL}/sources/${sourceId}/generate-draft`, data);
 };
 
+export const getTestCasesBySource = async (sourceId: string): Promise<TestCase[]> => {
+  const response = await api.get(`${BASE_URL}/sources/${sourceId}/test-cases`);
+  return response.data;
+};
+
 export const generateTestCasesFromDraft = async (draftId: string, data: GenerateTestCasesRequest): Promise<void> => {
   await api.post(`${BASE_URL}/drafts/${draftId}/generate-test-cases`, data);
 };
@@ -151,6 +161,30 @@ export const reviewTestCase = async (id: string, data: ReviewRequest): Promise<T
 
 export const deleteTestCase = async (id: string): Promise<void> => {
   await api.delete(`${BASE_URL}/${id}`);
+};
+
+// Clone Test Case
+export interface CloneRequest {
+  sourceTestCaseId: string;
+  newTitle?: string;
+  copyLabels?: boolean;
+  copyAttachments?: boolean;
+}
+
+export interface CloneResponse {
+  originalId: string;
+  clonedId: string;
+  clonedTitle: string;
+}
+
+export const cloneTestCase = async (request: CloneRequest): Promise<CloneResponse> => {
+  const response = await api.post(`${BASE_URL}/clone`, {
+    sourceTestCaseId: request.sourceTestCaseId,
+    newTitle: request.newTitle,
+    copyLabels: request.copyLabels ?? true,
+    copyAttachments: request.copyAttachments ?? true,
+  });
+  return response.data;
 };
 
 // Workflow

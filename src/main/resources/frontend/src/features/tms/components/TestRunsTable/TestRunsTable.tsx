@@ -27,11 +27,11 @@ interface TestRunsTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestRun>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 2, align: 'center' },
-  { key: 'progress', label: 'Прогресс', width: '100px', sortable: false, visible: true, order: 3, align: 'center' },
+  { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 2, align: 'right' },
+  { key: 'progress', label: 'Прогресс', width: '100px', sortable: false, visible: true, order: 3, align: 'right' },
   { key: 'passRate', label: 'Pass Rate', width: '80px', sortable: true, visible: true, order: 4, align: 'right' },
   { key: 'createdAt', label: 'Дата', width: '140px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'center' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
 ];
 
 const getStatusIcon = (status: RunStatusType) => {

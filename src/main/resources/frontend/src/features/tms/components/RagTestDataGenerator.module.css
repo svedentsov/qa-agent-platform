@@ -335,6 +335,18 @@
   color: hsl(var(--foreground));
 }
 
+.expectedBehaviorList {
+  margin: 0.5rem 0 0 1rem;
+  padding: 0;
+  list-style: disc;
+}
+
+.expectedBehaviorList li {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 0.25rem;
+}
+
 .scenarioTags {
   display: flex;
   flex-wrap: wrap;

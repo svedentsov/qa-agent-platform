@@ -10,7 +10,9 @@ export const DataTable = <T,>({
   data,
   columns,
   getItemId,
+  generationRow,
   onEdit,
+  onClone,
   onDelete,
   selectedIds,
   onSelectRow,
@@ -118,6 +120,9 @@ export const DataTable = <T,>({
           renderColumnSettings={renderColumnSettingsTrigger}
         />
 
+        {/* Generation Row */}
+        {generationRow?.isVisible && generationRow.content}
+
         <div className={styles.grid} style={{ gridTemplateColumns }}>
           {sortedData.map((item) => (
             <TableRow
@@ -128,6 +133,7 @@ export const DataTable = <T,>({
               isSelected={selectedIds?.has(getItemId(item))}
               onSelect={onSelectRow ? (e) => onSelectRow(getItemId(item)) : undefined}
               onEdit={onEdit}
+              onClone={onClone}
               onDelete={onDelete}
               renderActions={renderActions}
               getItemId={getItemId}

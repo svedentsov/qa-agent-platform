@@ -32,6 +32,11 @@ export const createCollection = async (data: CreateCollectionRequest): Promise<K
   return response.data;
 };
 
+export const createCollectionQuick = async (): Promise<KnowledgeCollection> => {
+  const response = await api.post(`${BASE_URL}/quick`);
+  return response.data;
+};
+
 export const updateCollection = async (id: string, data: UpdateCollectionRequest): Promise<KnowledgeCollection> => {
   const response = await api.put(`${BASE_URL}/${id}`, data);
   return response.data;

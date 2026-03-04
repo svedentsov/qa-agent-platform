@@ -60,7 +60,6 @@ public class TestCaseAgentOrchestrator {
     public void registerAgent(QaAgent agent) {
         String name = agent.getName();
         agents.put(name, agent);
-        log.info("Registered agent: {}", name);
     }
 
     /**

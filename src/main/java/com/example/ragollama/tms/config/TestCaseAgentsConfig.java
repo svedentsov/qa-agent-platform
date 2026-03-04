@@ -40,8 +40,6 @@ public class TestCaseAgentsConfig {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void registerAgents() {
-        log.info("Registering TestCase AI Agents...");
-
         // Register L3 Specialists from testanalysis.domain
         registerAgent(adversarialTesterAgent);
         registerAgent(testCaseGeneratorAgent);
@@ -55,14 +53,11 @@ public class TestCaseAgentsConfig {
         registerAgent(testCaseReviewerAgent);
         registerAgent(testCaseSimilarityAgent);
         registerAgent(testCasePrioritizerAgent);
-
-        log.info("TestCase AI Agents registration completed");
     }
 
     private void registerAgent(QaAgent agent) {
         try {
             orchestrator.registerAgent(agent);
-            log.debug("Registered agent: {}", agent.getName());
         } catch (Exception e) {
             log.error("Failed to register agent: {}", agent.getName(), e);
         }

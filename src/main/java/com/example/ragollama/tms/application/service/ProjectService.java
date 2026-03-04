@@ -18,6 +18,7 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Сервис для управления проектами тест-кейсов.
@@ -50,6 +51,42 @@ public class ProjectService {
                 })
                 .map(project -> {
                     log.info("Создан новый проект тест-кейсов: {} (id={})", project.getName(), project.getId());
+                    return mapper.toProjectResponse(project, 0, 0, 0);
+                });
+    }
+
+    /**
+     * Создаёт проект с автогенерированным названием вида "Новый проект N".
+     * Номер N выбирается как минимальный свободный номер.
+     */
+    public Mono<ProjectResponse> createProjectWithAutoName(String createdBy) {
+        return projectRepository.findAllByOrderByCreatedAtDesc()
+                .map(TestCaseProject::getName)
+                .collectList()
+                .flatMap(existingNamesList -> {
+                    java.util.Set<String> existingNames = new java.util.HashSet<>(existingNamesList);
+                    // Находим минимальный свободный номер
+                    int index = 1;
+                    while (existingNames.contains("Новый проект " + index)) {
+                        index++;
+                    }
+                    String autoName = "Новый проект " + index;
+
+                    return projectRepository.findMaxSortOrder()
+                            .defaultIfEmpty(-1)
+                            .flatMap(maxSortOrder -> {
+                                TestCaseProject project = new TestCaseProject();
+                                project.setName(autoName);
+                                project.setCreatedBy(createdBy);
+                                project.setCreatedAt(OffsetDateTime.now());
+                                project.setUpdatedAt(OffsetDateTime.now());
+                                project.setSortOrder(maxSortOrder + 1);
+                                project.setStatus(TestCaseProject.ProjectStatus.ACTIVE);
+                                return projectRepository.save(project);
+                            });
+                })
+                .map(project -> {
+                    log.info("Создан новый проект тест-кейсов с автогенерированным названием: {} (id={})", project.getName(), project.getId());
                     return mapper.toProjectResponse(project, 0, 0, 0);
                 });
     }

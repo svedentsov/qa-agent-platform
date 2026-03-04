@@ -8,6 +8,7 @@ import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { KnowledgeCollection } from '../types/collection.types';
 import * as api from '../api/collectionApi';
 import { CollectionListItem } from './CollectionListItem';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './CollectionListSidebar.module.css';
 
 const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
@@ -27,19 +28,18 @@ const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
 interface CollectionListSidebarProps {
   currentCollectionId: string | null;
   onSelectCollection: (collectionId: string | null) => void;
-  onCreateCollection: () => void;
   onEditCollection: (collection: KnowledgeCollection) => void;
 }
 
 export const CollectionListSidebar: React.FC<CollectionListSidebarProps> = ({
   currentCollectionId,
   onSelectCollection,
-  onCreateCollection,
   onEditCollection,
 }) => {
   const queryClient = useQueryClient();
   const collectionSearchTerm = useKnowledgeStore((state) => state.collectionSearchTerm);
   const setCollectionSearchTerm = useKnowledgeStore((state) => state.setCollectionSearchTerm);
+  const { navigate } = useRouter();
 
   const contentRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
@@ -50,6 +50,25 @@ export const CollectionListSidebar: React.FC<CollectionListSidebarProps> = ({
     queryKey: ['knowledgeCollections'],
     queryFn: api.getCollections,
   });
+
+  // Quick create collection mutation
+  const createCollectionMutation = useMutation({
+    mutationFn: api.createCollectionQuick,
+    onSuccess: (newCollection) => {
+      toast.success('Коллекция создана');
+      queryClient.invalidateQueries({ queryKey: ['knowledgeCollections'] });
+      // Переходим к созданной коллекции
+      onSelectCollection(newCollection.id);
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка создания коллекции: ${error.message}`);
+    },
+  });
+
+  // Handler for quick collection creation
+  const handleCreateCollection = useCallback(() => {
+    createCollectionMutation.mutate();
+  }, [createCollectionMutation]);
 
   // Archive mutation
   const archiveMutation = useMutation({
@@ -143,11 +162,16 @@ export const CollectionListSidebar: React.FC<CollectionListSidebarProps> = ({
           <h3 className={styles.sectionTitle}>Базы знаний</h3>
           <Tooltip content="Создать коллекцию" position="bottom">
             <button
-              onClick={onCreateCollection}
+              onClick={handleCreateCollection}
               className={styles.addCollectionButton}
               aria-label="Создать новую коллекцию"
+              disabled={createCollectionMutation.isPending}
             >
-              <Plus size={20} strokeWidth={2.5} />
+              {createCollectionMutation.isPending ? (
+                <Loader2 size={20} className={styles.spinner} />
+              ) : (
+                <Plus size={20} strokeWidth={2.5} />
+              )}
             </button>
           </Tooltip>
         </div>

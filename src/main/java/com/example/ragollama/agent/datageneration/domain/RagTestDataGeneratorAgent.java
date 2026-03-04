@@ -280,6 +280,7 @@ public class RagTestDataGeneratorAgent implements QaAgent {
         private String expectedAgentResponse;
         private String contextUpdate;
         private List<String> possibleClarifications;
+        private List<String> expectedClarifications;
     }
 
     /**

@@ -9,6 +9,7 @@ import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import { useTableSelection } from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { BulkActionButton, TableToolbarButton } from '../../../components/table-toolbar';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestCasesListProps {
@@ -34,7 +35,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     }, [viewMode]);
 
     // Получаем настройки сортировки из store
-    const { sortField, sortDesc } = useTestCasesStore();
+    const sortField = useTestCasesStore((state) => state.sortField);
+    const sortDesc = useTestCasesStore((state) => state.sortDesc);
 
     // Fetch test cases
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
@@ -116,6 +118,42 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         },
     });
 
+    // Clone mutation for single test case
+    const cloneMutation = useMutation({
+        mutationFn: (id: string) => api.cloneTestCase({ sourceTestCaseId: id }),
+        onSuccess: () => {
+            toast.success('Тест-кейс скопирован');
+            queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+        },
+        onError: (error: Error) => {
+            toast.error(`Ошибка копирования: ${error.message}`);
+        },
+    });
+
+    // Bulk clone mutation
+    const bulkCloneMutation = useMutation({
+        mutationFn: async (ids: string[]) => {
+            await Promise.all(ids.map(id => api.cloneTestCase({ sourceTestCaseId: id })));
+        },
+        onSuccess: () => {
+            toast.success(`Скопировано ${selectedCount} тест-кейсов`);
+            queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            clearSelection();
+        },
+        onError: (error: Error) => {
+            toast.error(`Ошибка копирования: ${error.message}`);
+        },
+    });
+
+    const handleCloneSelected = async () => {
+        if (selectedCount === 0) return;
+        bulkCloneMutation.mutate(Array.from(selectedIds));
+    };
+
+    const handleClone = async (tc: TestCase) => {
+        cloneMutation.mutate(tc.id);
+    };
+
     const handleDelete = async (tc: TestCase) => {
         if (confirm(`Удалить тест-кейс "${tc.title}"? Это действие нельзя отменить.`)) {
             deleteMutation.mutate(tc.id);
@@ -149,25 +187,24 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     {totalTestCases > 0 && (
                     <div className={styles.testCasesHeader}>
                         <div className={styles.headerActionsLeft}>
-                            {/* Bulk Actions */}
-                            <button
-                                type="button"
-                                className={`${styles.iconBtn} ${hasSelected ? styles.iconBtnActive : ''}`}
-                                onClick={() => { /* TODO: Clone selected */ }}
-                                disabled={!hasSelected}
-                                title={hasSelected ? `Клонировать ${selectedCount} выбранных` : 'Выберите тест-кейсы для клонирования'}
-                            >
-                                <Copy size={18} />
-                            </button>
-                            <button
-                                type="button"
-                                className={`${styles.iconBtn} ${styles.iconBtnDanger} ${hasSelected ? styles.iconBtnDangerActive : ''}`}
+                            {/* Bulk Actions - using atomic design components */}
+                            <BulkActionButton
+                                icon={<Copy size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Клонировать {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
+                                onClick={handleCloneSelected}
+                                disabled={bulkCloneMutation.isPending}
+                            />
+                            <BulkActionButton
+                                icon={<Trash2 size={18} />}
+                                variant="danger"
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Удалить {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
                                 onClick={handleDeleteSelected}
-                                disabled={!hasSelected || bulkDeleteMutation.isPending}
-                                title={hasSelected ? `Удалить ${selectedCount} выбранных` : 'Выберите тест-кейсы для удаления'}
-                            >
-                                <Trash2 size={18} />
-                            </button>
+                                disabled={bulkDeleteMutation.isPending}
+                            />
                         </div>
 
                         <div className={styles.searchFilterContainer}>
@@ -221,6 +258,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         <TestCasesTableNew
                             testCases={testCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
+                            onClone={handleClone}
                             onDelete={handleDelete}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}

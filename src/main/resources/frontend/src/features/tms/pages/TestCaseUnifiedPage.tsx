@@ -23,7 +23,6 @@ import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, Page
 import { TraceabilityPanel } from '../components/TraceabilityPanel';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
-import { ConversationalDataModal } from '../components/ConversationalDataModal';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
 import sharedStyles from './styles/shared.module.css';
@@ -88,9 +87,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Pipeline state
   const [showPipelineModal, setShowPipelineModal] = useState(false);
-  
-  // Conversational Data Generator state
-  const [showDataGenerator, setShowDataGenerator] = useState(false);
 
   // Project selection state - initialize from effective projectId
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId);
@@ -411,7 +407,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
           <ProjectListSidebar
             currentProjectId={effectiveProjectId || null}
             onSelectProject={handleSelectProject}
-            onCreateProject={handleCreateProject}
             onEditProject={handleEditProject}
             onArchiveProject={handleArchiveProject}
             onUnarchiveProject={handleUnarchiveProject}
@@ -481,7 +476,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
         <ProjectListSidebar
           currentProjectId={effectiveProjectId || null}
           onSelectProject={handleSelectProject}
-          onCreateProject={handleCreateProject}
           onEditProject={handleEditProject}
           onArchiveProject={handleArchiveProject}
           onUnarchiveProject={handleUnarchiveProject}
@@ -537,9 +531,19 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           <span className={styles.infoValue}>{formatDateTime(existingTestCase.createdAt)}</span>
                         </div>
                         <div className={sharedStyles['info-row']}>
+                          <Clock size={16} />
+                          <span className={styles.infoLabel}>Обновлён:</span>
+                          <span className={styles.infoValue}>{formatDateTime(existingTestCase.updatedAt)}</span>
+                        </div>
+                        <div className={sharedStyles['info-row']}>
                           <User size={16} />
                           <span className={styles.infoLabel}>Автор:</span>
                           <span className={styles.infoValue}>{existingTestCase.createdBy}</span>
+                        </div>
+                        <div className={sharedStyles['info-row']}>
+                          <User size={16} />
+                          <span className={styles.infoLabel}>Обновил:</span>
+                          <span className={styles.infoValue}>{existingTestCase.updatedBy || existingTestCase.createdBy}</span>
                         </div>
                       </div>
                     )}
@@ -659,18 +663,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                             <option value={TestCaseType.NEGATIVE}>Негативный</option>
                             <option value={TestCaseType.EDGE_CASE}>Граничный случай</option>
                           </select>
-                        </div>
-
-                        {/* Кнопка генерации тестовых данных */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel}>Тестовые данные</label>
-                          <button
-                            type="button"
-                            className={styles.generateDataButton}
-                            onClick={() => setShowDataGenerator(true)}
-                          >
-                            🧪 Сгенерировать данные
-                          </button>
                         </div>
 
                       </div>
@@ -796,18 +788,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
         onPipelineComplete={(execution) => {
           toast.success(`Пайплайн завершён: ${execution.pipelineName}`);
           queryClient.invalidateQueries({ queryKey: ['testCases', effectiveProjectId] });
-        }}
-      />
-
-      {/* Conversational Data Generator Modal */}
-      <ConversationalDataModal
-        isOpen={showDataGenerator}
-        onClose={() => setShowDataGenerator(false)}
-        projectId={effectiveProjectId}
-        testCaseId={testCaseId !== 'new' ? testCaseId : undefined}
-        onDataGenerated={(data) => {
-          toast.success(`Сгенерировано ${data.length} записей`);
-          // TODO: можно добавить логику сохранения данных
         }}
       />
 

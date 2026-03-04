@@ -2,14 +2,37 @@
  * API для генерации тестовых данных RAG-систем
  */
 
+export interface ExpectedBehavior {
+  shouldAskClarification: boolean;
+  expectedClarificationQuestions: string[];
+  shouldAcknowledgeUncertainty: boolean;
+  shouldProvidePartialAnswer: boolean;
+  expectedResponseType: string;
+  expectedKeywords: string[];
+  minRelevanceScore: number;
+}
+
+export interface DialogTurn {
+  turnNumber: number;
+  userMessage: string;
+  expectedAgentResponse: string;
+  contextUpdate: string;
+  possibleClarifications: string[];
+}
+
 export interface RagTestScenario {
   id: string;
   type: string;
+  domain?: string;
+  language?: string;
   query: string;
-  expectedBehavior: string;
-  difficulty: number;
+  dialogTurns?: DialogTurn[];
+  expectedBehavior: ExpectedBehavior;
+  metadata?: Record<string, unknown>;
   tags: string[];
-  metadata: Record<string, unknown>;
+  difficultyLevel?: number;
+  difficulty: number;
+  rationale?: string;
 }
 
 export interface RagTestDataRequest {
@@ -115,12 +138,13 @@ export function exportScenariosAsJson(scenarios: RagTestScenario[]): string {
 export function exportScenariosAsCsv(scenarios: RagTestScenario[]): string {
   if (scenarios.length === 0) return '';
   
-  const headers = ['id', 'type', 'query', 'expectedBehavior', 'difficulty', 'tags'];
+  const headers = ['id', 'type', 'query', 'expectedResponseType', 'shouldAskClarification', 'difficulty', 'tags'];
   const rows = scenarios.map(s => [
     s.id,
     s.type,
     `"${s.query.replace(/"/g, '""')}"`,
-    `"${s.expectedBehavior.replace(/"/g, '""')}"`,
+    s.expectedBehavior?.expectedResponseType || '',
+    s.expectedBehavior?.shouldAskClarification || false,
     s.difficulty,
     s.tags.join(';')
   ]);
