@@ -26,6 +26,26 @@
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
+    transition: opacity 0.2s;
+}
+
+.itemCard.detailing {
+    opacity: 0.7;
+}
+
+.detailingSpinner {
+    animation: spin 1s linear infinite;
+    color: hsl(var(--primary));
+    flex-shrink: 0;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 /* Item Content */

@@ -734,6 +734,25 @@
   text-decoration: underline;
 }
 
+.titleLink.detailing {
+  color: hsl(var(--muted-foreground));
+}
+
+.detailingSpinner {
+  animation: spin 1s linear infinite;
+  color: hsl(var(--primary));
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .tags {
   font-size: 0.75rem;
   color: hsl(var(--muted-foreground));

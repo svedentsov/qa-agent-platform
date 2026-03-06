@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, LayoutList, LayoutGrid } from 'lucide-react';
+import { Plus, Copy, Trash2, LayoutList, LayoutGrid, Wand2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
@@ -37,6 +37,9 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     // Получаем настройки сортировки из store
     const sortField = useTestCasesStore((state) => state.sortField);
     const sortDesc = useTestCasesStore((state) => state.sortDesc);
+
+    // Состояние для отслеживания обогащаемых тест-кейсов
+    const [detailingIds, setDetailingIds] = useState<Set<string>>(new Set());
 
     // Fetch test cases
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
@@ -90,6 +93,39 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     const selectedCount = selectedIds.size;
     const hasSelected = selectedCount > 0;
+
+    // Enrich mutation
+    const enrichMutation = useMutation({
+        mutationFn: (ids: string[]) => api.enrichTestCases(ids),
+        onSuccess: (result, ids) => {
+            toast.success(`Обогащение запущено для ${ids.length} тест-кейсов`);
+            // Добавляем все выбранные в detailingIds
+            setDetailingIds(prev => {
+                const newSet = new Set(prev);
+                ids.forEach(id => newSet.add(id));
+                return newSet;
+            });
+            clearSelection();
+            // Обновляем список через 5 секунд
+            setTimeout(() => {
+                queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+                // Убираем из detailingIds после обновления
+                setDetailingIds(prev => {
+                    const newSet = new Set(prev);
+                    ids.forEach(id => newSet.delete(id));
+                    return newSet;
+                });
+            }, 5000);
+        },
+        onError: (error: Error) => {
+            toast.error(`Ошибка обогащения: ${error.message}`);
+        },
+    });
+
+    const handleEnrichSelected = async () => {
+        if (selectedCount === 0) return;
+        enrichMutation.mutate(Array.from(selectedIds));
+    };
 
     // Delete mutation for single test case
     const deleteMutation = useMutation({
@@ -197,6 +233,14 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 disabled={bulkCloneMutation.isPending}
                             />
                             <BulkActionButton
+                                icon={<Wand2 size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Детализировать {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для детализации"
+                                onClick={handleEnrichSelected}
+                                disabled={enrichMutation.isPending}
+                            />
+                            <BulkActionButton
                                 icon={<Trash2 size={18} />}
                                 variant="danger"
                                 selectedCount={selectedCount}
@@ -253,6 +297,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             onDelete={handleDelete}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
+                            detailingIds={detailingIds}
                         />
                     </div>
                 ) : (
@@ -267,6 +312,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             onSelectAll={selectAll}
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
+                            detailingIds={detailingIds}
                         />
                     </div>
                 )}

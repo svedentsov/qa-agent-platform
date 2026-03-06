@@ -33,6 +33,8 @@ interface TestCasesTableProps {
   onResetSettings?: () => void;
   // Generation row
   generationRow?: GenerationRowConfig;
+  // Detailing (enrichment) state
+  detailingIds?: Set<string>;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
@@ -70,6 +72,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onMoveColumn,
   onResetSettings,
   generationRow,
+  detailingIds,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
 
@@ -162,11 +165,15 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         render: (testCase: TestCase) => {
           switch (col.key) {
             case 'title':
+              const isDetailing = detailingIds?.has(testCase.id);
               return (
                 <div className={styles.titleCell}>
+                  {isDetailing && (
+                    <Loader2 className={styles.detailingSpinner} size={14} />
+                  )}
                   <a 
                     href={`/tms/${testCase.id}`} 
-                    className={styles.titleLink}
+                    className={`${styles.titleLink} ${isDetailing ? styles.detailing : ''}`}
                     title={testCase.title}
                     onClick={(e) => {
                       if (e.ctrlKey || e.metaKey) {

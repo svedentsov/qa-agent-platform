@@ -470,6 +470,17 @@ export const getAgentHistory = async (testCaseId: string): Promise<AgentExecutio
   return response.data;
 };
 
+/**
+ * Обогатить тест-кейсы детальными шагами
+ * AI анализирует title, description и прикреплённые файлы
+ */
+export const enrichTestCases = async (testCaseIds: string[]): Promise<AgentExecution> => {
+  const response = await api.post(`${AGENTS_URL}/test-cases/enrich`, {
+    testCaseIds
+  });
+  return response.data;
+};
+
 // ==================== Approval API ====================
 
 /**

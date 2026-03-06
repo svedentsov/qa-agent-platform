@@ -125,10 +125,8 @@ public abstract class TestCaseAgent implements QaAgent {
 
         return eventService.publishEvent(eventBuilder.build())
                 .flatMap(startEvent -> doExecute(context)
-                        .doOnNext(result -> log.info("Agent {} completed with status: {}",
-                                agentName, result.status()))
-                        .doOnError(error -> log.error("Agent {} failed: {}",
-                                agentName, error.getMessage()))
+                        .doOnNext(result -> log.info("Agent {} completed with status: {}", agentName, result.status()))
+                        .doOnError(error -> log.error("Agent {} failed: {}", agentName, error.getMessage()))
                         .flatMap(result -> publishCompletionEvent(result, testCaseId, projectId))
                         .onErrorResume(error -> publishFailureEvent(error, testCaseId, projectId)
                                 .then(Mono.just(AgentResult.failure(agentName, error.getMessage()))))

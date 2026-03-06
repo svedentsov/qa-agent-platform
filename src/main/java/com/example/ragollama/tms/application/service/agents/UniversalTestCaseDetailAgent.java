@@ -2,18 +2,18 @@ package com.example.ragollama.tms.application.service.agents;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.skills.TestCaseDetailSkill;
 import com.example.ragollama.tms.application.service.agents.skills.TestCaseDetailSkill.DraftItem;
+import com.example.ragollama.tms.application.service.agents.skills.TestCaseEnrichmentSkill;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
@@ -22,52 +22,56 @@ import java.util.UUID;
 /**
  * L3 Универсальный агент для детализации тест-кейсов.
  * <p>
- * Заменяет старый TestCaseDetailAgent.
+ * Поддерживает два режима работы:
+ * 1. DRAFT_ITEMS - детализация черновика чек-листа в тест-кейсы (TestCaseDetailSkill)
+ * 2. TEST_CASE_IDS - обогащение существующих тест-кейсов (TestCaseEnrichmentSkill)
  * <p>
- * Превращает черновик чек-листа в детальные тест-кейсы с шагами,
- * предусловиями и ожидаемыми результатами.
- * Это второй этап workflow генерации тест-кейсов.
- * <p>
- * Использует:
- * - TestCaseDetailSkill для детализации
- * - Адаптивное обогащение промптов через UnifiedTmsAgent
+ * Особенности после рефакторинга:
+ * - Использует Skill с FTL-шаблонами
+ * - Сохранение вынесено в TestCasePersistenceService
+ * - Упрощённая конфигурация через @UnifiedAgentConfig
  */
 @Slf4j
 @Component
 @UnifiedTmsAgent.UnifiedAgentConfig(
         domain = UnifiedTmsAgent.AgentDomain.GENERATION,
         name = "test-case-detail-generator",
-        description = "Превращает черновик чек-листа в детальные тест-кейсы. Этап 2 workflow.",
+        description = "Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.",
         level = AgentLevel.L3,
         categories = {"TESTING", "GENERATION"},
-        skills = {TestCaseDetailSkill.NAME},
+        skills = {TestCaseDetailSkill.NAME, TestCaseEnrichmentSkill.NAME},
         defaultMode = UnifiedTmsAgent.Mode.SINGLE,
         adaptiveEnrichment = true,
         ragEnabled = true,
         examplesEnabled = true,
-        historyEnabled = false
-)
+        historyEnabled = false)
 public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
 
+    // Режим работы: детализация черновика
     public static final String DRAFT_ITEMS_KEY = "draftItems";
     public static final String SOURCE_CONTENT_KEY = "sourceContent";
     public static final String PROJECT_ID_KEY = "projectId";
     public static final String SOURCE_ID_KEY = "sourceId";
     public static final String DRAFT_ID_KEY = "draftId";
 
+    // Режим работы: обогащение тест-кейсов
+    public static final String TEST_CASE_IDS_KEY = "testCaseIds";
+
     public UniversalTestCaseDetailAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
+            @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
     }
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey(DRAFT_ITEMS_KEY);
+        // Поддерживаем оба режима
+        return context.payload().containsKey(DRAFT_ITEMS_KEY) 
+                || context.payload().containsKey(TEST_CASE_IDS_KEY);
     }
 
     @Override
@@ -77,7 +81,42 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
             UUID testCaseId,
             UUID projectId) {
 
-        // Извлекаем параметры из контекста
+        // Определяем режим работы по наличию ключей
+        if (context.payload().containsKey(TEST_CASE_IDS_KEY)) {
+            // Режим обогащения существующих тест-кейсов
+            return createTestCaseEnrichmentContext(context);
+        } else if (context.payload().containsKey(DRAFT_ITEMS_KEY)) {
+            // Режим детализации черновика
+            return createDraftDetailContext(context);
+        }
+
+        throw new IllegalArgumentException("Unknown mode: neither testCaseIds nor draftItems provided");
+    }
+
+    /**
+     * Создаёт контекст для обогащения существующих тест-кейсов.
+     */
+    private Object createTestCaseEnrichmentContext(AgentContext context) {
+        @SuppressWarnings("unchecked")
+        List<String> testCaseIdsStr = (List<String>) context.payload().get(TEST_CASE_IDS_KEY);
+
+        if (testCaseIdsStr == null || testCaseIdsStr.isEmpty()) {
+            throw new IllegalArgumentException("testCaseIds is required and cannot be empty");
+        }
+
+        List<UUID> testCaseIds = testCaseIdsStr.stream()
+                .map(UUID::fromString)
+                .toList();
+
+        log.info("UniversalTestCaseDetailAgent: режим ENRICHMENT для {} тест-кейсов", testCaseIds.size());
+
+        return TestCaseEnrichmentSkill.Context.fromIds(testCaseIds);
+    }
+
+    /**
+     * Создаёт контекст для детализации черновика.
+     */
+    private Object createDraftDetailContext(AgentContext context) {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> draftItemsData = (List<Map<String, Object>>) context.payload().get(DRAFT_ITEMS_KEY);
         String sourceContent = (String) context.payload().get(SOURCE_CONTENT_KEY);
@@ -113,7 +152,8 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
                 ))
                 .toList();
 
-        // Создаём контекст для Skill
+        log.info("UniversalTestCaseDetailAgent: режим DRAFT_DETAIL для {} пунктов черновика {}", draftItems.size(), draftId);
+
         return new TestCaseDetailSkill.Context(
                 draftItems,
                 sourceContent,
@@ -121,23 +161,5 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
                 UUID.fromString(sourceId),
                 UUID.fromString(draftId)
         );
-    }
-
-    @Override
-    protected Mono<AgentResult> doExecute(AgentContext context) {
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> draftItems = (List<Map<String, Object>>) context.payload().get(DRAFT_ITEMS_KEY);
-        String draftId = (String) context.payload().get(DRAFT_ID_KEY);
-
-        log.info("UniversalTestCaseDetailAgent: детализация {} пунктов черновика {}",
-                draftItems != null ? draftItems.size() : 0, draftId);
-
-        return super.doExecute(context)
-                .map(result -> {
-                    if (result.status() == AgentResult.Status.SUCCESS) {
-                        log.info("UniversalTestCaseDetailAgent: успешно завершено");
-                    }
-                    return result;
-                });
     }
 }

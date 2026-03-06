@@ -41,6 +41,7 @@ public class TmsAgentController extends AbstractAgentController {
     private final UniversalProjectAnalyticsAgent projectAnalyticsAgent;
     private final UniversalTestCaseQualityGateAgent qualityGateAgent;
     private final UniversalTestCaseSimilarityAgent similarityAgent;
+    private final UniversalTestCaseDetailAgent testCaseDetailAgent;
     private final AgentExecutionHistoryService historyService;
 
     // Конструктор для передачи зависимостей в родительский класс
@@ -52,6 +53,7 @@ public class TmsAgentController extends AbstractAgentController {
             UniversalProjectAnalyticsAgent projectAnalyticsAgent,
             UniversalTestCaseQualityGateAgent qualityGateAgent,
             UniversalTestCaseSimilarityAgent similarityAgent,
+            UniversalTestCaseDetailAgent testCaseDetailAgent,
             AgentExecutionHistoryService historyService) {
         super(agentExecutionService, contextBuilder);
         this.testCaseAnalyzerAgent = testCaseAnalyzerAgent;
@@ -59,6 +61,7 @@ public class TmsAgentController extends AbstractAgentController {
         this.projectAnalyticsAgent = projectAnalyticsAgent;
         this.qualityGateAgent = qualityGateAgent;
         this.similarityAgent = similarityAgent;
+        this.testCaseDetailAgent = testCaseDetailAgent;
         this.historyService = historyService;
     }
 
@@ -740,6 +743,36 @@ public class TmsAgentController extends AbstractAgentController {
         AgentContext context = contextBuilder.forDeduplication(projectId, threshold);
         return executeWithContext("test-case-deduplicator", context);
     }
+
+    // ==================== Test Case Enrichment ====================
+
+    @PostMapping("/test-cases/enrich")
+    @Operation(summary = "Обогатить тест-кейсы детальными шагами",
+            description = "AI анализирует title, description и прикреплённые файлы, генерирует детальные шаги")
+    public Mono<ResponseEntity<AgentResult>> enrichTestCases(
+            @RequestBody EnrichTestCasesRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+
+        log.info("Enriching {} test cases", request.testCaseIds().size());
+
+        AgentContext context = AgentContext.builder()
+                .input("testCaseIds", request.testCaseIds())
+                .input("skillName", "test-case-enrichment")
+                .build();
+
+        return testCaseDetailAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Enrichment failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Enrichment failed: " + e.getMessage())));
+                });
+    }
+
+    /**
+     * Request для обогащения тест-кейсов.
+     */
+    public record EnrichTestCasesRequest(List<String> testCaseIds) {}
 
     // ==================== History ====================
 

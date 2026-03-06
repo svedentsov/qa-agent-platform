@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Pencil, Copy, Trash2 } from 'lucide-react';
+import { Pencil, Copy, Trash2, Loader2 } from 'lucide-react';
 import { TestCase, TestTypeLabels, PriorityLabels } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
@@ -12,6 +12,7 @@ interface TestCasesGridProps {
     onDelete?: (testCase: TestCase) => void;
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
+    detailingIds?: Set<string>;
 }
 
 export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
@@ -21,6 +22,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     onDelete,
     selectedIds,
     onSelectRow,
+    detailingIds,
 }) => {
     // Обработчики действий
     const handleEdit = useCallback((tc: TestCase) => {
@@ -81,17 +83,22 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     return (
         <div className={styles.gridContainer}>
             <div className={styles.grid}>
-                {testCases.map((tc) => (
+                {testCases.map((tc) => {
+                    const isDetailing = detailingIds?.has(tc.id);
+                    return (
                     <ContextMenu
                         key={tc.id}
                         items={getContextMenuItems(tc)}
                         trigger="contextmenu"
                     >
                         <div
-                            className={styles.itemCard}
+                            className={`${styles.itemCard} ${isDetailing ? styles.detailing : ''}`}
                         >
                             <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
+                                {isDetailing && (
+                                    <Loader2 className={styles.detailingSpinner} size={16} />
+                                )}
                                 <h4 className={styles.itemTitle}>{tc.title}</h4>
                                 <div className={styles.itemTags}>
                                     <span className={`${styles.typeBadge} ${getTypeClass(tc.type)}`}>
@@ -155,7 +162,8 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                             </div>
                         </div>
                     </ContextMenu>
-                ))}
+                    );
+                })}
             </div>
         </div>
     );

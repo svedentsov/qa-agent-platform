@@ -116,6 +116,22 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
     Mono<Boolean> existsActiveLink(EntityType sourceType, UUID sourceId,
                                    EntityType targetType, UUID targetId, LinkType linkType);
 
+    /**
+     * Найти активную связь между сущностями
+     */
+    @Query("""
+            SELECT * FROM traceability_links 
+            WHERE source_entity_type = :sourceType 
+              AND source_entity_id = :sourceId
+              AND target_entity_type = :targetType 
+              AND target_entity_id = :targetId
+              AND link_type = :linkType
+              AND valid_to IS NULL
+            LIMIT 1
+            """)
+    Mono<TraceabilityLink> findActiveLink(EntityType sourceType, UUID sourceId,
+                                          EntityType targetType, UUID targetId, LinkType linkType);
+
     // === Подсчёт связей ===
 
     /**

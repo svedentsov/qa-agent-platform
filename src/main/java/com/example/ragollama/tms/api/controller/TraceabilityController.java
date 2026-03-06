@@ -20,7 +20,7 @@ import java.util.UUID;
  * REST API контроллер для работы с отслеживанием связей.
  */
 @RestController
-@RequestMapping("/api/v1/traceability")
+@RequestMapping("/api/v1/tms/traceability")
 @Slf4j
 @RequiredArgsConstructor
 public class TraceabilityController {

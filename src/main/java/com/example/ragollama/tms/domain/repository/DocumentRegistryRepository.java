@@ -27,6 +27,7 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
             SELECT * FROM document_registry 
             WHERE external_id = :externalId 
               AND source_system = :sourceSystem
+            LIMIT 1
             """)
     Mono<DocumentRegistry> findByExternalIdAndSourceSystem(String externalId, SourceSystem sourceSystem);
 

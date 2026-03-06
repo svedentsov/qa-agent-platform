@@ -40,22 +40,24 @@ public class TraceabilityService {
     // === Создание связей ===
 
     /**
-     * Создать новую связь между сущностями
+     * Создать новую связь между сущностями.
+     * Идемпотентная операция: если связь уже существует, возвращает её.
      */
     @Transactional
     public Mono<TraceabilityLink> createLink(TraceabilityLink link) {
-        return linkRepository.existsActiveLink(
+        return linkRepository.findActiveLink(
                 link.getSourceEntityType(), link.getSourceEntityId(),
                 link.getTargetEntityType(), link.getTargetEntityId(), link.getLinkType()
-        ).flatMap(exists -> {
-            if (exists) {
-                return Mono.error(new IllegalStateException(
-                        "Связь уже существует между указанными сущностями"));
-            }
-            return linkRepository.save(link)
-                    .flatMap(saved -> recordHistory(saved, TraceabilityHistory.EventType.CREATED, null, null)
-                            .thenReturn(saved));
-        });
+        ).flatMap(existingLink -> {
+            log.debug("Link already exists between {}:{} and {}:{}",
+                    link.getSourceEntityType(), link.getSourceEntityId(),
+                    link.getTargetEntityType(), link.getTargetEntityId());
+            return Mono.just(existingLink);
+        }).switchIfEmpty(Mono.defer(() ->
+                linkRepository.save(link)
+                        .flatMap(saved -> recordHistory(saved, TraceabilityHistory.EventType.CREATED, null, null)
+                                .thenReturn(saved))
+        ));
     }
 
     /**

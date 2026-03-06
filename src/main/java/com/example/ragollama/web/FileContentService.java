@@ -1,6 +1,5 @@
 package com.example.ragollama.web;
 
-import com.example.ragollama.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -42,10 +41,10 @@ public class FileContentService {
 
         return Flux.fromIterable(fileIds)
                 .flatMap(fileId -> fileMetadataRepository.findById(fileId)
-                        .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
                         .flatMap(metadata -> {
                             if (!metadata.getUserName().equals(username)) {
-                                return Mono.error(new SecurityException("Доступ к файлу " + fileId + " запрещен."));
+                                log.warn("Доступ к файлу {} запрещен для пользователя {}", fileId, username);
+                                return Mono.empty(); // Пропускаем файл без доступа
                             }
                             return readFileContent(Path.of(metadata.getFilePath()))
                                     .map(content -> {
@@ -57,8 +56,14 @@ public class FileContentService {
                                                 "doc_type", "user_file"
                                         );
                                         return new Document(content, meta);
+                                    })
+                                    .onErrorResume(e -> {
+                                        log.warn("Не удалось прочитать файл {}: {}", fileId, e.getMessage());
+                                        return Mono.empty(); // Пропускаем файл с ошибкой чтения
                                     });
-                        }));
+                        })
+                        .switchIfEmpty(Mono.fromRunnable(() -> 
+                                log.warn("Файл с ID {} не найден в базе данных", fileId))));
     }
 
     private Mono<String> readFileContent(Path path) {
