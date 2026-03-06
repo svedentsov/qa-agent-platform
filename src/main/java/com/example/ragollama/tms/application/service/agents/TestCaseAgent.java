@@ -5,7 +5,8 @@ import com.example.ragollama.tms.application.service.AgentCollaborationEventServ
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService.EventBuilder;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService.EventType;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
@@ -16,10 +17,10 @@ import java.util.UUID;
  * Базовый абстрактный класс для AI-агентов, работающих с тест-кейсами.
  * Обеспечивает общую функциональность: публикация событий, обработка ошибок, метрики.
  */
-@Slf4j
 @RequiredArgsConstructor
 public abstract class TestCaseAgent implements QaAgent {
 
+    protected static final Logger log = LoggerFactory.getLogger(TestCaseAgent.class);
     protected final AgentCollaborationEventService eventService;
 
     /**
@@ -49,23 +50,39 @@ public abstract class TestCaseAgent implements QaAgent {
 
     /**
      * Возвращает имя агента для логирования и событий.
+     * Переопределяет default метод из QaAgent.
+     */
+    @Override
+    public String getName() {
+        AgentMetadata meta = getMetadata();
+        if (meta != null && !meta.name().isEmpty()) {
+            return meta.name();
+        }
+        // Если имя не указано в метаданных, выводим из имени класса
+        return generateNameFromClass();
+    }
+
+    /**
+     * Возвращает имя агента (алиас для getName()).
      */
     public String getAgentName() {
-        AgentMetadata meta = getMetadata();
-        String name = meta.name();
-        // Если имя не указано, выводим из имени класса
-        if (name == null || name.isEmpty()) {
-            String className = this.getClass().getSimpleName();
-            // Убираем суффикс "Agent" если есть
-            if (className.endsWith("Agent")) {
-                name = className.substring(0, className.length() - 5);
-            } else {
-                name = className;
-            }
-            // Конвертируем CamelCase в kebab-case
-            name = name.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase();
+        return getName();
+    }
+
+    /**
+     * Генерирует имя из имени класса.
+     */
+    private String generateNameFromClass() {
+        String className = this.getClass().getSimpleName();
+        // Убираем суффикс "Agent" если есть
+        String name;
+        if (className.endsWith("Agent")) {
+            name = className.substring(0, className.length() - 5);
+        } else {
+            name = className;
         }
-        return name;
+        // Конвертируем CamelCase в kebab-case
+        return name.replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase();
     }
 
     /**
@@ -138,13 +155,7 @@ public abstract class TestCaseAgent implements QaAgent {
         return eventService.publishEvent(builder.build()).then();
     }
 
-    /**
-     * Проверяет, требует ли агент утверждения человеком.
-     */
 
-    /**
-     * Возвращает категории, к которым относится агент.
-     */
     public String[] getCategories() {
         return getMetadata().categories();
     }

@@ -5,7 +5,6 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.ToolAgent;
-import com.example.ragollama.tms.application.service.agents.TestCaseGeneratorAgent;
 import com.example.ragollama.crawler.confluence.ConfluenceProperties;
 import com.example.ragollama.crawler.confluence.tool.ConfluenceApiClient;
 import com.example.ragollama.crawler.confluence.tool.ConfluenceToMarkdownConverter;
@@ -62,7 +61,7 @@ public class ConfluenceFetcherAgent implements ToolAgent {
                             AgentResult.Status.SUCCESS,
                             "Требования успешно загружены из Confluence: " + pageDto.title(),
                             Map.of(
-                                    TestCaseGeneratorAgent.REQUIREMENTS_KEY, fullRequirements,
+                                    "requirementsText", fullRequirements,
                                     "sourceTitle", pageDto.title(),
                                     "sourceUrl", pageDto.links().webui()
                             )

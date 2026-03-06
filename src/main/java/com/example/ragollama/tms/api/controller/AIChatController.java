@@ -2,8 +2,7 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.application.service.agents.AIBotAssistant;
-import com.example.ragollama.tms.application.service.agents.ChatWithTestsAgent;
+import com.example.ragollama.tms.application.service.agents.UnifiedChatAgent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,8 +31,7 @@ import java.util.UUID;
 @Tag(name = "AI Chat", description = "API для AI-чата и анализа")
 public class AIChatController {
 
-    private final ChatWithTestsAgent chatWithTestsAgent;
-    private final AIBotAssistant aiBotAssistant;
+    private final UnifiedChatAgent unifiedChatAgent;
 
     // ==================== Chat with Tests ====================
 
@@ -55,7 +53,7 @@ public class AIChatController {
                 .input("language", request.language() != null ? request.language() : "ru")
                 .build();
 
-        return chatWithTestsAgent.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -75,7 +73,7 @@ public class AIChatController {
                 .input("language", request.language() != null ? request.language() : "ru")
                 .build();
 
-        return chatWithTestsAgent.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -97,7 +95,7 @@ public class AIChatController {
                 .input("language", request.language() != null ? request.language() : "ru")
                 .build();
 
-        return aiBotAssistant.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -132,7 +130,7 @@ public class AIChatController {
                 .input("language", "ru")
                 .build();
 
-        return chatWithTestsAgent.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -149,7 +147,7 @@ public class AIChatController {
                 .input("language", "ru")
                 .build();
 
-        return chatWithTestsAgent.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -166,7 +164,7 @@ public class AIChatController {
                 .input("language", "ru")
                 .build();
 
-        return chatWithTestsAgent.execute(context)
+        return unifiedChatAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 

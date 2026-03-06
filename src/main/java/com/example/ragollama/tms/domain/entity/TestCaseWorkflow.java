@@ -67,12 +67,6 @@ public class TestCaseWorkflow {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
-    // Optimistic locking отключен - может вызывать ConcurrentModificationException
-    // при retry-логике в TestCaseWorkflowService
-    // @Version
-    // @Builder.Default
-    // private Long version = 0L;
-
     public enum WorkflowType {
         CHECKLIST_GENERATION,
         DETAILING,

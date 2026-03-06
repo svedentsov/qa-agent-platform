@@ -2,7 +2,7 @@ package com.example.ragollama.agent.pipelines.testing;
 
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.tms.application.service.agents.TestCaseGeneratorAgent;
+import com.example.ragollama.tms.application.service.agents.UniversalTestCaseGeneratorAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +12,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class TestCaseGenerationPipeline implements AgentPipeline {
 
-    private final TestCaseGeneratorAgent testCaseGenerator;
+    private final UniversalTestCaseGeneratorAgent testCaseGenerator;
 
     @Override
     public String getName() {

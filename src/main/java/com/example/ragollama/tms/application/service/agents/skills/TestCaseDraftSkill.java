@@ -1,0 +1,245 @@
+package com.example.ragollama.tms.application.service.agents.skills;
+
+import com.example.ragollama.shared.llm.ModelCapability;
+import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.prompts.PromptService;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.example.ragollama.tms.application.service.TestCasePersistenceService;
+import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
+import com.example.ragollama.tms.domain.entity.TestCase;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+import java.util.*;
+
+/**
+ * Skill для генерации черновиков тест-кейсов.
+ * <p>
+ * Создаёт тест-кейсы со статусом DRAFT на основе требований.
+ * Это первый этап workflow генерации тест-кейсов.
+ * <p>
+ * Рефакторинг:
+ * - Использует FTL-шаблоны через PromptService
+ * - Использует callWithTemplateForJson из UnifiedLlmClient
+ * - Сохранение вынесено в TestCasePersistenceService
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context, TestCaseDraftSkill.Result> {
+
+    public static final String NAME = "test-case-draft";
+    private static final String TEMPLATE_NAME = "test-case-draft";
+
+    private final UnifiedLlmClient llmClient;
+    private final ObjectMapper objectMapper;
+    private final JsonExtractorUtil jsonExtractorUtil;
+    private final PromptService promptService;
+    private final TestCasePersistenceService persistenceService;
+
+    @Override
+    public String getName() {
+        return NAME;
+    }
+
+    @Override
+    public String getDescription() {
+        return "Генерирует тест-кейсы (черновики) на основе требований";
+    }
+
+    @Override
+    public Set<String> getRequiredTools() {
+        return Set.of(); // Не требует дополнительных Tools
+    }
+
+    @Override
+    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+        return generateDraftTestCases(context)
+                .map(this::buildResult)
+                .onErrorResume(e -> {
+                    log.error("TestCaseDraftSkill failed: {}", e.getMessage(), e);
+                    return Mono.just(Result.error("Draft generation failed: " + e.getMessage()));
+                });
+    }
+
+    /**
+     * Генерирует черновики тест-кейсов через LLM с использованием FTL-шаблона.
+     */
+    private Mono<List<TestCase>> generateDraftTestCases(Context context) {
+        // Подготавливаем параметры для шаблона
+        Map<String, Object> templateParams = new HashMap<>();
+        templateParams.put("requirements", context.requirements());
+        
+        if (context.additionalContext() != null && !context.additionalContext().isEmpty()) {
+            templateParams.put("additionalContext", context.additionalContext());
+        }
+
+        // Используем callWithTemplateForJson для вызова LLM с шаблоном
+        return llmClient.callWithTemplateForJson(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+                .map(this::parseDraftResponse)
+                .flatMap(draftItems -> persistenceService.saveDrafts(
+                        draftItems,
+                        context.projectId(),
+                        context.sourceId(),
+                        "test-case-draft-skill"
+                ))
+                .doOnNext(saved -> log.info("Создано {} черновиков тест-кейсов для source={}",
+                        saved.size(), context.sourceId()));
+    }
+
+    /**
+     * Парсит ответ LLM.
+     */
+    @SuppressWarnings("unchecked")
+    private List<TestCasePersistenceService.DraftItem> parseDraftResponse(String jsonResponse) {
+        try {
+            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
+            if (cleanedJson.isEmpty()) {
+                log.warn("Не удалось извлечь JSON из ответа LLM");
+                return List.of();
+            }
+
+            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+            Object items = result.get("draftItems");
+
+            if (items instanceof List<?> itemsList) {
+                return itemsList.stream()
+                        .map(item -> {
+                            if (item instanceof Map<?, ?> map) {
+                                String id = map.containsKey("id") ? (String) map.get("id") : UUID.randomUUID().toString();
+                                String priority = map.containsKey("priority") ? (String) map.get("priority") : "MEDIUM";
+                                String type = map.containsKey("type") ? (String) map.get("type") : "POSITIVE";
+                                return new TestCasePersistenceService.DraftItem(
+                                        id,
+                                        (String) map.get("title"),
+                                        (String) map.get("description"),
+                                        priority,
+                                        type
+                                );
+                            }
+                            return null;
+                        })
+                        .filter(Objects::nonNull)
+                        .toList();
+            }
+
+            return List.of();
+        } catch (Exception e) {
+            log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
+            throw new RuntimeException("Не удалось распарсить ответ", e);
+        }
+    }
+
+    // ==================== Result Building ====================
+
+    private Result buildResult(List<TestCase> testCases) {
+        if (testCases == null) {
+            testCases = List.of();
+        }
+
+        String summary = String.format("Создано %d черновиков тест-кейсов", testCases.size());
+
+        // Подсчёт по типам
+        long positiveCount = testCases.stream()
+                .filter(tc -> tc.getType() != null && tc.getType().name().equals("POSITIVE"))
+                .count();
+        long negativeCount = testCases.stream()
+                .filter(tc -> tc.getType() != null && tc.getType().name().equals("NEGATIVE"))
+                .count();
+        long edgeCaseCount = testCases.stream()
+                .filter(tc -> tc.getType() != null && tc.getType().name().equals("EDGE_CASE"))
+                .count();
+
+        // Подсчёт по приоритетам
+        long criticalCount = testCases.stream()
+                .filter(tc -> tc.getPriority() != null && tc.getPriority().name().equals("CRITICAL"))
+                .count();
+        long highCount = testCases.stream()
+                .filter(tc -> tc.getPriority() != null && tc.getPriority().name().equals("HIGH"))
+                .count();
+
+        // Извлекаем ID сохранённых тест-кейсов
+        List<UUID> testCaseIds = testCases.stream()
+                .map(TestCase::getId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        return new Result(
+                true,
+                null,
+                testCaseIds,
+                testCases.size(),
+                positiveCount,
+                negativeCount,
+                edgeCaseCount,
+                criticalCount,
+                highCount,
+                summary
+        );
+    }
+
+    // ==================== Context & Result ====================
+
+    /**
+     * Контекст для генерации черновиков.
+     */
+    public record Context(
+            String requirements,
+            String additionalContext,
+            UUID projectId,
+            UUID sourceId
+    ) {
+        /**
+         * Создаёт контекст из требований.
+         */
+        public static Context fromRequirements(String requirements, UUID projectId, UUID sourceId) {
+            return new Context(requirements, null, projectId, sourceId);
+        }
+
+        /**
+         * Создаёт контекст из Map (для совместимости с AgentContext).
+         */
+        public static Context fromMap(Map<String, Object> map) {
+            return new Context(
+                    (String) map.get("sourceContent"),
+                    (String) map.get("additionalContext"),
+                    UUID.fromString((String) map.get("projectId")),
+                    UUID.fromString((String) map.get("sourceId"))
+            );
+        }
+    }
+
+    /**
+     * Результат генерации черновиков.
+     */
+    public record Result(
+            boolean success,
+            String error,
+            List<UUID> testCaseIds,
+            int totalCount,
+            long positiveCount,
+            long negativeCount,
+            long edgeCaseCount,
+            long criticalPriorityCount,
+            long highPriorityCount,
+            String summary
+    ) {
+        /**
+         * Создаёт результат с ошибкой.
+         */
+        public static Result error(String error) {
+            return new Result(false, error, List.of(), 0, 0, 0, 0, 0, 0, "Ошибка: " + error);
+        }
+
+        /**
+         * Проверяет наличие созданных тест-кейсов.
+         */
+        public boolean hasTestCases() {
+            return testCaseIds != null && !testCaseIds.isEmpty();
+        }
+    }
+}

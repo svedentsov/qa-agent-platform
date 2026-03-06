@@ -2,17 +2,28 @@ package com.example.ragollama.tms.application.service.agents.support;
 
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.tms.domain.entity.TestCase;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
  * Унифицированный построитель промптов для AI-агентов.
- * Централизует логику формирования промптов для LLM.
+ * <p>
+ * Централизует логику формирования промптов для LLM, используя:
+ * - FreeMarker шаблоны из /resources/prompts/
+ * - Fallback на inline-форматирование при отсутствии шаблона
+ * <p>
+ * Преимущества использования шаблонов:
+ * - Редактируемые промпты без перекомпиляции
+ * - Возможность A/B тестирования промптов
+ * - Хранение промптов в БД для кастомизации
  */
 @Slf4j
 @Component
@@ -20,6 +31,16 @@ import java.util.Map;
 public class AgentPromptBuilder {
 
     private final PromptService promptService;
+    private final ObjectMapper objectMapper;
+
+    // Имена шаблонов
+    public static final String TEMPLATE_TEST_CASE_ANALYSIS = "test-case-analysis";
+    public static final String TEMPLATE_SIMILARITY = "test-case-similarity";
+    public static final String TEMPLATE_REVIEW = "test-case-reviewer";
+    public static final String TEMPLATE_PRIORITY = "test-case-prioritizer";
+    public static final String TEMPLATE_CLUSTERING = "test-case-clustering-agent";
+    public static final String TEMPLATE_COVERAGE = "test-coverage-analysis";
+    public static final String TEMPLATE_DEDUPLICATION = "test-case-deduplication";
 
     // ==================== TestCase Analysis Prompts ====================
 
@@ -424,6 +445,149 @@ public class AgentPromptBuilder {
      */
     public Mono<String> renderTemplate(String templateName, Map<String, Object> params) {
         return promptService.renderAsync(templateName, params);
+    }
+
+    /**
+     * Рендерит промпт из шаблона синхронно.
+     *
+     * @param templateName имя шаблона
+     * @param params       параметры
+     * @return сформированный промпт
+     */
+    public String renderTemplateSync(String templateName, Map<String, Object> params) {
+        try {
+            return promptService.render(templateName, params);
+        } catch (Exception e) {
+            log.warn("Failed to render template '{}', using fallback", templateName, e);
+            return null;
+        }
+    }
+
+    // ==================== Template-based Methods with Fallback ====================
+
+    /**
+     * Строит промпт для ревью тест-кейса с использованием шаблона.
+     *
+     * @param testCase тест-кейс для ревью
+     * @return сформированный промпт
+     */
+    public Mono<String> buildReviewPromptAsync(TestCase testCase) {
+        Map<String, Object> params = buildTestCaseParams(testCase);
+        params.put("requirements", ""); // Можно добавить требования
+        params.put("similarTestCases", "[]"); // Можно добавить похожие тест-кейсы
+
+        return renderTemplate(TEMPLATE_REVIEW, params)
+                .onErrorResume(e -> {
+                    log.warn("Template '{}' not found, using inline fallback", TEMPLATE_REVIEW);
+                    return Mono.just(buildReviewPrompt(testCase));
+                });
+    }
+
+    /**
+     * Строит промпт для анализа сходства с использованием шаблона.
+     *
+     * @param sourceTestCase    исходный тест-кейс
+     * @param candidateTestCase кандидат на сравнение
+     * @return сформированный промпт
+     */
+    public Mono<String> buildSimilarityPromptAsync(TestCase sourceTestCase, TestCase candidateTestCase) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("sourceTestCase", toJson(buildTestCaseParams(sourceTestCase)));
+        params.put("candidateTestCase", toJson(buildTestCaseParams(candidateTestCase)));
+
+        return renderTemplate(TEMPLATE_SIMILARITY, params)
+                .onErrorResume(e -> {
+                    log.warn("Template '{}' not found, using inline fallback", TEMPLATE_SIMILARITY);
+                    return Mono.just(buildSimilarityPrompt(sourceTestCase, toJson(buildTestCaseParams(candidateTestCase))));
+                });
+    }
+
+    /**
+     * Строит промпт для анализа приоритета с использованием шаблона.
+     *
+     * @param testCase тест-кейс для анализа
+     * @return сформированный промпт
+     */
+    public Mono<String> buildPriorityPromptAsync(TestCase testCase) {
+        Map<String, Object> params = buildTestCaseParams(testCase);
+
+        return renderTemplate(TEMPLATE_PRIORITY, params)
+                .onErrorResume(e -> {
+                    log.warn("Template '{}' not found, using inline fallback", TEMPLATE_PRIORITY);
+                    return Mono.just(buildPriorityAnalysisPrompt(testCase));
+                });
+    }
+
+    /**
+     * Строит промпт для кластеризации с использованием шаблона.
+     *
+     * @param testCasesSummary сводка тест-кейсов
+     * @return сформированный промпт
+     */
+    public Mono<String> buildClusteringPromptAsync(String testCasesSummary) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("testCasesSummary", testCasesSummary);
+
+        return renderTemplate(TEMPLATE_CLUSTERING, params)
+                .onErrorResume(e -> {
+                    log.warn("Template '{}' not found, using inline fallback", TEMPLATE_CLUSTERING);
+                    return Mono.just(buildClusteringPrompt(testCasesSummary));
+                });
+    }
+
+    /**
+     * Строит промпт для анализа покрытия с использованием шаблона.
+     *
+     * @param projectName      название проекта
+     * @param statistics       статистика
+     * @param testCasesSummary сводка тест-кейсов
+     * @return сформированный промпт
+     */
+    public Mono<String> buildCoveragePromptAsync(
+            String projectName,
+            Map<String, Object> statistics,
+            String testCasesSummary) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("projectName", projectName);
+        params.put("statistics", statistics);
+        params.put("testCasesSummary", testCasesSummary);
+
+        return renderTemplate(TEMPLATE_COVERAGE, params)
+                .onErrorResume(e -> {
+                    log.warn("Template '{}' not found, using inline fallback", TEMPLATE_COVERAGE);
+                    return Mono.just(buildCoverageAnalysisPrompt(projectName, statistics, testCasesSummary));
+                });
+    }
+
+    // ==================== Helper Methods for Templates ====================
+
+    /**
+     * Строит параметры тест-кейса для шаблона.
+     */
+    private Map<String, Object> buildTestCaseParams(TestCase testCase) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("id", testCase.getId() != null ? testCase.getId().toString() : "");
+        params.put("title", safeStr(testCase.getTitle()));
+        params.put("description", safeStr(testCase.getDescription()));
+        params.put("type", testCase.getType() != null ? testCase.getType().name() : "UNKNOWN");
+        params.put("priority", testCase.getPriority() != null ? testCase.getPriority().name() : "MEDIUM");
+        params.put("status", testCase.getStatus() != null ? testCase.getStatus().name() : "DRAFT");
+        params.put("preconditions", safeStr(testCase.getPreconditions()));
+        params.put("expectedResult", safeStr(testCase.getExpectedResult()));
+        params.put("steps", formatSteps(testCase.getStepsJson()));
+        return params;
+    }
+
+    /**
+     * Преобразует объект в JSON строку.
+     */
+    private String toJson(Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize object to JSON", e);
+            return "{}";
+        }
     }
 
     // ==================== Helper Methods ====================

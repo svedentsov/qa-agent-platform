@@ -120,14 +120,14 @@ public class AgentExecutionHistoryService {
             double avgDuration = tuple.getT3();
 
             long successCount = statusStats.stream()
-                    .filter(s -> s.getStatus() == AgentExecutionHistory.Status.SUCCESS)
-                    .mapToLong(AgentExecutionHistoryRepository.AgentExecutionStatusStats::getCount)
+                    .filter(s -> s.getStatus() != null && s.getStatus() == AgentExecutionHistory.Status.SUCCESS)
+                    .mapToLong(s -> s.getCount() != null ? s.getCount() : 0L)
                     .findFirst()
                     .orElse(0L);
 
             long failureCount = statusStats.stream()
-                    .filter(s -> s.getStatus() == AgentExecutionHistory.Status.FAILURE)
-                    .mapToLong(AgentExecutionHistoryRepository.AgentExecutionStatusStats::getCount)
+                    .filter(s -> s.getStatus() != null && s.getStatus() == AgentExecutionHistory.Status.FAILURE)
+                    .mapToLong(s -> s.getCount() != null ? s.getCount() : 0L)
                     .findFirst()
                     .orElse(0L);
 
@@ -257,14 +257,14 @@ public class AgentExecutionHistoryService {
             double avgDuration = tuple.getT3();
 
             long successCount = statusStats.stream()
-                    .filter(s -> s.getStatus() == AgentExecutionHistory.Status.SUCCESS)
-                    .mapToLong(AgentExecutionHistoryRepository.AgentExecutionStatusStats::getCount)
+                    .filter(s -> s.getStatus() != null && s.getStatus() == AgentExecutionHistory.Status.SUCCESS)
+                    .mapToLong(s -> s.getCount() != null ? s.getCount() : 0L)
                     .findFirst()
                     .orElse(0L);
 
             long failureCount = statusStats.stream()
-                    .filter(s -> s.getStatus() == AgentExecutionHistory.Status.FAILURE)
-                    .mapToLong(AgentExecutionHistoryRepository.AgentExecutionStatusStats::getCount)
+                    .filter(s -> s.getStatus() != null && s.getStatus() == AgentExecutionHistory.Status.FAILURE)
+                    .mapToLong(s -> s.getCount() != null ? s.getCount() : 0L)
                     .findFirst()
                     .orElse(0L);
 

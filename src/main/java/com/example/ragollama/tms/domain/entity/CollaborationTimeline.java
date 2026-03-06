@@ -9,6 +9,7 @@ import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 @Table("collaboration_timeline")
@@ -34,13 +35,13 @@ public class CollaborationTimeline {
     private String eventType;
 
     @Column("event_data")
-    private String eventData;
+    private Map<String, Object> eventData;
 
     @Column("previous_value")
-    private String previousValue;
+    private Map<String, Object> previousValue;
 
     @Column("new_value")
-    private String newValue;
+    private Map<String, Object> newValue;
 
     @Column("description")
     private String description;

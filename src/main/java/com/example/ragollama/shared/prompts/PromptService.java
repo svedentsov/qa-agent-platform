@@ -62,6 +62,9 @@ public class PromptService {
                     if (baseName.equals("test-case-detail")) {
                         defaultPromptContentCache.put("testCaseDetailPrompt", content);
                     }
+                    if (baseName.equals("test-case-draft")) {
+                        defaultPromptContentCache.put("test-case-draft-generator", content);
+                    }
                 }
             }
             log.info("Prompt cache initialized with {} keys", defaultPromptContentCache.size());

@@ -2,7 +2,6 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.agent.testanalysis.domain.AdversarialTesterAgent;
 import com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
 import com.example.ragollama.tms.application.service.agents.*;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,14 +29,11 @@ import java.util.UUID;
 @Tag(name = "TMS Agents", description = "API для AI-агентов системы управления тестированием")
 public class TmsAgentController {
 
-    private final AdversarialTesterAgent adversarialTesterAgent;
-    private final TestCoverageAnalyzerAgent testCoverageAnalyzerAgent;
-    private final TestCaseGeneratorAgent testCaseGeneratorAgent;
-    private final TestDesignerAgent testDesignerAgent;
-    private final TestCaseClusteringAgent testCaseClusteringAgent;
-    private final TestDebtAnalyzerAgent testDebtAnalyzerAgent;
-    private final RequirementTracerAgent requirementTracerAgent;
-    private final TestCaseQualityGateAgent testCaseQualityGateAgent;
+    private final UniversalTestCaseAnalyzerAgent testCaseAnalyzerAgent;
+    private final UniversalTestCaseGeneratorAgent testCaseGeneratorAgent;
+    private final UniversalProjectAnalyticsAgent projectAnalyticsAgent;
+    private final UniversalTestCaseQualityGateAgent qualityGateAgent;
+    private final UniversalTestCaseSimilarityAgent similarityAgent;
     private final AgentContextBuilder contextBuilder;
 
     // ==================== Generic Execute ====================
@@ -47,17 +44,17 @@ public class TmsAgentController {
             @PathVariable String agentName,
             @RequestBody AgentExecutionRequest request) {
 
-        log.info("Executing agent: {} for testCaseId: {}, projectId: {}", 
+        log.info("Executing agent: {} for testCaseId: {}, projectId: {}",
                 agentName, request.testCaseId(), request.projectId());
 
         AgentContext.Builder builder = AgentContext.builder()
                 .input("testCaseId", request.testCaseId())
                 .input("projectId", request.projectId());
-        
+
         if (request.input() != null) {
             request.input().forEach(builder::input);
         }
-        
+
         AgentContext context = builder.build();
 
         return executeAgentByName(agentName, context)
@@ -69,7 +66,7 @@ public class TmsAgentController {
                 });
     }
 
-    // ==================== Adversarial Tester ====================
+    // ==================== Adversarial Tester (now Analyzer) ====================
 
     @PostMapping("/adversarial-tester/execute")
     @Operation(summary = "Генерация негативных и граничных тестов")
@@ -78,10 +75,13 @@ public class TmsAgentController {
 
         log.info("Executing adversarial-tester for testCaseId: {}", request.testCaseId());
 
-        AgentContext context = contextBuilder.forTestCaseInProject(
-                request.testCaseId(), request.projectId());
+        AgentContext context = AgentContext.builder()
+                .input("testCaseId", request.testCaseId())
+                .input("projectId", request.projectId())
+                .input("mode", "AUTO")
+                .build();
 
-        return adversarialTesterAgent.execute(context)
+        return testCaseAnalyzerAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing adversarial-tester: {}", e.getMessage());
@@ -99,10 +99,13 @@ public class TmsAgentController {
 
         log.info("Executing coverage-analyzer for projectId: {}", request.projectId());
 
-        AgentContext context = contextBuilder.forCoverageAnalysis(
-                request.projectId(), request.testCaseId());
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("testCaseId", request.testCaseId())
+                .input("analysisType", UniversalProjectAnalyticsAgent.COVERAGE)
+                .build();
 
-        return testCoverageAnalyzerAgent.execute(context)
+        return projectAnalyticsAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing coverage-analyzer: {}", e.getMessage());
@@ -120,24 +123,18 @@ public class TmsAgentController {
 
         log.info("Executing test-generator for projectId: {}", request.projectId());
 
-        // Извлекаем параметры из input
         Map<String, Object> input = request.input() != null ? request.input() : new HashMap<>();
-        UUID sourceId = input.containsKey("sourceId") ? 
-                UUID.fromString(input.get("sourceId").toString()) : null;
         String requirements = input.containsKey("requirements") ? input.get("requirements").toString() : null;
-        Integer targetCount = input.containsKey("targetCount") ? 
-                Integer.valueOf(input.get("targetCount").toString()) : null;
-        String testType = input.containsKey("testType") ? input.get("testType").toString() : null;
-        String priority = input.containsKey("priority") ? input.get("priority").toString() : null;
+        Integer targetCount = input.containsKey("targetCount") ?
+                Integer.valueOf(input.get("targetCount").toString()) : 1;
+        String testType = input.containsKey("testType") ? input.get("testType").toString() : "POSITIVE";
 
-        AgentContext context = contextBuilder.forTestCaseGeneration(
-                request.projectId(),
-                sourceId,
-                requirements,
-                targetCount,
-                testType,
-                priority,
-                null);
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("requirementsText", requirements)
+                .input("count", targetCount)
+                .input("testTypes", List.of(testType))
+                .build();
 
         return testCaseGeneratorAgent.execute(context)
                 .map(ResponseEntity::ok)
@@ -162,9 +159,15 @@ public class TmsAgentController {
         String feature = input.containsKey("feature") ? input.get("feature").toString() : null;
         String userStory = input.containsKey("userStory") ? input.get("userStory").toString() : null;
 
-        AgentContext context = contextBuilder.forTestDesign(requirements, feature, userStory);
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("requirementsText", requirements)
+                .input("feature", feature)
+                .input("userStory", userStory)
+                .input("count", 1)
+                .build();
 
-        return testDesignerAgent.execute(context)
+        return testCaseGeneratorAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing test-designer: {}", e.getMessage());
@@ -182,12 +185,13 @@ public class TmsAgentController {
 
         log.info("Executing clustering for projectId: {}", request.projectId());
 
-        AgentContext context = contextBuilder.create(
-                AgentContextBuilder.Params.create()
-                        .projectId(request.projectId())
-                        .testCaseId(request.testCaseId()));
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("testCaseId", request.testCaseId())
+                .input("analysisType", UniversalProjectAnalyticsAgent.CLUSTERING)
+                .build();
 
-        return testCaseClusteringAgent.execute(context)
+        return projectAnalyticsAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing clustering: {}", e.getMessage());
@@ -205,9 +209,12 @@ public class TmsAgentController {
 
         log.info("Executing debt-analyzer for projectId: {}", request.projectId());
 
-        AgentContext context = contextBuilder.forDebtAnalysis(request.projectId());
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("analysisType", UniversalProjectAnalyticsAgent.DEBT)
+                .build();
 
-        return testDebtAnalyzerAgent.execute(context)
+        return projectAnalyticsAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing debt-analyzer: {}", e.getMessage());
@@ -226,15 +233,17 @@ public class TmsAgentController {
         log.info("Executing requirement-tracer for testCaseId: {}", request.testCaseId());
 
         Map<String, Object> input = request.input() != null ? request.input() : new HashMap<>();
-        String requirements = input.containsKey("requirements") ? 
+        String requirements = input.containsKey("requirements") ?
                 input.get("requirements").toString() : null;
 
-        AgentContext context = contextBuilder.forRequirementTracing(
-                request.testCaseId(),
-                request.projectId(),
-                requirements);
+        AgentContext context = AgentContext.builder()
+                .input("testCaseId", request.testCaseId())
+                .input("projectId", request.projectId())
+                .input("requirements", requirements)
+                .input("mode", "AUTO")
+                .build();
 
-        return requirementTracerAgent.execute(context)
+        return testCaseAnalyzerAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing requirement-tracer: {}", e.getMessage());
@@ -253,18 +262,19 @@ public class TmsAgentController {
         log.info("Executing quality-gate for projectId: {}", request.projectId());
 
         Map<String, Object> input = request.input() != null ? request.input() : new HashMap<>();
-        String releaseVersion = input.containsKey("releaseVersion") ? 
+        String releaseVersion = input.containsKey("releaseVersion") ?
                 input.get("releaseVersion").toString() : null;
         @SuppressWarnings("unchecked")
-        Map<String, Object> qualityCriteria = input.containsKey("qualityCriteria") ? 
+        Map<String, Object> qualityCriteria = input.containsKey("qualityCriteria") ?
                 (Map<String, Object>) input.get("qualityCriteria") : null;
 
-        AgentContext context = contextBuilder.forQualityGate(
-                request.projectId(),
-                releaseVersion,
-                qualityCriteria);
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("releaseVersion", releaseVersion)
+                .input("qualityCriteria", qualityCriteria)
+                .build();
 
-        return testCaseQualityGateAgent.execute(context)
+        return qualityGateAgent.execute(context)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
                     log.error("Error executing quality-gate: {}", e.getMessage());
@@ -273,18 +283,65 @@ public class TmsAgentController {
                 });
     }
 
+    // ==================== Similarity / Deduplication ====================
+
+    @PostMapping("/similarity/execute")
+    @Operation(summary = "Поиск похожих тест-кейсов")
+    public Mono<ResponseEntity<AgentResult>> executeSimilarity(
+            @RequestBody AgentExecutionRequest request) {
+
+        log.info("Executing similarity for testCaseId: {}", request.testCaseId());
+
+        AgentContext context = AgentContext.builder()
+                .input("testCaseId", request.testCaseId())
+                .input("projectId", request.projectId())
+                .input("mode", "AUTO")
+                .build();
+
+        return similarityAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Error executing similarity: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Similarity failed: " + e.getMessage())));
+                });
+    }
+
+    @PostMapping("/deduplication/execute")
+    @Operation(summary = "Поиск дубликатов тест-кейсов")
+    public Mono<ResponseEntity<AgentResult>> executeDeduplication(
+            @RequestBody AgentExecutionRequest request) {
+
+        log.info("Executing deduplication for projectId: {}", request.projectId());
+
+        AgentContext context = AgentContext.builder()
+                .input("projectId", request.projectId())
+                .input("mode", "AUTO")
+                .input("analysisType", "DeduplicationSkill")
+                .build();
+
+        return similarityAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Error executing deduplication: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Deduplication failed: " + e.getMessage())));
+                });
+    }
+
     // ==================== Helper Methods ====================
 
     private Mono<AgentResult> executeAgentByName(String agentName, AgentContext context) {
         return switch (agentName) {
-            case "adversarial-tester" -> adversarialTesterAgent.execute(context);
-            case "coverage-analyzer" -> testCoverageAnalyzerAgent.execute(context);
-            case "test-generator" -> testCaseGeneratorAgent.execute(context);
-            case "test-designer" -> testDesignerAgent.execute(context);
-            case "clustering" -> testCaseClusteringAgent.execute(context);
-            case "debt-analyzer" -> testDebtAnalyzerAgent.execute(context);
-            case "requirement-tracer" -> requirementTracerAgent.execute(context);
-            case "quality-gate" -> testCaseQualityGateAgent.execute(context);
+            case "adversarial-tester", "analyzer" -> testCaseAnalyzerAgent.execute(context);
+            case "coverage-analyzer", "analytics" -> projectAnalyticsAgent.execute(context);
+            case "test-generator", "generator" -> testCaseGeneratorAgent.execute(context);
+            case "test-designer", "designer" -> testCaseGeneratorAgent.execute(context);
+            case "clustering" -> projectAnalyticsAgent.execute(context);
+            case "debt-analyzer" -> projectAnalyticsAgent.execute(context);
+            case "requirement-tracer" -> testCaseAnalyzerAgent.execute(context);
+            case "quality-gate" -> qualityGateAgent.execute(context);
+            case "similarity", "deduplication" -> similarityAgent.execute(context);
             default -> Mono.just(AgentResult.failure("Unknown agent: " + agentName));
         };
     }

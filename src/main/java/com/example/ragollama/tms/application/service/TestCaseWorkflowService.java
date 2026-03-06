@@ -6,6 +6,8 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.tms.api.dto.*;
+import com.example.ragollama.tms.application.service.agents.UniversalTestCaseDetailAgent;
+import com.example.ragollama.tms.application.service.agents.UniversalTestCaseDraftAgent;
 import com.example.ragollama.tms.domain.entity.ChecklistDraft;
 import com.example.ragollama.tms.domain.entity.TestCase;
 import com.example.ragollama.tms.domain.entity.TestCaseSource;
@@ -98,18 +100,19 @@ public class TestCaseWorkflowService {
                     final UUID finalProjectId = projectId;
                     return contentMono.flatMap(sourceContent -> {
                         AgentContext context = new AgentContext(Map.of(
-                                TestCaseDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
-                                TestCaseDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
-                                TestCaseDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
+                                UniversalTestCaseDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
+                                UniversalTestCaseDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
+                                UniversalTestCaseDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
                         ));
                         context = context.withSessionId(finalWorkflowId);
 
-                        return orchestratorService.invoke("test-case-draft-generator", context)
+                        return orchestratorService.invokeSingle("test-case-draft-generator", context)
                                 .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
                                         .filter(throwable -> !(throwable instanceof IllegalStateException))
                                         .doBeforeRetry(retrySignal ->
                                                 log.warn("Повторная попытка генерации черновика (попытка {} из {})",
                                                         retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
+                                .map(List::of)
                                 .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, request, initiatedBy))
                                 .onErrorResume(e -> {
                                     log.error("Ошибка генерации черновика после {} попыток: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
@@ -135,11 +138,45 @@ public class TestCaseWorkflowService {
                     .then(Mono.error(new WorkflowException("Ошибка генерации: " + result.summary())));
         }
 
-        // Теперь агент создаёт тест-кейсы напрямую и возвращает testCaseIds
+        // Извлекаем testCaseIds из вложенной структуры
+        // Возможные структуры:
+        // 1. details.testCaseIds (прямо)
+        // 2. details.results.skillName.testCaseIds
+        // 3. details.data.results.skillName.testCaseIds
         @SuppressWarnings("unchecked")
-        List<String> testCaseIds = (List<String>) result.details().get("testCaseIds");
+        List<String> testCaseIds = null;
+        
+        // Сначала пробуем получить напрямую из details
+        Object testCaseIdsObj = result.details().get("testCaseIds");
+        
+        // Если нет напрямую, пробуем получить из results -> skill result
+        if (testCaseIdsObj == null) {
+            Map<String, Object> resultsMap = (Map<String, Object>) result.details().get("results");
+            
+            // Если results нет напрямую, пробуем через data
+            if (resultsMap == null) {
+                Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
+                if (dataMap != null) {
+                    resultsMap = (Map<String, Object>) dataMap.get("results");
+                }
+            }
+            
+            if (resultsMap != null && !resultsMap.isEmpty()) {
+                // Берём результат первого skill (обычно test-case-draft)
+                Object firstResult = resultsMap.values().iterator().next();
+                if (firstResult instanceof Map) {
+                    Map<String, Object> skillResult = (Map<String, Object>) firstResult;
+                    testCaseIdsObj = skillResult.get("testCaseIds");
+                }
+            }
+        }
+        
+        if (testCaseIdsObj instanceof List) {
+            testCaseIds = (List<String>) testCaseIdsObj;
+        }
 
         if (testCaseIds == null || testCaseIds.isEmpty()) {
+            log.warn("Agent result details: {}", result.details());
             return handleWorkflowError(workflowId, initiatedBy, "Агент не создал тест-кейсы")
                     .then(Mono.error(new WorkflowException("Агент не создал тест-кейсы")));
         }
@@ -233,15 +270,16 @@ public class TestCaseWorkflowService {
                     AgentContext context = AgentContext.builder()
                             .sessionId(workflowId)
                             .payload(Map.of(
-                                    TestCaseDetailAgent.DRAFT_ITEMS_KEY, draftItems,
-                                    TestCaseDetailAgent.SOURCE_CONTENT_KEY, source.getContent(),
-                                    TestCaseDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
-                                    TestCaseDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
-                                    TestCaseDetailAgent.DRAFT_ID_KEY, draftId.toString()
+                                    UniversalTestCaseDetailAgent.DRAFT_ITEMS_KEY, draftItems,
+                                    UniversalTestCaseDetailAgent.SOURCE_CONTENT_KEY, source.getContent(),
+                                    UniversalTestCaseDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
+                                    UniversalTestCaseDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
+                                    UniversalTestCaseDetailAgent.DRAFT_ID_KEY, draftId.toString()
                             ))
                             .build();
 
-                    return orchestratorService.invoke("test-case-detail-generator", context)
+                    return orchestratorService.invokeSingle("test-case-detail-generator", context)
+                            .map(List::of)
                             .flatMap(results -> processTestCaseGenerationResult(results, workflowId, draftId, request, initiatedBy));
                 });
     }

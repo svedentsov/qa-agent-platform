@@ -1,11 +1,14 @@
 package com.example.ragollama.tms.application.service.agents;
 
 import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
+import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
+import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.example.ragollama.tms.domain.model.BulkOperationResult;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -15,27 +18,47 @@ import java.util.stream.Collectors;
 
 /**
  * L3 Specialist Agent для массовых операций над тест-кейсами.
- * Анализирует набор тест-кейсов и предлагает оптимизации.
+ * <p>
+ * Мигрирован на UnifiedTmsAgent с доменом ANALYSIS.
+ * <p>
+ * Поддерживаемые операции:
+ * - DUPLICATE_DETECTION - поиск дубликатов
+ * - MERGE_TAGS - объединение тегов
+ * - STATUS_CHANGE - изменение статуса
+ * - PRIORITY_CHANGE - изменение приоритета
  */
 @Slf4j
 @Component
-@AgentMetadata(
-        level = AgentLevel.L3,
-        categories = {"TESTING", "BULK_OPERATIONS"})
-public class TestCaseBulkOperationsAgent extends TestCaseAgent {
+@UnifiedTmsAgent.UnifiedAgentConfig(
+        domain = UnifiedTmsAgent.AgentDomain.ANALYSIS,
+        name = "test-case-bulk-operations",
+        description = "Агент для массовых операций над тест-кейсами: дубликаты, теги, статусы, приоритеты",
+        skills = {
+                "DuplicateDetectionSkill",
+                "TagMergingSkill",
+                "BulkStatusChangeSkill",
+                "BulkPriorityChangeSkill"
+        },
+        defaultMode = UnifiedTmsAgent.Mode.SINGLE,
+        adaptiveEnrichment = true,
+        ragEnabled = false,
+        historyEnabled = false,
+        examplesEnabled = true)
+public class TestCaseBulkOperationsAgent extends UnifiedTmsAgent {
 
     public static final String TEST_CASES_KEY = "testCases";
     public static final String OPERATION_TYPE_KEY = "operationType";
     public static final String TARGET_VALUE_KEY = "targetValue";
     public static final String OPTIONS_KEY = "options";
 
-    public TestCaseBulkOperationsAgent(AgentCollaborationEventService eventService) {
-        super(eventService);
-    }
-
-    @Override
-    public AgentMetadata getMetadata() {
-        return this.getClass().getAnnotation(AgentMetadata.class);
+    public TestCaseBulkOperationsAgent(
+            AgentCollaborationEventService eventService,
+            UnifiedLlmClient llmClient,
+            ObjectMapper objectMapper,
+            JsonExtractorUtil jsonExtractorUtil,
+            Map<String, AgentSkill<?, ?>> skillRegistry,
+            Map<String, AgentTool<?, ?>> toolRegistry) {
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
     }
 
     @Override
@@ -69,12 +92,44 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
             ));
         }
 
+        // Определяем skill и обогащаем контекст
+        String skillName = resolveSkillNameFromOperation(opType);
+        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
+        modifiedPayload.put("skillName", skillName);
+        modifiedPayload.put("testCases", testCases);
+        modifiedPayload.put("targetValue", targetValue);
+        modifiedPayload.put("options", options);
+        modifiedPayload.put("operationType", operationType);
+
+        AgentContext enrichedContext = AgentContext.builder()
+                .payload(modifiedPayload)
+                .build();
+
+        // Проверяем наличие skill
+        if (hasSkill(skillName)) {
+            return super.doExecute(enrichedContext);
+        }
+
+        // Fallback - выполняем напрямую
         return switch (opType) {
             case DUPLICATE_DETECTION -> findDuplicates(testCases, options);
             case MERGE_TAGS -> mergeTags(testCases, targetValue, options);
             case STATUS_CHANGE -> validateStatusChange(testCases, targetValue);
             case PRIORITY_CHANGE -> validatePriorityChange(testCases, targetValue);
             default -> Mono.just(createUnsupportedResult(opType));
+        };
+    }
+
+    /**
+     * Определяет имя skill на основе типа операции.
+     */
+    private String resolveSkillNameFromOperation(BulkOperationResult.OperationType opType) {
+        return switch (opType) {
+            case DUPLICATE_DETECTION -> "DuplicateDetectionSkill";
+            case MERGE_TAGS -> "TagMergingSkill";
+            case STATUS_CHANGE -> "BulkStatusChangeSkill";
+            case PRIORITY_CHANGE -> "BulkPriorityChangeSkill";
+            default -> "DuplicateDetectionSkill";
         };
     }
 
@@ -122,34 +177,37 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
         String summary = String.format("Анализ завершен. Найдено %d потенциальных пар дубликатов",
                 duplicates.size());
 
-        return Mono.just(new AgentResult(
-                getName(),
-                AgentResult.Status.SUCCESS,
-                summary,
-                Map.of("result", result, "duplicates", duplicates)
-        ));
+        return Mono.just(resultBuilder()
+                .data("result", result)
+                .data("summary", summary)
+                .data("duplicates", duplicates)
+                .data("duplicatePairs", duplicates.size())
+                .metric("duplicatePairs", duplicates.size())
+                .metric("threshold", threshold)
+                .analyzedAt()
+                .buildWithTiming());
     }
 
     private Mono<AgentResult> mergeTags(List<Map<String, Object>> testCases, String targetValue, Map<String, Object> options) {
         @SuppressWarnings("unchecked")
-        List<String> tagsToMerge = targetValue != null ?
-                Arrays.asList(targetValue.split(",")) :
-                (List<String>) options.getOrDefault("tagsToMerge", List.of());
-
-        String newTag = (String) options.getOrDefault("newTag", "merged");
+        List<String> tagsToMerge = (List<String>) options.get("tagsToMerge");
+        String newTag = targetValue;
 
         Set<String> uniqueTags = new HashSet<>();
         for (Map<String, Object> tc : testCases) {
             Object tags = tc.get("tags");
-            if (tags instanceof List<?>) {
-                ((List<?>) tags).forEach(t -> uniqueTags.add(t.toString()));
+            if (tags instanceof List) {
+                @SuppressWarnings("unchecked")
+                List<String> tagList = (List<String>) tags;
+                uniqueTags.addAll(tagList);
             }
         }
 
         List<String> canonicalTags = uniqueTags.stream()
                 .filter(tag -> !tagsToMerge.contains(tag))
                 .collect(Collectors.toList());
-        if (!tagsToMerge.isEmpty()) {
+
+        if (newTag != null && !newTag.isBlank()) {
             canonicalTags.add(newTag);
         }
 
@@ -166,12 +224,15 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
                 ))
                 .build();
 
-        return Mono.just(new AgentResult(
-                getName(),
-                AgentResult.Status.SUCCESS,
-                String.format("Теги объединены. Уникальных тегов: %d → %d", uniqueTags.size(), canonicalTags.size()),
-                Map.of("result", result, "canonicalTags", canonicalTags)
-        ));
+        return Mono.just(resultBuilder()
+                .data("result", result)
+                .data("canonicalTags", canonicalTags)
+                .data("summary", String.format("Теги объединены. Уникальных тегов: %d → %d",
+                        uniqueTags.size(), canonicalTags.size()))
+                .metric("originalTagCount", uniqueTags.size())
+                .metric("newTagCount", canonicalTags.size())
+                .analyzedAt()
+                .buildWithTiming());
     }
 
     private Mono<AgentResult> validateStatusChange(List<Map<String, Object>> testCases, String targetStatus) {
@@ -182,7 +243,6 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
             String id = (String) tc.get("id");
             String currentStatus = (String) tc.get("status");
 
-            // Проверка валидности перехода статуса
             boolean valid = isValidStatusTransition(currentStatus, targetStatus);
             if (!valid) {
                 errors.add(new BulkOperationResult.OperationError(
@@ -210,24 +270,23 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
         String summary = String.format("Валидация перехода в %s: %d успешно, %d ошибок",
                 targetStatus, validCount, errors.size());
 
-        return Mono.just(new AgentResult(
-                getName(),
-                errors.isEmpty() ? AgentResult.Status.SUCCESS : AgentResult.Status.FAILURE,
-                summary,
-                Map.of("result", result)
-        ));
+        return Mono.just(resultBuilder()
+                .data("result", result)
+                .data("summary", summary)
+                .data("validCount", validCount)
+                .data("errors", errors)
+                .metric("validCount", validCount)
+                .metric("errorCount", errors.size())
+                .analyzedAt()
+                .buildWithTiming());
     }
 
     private Mono<AgentResult> validatePriorityChange(List<Map<String, Object>> testCases, String targetPriority) {
         List<String> validPriorities = List.of("HIGH", "MEDIUM", "LOW");
 
         if (!validPriorities.contains(targetPriority.toUpperCase())) {
-            return Mono.just(new AgentResult(
-                    getName(),
-                    AgentResult.Status.FAILURE,
-                    "Недопустимый приоритет: " + targetPriority,
-                    Map.of("validPriorities", validPriorities)
-            ));
+            return Mono.just(AgentResult.failure(getAgentName(),
+                    "Недопустимый приоритет: " + targetPriority));
         }
 
         BulkOperationResult result = BulkOperationResult.builder(BulkOperationResult.OperationType.PRIORITY_CHANGE)
@@ -237,17 +296,16 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
                 .metadata(Map.of("targetPriority", targetPriority.toUpperCase()))
                 .build();
 
-        return Mono.just(new AgentResult(
-                getName(),
-                AgentResult.Status.SUCCESS,
-                String.format("Приоритет %s может быть установлен для %d тест-кейсов",
-                        targetPriority, testCases.size()),
-                Map.of("result", result)
-        ));
+        return Mono.just(resultBuilder()
+                .data("result", result)
+                .data("summary", String.format("Приоритет %s может быть установлен для %d тест-кейсов",
+                        targetPriority, testCases.size()))
+                .metric("successCount", testCases.size())
+                .analyzedAt()
+                .buildWithTiming());
     }
 
     private boolean isValidStatusTransition(String from, String to) {
-        // Упрощенная логика валидации переходов статусов
         return switch (from) {
             case "DRAFT" -> !to.equals("ACTIVE");
             case "ACTIVE" -> !to.equals("DRAFT");
@@ -259,7 +317,6 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
     private double calculateSimilarity(String s1, String s2) {
         if (s1 == null || s2 == null) return 0.0;
 
-        // Упрощенная метрика схожести (Jaccard similarity для слов)
         Set<String> words1 = new HashSet<>(Arrays.asList(s1.split("\\s+")));
         Set<String> words2 = new HashSet<>(Arrays.asList(s2.split("\\s+")));
 
@@ -280,11 +337,8 @@ public class TestCaseBulkOperationsAgent extends TestCaseAgent {
     }
 
     private AgentResult createUnsupportedResult(BulkOperationResult.OperationType opType) {
-        return new AgentResult(
-                getName(),
-                AgentResult.Status.FAILURE,
-                "Операция " + opType + " не поддерживается",
-                Map.of("supportedOperations", List.of("DUPLICATE_DETECTION", "MERGE_TAGS", "STATUS_CHANGE", "PRIORITY_CHANGE"))
-        );
+        return AgentResult.failure(getAgentName(),
+                "Операция " + opType + " не поддерживается. " +
+                        "Поддерживаемые: DUPLICATE_DETECTION, MERGE_TAGS, STATUS_CHANGE, PRIORITY_CHANGE");
     }
 }

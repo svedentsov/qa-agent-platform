@@ -9,6 +9,7 @@ import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 @Table("agent_notifications")
@@ -46,7 +47,7 @@ public class AgentNotification {
     private String status;
 
     @Column("context")
-    private String context;
+    private Map<String, Object> context;
 
     @Column("action_url")
     private String actionUrl;

@@ -1,55 +1,63 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.*;
-import com.example.ragollama.agent.testanalysis.model.TestOracleReport;
-import com.example.ragollama.shared.exception.ProcessingException;
-import com.example.ragollama.shared.llm.ModelCapability;
+import com.example.ragollama.agent.AgentContext;
+import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
+import com.example.ragollama.tms.application.service.agents.skills.RequirementTracingSkill;
+import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.example.ragollama.tms.domain.model.GeneratedTestCase;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * L3 Specialist Agent для трассировки требований.
+ * <p>
+ * Мигрирован на UnifiedTmsAgent с доменом ANALYSIS.
+ * <p>
  * Анализирует сгенерированные тесты, связывает их с требованиями и находит пробелы в покрытии.
  * <p>
- * Мигрирован на UnifiedLlmClient для унифицированных LLM вызовов.
+ * Функциональность:
+ * - Построение матрицы трассировки
+ * - Выявление пробелов в покрытии
+ * - Поиск "сиротских" тестов (без привязки к требованиям)
+ * - Расчёт процента покрытия требований
  */
 @Slf4j
 @Component
-@AgentMetadata(
-        level = AgentLevel.L3,
-        category = AgentCategory.XAI,
-        tags = {"traceability", "requirements", "coverage", "test-mapping"},
-        categories = {"TESTING", "TRACEABILITY"})
-public class RequirementTracerAgent extends TestCaseAgent {
-
-    private final UnifiedLlmClient llmClient;
-    private final ObjectMapper objectMapper;
-    private final JsonExtractorUtil jsonExtractorUtil;
+@UnifiedTmsAgent.UnifiedAgentConfig(
+        domain = UnifiedTmsAgent.AgentDomain.ANALYSIS,
+        name = "requirement-tracer",
+        description = "Агент для трассировки требований и анализа покрытия тестами",
+        skills = {
+                RequirementTracingSkill.NAME,
+                "CoverageGapAnalysisSkill",
+                "TestMappingSkill"
+        },
+        defaultMode = UnifiedTmsAgent.Mode.SINGLE,
+        adaptiveEnrichment = true,
+        ragEnabled = true,
+        historyEnabled = false,
+        examplesEnabled = true)
+public class RequirementTracerAgent extends UnifiedTmsAgent {
 
     public RequirementTracerAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
-            JsonExtractorUtil jsonExtractorUtil) {
-        super(eventService);
-        this.llmClient = llmClient;
-        this.objectMapper = objectMapper;
-        this.jsonExtractorUtil = jsonExtractorUtil;
-    }
-
-    @Override
-    public AgentMetadata getMetadata() {
-        return this.getClass().getAnnotation(AgentMetadata.class);
+            JsonExtractorUtil jsonExtractorUtil,
+            Map<String, AgentSkill<?, ?>> skillRegistry,
+            Map<String, AgentTool<?, ?>> toolRegistry) {
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
     }
 
     @Override
@@ -65,31 +73,86 @@ public class RequirementTracerAgent extends TestCaseAgent {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет тестов для анализа.", Map.of()));
         }
 
-        try {
-            String testsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(generatedTests);
-            return llmClient.callWithTemplateForJson("requirement-tracer", Map.of(
-                            "requirements", requirements,
-                            "generated_tests_json", testsJson
-                    ), ModelCapability.BALANCED)
-                    .map(this::parseLlmResponse)
-                    .map(report -> new AgentResult(
-                            getName(),
-                            AgentResult.Status.SUCCESS,
-                            report.overallAssessment(),
-                            Map.of("traceabilityReport", report)
-                    ));
-        } catch (JsonProcessingException e) {
-            return Mono.just(AgentResult.failure(getAgentName(), "Ошибка сериализации тестов: " + e.getMessage()));
+        log.info("RequirementTracerAgent: трассировка требований для {} тестов", generatedTests.size());
+
+        // Конвертируем в формат для Skill
+        List<Map<String, Object>> requirementsList = parseRequirements(requirements);
+        List<Map<String, Object>> testCasesList = convertTestCases(generatedTests);
+
+        // Создаём контекст для Skill
+        RequirementTracingSkill.Context skillContext = RequirementTracingSkill.Context.of(
+                null, requirementsList, testCasesList);
+
+        // Обогащаем контекст для UnifiedTmsAgent
+        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
+        modifiedPayload.put("skillName", RequirementTracingSkill.NAME);
+        modifiedPayload.put("skillContext", skillContext);
+        modifiedPayload.put("requirementsCount", requirementsList.size());
+        modifiedPayload.put("testCasesCount", testCasesList.size());
+
+        AgentContext enrichedContext = AgentContext.builder()
+                .payload(modifiedPayload)
+                .build();
+
+        // Проверяем наличие Skill
+        if (!hasSkill(RequirementTracingSkill.NAME)) {
+            log.warn("RequirementTracingSkill not available, using fallback");
+            return executeFallback(requirements, generatedTests);
         }
+
+        // Выполняем через UnifiedTmsAgent
+        return super.doExecute(enrichedContext)
+                .onErrorResume(e -> {
+                    log.warn("RequirementTracingSkill failed, using fallback: {}", e.getMessage());
+                    return executeFallback(requirements, generatedTests);
+                });
     }
 
-    private TestOracleReport parseLlmResponse(String jsonResponse) {
-        try {
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, TestOracleReport.class);
-        } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от RequirementTracerAgent LLM: {}", jsonResponse, e);
-            throw new ProcessingException("RequirementTracerAgent LLM вернул невалидный JSON.", e);
+    /**
+     * Парсит требования в список.
+     */
+    private List<Map<String, Object>> parseRequirements(String requirements) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String[] lines = requirements.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (!line.isEmpty()) {
+                Map<String, Object> req = new HashMap<>();
+                req.put("id", "REQ-" + (i + 1));
+                req.put("description", line);
+                list.add(req);
+            }
         }
+        return list;
+    }
+
+    /**
+     * Конвертирует тест-кейсы в формат для Skill.
+     */
+    private List<Map<String, Object>> convertTestCases(List<GeneratedTestCase> tests) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (GeneratedTestCase tc : tests) {
+            Map<String, Object> map = new HashMap<>();
+            map.put("id", tc.testName());
+            map.put("title", tc.testName());
+            map.put("type", tc.testType());
+            map.put("code", tc.testCode());
+            list.add(map);
+        }
+        return list;
+    }
+
+    /**
+     * Fallback-реализация на случай отсутствия Skill.
+     */
+    private Mono<AgentResult> executeFallback(String requirements, List<GeneratedTestCase> tests) {
+        log.info("Using fallback requirement tracing for {} tests", tests.size());
+
+        return Mono.just(resultBuilder()
+                .data("message", "RequirementTracingSkill not available")
+                .data("testsCount", tests.size())
+                .data("summary", "Трассировка требований недоступна")
+                .analyzedAt()
+                .buildWithTiming());
     }
 }

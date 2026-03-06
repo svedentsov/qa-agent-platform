@@ -4,7 +4,6 @@ import com.example.ragollama.tms.domain.entity.AgentNotification;
 import com.example.ragollama.tms.domain.entity.CollaborationTimeline;
 import com.example.ragollama.tms.domain.repository.AgentNotificationRepository;
 import com.example.ragollama.tms.domain.repository.CollaborationTimelineRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,7 +27,6 @@ public class AgentCollaborationEventService {
 
     private final CollaborationTimelineRepository timelineRepository;
     private final AgentNotificationRepository notificationRepository;
-    private final ObjectMapper objectMapper;
 
     // Sink для multicast событий всем подписчикам
     private final Sinks.Many<AgentCollaborationEvent> eventSink = Sinks.many().multicast().onBackpressureBuffer();
@@ -124,7 +122,7 @@ public class AgentCollaborationEventService {
         timeline.setProjectId(event.getProjectId());
         timeline.setAgentName(event.getAgentName());
         timeline.setEventType(mapEventType(event.getEventType()).name());
-        timeline.setEventData(serializeData(event.getData()));
+        timeline.setEventData(event.getData()); // Передаём Map напрямую, конвертер обработает
         timeline.setDescription(event.getDescription());
         timeline.setRelatedAgent(event.getTargetAgent());
         timeline.setIsAiGenerated(true);
@@ -152,7 +150,7 @@ public class AgentCollaborationEventService {
         notification.setMessage(message);
         notification.setPriority(AgentNotification.Priority.NORMAL.name());
         notification.setStatus(AgentNotification.Status.PENDING.name());
-        notification.setContext(serializeData(event.getData()));
+        notification.setContext(event.getData()); // Передаём Map напрямую, конвертер обработает
         notification.setCreatedAt(OffsetDateTime.now());
 
         return notificationRepository.save(notification);
@@ -172,18 +170,6 @@ public class AgentCollaborationEventService {
             case NOTIFICATION_CREATED -> CollaborationTimeline.EventType.MENTIONED;
             case TEST_CASE_UPDATED -> CollaborationTimeline.EventType.UPDATED;
         };
-    }
-
-    private String serializeData(Map<String, Object> data) {
-        if (data == null || data.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.writeValueAsString(data);
-        } catch (Exception e) {
-            log.warn("Failed to serialize event data: {}", e.getMessage());
-            return null;
-        }
     }
 
     // ==================== Event Builder ====================
