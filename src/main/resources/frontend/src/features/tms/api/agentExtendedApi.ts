@@ -1,4 +1,4 @@
-const BASE_URL = '/api/tms/agents';
+const BASE_URL = '/api/v1/tms/agents';
 
 // Base AgentResult type
 export interface BaseAgentResult {

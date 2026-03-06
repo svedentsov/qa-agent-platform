@@ -22,6 +22,7 @@ import {
 } from '../types';
 
 const BASE_URL = '/tms';
+const TEST_CASES_URL = '/tms/test-cases';
 
 // Projects
 export const getProjects = async (): Promise<TestCaseProject[]> => {
@@ -130,7 +131,7 @@ export const generateTestCasesFromDraft = async (draftId: string, data: Generate
 
 // Test Cases
 export const getTestCase = async (id: string): Promise<TestCase> => {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get(`${TEST_CASES_URL}/${id}`);
   return response.data;
 };
 
@@ -145,22 +146,22 @@ export const getTestCasesByDraft = async (draftId: string): Promise<TestCase[]> 
 };
 
 export const createTestCase = async (data: CreateTestCaseRequest): Promise<TestCase> => {
-  const response = await api.post(BASE_URL, data);
+  const response = await api.post(TEST_CASES_URL, data);
   return response.data;
 };
 
 export const updateTestCase = async (id: string, data: UpdateTestCaseRequest): Promise<TestCase> => {
-  const response = await api.put(`${BASE_URL}/${id}`, data);
+  const response = await api.put(`${TEST_CASES_URL}/${id}`, data);
   return response.data;
 };
 
 export const reviewTestCase = async (id: string, data: ReviewRequest): Promise<TestCase> => {
-  const response = await api.post(`${BASE_URL}/${id}/review`, data);
+  const response = await api.post(`${TEST_CASES_URL}/${id}/review`, data);
   return response.data;
 };
 
 export const deleteTestCase = async (id: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete(`${TEST_CASES_URL}/${id}`);
 };
 
 // Clone Test Case
@@ -194,7 +195,7 @@ export const getPendingReviews = async (): Promise<number> => {
 };
 
 // AI Agents Integration
-const AGENTS_URL = '/agents/tests';
+const AGENTS_URL = '/tms/agents';
 
 export interface AIReviewResult {
   overallScore: number;
@@ -411,7 +412,7 @@ export const getProjectPipelineExecutions = async (
  * Запустить AI-ревью тест-кейса
  */
 export const runAgentReview = async (testCaseId: string): Promise<AgentExecution> => {
-  const response = await api.post(`${BASE_URL}/${testCaseId}/agents/review`);
+  const response = await api.post(`${AGENTS_URL}/test-cases/${testCaseId}/review`);
   return response.data;
 };
 
@@ -424,7 +425,7 @@ export const runAgentSimilar = async (
   maxResults = 10
 ): Promise<AgentExecution> => {
   const response = await api.post(
-    `${BASE_URL}/${testCaseId}/agents/similar?minSimilarity=${minSimilarity}&maxResults=${maxResults}`
+    `${AGENTS_URL}/test-cases/${testCaseId}/similar?minSimilarity=${minSimilarity}&maxResults=${maxResults}`
   );
   return response.data;
 };
@@ -433,7 +434,7 @@ export const runAgentSimilar = async (
  * Анализ приоритета тест-кейса
  */
 export const runAgentPriority = async (testCaseId: string): Promise<AgentExecution> => {
-  const response = await api.post(`${BASE_URL}/${testCaseId}/agents/priority`);
+  const response = await api.post(`${AGENTS_URL}/test-cases/${testCaseId}/priority`);
   return response.data;
 };
 
@@ -444,7 +445,7 @@ export const runAgentDependencies = async (
   testCaseId: string,
   relatedTestCaseIds: string[]
 ): Promise<AgentExecution> => {
-  const response = await api.post(`${BASE_URL}/${testCaseId}/agents/dependencies`, relatedTestCaseIds);
+  const response = await api.post(`${AGENTS_URL}/test-cases/${testCaseId}/dependencies`, relatedTestCaseIds);
   return response.data;
 };
 
@@ -456,7 +457,7 @@ export const runAgentDuplicates = async (
   threshold = 0.85
 ): Promise<AgentExecution> => {
   const response = await api.post(
-    `${BASE_URL}/projects/${projectId}/agents/duplicates?threshold=${threshold}`
+    `${AGENTS_URL}/projects/${projectId}/duplicates?threshold=${threshold}`
   );
   return response.data;
 };
@@ -465,7 +466,7 @@ export const runAgentDuplicates = async (
  * История запусков агентов для тест-кейса
  */
 export const getAgentHistory = async (testCaseId: string): Promise<AgentExecution[]> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/agents/history`);
+  const response = await api.get(`${AGENTS_URL}/test-cases/${testCaseId}/history`);
   return response.data;
 };
 

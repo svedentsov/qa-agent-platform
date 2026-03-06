@@ -15,7 +15,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/testcases/collaboration")
+@RequestMapping("/api/v1/tms/collaboration")
 @RequiredArgsConstructor
 @Tag(name = "Agent-TestCase Collaboration", description = "API для управления совместной работой агентов и тест-кейсов")
 public class AgentTestCaseCollaborationController {

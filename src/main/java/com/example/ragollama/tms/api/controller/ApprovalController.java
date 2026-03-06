@@ -34,12 +34,6 @@ public class ApprovalController {
         return approvalService.getPendingApprovals(userName);
     }
 
-    @GetMapping("/projects/{projectId}/pending")
-    @Operation(summary = "Получить ожидающие утверждения для проекта")
-    public Flux<PendingApproval> getProjectPendingApprovals(@PathVariable UUID projectId) {
-        return approvalService.getPendingApprovalsForProject(projectId);
-    }
-
     @PostMapping("/{approvalId}/approve")
     @Operation(summary = "Утвердить запрос")
     public Mono<ResponseEntity<PendingApproval>> approveRequest(

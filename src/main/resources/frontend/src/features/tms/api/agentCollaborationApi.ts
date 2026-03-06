@@ -17,7 +17,7 @@ import {
   UpdateRecommendationFeedbackRequest,
 } from '../types';
 
-const BASE_URL = '/api/tms/collaboration';
+const BASE_URL = '/api/v1/tms/collaboration';
 
 // ==================== Active Agents ====================
 

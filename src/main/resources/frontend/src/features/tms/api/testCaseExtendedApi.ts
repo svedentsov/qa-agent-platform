@@ -23,7 +23,7 @@ const BASE_URL = '/tms';
  * Добавить тест-кейс в избранное
  */
 export const addToFavorites = async (testCaseId: string): Promise<TestCaseFavorite> => {
-  const response = await api.post(`${BASE_URL}/${testCaseId}/favorites`);
+  const response = await api.post(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
   return response.data;
 };
 
@@ -31,7 +31,7 @@ export const addToFavorites = async (testCaseId: string): Promise<TestCaseFavori
  * Удалить тест-кейс из избранного
  */
 export const removeFromFavorites = async (testCaseId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${testCaseId}/favorites`);
+  await api.delete(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
 };
 
 /**
@@ -54,7 +54,7 @@ export const getUserFavoritesInProject = async (projectId: string): Promise<Test
  * Проверить, добавлен ли тест-кейс в избранное
  */
 export const checkIsFavorite = async (testCaseId: string): Promise<boolean> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/favorites/check`);
+  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/favorites/check`);
   return response.data;
 };
 

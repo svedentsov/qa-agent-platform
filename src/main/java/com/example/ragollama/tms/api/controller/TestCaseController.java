@@ -1,18 +1,7 @@
 package com.example.ragollama.tms.api.controller;
 
-import com.example.ragollama.tms.api.dto.AnalyticsDto.DashboardResponse;
-import com.example.ragollama.tms.api.dto.AnalyticsDto.ProjectAnalyticsResponse;
-import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationRequest;
-import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationResponse;
-import com.example.ragollama.tms.api.dto.CloneDto.CloneRequest;
-import com.example.ragollama.tms.api.dto.CloneDto.CloneResponse;
-import com.example.ragollama.tms.api.dto.FavoriteDto.FavoriteResponse;
-import com.example.ragollama.tms.api.dto.LabelDto.LabelRequest;
-import com.example.ragollama.tms.api.dto.LabelDto.LabelResponse;
-import com.example.ragollama.tms.api.dto.QuickEditDto.QuickEditRequest;
-import com.example.ragollama.tms.api.dto.QuickEditDto.QuickEditResponse;
-import com.example.ragollama.tms.api.dto.SavedFilterDto.SavedFilterRequest;
-import com.example.ragollama.tms.api.dto.SavedFilterDto.SavedFilterResponse;
+import com.example.ragollama.agent.orchestration.model.PendingApproval;
+import com.example.ragollama.tms.api.dto.*;
 import com.example.ragollama.tms.application.service.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,34 +18,95 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 /**
- * REST контроллер для расширенного функционала тест-кейсов.
+ * REST контроллер для управления тест-кейсами.
+ * Объединяет CRUD операции, расширенный функционал, аналитику и workflow.
  */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/tms")
 @RequiredArgsConstructor
-@Tag(name = "Test Case Extended", description = "Расширенный API для управления тест-кейсами")
-public class TestCaseExtendedController {
+@Tag(name = "Test Case Management", description = "API для управления тест-кейсами")
+public class TestCaseController {
 
+    private final TestCaseCrudService testCaseCrudService;
     private final FavoriteService favoriteService;
     private final FilterService filterService;
     private final LabelService labelService;
     private final BulkOperationService bulkOperationService;
     private final TestCaseAnalyticsService analyticsService;
     private final CloneService cloneService;
+    private final WorkflowQueryService workflowQueryService;
+    private final TestCaseApprovalService approvalService;
+
+    // ==================== CRUD Operations ====================
+
+    @PostMapping("/test-cases")
+    @Operation(summary = "Создать тест-кейс")
+    public Mono<ResponseEntity<TestCaseResponse>> createTestCase(
+            @Valid @RequestBody CreateTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.createTestCase(request, userName)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
+    }
+
+    @GetMapping("/test-cases/{id}")
+    @Operation(summary = "Получить тест-кейс по ID")
+    public Mono<ResponseEntity<TestCaseResponse>> getTestCase(@PathVariable UUID id) {
+        return testCaseCrudService.getTestCase(id)
+                .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/projects/{projectId}/test-cases")
+    @Operation(summary = "Получить тест-кейсы проекта")
+    public Flux<TestCaseResponse> getTestCasesByProject(@PathVariable UUID projectId) {
+        return testCaseCrudService.getTestCasesByProject(projectId);
+    }
+
+    @GetMapping("/drafts/{draftId}/test-cases")
+    @Operation(summary = "Получить тест-кейсы, созданные из черновика")
+    public Flux<TestCaseResponse> getTestCasesByDraft(@PathVariable UUID draftId) {
+        return testCaseCrudService.getTestCasesByDraft(draftId);
+    }
+
+    @PutMapping("/test-cases/{id}")
+    @Operation(summary = "Обновить тест-кейс")
+    public Mono<ResponseEntity<TestCaseResponse>> updateTestCase(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.updateTestCase(id, request, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/test-cases/{id}/review")
+    @Operation(summary = "Ревью тест-кейса (финальное одобрение)")
+    public Mono<ResponseEntity<TestCaseResponse>> reviewTestCase(
+            @PathVariable UUID id,
+            @Valid @RequestBody ReviewTestCaseRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.reviewTestCase(id, request, userName)
+                .map(ResponseEntity::ok);
+    }
+
+    @DeleteMapping("/test-cases/{id}")
+    @Operation(summary = "Удалить тест-кейс")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> deleteTestCase(@PathVariable UUID id) {
+        return testCaseCrudService.deleteTestCase(id);
+    }
 
     // ==================== Favorites ====================
 
-    @PostMapping("/{testCaseId}/favorites")
+    @PostMapping("/test-cases/{testCaseId}/favorites")
     @Operation(summary = "Добавить тест-кейс в избранное")
-    public Mono<ResponseEntity<FavoriteResponse>> addToFavorites(
+    public Mono<ResponseEntity<FavoriteDto.FavoriteResponse>> addToFavorites(
             @PathVariable UUID testCaseId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return favoriteService.addToFavorites(testCaseId, userName)
                 .map(ResponseEntity::ok);
     }
 
-    @DeleteMapping("/{testCaseId}/favorites")
+    @DeleteMapping("/test-cases/{testCaseId}/favorites")
     @Operation(summary = "Удалить тест-кейс из избранного")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> removeFromFavorites(
@@ -67,20 +117,20 @@ public class TestCaseExtendedController {
 
     @GetMapping("/favorites")
     @Operation(summary = "Получить избранные тест-кейсы пользователя")
-    public Flux<FavoriteResponse> getUserFavorites(
+    public Flux<FavoriteDto.FavoriteResponse> getUserFavorites(
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return favoriteService.getUserFavorites(userName);
     }
 
     @GetMapping("/projects/{projectId}/favorites")
     @Operation(summary = "Получить избранные тест-кейсы пользователя в проекте")
-    public Flux<FavoriteResponse> getUserFavoritesInProject(
+    public Flux<FavoriteDto.FavoriteResponse> getUserFavoritesInProject(
             @PathVariable UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return favoriteService.getUserFavoritesInProject(projectId, userName);
     }
 
-    @GetMapping("/{testCaseId}/favorites/check")
+    @GetMapping("/test-cases/{testCaseId}/favorites/check")
     @Operation(summary = "Проверить, добавлен ли тест-кейс в избранное")
     public Mono<ResponseEntity<Boolean>> checkFavorite(
             @PathVariable UUID testCaseId,
@@ -93,8 +143,8 @@ public class TestCaseExtendedController {
 
     @PostMapping("/filters")
     @Operation(summary = "Сохранить фильтр")
-    public Mono<ResponseEntity<SavedFilterResponse>> saveFilter(
-            @Valid @RequestBody SavedFilterRequest request,
+    public Mono<ResponseEntity<SavedFilterDto.SavedFilterResponse>> saveFilter(
+            @Valid @RequestBody SavedFilterDto.SavedFilterRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return filterService.saveFilter(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
@@ -102,14 +152,14 @@ public class TestCaseExtendedController {
 
     @GetMapping("/filters")
     @Operation(summary = "Получить сохранённые фильтры пользователя")
-    public Flux<SavedFilterResponse> getUserFilters(
+    public Flux<SavedFilterDto.SavedFilterResponse> getUserFilters(
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return filterService.getAvailableFilters(null, userName);
     }
 
     @GetMapping("/projects/{projectId}/filters")
     @Operation(summary = "Получить фильтры проекта")
-    public Flux<SavedFilterResponse> getProjectFilters(
+    public Flux<SavedFilterDto.SavedFilterResponse> getProjectFilters(
             @PathVariable UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return filterService.getAvailableFilters(projectId, userName);
@@ -128,9 +178,9 @@ public class TestCaseExtendedController {
 
     @PostMapping("/projects/{projectId}/labels")
     @Operation(summary = "Создать лейбл")
-    public Mono<ResponseEntity<LabelResponse>> createLabel(
+    public Mono<ResponseEntity<LabelDto.LabelResponse>> createLabel(
             @PathVariable UUID projectId,
-            @Valid @RequestBody LabelRequest request,
+            @Valid @RequestBody LabelDto.LabelRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return labelService.createLabel(projectId, request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
@@ -138,15 +188,15 @@ public class TestCaseExtendedController {
 
     @GetMapping("/projects/{projectId}/labels")
     @Operation(summary = "Получить лейблы проекта")
-    public Flux<LabelResponse> getProjectLabels(@PathVariable UUID projectId) {
+    public Flux<LabelDto.LabelResponse> getProjectLabels(@PathVariable UUID projectId) {
         return labelService.getProjectLabels(projectId);
     }
 
     @PutMapping("/labels/{labelId}")
     @Operation(summary = "Обновить лейбл")
-    public Mono<ResponseEntity<LabelResponse>> updateLabel(
+    public Mono<ResponseEntity<LabelDto.LabelResponse>> updateLabel(
             @PathVariable UUID labelId,
-            @Valid @RequestBody LabelRequest request) {
+            @Valid @RequestBody LabelDto.LabelRequest request) {
         return labelService.updateLabel(labelId, request)
                 .map(ResponseEntity::ok);
     }
@@ -164,9 +214,9 @@ public class TestCaseExtendedController {
 
     @PostMapping("/projects/{projectId}/bulk")
     @Operation(summary = "Выполнить массовую операцию")
-    public Mono<ResponseEntity<BulkOperationResponse>> executeBulkOperation(
+    public Mono<ResponseEntity<BulkOperationDto.BulkOperationResponse>> executeBulkOperation(
             @PathVariable UUID projectId,
-            @Valid @RequestBody BulkOperationRequest request,
+            @Valid @RequestBody BulkOperationDto.BulkOperationRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         log.info("Bulk operation {} on {} test cases by {}",
                 request.operationType(), request.targetIds().size(), userName);
@@ -176,7 +226,7 @@ public class TestCaseExtendedController {
 
     @GetMapping("/bulk/{operationId}")
     @Operation(summary = "Получить статус операции")
-    public Mono<ResponseEntity<BulkOperationResponse>> getOperationStatus(@PathVariable UUID operationId) {
+    public Mono<ResponseEntity<BulkOperationDto.BulkOperationResponse>> getOperationStatus(@PathVariable UUID operationId) {
         return bulkOperationService.getOperationStatus(operationId)
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
@@ -184,7 +234,7 @@ public class TestCaseExtendedController {
 
     @GetMapping("/projects/{projectId}/bulk/history")
     @Operation(summary = "Получить историю массовых операций")
-    public Flux<BulkOperationResponse> getOperationHistory(@PathVariable UUID projectId) {
+    public Flux<BulkOperationDto.BulkOperationResponse> getOperationHistory(@PathVariable UUID projectId) {
         return bulkOperationService.getOperationHistory(projectId);
     }
 
@@ -192,8 +242,8 @@ public class TestCaseExtendedController {
 
     @PostMapping("/clone")
     @Operation(summary = "Клонировать тест-кейс")
-    public Mono<ResponseEntity<CloneResponse>> cloneTestCase(
-            @Valid @RequestBody CloneRequest request,
+    public Mono<ResponseEntity<CloneDto.CloneResponse>> cloneTestCase(
+            @Valid @RequestBody CloneDto.CloneRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         log.info("Cloning test case {} by {}", request.sourceTestCaseId(), userName);
         return cloneService.cloneTestCase(request, userName)
@@ -204,8 +254,8 @@ public class TestCaseExtendedController {
 
     @PatchMapping("/quick-edit")
     @Operation(summary = "Быстрое редактирование поля тест-кейса")
-    public Mono<ResponseEntity<QuickEditResponse>> quickEdit(
-            @Valid @RequestBody QuickEditRequest request,
+    public Mono<ResponseEntity<QuickEditDto.QuickEditResponse>> quickEdit(
+            @Valid @RequestBody QuickEditDto.QuickEditRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return cloneService.quickEdit(request, userName)
                 .map(ResponseEntity::ok);
@@ -215,17 +265,35 @@ public class TestCaseExtendedController {
 
     @GetMapping("/projects/{projectId}/analytics")
     @Operation(summary = "Получить аналитику проекта")
-    public Mono<ResponseEntity<ProjectAnalyticsResponse>> getProjectAnalytics(@PathVariable UUID projectId) {
+    public Mono<ResponseEntity<AnalyticsDto.ProjectAnalyticsResponse>> getProjectAnalytics(@PathVariable UUID projectId) {
         return analyticsService.getProjectAnalytics(projectId)
                 .map(ResponseEntity::ok);
     }
 
     @GetMapping("/projects/{projectId}/dashboard")
     @Operation(summary = "Получить данные для дашборда")
-    public Mono<ResponseEntity<DashboardResponse>> getDashboardData(
+    public Mono<ResponseEntity<AnalyticsDto.DashboardResponse>> getDashboardData(
             @PathVariable UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
         return analyticsService.getDashboard(projectId, userName)
                 .map(ResponseEntity::ok);
+    }
+
+    // ==================== Workflow ====================
+
+    @GetMapping("/pending-reviews")
+    @Operation(summary = "Получить количество ожидающих ревью")
+    public Mono<ResponseEntity<Long>> getPendingReviews(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return workflowQueryService.countPendingReviews(userName)
+                .map(ResponseEntity::ok);
+    }
+
+    // ==================== Project Approvals ====================
+
+    @GetMapping("/projects/{projectId}/approvals/pending")
+    @Operation(summary = "Получить ожидающие утверждения для проекта")
+    public Flux<com.example.ragollama.agent.orchestration.model.PendingApproval> getProjectPendingApprovals(@PathVariable UUID projectId) {
+        return approvalService.getPendingApprovalsForProject(projectId);
     }
 }
