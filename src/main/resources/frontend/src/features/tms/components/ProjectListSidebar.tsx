@@ -126,20 +126,11 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
             // Prevent duplicate requests
             const requestKey = projectIds.join(',');
             if (lastReorderRef.current === requestKey) {
-                console.log('Skipping duplicate reorder request:', requestKey);
                 return;
             }
             lastReorderRef.current = requestKey;
             
-            console.log('Reordering projects:', projectIds);
-            try {
-                await api.reorderProjects(projectIds);
-                console.log('Reorder success');
-            } catch (err) {
-                console.error('Reorder failed:', err);
-                lastReorderRef.current = ''; // Reset on error to allow retry
-                throw err;
-            }
+            await api.reorderProjects(projectIds);
         },
         onSuccess: () => {
             lastReorderRef.current = '';
@@ -147,7 +138,6 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
             queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
         },
         onError: (error: any) => {
-            console.error('Reorder error details:', error);
             lastReorderRef.current = '';
             const message = error?.responseBody?.message || error?.message || 'Неизвестная ошибка';
             toast.error(`Ошибка сохранения порядка: ${message}`);

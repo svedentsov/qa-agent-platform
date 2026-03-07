@@ -19,7 +19,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "app.integrations.scheduler.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.integrations.scheduler.enabled", havingValue = "true", matchIfMissing = false)
 public class IntegrationSyncScheduler {
 
     private final IntegrationRepository integrationRepository;

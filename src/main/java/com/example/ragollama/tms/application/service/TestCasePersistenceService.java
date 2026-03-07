@@ -1,10 +1,13 @@
 package com.example.ragollama.tms.application.service;
 
+import com.example.ragollama.tms.api.dto.TestCaseStep;
 import com.example.ragollama.tms.domain.entity.TestCase;
 import com.example.ragollama.tms.domain.model.Priority;
 import com.example.ragollama.tms.domain.model.TestCaseStatus;
 import com.example.ragollama.tms.domain.model.TestType;
 import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -34,6 +38,7 @@ import java.util.UUID;
 public class TestCasePersistenceService {
 
     private final TestCaseRepository testCaseRepository;
+    private final ObjectMapper objectMapper;
 
     /**
      * Сохраняет черновики тест-кейсов по одному с логированием.
@@ -136,6 +141,147 @@ public class TestCasePersistenceService {
         }
     }
 
+    // ==================== Detail & Enrichment Methods ====================
+
+    /**
+     * Сохраняет детальный тест-кейс из данных LLM.
+     * <p>
+     * Используется TestCaseDetailSkill для сохранения
+     * детализированных тест-кейсов из черновиков.
+     *
+     * @param data       данные тест-кейса от LLM
+     * @param projectId  ID проекта
+     * @param sourceId   ID источника
+     * @param draftId    ID черновика
+     * @param createdBy  кто создал
+     * @return сохранённый тест-кейс
+     */
+    public Mono<TestCase> saveDetailedTestCase(
+            DetailedTestCaseData data,
+            UUID projectId,
+            UUID sourceId,
+            UUID draftId,
+            String createdBy) {
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        try {
+            String stepsJson = objectMapper.writeValueAsString(data.steps());
+            String testDataJson = objectMapper.writeValueAsString(data.testData());
+
+            TestCase testCase = TestCase.builder()
+                    .projectId(projectId)
+                    .sourceId(sourceId)
+                    .checklistDraftId(draftId)
+                    .title(data.title())
+                    .description(data.description())
+                    .type(data.type())
+                    .priority(data.priority())
+                    .status(TestCaseStatus.DRAFT)
+                    .preconditions(data.preconditions())
+                    .stepsJson(Json.of(stepsJson))
+                    .expectedResult(data.expectedResult())
+                    .testDataJson(Json.of(testDataJson))
+                    .automated(false)
+                    .createdBy(createdBy != null ? createdBy : "test-case-detail-skill")
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            return testCaseRepository.save(testCase)
+                    .doOnSuccess(saved -> log.info("✓ Сохранён детальный тест-кейс: '{}' [{}]", 
+                            saved.getTitle(), saved.getType()))
+                    .doOnError(e -> log.error("✗ Ошибка сохранения тест-кейса '{}': {}", 
+                            data.title(), e.getMessage()));
+
+        } catch (JsonProcessingException e) {
+            log.error("Ошибка сериализации JSON: {}", e.getMessage());
+            return Mono.error(new RuntimeException("Ошибка сериализации JSON", e));
+        }
+    }
+
+    /**
+     * Обновляет существующий тест-кейс данными обогащения.
+     * <p>
+     * Используется TestCaseEnrichmentSkill для обновления
+     * тест-кейсов детальными шагами.
+     *
+     * @param testCaseId ID тест-кейса
+     * @param data       данные обогащения
+     * @return обновлённый тест-кейс
+     */
+    public Mono<TestCase> updateTestCase(
+            UUID testCaseId,
+            EnrichedTestCaseData data) {
+
+        return testCaseRepository.findById(testCaseId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
+                .map(testCase -> {
+                    // Обновляем только пустые поля (сохраняем существующие значения)
+                    if (testCase.getDescription() == null || testCase.getDescription().isBlank()) {
+                        testCase.setDescription(data.description());
+                    }
+                    if (testCase.getPreconditions() == null || testCase.getPreconditions().isBlank()) {
+                        testCase.setPreconditions(data.preconditions());
+                    }
+                    if (testCase.getExpectedResult() == null || testCase.getExpectedResult().isBlank()) {
+                        testCase.setExpectedResult(data.expectedResult());
+                    }
+
+                    // Шаги обновляем всегда (основная цель обогащения)
+                    if (data.steps() != null && !data.steps().isEmpty()) {
+                        try {
+                            String stepsJson = objectMapper.writeValueAsString(data.steps());
+                            testCase.setStepsJson(Json.of(stepsJson));
+                        } catch (JsonProcessingException e) {
+                            log.warn("Ошибка сериализации шагов: {}", e.getMessage());
+                        }
+                    }
+
+                    testCase.setUpdatedAt(OffsetDateTime.now());
+                    return testCase;
+                })
+                .flatMap(testCaseRepository::save)
+                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}'", saved.getTitle()))
+                .doOnError(e -> log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage()));
+    }
+
+    /**
+     * Пакетное сохранение детальных тест-кейсов.
+     *
+     * @param dataList   список данных тест-кейсов
+     * @param projectId  ID проекта
+     * @param sourceId   ID источника
+     * @param draftId    ID черновика
+     * @param createdBy  кто создал
+     * @return список сохранённых тест-кейсов
+     */
+    public Mono<List<TestCase>> saveDetailedTestCases(
+            List<DetailedTestCaseData> dataList,
+            UUID projectId,
+            UUID sourceId,
+            UUID draftId,
+            String createdBy) {
+
+        if (dataList == null || dataList.isEmpty()) {
+            return Mono.just(List.of());
+        }
+
+        log.info("Сохранение {} детальных тест-кейсов для draft={}", dataList.size(), draftId);
+
+        return Flux.fromIterable(dataList)
+                .index()
+                .flatMap(tuple -> {
+                    long index = tuple.getT1() + 1;
+                    DetailedTestCaseData data = tuple.getT2();
+                    return saveDetailedTestCase(data, projectId, sourceId, draftId, createdBy)
+                            .doOnSuccess(saved -> log.info("[{}/{}] Сохранён: '{}'", 
+                                    index, dataList.size(), saved.getTitle()));
+                })
+                .collectList()
+                .doOnNext(saved -> log.info("Успешно сохранено {} тест-кейсов", saved.size()));
+    }
+
     // ==================== DTO ====================
 
     /**
@@ -160,6 +306,67 @@ public class TestCasePersistenceService {
          */
         public static DraftItem withId(String id, String title, String description, String priority, String type) {
             return new DraftItem(id, title, description, priority, type);
+        }
+    }
+
+    /**
+     * Данные детального тест-кейса для сохранения.
+     * <p>
+     * Используется TestCaseDetailSkill.
+     */
+    public record DetailedTestCaseData(
+            String title,
+            String description,
+            TestType type,
+            Priority priority,
+            String preconditions,
+            List<TestCaseStep> steps,
+            String expectedResult,
+            Map<String, Object> testData
+    ) {
+        /**
+         * Создаёт данные с обязательными полями.
+         */
+        public static DetailedTestCaseData of(
+                String title,
+                String description,
+                TestType type,
+                Priority priority,
+                String preconditions,
+                List<TestCaseStep> steps,
+                String expectedResult) {
+            return new DetailedTestCaseData(title, description, type, priority, 
+                    preconditions, steps, expectedResult, Map.of());
+        }
+    }
+
+    /**
+     * Данные обогащения тест-кейса.
+     * <p>
+     * Используется TestCaseEnrichmentSkill.
+     */
+    public record EnrichedTestCaseData(
+            String description,
+            String preconditions,
+            List<TestCaseStep> steps,
+            String expectedResult
+    ) {
+        /**
+         * Создаёт данные обогащения с шагами.
+         */
+        public static EnrichedTestCaseData withSteps(List<TestCaseStep> steps) {
+            return new EnrichedTestCaseData(null, null, steps, null);
+        }
+
+        /**
+         * Создаёт полные данные обогащения.
+         */
+        public static EnrichedTestCaseData full(
+                String description,
+                String preconditions,
+                List<TestCaseStep> steps,
+                String expectedResult) {
+            return new EnrichedTestCaseData(description, preconditions, steps, expectedResult);
         }
     }
 }

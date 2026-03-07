@@ -35,6 +35,39 @@
   box-sizing: border-box;
 }
 
+/* Overlay scrollbar - не занимает место, появляется поверх контента */
+.scrollableContent::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scrollableContent::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollableContent::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.scrollableContent:hover::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+}
+
+.scrollableContent::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Firefox - thin scrollbar */
+.scrollableContent {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.scrollableContent:hover {
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+
 /* No selection state */
 .noSelection {
   display: flex;
