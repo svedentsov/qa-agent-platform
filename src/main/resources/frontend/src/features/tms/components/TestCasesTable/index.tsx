@@ -1,5 +1,4 @@
-import React, { useMemo, useCallback, useState, useEffect } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import React, { useMemo, useCallback, useEffect } from 'react';
 import { TestCase } from '../../types';
 import {
   DataTable,
@@ -13,7 +12,6 @@ import {
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { StatusBadge } from '../StatusBadge';
 import styles from '../../../../components/table/styles/Table.module.css';
-import tableStyles from './TestCasesTable.module.css';
 
 interface TestCasesTableProps {
   testCases: TestCase[];
@@ -165,22 +163,26 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         render: (testCase: TestCase) => {
           switch (col.key) {
             case 'title':
-              const isDetailing = detailingIds?.has(testCase.id);
               return (
                 <div className={styles.titleCell}>
-                  {isDetailing && (
-                    <Loader2 className={styles.detailingSpinner} size={14} />
-                  )}
                   <a 
-                    href={`/tms/${testCase.id}`} 
-                    className={`${styles.titleLink} ${isDetailing ? styles.detailing : ''}`}
+                    href={`/tms/${testCase.id}/edit`} 
+                    className={styles.titleLink}
                     title={testCase.title}
                     onClick={(e) => {
+                      // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
                       if (e.ctrlKey || e.metaKey) {
                         return;
                       }
                       e.preventDefault();
                       onEdit(testCase);
+                    }}
+                    onMouseDown={(e) => {
+                      // Средняя кнопка мыши (button === 1)
+                      if (e.button === 1) {
+                        e.preventDefault();
+                        window.open(`/tms/${testCase.id}/edit`, '_blank');
+                      }
                     }}
                   >
                     {testCase.title}
@@ -266,6 +268,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       onSort={handleSort}
       columnSettings={columnSettings}
       emptyMessage="Тест-кейсы не найдены"
+      detailingIds={detailingIds}
     />
   );
 };

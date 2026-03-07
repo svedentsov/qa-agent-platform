@@ -56,24 +56,34 @@ public class PipelineEventStreamController {
     /**
      * SSE поток всех событий пайплайнов пользователя.
      * Полезно для отображения уведомлений о всех запущенных пайплайнах.
+     * 
+     * Примечание: EventSource не поддерживает заголовки, поэтому userName можно передать
+     * через query parameter или заголовок.
      *
-     * @param userName имя пользователя (из заголовка)
+     * @param userName имя пользователя (из заголовка или query parameter)
      * @return поток всех событий пайплайнов
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "SSE поток всех событий пайплайнов",
-               description = "Возвращает все события пайплайнов пользователя в реальном времени")
+               description = "Возвращает все события пайплайнов пользователя в реальном времени. " +
+                            "EventSource не поддерживает заголовки, используйте query parameter ?userName=xxx")
     public Flux<PipelineExecutionEvent> streamUserEvents(
+            @Parameter(description = "Имя пользователя (можно передать через query parameter)") 
+            @RequestParam(value = "userName", required = false) String userNameParam,
             @Parameter(hidden = true) 
-            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @RequestHeader(value = "X-User-Name", required = false) String userNameHeader) {
         
-        log.debug("User {} subscribed to all pipeline events", userName);
+        // Приоритет: query parameter > header > default
+        String userName = userNameParam != null ? userNameParam : 
+                          userNameHeader != null ? userNameHeader : "system";
+        
+        log.info("User '{}' subscribed to all pipeline events stream", userName);
         
         return eventService.getUserEventStream(userName)
                 .doOnNext(event -> log.debug("SSE user event sent: {} to user {}", 
                         event.type(), userName))
-                .doOnCancel(() -> log.debug("User {} unsubscribed from events", userName))
-                .doOnError(e -> log.error("User event stream error for {}: {}", 
+                .doOnCancel(() -> log.info("User '{}' unsubscribed from events stream", userName))
+                .doOnError(e -> log.error("User event stream error for '{}': {}", 
                         userName, e.getMessage()));
     }
 

@@ -159,6 +159,12 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
     Mono<Integer> archiveDocument(UUID id);
 
     /**
+     * Обновить название документа
+     */
+    @Query("UPDATE document_registry SET title = :title, updated_at = NOW() WHERE id = :id")
+    Mono<Integer> updateTitle(UUID id, String title);
+
+    /**
      * Пометить документ как устаревший
      */
     @Query("UPDATE document_registry SET status = 'DEPRECATED', updated_at = NOW() WHERE id = :id")

@@ -80,6 +80,7 @@ export interface TableRowProps<T = unknown> {
   onDelete?: (item: T) => void;
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
+  isDetailing?: boolean;
 }
 
 export interface TableColumnSettingsProps {
@@ -133,6 +134,7 @@ export interface DataTableProps<T = unknown> {
   isLoading?: boolean;
   emptyMessage?: string;
   className?: string;
+  detailingIds?: Set<string>;
 }
 
 // Ширина столбца с чекбоксом (18px чекбокс + 16px отступы с каждой стороны = 50px)

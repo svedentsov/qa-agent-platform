@@ -4,6 +4,7 @@ import { api } from '../api';
 import { ChatSession } from '../types';
 import { useRouter } from './useRouter';
 import { useSessionStore } from '../state/sessionStore';
+import { useRef } from 'react';
 
 const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 
@@ -86,6 +87,42 @@ export function useChatSessions(searchTerm?: string) {
         },
     });
 
+    // Track last reorder request to prevent duplicates
+    const lastReorderRef = useRef<string>('');
+
+    const reorderChatsMutation = useMutation({
+        mutationFn: async (sessionIds: string[]) => {
+            // Prevent duplicate requests
+            const requestKey = sessionIds.join(',');
+            if (lastReorderRef.current === requestKey) {
+                console.log('Skipping duplicate reorder request:', requestKey);
+                return;
+            }
+            lastReorderRef.current = requestKey;
+            
+            console.log('Reordering chats:', sessionIds);
+            try {
+                await api.reorderChats(sessionIds);
+                console.log('Reorder success');
+            } catch (err) {
+                console.error('Reorder failed:', err);
+                lastReorderRef.current = ''; // Reset on error to allow retry
+                throw err;
+            }
+        },
+        onSuccess: () => {
+            lastReorderRef.current = '';
+            toast.success('Порядок чатов сохранён');
+            queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+        },
+        onError: (error: any) => {
+            console.error('Reorder error details:', error);
+            lastReorderRef.current = '';
+            const message = error?.responseBody?.message || error?.message || 'Неизвестная ошибка';
+            toast.error(`Ошибка сохранения порядка: ${message}`);
+        },
+    });
+
     return {
         sessions: data ?? [],
         ...queryInfo,
@@ -93,5 +130,6 @@ export function useChatSessions(searchTerm?: string) {
         deleteChat: deleteChatMutation.mutate,
         renameChat: renameChatMutation.mutate,
         setActiveBranch: setActiveBranchMutation.mutate,
+        reorderChats: reorderChatsMutation.mutate,
     };
 }

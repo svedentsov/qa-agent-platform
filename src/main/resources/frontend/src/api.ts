@@ -226,6 +226,10 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({parentMessageId: params.parentId, activeChildId: params.childId})
     })),
+    reorderChats: (sessionIds: string[]) => handleApi(() => apiClientVoid('/chats/reorder', {
+        method: 'PUT',
+        body: JSON.stringify(sessionIds)
+    })),
 
     getFiles: (params: { page: number; size: number; sort: string; direction: string; query: string }) => {
         const queryParams = new URLSearchParams({

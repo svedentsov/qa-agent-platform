@@ -113,6 +113,9 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         return testCaseRepository.findById(testCaseId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
                 .flatMap(testCase -> {
+                    // Запоминаем исходное время обновления для отслеживания изменений
+                    OffsetDateTime originalUpdatedAt = testCase.getUpdatedAt();
+                    
                     // Загружаем связанные файлы
                     return loadLinkedFilesContent(testCaseId)
                             .collectList()
@@ -121,9 +124,21 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                                 String prompt = buildEnrichmentPrompt(testCase, documents);
                                 return llmClient.callForJson(prompt, ModelCapability.BALANCED)
                                         .flatMap(response -> updateTestCase(testCase, response))
-                                        .flatMap(updated -> testCaseRepository.save(updated)
-                                                .doOnSuccess(saved -> log.info("[{}/{}] Сохранен тест-кейс '{}'",
-                                                        index, total, saved.getTitle())));
+                                        .flatMap(updated -> {
+                                            // Проверяем, были ли изменения (updatedAt изменился)
+                                            boolean wasUpdated = updated.getUpdatedAt() != null 
+                                                    && !updated.getUpdatedAt().equals(originalUpdatedAt);
+                                            
+                                            if (wasUpdated) {
+                                                return testCaseRepository.save(updated)
+                                                        .doOnSuccess(saved -> log.info("[{}/{}] Сохранен тест-кейс '{}'",
+                                                                index, total, saved.getTitle()));
+                                            } else {
+                                                log.info("[{}/{}] Тест-кейс '{}' не изменён (пустой ответ LLM)",
+                                                        index, total, updated.getTitle());
+                                                return Mono.just(updated);
+                                            }
+                                        });
                             });
                 });
     }
@@ -288,10 +303,14 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         }
 
         prompt.append("## Задача:\n");
-        prompt.append("Создай или обогати детальный тест-кейс в формате JSON:\n");
+        prompt.append("Создай или обогати детальный тест-кейс в формате JSON.\n\n");
+
+        prompt.append("ВАЖНО: Ответ должен быть ОДНИМ JSON ОБЪЕКТОМ (не массив!).\n\n");
+
+        prompt.append("Требуемый формат ответа:\n");
         prompt.append("```json\n");
         prompt.append("{\n");
-        prompt.append("  \"title\": \"Полное название тест-кейса (можно улучшить существующее)\",\n");
+        prompt.append("  \"title\": \"Полное название тест-кейса\",\n");
         prompt.append("  \"description\": \"Детальное описание что и зачем проверяем\",\n");
         prompt.append("  \"preconditions\": [\"Предусловие 1\", \"Предусловие 2\"],\n");
         prompt.append("  \"steps\": [\n");
@@ -312,7 +331,11 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         prompt.append("4. Предусловия должны включать все необходимые настройки\n");
         prompt.append("5. Если существующие шаги уже хороши - можно их улучшить или дополнить\n\n");
 
-        prompt.append("Верни только JSON объект без дополнительного текста.");
+        prompt.append("КРИТИЧЕСКИ ВАЖНО:\n");
+        prompt.append("- Верни ТОЛЬКО один JSON объект (не массив!)\n");
+        prompt.append("- Объект должен начинаться с { и заканчиваться }\n");
+        prompt.append("- Не возвращай массив строк или массив объектов\n");
+        prompt.append("- Не добавляй никакого текста до или после JSON\n");
 
         return prompt.toString();
     }
@@ -320,13 +343,31 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
     /**
      * Обновляет тест-кейс на основе ответа LLM.
      * Сохраняет существующие значения полей, если они были заполнены.
+     * 
+     * @return Pair of (TestCase, wasUpdated) - тест-кейс и флаг, были ли изменения
      */
     @SuppressWarnings("unchecked")
     private Mono<TestCase> updateTestCase(TestCase testCase, String jsonResponse) {
         try {
+            // Логируем сырой ответ для диагностики
+            log.debug("Сырой ответ LLM (первые 500 символов): {}", 
+                    jsonResponse != null && jsonResponse.length() > 500 
+                            ? jsonResponse.substring(0, 500) + "..." 
+                            : jsonResponse);
+            
+            // Проверяем на пустой или null ответ
+            if (jsonResponse == null || jsonResponse.isBlank()) {
+                log.warn("LLM вернул пустой ответ для тест-кейса {}. Пропускаем обновление.", testCase.getId());
+                return Mono.just(testCase);
+            }
+            
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
-                throw new IllegalArgumentException("Не найден JSON блок в ответе LLM");
+                log.warn("Не найден JSON блок в ответе LLM для тест-кейса {}. Ответ: {}", 
+                        testCase.getId(), 
+                        jsonResponse.length() > 200 ? jsonResponse.substring(0, 200) + "..." : jsonResponse);
+                // Возвращаем тест-кейс без изменений вместо ошибки
+                return Mono.just(testCase);
             }
 
             // Парсим JSON - может быть объектом или массивом
@@ -343,13 +384,17 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     // Массив объектов - берём первый элемент
                     tcData = objectMapper.convertValue(firstElement, new TypeReference<Map<String, Object>>() {});
                     log.debug("LLM вернул массив объектов, берём первый элемент");
+                } else if (firstElement.isTextual() || firstElement.isValueNode()) {
+                    // Массив строк - интерпретируем как список шагов
+                    log.info("LLM вернул массив строк, интерпретируем как список шагов тест-кейса");
+                    tcData = convertStringArrayToTestCase(rootNode, testCase);
                 } else {
-                    // Массив строк или других примитивов - это некорректный формат
+                    // Другой некорректный формат
                     log.warn("LLM вернул массив не-объектов: {}. Пробуем распарсить как объект.", 
                             firstElement.getNodeType());
                     throw new IllegalArgumentException(
-                            "LLM вернул некорректный формат: массив строк вместо объекта тест-кейса. " +
-                            "Первый элемент: " + firstElement.asText());
+                            "LLM вернул некорректный формат: массив неизвестного типа вместо объекта тест-кейса. " +
+                            "Тип первого элемента: " + firstElement.getNodeType());
                 }
             } else {
                 tcData = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
@@ -419,6 +464,44 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
     }
 
     // ==================== Parsing Helpers ====================
+
+    /**
+     * Конвертирует массив строк (шагов) в структуру объекта тест-кейса.
+     * Используется когда LLM возвращает только список шагов вместо полного объекта.
+     */
+    private Map<String, Object> convertStringArrayToTestCase(
+            com.fasterxml.jackson.databind.JsonNode arrayNode, 
+            TestCase existingTestCase) {
+        
+        Map<String, Object> tcData = new LinkedHashMap<>();
+        
+        // Сохраняем существующий title
+        tcData.put("title", existingTestCase.getTitle());
+        
+        // Сохраняем существующее description
+        tcData.put("description", existingTestCase.getDescription());
+        
+        // Сохраняем существующие preconditions
+        tcData.put("preconditions", List.of());
+        
+        // Конвертируем массив строк в шаги
+        List<Map<String, String>> steps = new ArrayList<>();
+        for (int i = 0; i < arrayNode.size(); i++) {
+            String stepText = arrayNode.get(i).asText();
+            Map<String, String> step = new LinkedHashMap<>();
+            step.put("step", stepText);
+            step.put("expectedResult", ""); // LLM не предоставил ожидаемый результат
+            steps.add(step);
+        }
+        tcData.put("steps", steps);
+        
+        // Сохраняем существующий expectedResult
+        tcData.put("expectedResult", existingTestCase.getExpectedResult());
+        
+        log.info("Сконвертировано {} строк в шаги тест-кейса", steps.size());
+        
+        return tcData;
+    }
 
     private List<TestCaseStep> parseStepsFromJson(Json stepsJson) {
         try {

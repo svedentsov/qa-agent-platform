@@ -96,6 +96,12 @@ export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePi
         try {
           const event: PipelineExecutionEvent = JSON.parse(message.data);
           
+          // Игнорируем heartbeat события (они нужны только для поддержания соединения)
+          if (event.stageName === 'heartbeat' || event.data?.heartbeat) {
+            console.debug('[SSE] Heartbeat received');
+            return;
+          }
+          
           setEvents(prev => [...prev, event]);
 
           // Вызываем колбэки

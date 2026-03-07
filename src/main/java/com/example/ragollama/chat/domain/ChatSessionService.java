@@ -47,7 +47,7 @@ public class ChatSessionService {
                     .collect(Collectors.joining(" & "));
             sessionsFlux = chatSessionRepository.searchSessions(username, tsQuery);
         } else {
-            sessionsFlux = chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username);
+            sessionsFlux = chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username);
         }
         return sessionsFlux.flatMap(session ->
                 chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
@@ -59,21 +59,26 @@ public class ChatSessionService {
 
     public Mono<ChatSession> createNewChat() {
         String username = getCurrentUsername();
-        return chatSessionRepository.findByUserNameOrderByUpdatedAtDesc(username)
+        return chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username)
                 .map(ChatSession::getChatName)
                 .collect(Collectors.toSet())
-                .flatMap(existingNames -> {
-                    int index = 1;
-                    while (existingNames.contains("Новый чат " + index)) {
-                        index++;
-                    }
-                    String newName = "Новый чат " + index;
-                    ChatSession newSession = ChatSession.builder()
-                            .userName(username)
-                            .chatName(newName)
-                            .build();
-                    return chatSessionRepository.save(newSession);
-                });
+                .flatMap(existingNames -> 
+                    chatSessionRepository.findMaxSortOrder(username)
+                            .defaultIfEmpty(-1)
+                            .flatMap(maxSortOrder -> {
+                                int index = 1;
+                                while (existingNames.contains("Новый чат " + index)) {
+                                    index++;
+                                }
+                                String newName = "Новый чат " + index;
+                                ChatSession newSession = ChatSession.builder()
+                                        .userName(username)
+                                        .chatName(newName)
+                                        .sortOrder(maxSortOrder + 1)
+                                        .build();
+                                return chatSessionRepository.save(newSession);
+                            })
+                );
     }
 
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
@@ -108,6 +113,29 @@ public class ChatSessionService {
                                 .flatMap(task -> taskLifecycleService.cancel(task.getId()))
                                 .then(chatSessionRepository.delete(session))
                 );
+    }
+
+    /**
+     * Изменить порядок чатов пользователя
+     * @param sessionIds список ID чатов в нужном порядке
+     */
+    public Mono<Void> reorderChats(List<UUID> sessionIds) {
+        String username = getCurrentUsername();
+        final int[] index = {0};
+        return Flux.fromIterable(sessionIds)
+                .concatMap(sessionId ->
+                        chatSessionRepository.findById(sessionId)
+                                .flatMap(session -> {
+                                    if (!session.getUserName().equals(username)) {
+                                        return Mono.error(new AccessDeniedException("У вас нет доступа к чату " + sessionId));
+                                    }
+                                    session.setSortOrder(index[0]++);
+                                    session.setUpdatedAt(OffsetDateTime.now());
+                                    return chatSessionRepository.save(session);
+                                })
+                )
+                .then()
+                .doOnSuccess(v -> log.info("Обновлен порядок чатов: {}", sessionIds));
     }
 
     @Transactional(readOnly = true)

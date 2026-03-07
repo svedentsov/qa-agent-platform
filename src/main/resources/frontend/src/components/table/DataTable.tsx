@@ -27,6 +27,7 @@ export const DataTable = <T,>({
   isLoading = false,
   emptyMessage = 'Данные не найдены',
   className = '',
+  detailingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
 
@@ -124,21 +125,25 @@ export const DataTable = <T,>({
         {generationRow?.isVisible && generationRow.content}
 
         <div className={styles.grid} style={{ gridTemplateColumns }}>
-          {sortedData.map((item) => (
-            <TableRow
-              key={getItemId(item)}
-              item={item}
-              columns={columns}
-              gridTemplateColumns={gridTemplateColumns}
-              isSelected={selectedIds?.has(getItemId(item))}
-              onSelect={onSelectRow ? (e) => onSelectRow(getItemId(item)) : undefined}
-              onEdit={onEdit}
-              onClone={onClone}
-              onDelete={onDelete}
-              renderActions={renderActions}
-              getItemId={getItemId}
-            />
-          ))}
+          {sortedData.map((item) => {
+            const itemId = getItemId(item);
+            return (
+              <TableRow
+                key={itemId}
+                item={item}
+                columns={columns}
+                gridTemplateColumns={gridTemplateColumns}
+                isSelected={selectedIds?.has(itemId)}
+                onSelect={onSelectRow ? (e) => onSelectRow(itemId) : undefined}
+                onEdit={onEdit}
+                onClone={onClone}
+                onDelete={onDelete}
+                renderActions={renderActions}
+                getItemId={getItemId}
+                isDetailing={detailingIds?.has(itemId)}
+              />
+            );
+          })}
         </div>
       </div>
     </div>

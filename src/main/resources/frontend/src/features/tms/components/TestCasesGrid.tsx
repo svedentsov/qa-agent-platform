@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Pencil, Copy, Trash2, Loader2 } from 'lucide-react';
+import { Pencil, Copy, Trash2 } from 'lucide-react';
 import { TestCase, TestTypeLabels, PriorityLabels } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
@@ -92,14 +92,33 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                         trigger="contextmenu"
                     >
                         <div
-                            className={`${styles.itemCard} ${isDetailing ? styles.detailing : ''}`}
+                            className={`${styles.itemCard} ${isDetailing ? styles.detailing : ''} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
+                            onClick={() => onSelectRow?.(tc.id)}
                         >
                             <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
-                                {isDetailing && (
-                                    <Loader2 className={styles.detailingSpinner} size={16} />
-                                )}
-                                <h4 className={styles.itemTitle}>{tc.title}</h4>
+                                <h4 
+                                    className={styles.itemTitle}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        // Ctrl+ЛКМ или средняя кнопка - открываем в новой вкладке
+                                        if (e.ctrlKey || e.metaKey || e.button === 1) {
+                                            window.open(`/tms/${tc.id}/edit`, '_blank');
+                                        } else {
+                                            onEdit(tc);
+                                        }
+                                    }}
+                                    onMouseDown={(e) => {
+                                        // Средняя кнопка мыши (button === 1)
+                                        if (e.button === 1) {
+                                            e.preventDefault();
+                                            window.open(`/tms/${tc.id}/edit`, '_blank');
+                                        }
+                                    }}
+                                    title={tc.title}
+                                >
+                                    {tc.title}
+                                </h4>
                                 <div className={styles.itemTags}>
                                     <span className={`${styles.typeBadge} ${getTypeClass(tc.type)}`}>
                                         {getTypeLabel(tc.type)}

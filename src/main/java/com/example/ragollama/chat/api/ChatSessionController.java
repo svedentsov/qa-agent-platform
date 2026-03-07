@@ -16,6 +16,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -50,6 +51,13 @@ public class ChatSessionController {
     @DeleteMapping("/{sessionId}")
     public Mono<ResponseEntity<Void>> deleteChat(@PathVariable UUID sessionId) {
         return chatSessionService.deleteChat(sessionId).thenReturn(ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/reorder")
+    @Operation(summary = "Обновить порядок чатов")
+    public Mono<ResponseEntity<Void>> reorderChats(@RequestBody List<UUID> sessionIds) {
+        return chatSessionService.reorderChats(sessionIds)
+                .thenReturn(ResponseEntity.noContent().<Void>build());
     }
 
     @GetMapping("/{sessionId}/messages")

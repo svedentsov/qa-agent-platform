@@ -9,6 +9,7 @@ import { ChatListItem } from './components/ChatListItem';
 import { SearchInput } from '../../components/SearchInput';
 import { Plus } from 'lucide-react';
 import { Tooltip } from '../../components/Tooltip';
+import { ChatSession } from '../../types';
 import styles from './ChatSidebar.module.css';
 
 interface ChatSidebarProps {
@@ -32,7 +33,7 @@ const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
 export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const { searchTerm, setSearchTerm } = useChatSidebarStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
-  const { sessions, isLoading, createChat, deleteChat } = useChatSessions(debouncedSearchTerm);
+  const { sessions, isLoading, createChat, deleteChat, reorderChats } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
 
@@ -40,6 +41,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const navListRef = useRef<HTMLUListElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
   const activeSessionIds = useMemo(() => {
@@ -49,6 +51,37 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       });
       return ids;
   }, [activeStreams]);
+
+  // Drag and drop state
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Reorder sessions state - используем sessions напрямую как начальное значение
+  const [orderedSessions, setOrderedSessions] = useState<ChatSession[]>(() => [...sessions]);
+
+  // Sync ordered sessions with fetched sessions только когда sessions изменился
+  const prevSessionsLengthRef = useRef(sessions.length);
+  React.useEffect(() => {
+    // Обновляем только если изменилось количество или состав сессий
+    if (sessions.length !== prevSessionsLengthRef.current || 
+        (sessions.length > 0 && orderedSessions.length === 0)) {
+      prevSessionsLengthRef.current = sessions.length;
+      setOrderedSessions([...sessions]);
+    }
+  }, [sessions]);
+
+  // Use ordered sessions for display, fallback to filteredSessions
+  const displaySessions = useMemo(() => {
+    const source = orderedSessions.length > 0 ? orderedSessions : sessions;
+    if (debouncedSearchTerm.trim()) {
+      return source.filter(
+        (s: ChatSession) =>
+          s.chatName.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+      );
+    }
+    return source;
+  }, [orderedSessions, sessions, debouncedSearchTerm]);
 
   const handleCreateChat = useCallback(async () => {
     const newChat = await createChat();
@@ -71,6 +104,68 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       }
     }
   }, [deleteChat, currentSessionId, navigate]);
+
+  // Drag handlers
+  const handleDragStart = useCallback((e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    setIsDragging(true);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (draggedIndex !== null && draggedIndex !== index) {
+      setDragOverIndex(index);
+    }
+  }, [draggedIndex]);
+
+  const handleDragEnter = useCallback((e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex !== null && draggedIndex !== index) {
+      setDragOverIndex(index);
+    }
+  }, [draggedIndex]);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    // Only clear if leaving the list entirely
+    const relatedTarget = e.relatedTarget as HTMLElement;
+    if (!relatedTarget || !e.currentTarget.contains(relatedTarget)) {
+      setDragOverIndex(null);
+    }
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === dropIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      setIsDragging(false);
+      return;
+    }
+
+    // Reorder sessions
+    const newOrdered = [...orderedSessions];
+    const [draggedItem] = newOrdered.splice(draggedIndex, 1);
+    newOrdered.splice(dropIndex, 0, draggedItem);
+    
+    setOrderedSessions(newOrdered);
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    setIsDragging(false);
+    
+    // Сохраняем порядок чатов на сервере
+    const sessionIds = newOrdered.map(s => s.sessionId);
+    reorderChats(sessionIds);
+  }, [draggedIndex, orderedSessions, reorderChats]);
+
+  const handleDragEnd = useCallback(() => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+    setIsDragging(false);
+  }, []);
 
   const sidebarClasses = `${styles.sidebar} ${isContentScrollable ? styles.isScrollable : ''}`;
 
@@ -105,11 +200,40 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             </div>
         )}
 
-        {!isLoading && sessions.length > 0 && (
+        {!isLoading && displaySessions.length > 0 && (
           <div className={styles.navListWrapper}>
-            <ul className={styles.navList}>
-              {sessions.map(session => (
-                <li key={session.sessionId}>
+            <ul 
+              ref={navListRef} 
+              className={`${styles.navList} ${isDragging ? styles.dragging : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+              }}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDrop(e, displaySessions.length);
+              }}
+            >
+              {displaySessions.map((session, index) => (
+                <li 
+                  key={session.sessionId} 
+                  data-highlight-id={session.sessionId}
+                  draggable={!debouncedSearchTerm.trim()}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnter={(e) => handleDragEnter(e, index)}
+                  onDrop={(e) => {
+                    e.stopPropagation();
+                    handleDrop(e, index);
+                  }}
+                  onDragEnd={handleDragEnd}
+                  className={`
+                    ${styles.draggable}
+                    ${draggedIndex === index ? styles.draggingItem : ''}
+                    ${dragOverIndex === index ? styles.dragOver : ''}
+                  `}
+                >
                   <ChatListItem
                     session={session}
                     isActive={session.sessionId === currentSessionId}

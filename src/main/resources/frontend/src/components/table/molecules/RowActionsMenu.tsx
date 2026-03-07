@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { MoreVertical, Pencil, Trash2, Copy } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Copy, Loader2 } from 'lucide-react';
 import styles from '../styles/Table.module.css';
 
 export interface RowActionItem {
@@ -15,6 +15,7 @@ interface RowActionsMenuProps {
   onClone?: () => void;
   onDelete?: () => void;
   items?: RowActionItem[];
+  isDetailing?: boolean;
 }
 
 /**
@@ -27,6 +28,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   onClone,
   onDelete,
   items: customItems,
+  isDetailing,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -148,6 +150,17 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
       ))}
     </div>
   );
+
+  // Если идет детализация, показываем спиннер вместо меню
+  if (isDetailing) {
+    return (
+      <div className={styles.actionsMenu}>
+        <span className={styles.detailingSpinner}>
+          <Loader2 size={16} className="animate-spin" />
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.actionsMenu}>

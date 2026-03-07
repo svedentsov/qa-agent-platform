@@ -1,5 +1,7 @@
 package com.example.ragollama.tms.application.service;
 
+import com.example.ragollama.knowledge.domain.KnowledgePage;
+import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.tms.domain.entity.DocumentRegistry;
 import com.example.ragollama.tms.domain.entity.TraceabilityHistory;
 import com.example.ragollama.tms.domain.entity.TraceabilityLink;
@@ -35,6 +37,7 @@ public class TraceabilityService {
     private final DocumentRegistryRepository documentRepository;
     private final TraceabilityHistoryRepository historyRepository;
     private final FileMetadataRepository fileMetadataRepository;
+    private final KnowledgePageRepository knowledgePageRepository;
     private final ObjectMapper objectMapper;
 
     // === Создание связей ===
@@ -90,6 +93,14 @@ public class TraceabilityService {
                         knowledgePageId.toString(),
                         DocumentRegistry.SourceSystem.KNOWLEDGE_BASE
                 )
+                .flatMap(existingDoc -> {
+                    // Если у документа "плохое" название (UUID), обновляем его
+                    if (existingDoc.getTitle() != null && 
+                        existingDoc.getTitle().matches("Knowledge Page: [0-9a-f-]{36}")) {
+                        return updateDocumentTitleFromKnowledgePage(existingDoc, knowledgePageId);
+                    }
+                    return Mono.just(existingDoc);
+                })
                 .switchIfEmpty(createDocumentFromKnowledgePage(knowledgePageId, createdBy))
                 .flatMap(document -> linkTestCaseToDocument(testCaseId, document.getId(), linkType, createdBy));
     }
@@ -236,15 +247,42 @@ public class TraceabilityService {
     // === Вспомогательные методы ===
 
     private Mono<DocumentRegistry> createDocumentFromKnowledgePage(UUID knowledgePageId, String createdBy) {
-        // Создаём минимальную запись в реестре документов
-        DocumentRegistry document = DocumentRegistry.builder()
-                .externalId(knowledgePageId.toString())
-                .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
-                .title("Knowledge Page: " + knowledgePageId)
-                .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
-                .createdBy(createdBy)
-                .build();
-        return documentRepository.save(document);
+        // Получаем страницу из базы знаний, чтобы использовать её название
+        return knowledgePageRepository.findById(knowledgePageId)
+                .map(knowledgePage -> {
+                    // Используем title, если он не пустой; иначе пытаемся извлечь из content
+                    String title = knowledgePage.getTitle();
+                    if (title == null || title.isBlank()) {
+                        // Пытаемся извлечь заголовок из начала content (первая строка или первые 50 символов)
+                        String content = knowledgePage.getContent();
+                        if (content != null && !content.isBlank()) {
+                            // Ищем первую непустую строку как заголовок
+                            title = content.lines()
+                                    .filter(line -> !line.isBlank())
+                                    .findFirst()
+                                    .map(line -> line.length() > 100 ? line.substring(0, 100) + "..." : line)
+                                    .orElse("Knowledge Page: " + knowledgePageId);
+                        } else {
+                            title = "Knowledge Page: " + knowledgePageId;
+                        }
+                    }
+                    final String finalTitle = title;
+                    return DocumentRegistry.builder()
+                            .externalId(knowledgePageId.toString())
+                            .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
+                            .title(finalTitle)
+                            .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
+                            .createdBy(createdBy)
+                            .build();
+                })
+                .defaultIfEmpty(DocumentRegistry.builder()
+                        .externalId(knowledgePageId.toString())
+                        .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
+                        .title("Knowledge Page: " + knowledgePageId)
+                        .sourceSystem(DocumentRegistry.SourceSystem.KNOWLEDGE_BASE)
+                        .createdBy(createdBy)
+                        .build())
+                .flatMap(documentRepository::save);
     }
 
     private Mono<DocumentRegistry> createDocumentFromFile(UUID fileId, String createdBy) {
@@ -258,6 +296,38 @@ public class TraceabilityService {
                         .createdBy(createdBy)
                         .build())
                 .flatMap(documentRepository::save);
+    }
+
+    /**
+     * Обновить название документа из страницы базы знаний
+     */
+    private Mono<DocumentRegistry> updateDocumentTitleFromKnowledgePage(
+            DocumentRegistry existingDoc, UUID knowledgePageId) {
+        return knowledgePageRepository.findById(knowledgePageId)
+                .flatMap(knowledgePage -> {
+                    String title = knowledgePage.getTitle();
+                    if (title == null || title.isBlank()) {
+                        String content = knowledgePage.getContent();
+                        if (content != null && !content.isBlank()) {
+                            title = content.lines()
+                                    .filter(line -> !line.isBlank())
+                                    .findFirst()
+                                    .map(line -> line.length() > 100 ? line.substring(0, 100) + "..." : line)
+                                    .orElse(null);
+                        }
+                    }
+                    if (title != null && !title.isBlank()) {
+                        existingDoc.setTitle(title);
+                        return documentRepository.updateTitle(existingDoc.getId(), title)
+                                .thenReturn(existingDoc);
+                    }
+                    return Mono.just(existingDoc);
+                })
+                .switchIfEmpty(Mono.just(existingDoc))
+                .onErrorResume(e -> {
+                    log.warn("Failed to update document title for knowledge page {}: {}", knowledgePageId, e.getMessage());
+                    return Mono.just(existingDoc);
+                });
     }
 
     private Mono<TraceabilityHistory> recordHistory(

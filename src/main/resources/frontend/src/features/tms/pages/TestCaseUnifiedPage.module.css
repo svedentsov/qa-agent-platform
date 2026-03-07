@@ -413,37 +413,6 @@
   /* Animation removed */
 }
 
-/* Steps Tab - Full Width */
-.stepsTabContent {
-  width: 100%;
-  max-width: 100%;
-}
-
-/* Steps with Navigation - Two Column Layout */
-.stepsWithNavigation {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 24px;
-}
-
-.stepsEditorColumn {
-  min-width: 0;
-}
-
-.stepsNavigationColumn {
-  min-width: 0;
-}
-
-@media (max-width: 900px) {
-  .stepsWithNavigation {
-    grid-template-columns: 1fr;
-  }
-
-  .stepsNavigationColumn {
-    order: -1;
-  }
-}
-
 /* Print styles */
 @media print {
   .errorBanner,

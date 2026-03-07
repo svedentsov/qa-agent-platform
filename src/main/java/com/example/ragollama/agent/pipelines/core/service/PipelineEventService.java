@@ -22,6 +22,16 @@ public class PipelineEventService {
 
     private final Sinks.Many<PipelineExecutionEvent> eventSink;
     private final Flux<PipelineExecutionEvent> eventFlux;
+    
+    /**
+     * Интервал heartbeat для поддержания SSE соединения.
+     */
+    private static final Duration HEARTBEAT_INTERVAL = Duration.ofSeconds(15);
+    
+    /**
+     * Таймаут для SSE соединения (1 час).
+     */
+    private static final Duration CONNECTION_TIMEOUT = Duration.ofHours(1);
 
     public PipelineEventService() {
         // Создаем multicast sink с буферизацией для обработки backpressure
@@ -31,6 +41,8 @@ public class PipelineEventService {
         
         this.eventFlux = eventSink.asFlux()
                 .onBackpressureLatest(); // При переполнении оставляем только последние события
+                
+        log.info("PipelineEventService initialized with heartbeat interval: {}", HEARTBEAT_INTERVAL);
     }
 
     /**
@@ -110,16 +122,38 @@ public class PipelineEventService {
     public Flux<PipelineExecutionEvent> getEventStream(UUID executionId) {
         log.debug("Creating event stream for execution: {}", executionId);
         
-        return eventFlux
+        // Создаем heartbeat поток для поддержания соединения
+        Flux<PipelineExecutionEvent> heartbeat = Flux.interval(HEARTBEAT_INTERVAL)
+                .map(tick -> createHeartbeatEvent(executionId));
+        
+        return Flux.merge(eventFlux, heartbeat)
                 .filter(event -> event.executionId().equals(executionId))
                 .takeUntil(event -> isTerminalEvent(event.type()))
-                .timeout(Duration.ofHours(1))
+                .timeout(CONNECTION_TIMEOUT)
                 .onErrorResume(TimeoutException.class, e -> {
                     log.debug("Event stream timeout for execution: {}", executionId);
                     return Flux.empty();
                 })
-                .doOnSubscribe(s -> log.debug("Client subscribed to execution: {}", executionId))
-                .doOnCancel(() -> log.debug("Client unsubscribed from execution: {}", executionId));
+                .doOnSubscribe(s -> log.info("Client subscribed to execution stream: {}", executionId))
+                .doOnCancel(() -> log.info("Client unsubscribed from execution stream: {}", executionId))
+                .doOnError(e -> log.warn("Execution stream error for {}: {}", executionId, e.getMessage()));
+    }
+    
+    /**
+     * Создает heartbeat событие для поддержания SSE соединения.
+     */
+    private PipelineExecutionEvent createHeartbeatEvent(UUID executionId) {
+        return new PipelineExecutionEvent(
+            executionId,
+            "heartbeat",
+            PipelineExecutionEvent.EventType.PROGRESS_UPDATE,
+            0,
+            0,
+            "heartbeat",
+            0.0,
+            Map.of("heartbeat", true),
+            OffsetDateTime.now()
+        );
     }
 
     /**
@@ -129,9 +163,21 @@ public class PipelineEventService {
      * @return поток всех событий
      */
     public Flux<PipelineExecutionEvent> getAllEventsStream() {
-        return eventFlux
-                .timeout(Duration.ofHours(1))
-                .onErrorResume(TimeoutException.class, e -> Flux.empty());
+        log.debug("Creating all events stream");
+        
+        // Создаем heartbeat поток для поддержания соединения
+        Flux<PipelineExecutionEvent> heartbeat = Flux.interval(HEARTBEAT_INTERVAL)
+                .map(tick -> createGlobalHeartbeatEvent());
+        
+        return Flux.merge(eventFlux, heartbeat)
+                .timeout(CONNECTION_TIMEOUT)
+                .onErrorResume(TimeoutException.class, e -> {
+                    log.debug("All events stream timeout");
+                    return Flux.empty();
+                })
+                .doOnSubscribe(s -> log.info("Client subscribed to all events stream"))
+                .doOnCancel(() -> log.info("Client unsubscribed from all events stream"))
+                .doOnError(e -> log.warn("All events stream error: {}", e.getMessage()));
     }
 
     /**
@@ -142,14 +188,40 @@ public class PipelineEventService {
      * @return поток событий пользователя
      */
     public Flux<PipelineExecutionEvent> getUserEventStream(String userName) {
-        log.debug("Creating event stream for user: {}", userName);
+        log.info("Creating event stream for user: {}", userName);
+        
+        // Создаем heartbeat поток для поддержания соединения
+        Flux<PipelineExecutionEvent> heartbeat = Flux.interval(HEARTBEAT_INTERVAL)
+                .map(tick -> createGlobalHeartbeatEvent());
         
         // В будущем можно добавить фильтрацию по пользователю,
         // если добавить поле userName в PipelineExecutionEvent
-        return eventFlux
-                .timeout(Duration.ofHours(1))
-                .onErrorResume(TimeoutException.class, e -> Flux.empty())
-                .doOnSubscribe(s -> log.debug("User {} subscribed to events", userName));
+        return Flux.merge(eventFlux, heartbeat)
+                .timeout(CONNECTION_TIMEOUT)
+                .onErrorResume(TimeoutException.class, e -> {
+                    log.debug("User event stream timeout for user: {}", userName);
+                    return Flux.empty();
+                })
+                .doOnSubscribe(s -> log.info("User {} subscribed to events stream", userName))
+                .doOnCancel(() -> log.info("User {} unsubscribed from events stream", userName))
+                .doOnError(e -> log.warn("User event stream error for {}: {}", userName, e.getMessage()));
+    }
+    
+    /**
+     * Создает глобальный heartbeat для общих стримов.
+     */
+    private PipelineExecutionEvent createGlobalHeartbeatEvent() {
+        return new PipelineExecutionEvent(
+            UUID.randomUUID(),
+            "heartbeat",
+            PipelineExecutionEvent.EventType.PROGRESS_UPDATE,
+            0,
+            0,
+            "heartbeat",
+            0.0,
+            Map.of("heartbeat", true, "global", true),
+            OffsetDateTime.now()
+        );
     }
 
     /**

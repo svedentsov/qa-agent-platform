@@ -23,14 +23,29 @@
     display: flex;
     gap: 16px;
     padding: 16px;
+    padding-left: 13px;
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    transition: opacity 0.2s;
+    transition: opacity 0.2s, background-color 0.1s ease;
+}
+
+.itemCard:hover {
+    background-color: hsl(var(--accent) / 0.5);
 }
 
 .itemCard.detailing {
     opacity: 0.7;
+}
+
+.itemCard.selected {
+    background-color: hsl(var(--primary) / 0.05);
+    border-left-color: hsl(var(--primary));
+    box-shadow: inset 3px 0 0 hsl(var(--primary));
+}
+
+.itemCard.selected:hover {
+    background-color: hsl(var(--primary) / 0.1);
 }
 
 .detailingSpinner {
@@ -71,8 +86,17 @@
     font-size: 15px;
     font-weight: 500;
     color: hsl(var(--foreground));
-    flex: 1;
     line-height: 1.4;
+    cursor: pointer;
+    transition: color 0.15s;
+    text-decoration: none;
+    display: inline;
+    width: fit-content;
+}
+
+.itemTitle:hover {
+    color: hsl(var(--primary));
+    text-decoration: underline;
 }
 
 /* Item Tags */

@@ -13,7 +13,16 @@ import java.util.UUID;
 @Repository
 public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSession, UUID> {
 
-    Flux<ChatSession> findByUserNameOrderByUpdatedAtDesc(String userName);
+    /**
+     * Получить все чаты пользователя, отсортированные по порядку (sortOrder), затем по дате обновления
+     */
+    Flux<ChatSession> findByUserNameOrderBySortOrderAscUpdatedAtDesc(String userName);
+
+    /**
+     * Получить максимальное значение sortOrder для пользователя
+     */
+    @Query("SELECT COALESCE(MAX(sort_order), -1) FROM chat_sessions WHERE user_name = :userName")
+    Mono<Integer> findMaxSortOrder(String userName);
 
     @Query("""
                 SELECT cs.* FROM chat_sessions cs WHERE cs.user_name = :userName AND cs.session_id IN (
@@ -21,7 +30,7 @@ public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSessio
                     UNION
                     SELECT session_id FROM chat_messages WHERE session_id IN (SELECT session_id FROM chat_sessions WHERE user_name = :userName) AND content_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
                 )
-                ORDER BY cs.updated_at DESC
+                ORDER BY cs.sort_order ASC, cs.updated_at DESC
             """)
     Flux<ChatSession> searchSessions(@Param("userName") String userName, @Param("tsQuery") String tsQuery);
 

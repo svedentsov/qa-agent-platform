@@ -19,7 +19,7 @@ import { useRouter } from '../../../hooks/useRouter';
 import { useTestCaseId } from '../hooks/useTestCaseParams';
 import { formatDateTime } from '../utils/formatters';
 import { useTestCaseForm } from '../hooks';
-import { StepsEditor, StepNavigation, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, TestCaseSkeleton } from '../components/shared';
+import { StepsEditor, LoadingState, ErrorState, PageHeader, PageHeaderAction, HeaderTab, TestCaseSkeleton } from '../components/shared';
 import { TraceabilityPanel } from '../components/TraceabilityPanel';
 import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
@@ -110,18 +110,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   });
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabsHighlightStyle = useSlidingHighlight(tabsRef, activeTab, { direction: 'horizontal' });
-
-  // Active step for navigation
-  const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
-
-  // Handler for step navigation click
-  const handleStepNavClick = (index: number) => {
-    setActiveStepIndex(index);
-    const element = document.getElementById(`step-card-${index}`);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  };
 
   const isCreateMode = mode === 'create';
   const isEditMode = mode === 'edit';
@@ -675,28 +663,16 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                 {/* Вкладка Шаги */}
                 {activeTab === 'steps' && (
-                  <div className={styles.stepsWithNavigation}>
-                    <div className={styles.stepsEditorColumn}>
-                      <StepsEditor
-                        steps={formData.steps}
-                        onStepChange={handleStepChange}
-                        onRemoveStep={handleRemoveStep}
-                        onMoveStep={handleMoveStep}
-                        onCopyStep={handleCopyStep}
-                        onAddStep={handleAddStep}
-                        onAddStepAfter={handleAddStepAfter}
-                        error={errors.steps}
-                      />
-                    </div>
-                    <div className={styles.stepsNavigationColumn}>
-                      <StepNavigation
-                        steps={formData.steps}
-                        activeStepIndex={activeStepIndex}
-                        onStepClick={handleStepNavClick}
-                        onAddStep={handleAddStep}
-                      />
-                    </div>
-                  </div>
+                  <StepsEditor
+                    steps={formData.steps}
+                    onStepChange={handleStepChange}
+                    onRemoveStep={handleRemoveStep}
+                    onMoveStep={handleMoveStep}
+                    onCopyStep={handleCopyStep}
+                    onAddStep={handleAddStep}
+                    onAddStepAfter={handleAddStepAfter}
+                    error={errors.steps}
+                  />
                 )}
 
                 {/* Вкладка Вложения */}

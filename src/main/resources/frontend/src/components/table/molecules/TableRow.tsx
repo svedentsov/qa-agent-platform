@@ -23,6 +23,7 @@ export const TableRow = <T,>({
   onDelete,
   renderActions,
   getItemId,
+  isDetailing,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -105,6 +106,7 @@ export const TableRow = <T,>({
                     onEdit={handleEdit}
                     onClone={onClone ? handleClone : undefined}
                     onDelete={handleDelete}
+                    isDetailing={isDetailing}
                   />
                 )}
               </div>

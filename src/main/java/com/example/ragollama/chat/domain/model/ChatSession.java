@@ -43,6 +43,9 @@ public class ChatSession {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
+    @Column("sort_order")
+    private Integer sortOrder;
+
     @Transient
     private ChatMessage lastMessage;
 }
