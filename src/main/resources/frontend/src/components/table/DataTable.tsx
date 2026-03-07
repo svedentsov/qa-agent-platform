@@ -1,9 +1,10 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { DataTableProps, ColumnDef, SortState } from './types';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
+import { useDragSelection } from './hooks/useDragSelection';
 import styles from './styles/Table.module.css';
 
 export const DataTable = <T,>({
@@ -14,11 +15,12 @@ export const DataTable = <T,>({
   onEdit,
   onClone,
   onDelete,
-  selectedIds,
+  selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
-  isAllSelected,
-  isIndeterminate,
+  onSelectIds,
+  isAllSelected: externalIsAllSelected,
+  isIndeterminate: externalIsIndeterminate,
   sortState,
   onSort,
   renderActions,
@@ -30,6 +32,21 @@ export const DataTable = <T,>({
   detailingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
+
+  // Внутреннее состояние выделения для drag selection (если внешнее не предоставлено)
+  const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
+  
+  // Используем внешнее или внутреннее состояние выделения
+  const selectedIds = externalSelectedIds ?? internalSelectedIds;
+  
+  // Функция для обновления выделения - использует внешнюю или внутреннюю
+  const setSelectedIds = useCallback((ids: Set<string>) => {
+    if (onSelectIds) {
+      onSelectIds(ids);
+    } else {
+      setInternalSelectedIds(ids);
+    }
+  }, [onSelectIds]);
 
   const handleSort = useCallback((field: string) => {
     if (onSort) {
@@ -65,6 +82,62 @@ export const DataTable = <T,>({
     });
   }, [data, activeSortState]);
 
+  // Получаем список ID в отсортированном порядке для drag selection
+  const sortedItemIds = useMemo(() => 
+    sortedData.map(item => getItemId(item)),
+    [sortedData, getItemId]
+  );
+
+  // Функция переключения выделения строки
+  const handleSelectRow = useCallback((id: string) => {
+    if (onSelectRow) {
+      onSelectRow(id);
+    } else {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) {
+          next.delete(id);
+        } else {
+          next.add(id);
+        }
+        return next;
+      });
+    }
+  }, [onSelectRow, setSelectedIds]);
+
+  // Drag selection hook
+  const {
+    isSelecting: isDragSelecting,
+    startSelection,
+    updateSelection,
+  } = useDragSelection({
+    itemIds: sortedItemIds,
+    selectedIds,
+    onSelectIds: setSelectedIds,
+    onSelectRow: handleSelectRow,
+  });
+
+  // Обработчик начала drag selection
+  const handleRowMouseDown = useCallback((id: string) => (e: React.MouseEvent) => {
+    // Проверяем, что клик был по строке (не по ссылке, кнопке или чекбоксу)
+    const target = e.target as HTMLElement;
+    const isInteractiveElement = 
+      target.closest('a') || 
+      target.closest('button') || 
+      target.closest('input') ||
+      target.closest('[role="button"]') ||
+      target.closest(`.${styles.checkboxCell}`);
+    
+    if (!isInteractiveElement && e.button === 0) {
+      startSelection(id);
+    }
+  }, [startSelection]);
+
+  // Обработчик наведения мыши при drag selection
+  const handleRowMouseEnter = useCallback((id: string) => () => {
+    updateSelection(id);
+  }, [updateSelection]);
+
   const gridTemplateColumns = useMemo(() => {
     const visibleColumns = columns.filter(col => col.visible);
     return visibleColumns.map(col => col.width).join(' ');
@@ -88,6 +161,10 @@ export const DataTable = <T,>({
     }
     return null;
   };
+
+  // Вычисляем состояние "все выбраны"
+  const isAllSelected = externalIsAllSelected ?? (selectedIds.size === sortedData.length && sortedData.length > 0);
+  const isIndeterminate = externalIsIndeterminate ?? (selectedIds.size > 0 && selectedIds.size < sortedData.length);
 
   if (isLoading) {
     return (
@@ -124,7 +201,7 @@ export const DataTable = <T,>({
         {/* Generation Row */}
         {generationRow?.isVisible && generationRow.content}
 
-        <div className={styles.grid} style={{ gridTemplateColumns }}>
+        <div className={`${styles.grid} ${isDragSelecting ? styles.dragSelecting : ''}`} style={{ gridTemplateColumns }}>
           {sortedData.map((item) => {
             const itemId = getItemId(item);
             return (
@@ -141,6 +218,9 @@ export const DataTable = <T,>({
                 renderActions={renderActions}
                 getItemId={getItemId}
                 isDetailing={detailingIds?.has(itemId)}
+                isDragSelecting={isDragSelecting}
+                onMouseDown={handleRowMouseDown(itemId)}
+                onMouseEnter={handleRowMouseEnter(itemId)}
               />
             );
           })}

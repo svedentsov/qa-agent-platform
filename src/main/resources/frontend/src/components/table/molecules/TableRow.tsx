@@ -24,6 +24,9 @@ export const TableRow = <T,>({
   renderActions,
   getItemId,
   isDetailing,
+  isDragSelecting,
+  onMouseDown,
+  onMouseEnter,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -51,22 +54,19 @@ export const TableRow = <T,>({
     { label: 'Удалить', icon: <Trash2 size={14} />, onClick: handleDelete, danger: true },
   ];
 
-  // Обработчик клика по строке для выбора
-  const handleRowClick = useCallback((e: React.MouseEvent) => {
-    // Проверяем, был ли клик по интерактивному элементу
-    const target = e.target as HTMLElement;
-    const isInteractiveElement = 
-      target.closest('a') || 
-      target.closest('button') || 
-      target.closest('input') ||
-      target.closest('[role="button"]') ||
-      target.closest(`.${styles.checkboxCell}`);
-    
-    // Если клик был не по интерактивному элементу и есть функция выбора
-    if (!isInteractiveElement && onSelect) {
-      onSelect(e);
-    }
-  }, [onSelect]);
+  // Обработчик клика по строке - больше не нужен для выбора,
+  // выбор происходит через mouseUp в useDragSelection хуке
+  // Клик используется только для навигации по ссылкам
+
+  // Обработчик mouseDown для drag selection
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    onMouseDown?.(e);
+  }, [onMouseDown]);
+
+  // Обработчик mouseEnter для drag selection
+  const handleMouseEnter = useCallback((e: React.MouseEvent) => {
+    onMouseEnter?.(e);
+  }, [onMouseEnter]);
 
   return (
     <ContextMenu
@@ -77,7 +77,8 @@ export const TableRow = <T,>({
       <div
         ref={rowRef}
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''}`}
-        onClick={handleRowClick}
+        onMouseDown={handleMouseDown}
+        onMouseEnter={handleMouseEnter}
       >
         {visibleColumns.map(col => {
           if (col.key === 'checkbox') {

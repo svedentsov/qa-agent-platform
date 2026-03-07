@@ -144,5 +144,6 @@ export function useTableSelection(itemIds: string[]) {
     selectAll,
     selectRow,
     clearSelection,
+    setSelectedIds,
   };
 }

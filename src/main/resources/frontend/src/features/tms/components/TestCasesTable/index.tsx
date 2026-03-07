@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useEffect } from 'react';
-import { TestCase } from '../../types';
+import { TestCase, TestCaseStep } from '../../types';
 import {
   DataTable,
   ColumnDef,
@@ -22,6 +22,7 @@ interface TestCasesTableProps {
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
+  onSelectIds?: (ids: Set<string>) => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   // Column settings props
@@ -38,12 +39,13 @@ interface TestCasesTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'right' },
-  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
-  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 4, align: 'right' },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 6, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 7, align: 'right' },
+  { key: 'steps', label: 'Шагов', width: '80px', sortable: true, visible: false, order: 2, align: 'right' },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
+  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4, align: 'right' },
+  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5, align: 'right' },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 6, align: 'right' },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 7, align: 'right' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8, align: 'right' },
 ];
 
 const formatDate = (dateString: string): string => {
@@ -63,6 +65,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
+  onSelectIds,
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
   allColumns: externalAllColumns,
@@ -135,6 +138,12 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         valB = new Date(valB as string).getTime();
       }
 
+      // Handle steps field (sort by array length)
+      if (storeSortField === 'steps') {
+        valA = (valA as TestCaseStep[])?.length ?? 0;
+        valB = (valB as TestCaseStep[])?.length ?? 0;
+      }
+
       // Handle string comparison (case insensitive)
       if (typeof valA === 'string' && typeof valB === 'string') {
         valA = valA.toLowerCase();
@@ -194,6 +203,13 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                     </span>
                   )}
                 </div>
+              );
+
+            case 'steps':
+              return (
+                <span className={styles.stepsCell}>
+                  {testCase.steps?.length ?? 0}
+                </span>
               );
 
             case 'type':
@@ -262,6 +278,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}
       onSelectAll={activeSelectAll}
+      onSelectIds={onSelectIds}
       isAllSelected={activeIsAllSelected}
       isIndeterminate={activeIsIndeterminate}
       sortState={sortState}
@@ -269,7 +286,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       columnSettings={columnSettings}
       emptyMessage="Тест-кейсы не найдены"
       detailingIds={detailingIds}
-    />
+  />
   );
 };
 

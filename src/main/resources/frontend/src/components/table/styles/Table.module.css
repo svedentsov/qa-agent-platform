@@ -301,11 +301,23 @@
 }
 
 .tableRow.selected > div {
-  background-color: hsl(var(--primary) / 0.05);
+  background-color: hsl(var(--primary) / 0.08);
 }
 
 .tableRow.selected:hover > div {
-  background-color: hsl(var(--primary) / 0.1);
+  background-color: hsl(var(--primary) / 0.12);
+}
+
+/* ============================================
+   DRAG SELECTION
+   ============================================ */
+.dragSelecting {
+  user-select: none;
+}
+
+.dragSelecting .tableRow > div {
+  /* Убираем hover эффект при drag selection */
+  transition: none;
 }
 
 /* ============================================
@@ -763,6 +775,11 @@
 
 .dateCell {
   white-space: nowrap;
+}
+
+.stepsCell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .authorCell {

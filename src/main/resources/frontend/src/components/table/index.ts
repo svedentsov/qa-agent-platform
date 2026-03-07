@@ -21,6 +21,8 @@ export type { ContextMenuItem } from './atoms/ContextMenu';
 
 // Hooks
 export { useTableSettings, useTableSelection } from './hooks/useTableSettings';
+export { useDragSelection } from './hooks/useDragSelection';
+export type { DragSelectionOptions, DragSelectionState } from './hooks/useDragSelection';
 
 // Constants
 export { CHECKBOX_COLUMN_WIDTH } from './types';

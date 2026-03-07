@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 // Тип поля сортировки (синхронизирован с SortField в TestCasesTable/types.ts)
-export type SortField = 'title' | 'type' | 'priority' | 'status' | 'createdAt' | 'createdBy';
+export type SortField = 'title' | 'steps' | 'type' | 'priority' | 'status' | 'createdAt' | 'createdBy';
 
 interface PendingNavigation {
   path: string;

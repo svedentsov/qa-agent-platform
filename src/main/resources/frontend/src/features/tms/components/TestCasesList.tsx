@@ -89,6 +89,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         isIndeterminate,
         selectAll,
         selectRow,
+        setSelectedIds,
     } = useTableSelection(testCaseIds);
 
     const selectedCount = selectedIds.size;
@@ -310,6 +311,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                             onSelectAll={selectAll}
+                            onSelectIds={setSelectedIds}
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
                             detailingIds={detailingIds}

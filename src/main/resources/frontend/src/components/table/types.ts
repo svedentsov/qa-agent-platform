@@ -81,6 +81,10 @@ export interface TableRowProps<T = unknown> {
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
   isDetailing?: boolean;
+  // Drag selection props
+  isDragSelecting?: boolean;
+  onMouseDown?: (e: React.MouseEvent) => void;
+  onMouseEnter?: (e: React.MouseEvent) => void;
 }
 
 export interface TableColumnSettingsProps {
@@ -119,6 +123,8 @@ export interface DataTableProps<T = unknown> {
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
+  /** Массовое обновление выделения (для drag selection) */
+  onSelectIds?: (ids: Set<string>) => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   sortState?: SortState;
