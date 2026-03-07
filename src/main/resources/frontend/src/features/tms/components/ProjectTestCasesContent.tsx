@@ -39,6 +39,9 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
 }) => {
     const { pathname, search, navigate } = useRouter();
     
+    // Get project select timestamp to detect when same project is re-selected
+    const projectSelectTimestamp = useTestCasesStore((state) => state.projectSelectTimestamp);
+    
     // Callbacks for header actions from child components
     const [onCreatePlan, setOnCreatePlan] = useState<(() => void) | null>(null);
     const [onCreateRun, setOnCreateRun] = useState<(() => void) | null>(null);
@@ -74,10 +77,11 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         }
     }, [pathname, search]);
     
-    // Sync tab with URL when projectId changes (project switch)
+    // Sync tab with URL when projectId, search, or projectSelectTimestamp changes
     useEffect(() => {
-        // When project changes, read tab from URL and update state
-        const params = new URLSearchParams(search);
+        // Read tab directly from window.location.search for accurate value
+        // (search from router may be stale after replaceState calls)
+        const params = new URLSearchParams(window.location.search);
         const tabFromUrl = params.get('tab');
         
         let newTab: TabType = 'list';
@@ -88,7 +92,27 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         else if (tabFromUrl === 'agents') newTab = 'agents';
         
         setActiveTab(newTab);
-    }, [projectId]); // Only trigger on projectId change
+    }, [projectId, search, projectSelectTimestamp]); // Trigger on projectId, search or timestamp change
+    
+    // Also listen for navigation events (when same project is selected)
+    useEffect(() => {
+        const handlePopState = () => {
+            const params = new URLSearchParams(window.location.search);
+            const tabFromUrl = params.get('tab');
+            
+            let newTab: TabType = 'list';
+            if (tabFromUrl === 'runs') newTab = 'runs';
+            else if (tabFromUrl === 'plans') newTab = 'plans';
+            else if (tabFromUrl === 'reports') newTab = 'reports';
+            else if (tabFromUrl === 'sources') newTab = 'sources';
+            else if (tabFromUrl === 'agents') newTab = 'agents';
+            
+            setActiveTab(newTab);
+        };
+        
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
 
     // Fetch project data
     const { data: project, isLoading: isProjectLoading } = useQuery({
@@ -194,7 +218,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                     className={styles.primaryBlackBtn}
                     onClick={() => setIsImportModalOpen(true)}
                 >
-                    Импортировать источник
+                    Добавить источник
                 </button>
             );
         }

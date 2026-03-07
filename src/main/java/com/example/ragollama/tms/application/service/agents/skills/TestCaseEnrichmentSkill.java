@@ -278,19 +278,30 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
             // Обрабатываем случай когда LLM вернул массив вместо объекта
             if (cleanedJson.trim().startsWith("[")) {
-                // Сначала пробуем распарсить как массив объектов
+                // Сначала пробуем распарсить как массив (тип элементов неизвестен)
                 try {
-                    List<Map<String, Object>> dataArray = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+                    List<?> dataArray = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
                     if (dataArray.isEmpty()) {
                         log.warn("LLM вернул пустой массив");
                         return null;
                     }
-                    // Берём первый элемент массива
-                    tcData = dataArray.get(0);
-                    log.debug("LLM вернул массив объектов, берём первый элемент");
+                    
+                    // Проверяем тип первого элемента
+                    Object firstElement = dataArray.get(0);
+                    if (firstElement instanceof Map) {
+                        // Это массив объектов - берём первый элемент
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> firstMap = (Map<String, Object>) firstElement;
+                        tcData = firstMap;
+                        log.debug("LLM вернул массив объектов, берём первый элемент");
+                    } else {
+                        // Это массив строк или других примитивов - неверный формат
+                        log.warn("LLM вернул массив {} вместо объекта. Первый элемент: {}",
+                                firstElement.getClass().getSimpleName(), firstElement);
+                        return null;
+                    }
                 } catch (Exception e) {
-                    // Если не получилось - возможно это массив строк (неверный формат от LLM)
-                    log.warn("LLM вернул массив в неверном формате (возможно массив строк): {}", e.getMessage());
+                    log.warn("Ошибка парсинга массива от LLM: {}", e.getMessage());
                     return null;
                 }
             } else {

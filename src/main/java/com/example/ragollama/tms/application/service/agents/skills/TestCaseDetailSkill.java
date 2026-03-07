@@ -147,19 +147,32 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
 
             // Обрабатываем случай когда LLM вернул массив вместо объекта
             if (cleanedJson.trim().startsWith("[")) {
-                // Сначала пробуем распарсить как массив объектов
+                // Сначала пробуем распарсить как массив (тип элементов неизвестен)
                 try {
-                    List<Map<String, Object>> dataArray = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+                    List<?> dataArray = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
                     if (dataArray.isEmpty()) {
                         throw new IllegalArgumentException("LLM вернул пустой массив");
                     }
-                    // Берём первый элемент массива
-                    tcData = dataArray.get(0);
-                    log.debug("LLM вернул массив объектов, берём первый элемент");
+                    
+                    // Проверяем тип первого элемента
+                    Object firstElement = dataArray.get(0);
+                    if (firstElement instanceof Map) {
+                        // Это массив объектов - берём первый элемент
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> firstMap = (Map<String, Object>) firstElement;
+                        tcData = firstMap;
+                        log.debug("LLM вернул массив объектов, берём первый элемент");
+                    } else {
+                        // Это массив строк или других примитивов - неверный формат
+                        log.error("LLM вернул массив {} вместо объекта. Первый элемент: {}",
+                                firstElement.getClass().getSimpleName(), firstElement);
+                        throw new IllegalArgumentException("LLM вернул неверный формат JSON: ожидается объект или массив объектов");
+                    }
+                } catch (IllegalArgumentException e) {
+                    throw e;
                 } catch (Exception e) {
-                    // Если не получилось - возможно это массив строк (неверный формат от LLM)
-                    log.error("LLM вернул массив в неверном формате (возможно массив строк): {}", e.getMessage());
-                    throw new IllegalArgumentException("LLM вернул неверный формат JSON: ожидается объект или массив объектов");
+                    log.error("Ошибка парсинга массива от LLM: {}", e.getMessage());
+                    throw new IllegalArgumentException("LLM вернул неверный формат JSON: " + e.getMessage());
                 }
             } else {
                 tcData = objectMapper.readValue(cleanedJson, new TypeReference<>() {});

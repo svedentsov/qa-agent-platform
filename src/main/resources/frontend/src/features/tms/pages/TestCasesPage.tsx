@@ -115,15 +115,11 @@ export const TestCasesPage: React.FC = () => {
     }, [queryClient]);
 
     const handleSelectProject = (projectId: string) => {
-        const isSameProject = selectedProjectId === projectId;
-        
-        // Always navigate to project with tab=list (even if same project)
+        // Always navigate to project with tab=list
         navigate(`/tms/projects/${projectId}?tab=list`);
         
-        // Only update store if different project
-        if (!isSameProject) {
-            setSelectedProjectId(projectId);
-        }
+        // Always update store to trigger re-render and tab sync
+        setSelectedProjectId(projectId);
     };
 
     // Update URL when project is auto-selected

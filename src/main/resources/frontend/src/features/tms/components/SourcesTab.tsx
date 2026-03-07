@@ -240,11 +240,14 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
           <span>Загрузка источников...</span>
         </div>
       ) : !hasAnySources ? (
-        <div className={styles.stateBlock}>
+        <div 
+          className={`${styles.stateBlock} ${styles.stateBlockClickable}`}
+          onClick={() => onAttachSource?.()}
+        >
           <GitBranch size={48} className={styles.stateIcon} />
           <p className={styles.stateTitle}>Нет связей для отслеживания</p>
           <small className={styles.stateHint}>
-            Связи создаются автоматически при генерации тест-кейсов из документов или можно добавить вручную
+            Нажмите, чтобы добавить источник. Связи создаются автоматически при генерации тест-кейсов из документов или можно добавить вручную
           </small>
         </div>
       ) : (
@@ -353,12 +356,14 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
         </div>
       )}
 
-      <button
-        className={styles.addBtn}
-        onClick={() => onAttachSource?.()}
-      >
-        Прикрепить источник
-      </button>
+      {hasAnySources && (
+        <button
+          className={styles.addBtn}
+          onClick={() => onAttachSource?.()}
+        >
+          Прикрепить источник
+        </button>
+      )}
       </div>
     </div>
   );

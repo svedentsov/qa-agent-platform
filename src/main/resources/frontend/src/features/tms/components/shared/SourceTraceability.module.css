@@ -1,12 +1,18 @@
 .panel {
+  display: flex;
+  flex-direction: column;
   padding: 20px;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
+  min-height: 100%;
 }
 
 .panelWrapper {
-  padding: 0 1.5rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 100%;
 }
 
 .header {
@@ -53,6 +59,26 @@
   gap: 12px;
   color: hsl(var(--muted-foreground));
   text-align: center;
+}
+
+.stateBlockClickable {
+  cursor: pointer;
+  border: 2px dashed hsl(var(--border));
+  border-radius: var(--radius);
+  margin: 0;
+  padding: 30px 40px;
+  transition: all 0.2s ease;
+  min-height: 100px;
+}
+
+.stateBlockClickable:hover {
+  border-color: hsl(var(--primary) / 0.6);
+  background: hsl(var(--muted) / 0.3);
+}
+
+.stateBlockClickable .stateIcon {
+  color: hsl(var(--primary));
+  opacity: 0.6;
 }
 
 .stateIcon {

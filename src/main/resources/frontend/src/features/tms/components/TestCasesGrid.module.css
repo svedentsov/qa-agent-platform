@@ -27,11 +27,11 @@
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    transition: opacity 0.2s, background-color 0.1s ease;
+    transition: opacity 0.2s, box-shadow 0.2s ease;
 }
 
 .itemCard:hover {
-    background-color: hsl(var(--accent) / 0.5);
+    box-shadow: 0 0 0 1px hsl(var(--border)), 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .itemCard.detailing {
@@ -39,13 +39,12 @@
 }
 
 .itemCard.selected {
-    background-color: hsl(var(--primary) / 0.05);
     border-left-color: hsl(var(--primary));
-    box-shadow: inset 3px 0 0 hsl(var(--primary));
+    box-shadow: inset 3px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary));
 }
 
 .itemCard.selected:hover {
-    background-color: hsl(var(--primary) / 0.1);
+    box-shadow: inset 3px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary)), 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 .detailingSpinner {

@@ -20,6 +20,8 @@ interface TestCasesState {
   setSearchTerm: (term: string) => void;
   selectedProjectId: string | null;
   setSelectedProjectId: (id: string | null) => void;
+  // Timestamp последнего выбора проекта (для триггера ре-рендера при выборе того же проекта)
+  projectSelectTimestamp: number;
   // Состояние для отслеживания несохраненных изменений в форме тест-кейса
   isTestCaseFormDirty: boolean;
   setTestCaseFormDirty: (isDirty: boolean) => void;
@@ -43,7 +45,11 @@ export const useTestCasesStore = create<TestCasesState>((set) => ({
   searchTerm: '',
   setSearchTerm: (term) => set({ searchTerm: term }),
   selectedProjectId: null,
-  setSelectedProjectId: (id) => set({ selectedProjectId: id }),
+  setSelectedProjectId: (id) => set({ 
+    selectedProjectId: id,
+    projectSelectTimestamp: Date.now() // Обновляем timestamp при каждом выборе
+  }),
+  projectSelectTimestamp: 0,
   isTestCaseFormDirty: false,
   setTestCaseFormDirty: (isDirty) => set({ isTestCaseFormDirty: isDirty }),
   pendingNavigation: null,

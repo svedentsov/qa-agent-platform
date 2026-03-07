@@ -29,8 +29,8 @@ ${retryHint}
 <#if existingSteps?has_content && existingSteps?size gt 0>
 **Существующие шаги:**
 <#list existingSteps as step>
-${step?index + 1}. ${step.step}
-<#if step.expectedResult?has_content>   → ${step.expectedResult}</#if>
+${step?index + 1}. ${step.step()}
+<#if step.expectedResult()?has_content>   → ${step.expectedResult()}</#if>
 </#list>
 </#if>
 
@@ -99,6 +99,21 @@ ${doc.content!""}
 - Объект должен начинаться с { и заканчиваться }
 - Не добавляй никакого текста до или после JSON
 - Если существующие данные хороши — можешь их сохранить или улучшить
-- **steps** ДОЛЖЕН быть массивом ОБЪЕКТОВ, каждый с полями "step" и "expectedResult"
-- **НЕВЕРНО**: `"steps": ["Шаг 1", "Шаг 2"]` — это массив строк!
-- **ВЕРНО**: `"steps": [{"step": "Шаг 1", "expectedResult": "Результат 1"}]` — это массив объектов!
+
+**ПРАВИЛЬНЫЙ ФОРМАТ steps (массив объектов):**
+```json
+"steps": [
+  {"step": "Открыть страницу входа", "expectedResult": "Страница загрузилась"},
+  {"step": "Ввести логин", "expectedResult": "Логин отображается в поле"}
+]
+```
+
+**НЕПРАВИЛЬНЫЙ ФОРМАТ (массив строк) — ТАК НЕ ДЕЛАТЬ:**
+```json
+"steps": ["Шаг 1", "Шаг 2"]  ← ЭТО НЕПРАВИЛЬНО!
+```
+
+**ПРАВИЛЬНЫЙ ФОРМАТ preconditions (массив строк):**
+```json
+"preconditions": ["Пользователь авторизован", "Открыта главная страница"]
+```

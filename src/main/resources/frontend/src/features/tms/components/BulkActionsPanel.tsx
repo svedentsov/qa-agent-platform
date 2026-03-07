@@ -127,7 +127,7 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
             <option value="">Выберите тип</option>
             <option value="POSITIVE">Позитивный</option>
             <option value="NEGATIVE">Негативный</option>
-            <option value="EDGE_CASE">Граничный случай</option>
+            <option value="EDGE_CASE">Граничный</option>
           </select>
         );
       case BulkOperationType.TAG_ADD:

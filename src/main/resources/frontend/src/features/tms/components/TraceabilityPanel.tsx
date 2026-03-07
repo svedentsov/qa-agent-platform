@@ -159,11 +159,14 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 
       {/* Список связей */}
       {links.length === 0 ? (
-        <div className={styles.stateBlock}>
+        <div 
+          className={`${styles.stateBlock} ${styles.stateBlockClickable}`}
+          onClick={() => setShowAttachModal(true)}
+        >
           <GitBranch size={48} className={styles.stateIcon} />
           <p className={styles.stateTitle}>Нет связей для отслеживания</p>
           <small className={styles.stateHint}>
-            Связи создаются автоматически при генерации тест-кейсов 
+            Нажмите, чтобы добавить источник. Связи создаются автоматически при генерации тест-кейсов 
             из документов или можно добавить вручную
           </small>
         </div>
@@ -261,14 +264,16 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         </div>
       )}
 
-      {/* Кнопка добавления источника */}
-      <button 
-        className={styles.addBtn}
-        onClick={() => setShowAttachModal(true)}
-      >
-        <Plus size={16} />
-        Прикрепить источник
-      </button>
+      {/* Кнопка добавления источника - показываем только если есть связи */}
+      {links.length > 0 && (
+        <button 
+          className={styles.addBtn}
+          onClick={() => setShowAttachModal(true)}
+        >
+          <Plus size={16} />
+          Добавить источник
+        </button>
+      )}
 
       {/* Модальное окно добавления источника */}
       <SourceAttachModal

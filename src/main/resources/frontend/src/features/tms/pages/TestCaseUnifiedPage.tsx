@@ -652,7 +652,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           >
                             <option value={TestCaseType.POSITIVE}>Позитивный</option>
                             <option value={TestCaseType.NEGATIVE}>Негативный</option>
-                            <option value={TestCaseType.EDGE_CASE}>Граничный случай</option>
+                            <option value={TestCaseType.EDGE_CASE}>Граничный</option>
                           </select>
                         </div>
 

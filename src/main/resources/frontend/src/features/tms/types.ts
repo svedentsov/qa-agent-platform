@@ -78,7 +78,7 @@ export const TestCaseStatusColors: Record<TestCaseStatusType, string> = {
 export const TestTypeLabels: Record<TestCaseTypeType, string> = {
   [TestCaseType.POSITIVE]: 'Позитивный',
   [TestCaseType.NEGATIVE]: 'Негативный',
-  [TestCaseType.EDGE_CASE]: 'Граничный случай'
+  [TestCaseType.EDGE_CASE]: 'Граничный'
 };
 
 export const PriorityLabels: Record<PriorityType, string> = {
