@@ -1,0 +1,24 @@
+/* ============================================
+   ATOM: BADGE
+   Универсальный бейдж для отображения статусов
+   ============================================ */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: var(--radius);
+  font-weight: 500;
+  color: white;
+  white-space: nowrap;
+}
+
+.sm {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.md {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+}

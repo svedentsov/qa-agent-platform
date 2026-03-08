@@ -10,6 +10,8 @@ export { TableColumnSettings } from './molecules/TableColumnSettings';
 export { ActionsMenu } from './molecules/ActionsMenu';
 export { RowActionsMenu } from './molecules/RowActionsMenu';
 export type { RowActionItem } from './molecules/RowActionsMenu';
+export { MiniProgress } from './molecules/MiniProgress';
+export type { MiniProgressProps } from './molecules/MiniProgress';
 
 // Atoms
 export { TableCheckbox } from './atoms/TableCheckbox';
@@ -18,6 +20,14 @@ export { TableCell } from './atoms/TableCell';
 export { TableHeaderCell } from './atoms/TableHeaderCell';
 export { ContextMenu } from './atoms/ContextMenu';
 export type { ContextMenuItem } from './atoms/ContextMenu';
+export { TitleCell } from './atoms/TitleCell';
+export type { TitleCellProps } from './atoms/TitleCell';
+export { DateCell } from './atoms/DateCell';
+export type { DateCellProps } from './atoms/DateCell';
+export { StepsCell } from './atoms/StepsCell';
+export type { StepsCellProps } from './atoms/StepsCell';
+export { AuthorCell } from './atoms/AuthorCell';
+export type { AuthorCellProps } from './atoms/AuthorCell';
 
 // Hooks
 export { useTableSettings, useTableSelection } from './hooks/useTableSettings';

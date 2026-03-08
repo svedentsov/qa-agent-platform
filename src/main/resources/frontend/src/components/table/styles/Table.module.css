@@ -385,6 +385,14 @@
   background-color: hsl(var(--accent));
 }
 
+.menuItemPrimary {
+  color: hsl(var(--primary));
+}
+
+.menuItemPrimary:hover {
+  background-color: hsl(var(--primary) / 0.1);
+}
+
 .menuDivider {
   height: 1px;
   background: hsl(var(--border));
@@ -726,12 +734,6 @@
   align-items: flex-start;
 }
 
-.titleText {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .titleLink {
   color: hsl(var(--foreground));
   text-decoration: none;
@@ -786,20 +788,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.automated {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.8125rem;
-  color: hsl(var(--primary));
-  font-weight: 500;
-}
-
-.manual {
-  font-size: 0.8125rem;
-  color: hsl(var(--muted-foreground));
 }
 
 /* ============================================

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, LayoutList, LayoutGrid, Wand2 } from 'lucide-react';
+import { Plus, Copy, Trash2, Wand2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
@@ -9,7 +9,7 @@ import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import { useTableSelection } from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
-import { BulkActionButton, TableToolbarButton } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar, ViewModeToggle } from '../../../components/table-toolbar';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestCasesListProps {
@@ -220,61 +220,45 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         <div className={styles.testCasesListContainer}>
                 {/* Test Cases Section */}
                 <section className={styles.section}>
-                    {/* Header with actions */}
-                    {totalTestCases > 0 && (
-                    <div className={styles.testCasesHeader}>
-                        <div className={styles.headerActionsLeft}>
-                            {/* Bulk Actions - using atomic design components */}
-                            <BulkActionButton
-                                icon={<Copy size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Клонировать {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
-                                onClick={handleCloneSelected}
-                                disabled={bulkCloneMutation.isPending}
+                    {/* Header with actions - using atomic design DataTableToolbar */}
+                    <DataTableToolbar
+                        visible={totalTestCases > 0}
+                        left={
+                            <>
+                                <BulkActionButton
+                                    icon={<Copy size={18} />}
+                                    selectedCount={selectedCount}
+                                    tooltipWithSelection="Клонировать {count} выбранных"
+                                    tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
+                                    onClick={handleCloneSelected}
+                                    disabled={bulkCloneMutation.isPending}
+                                />
+                                <BulkActionButton
+                                    icon={<Wand2 size={18} />}
+                                    selectedCount={selectedCount}
+                                    tooltipWithSelection="Детализировать {count} выбранных"
+                                    tooltipWithoutSelection="Выберите тест-кейсы для детализации"
+                                    onClick={handleEnrichSelected}
+                                    disabled={enrichMutation.isPending}
+                                />
+                                <BulkActionButton
+                                    icon={<Trash2 size={18} />}
+                                    variant="danger"
+                                    selectedCount={selectedCount}
+                                    tooltipWithSelection="Удалить {count} выбранных"
+                                    tooltipWithoutSelection="Выберите тест-кейсы для удаления"
+                                    onClick={handleDeleteSelected}
+                                    disabled={bulkDeleteMutation.isPending}
+                                />
+                            </>
+                        }
+                        right={
+                            <ViewModeToggle
+                                value={viewMode}
+                                onChange={setViewMode}
                             />
-                            <BulkActionButton
-                                icon={<Wand2 size={18} />}
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Детализировать {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для детализации"
-                                onClick={handleEnrichSelected}
-                                disabled={enrichMutation.isPending}
-                            />
-                            <BulkActionButton
-                                icon={<Trash2 size={18} />}
-                                variant="danger"
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Удалить {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
-                                onClick={handleDeleteSelected}
-                                disabled={bulkDeleteMutation.isPending}
-                            />
-                        </div>
-
-                        <div className={styles.searchFilterContainer}>
-                            {/* View Mode Toggle */}
-                            <div 
-                                className={styles.viewModeToggle}
-                                onClick={() => setViewMode(prev => prev === 'list' ? 'grid' : 'list')}
-                                title={viewMode === 'list' ? 'Переключить на карточки' : 'Переключить на список'}
-                            >
-                                <button
-                                    className={`${styles.viewModeBtn} ${viewMode === 'list' ? styles.viewModeBtnActive : ''}`}
-                                    tabIndex={-1}
-                                >
-                                    <LayoutList size={16} />
-                                </button>
-                                <button
-                                    className={`${styles.viewModeBtn} ${viewMode === 'grid' ? styles.viewModeBtnActive : ''}`}
-                                    tabIndex={-1}
-                                >
-                                    <LayoutGrid size={16} />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    )}
+                        }
+                    />
 
                     {/* Test Cases Table or Grid */}
                     {testCases.length === 0 ? (

@@ -1,19 +1,20 @@
 import React, { FC, useEffect, useState, useCallback, useRef } from 'react';
-import { UploadCloud, Plus, FileText, Upload } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, AlertTriangle, Trash, Play, Settings, Upload } from 'lucide-react';
 import * as ReactDOM from 'react-dom';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
-import { SearchInput, SectionHeader, Heading } from '../../../components';
+import { SearchInput, SectionHeader, Heading, Button } from '../../../components';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
 import { FileViewerModal } from '../components/FileViewerModal';
 import { ItemEditor } from '../components/ItemEditor';
-import { FilterBar } from '../components/FilterBar';
-import { DataGrid } from '../components/DataGrid';
+import { DataTableToolbar, BulkActionButton, TableToolbarButton } from '../../../components/table-toolbar';
+import { TypeFilter, DateFilter } from '../types';
+import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
 import { StatsFooter } from '../components/StatsFooter';
@@ -293,84 +294,153 @@ export const KnowledgeBasePage: FC = () => {
                         </div>
                     )}
 
-                    <div className={sharedStyles.contentInner}>
-                        {/* Page Header */}
-                        <SectionHeader
-                            isPageHeader
-                            title={<Heading level={2}>База знаний</Heading>}
-                            actions={
-                                <>
-                                    {/* Toggle View Mode */}
-                                    <button
-                                        className={viewMode === 'dashboard' ? sharedStyles.primaryButton : sharedStyles.secondaryButton}
-                                        onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
-                                        title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                    {/* Page Header */}
+                    <SectionHeader
+                        isPageHeader
+                        title={<Heading level={2}>База знаний</Heading>}
+                        actions={
+                            <>
+                                {/* Toggle View Mode */}
+                                <Button
+                                    variant={viewMode === 'dashboard' ? 'black' : 'secondary'}
+                                    onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                                    title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
+                                    icon={<BarChart3 size={18} />}
+                                >
+                                    {viewMode === 'list' ? 'Аналитика' : 'Список'}
+                                </Button>
+                                {/* SearchInput */}
+                                <SearchInput
+                                    value={searchTerm}
+                                    onChange={handleSearchChange}
+                                    placeholder="Поиск по базе знаний..."
+                                    isAlwaysHighlighted={!!searchTerm}
+                                />
+                                {/* Кнопка Создать документ с меню при наведении */}
+                                <div style={{ position: 'relative', display: 'inline-flex' }}>
+                                    <Button
+                                        ref={createButtonRef}
+                                        variant="black"
+                                        onClick={handleCreatePage}
+                                        onMouseEnter={handleCreateMouseEnter}
+                                        onMouseLeave={handleCreateMouseLeave}
                                     >
-                                        <BarChart3 size={18} />
-                                        <span>{viewMode === 'list' ? 'Аналитика' : 'Список'}</span>
-                                    </button>
-                                    {/* SearchInput */}
-                                    <SearchInput
-                                        value={searchTerm}
-                                        onChange={handleSearchChange}
-                                        placeholder="Поиск по базе знаний..."
-                                        isAlwaysHighlighted={!!searchTerm}
-                                    />
-                                    {/* Кнопка Создать документ с меню при наведении */}
-                                    <div style={{ position: 'relative', display: 'inline-flex' }}>
-                                        <button
-                                            ref={createButtonRef}
-                                            className={sharedStyles.primaryButton}
-                                            onClick={handleCreatePage}
-                                            onMouseEnter={handleCreateMouseEnter}
-                                            onMouseLeave={handleCreateMouseLeave}
-                                        >
-                                            <span>Создать документ</span>
-                                        </button>
-                                    </div>
-                                </>
-                            }
-                        />
+                                        Создать документ
+                                    </Button>
+                                </div>
+                            </>
+                        }
+                    />
 
+                    <div className={sharedStyles.contentInner}>
                         {/* Coverage Dashboard View */}
                         {viewMode === 'dashboard' ? (
                             <KnowledgeCoverageDashboard />
                         ) : (
                         <>
-                        <FilterBar
-                            typeFilter={typeFilter}
-                            dateFilter={dateFilter}
-                            statusFilter={statusFilter}
-                            selectedCount={selectedIds.size}
-                            hasSelectedFailed={hasSelectedFailed}
-                            onTypeFilterChange={setTypeFilter}
-                            onDateFilterChange={setDateFilter}
-                            onStatusFilterChange={setStatusFilter}
-                            onBulkDownload={onBulkDownload}
-                            onBulkReindex={onBulkReindex}
-                            onReindexFailed={onReindexFailed}
-                            onBulkDelete={onBulkDelete}
-                            onBulkGenerateTests={handleBulkGenerateTests}
-                            onOpenConfig={() => setIsConfigOpen(true)}
+                        {/* Toolbar with bulk actions - like TestCasesPage */}
+                        <DataTableToolbar
+                            visible={!isLoading}
+                            left={
+                                <>
+                                    <BulkActionButton
+                                        icon={<Download size={18} />}
+                                        selectedCount={selectedIds.size}
+                                        tooltipWithSelection="Скачать {count} выбранных"
+                                        tooltipWithoutSelection="Выберите элементы для скачивания"
+                                        onClick={onBulkDownload}
+                                    />
+                                    <BulkActionButton
+                                        icon={<RefreshCw size={18} />}
+                                        selectedCount={selectedIds.size}
+                                        tooltipWithSelection="Переиндексировать {count} выбранных"
+                                        tooltipWithoutSelection="Выберите элементы для переиндексации"
+                                        onClick={onBulkReindex}
+                                    />
+                                    <TableToolbarButton
+                                        icon={<AlertTriangle size={18} />}
+                                        variant="warning"
+                                        active={hasSelectedFailed}
+                                        tooltip="Переиндексировать записи с ошибками"
+                                        onClick={onReindexFailed}
+                                    />
+                                    <BulkActionButton
+                                        icon={<Trash size={18} />}
+                                        variant="danger"
+                                        selectedCount={selectedIds.size}
+                                        tooltipWithSelection="Удалить {count} выбранных"
+                                        tooltipWithoutSelection="Выберите элементы для удаления"
+                                        onClick={onBulkDelete}
+                                    />
+                                    <BulkActionButton
+                                        icon={<Play size={18} />}
+                                        selectedCount={selectedIds.size}
+                                        tooltipWithSelection="Сгенерировать тесты из {count} выбранных"
+                                        tooltipWithoutSelection="Выберите страницы для генерации тестов"
+                                        onClick={handleBulkGenerateTests}
+                                    />
+                                    {/* Фильтры */}
+                                    <select 
+                                        className={styles.filterSelect} 
+                                        value={typeFilter} 
+                                        onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+                                    >
+                                        <option value="ALL">Все типы</option>
+                                        <option value="page">Страницы</option>
+                                        <option value="file">Файлы</option>
+                                    </select>
+                                    <select 
+                                        className={styles.filterSelect} 
+                                        value={dateFilter} 
+                                        onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+                                    >
+                                        <option value="ALL">За все время</option>
+                                        <option value="today">Сегодня</option>
+                                        <option value="7days">За последние 7 дней</option>
+                                        <option value="30days">За последние 30 дней</option>
+                                    </select>
+                                    <select 
+                                        className={styles.filterSelect} 
+                                        value={statusFilter} 
+                                        onChange={(e) => setStatusFilter(e.target.value)}
+                                    >
+                                        <option value="ALL">Все статусы</option>
+                                        <option value="SUCCESS">Готов</option>
+                                        <option value="INDEXING">Индексация</option>
+                                        <option value="FAILED">Ошибка</option>
+                                        <option value="PENDING">Ожидание</option>
+                                    </select>
+                                </>
+                            }
+                            right={
+                                <TableToolbarButton
+                                    icon={<Settings size={18} />}
+                                    iconOnly={false}
+                                    onClick={() => setIsConfigOpen(true)}
+                                >
+                                    Конфигурация
+                                </TableToolbarButton>
+                            }
                         />
 
-                        <DataGrid
-                            items={filteredAndSortedItems}
-                            selectedIds={selectedIds}
-                            sortBy={sortBy}
-                            sortDirection={sortDirection}
-                            isLoading={isLoading}
-                            searchTerm={searchTerm}
-                            onSort={handleSort}
-                            onSelectAll={handleSelectAll}
-                            onSelectRow={handleSelectRow}
-                            onEdit={handleEdit}
-                            onView={handleView}
-                            onDelete={handleDelete}
-                            onGenerateTests={handleGenerateTests}
-                            onLinkToProject={handleLinkToProject}
-                        />
+                        <div className={styles.tableWrapper}>
+                            <KnowledgeDataTable
+                                items={filteredAndSortedItems}
+                                selectedIds={selectedIds}
+                                sortBy={sortBy}
+                                sortDirection={sortDirection}
+                                isLoading={isLoading}
+                                searchTerm={searchTerm}
+                                onSort={handleSort}
+                                onSelectAll={handleSelectAll}
+                                onSelectRow={handleSelectRow}
+                                onEdit={handleEdit}
+                                onView={handleView}
+                                onDelete={handleDelete}
+                                onGenerateTests={handleGenerateTests}
+                                onLinkToProject={handleLinkToProject}
+                            />
+                        </div>
 
                         <GenerateTestsModal
                             isOpen={isGenerateTestsModalOpen}

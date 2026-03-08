@@ -11,7 +11,7 @@ import { TestPlansTab } from './TestPlansTab';
 import { SourceAttachModal } from './SourceAttachModal';
 import AIAgentsPanel from './AIAgentsPanel';
 import { useRouter } from '../../../hooks/useRouter';
-import { Heading, SectionHeader, Tabs } from '../../../components';
+import { Heading, SectionHeader, Tabs, Button } from '../../../components';
 import { TestingPageSkeleton } from './shared';
 import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
@@ -184,42 +184,42 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     const getActionsForTab = () => {
         if (activeTab === 'list') {
             return (
-                <button
-                    className={styles.primaryBlackBtn}
+                <Button
+                    variant="black"
                     onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
                 >
                     Создать тест-кейс
-                </button>
+                </Button>
             );
         }
         if (activeTab === 'plans' && onCreatePlan) {
             return (
-                <button
-                    className={styles.primaryBlackBtn}
+                <Button
+                    variant="black"
                     onClick={onCreatePlan}
                 >
                     Создать план
-                </button>
+                </Button>
             );
         }
         if (activeTab === 'runs' && onCreateRun) {
             return (
-                <button
-                    className={styles.primaryBlackBtn}
+                <Button
+                    variant="black"
                     onClick={onCreateRun}
                 >
                     Создать прогон
-                </button>
+                </Button>
             );
         }
         if (activeTab === 'sources') {
             return (
-                <button
-                    className={styles.primaryBlackBtn}
+                <Button
+                    variant="black"
                     onClick={() => setIsImportModalOpen(true)}
                 >
                     Добавить источник
-                </button>
+                </Button>
             );
         }
         return null;

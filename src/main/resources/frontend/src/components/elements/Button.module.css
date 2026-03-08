@@ -101,6 +101,18 @@
   opacity: 0.8;
 }
 
+/* Чёрная кнопка - для основных действий */
+.buttonBlack {
+  background-color: #000000;
+  color: #ffffff;
+  border: 1px solid #000000;
+}
+
+.buttonBlack:hover:not(:disabled) {
+  background-color: #1a1a1a;
+  border-color: #1a1a1a;
+}
+
 /* Размеры кнопок */
 .buttonSmall {
   padding: 6px 12px;

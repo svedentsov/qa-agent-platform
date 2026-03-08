@@ -1,5 +1,38 @@
 /* Стили специфичные для KnowledgeBasePage */
 
+/* Filter Select */
+.filterSelect {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.filterSelect:hover {
+    border-color: hsl(var(--primary) / 0.5);
+}
+
+.filterSelect:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.1);
+}
+
+/* Table Wrapper - как в TestCasesPage */
+.tableWrapper {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    margin: 0 1.5rem 1rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+}
+
 /* Dropdown Menu для кнопки Создать */
 .dropdownMenu {
     background-color: hsl(var(--card));

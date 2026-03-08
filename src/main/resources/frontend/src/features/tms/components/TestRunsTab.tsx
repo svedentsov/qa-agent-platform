@@ -15,7 +15,7 @@ import {
 import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
 import { useTableSelection } from '../../../components/table';
-import { BulkActionButton } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar } from '../../../components/table-toolbar';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -269,11 +269,11 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
 
       {/* Runs List Section */}
       <section className={styles.section}>
-        {/* Header with actions */}
-        {runs.length > 0 && (
-          <div className={styles.testCasesHeader}>
-            <div className={styles.headerActionsLeft}>
-              {/* Bulk Actions */}
+        {/* Header with actions - using atomic design DataTableToolbar */}
+        <DataTableToolbar
+          visible={runs.length > 0}
+          left={
+            <>
               <BulkActionButton
                 icon={<Copy size={18} />}
                 selectedCount={selectedCount}
@@ -291,9 +291,9 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterC
                 onClick={handleDeleteSelected}
                 disabled={bulkDeleteMutation.isPending}
               />
-            </div>
-          </div>
-        )}
+            </>
+          }
+        />
 
         {/* Runs Table */}
         {runs.length === 0 ? (

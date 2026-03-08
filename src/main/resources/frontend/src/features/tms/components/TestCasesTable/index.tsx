@@ -8,6 +8,10 @@ import {
   CHECKBOX_COLUMN_WIDTH,
   SortState,
   GenerationRowConfig,
+  TitleCell,
+  DateCell,
+  StepsCell,
+  AuthorCell,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { StatusBadge } from '../StatusBadge';
@@ -47,15 +51,6 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 7, align: 'right' },
   { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8, align: 'right' },
 ];
-
-const formatDate = (dateString: string): string => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-};
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   testCases,
@@ -173,44 +168,18 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
           switch (col.key) {
             case 'title':
               return (
-                <div className={styles.titleCell}>
-                  <a 
-                    href={`/tms/${testCase.id}/edit`} 
-                    className={styles.titleLink}
-                    title={testCase.title}
-                    onClick={(e) => {
-                      // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
-                      if (e.ctrlKey || e.metaKey) {
-                        return;
-                      }
-                      e.preventDefault();
-                      onEdit(testCase);
-                    }}
-                    onMouseDown={(e) => {
-                      // Средняя кнопка мыши (button === 1)
-                      if (e.button === 1) {
-                        e.preventDefault();
-                        window.open(`/tms/${testCase.id}/edit`, '_blank');
-                      }
-                    }}
-                  >
-                    {testCase.title}
-                  </a>
-                  {testCase.tags && testCase.tags.length > 0 && (
-                    <span className={styles.tags}>
-                      {testCase.tags.slice(0, 2).join(', ')}
-                      {testCase.tags.length > 2 && '...'}
-                    </span>
-                  )}
-                </div>
+                <TitleCell
+                  title={testCase.title}
+                  href={`/tms/${testCase.id}/edit`}
+                  tags={testCase.tags}
+                  onClick={() => onEdit(testCase)}
+                  onMiddleClick={() => window.open(`/tms/${testCase.id}/edit`, '_blank')}
+                  isDetailing={detailingIds?.has(testCase.id)}
+                />
               );
 
             case 'steps':
-              return (
-                <span className={styles.stepsCell}>
-                  {testCase.steps?.length ?? 0}
-                </span>
-              );
+              return <StepsCell count={testCase.steps?.length ?? 0} />;
 
             case 'type':
               return <StatusBadge status={testCase.type} type="type" />;
@@ -222,18 +191,10 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
               return <StatusBadge status={testCase.status} type="status" />;
 
             case 'createdAt':
-              return (
-                <span className={styles.dateCell}>
-                  {formatDate(testCase.createdAt)}
-                </span>
-              );
+              return <DateCell date={testCase.createdAt} />;
 
             case 'createdBy':
-              return (
-                <span className={styles.authorCell} title={testCase.createdBy}>
-                  {testCase.createdBy}
-                </span>
-              );
+              return <AuthorCell author={testCase.createdBy} />;
 
             default:
               return null;
@@ -241,7 +202,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         },
       };
     });
-  }, [columns, onEdit]);
+  }, [columns, onEdit, detailingIds]);
 
   const handleEdit = useCallback((testCase: TestCase) => {
     onEdit(testCase);

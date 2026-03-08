@@ -16,3 +16,6 @@ export type { TextareaSize, TextareaProps } from './Textarea';
 
 export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
+
+export { Badge } from './Badge';
+export type { BadgeVariant, BadgeProps } from './Badge';

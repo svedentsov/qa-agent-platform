@@ -1,0 +1,49 @@
+/* ViewModeToggle - переключатель режима отображения (список/карточки) */
+
+.toggle {
+    display: flex;
+    align-items: center;
+    background: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.toggle:hover .btn {
+    background: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.btnActive {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.toggle:hover .btnActive {
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+/* С подписями */
+.toggle:has(.btn span) .btn {
+    width: auto;
+    padding: 0 0.625rem;
+}
