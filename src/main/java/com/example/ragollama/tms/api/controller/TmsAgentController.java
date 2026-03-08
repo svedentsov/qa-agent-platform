@@ -36,24 +36,30 @@ import java.util.*;
 @Tag(name = "TMS Agents", description = "API для AI-агентов системы управления тестированием")
 public class TmsAgentController extends AbstractAgentController {
 
-    private final UniversalTestCaseAnalyzerAgent testCaseAnalyzerAgent;
-    private final UniversalTestCaseGeneratorAgent testCaseGeneratorAgent;
-    private final UniversalProjectAnalyticsAgent projectAnalyticsAgent;
-    private final UniversalTestCaseQualityGateAgent qualityGateAgent;
-    private final UniversalTestCaseSimilarityAgent similarityAgent;
-    private final UniversalTestCaseDetailAgent testCaseDetailAgent;
+    private final TmsAnalysisAgent testCaseAnalyzerAgent;
+    private final TmsGenerationAgent testCaseGeneratorAgent;
+    private final TmsAnalyticsAgent projectAnalyticsAgent;
+    private final TmsQualityGateAgent qualityGateAgent;
+    private final TmsSimilarityAgent similarityAgent;
+    private final TmsDetailAgent testCaseDetailAgent;
+    private final TmsDraftAgent draftAgent;
+    private final TmsBulkOperationsAgent bulkOperationsAgent;
+    private final TmsIntegrationAgent integrationAgent;
     private final AgentExecutionHistoryService historyService;
 
     // Конструктор для передачи зависимостей в родительский класс
     public TmsAgentController(
             AgentExecutionService agentExecutionService,
             AgentContextBuilder contextBuilder,
-            UniversalTestCaseAnalyzerAgent testCaseAnalyzerAgent,
-            UniversalTestCaseGeneratorAgent testCaseGeneratorAgent,
-            UniversalProjectAnalyticsAgent projectAnalyticsAgent,
-            UniversalTestCaseQualityGateAgent qualityGateAgent,
-            UniversalTestCaseSimilarityAgent similarityAgent,
-            UniversalTestCaseDetailAgent testCaseDetailAgent,
+            TmsAnalysisAgent testCaseAnalyzerAgent,
+            TmsGenerationAgent testCaseGeneratorAgent,
+            TmsAnalyticsAgent projectAnalyticsAgent,
+            TmsQualityGateAgent qualityGateAgent,
+            TmsSimilarityAgent similarityAgent,
+            TmsDetailAgent testCaseDetailAgent,
+            TmsDraftAgent draftAgent,
+            TmsBulkOperationsAgent bulkOperationsAgent,
+            TmsIntegrationAgent integrationAgent,
             AgentExecutionHistoryService historyService) {
         super(agentExecutionService, contextBuilder);
         this.testCaseAnalyzerAgent = testCaseAnalyzerAgent;
@@ -62,6 +68,9 @@ public class TmsAgentController extends AbstractAgentController {
         this.qualityGateAgent = qualityGateAgent;
         this.similarityAgent = similarityAgent;
         this.testCaseDetailAgent = testCaseDetailAgent;
+        this.draftAgent = draftAgent;
+        this.bulkOperationsAgent = bulkOperationsAgent;
+        this.integrationAgent = integrationAgent;
         this.historyService = historyService;
     }
 
@@ -73,9 +82,13 @@ public class TmsAgentController extends AbstractAgentController {
         List<AgentInfo> agents = List.of(
                 new AgentInfo("test-case-analyzer", "Анализ тест-кейсов (приоритет, ревью, теги)", "L3", List.of("testing", "analytics")),
                 new AgentInfo("test-generator", "Генерация тест-кейсов из требований", "L3", List.of("testing", "generation")),
+                new AgentInfo("test-draft", "Генерация черновиков тест-кейсов", "L3", List.of("testing", "generation")),
+                new AgentInfo("test-detail", "Детализация тест-кейсов", "L3", List.of("testing", "generation")),
                 new AgentInfo("project-analytics", "Аналитика проекта (покрытие, техдолг, кластеризация)", "L3", List.of("testing", "analytics")),
                 new AgentInfo("quality-gate", "Оценка готовности к релизу", "L3", List.of("testing", "quality")),
-                new AgentInfo("similarity", "Поиск похожих и дубликатов", "L3", List.of("testing", "analytics"))
+                new AgentInfo("similarity", "Поиск похожих и дубликатов", "L3", List.of("testing", "analytics")),
+                new AgentInfo("bulk-operations", "Массовые операции над тест-кейсами", "L3", List.of("testing", "bulk")),
+                new AgentInfo("integration", "Интеграция с Jira/Confluence", "L3", List.of("integration", "jira", "confluence"))
         );
         return Mono.just(ResponseEntity.ok(agents));
     }
@@ -309,8 +322,8 @@ public class TmsAgentController extends AbstractAgentController {
 
         AgentContext context = AgentContext.builder()
                 .input("projectId", projectId)
-                .input("analysisMode", UniversalProjectAnalyticsAgent.MODE_SINGLE)
-                .input("analysisType", UniversalProjectAnalyticsAgent.COVERAGE)
+                .input("analysisMode", "SINGLE")
+                .input("analysisType", "COVERAGE")
                 .build();
 
         return projectAnalyticsAgent.execute(context)
@@ -332,8 +345,8 @@ public class TmsAgentController extends AbstractAgentController {
 
         AgentContext context = AgentContext.builder()
                 .input("projectId", projectId)
-                .input("analysisMode", UniversalProjectAnalyticsAgent.MODE_SINGLE)
-                .input("analysisType", UniversalProjectAnalyticsAgent.DEBT)
+                .input("analysisMode", "SINGLE")
+                .input("analysisType", "DEBT")
                 .input("projectName", projectName)
                 .build();
 
@@ -356,8 +369,8 @@ public class TmsAgentController extends AbstractAgentController {
 
         AgentContext context = AgentContext.builder()
                 .input("projectId", projectId)
-                .input("analysisMode", UniversalProjectAnalyticsAgent.MODE_SINGLE)
-                .input("analysisType", UniversalProjectAnalyticsAgent.IMPACT)
+                .input("analysisMode", "SINGLE")
+                .input("analysisType", "IMPACT")
                 .input("changedFiles", changedFiles)
                 .build();
 
@@ -380,7 +393,7 @@ public class TmsAgentController extends AbstractAgentController {
 
         AgentContext.Builder builder = AgentContext.builder()
                 .input("projectId", projectId)
-                .input("analysisMode", UniversalProjectAnalyticsAgent.MODE_DASHBOARD);
+                .input("analysisMode", "DASHBOARD");
 
         if (options != null) {
             options.forEach(builder::input);
@@ -405,7 +418,7 @@ public class TmsAgentController extends AbstractAgentController {
         AgentContext context = AgentContext.builder()
                 .input("projectId", request.projectId())
                 .input("testCaseId", request.testCaseId())
-                .input("analysisType", UniversalProjectAnalyticsAgent.CLUSTERING)
+                .input("analysisType", "CLUSTERING")
                 .build();
 
         return projectAnalyticsAgent.execute(context)
@@ -782,18 +795,126 @@ public class TmsAgentController extends AbstractAgentController {
         return historyService.getTestCaseHistory(id);
     }
 
+    // ==================== Test Draft ====================
+
+    @PostMapping("/test-draft/execute")
+    @Operation(summary = "Генерация черновика тест-кейса")
+    public Mono<ResponseEntity<AgentResult>> executeTestDraft(
+            @RequestBody AgentExecutionRequest request) {
+
+        log.info("Executing test-draft for testCaseId: {}, projectId: {}",
+                request.testCaseId(), request.projectId());
+
+        AgentContext context = buildAnalysisContext(request);
+
+        return draftAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Test draft failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Test draft failed: " + e.getMessage())));
+                });
+    }
+
+    // ==================== Bulk Operations ====================
+
+    @PostMapping("/bulk-operations/execute")
+    @Operation(summary = "Массовые операции над тест-кейсами")
+    public Mono<ResponseEntity<AgentResult>> executeBulkOperations(
+            @RequestBody AgentExecutionRequest request) {
+
+        log.info("Executing bulk operations for projectId: {}", request.projectId());
+
+        AgentContext context = buildAnalysisContext(request);
+
+        return bulkOperationsAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Bulk operations failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Bulk operations failed: " + e.getMessage())));
+                });
+    }
+
+    @PostMapping("/bulk-operations/validate-transitions")
+    @Operation(summary = "Валидация переходов статусов")
+    public Mono<ResponseEntity<AgentResult>> validateTransitions(
+            @RequestBody List<UUID> testCaseIds) {
+
+        log.info("Validating transitions for {} test cases", testCaseIds.size());
+
+        AgentContext context = AgentContext.builder()
+                .input("testCaseIds", testCaseIds)
+                .input("operationType", "VALIDATE_TRANSITIONS")
+                .build();
+
+        return bulkOperationsAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Validation failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Validation failed: " + e.getMessage())));
+                });
+    }
+
+    // ==================== Integration ====================
+
+    @PostMapping("/integration/execute")
+    @Operation(summary = "Интеграция с Jira/Confluence")
+    public Mono<ResponseEntity<AgentResult>> executeIntegration(
+            @RequestBody AgentExecutionRequest request) {
+
+        log.info("Executing integration for testCaseId: {}, projectId: {}",
+                request.testCaseId(), request.projectId());
+
+        AgentContext context = buildAnalysisContext(request);
+
+        return integrationAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Integration failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Integration failed: " + e.getMessage())));
+                });
+    }
+
+    @PostMapping("/integration/sync-jira")
+    @Operation(summary = "Синхронизация с Jira")
+    public Mono<ResponseEntity<AgentResult>> syncJira(
+            @Parameter(description = "ID проекта") @RequestParam UUID projectId) {
+
+        log.info("Syncing with Jira for project: {}", projectId);
+
+        AgentContext context = AgentContext.builder()
+                .input("projectId", projectId)
+                .input("integrationType", "JIRA")
+                .build();
+
+        return integrationAgent.execute(context)
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> {
+                    log.error("Jira sync failed: {}", e.getMessage());
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(AgentResult.failure("Jira sync failed: " + e.getMessage())));
+                });
+    }
+
     // ==================== Helper Methods ====================
 
     private Mono<AgentResult> executeAgentByName(String agentName, AgentContext context) {
         return switch (agentName) {
             case "test-case-analyzer", "analyzer", "adversarial-tester" -> testCaseAnalyzerAgent.execute(context);
             case "test-generator", "generator" -> testCaseGeneratorAgent.execute(context);
+            case "test-draft", "draft" -> draftAgent.execute(context);
+            case "test-detail", "detail" -> testCaseDetailAgent.execute(context);
             case "project-analytics", "analytics", "coverage-analyzer" -> projectAnalyticsAgent.execute(context);
             case "quality-gate" -> qualityGateAgent.execute(context);
             case "similarity", "deduplication" -> similarityAgent.execute(context);
             case "clustering" -> projectAnalyticsAgent.execute(context);
             case "debt-analyzer" -> projectAnalyticsAgent.execute(context);
             case "requirement-tracer" -> testCaseAnalyzerAgent.execute(context);
+            case "bulk-operations", "bulk" -> bulkOperationsAgent.execute(context);
+            case "integration", "jira", "confluence" -> integrationAgent.execute(context);
             default -> Mono.just(AgentResult.failure("Unknown agent: " + agentName));
         };
     }

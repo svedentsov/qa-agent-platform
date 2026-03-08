@@ -33,6 +33,7 @@
   padding: 24px;
   width: 100%;
   box-sizing: border-box;
+  background-color: hsl(var(--muted) / 0.3);
 }
 
 /* Overlay scrollbar - не занимает место, появляется поверх контента */

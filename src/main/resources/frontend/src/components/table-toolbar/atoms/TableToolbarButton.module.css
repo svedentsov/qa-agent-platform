@@ -6,7 +6,7 @@
     justify-content: center;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
-    background-color: transparent;
+    background-color: hsl(var(--card));
     color: hsl(var(--muted-foreground));
     cursor: pointer;
     transition: all 0.2s ease;

@@ -26,7 +26,7 @@ import java.util.UUID;
  * 1. DRAFT_ITEMS - детализация черновика чек-листа в тест-кейсы (TestCaseDetailSkill)
  * 2. TEST_CASE_IDS - обогащение существующих тест-кейсов (TestCaseEnrichmentSkill)
  * <p>
- * Особенности после рефакторинга:
+ * Особенности:
  * - Использует Skill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
  * - Упрощённая конфигурация через @UnifiedAgentConfig
@@ -45,7 +45,7 @@ import java.util.UUID;
         ragEnabled = true,
         examplesEnabled = true,
         historyEnabled = false)
-public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
+public class TmsDetailAgent extends UnifiedTmsAgent {
 
     // Режим работы: детализация черновика
     public static final String DRAFT_ITEMS_KEY = "draftItems";
@@ -57,7 +57,7 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
     // Режим работы: обогащение тест-кейсов
     public static final String TEST_CASE_IDS_KEY = "testCaseIds";
 
-    public UniversalTestCaseDetailAgent(
+    public TmsDetailAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
@@ -108,7 +108,7 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
                 .map(UUID::fromString)
                 .toList();
 
-        log.info("UniversalTestCaseDetailAgent: режим ENRICHMENT для {} тест-кейсов", testCaseIds.size());
+        log.info("TmsDetailAgent: режим ENRICHMENT для {} тест-кейсов", testCaseIds.size());
 
         return TestCaseEnrichmentSkill.Context.fromIds(testCaseIds);
     }
@@ -152,7 +152,7 @@ public class UniversalTestCaseDetailAgent extends UnifiedTmsAgent {
                 ))
                 .toList();
 
-        log.info("UniversalTestCaseDetailAgent: режим DRAFT_DETAIL для {} пунктов черновика {}", draftItems.size(), draftId);
+        log.info("TmsDetailAgent: режим DRAFT_DETAIL для {} пунктов черновика {}", draftItems.size(), draftId);
 
         return new TestCaseDetailSkill.Context(
                 draftItems,

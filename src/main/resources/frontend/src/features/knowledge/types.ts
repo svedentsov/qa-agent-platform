@@ -19,7 +19,7 @@ export interface UnifiedItem {
 
 export type TypeFilter = 'ALL' | 'page' | 'file';
 export type DateFilter = 'ALL' | 'today' | '7days' | '30days';
-export type SortBy = 'name' | 'size' | 'date';
+export type SortBy = 'title' | 'size' | 'date';
 export type SortDirection = 'asc' | 'desc';
 
 export interface FilterState {

@@ -3,7 +3,7 @@
 .toggle {
     display: flex;
     align-items: center;
-    background: hsl(var(--secondary));
+    background: hsl(var(--card));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     overflow: hidden;
@@ -23,7 +23,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    background: transparent;
+    background: hsl(var(--card));
     border: none;
     color: hsl(var(--muted-foreground));
     cursor: pointer;

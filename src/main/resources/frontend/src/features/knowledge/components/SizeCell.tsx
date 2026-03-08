@@ -1,6 +1,5 @@
 import React from 'react';
 import { formatFileSize } from '../../../utils/formatters';
-import styles from '../../../components/table/styles/Table.module.css';
 
 export interface SizeCellProps {
   size: number;
@@ -13,13 +12,16 @@ export const SizeCell: React.FC<SizeCellProps> = ({
 }) => {
   return (
     <div 
-      className={`${styles.cell} ${className}`}
+      className={className}
       style={{
         fontFamily: 'var(--font-family-mono)',
         fontSize: '0.8125rem',
         color: 'hsl(var(--muted-foreground))',
         justifyContent: 'flex-end',
         textAlign: 'right',
+        width: '100%',
+        display: 'flex',
+        alignItems: 'center',
       }}
     >
       {formatFileSize(size)}

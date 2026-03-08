@@ -5,9 +5,8 @@ import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
-import com.example.ragollama.tms.application.service.agents.skills.QualityGateSkill;
-import com.example.ragollama.tms.application.service.agents.skills.ReviewSkill;
-import com.example.ragollama.tms.application.service.agents.skills.TestStatisticsSkill;
+import com.example.ragollama.tms.application.service.agents.skills.ConfluenceIntegrationSkill;
+import com.example.ragollama.tms.application.service.agents.skills.JiraIntegrationSkill;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -15,32 +14,35 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * L4 Универсальный агент для Quality Gate.
+ * L3 Универсальный агент для интеграций.
  * <p>
  * Заменяет:
- * - TestCaseQualityGateAgent
- * - TestQualityAgent
- * - TestVerificationAgent
+ * - TestIntegrationAgent
+ * - TestCaseRelationshipAgent
  * <p>
- * Оценивает качество тестирования и принимает решение о готовности релиза.
+ * Поддерживает:
+ * - Интеграцию с Jira
+ * - Интеграцию с Confluence
+ * - Синхронизацию с внешними системами
+ * <p>
  * Использует адаптивное обогащение промптов через UnifiedTmsAgent.
  */
 @Component
 @UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.QUALITY,
-        name = "test-quality-gate",
-        description = "Универсальный агент для оценки качества тестирования, верификации и принятия решений о готовности релиза",
-        level = AgentLevel.L4,
-        categories = {"TESTING", "QUALITY", "RELEASE", "VERIFICATION"},
-        skills = {QualityGateSkill.NAME, ReviewSkill.NAME, TestStatisticsSkill.NAME},
-        defaultMode = UnifiedTmsAgent.Mode.ADAPTIVE,
+        domain = UnifiedTmsAgent.AgentDomain.INTEGRATION,
+        name = "test-integration",
+        description = "Универсальный агент для интеграций с Jira и Confluence",
+        level = AgentLevel.L3,
+        categories = {"INTEGRATION", "JIRA", "CONFLUENCE", "TESTING"},
+        skills = {JiraIntegrationSkill.NAME, ConfluenceIntegrationSkill.NAME},
+        defaultMode = UnifiedTmsAgent.Mode.SEQUENTIAL,
         adaptiveEnrichment = true,
-        ragEnabled = true,
+        ragEnabled = false,
         examplesEnabled = true,
-        historyEnabled = true)
-public class UniversalTestCaseQualityGateAgent extends UnifiedTmsAgent {
+        historyEnabled = false)
+public class TmsIntegrationAgent extends UnifiedTmsAgent {
 
-    public UniversalTestCaseQualityGateAgent(
+    public TmsIntegrationAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,

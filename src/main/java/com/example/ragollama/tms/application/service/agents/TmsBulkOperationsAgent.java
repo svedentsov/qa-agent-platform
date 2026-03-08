@@ -19,8 +19,6 @@ import java.util.stream.Collectors;
 /**
  * L3 Specialist Agent для массовых операций над тест-кейсами.
  * <p>
- * Мигрирован на UnifiedTmsAgent с доменом ANALYSIS.
- * <p>
  * Поддерживаемые операции:
  * - DUPLICATE_DETECTION - поиск дубликатов
  * - MERGE_TAGS - объединение тегов
@@ -44,14 +42,14 @@ import java.util.stream.Collectors;
         ragEnabled = false,
         historyEnabled = false,
         examplesEnabled = true)
-public class TestCaseBulkOperationsAgent extends UnifiedTmsAgent {
+public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
 
     public static final String TEST_CASES_KEY = "testCases";
     public static final String OPERATION_TYPE_KEY = "operationType";
     public static final String TARGET_VALUE_KEY = "targetValue";
     public static final String OPTIONS_KEY = "options";
 
-    public TestCaseBulkOperationsAgent(
+    public TmsBulkOperationsAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,

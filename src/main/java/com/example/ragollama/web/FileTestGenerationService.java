@@ -2,7 +2,7 @@ package com.example.ragollama.web;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.application.service.agents.UniversalTestCaseGeneratorAgent;
+import com.example.ragollama.tms.application.service.agents.TmsGenerationAgent;
 import com.example.ragollama.agent.testanalysis.model.TestCase;
 import com.example.ragollama.ingestion.ContentExtractionService;
 import com.example.ragollama.knowledge.traceability.KnowledgeTraceabilityService;
@@ -33,7 +33,7 @@ public class FileTestGenerationService {
 
     private final FileMetadataRepository fileMetadataRepository;
     private final ContentExtractionService contentExtractionService;
-    private final UniversalTestCaseGeneratorAgent testCaseGeneratorAgent;
+    private final TmsGenerationAgent testCaseGeneratorAgent;
     private final TestCaseManagementService managementService;
     private final KnowledgeTraceabilityService traceabilityService;
 

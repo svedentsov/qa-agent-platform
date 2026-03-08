@@ -174,7 +174,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                 </div>
                                 <div className={styles.footerRight}>
                                     <span className={styles.stepsCount}>
-                                        {tc.steps.length} {tc.steps.length === 1 ? 'шаг' : tc.steps.length < 5 ? 'шага' : 'шагов'}
+                                        {tc.steps.length} {tc.steps.length === 1 ? 'шаг' : tc.steps.length > 1 && tc.steps.length < 5 ? 'шага' : 'шагов'}
                                     </span>
                                 </div>
                             </div>

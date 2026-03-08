@@ -17,7 +17,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
     const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
     const [dateFilter, setDateFilter] = useState<DateFilter>('ALL');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
-    const [sortBy, setSortBy] = useState<SortBy>('name');
+    const [sortBy, setSortBy] = useState<SortBy>('title');
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
     const [filePagination, setFilePagination] = useState<PaginationState>({ page: 0, size: 20 });
     const [reindexingIds, setReindexingIds] = useState<Set<string>>(new Set());
@@ -135,7 +135,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
 
         const sorted = [...filtered].sort((a, b) => {
             let comparison = 0;
-            if (sortBy === 'name') comparison = naturalCompare(a.title, b.title);
+            if (sortBy === 'title') comparison = naturalCompare(a.title, b.title);
             else if (sortBy === 'size') comparison = a.size - b.size;
             else if (sortBy === 'date') {
                 const dateA = (a.updatedAt || a.createdAt) ? new Date(a.updatedAt || a.createdAt!).getTime() : 0;

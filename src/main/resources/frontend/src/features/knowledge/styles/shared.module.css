@@ -5,7 +5,7 @@
     width: 100%;
     overflow: hidden;
     position: relative;
-    background-color: hsl(var(--background));
+    background-color: transparent;
 }
 
 .pageContainer.centeredLayout {
@@ -26,7 +26,7 @@
     flex-grow: 1;
     height: 100%;
     overflow: hidden;
-    background-color: hsl(var(--background));
+    background-color: transparent;
     max-width: 100%;
     min-width: 0;
 }
@@ -162,6 +162,7 @@
     height: 100%;
     overflow: hidden;
     padding: 1rem 0 0;
+    background-color: hsl(var(--muted) / 0.3);
 }
 
 .pageHeader {

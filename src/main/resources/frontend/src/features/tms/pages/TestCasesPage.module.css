@@ -5,7 +5,7 @@
     width: 100%;
     overflow: hidden;
     position: relative;
-    background-color: hsl(var(--background));
+    background-color: transparent;
 }
 
 .layout {
@@ -19,7 +19,7 @@
     flex-grow: 1;
     height: 100%;
     overflow: hidden;
-    background-color: hsl(var(--background));
+    background-color: transparent;
     max-width: 100%;
     min-width: 0;
 }

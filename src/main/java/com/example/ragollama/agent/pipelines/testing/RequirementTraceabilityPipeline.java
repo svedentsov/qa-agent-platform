@@ -2,7 +2,7 @@ package com.example.ragollama.agent.pipelines.testing;
 
 import com.example.ragollama.agent.AgentPipeline;
 import com.example.ragollama.agent.QaAgent;
-import com.example.ragollama.tms.application.service.agents.RequirementTracerAgent;
+import com.example.ragollama.tms.application.service.agents.TmsRequirementTracerAgent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +12,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RequirementTraceabilityPipeline implements AgentPipeline {
 
-    private final RequirementTracerAgent tracerAgent;
+    private final TmsRequirementTracerAgent tracerAgent;
 
     @Override
     public String getName() {

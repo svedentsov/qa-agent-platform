@@ -6,8 +6,8 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.tms.api.dto.*;
-import com.example.ragollama.tms.application.service.agents.UniversalTestCaseDetailAgent;
-import com.example.ragollama.tms.application.service.agents.UniversalTestCaseDraftAgent;
+import com.example.ragollama.tms.application.service.agents.TmsDetailAgent;
+import com.example.ragollama.tms.application.service.agents.TmsDraftAgent;
 import com.example.ragollama.tms.domain.entity.ChecklistDraft;
 import com.example.ragollama.tms.domain.entity.TestCase;
 import com.example.ragollama.tms.domain.entity.TestCaseSource;
@@ -100,9 +100,9 @@ public class TestCaseWorkflowService {
                     final UUID finalProjectId = projectId;
                     return contentMono.flatMap(sourceContent -> {
                         AgentContext context = new AgentContext(Map.of(
-                                UniversalTestCaseDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
-                                UniversalTestCaseDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
-                                UniversalTestCaseDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
+                                TmsDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
+                                TmsDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
+                                TmsDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
                         ));
                         context = context.withSessionId(finalWorkflowId);
 
@@ -270,11 +270,11 @@ public class TestCaseWorkflowService {
                     AgentContext context = AgentContext.builder()
                             .sessionId(workflowId)
                             .payload(Map.of(
-                                    UniversalTestCaseDetailAgent.DRAFT_ITEMS_KEY, draftItems,
-                                    UniversalTestCaseDetailAgent.SOURCE_CONTENT_KEY, source.getContent(),
-                                    UniversalTestCaseDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
-                                    UniversalTestCaseDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
-                                    UniversalTestCaseDetailAgent.DRAFT_ID_KEY, draftId.toString()
+                                    TmsDetailAgent.DRAFT_ITEMS_KEY, draftItems,
+                                    TmsDetailAgent.SOURCE_CONTENT_KEY, source.getContent(),
+                                    TmsDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
+                                    TmsDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
+                                    TmsDetailAgent.DRAFT_ID_KEY, draftId.toString()
                             ))
                             .build();
 

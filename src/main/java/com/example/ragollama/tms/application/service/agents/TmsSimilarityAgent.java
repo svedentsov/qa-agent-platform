@@ -4,9 +4,7 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
-import com.example.ragollama.tms.application.service.agents.skills.ConfluenceIntegrationSkill;
-import com.example.ragollama.tms.application.service.agents.skills.JiraIntegrationSkill;
+import com.example.ragollama.tms.application.service.agents.skills.*;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -14,35 +12,36 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * L3 Универсальный агент для интеграций.
+ * L3 Универсальный агент для поиска схожести и дубликатов.
  * <p>
  * Заменяет:
- * - TestIntegrationAgent
+ * - TestCaseSimilarityAgent
  * - TestCaseRelationshipAgent
  * <p>
  * Поддерживает:
- * - Интеграцию с Jira
- * - Интеграцию с Confluence
- * - Синхронизацию с внешними системами
+ * - Поиск похожих тест-кейсов
+ * - Дедупликацию
+ * - Кластеризацию
+ * - Рекомендации
  * <p>
  * Использует адаптивное обогащение промптов через UnifiedTmsAgent.
  */
 @Component
 @UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.INTEGRATION,
-        name = "test-integration",
-        description = "Универсальный агент для интеграций с Jira и Confluence",
+        domain = UnifiedTmsAgent.AgentDomain.SIMILARITY,
+        name = "test-case-similarity",
+        description = "Универсальный агент для поиска схожести, дубликатов, кластеризации и рекомендаций тест-кейсов",
         level = AgentLevel.L3,
-        categories = {"INTEGRATION", "JIRA", "CONFLUENCE", "TESTING"},
-        skills = {JiraIntegrationSkill.NAME, ConfluenceIntegrationSkill.NAME},
-        defaultMode = UnifiedTmsAgent.Mode.SEQUENTIAL,
+        categories = {"TESTING", "SIMILARITY", "DEDUPLICATION", "CLUSTERING", "RECOMMENDATIONS"},
+        skills = {SimilarityDetectionSkill.NAME, DeduplicationSkill.NAME, ClusteringSkill.NAME, RecommendationSkill.NAME},
+        defaultMode = UnifiedTmsAgent.Mode.ADAPTIVE,
         adaptiveEnrichment = true,
-        ragEnabled = false,
+        ragEnabled = true,
         examplesEnabled = true,
-        historyEnabled = false)
-public class UniversalTestCaseIntegrationAgent extends UnifiedTmsAgent {
+        historyEnabled = true)
+public class TmsSimilarityAgent extends UnifiedTmsAgent {
 
-    public UniversalTestCaseIntegrationAgent(
+    public TmsSimilarityAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,

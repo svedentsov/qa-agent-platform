@@ -24,7 +24,7 @@ import java.util.UUID;
  * Создаёт тест-кейсы со статусом DRAFT на основе требований.
  * Это первый этап workflow генерации тест-кейсов.
  * <p>
- * Особенности после рефакторинга:
+ * Особенности:
  * - Использует TestCaseDraftSkill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
  * - Упрощённая конфигурация через @UnifiedAgentConfig
@@ -43,13 +43,13 @@ import java.util.UUID;
         ragEnabled = true,
         examplesEnabled = true,
         historyEnabled = false)
-public class UniversalTestCaseDraftAgent extends UnifiedTmsAgent {
+public class TmsDraftAgent extends UnifiedTmsAgent {
 
     public static final String SOURCE_CONTENT_KEY = "sourceContent";
     public static final String SOURCE_ID_KEY = "sourceId";
     public static final String PROJECT_ID_KEY = "projectId";
 
-    public UniversalTestCaseDraftAgent(
+    public TmsDraftAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,

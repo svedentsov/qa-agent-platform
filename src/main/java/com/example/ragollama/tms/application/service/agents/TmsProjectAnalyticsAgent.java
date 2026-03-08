@@ -19,8 +19,6 @@ import java.util.UUID;
 /**
  * L3 Универсальный агент для аналитики проекта.
  * <p>
- * Мигрирован на UnifiedTmsAgent с доменом ANALYTICS.
- * <p>
  * Объединяет функциональность:
  * - Coverage Analyzer - анализ покрытия
  * - Debt Analyzer - анализ техдолга
@@ -50,7 +48,7 @@ import java.util.UUID;
         ragEnabled = true,
         historyEnabled = true,
         examplesEnabled = true)
-public class UniversalProjectAnalyticsAgent extends UnifiedTmsAgent {
+public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
 
     // Типы анализа
     public static final String COVERAGE = "COVERAGE";
@@ -64,7 +62,7 @@ public class UniversalProjectAnalyticsAgent extends UnifiedTmsAgent {
     public static final String MODE_DASHBOARD = "DASHBOARD";
     public static final String MODE_FULL = "FULL";
 
-    public UniversalProjectAnalyticsAgent(
+    public TmsProjectAnalyticsAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
@@ -79,7 +77,7 @@ public class UniversalProjectAnalyticsAgent extends UnifiedTmsAgent {
         UUID projectId = extractProjectId(context);
         String analysisType = (String) context.getInputOrDefault("analysisType", COVERAGE);
 
-        log.info("UniversalProjectAnalyticsAgent: projectId={}, analysisType={}", projectId, analysisType);
+        log.info("TmsProjectAnalyticsAgent: projectId={}, analysisType={}", projectId, analysisType);
 
         // Определяем skill на основе типа анализа
         String skillName = resolveSkillNameFromAnalysisType(analysisType);

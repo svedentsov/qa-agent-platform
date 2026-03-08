@@ -17,9 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * L3 Унифицированный агент для чата с тест-кейсами и AI-помощника.
- * <p>
- * Мигрирован на UnifiedTmsAgent с доменом CHAT.
+ * L3 Агент для чата с тест-кейсами и AI-помощника.
  * <p>
  * Объединяет функциональность:
  * - Chat with Tests - диалог с тест-кейсами
@@ -33,8 +31,8 @@ import java.util.UUID;
 @Component
 @UnifiedTmsAgent.UnifiedAgentConfig(
         domain = UnifiedTmsAgent.AgentDomain.CHAT,
-        name = "unified-chat",
-        description = "Унифицированный агент для чата с тест-кейсами и AI-помощника",
+        name = "tms-chat",
+        description = "Агент для чата с тест-кейсами и AI-помощника",
         skills = {
                 "ChatIntentSkill",
                 "ChatContextSkill",
@@ -46,13 +44,13 @@ import java.util.UUID;
         ragEnabled = true,
         historyEnabled = true,
         examplesEnabled = true)
-public class UnifiedChatAgent extends UnifiedTmsAgent {
+public class TmsChatAgent extends UnifiedTmsAgent {
 
     // Режимы работы
     public static final String MODE_CHAT = "CHAT";
     public static final String MODE_ASSISTANT = "ASSISTANT";
 
-    public UnifiedChatAgent(
+    public TmsChatAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
@@ -74,7 +72,7 @@ public class UnifiedChatAgent extends UnifiedTmsAgent {
         boolean isAssistantMode = question != null;
         String query = isAssistantMode ? question : message;
 
-        log.info("UnifiedChatAgent: mode={}, projectId={}, userName={}",
+        log.info("TmsChatAgent: mode={}, projectId={}, userName={}",
                 isAssistantMode ? MODE_ASSISTANT : MODE_CHAT, projectId, userName);
 
         // Анализируем интент и определяем действие

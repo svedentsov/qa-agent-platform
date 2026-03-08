@@ -22,8 +22,6 @@ import java.util.Map;
 /**
  * L3 Specialist Agent для трассировки требований.
  * <p>
- * Мигрирован на UnifiedTmsAgent с доменом ANALYSIS.
- * <p>
  * Анализирует сгенерированные тесты, связывает их с требованиями и находит пробелы в покрытии.
  * <p>
  * Функциональность:
@@ -48,9 +46,9 @@ import java.util.Map;
         ragEnabled = true,
         historyEnabled = false,
         examplesEnabled = true)
-public class RequirementTracerAgent extends UnifiedTmsAgent {
+public class TmsRequirementTracerAgent extends UnifiedTmsAgent {
 
-    public RequirementTracerAgent(
+    public TmsRequirementTracerAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
@@ -73,7 +71,7 @@ public class RequirementTracerAgent extends UnifiedTmsAgent {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет тестов для анализа.", Map.of()));
         }
 
-        log.info("RequirementTracerAgent: трассировка требований для {} тестов", generatedTests.size());
+        log.info("TmsRequirementTracerAgent: трассировка требований для {} тестов", generatedTests.size());
 
         // Конвертируем в формат для Skill
         List<Map<String, Object>> requirementsList = parseRequirements(requirements);

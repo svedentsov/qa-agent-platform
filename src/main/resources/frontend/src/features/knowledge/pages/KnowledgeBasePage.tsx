@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState, useCallback, useRef } from 'react';
-import { UploadCloud, Download, RefreshCw, AlertTriangle, Trash, Play, Settings, Upload } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, Upload } from 'lucide-react';
 import * as ReactDOM from 'react-dom';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
@@ -356,13 +356,6 @@ export const KnowledgeBasePage: FC = () => {
                                         tooltipWithSelection="Переиндексировать {count} выбранных"
                                         tooltipWithoutSelection="Выберите элементы для переиндексации"
                                         onClick={onBulkReindex}
-                                    />
-                                    <TableToolbarButton
-                                        icon={<AlertTriangle size={18} />}
-                                        variant="warning"
-                                        active={hasSelectedFailed}
-                                        tooltip="Переиндексировать записи с ошибками"
-                                        onClick={onReindexFailed}
                                     />
                                     <BulkActionButton
                                         icon={<Trash size={18} />}
