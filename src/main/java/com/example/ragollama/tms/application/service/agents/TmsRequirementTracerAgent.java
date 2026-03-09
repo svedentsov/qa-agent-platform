@@ -5,6 +5,9 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
+import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
+import com.example.ragollama.tms.application.service.agents.core.AgentMode;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.skills.RequirementTracingSkill;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
@@ -32,20 +35,6 @@ import java.util.Map;
  */
 @Slf4j
 @Component
-@UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.ANALYSIS,
-        name = "requirement-tracer",
-        description = "Агент для трассировки требований и анализа покрытия тестами",
-        skills = {
-                RequirementTracingSkill.NAME,
-                "CoverageGapAnalysisSkill",
-                "TestMappingSkill"
-        },
-        defaultMode = UnifiedTmsAgent.Mode.SINGLE,
-        adaptiveEnrichment = true,
-        ragEnabled = true,
-        historyEnabled = false,
-        examplesEnabled = true)
 public class TmsRequirementTracerAgent extends UnifiedTmsAgent {
 
     public TmsRequirementTracerAgent(
@@ -55,7 +44,18 @@ public class TmsRequirementTracerAgent extends UnifiedTmsAgent {
             JsonExtractorUtil jsonExtractorUtil,
             Map<String, AgentSkill<?, ?>> skillRegistry,
             Map<String, AgentTool<?, ?>> toolRegistry) {
-        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                AgentConfiguration.builder()
+                        .domain(AgentDomain.ANALYSIS)
+                        .name("requirement-tracer")
+                        .description("Агент для трассировки требований и анализа покрытия тестами")
+                        .skills(List.of(RequirementTracingSkill.NAME, "CoverageGapAnalysisSkill", "TestMappingSkill"))
+                        .defaultMode(AgentMode.SINGLE)
+                        .adaptiveEnrichment(true)
+                        .ragEnabled(true)
+                        .historyEnabled(false)
+                        .examplesEnabled(true)
+                        .build());
     }
 
     @Override

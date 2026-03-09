@@ -26,11 +26,6 @@ import java.util.stream.Collectors;
  * <p>
  * Превращает пункты чек-листа в полноценные тест-кейсы с шагами,
  * предусловиями и ожидаемыми результатами.
- * <p>
- * Рефакторинг:
- * - Использует FTL-шаблоны через UnifiedLlmClient.callWithTemplateForJson
- * - Использует TestCaseParsingUtil для парсинга
- * - Использует TestCasePersistenceService для сохранения
  */
 @Slf4j
 @Component

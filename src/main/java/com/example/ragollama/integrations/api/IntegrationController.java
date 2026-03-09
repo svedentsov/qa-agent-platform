@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
-@RestController
+@RestController("integrationConfigController")
 @RequestMapping("/api/v1/integrations-config")
 @RequiredArgsConstructor
 @Tag(name = "Integrations Config API", description = "CRUD для настроек интеграций")

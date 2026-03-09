@@ -38,8 +38,8 @@ public class TestCaseAgentOrchestrator {
     private final AgentApprovalWorkflowRepository workflowRepository;
     private final Map<String, QaAgent> agents = new ConcurrentHashMap<>();
 
-    // Режимы выполнения
-    public enum ExecutionMode {
+    // Режимы выполнения workflow
+    public enum WorkflowExecutionMode {
         AUTO,           // Полностью автоматический
         SEMI_AUTO,      // С утверждением критических решений
         MANUAL_APPROVAL // Требует утверждения каждого шага
@@ -86,7 +86,7 @@ public class TestCaseAgentOrchestrator {
             WorkflowType workflowType,
             UUID testCaseId,
             UUID projectId,
-            ExecutionMode mode,
+            WorkflowExecutionMode mode,
             Map<String, Object> input) {
 
         log.info("Starting workflow {} for testCase {} with mode {}",
@@ -155,14 +155,15 @@ public class TestCaseAgentOrchestrator {
     }
 
     /**
-     * Пайплайн генерации: генерация → ревью → детализация
+     * Пайплайн генерации: генерация → ревью → детализация.
+     * Примечание: Генерация тест-кейсов будет добавлена при наличии соответствующего агента.
      */
     private Mono<WorkflowResult> executeGenerationPipeline(WorkflowContext context) {
         List<WorkflowStep> steps = new ArrayList<>();
         Map<String, Object> results = new LinkedHashMap<>();
 
-        // TODO: Добавить генерацию тест-кейсов когда будет агент
-        // Пока используем только review
+        // Этап генерации будет добавлен при реализации соответствующего агента
+        // Сейчас выполняем только review
 
         return runAgentAndCollectResult("test-case-reviewer", context, steps, results, "review")
                 .then(Mono.fromSupplier(() -> buildWorkflowResult(context, steps, results)));
@@ -405,7 +406,7 @@ public class TestCaseAgentOrchestrator {
         private WorkflowType workflowType;
         private UUID testCaseId;
         private UUID projectId;
-        private ExecutionMode executionMode;
+        private WorkflowExecutionMode executionMode;
         private Map<String, Object> input = new HashMap<>();
         private Map<String, Object> results = new LinkedHashMap<>();
 
@@ -427,7 +428,7 @@ public class TestCaseAgentOrchestrator {
         private WorkflowType workflowType;
         private UUID testCaseId;
         private UUID projectId;
-        private ExecutionMode executionMode;
+        private WorkflowExecutionMode executionMode;
         private List<WorkflowStep> steps;
         private Map<String, Object> results;
         private boolean success;

@@ -6,6 +6,9 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
+import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
+import com.example.ragollama.tms.application.service.agents.core.AgentMode;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.skills.TestCaseDraftSkill;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
@@ -15,6 +18,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,22 +31,10 @@ import java.util.UUID;
  * Особенности:
  * - Использует TestCaseDraftSkill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
- * - Упрощённая конфигурация через @UnifiedAgentConfig
+ * - Упрощённая конфигурация через AgentConfiguration
  */
 @Slf4j
 @Component
-@UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.GENERATION,
-        name = "test-case-draft-generator",
-        description = "Генерирует тест-кейсы (черновики) на основе требований. Создаёт тест-кейсы со статусом DRAFT.",
-        level = AgentLevel.L3,
-        categories = {"TESTING", "GENERATION"},
-        skills = {TestCaseDraftSkill.NAME},
-        defaultMode = UnifiedTmsAgent.Mode.SINGLE,
-        adaptiveEnrichment = true,
-        ragEnabled = true,
-        examplesEnabled = true,
-        historyEnabled = false)
 public class TmsDraftAgent extends UnifiedTmsAgent {
 
     public static final String SOURCE_CONTENT_KEY = "sourceContent";
@@ -56,7 +48,20 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
             JsonExtractorUtil jsonExtractorUtil,
             @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
             @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
-        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                AgentConfiguration.builder()
+                        .domain(AgentDomain.GENERATION)
+                        .name("test-case-draft-generator")
+                        .description("Генерирует тест-кейсы (черновики) на основе требований. Создаёт тест-кейсы со статусом DRAFT.")
+                        .level(AgentLevel.L3)
+                        .categories(List.of("TESTING", "GENERATION"))
+                        .skills(List.of(TestCaseDraftSkill.NAME))
+                        .defaultMode(AgentMode.SINGLE)
+                        .adaptiveEnrichment(true)
+                        .ragEnabled(true)
+                        .examplesEnabled(true)
+                        .historyEnabled(false)
+                        .build());
     }
 
     @Override
@@ -65,7 +70,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
     }
 
     @Override
-    protected Object createSkillContext(
+    public Object createSkillContext(
             String skillName,
             AgentContext context,
             UUID testCaseId,

@@ -1,12 +1,13 @@
 package com.example.ragollama.tms.application.service.agents.skills;
 
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.dto.agent.results.AgentResults.SimilarityResult;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.example.ragollama.tms.application.service.agents.tools.TestCaseLoaderTool;
 import com.example.ragollama.tms.application.service.agents.tools.TextSimilarityTool;
 import com.example.ragollama.tms.domain.entity.TestCase;
-import lombok.RequiredArgsConstructor;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -24,12 +25,13 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
-public class SimilarityDetectionSkill implements AgentSkill<SimilarityDetectionSkill.Context, SimilarityDetectionSkill.Result> {
+public class SimilarityDetectionSkill extends AbstractSkill<SimilarityDetectionSkill.Context, SimilarityDetectionSkill.Result> {
 
     public static final String NAME = "similarity-detection";
 
-    private final UnifiedLlmClient llmClient;
+    public SimilarityDetectionSkill(UnifiedLlmClient llmClient, ObjectMapper objectMapper, JsonExtractorUtil jsonExtractorUtil) {
+        super(llmClient, objectMapper, jsonExtractorUtil);
+    }
 
     @Override
     public String getName() {
@@ -39,6 +41,11 @@ public class SimilarityDetectionSkill implements AgentSkill<SimilarityDetectionS
     @Override
     public String getDescription() {
         return "Находит похожие и дублирующиеся тест-кейсы";
+    }
+
+    @Override
+    protected Result createErrorResult(String message) {
+        return Result.error(message);
     }
 
     @Override
@@ -341,10 +348,6 @@ public class SimilarityDetectionSkill implements AgentSkill<SimilarityDetectionS
             recommendations.add("Много похожих тест-кейсов. Проверьте необходимость всех.");
         }
         return recommendations;
-    }
-
-    private String safeStr(Object value) {
-        return value != null ? value.toString() : "";
     }
 
     // ==================== Context & Result ====================

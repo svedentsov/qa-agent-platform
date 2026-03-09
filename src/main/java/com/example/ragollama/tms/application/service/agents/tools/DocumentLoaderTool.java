@@ -60,7 +60,18 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
      */
     @Override
     public Mono<List<Document>> execute(UUID testCaseId) {
-        return loadLinkedDocuments(testCaseId).collectList();
+        return loadLinkedDocuments(testCaseId, null).collectList();
+    }
+
+    /**
+     * Загружает все документы, связанные с указанным тест-кейсом.
+     *
+     * @param testCaseId ID тест-кейса
+     * @param testCaseTitle название тест-кейса (для логирования, может быть null)
+     * @return Mono со списком документов
+     */
+    public Mono<List<Document>> execute(UUID testCaseId, String testCaseTitle) {
+        return loadLinkedDocuments(testCaseId, testCaseTitle).collectList();
     }
 
     /**
@@ -70,16 +81,28 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
      * @return Flux с документами
      */
     public Flux<Document> loadLinkedDocuments(UUID testCaseId) {
-        log.debug("Загрузка документов для тест-кейса: {}", testCaseId);
+        return loadLinkedDocuments(testCaseId, null);
+    }
+
+    /**
+     * Загружает все документы, связанные с тест-кейсом через TraceabilityLink.
+     *
+     * @param testCaseId ID тест-кейса
+     * @param testCaseTitle название тест-кейса (для логирования, может быть null)
+     * @return Flux с документами
+     */
+    public Flux<Document> loadLinkedDocuments(UUID testCaseId, String testCaseTitle) {
+        String titleInfo = testCaseTitle != null ? " ('" + testCaseTitle + "')" : "";
+        log.debug("Загрузка документов для тест-кейса: {}{}", testCaseId, titleInfo);
 
         return traceabilityLinkRepository
                 .findOutgoingLinks(TraceabilityLink.EntityType.TEST_CASE, testCaseId)
                 .filter(link -> link.getTargetEntityType() == TraceabilityLink.EntityType.DOCUMENT)
                 .flatMap(link -> loadDocumentContent(link.getTargetEntityId()))
-                .doOnNext(doc -> log.debug("Загружен документ: {}", doc.getMetadata().get("file_name")))
+                .doOnNext(doc -> log.debug("Загружен документ: {}{}", doc.getMetadata().get("file_name"), titleInfo))
                 .onErrorResume(e -> {
-                    log.warn("Не удалось загрузить некоторые файлы для тест-кейса {}: {}",
-                            testCaseId, e.getMessage());
+                    log.warn("Не удалось загрузить некоторые файлы для тест-кейса {}{}: {}",
+                            testCaseId, titleInfo, e.getMessage());
                     return Flux.empty();
                 });
     }

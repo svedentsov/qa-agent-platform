@@ -7,7 +7,7 @@ import com.example.ragollama.agent.dynamic.ExecutionState;
 import com.example.ragollama.agent.history.AgentExecutionHistory;
 import com.example.ragollama.agent.history.AgentExecutionHistoryService;
 import com.example.ragollama.agent.orchestration.model.ComputableGraph;
-import com.example.ragollama.agent.registry.ToolRegistryService;
+import com.example.ragollama.agent.registry.AgentRegistryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WorkflowStepProcessor {
 
-    private final ToolRegistryService toolRegistryService;
+    private final AgentRegistryService agentRegistryService;
     private final AgentExecutionHistoryService historyService;
 
     public record StepProcessingResult(AgentResult result, boolean shouldContinue) {
@@ -68,7 +68,7 @@ public class WorkflowStepProcessor {
     }
 
     private QaAgent resolveAgent(String agentName) {
-        return toolRegistryService.getAgent(agentName)
+        return agentRegistryService.getAgent(agentName)
                 .orElseThrow(() -> new IllegalArgumentException("Агент '" + agentName + "' не найден в реестре."));
     }
 

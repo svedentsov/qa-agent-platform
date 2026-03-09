@@ -5,6 +5,9 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
+import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
+import com.example.ragollama.tms.application.service.agents.core.AgentMode;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.skills.TestCaseDetailSkill;
 import com.example.ragollama.tms.application.service.agents.skills.TestCaseDetailSkill.DraftItem;
@@ -29,22 +32,10 @@ import java.util.UUID;
  * Особенности:
  * - Использует Skill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
- * - Упрощённая конфигурация через @UnifiedAgentConfig
+ * - Упрощённая конфигурация через AgentConfiguration
  */
 @Slf4j
 @Component
-@UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.GENERATION,
-        name = "test-case-detail-generator",
-        description = "Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.",
-        level = AgentLevel.L3,
-        categories = {"TESTING", "GENERATION"},
-        skills = {TestCaseDetailSkill.NAME, TestCaseEnrichmentSkill.NAME},
-        defaultMode = UnifiedTmsAgent.Mode.SINGLE,
-        adaptiveEnrichment = true,
-        ragEnabled = true,
-        examplesEnabled = true,
-        historyEnabled = false)
 public class TmsDetailAgent extends UnifiedTmsAgent {
 
     // Режим работы: детализация черновика
@@ -64,7 +55,20 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
             JsonExtractorUtil jsonExtractorUtil,
             @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
             @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
-        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                AgentConfiguration.builder()
+                        .domain(AgentDomain.GENERATION)
+                        .name("test-case-detail-generator")
+                        .description("Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.")
+                        .level(AgentLevel.L3)
+                        .categories(List.of("TESTING", "GENERATION"))
+                        .skills(List.of(TestCaseDetailSkill.NAME, TestCaseEnrichmentSkill.NAME))
+                        .defaultMode(AgentMode.SINGLE)
+                        .adaptiveEnrichment(true)
+                        .ragEnabled(true)
+                        .examplesEnabled(true)
+                        .historyEnabled(false)
+                        .build());
     }
 
     @Override
@@ -75,7 +79,7 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
     }
 
     @Override
-    protected Object createSkillContext(
+    public Object createSkillContext(
             String skillName,
             AgentContext context,
             UUID testCaseId,

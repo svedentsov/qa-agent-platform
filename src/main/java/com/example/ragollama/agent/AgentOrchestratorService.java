@@ -10,11 +10,13 @@ import com.example.ragollama.shared.exception.PipelineContractException;
 import com.example.ragollama.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.UUID;
 public class AgentOrchestratorService {
 
     private final ExecutionStateRepository executionStateRepository;
+    private final R2dbcEntityTemplate entityTemplate;
     private final WorkflowStepProcessor stepProcessor;
     private final StaticPipelinePlanner staticPipelinePlanner;
     private final SelfCorrectingPlannerService selfCorrectingPlannerService;
@@ -58,7 +61,7 @@ public class AgentOrchestratorService {
 
     public Mono<AgentResult> invokeSingle(String agentName, AgentContext context) {
         ComputableGraph.Node node = new ComputableGraph.Node(agentName, agentName, Map.of(), List.of());
-        return startExecution(new ComputableGraph(List.of(node)), context, null)
+        return startExecution(new ComputableGraph(List.of(node)), context, context.sessionId())
                 .filter(results -> !results.isEmpty())
                 .map(List::getFirst)
                 .switchIfEmpty(Mono.error(() -> new ProcessingException("Single agent " + agentName + " execution failed")));
@@ -78,16 +81,41 @@ public class AgentOrchestratorService {
     }
 
     private Mono<List<AgentResult>> startExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
-        ExecutionState state = ExecutionState.builder()
-                .sessionId(sessionId)
+        // Если sessionId задан, проверяем существующую запись (для retry механизма)
+        if (sessionId != null) {
+            return executionStateRepository.findById(sessionId)
+                    .flatMap(existingState -> {
+                        log.debug("Найдена существующая запись ExecutionState с id={}, удаляем перед retry", sessionId);
+                        return executionStateRepository.delete(existingState)
+                                .then(createAndStartExecution(graph, initialContext, sessionId));
+                    })
+                    .switchIfEmpty(createAndStartExecution(graph, initialContext, sessionId));
+        }
+        
+        // Без sessionId - создаём новую запись
+        return createAndStartExecution(graph, initialContext, null);
+    }
+    
+    private Mono<List<AgentResult>> createAndStartExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
+        OffsetDateTime now = OffsetDateTime.now();
+        
+        ExecutionState.ExecutionStateBuilder builder = ExecutionState.builder()
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(graph.nodes())
                 .accumulatedContext(new HashMap<>(initialContext.payload()))
                 .currentStepIndex(0)
                 .executionHistory(new ArrayList<>())
-                .build();
+                .createdAt(now)
+                .updatedAt(now);
+        
+        if (sessionId != null) {
+            builder.id(sessionId).sessionId(sessionId);
+        }
+        
+        ExecutionState state = builder.build();
 
-        return executionStateRepository.save(state)
+        // Используем entityTemplate.insert() для принудительной вставки (не UPDATE)
+        return entityTemplate.insert(state)
                 .flatMap(this::continueExecution);
     }
 

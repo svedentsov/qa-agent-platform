@@ -27,12 +27,6 @@ import java.util.*;
  * Анализирует title, description и другие поля тест-кейса,
  * использует контекст из прикреплённых файлов (через DocumentLoaderTool),
  * и генерирует детальные шаги, предусловия и ожидаемые результаты.
- * <p>
- * Рефакторинг:
- * - Использует FTL-шаблоны через UnifiedLlmClient.callWithTemplateForJson
- * - Использует DocumentLoaderTool для загрузки документов
- * - Использует TestCaseParsingUtil для парсинга
- * - Использует TestCasePersistenceService для обновления
  */
 @Slf4j
 @Component
@@ -104,8 +98,6 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     long index = tuple.getT1();
                     UUID testCaseId = tuple.getT2();
 
-                    log.info("[{}/{}] Обработка тест-кейса: {}", index + 1, testCaseIds.size(), testCaseId);
-
                     return enrichSingleTestCase(testCaseId, docLoaderTool, index + 1, testCaseIds.size())
                             .timeout(java.time.Duration.ofMinutes(2))
                             .doOnError(e -> log.error("[{}/{}] Ошибка при обработке {}: {}",
@@ -133,16 +125,26 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         return testCaseRepository.findById(testCaseId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
                 .flatMap(testCase -> {
+                    String testCaseTitle = testCase.getTitle();
+                    log.info("[{}/{}] Обработка тест-кейса: {} ('{}')", index, total, testCaseId, testCaseTitle);
+                    
                     // Загружаем связанные документы через Tool
-                    return docLoaderTool.execute(testCaseId)
-                            .flatMap(documents -> {
+                    // Используем DocumentLoaderTool с названием для логирования
+                    Mono<List<Document>> docsMono;
+                    if (docLoaderTool instanceof DocumentLoaderTool dlTool) {
+                        docsMono = dlTool.execute(testCaseId, testCaseTitle);
+                    } else {
+                        docsMono = docLoaderTool.execute(testCaseId);
+                    }
+                    
+                    return docsMono.flatMap(documents -> {
                                 // Строим параметры для шаблона и вызываем LLM с retry
                                 Map<String, Object> templateParams = buildTemplateParams(testCase, documents);
-                                return callLlmWithRetry(templateParams, testCase.getTitle())
+                                return callLlmWithRetry(templateParams, testCaseTitle)
                                         .flatMap(data -> {
                                             if (data == null) {
                                                 log.info("[{}/{}] Тест-кейс '{}' не изменён (пустой ответ LLM после {} попыток)",
-                                                        index, total, testCase.getTitle(), MAX_RETRIES);
+                                                        index, total, testCaseTitle, MAX_RETRIES);
                                                 return Mono.just(testCase);
                                             }
                                             return persistenceService.updateTestCase(testCaseId, data);

@@ -5,6 +5,9 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
+import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
+import com.example.ragollama.tms.application.service.agents.core.AgentMode;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,21 +33,6 @@ import java.util.UUID;
  */
 @Slf4j
 @Component
-@UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.CHAT,
-        name = "tms-chat",
-        description = "Агент для чата с тест-кейсами и AI-помощника",
-        skills = {
-                "ChatIntentSkill",
-                "ChatContextSkill",
-                "ChatResponseSkill",
-                "ChatActionSkill"
-        },
-        defaultMode = UnifiedTmsAgent.Mode.ADAPTIVE,
-        adaptiveEnrichment = true,
-        ragEnabled = true,
-        historyEnabled = true,
-        examplesEnabled = true)
 public class TmsChatAgent extends UnifiedTmsAgent {
 
     // Режимы работы
@@ -57,7 +46,18 @@ public class TmsChatAgent extends UnifiedTmsAgent {
             JsonExtractorUtil jsonExtractorUtil,
             Map<String, AgentSkill<?, ?>> skillRegistry,
             Map<String, AgentTool<?, ?>> toolRegistry) {
-        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                AgentConfiguration.builder()
+                        .domain(AgentDomain.CHAT)
+                        .name("tms-chat")
+                        .description("Агент для чата с тест-кейсами и AI-помощника")
+                        .skills(List.of("ChatIntentSkill", "ChatContextSkill", "ChatResponseSkill", "ChatActionSkill"))
+                        .defaultMode(AgentMode.ADAPTIVE)
+                        .adaptiveEnrichment(true)
+                        .ragEnabled(true)
+                        .historyEnabled(true)
+                        .examplesEnabled(true)
+                        .build());
     }
 
     @Override
@@ -175,7 +175,7 @@ public class TmsChatAgent extends UnifiedTmsAgent {
             Map<String, Object> data = new HashMap<>(result.data());
             data.put("intent", intent.name());
             data.put("language", language);
-            
+
             return new AgentResult(
                     result.agentName(),
                     result.status(),

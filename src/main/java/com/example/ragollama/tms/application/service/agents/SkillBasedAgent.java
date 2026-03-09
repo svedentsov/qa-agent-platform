@@ -1,6 +1,5 @@
 package com.example.ragollama.tms.application.service.agents;
 
-import com.example.ragollama.agent.ToolAgent;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
@@ -27,9 +26,12 @@ import java.util.Set;
  * - Tools (L2): Атомарные, детерминированные операции без LLM
  * - Skills (L3): Составные операции, комбинируют Tools + LLM
  * - Agents (L3-L4): Оркестрация Skills, решение бизнес-задач
+ * <p>
+ * Примечание: Не реализует ToolAgent напрямую, так как наследует функциональность
+ * через TestCaseAgent → QaAgent. ToolAgent предназначен для L2 инструментов.
  */
 @Slf4j
-public abstract class SkillBasedAgent extends AbstractLlmAgent implements ToolAgent {
+public abstract class SkillBasedAgent extends AbstractLlmAgent {
 
     protected final Map<String, AgentSkill<?, ?>> skillRegistry;
     protected final Map<String, AgentTool<?, ?>> toolRegistry;

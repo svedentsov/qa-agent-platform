@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-@RestController
+@RestController("workflowOrchestratorController")
 @RequestMapping("/api/v1/workflows")
 @RequiredArgsConstructor
 @Tag(name = "Workflow Orchestrator", description = "API для выполнения сложных, нелинейных рабочих процессов (DAGs)")

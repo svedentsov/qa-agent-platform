@@ -4,6 +4,9 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
+import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
+import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
+import com.example.ragollama.tms.application.service.agents.core.AgentMode;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.skills.ConfluenceIntegrationSkill;
 import com.example.ragollama.tms.application.service.agents.skills.JiraIntegrationSkill;
@@ -11,6 +14,7 @@ import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -28,18 +32,6 @@ import java.util.Map;
  * Использует адаптивное обогащение промптов через UnifiedTmsAgent.
  */
 @Component
-@UnifiedTmsAgent.UnifiedAgentConfig(
-        domain = UnifiedTmsAgent.AgentDomain.INTEGRATION,
-        name = "test-integration",
-        description = "Универсальный агент для интеграций с Jira и Confluence",
-        level = AgentLevel.L3,
-        categories = {"INTEGRATION", "JIRA", "CONFLUENCE", "TESTING"},
-        skills = {JiraIntegrationSkill.NAME, ConfluenceIntegrationSkill.NAME},
-        defaultMode = UnifiedTmsAgent.Mode.SEQUENTIAL,
-        adaptiveEnrichment = true,
-        ragEnabled = false,
-        examplesEnabled = true,
-        historyEnabled = false)
 public class TmsIntegrationAgent extends UnifiedTmsAgent {
 
     public TmsIntegrationAgent(
@@ -49,6 +41,19 @@ public class TmsIntegrationAgent extends UnifiedTmsAgent {
             JsonExtractorUtil jsonExtractorUtil,
             Map<String, AgentSkill<?, ?>> skillRegistry,
             Map<String, AgentTool<?, ?>> toolRegistry) {
-        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
+        super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                AgentConfiguration.builder()
+                        .domain(AgentDomain.INTEGRATION)
+                        .name("test-integration")
+                        .description("Универсальный агент для интеграций с Jira и Confluence")
+                        .level(AgentLevel.L3)
+                        .categories(List.of("INTEGRATION", "JIRA", "CONFLUENCE", "TESTING"))
+                        .skills(List.of(JiraIntegrationSkill.NAME, ConfluenceIntegrationSkill.NAME))
+                        .defaultMode(AgentMode.SEQUENTIAL)
+                        .adaptiveEnrichment(true)
+                        .ragEnabled(false)
+                        .examplesEnabled(true)
+                        .historyEnabled(false)
+                        .build());
     }
 }
