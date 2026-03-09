@@ -27,6 +27,7 @@ public record TestCaseResponse(
         UUID automatedTestId,
         Long inputTokens,
         Long outputTokens,
+        Long generationDurationMs,
         String createdBy,
         OffsetDateTime createdAt,
         String updatedBy,

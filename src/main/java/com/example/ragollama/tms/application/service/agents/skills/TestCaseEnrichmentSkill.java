@@ -140,17 +140,20 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     return docsMono.flatMap(documents -> {
                                 // Строим параметры для шаблона и вызываем LLM с retry
                                 Map<String, Object> templateParams = buildTemplateParams(testCase, documents);
+                                // Измеряем время генерации
+                                long startTime = System.currentTimeMillis();
                                 return callLlmWithRetry(templateParams, testCaseTitle)
                                         .flatMap(result -> {
+                                            long durationMs = System.currentTimeMillis() - startTime;
                                             if (result.data() == null) {
                                                 log.info("[{}/{}] Тест-кейс '{}' не изменён (пустой ответ LLM после {} попыток)",
                                                         index, total, testCaseTitle, MAX_RETRIES);
                                                 return Mono.just(testCase);
                                             }
-                                            log.info("[{}/{}] Тест-кейс '{}': LLM call completed (tokens: {}/{})", 
-                                                    index, total, testCaseTitle, result.inputTokens(), result.outputTokens());
-                                            return persistenceService.updateTestCaseWithTokens(
-                                                    testCaseId, result.data(), result.inputTokens(), result.outputTokens());
+                                            log.info("[{}/{}] Тест-кейс '{}': LLM call completed (tokens: {}/{}, duration: {}ms)", 
+                                                    index, total, testCaseTitle, result.inputTokens(), result.outputTokens(), durationMs);
+                                            return persistenceService.updateTestCaseWithTokensAndDuration(
+                                                    testCaseId, result.data(), result.inputTokens(), result.outputTokens(), durationMs);
                                         });
                             });
                 });
@@ -185,7 +188,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
                 .map(response -> {
                     TestCasePersistenceService.EnrichedTestCaseData data = parseEnrichmentResponse(response.text());
-                    return new EnrichmentResult(data, response.promptTokens(), response.completionTokens());
+                    return new EnrichmentResult(data, response.promptTokens(), response.completionTokens(), 0L);
                 })
                 .flatMap(result -> {
                     if (result.data() != null) {
@@ -219,7 +222,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     // Исчерпаны все попытки
                     log.warn("Исчерпаны все {} попыток для тест-кейса '{}'. Последний ответ был невалидным.",
                             MAX_RETRIES, testCaseTitle);
-                    return Mono.just(new EnrichmentResult(null, 0, 0));
+                    return Mono.just(new EnrichmentResult(null, 0, 0, 0L));
                 })
                 .onErrorResume(e -> {
                     if (attempt < MAX_RETRIES) {
@@ -229,17 +232,18 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     }
                     log.error("Исчерпаны все {} попыток для тест-кейса '{}'. Последняя ошибка: {}",
                             MAX_RETRIES, testCaseTitle, e.getMessage());
-                    return Mono.just(new EnrichmentResult(null, 0, 0));
+                    return Mono.just(new EnrichmentResult(null, 0, 0, 0L));
                 });
     }
 
     /**
-     * Результат обогащения с информацией о токенах.
+     * Результат обогащения с информацией о токенах и времени генерации.
      */
     private record EnrichmentResult(
             TestCasePersistenceService.EnrichedTestCaseData data,
             long inputTokens,
-            long outputTokens
+            long outputTokens,
+            long durationMs
     ) {}
 
     /**

@@ -184,6 +184,31 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         }
                                         return null;
                                     })()}
+                                    {(() => {
+                                        const durationMs = tc.generationDurationMs ?? 0;
+                                        if (durationMs > 0) {
+                                            let durationText: string;
+                                            if (durationMs < 1000) {
+                                                durationText = `${durationMs} мс`;
+                                            } else if (durationMs < 60000) {
+                                                durationText = `${(durationMs / 1000).toFixed(1)} сек`;
+                                            } else {
+                                                const minutes = Math.floor(durationMs / 60000);
+                                                const seconds = Math.round((durationMs % 60000) / 1000);
+                                                durationText = `${minutes} мин ${seconds} сек`;
+                                            }
+                                            
+                                            return (
+                                                <span 
+                                                    className={styles.metaInfo}
+                                                    title={`Время генерации: ${durationMs} мс`}
+                                                >
+                                                    <span className={styles.metaLabel}>Время ген.:</span> {durationText}
+                                                </span>
+                                            );
+                                        }
+                                        return null;
+                                    })()}
                                 </div>
                                 <div className={styles.footerRight}>
                                     <span className={styles.stepsCount}>

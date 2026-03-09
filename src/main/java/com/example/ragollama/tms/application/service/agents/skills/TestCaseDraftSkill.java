@@ -78,19 +78,24 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
             templateParams.put("additionalContext", context.additionalContext());
         }
 
+        // Измеряем время генерации
+        long startTime = System.currentTimeMillis();
+
         // Используем callWithTemplateForJsonWithTokenUsage для вызова LLM с шаблоном и получением токенов
         return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
                 .flatMap(response -> {
+                    long durationMs = System.currentTimeMillis() - startTime;
                     List<TestCasePersistenceService.DraftItem> draftItems = parseDraftResponse(response.text());
-                    log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}", 
-                            response.promptTokens(), response.completionTokens(), response.totalTokens());
-                    return persistenceService.saveDraftsWithTokens(
+                    log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}, durationMs={}", 
+                            response.promptTokens(), response.completionTokens(), response.totalTokens(), durationMs);
+                    return persistenceService.saveDraftsWithTokensAndDuration(
                             draftItems,
                             context.projectId(),
                             context.sourceId(),
                             "test-case-draft-skill",
                             response.promptTokens(),
-                            response.completionTokens()
+                            response.completionTokens(),
+                            durationMs
                     );
                 })
                 .doOnNext(saved -> log.info("Создано {} черновиков тест-кейсов для source={}",

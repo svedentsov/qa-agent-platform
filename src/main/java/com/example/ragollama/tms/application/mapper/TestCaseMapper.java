@@ -109,6 +109,7 @@ public class TestCaseMapper {
                 testCase.getAutomatedTestId(),
                 testCase.getInputTokens(),
                 testCase.getOutputTokens(),
+                testCase.getGenerationDurationMs(),
                 testCase.getCreatedBy(),
                 testCase.getCreatedAt(),
                 testCase.getUpdatedBy(),

@@ -163,6 +163,7 @@ export interface TestCase {
   testData?: Record<string, unknown>;
   inputTokens?: number;
   outputTokens?: number;
+  generationDurationMs?: number;
   createdBy: string;
   createdAt: string;
   updatedBy?: string;

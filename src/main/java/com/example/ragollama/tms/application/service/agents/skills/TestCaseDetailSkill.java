@@ -120,24 +120,29 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         ));
         templateParams.put("sourceContent", sourceContent);
 
+        // Измеряем время генерации
+        long startTime = System.currentTimeMillis();
+
         return llmClient.callWithTemplateForTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
                 .map(response -> {
+                    long durationMs = System.currentTimeMillis() - startTime;
                     TestCasePersistenceService.DetailedTestCaseData data = parseTestCaseResponse(response.text());
-                    return new TestCaseWithTokens(data, response.promptTokens(), response.completionTokens());
+                    return new TestCaseWithTokensAndDuration(data, response.promptTokens(), response.completionTokens(), durationMs);
                 })
                 .flatMap(tcWithTokens -> persistenceService.saveDetailedTestCase(
                         tcWithTokens.data(), projectId, sourceId, draftId, "test-case-detail-skill",
-                        tcWithTokens.inputTokens(), tcWithTokens.outputTokens()
+                        tcWithTokens.inputTokens(), tcWithTokens.outputTokens(), tcWithTokens.durationMs()
                 ));
     }
 
     /**
-     * Вспомогательный record для передачи данных тест-кейса с токенами.
+     * Вспомогательный record для передачи данных тест-кейса с токенами и временем генерации.
      */
-    private record TestCaseWithTokens(
+    private record TestCaseWithTokensAndDuration(
             TestCasePersistenceService.DetailedTestCaseData data,
             long inputTokens,
-            long outputTokens
+            long outputTokens,
+            long durationMs
     ) {}
 
     /**

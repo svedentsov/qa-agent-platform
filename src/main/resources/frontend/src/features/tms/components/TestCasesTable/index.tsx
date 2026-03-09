@@ -51,9 +51,10 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
   { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5 },
   { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 6 },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 7 },
-  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 8 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 9 },
+  { key: 'generationDuration', label: 'Время ген.', width: '100px', sortable: true, visible: false, order: 7 },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 8 },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 9 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 10 },
 ];
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -153,6 +154,12 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         valB = inputB + outputB;
       }
 
+      // Handle generationDuration field (sort by duration in ms)
+      if (storeSortField === 'generationDuration') {
+        valA = a.generationDurationMs ?? 0;
+        valB = b.generationDurationMs ?? 0;
+      }
+
       // Handle string comparison (case insensitive)
       if (typeof valA === 'string' && typeof valB === 'string') {
         valA = valA.toLowerCase();
@@ -244,6 +251,31 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                   inputCost={inputCost}
                   outputCost={outputCost}
                 />
+              );
+            }
+
+            case 'generationDuration': {
+              const durationMs = testCase.generationDurationMs ?? 0;
+              if (durationMs === 0) {
+                return <span className="text-sm text-muted-foreground">—</span>;
+              }
+              
+              // Форматирование времени
+              let durationText: string;
+              if (durationMs < 1000) {
+                durationText = `${durationMs} мс`;
+              } else if (durationMs < 60000) {
+                durationText = `${(durationMs / 1000).toFixed(1)} сек`;
+              } else {
+                const minutes = Math.floor(durationMs / 60000);
+                const seconds = Math.round((durationMs % 60000) / 1000);
+                durationText = `${minutes} мин ${seconds} сек`;
+              }
+              
+              return (
+                <span className="text-sm text-foreground" title={`${durationMs} мс`}>
+                  {durationText}
+                </span>
               );
             }
 

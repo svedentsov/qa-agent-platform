@@ -82,6 +82,10 @@ public class TestCase {
     @Column("output_tokens")
     private Long outputTokens = 0L;
 
+    @Builder.Default
+    @Column("generation_duration_ms")
+    private Long generationDurationMs = 0L;
+
     @Column("created_by")
     private String createdBy;
 
