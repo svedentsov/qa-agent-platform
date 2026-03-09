@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { Pencil, Copy, Trash2 } from 'lucide-react';
-import { TestCase, TestTypeLabels, PriorityLabels } from '../types';
+import { TestCase } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
 import styles from './TestCasesGrid.module.css';
@@ -44,31 +44,6 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
         { label: 'Удалить', icon: <Trash2 size={14} />, onClick: () => handleDelete(tc), danger: true },
     ];
 
-    const getTypeLabel = (type: string) => {
-        return TestTypeLabels[type as keyof typeof TestTypeLabels] || type;
-    };
-
-    const getPriorityLabel = (priority: string) => {
-        return PriorityLabels[priority as keyof typeof PriorityLabels] || priority;
-    };
-
-    const getPriorityClass = (priority: string) => {
-        switch (priority) {
-            case 'HIGH': return styles.priorityHigh;
-            case 'MEDIUM': return styles.priorityMedium;
-            case 'LOW': return styles.priorityLow;
-            default: return '';
-        }
-    };
-
-    const getTypeClass = (type: string) => {
-        switch (type) {
-            case 'POSITIVE': return styles.typePositive;
-            case 'NEGATIVE': return styles.typeNegative;
-            case 'EDGE_CASE': return styles.typeEdgeCase;
-            default: return '';
-        }
-    };
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
@@ -120,15 +95,9 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     {tc.title}
                                 </h4>
                                 <div className={styles.itemTags}>
-                                    <span className={`${styles.typeBadge} ${getTypeClass(tc.type)}`}>
-                                        {getTypeLabel(tc.type)}
-                                    </span>
-                                    <span className={`${styles.priorityBadge} ${getPriorityClass(tc.priority)}`}>
-                                        {getPriorityLabel(tc.priority)}
-                                    </span>
-                                    <span className={styles.statusBadge}>
-                                        <StatusBadge status={tc.status} />
-                                    </span>
+                                    <StatusBadge status={tc.type} type="type" />
+                                    <StatusBadge status={tc.priority} type="priority" />
+                                    <StatusBadge status={tc.status} type="status" />
                                 </div>
                             </div>
                             

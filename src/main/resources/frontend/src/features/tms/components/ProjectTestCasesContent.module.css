@@ -714,6 +714,9 @@
     color: hsl(var(--muted-foreground));
     background: hsl(var(--background));
     min-height: 40vh;
+    margin: 0 1.5rem 1rem;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
 }
 
 /* Empty State Container */

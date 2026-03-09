@@ -58,7 +58,7 @@ export type ReviewDecisionType = typeof ReviewDecision[keyof typeof ReviewDecisi
 export const TestCaseStatusLabels: Record<TestCaseStatusType, string> = {
   [TestCaseStatus.DRAFT]: 'Черновик',
   [TestCaseStatus.DETAILING]: 'Детализация',
-  [TestCaseStatus.EDITING]: 'Редактирование',
+  [TestCaseStatus.EDITING]: 'В работе',
   [TestCaseStatus.PENDING_APPROVAL]: 'На ревью',
   [TestCaseStatus.APPROVED]: 'Одобрен',
   [TestCaseStatus.ACTIVE]: 'Активен',
@@ -448,12 +448,13 @@ export const RunStatusLabels: Record<RunStatusType, string> = {
   [RunStatus.PAUSED]: 'Приостановлен'
 };
 
+// Shadcn-inspired colors for status (transparent backgrounds for black text readability)
 export const RunStatusColors: Record<RunStatusType, string> = {
-  [RunStatus.PLANNED]: '#6c757d',
-  [RunStatus.IN_PROGRESS]: '#17a2b8',
-  [RunStatus.COMPLETED]: '#28a745',
-  [RunStatus.CANCELLED]: '#dc3545',
-  [RunStatus.PAUSED]: '#ffc107'
+  [RunStatus.PLANNED]: 'hsl(220, 9%, 85%)',      // gray-300 (transparent)
+  [RunStatus.IN_PROGRESS]: 'hsl(221, 83%, 90%)', // blue-200 (transparent)
+  [RunStatus.COMPLETED]: 'hsl(142, 71%, 88%)',   // green-200 (transparent)
+  [RunStatus.CANCELLED]: 'hsl(0, 84%, 88%)',     // red-200 (transparent)
+  [RunStatus.PAUSED]: 'hsl(38, 92%, 88%)'        // amber-200 (transparent)
 };
 
 export const ResultStatusLabels: Record<ResultStatusType, string> = {
@@ -1086,12 +1087,13 @@ export const PlanStatusLabels: Record<PlanStatusType, string> = {
   [PlanStatus.ARCHIVED]: 'Архивирован'
 };
 
+// Shadcn-inspired colors for status (transparent backgrounds for black text readability)
 export const PlanStatusColors: Record<PlanStatusType, string> = {
-  [PlanStatus.DRAFT]: '#6c757d',
-  [PlanStatus.ACTIVE]: '#17a2b8',
-  [PlanStatus.IN_PROGRESS]: '#ffc107',
-  [PlanStatus.COMPLETED]: '#28a745',
-  [PlanStatus.ARCHIVED]: '#6c757d'
+  [PlanStatus.DRAFT]: 'hsl(220, 9%, 85%)',      // gray-300 (transparent)
+  [PlanStatus.ACTIVE]: 'hsl(221, 83%, 90%)',    // blue-200 (transparent)
+  [PlanStatus.IN_PROGRESS]: 'hsl(38, 92%, 88%)', // amber-200 (transparent)
+  [PlanStatus.COMPLETED]: 'hsl(142, 71%, 88%)', // green-200 (transparent)
+  [PlanStatus.ARCHIVED]: 'hsl(220, 9%, 80%)'    // gray-300 (transparent)
 };
 
 export interface TestPlan {

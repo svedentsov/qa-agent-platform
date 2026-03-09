@@ -15,6 +15,7 @@ import {
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { StatusBadge } from '../StatusBadge';
+import { TestTypeLabels, PriorityLabels, TestCaseTypeType, PriorityType } from '../../types';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestCasesTableProps {
@@ -43,13 +44,13 @@ interface TestCasesTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'steps', label: 'Шагов', width: '80px', sortable: true, visible: false, order: 2, align: 'right' },
-  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
-  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4, align: 'right' },
-  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 6, align: 'right' },
-  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 7, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8, align: 'right' },
+  { key: 'steps', label: 'Шагов', width: '80px', sortable: true, visible: false, order: 2 },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 3 },
+  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
+  { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5 },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 6 },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 7 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8 },
 ];
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -182,10 +183,18 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
               return <StepsCell count={testCase.steps?.length ?? 0} />;
 
             case 'type':
-              return <StatusBadge status={testCase.type} type="type" />;
+              return (
+                <span className="text-sm text-foreground">
+                  {TestTypeLabels[testCase.type as TestCaseTypeType] || testCase.type}
+                </span>
+              );
 
             case 'priority':
-              return <StatusBadge status={testCase.priority} type="priority" />;
+              return (
+                <span className="text-sm text-foreground">
+                  {PriorityLabels[testCase.priority as PriorityType] || testCase.priority}
+                </span>
+              );
 
             case 'status':
               return <StatusBadge status={testCase.status} type="status" />;

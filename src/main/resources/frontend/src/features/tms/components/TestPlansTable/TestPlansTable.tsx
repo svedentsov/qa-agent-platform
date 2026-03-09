@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback, useState } from 'react';
 import { PlayCircle, Copy, Archive, Trash2 } from 'lucide-react';
-import { TestPlan, PlanTypeLabels, PlanStatusLabels, PlanType, PlanStatusType, PlanStatus } from '../../types';
+import { TestPlan, PlanTypeLabels, PlanStatusLabels, PlanStatusColors, PlanType, PlanStatusType, PlanStatus } from '../../types';
+import { Badge } from '../../../../components/elements/Badge';
 import {
   DataTable,
   ColumnDef,
@@ -28,11 +29,11 @@ interface TestPlansTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestPlan>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2, align: 'right' },
-  { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
-  { key: 'testCaseCount', label: 'Тест-кейсов', width: '120px', sortable: true, visible: true, order: 4, align: 'right' },
-  { key: 'lastRunAt', label: 'Последний прогон', width: '140px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
+  { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 2 },
+  { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3 },
+  { key: 'testCaseCount', label: 'Тест-кейсов', width: '120px', sortable: true, visible: true, order: 4 },
+  { key: 'lastRunAt', label: 'Последний прогон', width: '140px', sortable: true, visible: true, order: 5 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6 },
 ];
 
 const formatDate = (dateStr: string) => {
@@ -41,19 +42,6 @@ const formatDate = (dateStr: string) => {
     month: '2-digit',
     year: 'numeric',
   });
-};
-
-const getStatusColor = (status: PlanStatusType) => {
-  switch (status) {
-    case PlanStatus.ACTIVE:
-      return '#28a745';
-    case PlanStatus.DRAFT:
-      return '#ffc107';
-    case PlanStatus.ARCHIVED:
-      return '#6c757d';
-    default:
-      return undefined;
-  }
 };
 
 export const TestPlansTable: React.FC<TestPlansTableProps> = ({
@@ -159,23 +147,16 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
 
             case 'type':
               return (
-                <span className={styles.planBadge}>
+                <span className="text-sm text-foreground">
                   {PlanTypeLabels[plan.type]}
                 </span>
               );
 
             case 'status':
-              const statusColor = getStatusColor(plan.status);
               return (
-                <span
-                  className={styles.statusBadge}
-                  style={{ 
-                    backgroundColor: statusColor, 
-                    color: plan.status === PlanStatus.DRAFT ? 'black' : 'white' 
-                  }}
-                >
+                <Badge color={PlanStatusColors[plan.status]} size="sm">
                   {PlanStatusLabels[plan.status]}
-                </span>
+                </Badge>
               );
 
             case 'testCaseCount':

@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, RefObject, useCallback } from 'react';
+import { useState, useLayoutEffect, RefObject, useCallback, useRef } from 'react';
 
 interface HighlightStyle {
   transform: string;
@@ -19,7 +19,9 @@ export function useSlidingHighlight(
   dependencies: any[] = []
 ): HighlightStyle {
   const { direction = 'horizontal' } = options;
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  // Используем ref вместо state для isInitialLoad, чтобы избежать ре-рендеров
+  // и сохранить состояние между навигациями
+  const isInitialLoadRef = useRef(true);
   const [style, setStyle] = useState<HighlightStyle>({ transform: '', opacity: 0 });
 
   const recalculatePosition = useCallback(() => {
@@ -54,9 +56,9 @@ export function useSlidingHighlight(
             ...(direction === 'vertical' && { height: `${activeButton.offsetHeight}px` }),
           };
 
-          if (isInitialLoad) {
+          if (isInitialLoadRef.current) {
             setStyle({ ...newStyle, transition: 'none' });
-            setTimeout(() => setIsInitialLoad(false), 50);
+            setTimeout(() => { isInitialLoadRef.current = false; }, 50);
           } else {
             const transitionProperty = direction === 'horizontal' ? 'width' : 'height';
             setStyle({
@@ -68,7 +70,7 @@ export function useSlidingHighlight(
           setStyle(s => ({ ...s, opacity: 0 }));
         }
     });
-  }, [containerRef, activeItemId, direction, isInitialLoad]);
+  }, [containerRef, activeItemId, direction]);
 
   useLayoutEffect(() => {
     recalculatePosition();
@@ -87,7 +89,7 @@ export function useSlidingHighlight(
             resizeObserver.disconnect();
         }
     };
-  }, [activeItemId, recalculatePosition, isInitialLoad, containerRef.current?.children.length, ...dependencies]);
+  }, [activeItemId, recalculatePosition, containerRef.current?.children.length, ...dependencies]);
 
   return style;
 }

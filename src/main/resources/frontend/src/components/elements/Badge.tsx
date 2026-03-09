@@ -8,6 +8,8 @@ export interface BadgeProps {
   variant?: BadgeVariant;
   size?: 'sm' | 'md';
   className?: string;
+  /** Прямая передача цвета (приоритет над variant) */
+  color?: string;
 }
 
 const variantColors: Record<BadgeVariant, string> = {
@@ -24,13 +26,15 @@ export const Badge: React.FC<BadgeProps> = ({
   variant = 'default',
   size = 'sm',
   className = '',
+  color,
 }) => {
   const sizeClass = size === 'md' ? styles.md : styles.sm;
+  const backgroundColor = color || `hsl(${variantColors[variant]})`;
 
   return (
     <span
       className={`${styles.badge} ${sizeClass} ${className}`}
-      style={{ backgroundColor: `hsl(${variantColors[variant]})` }}
+      style={{ backgroundColor, color: 'hsl(0, 0%, 20%)' }}
     >
       {children}
     </span>

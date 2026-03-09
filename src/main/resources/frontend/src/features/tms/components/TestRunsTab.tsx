@@ -21,23 +21,20 @@ import styles from './ProjectTestCasesContent.module.css';
 
 interface TestRunsTabProps {
   projectId: string;
-  onRegisterCreateAction?: (action: (() => void) | null) => void;
+  isCreateModalOpen?: boolean;
+  onCloseCreateModal?: () => void;
 }
 
-export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, onRegisterCreateAction }) => {
+export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateModalOpen: externalIsCreateModalOpen, onCloseCreateModal }) => {
   const queryClient = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<TestRun | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-
-  // Register create action callback
-  const handleCreateRun = () => setIsCreateModalOpen(true);
+  const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
   
-  useEffect(() => {
-    if (onRegisterCreateAction) {
-      onRegisterCreateAction(handleCreateRun);
-      return () => onRegisterCreateAction(null);
-    }
-  }, [onRegisterCreateAction]);
+  // Используем внешний state если он передан, иначе внутренний
+  const isCreateModalOpen = externalIsCreateModalOpen ?? internalIsCreateModalOpen;
+  const setIsCreateModalOpen = onCloseCreateModal 
+    ? (open: boolean) => { if (!open) onCloseCreateModal(); }
+    : setInternalIsCreateModalOpen;
   
   // Fetch runs
   const { data: runs = [], isLoading } = useQuery({

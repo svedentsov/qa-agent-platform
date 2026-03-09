@@ -13,6 +13,7 @@
   flex-direction: column;
   flex: 1;
   min-height: 100%;
+  padding: 0 1.5rem;
 }
 
 .header {

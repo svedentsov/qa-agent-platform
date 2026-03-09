@@ -1,4 +1,4 @@
-/* Grid Container - обёртка с пагинацией */
+    /* Grid Container - обёртка с пагинацией */
 .gridContainer {
     display: flex;
     flex-direction: column;
@@ -102,64 +102,14 @@
 .itemTags {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
     flex-shrink: 0;
 }
 
-/* Type Badge */
-.typeBadge {
-    padding: 3px 10px;
-    border-radius: 12px;
+.tagText {
     font-size: 12px;
-    font-weight: 500;
-}
-
-.typePositive {
-    background: hsl(142 76% 36% / 0.15);
-    color: hsl(142 76% 36%);
-}
-
-.typeNegative {
-    background: hsl(0 72% 51% / 0.15);
-    color: hsl(0 72% 51%);
-}
-
-.typeEdgeCase {
-    background: hsl(38 92% 50% / 0.15);
-    color: hsl(38 92% 50%);
-}
-
-/* Priority Badge */
-.priorityBadge {
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.priorityHigh {
-    background: hsl(var(--destructive) / 0.15);
-    color: hsl(var(--destructive));
-}
-
-.priorityMedium {
-    background: hsl(38 92% 50% / 0.15);
-    color: hsl(38 92% 50%);
-}
-
-.priorityLow {
-    background: hsl(var(--muted));
     color: hsl(var(--muted-foreground));
-}
-
-/* Status Badge */
-.statusBadge {
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 500;
-    background: hsl(var(--secondary));
-    color: hsl(var(--foreground));
 }
 
 /* Item Description */

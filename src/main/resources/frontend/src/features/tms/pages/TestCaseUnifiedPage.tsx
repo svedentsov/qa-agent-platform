@@ -128,6 +128,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     queryFn: () => api.getTestCase(testCaseId!),
     enabled: !!testCaseId && testCaseId !== 'new',
     staleTime: 0,
+    placeholderData: (previousData) => previousData,
   });
 
   // Когда тест-кейс загружен, используем его projectId если не указан в URL
@@ -332,17 +333,35 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   }, [selectedProjectId, storeProjectId, setStoreProjectId]);
 
   // Навигация между тест-кейсами - ДОЛЖНО быть до условных возвратов!
+  // Используем ref для хранения последнего корректного состояния навигации
+  const lastValidNavigationRef = useRef<{ currentIndex: number; totalCount: number; hasPrev: boolean; hasNext: boolean; prevId: string | null; nextId: string | null } | null>(null);
+  
   const navigationInfo = useMemo(() => {
-    if (isCreateMode || !testCaseId || sortedTestCaseIds.length === 0) {
+    // В режиме создания всегда возвращаем пустую навигацию
+    if (isCreateMode || !testCaseId) {
+      lastValidNavigationRef.current = null;
       return { currentIndex: -1, totalCount: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
+    }
+    
+    // Если список пуст, используем последнее корректное состояние
+    // чтобы избежать моргания при навигации между тест-кейсами
+    if (sortedTestCaseIds.length === 0) {
+      return lastValidNavigationRef.current || { currentIndex: -1, totalCount: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
     }
     
     const currentIndex = sortedTestCaseIds.indexOf(testCaseId);
     const totalCount = sortedTestCaseIds.length;
+    
+    // Если тест-кейс не найден в списке, используем последнее корректное состояние
+    // чтобы избежать моргания при навигации
+    if (currentIndex === -1 && lastValidNavigationRef.current) {
+      return lastValidNavigationRef.current;
+    }
+    
     const hasPrev = currentIndex > 0;
     const hasNext = currentIndex < totalCount - 1 && currentIndex !== -1;
     
-    return {
+    const result = {
       currentIndex,
       totalCount,
       hasPrev,
@@ -350,6 +369,13 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       prevId: hasPrev ? sortedTestCaseIds[currentIndex - 1] : null,
       nextId: hasNext ? sortedTestCaseIds[currentIndex + 1] : null,
     };
+    
+    // Сохраняем только корректное состояние (когда тест-кейс найден)
+    if (currentIndex !== -1) {
+      lastValidNavigationRef.current = result;
+    }
+    
+    return result;
   }, [isCreateMode, testCaseId, sortedTestCaseIds]);
 
   // Обработчик навигации к предыдущему/следующему тест-кейсу
@@ -390,8 +416,39 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
     };
   }, [setTestCaseFormDirty]);
 
-  // Загрузка - показываем скелетон вместо полноэкранного лоадера
-  if (isLoadingTestCase) {
+  const isLoading = createMutation.isPending || updateMutation.isPending;
+
+  // Формирование заголовка страницы - мемоизировано (должно быть до условных возвратов!)
+  const pageTitle = useMemo(() => {
+    if (isCreateMode) return 'Новый тест-кейс';
+    return 'Редактирование тест-кейса';
+  }, [isCreateMode]);
+
+  // Формирование действий в хедере - мемоизировано (должно быть до условных возвратов!)
+  const headerActions = useMemo((): PageHeaderAction[] => {
+    const actions: PageHeaderAction[] = [];
+
+    actions.push({
+      label: 'Закрыть',
+      variant: 'secondary',
+      onClick: handleCancel,
+    });
+    actions.push({
+      label: isCreateMode ? 'Создать' : 'Сохранить',
+      icon: isLoading ? undefined : <Save size={16} />,
+      variant: 'primary',
+      onClick: handleSubmit,
+      loading: isLoading,
+    });
+
+    return actions;
+  }, [isCreateMode, isLoading, handleCancel, handleSubmit]);
+
+  // Загрузка - показываем скелетон только при первой загрузке (когда нет existingTestCase)
+  // При навигации между тест-кейсами сохраняем текущий контент видимым
+  const showSkeleton = isLoadingTestCase && !existingTestCase;
+  
+  if (showSkeleton) {
     return (
       <div className={styles.pageWrapper}>
         <div className={styles.layout}>
@@ -417,34 +474,6 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       />
     );
   }
-
-  const isLoading = createMutation.isPending || updateMutation.isPending;
-
-  // Формирование заголовка страницы
-  const getPageTitle = () => {
-    if (isCreateMode) return 'Новый тест-кейс';
-    return 'Редактирование тест-кейса';
-  };
-
-  // Формирование действий в хедере
-  const getHeaderActions = (): PageHeaderAction[] => {
-    const actions: PageHeaderAction[] = [];
-
-    actions.push({
-      label: 'Закрыть',
-      variant: 'secondary',
-      onClick: handleCancel,
-    });
-    actions.push({
-      label: isCreateMode ? 'Создать' : 'Сохранить',
-      icon: isLoading ? undefined : <Save size={16} />,
-      variant: 'primary',
-      onClick: handleSubmit,
-      loading: isLoading,
-    });
-
-    return actions;
-  };
 
   // Навигация между тест-кейсами
   const getNavigation = () => {
@@ -482,8 +511,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
           ) : (
             <>
               <PageHeader
-                title={getPageTitle()}
-                actions={getHeaderActions()}
+                title={pageTitle}
+                actions={headerActions}
                 tabs={TABS}
                 activeTab={activeTab}
                 onTabChange={(tabId) => {
@@ -618,7 +647,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           >
                             <option value={TestCaseStatus.DRAFT}>Черновик</option>
                             <option value={TestCaseStatus.DETAILING}>Детализация</option>
-                            <option value={TestCaseStatus.EDITING}>Редактирование</option>
+                            <option value={TestCaseStatus.EDITING}>В работе</option>
                             <option value={TestCaseStatus.PENDING_APPROVAL}>На ревью</option>
                             <option value={TestCaseStatus.APPROVED}>Одобрен</option>
                             <option value={TestCaseStatus.ACTIVE}>Активен</option>

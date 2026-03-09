@@ -40,16 +40,6 @@ const DEFAULT_COLUMNS: ColumnDef<AgentConfig>[] = [
   { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 5, align: 'right' },
 ];
 
-const getCategoryColor = (category: string): string => {
-  switch (category) {
-    case 'Генерация': return 'hsl(142, 76%, 36%)';
-    case 'Анализ': return 'hsl(221, 83%, 53%)';
-    case 'Трассировка': return 'hsl(262, 83%, 58%)';
-    case 'Контроль качества': return 'hsl(25, 95%, 53%)';
-    default: return 'hsl(var(--primary))';
-  }
-};
-
 export const AIAgentsTable: React.FC<AIAgentsTableProps> = ({
   agents,
   onRunAgent,
@@ -143,27 +133,14 @@ export const AIAgentsTable: React.FC<AIAgentsTableProps> = ({
 
             case 'category':
               return (
-                <span
-                  className={styles.statusBadge}
-                  style={{ backgroundColor: getCategoryColor(agent.category) }}
-                >
+                <span className="text-sm text-foreground">
                   {agent.category}
                 </span>
               );
 
             case 'level':
               return (
-                <span
-                  className={styles.levelBadge}
-                  style={{
-                    backgroundColor: agent.level === 'L4' ? 'hsl(25, 95%, 53%)' : 'hsl(var(--muted))',
-                    color: agent.level === 'L4' ? 'white' : 'hsl(var(--muted-foreground))',
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                  }}
-                >
+                <span className="text-sm text-foreground font-medium">
                   {agent.level}
                 </span>
               );

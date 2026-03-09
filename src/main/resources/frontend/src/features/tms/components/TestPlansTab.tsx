@@ -21,23 +21,20 @@ import styles from './ProjectTestCasesContent.module.css';
 
 interface TestPlansTabProps {
   projectId: string;
-  onRegisterCreateAction?: (action: (() => void) | null) => void;
+  isCreateModalOpen?: boolean;
+  onCloseCreateModal?: () => void;
 }
 
-export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, onRegisterCreateAction }) => {
+export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateModalOpen: externalIsCreateModalOpen, onCloseCreateModal }) => {
   const queryClient = useQueryClient();
   const [selectedPlan, setSelectedPlan] = useState<TestPlan | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-
-  // Register create action callback
-  const handleCreatePlan = () => setIsCreateModalOpen(true);
+  const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
   
-  useEffect(() => {
-    if (onRegisterCreateAction) {
-      onRegisterCreateAction(handleCreatePlan);
-      return () => onRegisterCreateAction(null);
-    }
-  }, [onRegisterCreateAction]);
+  // Используем внешний state если он передан, иначе внутренний
+  const isCreateModalOpen = externalIsCreateModalOpen ?? internalIsCreateModalOpen;
+  const setIsCreateModalOpen = onCloseCreateModal 
+    ? (open: boolean) => { if (!open) onCloseCreateModal(); }
+    : setInternalIsCreateModalOpen;
 
   // Fetch plans
   const { data: plans = [], isLoading } = useQuery({

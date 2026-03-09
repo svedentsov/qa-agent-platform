@@ -42,9 +42,9 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     // Get project select timestamp to detect when same project is re-selected
     const projectSelectTimestamp = useTestCasesStore((state) => state.projectSelectTimestamp);
     
-    // Callbacks for header actions from child components
-    const [onCreatePlan, setOnCreatePlan] = useState<(() => void) | null>(null);
-    const [onCreateRun, setOnCreateRun] = useState<(() => void) | null>(null);
+    // State for modals - управляем локально, без колбэков от дочерних компонентов
+    const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
+    const [isCreateRunModalOpen, setIsCreateRunModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     
     // Get initial tab from URL - defaults to 'list'
@@ -180,7 +180,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         );
     }
 
-    // Функция для получения заголовка actions в зависимости от таба
+    // Функция для получения actions в зависимости от таба
     const getActionsForTab = () => {
         if (activeTab === 'list') {
             return (
@@ -192,21 +192,21 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 </Button>
             );
         }
-        if (activeTab === 'plans' && onCreatePlan) {
+        if (activeTab === 'plans') {
             return (
                 <Button
                     variant="black"
-                    onClick={onCreatePlan}
+                    onClick={() => setIsCreatePlanModalOpen(true)}
                 >
                     Создать план
                 </Button>
             );
         }
-        if (activeTab === 'runs' && onCreateRun) {
+        if (activeTab === 'runs') {
             return (
                 <Button
                     variant="black"
-                    onClick={onCreateRun}
+                    onClick={() => setIsCreateRunModalOpen(true)}
                 >
                     Создать прогон
                 </Button>
@@ -243,8 +243,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
             {/* Content based on active tab - без key чтобы не ре-маунтить при переключении */}
             <div className={styles.content}>
                 {activeTab === 'list' && <TestCasesList projectId={projectId} onCreateTestCase={onCreateTestCase} />}
-                {activeTab === 'runs' && <TestRunsTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreateRun(() => action)} />}
-                {activeTab === 'plans' && <TestPlansTab projectId={projectId} onRegisterCreateAction={(action) => setOnCreatePlan(() => action)} />}
+                {activeTab === 'runs' && <TestRunsTab projectId={projectId} isCreateModalOpen={isCreateRunModalOpen} onCloseCreateModal={() => setIsCreateRunModalOpen(false)} />}
+                {activeTab === 'plans' && <TestPlansTab projectId={projectId} isCreateModalOpen={isCreatePlanModalOpen} onCloseCreateModal={() => setIsCreatePlanModalOpen(false)} />}
                 {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
                 {activeTab === 'sources' && (
                     <SourcesTab

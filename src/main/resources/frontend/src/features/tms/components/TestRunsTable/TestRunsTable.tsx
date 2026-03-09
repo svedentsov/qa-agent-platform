@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback, useState } from 'react';
 import { Play, Pause, CheckCircle, XCircle, Clock, PlayCircle, StopCircle } from 'lucide-react';
 import { TestRun, RunStatus, RunStatusLabels, RunStatusColors, RunStatusType } from '../../types';
+import { Badge } from '../../../../components/elements/Badge';
 import {
   DataTable,
   ColumnDef,
@@ -28,11 +29,11 @@ interface TestRunsTableProps {
 const DEFAULT_COLUMNS: ColumnDef<TestRun>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'name', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 2, align: 'right' },
-  { key: 'progress', label: 'Прогресс', width: '100px', sortable: false, visible: true, order: 3, align: 'right' },
-  { key: 'passRate', label: 'Pass Rate', width: '80px', sortable: true, visible: true, order: 4, align: 'right' },
-  { key: 'createdAt', label: 'Дата', width: '140px', sortable: true, visible: true, order: 5, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
+  { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 2 },
+  { key: 'progress', label: 'Прогресс', width: '100px', sortable: false, visible: true, order: 3 },
+  { key: 'passRate', label: 'Pass Rate', width: '80px', sortable: true, visible: true, order: 4 },
+  { key: 'createdAt', label: 'Дата', width: '140px', sortable: true, visible: true, order: 5 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6 },
 ];
 
 const getStatusIcon = (status: RunStatusType) => {
@@ -166,13 +167,10 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
 
             case 'status':
               return (
-                <span
-                  className={styles.statusBadge}
-                  style={{ backgroundColor: RunStatusColors[run.status] }}
-                >
+                <Badge color={RunStatusColors[run.status]} size="sm">
                   {getStatusIcon(run.status)}
-                  {RunStatusLabels[run.status]}
-                </span>
+                  <span style={{ marginLeft: '4px' }}>{RunStatusLabels[run.status]}</span>
+                </Badge>
               );
 
             case 'progress':
@@ -193,13 +191,8 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
 
             case 'passRate':
               const passRate = run.totalCases > 0 ? Math.round((run.passedCount / run.totalCases) * 100) : 0;
-              const passRateColor = run.totalCases > 0 && passRate >= 80 
-                ? '#28a745' 
-                : run.totalCases > 0 && passRate >= 50 
-                  ? '#ffc107' 
-                  : '#dc3545';
               return (
-                <span className={styles.passRateValue} style={{ color: passRateColor }}>
+                <span className={styles.passRateValue}>
                   {passRate}%
                 </span>
               );

@@ -23,9 +23,6 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
     }
   };
 
-  // Для правых и центральных колонок - шеврон слева, для левых - справа
-  const isRightOrCenter = align === 'right' || align === 'center';
-
   return (
     <div
       className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${alignClass} ${firstClass} ${className}`}
@@ -33,10 +30,9 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
       onClick={handleClick}
     >
       {sortable ? (
-        <span className={`${styles.sortableHeader} ${isRightOrCenter ? styles.sortableHeaderRight : ''}`}>
-          {isRightOrCenter && <TableSortIcon sorted={sorted} desc={desc} />}
+        <span className={styles.sortableHeader}>
           {children}
-          {!isRightOrCenter && <TableSortIcon sorted={sorted} desc={desc} />}
+          <TableSortIcon sorted={sorted} desc={desc} />
         </span>
       ) : (
         children
