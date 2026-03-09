@@ -784,6 +784,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tokensCell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+.tokensCellEmpty {
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+}
+
 .authorCell {
   white-space: nowrap;
   overflow: hidden;

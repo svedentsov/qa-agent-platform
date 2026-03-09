@@ -74,6 +74,14 @@ public class TestCase {
     @Column("automated_test_id")
     private UUID automatedTestId;
 
+    @Builder.Default
+    @Column("input_tokens")
+    private Long inputTokens = 0L;
+
+    @Builder.Default
+    @Column("output_tokens")
+    private Long outputTokens = 0L;
+
     @Column("created_by")
     private String createdBy;
 

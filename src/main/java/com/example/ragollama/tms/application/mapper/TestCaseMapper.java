@@ -107,6 +107,8 @@ public class TestCaseMapper {
                 }, Map.of()),
                 testCase.isAutomated(),
                 testCase.getAutomatedTestId(),
+                testCase.getInputTokens(),
+                testCase.getOutputTokens(),
                 testCase.getCreatedBy(),
                 testCase.getCreatedAt(),
                 testCase.getUpdatedBy(),

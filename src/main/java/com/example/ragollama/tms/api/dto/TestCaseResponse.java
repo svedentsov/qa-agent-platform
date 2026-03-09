@@ -25,6 +25,8 @@ public record TestCaseResponse(
         Map<String, Object> testData,
         boolean automated,
         UUID automatedTestId,
+        Long inputTokens,
+        Long outputTokens,
         String createdBy,
         OffsetDateTime createdAt,
         String updatedBy,

@@ -141,13 +141,16 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                                 // Строим параметры для шаблона и вызываем LLM с retry
                                 Map<String, Object> templateParams = buildTemplateParams(testCase, documents);
                                 return callLlmWithRetry(templateParams, testCaseTitle)
-                                        .flatMap(data -> {
-                                            if (data == null) {
+                                        .flatMap(result -> {
+                                            if (result.data() == null) {
                                                 log.info("[{}/{}] Тест-кейс '{}' не изменён (пустой ответ LLM после {} попыток)",
                                                         index, total, testCaseTitle, MAX_RETRIES);
                                                 return Mono.just(testCase);
                                             }
-                                            return persistenceService.updateTestCase(testCaseId, data);
+                                            log.info("[{}/{}] Тест-кейс '{}': LLM call completed (tokens: {}/{})", 
+                                                    index, total, testCaseTitle, result.inputTokens(), result.outputTokens());
+                                            return persistenceService.updateTestCaseWithTokens(
+                                                    testCaseId, result.data(), result.inputTokens(), result.outputTokens());
                                         });
                             });
                 });
@@ -161,9 +164,9 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
      *
      * @param templateParams параметры для шаблона
      * @param testCaseTitle заголовок тест-кейса (для логирования)
-     * @return данные обогащения или null, если не удалось получить валидный ответ
+     * @return данные обогащения с токенами или null data, если не удалось получить валидный ответ
      */
-    private Mono<TestCasePersistenceService.EnrichedTestCaseData> callLlmWithRetry(
+    private Mono<EnrichmentResult> callLlmWithRetry(
             Map<String, Object> templateParams,
             String testCaseTitle) {
         
@@ -172,22 +175,26 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
     /**
      * Рекурсивный метод для попытки вызова LLM.
+     * Возвращает данные обогащения вместе с информацией о токенах.
      */
-    private Mono<TestCasePersistenceService.EnrichedTestCaseData> attemptLlmCall(
+    private Mono<EnrichmentResult> attemptLlmCall(
             Map<String, Object> templateParams,
             String testCaseTitle,
             int attempt) {
         
-        return llmClient.callWithTemplateForJson(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
-                .map(this::parseEnrichmentResponse)
-                .flatMap(data -> {
-                    if (data != null) {
+        return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+                .map(response -> {
+                    TestCasePersistenceService.EnrichedTestCaseData data = parseEnrichmentResponse(response.text());
+                    return new EnrichmentResult(data, response.promptTokens(), response.completionTokens());
+                })
+                .flatMap(result -> {
+                    if (result.data() != null) {
                         // Валидный ответ получен
                         if (attempt > 1) {
-                            log.info("Получен валидный ответ на попытке {} для тест-кейса '{}'", 
-                                    attempt, testCaseTitle);
+                            log.info("Получен валидный ответ на попытке {} для тест-кейса '{}' (tokens: {}/{})", 
+                                    attempt, testCaseTitle, result.inputTokens(), result.outputTokens());
                         }
-                        return Mono.just(data);
+                        return Mono.just(result);
                     }
                     
                     // Ответ невалидный - пробуем снова если есть попытки
@@ -212,7 +219,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     // Исчерпаны все попытки
                     log.warn("Исчерпаны все {} попыток для тест-кейса '{}'. Последний ответ был невалидным.",
                             MAX_RETRIES, testCaseTitle);
-                    return Mono.just((TestCasePersistenceService.EnrichedTestCaseData) null);
+                    return Mono.just(new EnrichmentResult(null, 0, 0));
                 })
                 .onErrorResume(e -> {
                     if (attempt < MAX_RETRIES) {
@@ -222,9 +229,18 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     }
                     log.error("Исчерпаны все {} попыток для тест-кейса '{}'. Последняя ошибка: {}",
                             MAX_RETRIES, testCaseTitle, e.getMessage());
-                    return Mono.just((TestCasePersistenceService.EnrichedTestCaseData) null);
+                    return Mono.just(new EnrichmentResult(null, 0, 0));
                 });
     }
+
+    /**
+     * Результат обогащения с информацией о токенах.
+     */
+    private record EnrichmentResult(
+            TestCasePersistenceService.EnrichedTestCaseData data,
+            long inputTokens,
+            long outputTokens
+    ) {}
 
     /**
      * Строит параметры для FTL-шаблона.

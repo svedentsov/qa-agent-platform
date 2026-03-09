@@ -26,6 +26,8 @@ export { DateCell } from './atoms/DateCell';
 export type { DateCellProps } from './atoms/DateCell';
 export { StepsCell } from './atoms/StepsCell';
 export type { StepsCellProps } from './atoms/StepsCell';
+export { TokensCell } from './atoms/TokensCell';
+export type { TokensCellProps } from './atoms/TokensCell';
 export { AuthorCell } from './atoms/AuthorCell';
 export type { AuthorCellProps } from './atoms/AuthorCell';
 

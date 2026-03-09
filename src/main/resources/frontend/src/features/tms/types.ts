@@ -161,6 +161,8 @@ export interface TestCase {
   steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
+  inputTokens?: number;
+  outputTokens?: number;
   createdBy: string;
   createdAt: string;
   updatedBy?: string;

@@ -102,6 +102,53 @@ public class LlmClient {
                 });
     }
 
+    /**
+     * Выполняет LLM запрос и возвращает ответ с информацией о токенах.
+     */
+    public Mono<TokenUsageResult> callChatWithTokenUsage(Prompt prompt, ModelCapability capability) {
+        return callChatWithTokenUsage(prompt, capability, false, false);
+    }
+
+    /**
+     * Выполняет LLM запрос и возвращает ответ с информацией о токенах.
+     */
+    public Mono<TokenUsageResult> callChatWithTokenUsage(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt) {
+        Mono<String> systemInstructionMono = applySystemPrompt
+                ? systemPromptAdvisor.getPersonalityInjection()
+                : Mono.just("");
+
+        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+                .flatMap(tuple -> {
+                    String modelName = tuple.getT1();
+                    String systemInstruction = tuple.getT2();
+
+                    Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
+                    OllamaOptions options = buildOptions(modelName, isJson);
+
+                    return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
+                            .map(chatResponse -> {
+                                String text = chatResponse.getResult().getOutput().getText();
+                                var usage = chatResponse.getMetadata().getUsage();
+                                long promptTokens = usage != null ? usage.getPromptTokens() : 0;
+                                long completionTokens = usage != null ? usage.getCompletionTokens() : 0;
+                                return new TokenUsageResult(text, promptTokens, completionTokens);
+                            });
+                });
+    }
+
+    /**
+     * Результат LLM вызова с информацией о токенах.
+     */
+    public record TokenUsageResult(
+            String text,
+            long promptTokens,
+            long completionTokens
+    ) {
+        public long totalTokens() {
+            return promptTokens + completionTokens;
+        }
+    }
+
     private Prompt injectSystemMessage(Prompt originalPrompt, String systemInstruction) {
         if (systemInstruction == null || systemInstruction.isBlank()) {
             return originalPrompt;

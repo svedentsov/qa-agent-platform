@@ -120,12 +120,25 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         ));
         templateParams.put("sourceContent", sourceContent);
 
-        return llmClient.callWithTemplateForJson(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
-                .map(this::parseTestCaseResponse)
-                .flatMap(data -> persistenceService.saveDetailedTestCase(
-                        data, projectId, sourceId, draftId, "test-case-detail-skill"
+        return llmClient.callWithTemplateForTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+                .map(response -> {
+                    TestCasePersistenceService.DetailedTestCaseData data = parseTestCaseResponse(response.text());
+                    return new TestCaseWithTokens(data, response.promptTokens(), response.completionTokens());
+                })
+                .flatMap(tcWithTokens -> persistenceService.saveDetailedTestCase(
+                        tcWithTokens.data(), projectId, sourceId, draftId, "test-case-detail-skill",
+                        tcWithTokens.inputTokens(), tcWithTokens.outputTokens()
                 ));
     }
+
+    /**
+     * Вспомогательный record для передачи данных тест-кейса с токенами.
+     */
+    private record TestCaseWithTokens(
+            TestCasePersistenceService.DetailedTestCaseData data,
+            long inputTokens,
+            long outputTokens
+    ) {}
 
     /**
      * Парсит ответ LLM в данные тест-кейса.

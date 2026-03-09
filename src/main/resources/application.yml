@@ -505,8 +505,12 @@ app:
         developer:
           total-tokens-limit: 2000000
       costs:
-        input: 0.0005
-        output: 0.0015
+        # Стоимость для gpt-oss:20b (локальная модель через Ollama)
+        # Примерные значения на основе затрат на электричество и амортизацию GPU
+        # Input: ~$0.001 за 1K токенов
+        # Output: ~$0.003 за 1K токенов
+        input: 0.001
+        output: 0.003
 
 jira:
   enabled: true

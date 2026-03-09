@@ -573,3 +573,21 @@ export const markAllNotificationsAsRead = async (): Promise<number> => {
   const response = await api.post(`${BASE_URL}/notifications/read-all`);
   return response.data;
 };
+
+// ==================== Token Costs API ====================
+
+/**
+ * Стоимость токенов (из конфигурации сервера)
+ */
+export interface TokenCosts {
+  inputCostPer1k: number;
+  outputCostPer1k: number;
+}
+
+/**
+ * Получить стоимость токенов из конфигурации
+ */
+export const getTokenCosts = async (): Promise<TokenCosts> => {
+  const response = await api.get(`${BASE_URL}/token-costs`);
+  return response.data;
+};

@@ -11,7 +11,7 @@ export interface ViewModeToggleProps {
     onChange: (mode: ViewMode) => void;
     /** Дополнительный класс */
     className?: string;
-    /** Показывать ли подписи (по умолчанию false - только иконки) */
+    /** Показывать ли подписи (по умолчанию true - иконки с текстом) */
     showLabels?: boolean;
 }
 
@@ -31,7 +31,7 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
     value,
     onChange,
     className = '',
-    showLabels = false,
+    showLabels = true,
 }) => {
     const handleClick = () => {
         onChange(value === 'list' ? 'grid' : 'list');

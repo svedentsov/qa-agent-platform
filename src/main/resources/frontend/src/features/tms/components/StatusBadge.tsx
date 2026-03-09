@@ -46,7 +46,7 @@ const TYPE_COLORS: Record<TestCaseTypeType, string> = {
 const PRIORITY_COLORS: Record<PriorityType, string> = {
   [Priority.HIGH]: 'hsl(0, 84%, 88%)',       // red-200 (прозрачный)
   [Priority.MEDIUM]: 'hsl(38, 92%, 88%)',    // amber-200 (прозрачный)
-  [Priority.LOW]: 'hsl(220, 9%, 85%)',       // gray-300 (прозрачный)
+  [Priority.LOW]: 'hsl(142, 71%, 88%)',      // green-200 (прозрачный)
 };
 
 // ============================================

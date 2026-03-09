@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.api.controller;
 
+import com.example.ragollama.agent.dashboard.domain.TokenUsageService;
 import com.example.ragollama.agent.orchestration.model.PendingApproval;
 import com.example.ragollama.tms.api.dto.*;
 import com.example.ragollama.tms.application.service.*;
@@ -37,6 +38,7 @@ public class TestCaseController {
     private final CloneService cloneService;
     private final WorkflowQueryService workflowQueryService;
     private final TestCaseApprovalService approvalService;
+    private final TokenUsageService tokenUsageService;
 
     // ==================== CRUD Operations ====================
 
@@ -296,4 +298,23 @@ public class TestCaseController {
     public Flux<com.example.ragollama.agent.orchestration.model.PendingApproval> getProjectPendingApprovals(@PathVariable UUID projectId) {
         return approvalService.getPendingApprovalsForProject(projectId);
     }
+
+    // ==================== Token Costs ====================
+
+    @GetMapping("/token-costs")
+    @Operation(summary = "Получить стоимость токенов из конфигурации")
+    public Mono<ResponseEntity<TokenCostsResponse>> getTokenCosts() {
+        return Mono.just(ResponseEntity.ok(new TokenCostsResponse(
+                tokenUsageService.getInputCostPer1k(),
+                tokenUsageService.getOutputCostPer1k()
+        )));
+    }
+
+    /**
+     * DTO для ответа со стоимостью токенов.
+     */
+    public record TokenCostsResponse(
+            double inputCostPer1k,
+            double outputCostPer1k
+    ) {}
 }

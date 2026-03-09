@@ -42,6 +42,8 @@ public final class ExtendedTestCaseDto {
             String complexity,
             String owner,
             String reviewer,
+            Long inputTokens,
+            Long outputTokens,
             String createdBy,
             OffsetDateTime createdAt,
             String updatedBy,

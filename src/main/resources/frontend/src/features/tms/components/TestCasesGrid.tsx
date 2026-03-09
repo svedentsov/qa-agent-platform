@@ -1,8 +1,9 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Pencil, Copy, Trash2 } from 'lucide-react';
 import { TestCase } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
+import { getTokenCosts, TokenCosts } from '../api/testCaseApi';
 import styles from './TestCasesGrid.module.css';
 
 interface TestCasesGridProps {
@@ -36,6 +37,15 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     const handleDelete = useCallback((tc: TestCase) => {
         onDelete?.(tc);
     }, [onDelete]);
+
+    // Загрузка цен токенов из конфигурации сервера
+    const [tokenCosts, setTokenCosts] = useState<TokenCosts | null>(null);
+    
+    useEffect(() => {
+        getTokenCosts()
+            .then(setTokenCosts)
+            .catch(err => console.warn('Failed to load token costs:', err));
+    }, []);
 
     // Формирование пунктов контекстного меню для карточки
     const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
@@ -140,6 +150,40 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     <span className={styles.metaInfo}>
                                         <span className={styles.metaLabel}>Обновил:</span> {tc.updatedBy || tc.createdBy}
                                     </span>
+                                    {(() => {
+                                        const inputTokens = tc.inputTokens ?? 0;
+                                        const outputTokens = tc.outputTokens ?? 0;
+                                        const totalTokens = inputTokens + outputTokens;
+                                        if (totalTokens > 0) {
+                                            // Используем цены из конфигурации или дефолтные значения
+                                            const inputCostPer1k = tokenCosts?.inputCostPer1k ?? 0.001;
+                                            const outputCostPer1k = tokenCosts?.outputCostPer1k ?? 0.003;
+                                            
+                                            // Расчет стоимости в USD
+                                            const inputCost = (inputTokens / 1000) * inputCostPer1k;
+                                            const outputCost = (outputTokens / 1000) * outputCostPer1k;
+                                            const totalCostUsd = inputCost + outputCost;
+                                            
+                                            const tooltipTitle = `Использование токенов: ${totalTokens}
+Входные токены: ${inputTokens}
+Выходные токены: ${outputTokens}
+
+Оценка стоимости:
+Общая стоимость: $${totalCostUsd.toFixed(6)}
+Стоимость входных токенов: $${inputCost.toFixed(6)}
+Стоимость выходных токенов: $${outputCost.toFixed(6)}`;
+                                            
+                                            return (
+                                                <span 
+                                                    className={styles.metaInfo}
+                                                    title={tooltipTitle}
+                                                >
+                                                    <span className={styles.metaLabel}>Токены:</span> {totalTokens}
+                                                </span>
+                                            );
+                                        }
+                                        return null;
+                                    })()}
                                 </div>
                                 <div className={styles.footerRight}>
                                     <span className={styles.stepsCount}>

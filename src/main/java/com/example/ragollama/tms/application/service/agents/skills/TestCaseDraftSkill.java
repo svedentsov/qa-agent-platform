@@ -78,15 +78,21 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
             templateParams.put("additionalContext", context.additionalContext());
         }
 
-        // Используем callWithTemplateForJson для вызова LLM с шаблоном
-        return llmClient.callWithTemplateForJson(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
-                .map(this::parseDraftResponse)
-                .flatMap(draftItems -> persistenceService.saveDrafts(
-                        draftItems,
-                        context.projectId(),
-                        context.sourceId(),
-                        "test-case-draft-skill"
-                ))
+        // Используем callWithTemplateForJsonWithTokenUsage для вызова LLM с шаблоном и получением токенов
+        return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+                .flatMap(response -> {
+                    List<TestCasePersistenceService.DraftItem> draftItems = parseDraftResponse(response.text());
+                    log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}", 
+                            response.promptTokens(), response.completionTokens(), response.totalTokens());
+                    return persistenceService.saveDraftsWithTokens(
+                            draftItems,
+                            context.projectId(),
+                            context.sourceId(),
+                            "test-case-draft-skill",
+                            response.promptTokens(),
+                            response.completionTokens()
+                    );
+                })
                 .doOnNext(saved -> log.info("Создано {} черновиков тест-кейсов для source={}",
                         saved.size(), context.sourceId()));
     }

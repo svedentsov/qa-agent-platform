@@ -143,6 +143,30 @@ public class UnifiedLlmClient {
                 .doOnError(e -> log.error("LLM template JSON call failed for {}: {}", templateName, e.getMessage()));
     }
 
+    /**
+     * Выполняет LLM запрос с шаблоном, ожиданием JSON ответа и возвращает информацию о токенах.
+     *
+     * @param templateName имя шаблона
+     * @param params       параметры для шаблона
+     * @param capability   требуемая capability модели
+     * @return ответ с токенами
+     */
+    public Mono<TokenUsageResponse> callWithTemplateForJsonWithTokenUsage(
+            String templateName,
+            Map<String, Object> params,
+            ModelCapability capability) {
+        return promptService.renderAsync(templateName, params)
+                .flatMap(prompt -> {
+                    return legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability, true, false)
+                            .map(response -> new TokenUsageResponse(
+                                    response.text(),
+                                    response.promptTokens(),
+                                    response.completionTokens()
+                            ));
+                })
+                .doOnError(e -> log.error("LLM template JSON call with token usage failed for {}: {}", templateName, e.getMessage()));
+    }
+
     // ==================== Prompt Object Calls ====================
 
     /**
@@ -268,5 +292,54 @@ public class UnifiedLlmClient {
      */
     public PromptService getPromptService() {
         return promptService;
+    }
+
+    // ==================== Token Usage Methods ====================
+
+    /**
+     * Выполняет LLM запрос и возвращает ответ с информацией о токенах.
+     *
+     * @param prompt     промпт для LLM
+     * @param capability требуемая capability модели
+     * @return ответ с токенами
+     */
+    public Mono<TokenUsageResponse> callWithTokenUsage(String prompt, ModelCapability capability) {
+        return legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability)
+                .map(response -> new TokenUsageResponse(
+                        response.text(),
+                        response.promptTokens(),
+                        response.completionTokens()
+                ))
+                .doOnError(e -> log.error("LLM call with token usage failed: {}", e.getMessage()));
+    }
+
+    /**
+     * Выполняет LLM запрос с шаблоном и возвращает ответ с информацией о токенах.
+     *
+     * @param templateName имя шаблона
+     * @param params       параметры для шаблона
+     * @param capability   требуемая capability модели
+     * @return ответ с токенами
+     */
+    public Mono<TokenUsageResponse> callWithTemplateForTokenUsage(
+            String templateName,
+            Map<String, Object> params,
+            ModelCapability capability) {
+        return promptService.renderAsync(templateName, params)
+                .flatMap(prompt -> callWithTokenUsage(prompt, capability))
+                .doOnError(e -> log.error("LLM template call with token usage failed for {}: {}", templateName, e.getMessage()));
+    }
+
+    /**
+     * Ответ LLM с информацией о токенах.
+     */
+    public record TokenUsageResponse(
+            String text,
+            long promptTokens,
+            long completionTokens
+    ) {
+        public long totalTokens() {
+            return promptTokens + completionTokens;
+        }
     }
 }

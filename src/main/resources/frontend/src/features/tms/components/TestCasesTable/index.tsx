@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useEffect } from 'react';
+import React, { useMemo, useCallback, useEffect, useState } from 'react';
 import { TestCase, TestCaseStep } from '../../types';
 import {
   DataTable,
@@ -11,11 +11,13 @@ import {
   TitleCell,
   DateCell,
   StepsCell,
+  TokensCell,
   AuthorCell,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { StatusBadge } from '../StatusBadge';
 import { TestTypeLabels, PriorityLabels, TestCaseTypeType, PriorityType } from '../../types';
+import { getTokenCosts, TokenCosts } from '../../api/testCaseApi';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestCasesTableProps {
@@ -48,9 +50,10 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 3 },
   { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
   { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5 },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 6 },
-  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 7 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8 },
+  { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 6 },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 7 },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 8 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 9 },
 ];
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -140,6 +143,16 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         valB = (valB as TestCaseStep[])?.length ?? 0;
       }
 
+      // Handle tokens field (sort by total tokens)
+      if (storeSortField === 'tokens') {
+        const inputA = a.inputTokens ?? 0;
+        const outputA = a.outputTokens ?? 0;
+        const inputB = b.inputTokens ?? 0;
+        const outputB = b.outputTokens ?? 0;
+        valA = inputA + outputA;
+        valB = inputB + outputB;
+      }
+
       // Handle string comparison (case insensitive)
       if (typeof valA === 'string' && typeof valB === 'string') {
         valA = valA.toLowerCase();
@@ -157,6 +170,15 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
     const sortedIds = sortedTestCases.map(tc => tc.id);
     setSortedTestCaseIds(sortedIds);
   }, [sortedTestCases, setSortedTestCaseIds]);
+
+  // Загрузка цен токенов из конфигурации сервера
+  const [tokenCosts, setTokenCosts] = useState<TokenCosts | null>(null);
+  
+  useEffect(() => {
+    getTokenCosts()
+      .then(setTokenCosts)
+      .catch(err => console.warn('Failed to load token costs:', err));
+  }, []);
 
   // Column renderers
   const columnsWithRenderers = useMemo((): ColumnDef<TestCase>[] => {
@@ -199,6 +221,32 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
             case 'status':
               return <StatusBadge status={testCase.status} type="status" />;
 
+            case 'tokens': {
+              const inputTokens = testCase.inputTokens ?? 0;
+              const outputTokens = testCase.outputTokens ?? 0;
+              const totalTokens = inputTokens + outputTokens;
+              
+              // Используем цены из конфигурации или дефолтные значения
+              const inputCostPer1k = tokenCosts?.inputCostPer1k ?? 0.001;
+              const outputCostPer1k = tokenCosts?.outputCostPer1k ?? 0.003;
+              
+              // Расчет стоимости в USD
+              const inputCost = (inputTokens / 1000) * inputCostPer1k;
+              const outputCost = (outputTokens / 1000) * outputCostPer1k;
+              const totalCostUsd = inputCost + outputCost;
+              
+              return (
+                <TokensCell
+                  totalTokens={totalTokens}
+                  inputTokens={inputTokens}
+                  outputTokens={outputTokens}
+                  totalCostUsd={totalCostUsd}
+                  inputCost={inputCost}
+                  outputCost={outputCost}
+                />
+              );
+            }
+
             case 'createdAt':
               return <DateCell date={testCase.createdAt} />;
 
@@ -211,7 +259,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         },
       };
     });
-  }, [columns, onEdit, detailingIds]);
+  }, [columns, onEdit, detailingIds, tokenCosts]);
 
   const handleEdit = useCallback((testCase: TestCase) => {
     onEdit(testCase);
