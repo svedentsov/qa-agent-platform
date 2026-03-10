@@ -1,0 +1,96 @@
+.container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  outline: none;
+  border-radius: inherit;
+}
+
+.trigger:focus-visible {
+  box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+.trigger.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.trigger.loading {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+/* Унифицированный стиль dropdown как в ContextMenu (Table.module.css) */
+.dropdown {
+  position: fixed !important;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 9999;
+  min-width: 160px;
+  overflow: hidden;
+}
+
+/* Унифицированный стиль option как menuItem в ContextMenu */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background-color 0.15s;
+  text-align: left;
+}
+
+.option:hover {
+  background-color: hsl(var(--accent));
+}
+
+.option.selected {
+  background-color: hsl(var(--primary) / 0.1);
+}
+
+.optionLabel {
+  font-size: 0.875rem;
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+}
+
+/* Цветной индикатор для статуса */
+.colorIndicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Текст для типа и приоритета */
+.optionText {
+  font-size: 0.875rem;
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+}
+
+/* Галочка для выбранного значения */
+.checkmark {
+  width: 14px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  color: hsl(var(--primary));
+}

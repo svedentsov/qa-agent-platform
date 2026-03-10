@@ -283,6 +283,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                             detailingIds={detailingIds}
+                            onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
                         />
                     </div>
                 ) : (
@@ -299,6 +300,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
                             detailingIds={detailingIds}
+                            onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
                         />
                     </div>
                 )}

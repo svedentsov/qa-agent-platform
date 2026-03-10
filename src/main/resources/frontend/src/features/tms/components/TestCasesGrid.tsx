@@ -1,9 +1,10 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { Pencil, Copy, Trash2 } from 'lucide-react';
-import { TestCase } from '../types';
-import { StatusBadge } from './StatusBadge';
+import { TestCase, TestCaseStep } from '../types';
+import { InlineEditableField } from './InlineEditableField';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
-import { getTokenCosts, TokenCosts } from '../api/testCaseApi';
+import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseApi';
+import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './TestCasesGrid.module.css';
 
 interface TestCasesGridProps {
@@ -14,6 +15,7 @@ interface TestCasesGridProps {
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
     detailingIds?: Set<string>;
+    onFieldUpdateSuccess?: () => void;
 }
 
 export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
@@ -24,6 +26,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     selectedIds,
     onSelectRow,
     detailingIds,
+    onFieldUpdateSuccess,
 }) => {
     // Обработчики действий
     const handleEdit = useCallback((tc: TestCase) => {
@@ -47,6 +50,61 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
             .catch(err => console.warn('Failed to load token costs:', err));
     }, []);
 
+    // Обработчик быстрого обновления полей
+    const handleFieldUpdate = useCallback(async (testCaseId: string, field: 'type' | 'priority' | 'status', value: string) => {
+        await quickUpdateTestCase(testCaseId, { field, value });
+    }, []);
+
+    // Глобальное состояние сортировки из store
+    const storeSortField = useTestCasesStore((state) => state.sortField);
+    const storeSortDesc = useTestCasesStore((state) => state.sortDesc);
+
+    // Сортировка тест-кейсов - используем глобальное состояние сортировки
+    const sortedTestCases = useMemo(() => {
+        return [...testCases].sort((a, b) => {
+            let valA: unknown = a[storeSortField as keyof TestCase];
+            let valB: unknown = b[storeSortField as keyof TestCase];
+
+            // Handle date fields
+            if (storeSortField === 'createdAt' || storeSortField === 'updatedAt') {
+                valA = new Date(valA as string).getTime();
+                valB = new Date(valB as string).getTime();
+            }
+
+            // Handle steps field (sort by array length)
+            if (storeSortField === 'steps') {
+                valA = (valA as TestCaseStep[])?.length ?? 0;
+                valB = (valB as TestCaseStep[])?.length ?? 0;
+            }
+
+            // Handle tokens field (sort by total tokens)
+            if (storeSortField === 'tokens') {
+                const inputA = a.inputTokens ?? 0;
+                const outputA = a.outputTokens ?? 0;
+                const inputB = b.inputTokens ?? 0;
+                const outputB = b.outputTokens ?? 0;
+                valA = inputA + outputA;
+                valB = inputB + outputB;
+            }
+
+            // Handle generationDuration field (sort by duration in ms)
+            if (storeSortField === 'generationDuration') {
+                valA = a.generationDurationMs ?? 0;
+                valB = b.generationDurationMs ?? 0;
+            }
+
+            // Handle string comparison (case insensitive)
+            if (typeof valA === 'string' && typeof valB === 'string') {
+                valA = valA.toLowerCase();
+                valB = valB.toLowerCase();
+            }
+
+            if (valA < valB) return storeSortDesc ? 1 : -1;
+            if (valA > valB) return storeSortDesc ? -1 : 1;
+            return 0;
+        });
+    }, [testCases, storeSortField, storeSortDesc]);
+
     // Формирование пунктов контекстного меню для карточки
     const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
         { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => handleEdit(tc) },
@@ -68,7 +126,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     return (
         <div className={styles.gridContainer}>
             <div className={styles.grid}>
-                {testCases.map((tc) => {
+                {sortedTestCases.map((tc) => {
                     const isDetailing = detailingIds?.has(tc.id);
                     return (
                     <ContextMenu
@@ -105,9 +163,27 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     {tc.title}
                                 </h4>
                                 <div className={styles.itemTags}>
-                                    <StatusBadge status={tc.type} type="type" />
-                                    <StatusBadge status={tc.priority} type="priority" />
-                                    <StatusBadge status={tc.status} type="status" />
+                                    <InlineEditableField
+                                        testCaseId={tc.id}
+                                        field="type"
+                                        value={tc.type}
+                                        onUpdate={handleFieldUpdate}
+                                        onSuccess={onFieldUpdateSuccess}
+                                    />
+                                    <InlineEditableField
+                                        testCaseId={tc.id}
+                                        field="priority"
+                                        value={tc.priority}
+                                        onUpdate={handleFieldUpdate}
+                                        onSuccess={onFieldUpdateSuccess}
+                                    />
+                                    <InlineEditableField
+                                        testCaseId={tc.id}
+                                        field="status"
+                                        value={tc.status}
+                                        onUpdate={handleFieldUpdate}
+                                        onSuccess={onFieldUpdateSuccess}
+                                    />
                                 </div>
                             </div>
                             

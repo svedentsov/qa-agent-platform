@@ -15,9 +15,8 @@ import {
   AuthorCell,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
-import { StatusBadge } from '../StatusBadge';
-import { TestTypeLabels, PriorityLabels, TestCaseTypeType, PriorityType } from '../../types';
-import { getTokenCosts, TokenCosts } from '../../api/testCaseApi';
+import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../../api/testCaseApi';
+import { InlineEditableField } from '../InlineEditableField';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestCasesTableProps {
@@ -41,6 +40,8 @@ interface TestCasesTableProps {
   generationRow?: GenerationRowConfig;
   // Detailing (enrichment) state
   detailingIds?: Set<string>;
+  // Field update success callback
+  onFieldUpdateSuccess?: () => void;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
@@ -74,6 +75,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onResetSettings,
   generationRow,
   detailingIds,
+  onFieldUpdateSuccess,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
 
@@ -187,6 +189,11 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       .catch(err => console.warn('Failed to load token costs:', err));
   }, []);
 
+  // Обработчик быстрого обновления полей
+  const handleFieldUpdate = useCallback(async (testCaseId: string, field: 'type' | 'priority' | 'status', value: string) => {
+    await quickUpdateTestCase(testCaseId, { field, value });
+  }, []);
+
   // Column renderers
   const columnsWithRenderers = useMemo((): ColumnDef<TestCase>[] => {
     return columns.map(col => {
@@ -213,20 +220,38 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
 
             case 'type':
               return (
-                <span className="text-sm text-foreground">
-                  {TestTypeLabels[testCase.type as TestCaseTypeType] || testCase.type}
-                </span>
+                <InlineEditableField
+                  testCaseId={testCase.id}
+                  field="type"
+                  value={testCase.type}
+                  onUpdate={handleFieldUpdate}
+                  onSuccess={onFieldUpdateSuccess}
+                  plain
+                />
               );
 
             case 'priority':
               return (
-                <span className="text-sm text-foreground">
-                  {PriorityLabels[testCase.priority as PriorityType] || testCase.priority}
-                </span>
+                <InlineEditableField
+                  testCaseId={testCase.id}
+                  field="priority"
+                  value={testCase.priority}
+                  onUpdate={handleFieldUpdate}
+                  onSuccess={onFieldUpdateSuccess}
+                  plain
+                />
               );
 
             case 'status':
-              return <StatusBadge status={testCase.status} type="status" />;
+              return (
+                <InlineEditableField
+                  testCaseId={testCase.id}
+                  field="status"
+                  value={testCase.status}
+                  onUpdate={handleFieldUpdate}
+                  onSuccess={onFieldUpdateSuccess}
+                />
+              );
 
             case 'tokens': {
               const inputTokens = testCase.inputTokens ?? 0;

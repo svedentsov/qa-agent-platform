@@ -201,6 +201,13 @@ export const api = {
         const response = await handleApi(() => apiClient<T>(endpoint, { method: 'DELETE' }));
         return { data: response };
     },
+    patch: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+        const response = await handleApi(() => apiClient<T>(endpoint, {
+            method: 'PATCH',
+            body: data ? JSON.stringify(data) : undefined
+        }));
+        return { data: response };
+    },
 
     getChatSessions: (query?: string) => {
         const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';

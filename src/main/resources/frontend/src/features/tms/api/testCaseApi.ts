@@ -577,7 +577,7 @@ export const markAllNotificationsAsRead = async (): Promise<number> => {
 // ==================== Token Costs API ====================
 
 /**
- * Стоимость токенов (из конфигурации сервера)
+ * Стоимость токенов (из конфигурации)
  */
 export interface TokenCosts {
   inputCostPer1k: number;
@@ -589,5 +589,36 @@ export interface TokenCosts {
  */
 export const getTokenCosts = async (): Promise<TokenCosts> => {
   const response = await api.get(`${BASE_URL}/token-costs`);
+  return response.data;
+};
+
+// ==================== Quick Edit API ====================
+
+/**
+ * Быстрое обновление отдельного поля тест-кейса
+ */
+export interface QuickEditRequest {
+  testCaseId: string;
+  field: 'type' | 'priority' | 'status';
+  newValue: string;
+}
+
+export interface QuickEditResponse {
+  testCaseId: string;
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
+  updatedAt: string;
+}
+
+export const quickUpdateTestCase = async (
+  testCaseId: string,
+  request: Omit<QuickEditRequest, 'testCaseId'>
+): Promise<QuickEditResponse> => {
+  const response = await api.patch(`${BASE_URL}/quick-edit`, {
+    testCaseId,
+    field: request.field,
+    newValue: request.value,
+  });
   return response.data;
 };
