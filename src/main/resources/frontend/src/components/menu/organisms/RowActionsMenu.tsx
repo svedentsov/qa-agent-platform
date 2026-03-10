@@ -1,0 +1,107 @@
+import React from 'react';
+import { MoreVertical, Pencil, Trash2, Copy, Loader2 } from 'lucide-react';
+import { DropdownMenu } from '../molecules';
+import type { DropdownItem } from '../molecules';
+import styles from '../styles/Menu.module.css';
+
+export interface RowActionItem {
+  /** Уникальный ключ */
+  key: string;
+  /** Текст пункта */
+  label: string;
+  /** Иконка */
+  icon?: React.ReactNode;
+  /** Обработчик клика */
+  onClick?: () => void;
+  /** Вариант отображения */
+  variant?: 'default' | 'danger' | 'primary';
+  /** Отключён ли пункт */
+  disabled?: boolean;
+  /** Тип: item или divider */
+  type?: 'item' | 'divider';
+}
+
+export interface RowActionsMenuProps {
+  /** Callback для редактирования */
+  onEdit?: () => void;
+  /** Callback для клонирования */
+  onClone?: () => void;
+  /** Callback для удаления */
+  onDelete?: () => void;
+  /** Кастомные пункты меню (заменяют стандартные) */
+  items?: RowActionItem[];
+  /** Идёт ли процесс детализации */
+  isDetailing?: boolean;
+  /** Дополнительный className */
+  className?: string;
+}
+
+/**
+ * Организм: Меню действий строки таблицы
+ * Специализированный компонент для таблиц с типовыми действиями
+ * Кнопка скрыта по умолчанию и показывается при наведении на строку
+ */
+export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
+  onEdit,
+  onClone,
+  onDelete,
+  items: customItems,
+  isDetailing,
+  className,
+}) => {
+  // Если идёт детализация, показываем спиннер
+  if (isDetailing) {
+    return (
+      <div className={`${styles.rowActionsMenu} ${className || ''}`}>
+        <span className={styles.rowActionsMenuSpinner}>
+          <Loader2 size={16} />
+        </span>
+      </div>
+    );
+  }
+
+  // Стандартные пункты меню
+  const defaultItems: DropdownItem[] = [
+    {
+      key: 'edit',
+      label: 'Редактировать',
+      icon: <Pencil size={14} />,
+      onClick: onEdit,
+    },
+    ...(onClone
+      ? [{
+          key: 'clone',
+          label: 'Клонировать',
+          icon: <Copy size={14} />,
+          onClick: onClone,
+        }]
+      : []),
+    {
+      key: 'delete',
+      label: 'Удалить',
+      icon: <Trash2 size={14} />,
+      onClick: onDelete,
+      variant: 'danger' as const,
+    },
+  ];
+
+  // Преобразование кастомных items в формат DropdownItem
+  const convertedCustomItems: DropdownItem[] | undefined = customItems?.map(item => ({
+    ...item,
+    type: item.type || 'item',
+  }));
+
+  const menuItems = convertedCustomItems || defaultItems;
+
+  return (
+    <div className={`${styles.rowActionsMenu} ${className || ''}`}>
+      <DropdownMenu
+        items={menuItems}
+        triggerIcon={<MoreVertical size={16} />}
+        minWidth={160}
+      />
+    </div>
+  );
+};
+
+export default RowActionsMenu;

@@ -1,7 +1,8 @@
-import React, { useCallback, useState, useRef, useEffect } from 'react';
-import * as ReactDOM from 'react-dom';
+import React, { useCallback, useMemo } from 'react';
 import { Folder, Archive, Edit, Trash2, RotateCcw, MoreVertical } from 'lucide-react';
 import { KnowledgeCollection } from '../types/collection.types';
+import { ContextMenu, DropdownMenu } from '../../../components/menu';
+import type { ContextMenuItem, DropdownItem } from '../../../components/menu';
 import styles from './CollectionListItem.module.css';
 
 interface CollectionListItemProps {
@@ -23,109 +24,75 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
   onUnarchive,
   onDelete,
 }) => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const isArchived = collection.status === 'ARCHIVED';
+
+  const handleEdit = useCallback(() => {
+    onEdit(collection);
+  }, [collection, onEdit]);
+
+  const handleArchive = useCallback(() => {
+    onArchive(collection.id);
+  }, [collection.id, onArchive]);
+
+  const handleUnarchive = useCallback(() => {
+    onUnarchive(collection.id);
+  }, [collection.id, onUnarchive]);
+
+  const handleDelete = useCallback(() => {
+    onDelete(collection.id);
+  }, [collection.id, onDelete]);
 
   const handleClick = useCallback(() => {
     onNavigate(collection.id);
   }, [collection.id, onNavigate]);
 
-  const handleEdit = useCallback(() => {
-    onEdit(collection);
-    setIsMenuOpen(false);
-  }, [collection, onEdit]);
-
-  const handleArchive = useCallback(() => {
-    onArchive(collection.id);
-    setIsMenuOpen(false);
-  }, [collection.id, onArchive]);
-
-  const handleUnarchive = useCallback(() => {
-    onUnarchive(collection.id);
-    setIsMenuOpen(false);
-  }, [collection.id, onUnarchive]);
-
-  const handleDelete = useCallback(() => {
-    onDelete(collection.id);
-    setIsMenuOpen(false);
-  }, [collection.id, onDelete]);
-
-  const handleMenuToggle = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!isMenuOpen && menuButtonRef.current) {
-      const rect = menuButtonRef.current.getBoundingClientRect();
-      setMenuPosition({ top: rect.bottom + 4, left: rect.right - 140 });
+  // Пункты меню
+  const menuItems: (ContextMenuItem | DropdownItem)[] = useMemo(() => {
+    if (isArchived) {
+      return [
+        {
+          key: 'unarchive',
+          label: 'Восстановить',
+          icon: <RotateCcw size={14} />,
+          onClick: handleUnarchive,
+        },
+        {
+          key: 'delete',
+          label: 'Удалить',
+          icon: <Trash2 size={14} />,
+          onClick: handleDelete,
+          variant: 'danger' as const,
+        },
+      ];
     }
-    setIsMenuOpen(!isMenuOpen);
-  }, [isMenuOpen]);
-
-  // Handle right-click context menu
-  const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenuPosition({ top: e.clientY, left: e.clientX });
-    setIsMenuOpen(true);
-  }, []);
-
-  // Close menu on click outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (!target.closest('.collection-menu-root')) {
-        setIsMenuOpen(false);
-      }
-    };
-    if (isMenuOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isMenuOpen]);
-
-  const isArchived = collection.status === 'ARCHIVED';
-
-  const dropdownMenu = isMenuOpen ? (
-    <div
-      className={`${styles.dropdownMenu} collection-menu-root`}
-      style={{ top: menuPosition.top, left: menuPosition.left }}
-    >
-      {!isArchived && (
-        <>
-          <button className={styles.menuItem} onClick={handleEdit}>
-            <Edit size={14} />
-            <span>Редактировать</span>
-          </button>
-          <button className={styles.menuItem} onClick={handleArchive}>
-            <Archive size={14} />
-            <span>Архивировать</span>
-          </button>
-          <button className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleDelete}>
-            <Trash2 size={14} />
-            <span>Удалить</span>
-          </button>
-        </>
-      )}
-      {isArchived && (
-        <>
-          <button className={styles.menuItem} onClick={handleUnarchive}>
-            <RotateCcw size={14} />
-            <span>Восстановить</span>
-          </button>
-          <button className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleDelete}>
-            <Trash2 size={14} />
-            <span>Удалить</span>
-          </button>
-        </>
-      )}
-    </div>
-  ) : null;
+    return [
+      {
+        key: 'edit',
+        label: 'Редактировать',
+        icon: <Edit size={14} />,
+        onClick: handleEdit,
+      },
+      {
+        key: 'archive',
+        label: 'Архивировать',
+        icon: <Archive size={14} />,
+        onClick: handleArchive,
+      },
+      {
+        key: 'delete',
+        label: 'Удалить',
+        icon: <Trash2 size={14} />,
+        onClick: handleDelete,
+        variant: 'danger' as const,
+      },
+    ];
+  }, [isArchived, handleEdit, handleArchive, handleUnarchive, handleDelete]);
 
   return (
-    <>
+    <ContextMenu items={menuItems}>
       <div
         className={`${styles.collectionItem} ${isActive ? styles.active : ''} ${isArchived ? styles.archived : ''}`}
         onClick={handleClick}
-        onContextMenu={handleContextMenu}
         data-highlight-id={collection.id}
       >
         <div className={styles.iconWrapper}>
@@ -137,17 +104,13 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
         </div>
 
         <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          <button
-            ref={menuButtonRef}
-            className={styles.menuButton}
-            onClick={handleMenuToggle}
-            title="Действия"
-          >
-            <MoreVertical size={16} />
-          </button>
+          <DropdownMenu
+            items={menuItems}
+            triggerIcon={<MoreVertical size={16} />}
+            minWidth={160}
+          />
         </div>
       </div>
-      {dropdownMenu && ReactDOM.createPortal(dropdownMenu, document.body)}
-    </>
+    </ContextMenu>
   );
 };

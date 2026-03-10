@@ -8,8 +8,6 @@ export { TableHeader } from './molecules/TableHeader';
 export { TableRow } from './molecules/TableRow';
 export { TableColumnSettings } from './molecules/TableColumnSettings';
 export { ActionsMenu } from './molecules/ActionsMenu';
-export { RowActionsMenu } from './molecules/RowActionsMenu';
-export type { RowActionItem } from './molecules/RowActionsMenu';
 export { MiniProgress } from './molecules/MiniProgress';
 export type { MiniProgressProps } from './molecules/MiniProgress';
 
@@ -18,8 +16,6 @@ export { TableCheckbox } from './atoms/TableCheckbox';
 export { TableSortIcon } from './atoms/TableSortIcon';
 export { TableCell } from './atoms/TableCell';
 export { TableHeaderCell } from './atoms/TableHeaderCell';
-export { ContextMenu } from './atoms/ContextMenu';
-export type { ContextMenuItem } from './atoms/ContextMenu';
 export { TitleCell } from './atoms/TitleCell';
 export type { TitleCellProps } from './atoms/TitleCell';
 export { DateCell } from './atoms/DateCell';
@@ -30,6 +26,12 @@ export { TokensCell } from './atoms/TokensCell';
 export type { TokensCellProps } from './atoms/TokensCell';
 export { AuthorCell } from './atoms/AuthorCell';
 export type { AuthorCellProps } from './atoms/AuthorCell';
+
+// Menu components (re-exported from menu module for backward compatibility)
+export { ContextMenu } from '../menu/molecules';
+export type { ContextMenuItem } from '../menu/molecules';
+export { RowActionsMenu } from '../menu/organisms';
+export type { RowActionItem } from '../menu/organisms';
 
 // Hooks
 export { useTableSettings, useTableSelection } from './hooks/useTableSettings';

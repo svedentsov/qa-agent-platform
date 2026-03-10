@@ -1,65 +1,10 @@
-import React, { useRef, useState, FC, useEffect, memo, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useRef, useState, FC, memo, useMemo, useCallback } from 'react';
 import { TestCaseProject } from '../types';
 import { Trash, Edit, Archive, ArchiveRestore, MoreVertical, Folder, FileText, CheckCircle, Clock } from 'lucide-react';
 import { formatChatDateSmart } from '../../../utils/formatters';
+import { ContextMenu, DropdownMenu } from '../../../components/menu';
+import type { ContextMenuItem, DropdownItem } from '../../../components/menu';
 import styles from './ProjectListItem.module.css';
-
-// Компонент меню действий
-const ActionMenu: FC<{
-    isOpen: boolean;
-    position: { top: number; left: number };
-    onClose: () => void;
-    onEdit: () => void;
-    onArchive: () => void;
-    onUnarchive: () => void;
-    onDelete: () => void;
-    isArchived: boolean;
-}> = ({ isOpen, position, onClose, onEdit, onArchive, onUnarchive, onDelete, isArchived }) => {
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleClickOutside = (event: MouseEvent) => {
-            const target = event.target as HTMLElement;
-            if (!target.closest('.project-action-menu-root')) {
-                onClose();
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [isOpen, onClose]);
-
-    if (!isOpen) return null;
-
-    return createPortal(
-        <div
-            className={`${styles.actionMenuDropdown} project-action-menu-root`}
-            style={{ top: position.top, left: position.left }}
-        >
-            <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onEdit(); }}>
-                <Edit size={14} />
-                <span>Редактировать</span>
-            </button>
-            {isArchived ? (
-                <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onUnarchive(); }}>
-                    <ArchiveRestore size={14} />
-                    <span>Вернуть из архива</span>
-                </button>
-            ) : (
-                <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onArchive(); }}>
-                    <Archive size={14} />
-                    <span>Архивировать</span>
-                </button>
-            )}
-            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>
-                <Trash size={14} />
-                <span>Удалить</span>
-            </button>
-        </div>,
-        document.body
-    );
-};
 
 interface ProjectListItemProps {
     project: TestCaseProject;
@@ -80,51 +25,54 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
     onUnarchive,
     onDelete,
 }) => {
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
     const moreButtonRef = useRef<HTMLButtonElement>(null);
-
     const isArchived = project.status === 'ARCHIVED';
 
-    const handleContextMenu = (e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const rect = { left: e.clientX, top: e.clientY };
-        setMenuPosition({ top: rect.top, left: rect.left });
-        setIsMenuOpen(true);
-    };
-
-    const handleMoreClick = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (moreButtonRef.current) {
-            const rect = moreButtonRef.current.getBoundingClientRect();
-            setMenuPosition({
-                top: rect.bottom + 4,
-                left: rect.right - 140
-            });
-        }
-        setIsMenuOpen(true);
-    };
-
-    const handleEdit = () => {
+    const handleEdit = useCallback(() => {
         onEdit();
-        setIsMenuOpen(false);
-    };
+    }, [onEdit]);
 
-    const handleArchive = () => {
+    const handleArchive = useCallback(() => {
         onArchive();
-        setIsMenuOpen(false);
-    };
+    }, [onArchive]);
 
-    const handleUnarchive = () => {
+    const handleUnarchive = useCallback(() => {
         onUnarchive();
-        setIsMenuOpen(false);
-    };
+    }, [onUnarchive]);
 
-    const handleDelete = () => {
+    const handleDelete = useCallback(() => {
         onDelete();
-        setIsMenuOpen(false);
-    };
+    }, [onDelete]);
+
+    // Пункты меню (общие для контекстного и dropdown меню)
+    const menuItems: (ContextMenuItem | DropdownItem)[] = useMemo(() => [
+        {
+            key: 'edit',
+            label: 'Редактировать',
+            icon: <Edit size={14} />,
+            onClick: handleEdit,
+        },
+        isArchived
+            ? {
+                key: 'unarchive',
+                label: 'Вернуть из архива',
+                icon: <ArchiveRestore size={14} />,
+                onClick: handleUnarchive,
+            }
+            : {
+                key: 'archive',
+                label: 'Архивировать',
+                icon: <Archive size={14} />,
+                onClick: handleArchive,
+            },
+        {
+            key: 'delete',
+            label: 'Удалить',
+            icon: <Trash size={14} />,
+            onClick: handleDelete,
+            variant: 'danger' as const,
+        },
+    ], [handleEdit, handleArchive, handleUnarchive, handleDelete, isArchived]);
 
     const formattedDate = useMemo(() =>
         formatChatDateSmart(project.updatedAt),
@@ -154,11 +102,10 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
     };
 
     return (
-        <>
+        <ContextMenu items={menuItems}>
             <div
                 onClick={handleClick}
                 onAuxClick={handleAuxClick}
-                onContextMenu={handleContextMenu}
                 className={itemClasses}
                 role="button"
                 tabIndex={0}
@@ -194,14 +141,11 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
                     </div>
 
                     <div className={styles.projectItemActions}>
-                        <button
-                            ref={moreButtonRef}
-                            className={styles.moreButton}
-                            onClick={handleMoreClick}
-                            aria-label={`Действия для проекта ${project.name}`}
-                        >
-                            <MoreVertical size={16} />
-                        </button>
+                        <DropdownMenu
+                            items={menuItems}
+                            triggerIcon={<MoreVertical size={16} />}
+                            minWidth={160}
+                        />
                     </div>
                 </div>
 
@@ -211,17 +155,6 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
                     </div>
                 )}
             </div>
-
-            <ActionMenu
-                isOpen={isMenuOpen}
-                position={menuPosition}
-                onClose={() => setIsMenuOpen(false)}
-                onEdit={handleEdit}
-                onArchive={handleArchive}
-                onUnarchive={handleUnarchive}
-                onDelete={handleDelete}
-                isArchived={isArchived}
-            />
-        </>
+        </ContextMenu>
     );
 });

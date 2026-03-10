@@ -1,8 +1,9 @@
 import React, { useCallback, useRef } from 'react';
 import { TableRowProps } from '../types';
 import { TableCheckbox } from '../atoms/TableCheckbox';
-import { ContextMenu, ContextMenuItem } from '../atoms/ContextMenu';
-import { RowActionsMenu } from './RowActionsMenu';
+import { ContextMenu } from '../../menu/molecules';
+import { RowActionsMenu } from '../../menu/organisms';
+import type { ContextMenuItem } from '../../menu/molecules';
 import { Pencil, Trash2, Copy } from 'lucide-react';
 import styles from '../styles/Table.module.css';
 
@@ -49,14 +50,10 @@ export const TableRow = <T,>({
 
   // Пункты контекстного меню
   const contextMenuItems: ContextMenuItem[] = [
-    { label: 'Редактировать', icon: <Pencil size={14} />, onClick: handleEdit },
-    ...(onClone ? [{ label: 'Клонировать', icon: <Copy size={14} />, onClick: handleClone }] : []),
-    { label: 'Удалить', icon: <Trash2 size={14} />, onClick: handleDelete, danger: true },
+    { key: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, onClick: handleEdit },
+    ...(onClone ? [{ key: 'clone', label: 'Клонировать', icon: <Copy size={14} />, onClick: handleClone }] : []),
+    { key: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onClick: handleDelete, variant: 'danger' as const },
   ];
-
-  // Обработчик клика по строке - больше не нужен для выбора,
-  // выбор происходит через mouseUp в useDragSelection хуке
-  // Клик используется только для навигации по ссылкам
 
   // Обработчик mouseDown для drag selection
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
@@ -69,11 +66,7 @@ export const TableRow = <T,>({
   }, [onMouseEnter]);
 
   return (
-    <ContextMenu
-      items={contextMenuItems}
-      trigger="contextmenu"
-      onContextMenu={onContextMenu}
-    >
+    <ContextMenu items={contextMenuItems}>
       <div
         ref={rowRef}
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''}`}

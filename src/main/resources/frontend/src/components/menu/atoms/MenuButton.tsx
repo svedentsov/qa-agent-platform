@@ -1,0 +1,50 @@
+import React from 'react';
+import styles from '../styles/Menu.module.css';
+
+export interface MenuButtonProps {
+  /** Иконка кнопки */
+  icon?: React.ReactNode;
+  /** Текст кнопки (если используется как dropdown trigger) */
+  label?: string;
+  /** Открыто ли меню (для стилизации) */
+  isOpen?: boolean;
+  /** Обработчик клика */
+  onClick: (e: React.MouseEvent) => void;
+  /** Отключена ли кнопка */
+  disabled?: boolean;
+  /** Дополнительный className */
+  className?: string;
+  /** Показывать ли кнопку всегда (без скрытия при наведении) */
+  alwaysVisible?: boolean;
+}
+
+/**
+ * Атом: Кнопка меню
+ * Триггер для открытия выпадающего меню
+ * По умолчанию скрыта и показывается при наведении на родительский элемент
+ */
+export const MenuButton: React.FC<MenuButtonProps> = ({
+  icon,
+  label,
+  isOpen = false,
+  onClick,
+  disabled = false,
+  className,
+  alwaysVisible = false,
+}) => {
+  return (
+    <button
+      type="button"
+      className={`${styles.menuButton} ${isOpen ? styles.menuButtonOpen : ''} ${alwaysVisible ? styles.menuButtonAlwaysVisible : ''} ${className || ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-haspopup="menu"
+      aria-expanded={isOpen}
+    >
+      {icon}
+      {label && <span>{label}</span>}
+    </button>
+  );
+};
+
+export default MenuButton;
