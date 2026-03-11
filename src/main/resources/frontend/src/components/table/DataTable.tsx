@@ -15,6 +15,7 @@ export const DataTable = <T,>({
   onEdit,
   onClone,
   onDelete,
+  onAuxClick,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -138,6 +139,15 @@ export const DataTable = <T,>({
     updateSelection(id);
   }, [updateSelection]);
 
+  // Обработчик клика средней кнопкой мыши
+  const handleRowAuxClick = useCallback((item: T) => (e: React.MouseEvent) => {
+    // Средняя кнопка мыши (button === 1)
+    if (e.button === 1) {
+      e.preventDefault();
+      onAuxClick?.(item);
+    }
+  }, [onAuxClick]);
+
   const gridTemplateColumns = useMemo(() => {
     const visibleColumns = columns.filter(col => col.visible);
     return visibleColumns.map(col => col.width).join(' ');
@@ -215,6 +225,7 @@ export const DataTable = <T,>({
                 onEdit={onEdit}
                 onClone={onClone}
                 onDelete={onDelete}
+                onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
                 renderActions={renderActions}
                 getItemId={getItemId}
                 isDetailing={detailingIds?.has(itemId)}

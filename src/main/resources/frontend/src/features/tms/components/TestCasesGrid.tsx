@@ -134,29 +134,26 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                         items={getContextMenuItems(tc)}
                         trigger="contextmenu"
                     >
-                        <div
+                        <a
+                            href={`/tms/${tc.id}/edit`}
                             className={`${styles.itemCard} ${isDetailing ? styles.detailing : ''} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
-                            onClick={() => onSelectRow?.(tc.id)}
+                            onClick={(e) => {
+                                // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
+                                if (e.ctrlKey || e.metaKey) {
+                                    return;
+                                }
+                                e.preventDefault();
+                                onSelectRow?.(tc.id);
+                            }}
                         >
                             <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
                                 <h4 
                                     className={styles.itemTitle}
                                     onClick={(e) => {
+                                        e.preventDefault();
                                         e.stopPropagation();
-                                        // Ctrl+ЛКМ или средняя кнопка - открываем в новой вкладке
-                                        if (e.ctrlKey || e.metaKey || e.button === 1) {
-                                            window.open(`/tms/${tc.id}/edit`, '_blank');
-                                        } else {
-                                            onEdit(tc);
-                                        }
-                                    }}
-                                    onMouseDown={(e) => {
-                                        // Средняя кнопка мыши (button === 1)
-                                        if (e.button === 1) {
-                                            e.preventDefault();
-                                            window.open(`/tms/${tc.id}/edit`, '_blank');
-                                        }
+                                        onEdit(tc);
                                     }}
                                     title={tc.title}
                                 >
@@ -293,7 +290,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                 </div>
                             </div>
                             </div>
-                        </div>
+                        </a>
                     </ContextMenu>
                     );
                 })}

@@ -11,13 +11,12 @@ export interface ViewModeToggleProps {
     onChange: (mode: ViewMode) => void;
     /** Дополнительный класс */
     className?: string;
-    /** Показывать ли подписи (по умолчанию true - иконки с текстом) */
-    showLabels?: boolean;
 }
 
 /**
  * ViewModeToggle - молекулярный компонент переключателя режима отображения
  * Используется для переключения между списком и сеткой (карточками)
+ * Отображает только иконки в стиле toggle-group
  * 
  * Использование:
  * ```tsx
@@ -31,41 +30,37 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
     value,
     onChange,
     className = '',
-    showLabels = true,
 }) => {
-    const handleClick = () => {
+    // Toggle между режимами при нажатии на любую кнопку
+    const handleToggle = () => {
         onChange(value === 'list' ? 'grid' : 'list');
     };
 
     return (
         <div
-            className={`${styles.toggle} ${className}`}
-            onClick={handleClick}
-            title={value === 'list' ? 'Переключить на карточки' : 'Переключить на список'}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleClick();
-                }
-            }}
+            className={`${styles.toggleGroup} ${className}`}
+            role="group"
+            aria-label="Режим отображения"
         >
             <button
-                className={`${styles.btn} ${value === 'list' ? styles.btnActive : ''}`}
-                tabIndex={-1}
+                className={`${styles.toggleBtn} ${value === 'list' ? styles.toggleBtnActive : ''}`}
+                onClick={handleToggle}
                 type="button"
+                aria-label="Вид списком"
+                aria-pressed={value === 'list'}
+                title="Вид списком"
             >
                 <LayoutList size={16} />
-                {showLabels && <span>Список</span>}
             </button>
             <button
-                className={`${styles.btn} ${value === 'grid' ? styles.btnActive : ''}`}
-                tabIndex={-1}
+                className={`${styles.toggleBtn} ${value === 'grid' ? styles.toggleBtnActive : ''}`}
+                onClick={handleToggle}
                 type="button"
+                aria-label="Вид карточками"
+                aria-pressed={value === 'grid'}
+                title="Вид карточками"
             >
                 <LayoutGrid size={16} />
-                {showLabels && <span>Карточки</span>}
             </button>
         </div>
     );

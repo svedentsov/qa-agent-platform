@@ -31,11 +31,6 @@ export const TitleCell: React.FC<TitleCellProps> = ({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    // Средняя кнопка мыши (button === 1)
-    if (e.button === 1) {
-      e.preventDefault();
-      onMiddleClick?.();
-    }
   };
 
   return (

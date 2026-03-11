@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Copy, Trash2, Wand2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
@@ -9,7 +9,15 @@ import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import { useTableSelection } from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
-import { BulkActionButton, DataTableToolbar, ViewModeToggle } from '../../../components/table-toolbar';
+import { 
+    BulkActionButton, 
+    DataTableToolbar, 
+    ViewModeToggle,
+    SearchInput,
+    FilterButton,
+    FilterDropdown,
+    FilterConfig
+} from '../../../components/table-toolbar';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestCasesListProps {
@@ -24,33 +32,111 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const { navigate } = useRouter();
     const queryClient = useQueryClient();
     const [viewMode, setViewMode] = useState<'list' | 'grid'>(() => {
-        // Восстанавливаем режим из localStorage
         const saved = localStorage.getItem('testCasesViewMode');
         return (saved === 'grid' || saved === 'list') ? saved : 'list';
     });
 
-    // Сохраняем режим отображения при его изменении
     useEffect(() => {
         localStorage.setItem('testCasesViewMode', viewMode);
     }, [viewMode]);
 
-    // Получаем настройки сортировки из store
+    // Состояние поиска
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // Состояние фильтров
+    const [filters, setFilters] = useState<{
+        type: string | null;
+        priority: string | null;
+        status: string | null;
+    }>({
+        type: null,
+        priority: null,
+        status: null,
+    });
+
+    const hasActiveFilters = filters.type !== null || filters.priority !== null || filters.status !== null;
+    const activeFiltersCount = [filters.type, filters.priority, filters.status].filter(Boolean).length;
+
+    const clearFilters = useCallback(() => {
+        setFilters({ type: null, priority: null, status: null });
+    }, []);
+
+    const handleFilterChange = useCallback((key: string, value: string | null) => {
+        setFilters(prev => ({
+            ...prev,
+            [key]: value,
+        }));
+    }, []);
+
+    // Конфигурация фильтров для dropdown
+    const filterConfigs: FilterConfig[] = useMemo(() => [
+        {
+            key: 'type',
+            label: 'Тип',
+            options: [
+                { value: 'POSITIVE', label: 'Позитивный' },
+                { value: 'NEGATIVE', label: 'Негативный' },
+                { value: 'EDGE_CASE', label: 'Граничный' },
+            ],
+        },
+        {
+            key: 'priority',
+            label: 'Приоритет',
+            options: [
+                { value: 'HIGH', label: 'Высокий' },
+                { value: 'MEDIUM', label: 'Средний' },
+                { value: 'LOW', label: 'Низкий' },
+            ],
+        },
+        {
+            key: 'status',
+            label: 'Статус',
+            options: [
+                { value: 'DRAFT', label: 'Черновик' },
+                { value: 'DETAILING', label: 'Детализация' },
+                { value: 'EDITING', label: 'В работе' },
+                { value: 'PENDING_APPROVAL', label: 'На ревью' },
+                { value: 'APPROVED', label: 'Одобрен' },
+                { value: 'ACTIVE', label: 'Активен' },
+                { value: 'ARCHIVED', label: 'Архивирован' },
+            ],
+        },
+    ], []);
+
     const sortField = useTestCasesStore((state) => state.sortField);
     const sortDesc = useTestCasesStore((state) => state.sortDesc);
-
-    // Состояние для отслеживания обогащаемых тест-кейсов
     const [detailingIds, setDetailingIds] = useState<Set<string>>(new Set());
 
-    // Fetch test cases
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
         queryKey: ['testCases', projectId],
         queryFn: () => api.getTestCasesByProject(projectId),
         enabled: !!projectId,
     });
 
-    // Сортируем тест-кейсы (используется в обоих режимах)
-    const sortedTestCases = useMemo(() => {
-        const sorted = [...testCases].sort((a, b) => {
+    // Фильтрация и сортировка
+    const filteredAndSortedTestCases = useMemo(() => {
+        let result = [...testCases];
+
+        if (searchQuery.trim()) {
+            const query = searchQuery.toLowerCase().trim();
+            result = result.filter(tc => 
+                tc.title.toLowerCase().includes(query) ||
+                tc.description?.toLowerCase().includes(query) ||
+                tc.tags?.some(tag => tag.toLowerCase().includes(query))
+            );
+        }
+
+        if (filters.type) {
+            result = result.filter(tc => tc.type === filters.type);
+        }
+        if (filters.priority) {
+            result = result.filter(tc => tc.priority === filters.priority);
+        }
+        if (filters.status) {
+            result = result.filter(tc => tc.status === filters.status);
+        }
+
+        result.sort((a, b) => {
             let comparison = 0;
             switch (sortField) {
                 case 'title':
@@ -77,10 +163,10 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
             }
             return sortDesc ? -comparison : comparison;
         });
-        return sorted;
-    }, [testCases, sortField, sortDesc]);
 
-    // Table selection
+        return result;
+    }, [testCases, searchQuery, filters, sortField, sortDesc]);
+
     const testCaseIds = testCases.map(tc => tc.id);
     const {
         selectedIds,
@@ -93,24 +179,19 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     } = useTableSelection(testCaseIds);
 
     const selectedCount = selectedIds.size;
-    const hasSelected = selectedCount > 0;
 
-    // Enrich mutation
     const enrichMutation = useMutation({
         mutationFn: (ids: string[]) => api.enrichTestCases(ids),
         onSuccess: (result, ids) => {
             toast.success(`Обогащение запущено для ${ids.length} тест-кейсов`);
-            // Добавляем все выбранные в detailingIds
             setDetailingIds(prev => {
                 const newSet = new Set(prev);
                 ids.forEach(id => newSet.add(id));
                 return newSet;
             });
             clearSelection();
-            // Обновляем список через 5 секунд
             setTimeout(() => {
                 queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-                // Убираем из detailingIds после обновления
                 setDetailingIds(prev => {
                     const newSet = new Set(prev);
                     ids.forEach(id => newSet.delete(id));
@@ -128,7 +209,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         enrichMutation.mutate(Array.from(selectedIds));
     };
 
-    // Delete mutation for single test case
     const deleteMutation = useMutation({
         mutationFn: (id: string) => api.deleteTestCase(id),
         onSuccess: () => {
@@ -140,7 +220,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         },
     });
 
-    // Bulk delete mutation
     const bulkDeleteMutation = useMutation({
         mutationFn: async (ids: string[]) => {
             await Promise.all(ids.map(id => api.deleteTestCase(id)));
@@ -155,7 +234,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         },
     });
 
-    // Clone mutation for single test case
     const cloneMutation = useMutation({
         mutationFn: (id: string) => api.cloneTestCase({ sourceTestCaseId: id }),
         onSuccess: () => {
@@ -167,7 +245,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         },
     });
 
-    // Bulk clone mutation
     const bulkCloneMutation = useMutation({
         mutationFn: async (ids: string[]) => {
             await Promise.all(ids.map(id => api.cloneTestCase({ sourceTestCaseId: id })));
@@ -218,50 +295,67 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     return (
         <div className={styles.testCasesListContainer}>
-                {/* Test Cases Section */}
-                <section className={styles.section}>
-                    {/* Header with actions - using atomic design DataTableToolbar */}
-                    <DataTableToolbar
-                        visible={totalTestCases > 0}
-                        left={
-                            <>
-                                <BulkActionButton
-                                    icon={<Copy size={18} />}
-                                    selectedCount={selectedCount}
-                                    tooltipWithSelection="Клонировать {count} выбранных"
-                                    tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
-                                    onClick={handleCloneSelected}
-                                    disabled={bulkCloneMutation.isPending}
-                                />
-                                <BulkActionButton
-                                    icon={<Wand2 size={18} />}
-                                    selectedCount={selectedCount}
-                                    tooltipWithSelection="Детализировать {count} выбранных"
-                                    tooltipWithoutSelection="Выберите тест-кейсы для детализации"
-                                    onClick={handleEnrichSelected}
-                                    disabled={enrichMutation.isPending}
-                                />
-                                <BulkActionButton
-                                    icon={<Trash2 size={18} />}
-                                    variant="danger"
-                                    selectedCount={selectedCount}
-                                    tooltipWithSelection="Удалить {count} выбранных"
-                                    tooltipWithoutSelection="Выберите тест-кейсы для удаления"
-                                    onClick={handleDeleteSelected}
-                                    disabled={bulkDeleteMutation.isPending}
-                                />
-                            </>
-                        }
-                        right={
+            <section className={styles.section}>
+                <DataTableToolbar
+                    visible={totalTestCases > 0}
+                    left={
+                        <>
+                            <BulkActionButton
+                                icon={<Copy size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Клонировать {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для клонирования"
+                                onClick={handleCloneSelected}
+                                disabled={bulkCloneMutation.isPending}
+                            />
+                            <BulkActionButton
+                                icon={<Wand2 size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Детализировать {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для детализации"
+                                onClick={handleEnrichSelected}
+                                disabled={enrichMutation.isPending}
+                            />
+                            <BulkActionButton
+                                icon={<Trash2 size={18} />}
+                                variant="danger"
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Удалить {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
+                                onClick={handleDeleteSelected}
+                                disabled={bulkDeleteMutation.isPending}
+                            />
+                        </>
+                    }
+                    right={
+                        <>
+                            <SearchInput
+                                placeholder="Поиск тест-кейсов..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                            <FilterButton
+                                tooltip="Фильтры"
+                                active={hasActiveFilters}
+                                count={activeFiltersCount}
+                                dropdown={
+                                    <FilterDropdown
+                                        configs={filterConfigs}
+                                        values={filters}
+                                        onChange={handleFilterChange}
+                                        onClear={hasActiveFilters ? clearFilters : undefined}
+                                    />
+                                }
+                            />
                             <ViewModeToggle
                                 value={viewMode}
                                 onChange={setViewMode}
                             />
-                        }
-                    />
+                        </>
+                    }
+                />
 
-                    {/* Test Cases Table or Grid */}
-                    {testCases.length === 0 ? (
+                {testCases.length === 0 ? (
                     <div className={styles.emptySection}>
                         <p>У вас пока нет тест-кейсов. Создайте первый тест-кейс, чтобы начать работу.</p>
                         <button
@@ -276,7 +370,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 ) : viewMode === 'grid' ? (
                     <div className={styles.gridWrapper}>
                         <TestCasesGrid
-                            testCases={sortedTestCases}
+                            testCases={filteredAndSortedTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onClone={handleClone}
                             onDelete={handleDelete}
@@ -289,7 +383,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 ) : (
                     <div className={styles.tableWrapper}>
                         <TestCasesTableNew
-                            testCases={testCases}
+                            testCases={filteredAndSortedTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onClone={handleClone}
                             onDelete={handleDelete}

@@ -126,6 +126,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
 
   const handleToggle = useCallback((e?: React.MouseEvent) => {
     e?.stopPropagation();
+    e?.preventDefault();
     if (!disabled && !isLoading) {
       setIsOpen((prev) => !prev);
     }
@@ -170,6 +171,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
 
   const handleContainerClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
   }, []);
 
   // Останавливаем всплытие mousedown/mouseup чтобы не триггерить drag selection на таблице

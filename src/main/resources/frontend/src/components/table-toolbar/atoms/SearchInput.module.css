@@ -1,0 +1,41 @@
+/* SearchInput - поле поиска для панели инструментов */
+
+.container {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.icon {
+    position: absolute;
+    left: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+.input {
+    height: 36px;
+    width: 100%;
+    min-width: 200px;
+    padding: 0 0.625rem 0 2.25rem;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+    color: hsl(var(--foreground));
+    outline: none;
+    transition: all 0.15s ease;
+}
+
+.input::placeholder {
+    color: hsl(var(--muted-foreground));
+}
+
+.input:focus {
+    outline: none;
+}
+
+.input:focus-visible {
+    outline: none;
+}

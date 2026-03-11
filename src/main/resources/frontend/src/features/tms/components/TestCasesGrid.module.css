@@ -28,6 +28,13 @@
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     transition: opacity 0.2s, box-shadow 0.2s ease;
+    text-decoration: none;
+    color: inherit;
+}
+
+.itemCard,
+.itemCard * {
+    text-decoration: none;
 }
 
 .itemCard:hover {

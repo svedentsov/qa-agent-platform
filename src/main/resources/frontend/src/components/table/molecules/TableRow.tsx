@@ -28,6 +28,7 @@ export const TableRow = <T,>({
   isDragSelecting,
   onMouseDown,
   onMouseEnter,
+  onAuxClick,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -65,6 +66,11 @@ export const TableRow = <T,>({
     onMouseEnter?.(e);
   }, [onMouseEnter]);
 
+  // Обработчик auxClick для средней кнопки мыши
+  const handleAuxClick = useCallback((e: React.MouseEvent) => {
+    onAuxClick?.(e);
+  }, [onAuxClick]);
+
   return (
     <ContextMenu items={contextMenuItems}>
       <div
@@ -72,6 +78,7 @@ export const TableRow = <T,>({
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''}`}
         onMouseDown={handleMouseDown}
         onMouseEnter={handleMouseEnter}
+        onAuxClick={handleAuxClick}
       >
         {visibleColumns.map(col => {
           if (col.key === 'checkbox') {

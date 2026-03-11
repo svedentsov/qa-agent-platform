@@ -85,6 +85,8 @@ export interface TableRowProps<T = unknown> {
   isDragSelecting?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
   onMouseEnter?: (e: React.MouseEvent) => void;
+  // Middle click handler
+  onAuxClick?: (e: React.MouseEvent) => void;
 }
 
 export interface TableColumnSettingsProps {
@@ -120,6 +122,8 @@ export interface DataTableProps<T = unknown> {
   onEdit?: (item: T) => void;
   onClone?: (item: T) => void;
   onDelete?: (item: T) => void;
+  /** Обработчик клика средней кнопкой мыши (открытие в новой вкладке) */
+  onAuxClick?: (item: T) => void;
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
