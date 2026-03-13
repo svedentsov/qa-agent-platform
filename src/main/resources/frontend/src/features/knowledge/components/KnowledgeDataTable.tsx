@@ -11,7 +11,7 @@ import {
   SortState,
   useTableSettings,
 } from '../../../components/table';
-import { RowActionsMenu, RowActionItem } from '../../../components/table/molecules/RowActionsMenu';
+import { RowActionsMenu, RowActionItem } from '../../../components/menu';
 import { KnowledgeTitleCell } from './KnowledgeTitleCell';
 import { SizeCell } from './SizeCell';
 import { StatusBadge } from './StatusBadge';
@@ -174,16 +174,17 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     });
   }, [columns, onEdit, onView]);
 
-  // Render actions menu for each row - использует общий компонент RowActionsMenu
+  // Render actions menu for each row - использует атомный дизайн из components/menu
   const renderActions = useCallback((item: UnifiedItem) => {
     // Формируем пункты меню на основе типа элемента
     const menuItems: RowActionItem[] = [
-      { label: 'Правка', icon: <Pencil size={14} />, onClick: () => onEdit(item) },
+      { key: 'edit', label: 'Правка', icon: <Pencil size={14} />, onClick: () => onEdit(item) },
     ];
 
     // Для страниц - генерация тестов
     if (item.type === 'page' && onGenerateTests) {
       menuItems.push({
+        key: 'generate-tests',
         label: 'Сгенерировать тесты',
         icon: <Play size={14} />,
         onClick: () => onGenerateTests(item),
@@ -194,6 +195,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     if (item.type === 'file') {
       if (onLinkToProject) {
         menuItems.push({
+          key: 'link-to-project',
           label: 'Привязать к проекту',
           icon: <FolderPlus size={14} />,
           onClick: () => onLinkToProject(item),
@@ -201,6 +203,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       }
       if (onGenerateTests) {
         menuItems.push({
+          key: 'generate-tests-file',
           label: 'Сгенерировать тесты',
           icon: <Play size={14} />,
           onClick: () => onGenerateTests(item),
@@ -211,18 +214,20 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     // Скачивание
     const isDownloading = downloadingIds.has(item.id);
     menuItems.push({
+      key: 'download',
       label: 'Скачать',
       icon: isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />,
       onClick: () => handleDownload(item),
     });
 
     // Разделитель и удаление
-    menuItems.push({ label: '-', onClick: () => {} });
+    menuItems.push({ key: 'divider', label: '-', type: 'divider' });
     menuItems.push({
+      key: 'delete',
       label: 'Удалить',
       icon: <Trash2 size={14} />,
       onClick: () => onDelete(item),
-      danger: true,
+      variant: 'danger',
     });
 
     return <RowActionsMenu items={menuItems} />;

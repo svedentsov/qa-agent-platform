@@ -1,0 +1,5 @@
+.empty {
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    padding: 1rem;
+}

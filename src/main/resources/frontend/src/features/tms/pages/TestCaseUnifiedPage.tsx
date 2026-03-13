@@ -571,120 +571,143 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                     <div className={styles.editorGrid}>
                       {/* Левая колонка - основные поля */}
                       <div className={styles.mainColumn}>
-                        {/* Название */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="title">Название</label>
-                          <input
-                            id="title"
-                            type="text"
-                            className={`${styles.input} ${errors.title ? styles.inputError : ''}`}
-                            value={formData.title}
-                            onChange={(e) => handleChange('title', e.target.value)}
-                            placeholder="Например: Проверка авторизации с валидными данными"
-                          />
-                          {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
-                        </div>
+                        {/* Карточка: Детали тест-кейса */}
+                        <div className={styles.card}>
+                          <div className={styles.cardContent}>
+                            {/* Название */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="title">Название</label>
+                              <div className={styles.formControl}>
+                                <input
+                                  id="title"
+                                  type="text"
+                                  className={`${styles.formInput} ${errors.title ? styles.inputError : ''}`}
+                                  value={formData.title}
+                                  onChange={(e) => handleChange('title', e.target.value)}
+                                  placeholder="Например: Проверка авторизации с валидными данными"
+                                />
+                              </div>
+                              {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
+                            </div>
 
-                        {/* Описание */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="description">Задача тест-кейса</label>
-                          <textarea
-                            id="description"
-                            ref={descriptionRef}
-                            className={styles.stackTextarea}
-                            value={formData.description}
-                            onChange={(e) => handleChange('description', e.target.value)}
-                            onInput={handleTextareaInput}
-                            placeholder="Краткое описание назначения тест-кейса..."
-                            rows={1}
-                          />
-                        </div>
+                            {/* Задача тест-кейса */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="description">Задача тест-кейса</label>
+                              <div className={styles.formControl}>
+                                <textarea
+                                  id="description"
+                                  ref={descriptionRef}
+                                  className={styles.formTextarea}
+                                  value={formData.description}
+                                  onChange={(e) => handleChange('description', e.target.value)}
+                                  onInput={handleTextareaInput}
+                                  placeholder="Краткое описание назначения тест-кейса..."
+                                  rows={1}
+                                />
+                              </div>
+                            </div>
 
-                        {/* Предусловия */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="preconditions">Предварительные действия до начала работы с тест-кейсом</label>
-                          <textarea
-                            id="preconditions"
-                            ref={preconditionsRef}
-                            className={styles.stackTextarea}
-                            value={formData.preconditions}
-                            onChange={(e) => handleChange('preconditions', e.target.value)}
-                            onInput={handleTextareaInput}
-                            placeholder="Условия, которые должны быть выполнены перед тестом..."
-                            rows={1}
-                          />
-                        </div>
+                            {/* Предварительные действия */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="preconditions">Предварительные действия до начала работы с тест-кейсом</label>
+                              <div className={styles.formControl}>
+                                <textarea
+                                  id="preconditions"
+                                  ref={preconditionsRef}
+                                  className={styles.formTextarea}
+                                  value={formData.preconditions}
+                                  onChange={(e) => handleChange('preconditions', e.target.value)}
+                                  onInput={handleTextareaInput}
+                                  placeholder="Условия, которые должны быть выполнены перед тестом..."
+                                  rows={1}
+                                />
+                              </div>
+                            </div>
 
-                        {/* Ожидаемый результат */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="expectedResult">Ожидаемый результат</label>
-                          <textarea
-                            id="expectedResult"
-                            ref={expectedResultRef}
-                            className={`${styles.textarea} ${errors.expectedResult ? styles.inputError : ''}`}
-                            value={formData.expectedResult}
-                            onChange={(e) => handleChange('expectedResult', e.target.value)}
-                            onInput={handleTextareaInput}
-                            placeholder="Опишите ожидаемое поведение системы..."
-                            rows={1}
-                          />
-                          {errors.expectedResult && (
-                            <span className={styles.fieldError}>{errors.expectedResult}</span>
-                          )}
+                            {/* Ожидаемый результат */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="expectedResult">Ожидаемый результат</label>
+                              <div className={styles.formControl}>
+                                <textarea
+                                  id="expectedResult"
+                                  ref={expectedResultRef}
+                                  className={`${styles.formTextarea} ${errors.expectedResult ? styles.inputError : ''}`}
+                                  value={formData.expectedResult}
+                                  onChange={(e) => handleChange('expectedResult', e.target.value)}
+                                  onInput={handleTextareaInput}
+                                  placeholder="Опишите ожидаемое поведение системы..."
+                                  rows={1}
+                                />
+                              </div>
+                              {errors.expectedResult && (
+                                <span className={styles.fieldError}>{errors.expectedResult}</span>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       </div>
 
                       {/* Правая колонка - сайдбар */}
                       <div className={styles.sidebarColumn}>
-                        {/* Статус */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="status">Статус</label>
-                          <select
-                            id="status"
-                            className={styles.stackSelect}
-                            value={formData.status}
-                            onChange={(e) => handleChange('status', e.target.value as TestCaseStatus)}
-                          >
-                            <option value={TestCaseStatus.DRAFT}>Черновик</option>
-                            <option value={TestCaseStatus.DETAILING}>Детализация</option>
-                            <option value={TestCaseStatus.EDITING}>В работе</option>
-                            <option value={TestCaseStatus.PENDING_APPROVAL}>На ревью</option>
-                            <option value={TestCaseStatus.APPROVED}>Одобрен</option>
-                            <option value={TestCaseStatus.ACTIVE}>Активен</option>
-                            <option value={TestCaseStatus.ARCHIVED}>Архивирован</option>
-                          </select>
-                        </div>
+                        {/* Карточка: Свойства */}
+                        <div className={styles.card}>
+                          <div className={styles.cardContent}>
+                            {/* Статус */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="status">Статус</label>
+                              <div className={styles.formControl}>
+                                <select
+                                  id="status"
+                                  className={styles.formSelect}
+                                  value={formData.status}
+                                  onChange={(e) => handleChange('status', e.target.value as TestCaseStatus)}
+                                >
+                                  <option value={TestCaseStatus.DRAFT}>Черновик</option>
+                                  <option value={TestCaseStatus.DETAILING}>Детализация</option>
+                                  <option value={TestCaseStatus.EDITING}>В работе</option>
+                                  <option value={TestCaseStatus.PENDING_APPROVAL}>На ревью</option>
+                                  <option value={TestCaseStatus.APPROVED}>Одобрен</option>
+                                  <option value={TestCaseStatus.ACTIVE}>Активен</option>
+                                  <option value={TestCaseStatus.ARCHIVED}>Архивирован</option>
+                                </select>
+                              </div>
+                            </div>
 
-                        {/* Приоритет */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="priority">Приоритет</label>
-                          <select
-                            id="priority"
-                            className={styles.stackSelect}
-                            value={formData.priority}
-                            onChange={(e) => handleChange('priority', e.target.value as Priority)}
-                          >
-                            <option value={Priority.HIGH}>Высокий</option>
-                            <option value={Priority.MEDIUM}>Средний</option>
-                            <option value={Priority.LOW}>Низкий</option>
-                          </select>
-                        </div>
+                            {/* Приоритет */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="priority">Приоритет</label>
+                              <div className={styles.formControl}>
+                                <select
+                                  id="priority"
+                                  className={styles.formSelect}
+                                  value={formData.priority}
+                                  onChange={(e) => handleChange('priority', e.target.value as Priority)}
+                                >
+                                  <option value={Priority.HIGH}>Высокий</option>
+                                  <option value={Priority.MEDIUM}>Средний</option>
+                                  <option value={Priority.LOW}>Низкий</option>
+                                </select>
+                              </div>
+                            </div>
 
-                        {/* Тип теста */}
-                        <div className={styles.stackField}>
-                          <label className={styles.stackLabel} htmlFor="type">Тип теста</label>
-                          <select
-                            id="type"
-                            className={styles.stackSelect}
-                            value={formData.type}
-                            onChange={(e) => handleChange('type', e.target.value as TestCaseType)}
-                          >
-                            <option value={TestCaseType.POSITIVE}>Позитивный</option>
-                            <option value={TestCaseType.NEGATIVE}>Негативный</option>
-                            <option value={TestCaseType.EDGE_CASE}>Граничный</option>
-                          </select>
+                            {/* Тип теста */}
+                            <div className={styles.formItem}>
+                              <label className={styles.formLabel} htmlFor="type">Тип теста</label>
+                              <div className={styles.formControl}>
+                                <select
+                                  id="type"
+                                  className={styles.formSelect}
+                                  value={formData.type}
+                                  onChange={(e) => handleChange('type', e.target.value as TestCaseType)}
+                                >
+                                  <option value={TestCaseType.POSITIVE}>Позитивный</option>
+                                  <option value={TestCaseType.NEGATIVE}>Негативный</option>
+                                  <option value={TestCaseType.EDGE_CASE}>Граничный</option>
+                                </select>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-
                       </div>
                     </div>
                   </>

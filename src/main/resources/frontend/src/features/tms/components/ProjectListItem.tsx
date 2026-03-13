@@ -1,9 +1,10 @@
-import React, { useRef, useState, FC, memo, useMemo, useCallback } from 'react';
+import React, { useState, useCallback, memo, useMemo } from 'react';
 import { TestCaseProject } from '../types';
-import { Trash, Edit, Archive, ArchiveRestore, MoreVertical, Folder, FileText, CheckCircle, Clock } from 'lucide-react';
+import { Trash, Edit, Archive, ArchiveRestore, Folder, FileText, CheckCircle, Clock } from 'lucide-react';
 import { formatChatDateSmart } from '../../../utils/formatters';
-import { ContextMenu, DropdownMenu } from '../../../components/menu';
+import { ContextMenu } from '../../../components/menu';
 import type { ContextMenuItem, DropdownItem } from '../../../components/menu';
+import { ItemActions } from '../../../components/shared/molecules';
 import styles from './ProjectListItem.module.css';
 
 interface ProjectListItemProps {
@@ -16,7 +17,19 @@ interface ProjectListItemProps {
     onDelete: () => void;
 }
 
-export const ProjectListItem: FC<ProjectListItemProps> = memo(({
+/**
+ * Хук для отслеживания наведения на элемент
+ */
+const useHover = () => {
+    const [isHovered, setIsHovered] = useState(false);
+    
+    const onMouseEnter = useCallback(() => setIsHovered(true), []);
+    const onMouseLeave = useCallback(() => setIsHovered(false), []);
+    
+    return { isHovered, onMouseEnter, onMouseLeave };
+};
+
+export const ProjectListItem: React.FC<ProjectListItemProps> = memo(({
     project,
     isActive,
     onNavigate,
@@ -25,24 +38,13 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
     onUnarchive,
     onDelete,
 }) => {
-    const moreButtonRef = useRef<HTMLButtonElement>(null);
     const isArchived = project.status === 'ARCHIVED';
+    const { isHovered, onMouseEnter, onMouseLeave } = useHover();
 
-    const handleEdit = useCallback(() => {
-        onEdit();
-    }, [onEdit]);
-
-    const handleArchive = useCallback(() => {
-        onArchive();
-    }, [onArchive]);
-
-    const handleUnarchive = useCallback(() => {
-        onUnarchive();
-    }, [onUnarchive]);
-
-    const handleDelete = useCallback(() => {
-        onDelete();
-    }, [onDelete]);
+    const handleEdit = useCallback(() => onEdit(), [onEdit]);
+    const handleArchive = useCallback(() => onArchive(), [onArchive]);
+    const handleUnarchive = useCallback(() => onUnarchive(), [onUnarchive]);
+    const handleDelete = useCallback(() => onDelete(), [onDelete]);
 
     // Пункты меню (общие для контекстного и dropdown меню)
     const menuItems: (ContextMenuItem | DropdownItem)[] = useMemo(() => [
@@ -106,6 +108,8 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
             <div
                 onClick={handleClick}
                 onAuxClick={handleAuxClick}
+                onMouseEnter={onMouseEnter}
+                onMouseLeave={onMouseLeave}
                 className={itemClasses}
                 role="button"
                 tabIndex={0}
@@ -140,13 +144,10 @@ export const ProjectListItem: FC<ProjectListItemProps> = memo(({
                         </span>
                     </div>
 
-                    <div className={styles.projectItemActions}>
-                        <DropdownMenu
-                            items={menuItems}
-                            triggerIcon={<MoreVertical size={16} />}
-                            minWidth={160}
-                        />
-                    </div>
+                    <ItemActions
+                        items={menuItems}
+                        isHovered={isHovered}
+                    />
                 </div>
 
                 {project.description && (

@@ -12,6 +12,8 @@ export interface MenuButtonProps {
   onClick: (e: React.MouseEvent) => void;
   /** Отключена ли кнопка */
   disabled?: boolean;
+  /** Размер кнопки */
+  size?: 'sm' | 'md' | 'lg';
   /** Дополнительный className */
   className?: string;
   /** Показывать ли кнопку всегда (без скрытия при наведении) */
@@ -29,13 +31,20 @@ export const MenuButton: React.FC<MenuButtonProps> = ({
   isOpen = false,
   onClick,
   disabled = false,
+  size = 'md',
   className,
   alwaysVisible = false,
 }) => {
+  const sizeClass = {
+    sm: styles.menuButtonSm,
+    md: '',
+    lg: styles.menuButtonLg,
+  }[size];
+
   return (
     <button
       type="button"
-      className={`${styles.menuButton} ${isOpen ? styles.menuButtonOpen : ''} ${alwaysVisible ? styles.menuButtonAlwaysVisible : ''} ${className || ''}`}
+      className={`${styles.menuButton} ${sizeClass} ${isOpen ? styles.menuButtonOpen : ''} ${alwaysVisible ? styles.menuButtonAlwaysVisible : ''} ${className || ''}`}
       onClick={onClick}
       disabled={disabled}
       aria-haspopup="menu"

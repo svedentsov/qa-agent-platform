@@ -134,41 +134,53 @@
 
 /* ============================================
    ATOM: MENU BUTTON (Trigger)
+   Стили для кнопки "три точки" в таблицах
    ============================================ */
 .menuButton {
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  background: none;
-  border: none;
+  border: 1px solid transparent;
+  background: transparent;
   border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: opacity 0.15s, background-color 0.2s;
+  transition: all 0.2s;
   padding: 0;
-  opacity: 0;
 }
 
 .menuButton:hover {
-  background-color: hsl(var(--muted));
+  background-color: hsl(var(--background));
+  border-color: hsl(var(--border));
   color: hsl(var(--foreground));
 }
 
 .menuButton:focus {
   outline: none;
-  opacity: 1;
 }
 
-/* Показываем кнопку всегда */
+/* Size variants */
+.menuButtonSm {
+  width: 24px;
+  height: 24px;
+}
+
+.menuButtonLg {
+  width: 36px;
+  height: 36px;
+}
+
+/* Open state */
+.menuButtonOpen {
+  background-color: hsl(var(--accent));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+/* Always visible variant */
 .menuButtonAlwaysVisible {
-  opacity: 1;
-}
-
-/* Показываем кнопку при наведении на родительский элемент */
-.parentHoverable:hover .menuButton,
-.menuButton:focus-visible {
   opacity: 1;
 }
 
@@ -189,26 +201,21 @@
 
 /* ============================================
    ORGANISM: ROW ACTIONS MENU
+   Контейнер для кнопки действий строки таблицы
    ============================================ */
 .rowActionsMenu {
-  display: grid;
-  grid-template-areas: "stack";
-  place-items: center;
-  flex-shrink: 0;
-  width: 24px;
-  height: 16px;
-}
-
-.rowActionsMenu > * {
-  grid-area: stack;
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .rowActionsMenuSpinner {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 32px;
+  height: 32px;
   color: hsl(var(--primary));
   animation: spin 1s linear infinite;
 }

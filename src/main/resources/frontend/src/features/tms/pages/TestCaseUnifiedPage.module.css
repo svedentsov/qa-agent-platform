@@ -155,6 +155,184 @@
   gap: 16px;
 }
 
+/* Card Styles (shadcn/ui inspired) */
+.card {
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) + 4px);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.cardHeader {
+  display: grid;
+  grid-auto-rows: minmax(auto, auto);
+  grid-template-rows: auto auto;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.cardTitle {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  line-height: 1;
+}
+
+.cardContent {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Form Item Styles (shadcn/ui inspired) */
+.formItem {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.formLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(--foreground);
+  cursor: pointer;
+  user-select: none;
+}
+
+.formControl {
+  width: 100%;
+  min-width: 0;
+}
+
+.formDescription {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Input Styles (shadcn/ui inspired) */
+.formInput {
+  width: 100%;
+  height: 2.25rem;
+  min-width: 0;
+  padding: 0 0.75rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.formInput::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.formInput:hover:not(:focus) {
+  border-color: hsl(var(--ring));
+}
+
+.formInput:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+}
+
+.formInput.inputError {
+  border-color: hsl(var(--destructive));
+}
+
+.formInput.inputError:focus {
+  box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.1);
+}
+
+/* Textarea Styles */
+.formTextarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-family: inherit;
+  resize: none;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.formTextarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.formTextarea:hover:not(:focus) {
+  border-color: hsl(var(--ring));
+}
+
+.formTextarea:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+}
+
+.formTextarea.inputError {
+  border-color: hsl(var(--destructive));
+}
+
+.formTextarea.inputError:focus {
+  box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.1);
+}
+
+/* Select Styles */
+.formSelect {
+  width: 100%;
+  height: 2.25rem;
+  min-width: 0;
+  padding: 0 2rem 0 0.75rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: var(--radius);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.5em 1.5em;
+}
+
+.formSelect:hover:not(:focus) {
+  border-color: hsl(var(--ring));
+}
+
+.formSelect:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.1);
+}
+
+/* Field Error */
+.fieldError {
+  display: block;
+  font-size: 0.75rem;
+  color: hsl(var(--destructive));
+  margin-top: 0.25rem;
+}
+
 /* Section Title */
 .sectionTitle {
   font-size: 0.9375rem;

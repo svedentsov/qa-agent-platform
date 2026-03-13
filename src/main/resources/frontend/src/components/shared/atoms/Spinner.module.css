@@ -1,0 +1,18 @@
+.spinner {
+    position: relative;
+    display: inline-block;
+}
+
+.bar {
+    position: absolute;
+    width: 12%;
+    height: 24%;
+    background: hsl(var(--primary));
+    border-radius: 1px;
+    animation: spinner-fade 1s infinite ease-in-out;
+}
+
+@keyframes spinner-fade {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}

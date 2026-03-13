@@ -1,0 +1,41 @@
+.wrapper {
+    position: relative;
+}
+
+.list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: relative;
+}
+
+/* Ensure list items are above the highlight */
+.list > li {
+    position: relative;
+    z-index: 1;
+}
+
+/* Drag and Drop Styles */
+.list.dragging {
+    cursor: grabbing;
+}
+
+.draggable {
+    cursor: grab;
+}
+
+.draggable:active {
+    cursor: grabbing;
+}
+
+.dragOver {
+    border-top: 2px solid hsl(var(--primary)) !important;
+}
+
+.draggingItem {
+    opacity: 0.5;
+    background: hsl(var(--accent) / 0.3);
+}

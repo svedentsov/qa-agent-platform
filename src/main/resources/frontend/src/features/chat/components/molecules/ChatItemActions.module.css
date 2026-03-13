@@ -1,0 +1,113 @@
+.actions {
+    display: grid;
+    grid-template-areas: "stack";
+    place-items: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 16px;
+}
+
+.statusIcon {
+    grid-area: stack;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.15s ease-in-out;
+    pointer-events: none;
+}
+
+.notificationDot {
+    width: 8px;
+    height: 8px;
+    background-color: hsl(var(--primary));
+    border-radius: 50%;
+    animation: notification-pulse 3s infinite ease-in-out;
+}
+
+@keyframes notification-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .7; transform: scale(0.9); }
+}
+
+/* Кнопка с тремя точками - скрыта по умолчанию, показывается при наведении */
+.moreButton {
+    grid-area: stack;
+    background: none;
+    border: none;
+    padding: 0;
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+
+    /* Скрыта по умолчанию */
+    opacity: 0;
+
+    transition: opacity 0.15s, background-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2; /* Поверх статуса */
+}
+
+.moreButton:hover {
+    background-color: hsl(var(--muted));
+    color: hsl(var(--foreground));
+}
+
+.moreButton:focus-visible {
+    opacity: 1;
+}
+
+/* Показываем кнопку при наведении на родительский элемент чата */
+:global(.chatItem:hover) .moreButton,
+:global(.chatItem:focus-within) .moreButton {
+    opacity: 1;
+}
+
+/* Скрываем статус при наведении (если не стриминг) */
+:global(.chatItem:not(.streaming):hover) .statusIcon,
+:global(.chatItem:not(.streaming):focus-within) .statusIcon {
+    opacity: 0;
+}
+
+/* Выпадающее меню */
+.menuDropdown {
+    position: fixed !important;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 140px;
+    overflow: hidden;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.menuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.menuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+}

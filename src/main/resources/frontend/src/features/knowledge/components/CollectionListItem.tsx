@@ -1,8 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
-import { Folder, Archive, Edit, Trash2, RotateCcw, MoreVertical } from 'lucide-react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { Folder, Archive, Edit, Trash2, RotateCcw } from 'lucide-react';
 import { KnowledgeCollection } from '../types/collection.types';
-import { ContextMenu, DropdownMenu } from '../../../components/menu';
+import { ContextMenu } from '../../../components/menu';
 import type { ContextMenuItem, DropdownItem } from '../../../components/menu';
+import { ItemActions } from '../../../components/shared/molecules';
 import styles from './CollectionListItem.module.css';
 
 interface CollectionListItemProps {
@@ -15,6 +16,18 @@ interface CollectionListItemProps {
   onDelete: (collectionId: string) => void;
 }
 
+/**
+ * Хук для отслеживания наведения на элемент
+ */
+const useHover = () => {
+  const [isHovered, setIsHovered] = useState(false);
+  
+  const onMouseEnter = useCallback(() => setIsHovered(true), []);
+  const onMouseLeave = useCallback(() => setIsHovered(false), []);
+  
+  return { isHovered, onMouseEnter, onMouseLeave };
+};
+
 export const CollectionListItem: React.FC<CollectionListItemProps> = ({
   collection,
   isActive,
@@ -25,26 +38,13 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
   onDelete,
 }) => {
   const isArchived = collection.status === 'ARCHIVED';
+  const { isHovered, onMouseEnter, onMouseLeave } = useHover();
 
-  const handleEdit = useCallback(() => {
-    onEdit(collection);
-  }, [collection, onEdit]);
-
-  const handleArchive = useCallback(() => {
-    onArchive(collection.id);
-  }, [collection.id, onArchive]);
-
-  const handleUnarchive = useCallback(() => {
-    onUnarchive(collection.id);
-  }, [collection.id, onUnarchive]);
-
-  const handleDelete = useCallback(() => {
-    onDelete(collection.id);
-  }, [collection.id, onDelete]);
-
-  const handleClick = useCallback(() => {
-    onNavigate(collection.id);
-  }, [collection.id, onNavigate]);
+  const handleEdit = useCallback(() => onEdit(collection), [collection, onEdit]);
+  const handleArchive = useCallback(() => onArchive(collection.id), [collection.id, onArchive]);
+  const handleUnarchive = useCallback(() => onUnarchive(collection.id), [collection.id, onUnarchive]);
+  const handleDelete = useCallback(() => onDelete(collection.id), [collection.id, onDelete]);
+  const handleNavigate = useCallback(() => onNavigate(collection.id), [collection.id, onNavigate]);
 
   // Пункты меню
   const menuItems: (ContextMenuItem | DropdownItem)[] = useMemo(() => {
@@ -92,7 +92,9 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
     <ContextMenu items={menuItems}>
       <div
         className={`${styles.collectionItem} ${isActive ? styles.active : ''} ${isArchived ? styles.archived : ''}`}
-        onClick={handleClick}
+        onClick={handleNavigate}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
         data-highlight-id={collection.id}
       >
         <div className={styles.iconWrapper}>
@@ -100,16 +102,15 @@ export const CollectionListItem: React.FC<CollectionListItemProps> = ({
         </div>
 
         <div className={styles.content}>
-          <span className={styles.name}>{collection.name}</span>
+          <span className={styles.name} title={collection.name}>
+            {collection.name}
+          </span>
         </div>
 
-        <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-          <DropdownMenu
-            items={menuItems}
-            triggerIcon={<MoreVertical size={16} />}
-            minWidth={160}
-          />
-        </div>
+        <ItemActions
+          items={menuItems}
+          isHovered={isHovered}
+        />
       </div>
     </ContextMenu>
   );

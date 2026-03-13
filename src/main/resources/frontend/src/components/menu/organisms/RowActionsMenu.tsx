@@ -5,8 +5,8 @@ import type { DropdownItem } from '../molecules';
 import styles from '../styles/Menu.module.css';
 
 export interface RowActionItem {
-  /** Уникальный ключ */
-  key: string;
+  /** Уникальный ключ (автогенерируется из label если не указан) */
+  key?: string;
   /** Текст пункта */
   label: string;
   /** Иконка */
@@ -19,6 +19,8 @@ export interface RowActionItem {
   disabled?: boolean;
   /** Тип: item или divider */
   type?: 'item' | 'divider';
+  /** @deprecated Используйте variant: 'danger' */
+  danger?: boolean;
 }
 
 export interface RowActionsMenuProps {
@@ -86,10 +88,29 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   ];
 
   // Преобразование кастомных items в формат DropdownItem
-  const convertedCustomItems: DropdownItem[] | undefined = customItems?.map(item => ({
-    ...item,
-    type: item.type || 'item',
-  }));
+  const convertedCustomItems: DropdownItem[] | undefined = customItems?.map((item, index) => {
+    // Обработка разделителя
+    if (item.label === '-' || item.type === 'divider') {
+      return {
+        key: `divider-${index}`,
+        label: '',
+        type: 'divider' as const,
+      };
+    }
+    
+    // Преобразование danger в variant
+    const variant = item.danger ? 'danger' as const : item.variant;
+    
+    return {
+      key: item.key || `item-${index}-${item.label}`,
+      label: item.label,
+      icon: item.icon,
+      onClick: item.onClick,
+      variant,
+      disabled: item.disabled,
+      type: 'item' as const,
+    };
+  });
 
   const menuItems = convertedCustomItems || defaultItems;
 

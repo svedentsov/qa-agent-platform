@@ -1,0 +1,76 @@
+.actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.moreButton {
+    background: none;
+    border: none;
+    padding: 4px;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    opacity: 0;
+    transition: opacity 0.15s, background-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.moreButton:hover {
+    background-color: hsl(var(--muted));
+    color: hsl(var(--foreground));
+}
+
+.moreButton:focus-visible {
+    opacity: 1;
+}
+
+.menuDropdown {
+    position: fixed;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 160px;
+    overflow: hidden;
+}
+
+.menuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.menuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.menuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.menuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+}
+
+.menuIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
