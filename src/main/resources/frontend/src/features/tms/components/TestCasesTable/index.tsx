@@ -13,17 +13,44 @@ import {
   StepsCell,
   TokensCell,
   AuthorCell,
+  MiniProgress,
+  EnrichmentStatus,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../../api/testCaseApi';
 import { InlineEditableField } from '../InlineEditableField';
 import styles from '../../../../components/table/styles/Table.module.css';
 
+interface TestCaseEnrichmentState {
+  status: EnrichmentStatus;
+  progress: number;
+  message: string;
+  testCaseTitle: string;
+  /** Время начала генерации */
+  startedAt: number | null;
+  /** Прогнозируемая длительность */
+  estimatedDuration: number | null;
+  /** Оставшееся время */
+  remainingTime: number | null;
+  /** Использовать indeterminate-режим */
+  indeterminate: boolean;
+  /** Отключить анимацию перехода */
+  noTransition: boolean;
+  /** Время генерации в мс (при завершении) */
+  generationDurationMs: number | null;
+  /** Флаг, что состояние завершено и должно сохраняться */
+  isPersisted: boolean;
+}
+
 interface TestCasesTableProps {
   testCases: TestCase[];
   onEdit: (testCase: TestCase) => void;
   onClone?: (testCase: TestCase) => void;
   onDelete: (testCase: TestCase) => void;
+  /** Массовое клонирование выбранных элементов */
+  onBulkClone?: (testCases: TestCase[]) => void;
+  /** Массовое удаление выбранных элементов */
+  onBulkDelete?: (testCases: TestCase[]) => void;
   // Selection props - passed from parent
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
@@ -40,6 +67,8 @@ interface TestCasesTableProps {
   generationRow?: GenerationRowConfig;
   // Detailing (enrichment) state
   detailingIds?: Set<string>;
+  // Enrichment states for progress visualization
+  enrichmentStates?: Map<string, TestCaseEnrichmentState>;
   // Field update success callback
   onFieldUpdateSuccess?: () => void;
 }
@@ -51,11 +80,12 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'type', label: 'Тип', width: '100px', sortable: true, visible: true, order: 3 },
   { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
   { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5 },
-  { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 6 },
-  { key: 'generationDuration', label: 'Время ген.', width: '100px', sortable: true, visible: false, order: 7 },
-  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 8 },
-  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 9 },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 10 },
+  { key: 'progress', label: 'Прогресс', width: '100px', sortable: true, visible: false, order: 6 },
+  { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 7 },
+  { key: 'generationDuration', label: 'Время ген.', width: '100px', sortable: true, visible: false, order: 8 },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 9 },
+  { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 11 },
 ];
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
@@ -63,6 +93,8 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onEdit,
   onClone,
   onDelete,
+  onBulkClone,
+  onBulkDelete,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -75,6 +107,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   onResetSettings,
   generationRow,
   detailingIds,
+  enrichmentStates,
   onFieldUpdateSuccess,
 }) => {
   const testCaseIds = testCases.map(tc => tc.id);
@@ -160,6 +193,12 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       if (storeSortField === 'generationDuration') {
         valA = a.generationDurationMs ?? 0;
         valB = b.generationDurationMs ?? 0;
+      }
+
+      // Handle progress field (sort by progress percentage)
+      if (storeSortField === 'progress') {
+        valA = a.progress ?? 0;
+        valB = b.progress ?? 0;
       }
 
       // Handle string comparison (case insensitive)
@@ -304,6 +343,62 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
               );
             }
 
+            case 'progress': {
+              const enrichmentState = enrichmentStates?.get(testCase.id);
+              // Если есть состояние обогащения с прогрессом, используем его
+              // Иначе используем прогресс из данных тест-кейса
+              // Важно: enrichmentState с isPersisted имеет наивысший приоритет
+              let progressValue: number;
+              let statusValue: EnrichmentStatus;
+              let indeterminate = false;
+              let remainingTime: number | undefined;
+              let noTransition = false;
+              
+              if (enrichmentState) {
+                // Если состояние завершено и сохранено (isPersisted), всегда показываем 100%
+                // Это предотвращает отображение промежуточных значений из API
+                if (enrichmentState.isPersisted) {
+                  progressValue = 100;
+                  statusValue = enrichmentState.status;
+                  indeterminate = false;
+                  noTransition = false;
+                } else {
+                  // Активное состояние обогащения
+                  statusValue = enrichmentState.status;
+                  indeterminate = enrichmentState.indeterminate;
+                  remainingTime = enrichmentState.remainingTime ?? undefined;
+                  noTransition = enrichmentState.noTransition;
+                  
+                  // При статусе completed всегда показываем 100%
+                  if (statusValue === 'completed') {
+                    progressValue = 100;
+                  } else if (typeof enrichmentState.progress === 'number') {
+                    progressValue = enrichmentState.progress;
+                  } else {
+                    progressValue = 0;
+                  }
+                }
+              } else if (typeof testCase.progress === 'number') {
+                // Нет активного состояния - используем прогресс из базы
+                progressValue = testCase.progress;
+                statusValue = 'idle';
+              } else {
+                // Нет ничего - показываем 0
+                progressValue = 0;
+                statusValue = 'idle';
+              }
+              
+              return (
+                <MiniProgress 
+                  value={progressValue}
+                  status={statusValue}
+                  indeterminate={indeterminate}
+                  remainingTime={remainingTime}
+                  noTransition={noTransition}
+                />
+              );
+            }
+
             case 'createdAt':
               return <DateCell date={testCase.createdAt} />;
 
@@ -316,7 +411,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         },
       };
     });
-  }, [columns, onEdit, detailingIds, tokenCosts]);
+  }, [columns, onEdit, detailingIds, tokenCosts, enrichmentStates, handleFieldUpdate, onFieldUpdateSuccess]);
 
   const handleEdit = useCallback((testCase: TestCase) => {
     onEdit(testCase);
@@ -350,6 +445,8 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       onEdit={handleEdit}
       onClone={handleClone}
       onDelete={handleDelete}
+      onBulkClone={onBulkClone}
+      onBulkDelete={onBulkDelete}
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}
       onSelectAll={activeSelectAll}
@@ -361,7 +458,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       columnSettings={columnSettings}
       emptyMessage="Тест-кейсы не найдены"
       detailingIds={detailingIds}
-  />
+    />
   );
 };
 

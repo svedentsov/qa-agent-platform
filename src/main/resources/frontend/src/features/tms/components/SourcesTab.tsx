@@ -77,6 +77,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     onSuccess: () => {
       toast.success('Источник удален');
       queryClient.invalidateQueries({ queryKey: ['testCaseSources', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     },
     onError: (error: Error) => {
       toast.error(`Ошибка: ${error.message}`);

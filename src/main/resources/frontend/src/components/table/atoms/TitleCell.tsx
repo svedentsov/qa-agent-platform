@@ -1,5 +1,4 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
 import styles from '../styles/Table.module.css';
 
 export interface TitleCellProps {
@@ -37,16 +36,13 @@ export const TitleCell: React.FC<TitleCellProps> = ({
     <div className={`${styles.titleCell} ${className}`}>
       <a
         href={href}
-        className={`${styles.titleLink} ${isDetailing ? styles.detailing : ''}`}
+        className={styles.titleLink}
         title={title}
         onClick={handleClick}
         onMouseDown={handleMouseDown}
       >
         {title}
       </a>
-      {isDetailing && (
-        <Loader2 className={styles.detailingSpinner} size={14} />
-      )}
       {tags && tags.length > 0 && (
         <span className={styles.tags}>
           {tags.slice(0, 2).join(', ')}

@@ -30,11 +30,23 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
   const [selectedPlan, setSelectedPlan] = useState<TestPlan | null>(null);
   const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
   
-  // Используем внешний state если он передан, иначе внутренний
-  const isCreateModalOpen = externalIsCreateModalOpen ?? internalIsCreateModalOpen;
-  const setIsCreateModalOpen = onCloseCreateModal 
-    ? (open: boolean) => { if (!open) onCloseCreateModal(); }
-    : setInternalIsCreateModalOpen;
+  // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
+  useEffect(() => {
+    if (externalIsCreateModalOpen) {
+      setInternalIsCreateModalOpen(true);
+    }
+  }, [externalIsCreateModalOpen]);
+  
+  // Используем внутренний state для управления модальным окном
+  const isCreateModalOpen = internalIsCreateModalOpen;
+  
+  // Функция для закрытия модального окна
+  const handleCloseCreateModal = () => {
+    setInternalIsCreateModalOpen(false);
+    if (onCloseCreateModal) {
+      onCloseCreateModal();
+    }
+  };
 
   // Fetch plans
   const { data: plans = [], isLoading } = useQuery({
@@ -213,6 +225,15 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
               />
             </>
           }
+          right={
+            <button
+              className={styles.primaryBtn}
+              onClick={() => setInternalIsCreateModalOpen(true)}
+            >
+              <Plus size={16} />
+              Создать план
+            </button>
+          }
         />
 
         {/* Plans Table */}
@@ -221,7 +242,7 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
             <p>У вас пока нет планов тестирования. Создайте первый план для организации тестирования.</p>
             <button
               className={styles.primaryBtn}
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => setInternalIsCreateModalOpen(true)}
               style={{ marginTop: '1rem' }}
             >
               <Plus size={16} />
@@ -251,9 +272,9 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
       {isCreateModalOpen && (
         <CreatePlanModal
           projectId={projectId}
-          onClose={() => setIsCreateModalOpen(false)}
+          onClose={handleCloseCreateModal}
           onSuccess={() => {
-            setIsCreateModalOpen(false);
+            handleCloseCreateModal();
             queryClient.invalidateQueries({ queryKey: ['testPlans', projectId] });
           }}
         />

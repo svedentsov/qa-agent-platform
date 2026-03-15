@@ -1,11 +1,33 @@
 import React, { useCallback, useState, useEffect, useMemo } from 'react';
-import { Pencil, Copy, Trash2 } from 'lucide-react';
+import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { TestCase, TestCaseStep } from '../types';
 import { InlineEditableField } from './InlineEditableField';
 import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseApi';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import styles from './TestCasesGrid.module.css';
+
+interface TestCaseEnrichmentState {
+  status: EnrichmentStatus;
+  progress: number;
+  message: string;
+  testCaseTitle: string;
+  /** Время начала генерации */
+  startedAt: number | null;
+  /** Прогнозируемая длительность */
+  estimatedDuration: number | null;
+  /** Оставшееся время */
+  remainingTime: number | null;
+  /** Использовать indeterminate-режим */
+  indeterminate: boolean;
+  /** Отключить анимацию перехода */
+  noTransition: boolean;
+  /** Время генерации в мс (при завершении) */
+  generationDurationMs: number | null;
+  /** Флаг, что состояние завершено и должно сохраняться */
+  isPersisted: boolean;
+}
 
 interface TestCasesGridProps {
     testCases: TestCase[];
@@ -15,8 +37,48 @@ interface TestCasesGridProps {
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
     detailingIds?: Set<string>;
+    enrichmentStates?: Map<string, TestCaseEnrichmentState>;
     onFieldUpdateSuccess?: () => void;
 }
+
+// Конфигурация статусов для отображения
+const statusConfig: Record<EnrichmentStatus, {
+  icon: React.ReactNode;
+  label: string;
+  color: string;
+  borderClass: string;
+}> = {
+  idle: {
+    icon: null,
+    label: 'Ожидает',
+    color: 'hsl(var(--muted-foreground))',
+    borderClass: '',
+  },
+  queued: {
+    icon: <Clock size={14} />,
+    label: 'В очереди',
+    color: 'hsl(var(--muted-foreground))',
+    borderClass: styles.queued,
+  },
+  processing: {
+    icon: <Loader2 size={14} className={styles.statusIconSpin} />,
+    label: 'В обработке',
+    color: 'hsl(var(--primary))',
+    borderClass: styles.processing,
+  },
+  completed: {
+    icon: <CheckCircle2 size={14} />,
+    label: 'Завершено',
+    color: 'hsl(142 76% 36%)',
+    borderClass: styles.completed,
+  },
+  failed: {
+    icon: <XCircle size={14} />,
+    label: 'Ошибка',
+    color: 'hsl(0 84% 60%)',
+    borderClass: styles.failed,
+  },
+};
 
 export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     testCases,
@@ -26,6 +88,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     selectedIds,
     onSelectRow,
     detailingIds,
+    enrichmentStates,
     onFieldUpdateSuccess,
 }) => {
     // Обработчики действий
@@ -128,6 +191,10 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
             <div className={styles.grid}>
                 {sortedTestCases.map((tc) => {
                     const isDetailing = detailingIds?.has(tc.id);
+                    const enrichmentState = enrichmentStates?.get(tc.id);
+                    const status = enrichmentState?.status ?? 'idle';
+                    const config = statusConfig[status];
+                    
                     return (
                     <ContextMenu
                         key={tc.id}
@@ -136,7 +203,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                     >
                         <a
                             href={`/tms/${tc.id}/edit`}
-                            className={`${styles.itemCard} ${isDetailing ? styles.detailing : ''} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
+                            className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
                             onClick={(e) => {
                                 // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
                                 if (e.ctrlKey || e.metaKey) {
@@ -148,17 +215,33 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                         >
                             <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
-                                <h4 
-                                    className={styles.itemTitle}
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        onEdit(tc);
-                                    }}
-                                    title={tc.title}
-                                >
-                                    {tc.title}
-                                </h4>
+                                <div className={styles.titleRow}>
+                                    {status !== 'idle' && (
+                                        <span 
+                                            className={styles.statusIcon} 
+                                            style={{ color: config.color }}
+                                            title={config.label}
+                                        >
+                                            {config.icon}
+                                        </span>
+                                    )}
+                                    <h4 
+                                        className={styles.itemTitle}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            onEdit(tc);
+                                        }}
+                                        title={tc.title}
+                                    >
+                                        {tc.title}
+                                    </h4>
+                                </div>
+                                {enrichmentState?.message && status !== 'idle' && (
+                                    <div className={styles.enrichmentMessage} style={{ color: config.color }}>
+                                        {enrichmentState.message}
+                                    </div>
+                                )}
                                 <div className={styles.itemTags}>
                                     <InlineEditableField
                                         testCaseId={tc.id}

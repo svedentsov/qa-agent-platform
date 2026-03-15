@@ -36,6 +36,7 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
     mutationFn: (request: BulkOperationRequest) => api.executeBulkOperation(projectId, request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
       onComplete();
     }
   });

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Copy, Trash2, Wand2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
@@ -9,6 +9,10 @@ import { TestCasesTableNew } from './TestCasesTable';
 import { TestCasesGrid } from './TestCasesGrid';
 import { useTableSelection } from '../../../components/table';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { useEnrichmentProgress, EnrichmentProgressEvent } from '../hooks/useEnrichmentProgress';
+import { useGenerationHistory } from '../hooks/useGenerationHistory';
+import { useAnimatedProgressMap } from '../hooks/useAnimatedProgress';
+import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import { 
     BulkActionButton, 
     DataTableToolbar, 
@@ -19,6 +23,29 @@ import {
     FilterConfig
 } from '../../../components/table-toolbar';
 import styles from './ProjectTestCasesContent.module.css';
+
+interface TestCaseEnrichmentState {
+  status: EnrichmentStatus;
+  progress: number;
+  message: string;
+  testCaseTitle: string;
+  /** Время начала генерации */
+  startedAt: number | null;
+  /** Прогнозируемая длительность */
+  estimatedDuration: number | null;
+  /** Оставшееся время */
+  remainingTime: number | null;
+  /** Использовать indeterminate-режим */
+  indeterminate: boolean;
+  /** Отключить анимацию перехода */
+  noTransition: boolean;
+  /** Время генерации в мс (при завершении) */
+  generationDurationMs: number | null;
+  /** Флаг, что состояние завершено и должно сохраняться */
+  isPersisted: boolean;
+  /** ID сессии обогащения (для фильтрации старых событий) */
+  sessionId: string | null;
+}
 
 interface TestCasesListProps {
   projectId: string;
@@ -106,10 +133,303 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const sortField = useTestCasesStore((state) => state.sortField);
     const sortDesc = useTestCasesStore((state) => state.sortDesc);
     const [detailingIds, setDetailingIds] = useState<Set<string>>(new Set());
+    
+    // ID активной сессии обогащения (для фильтрации старых SSE событий)
+    const activeSessionIdRef = useRef<string | null>(null);
+    
+    // Состояние обогащения для каждого тест-кейса
+    const [enrichmentStates, setEnrichmentStates] = useState<Map<string, TestCaseEnrichmentState>>(new Map());
+    
+    // Ref для отслеживания инициализированных тест-кейсов (чтобы не перезаписывать при каждом рендере)
+    const initializedTestCasesRef = useRef<Set<string>>(new Set());
+    
+    // Очищаем initializedTestCasesRef при смене проекта
+    useEffect(() => {
+        initializedTestCasesRef.current = new Set();
+        setEnrichmentStates(new Map());
+    }, [projectId]);
+    
+    // Хук для истории генераций (прогнозирование времени)
+    const { saveRecord, estimateDuration } = useGenerationHistory(projectId);
+    
+    // Ref для таймера обновления оставшегося времени
+    const remainingTimeUpdateRef = useRef<NodeJS.Timeout | null>(null);
+    
+    // Эффект для синхронизации detailingIds с enrichmentStates
+    // Это обеспечивает пульсацию строки для активных тест-кейсов
+    useEffect(() => {
+        setDetailingIds(prev => {
+            const newSet = new Set<string>();
+            enrichmentStates.forEach((state, testCaseId) => {
+                // Добавляем в detailingIds только активные (не завершённые) состояния
+                if (state.status === 'processing' || state.status === 'queued') {
+                    newSet.add(testCaseId);
+                }
+            });
+            return newSet;
+        });
+    }, [enrichmentStates]);
 
     const { data: testCases = [], isLoading: isTestCasesLoading } = useQuery({
         queryKey: ['testCases', projectId],
         queryFn: () => api.getTestCasesByProject(projectId),
+        enabled: !!projectId,
+    });
+
+    // Эффект для отметки инициализированных тест-кейсов
+    // Используется для предотвращения обработки старых SSE событий
+    useEffect(() => {
+        if (!testCases.length) return;
+        
+        testCases.forEach(tc => {
+            initializedTestCasesRef.current.add(tc.id);
+        });
+    }, [testCases]);
+
+    // Эффект для обновления оставшегося времени каждую секунду
+    // (только для отображения времени, не трогает прогресс от сервера)
+    useEffect(() => {
+        const updateRemainingTime = () => {
+            setEnrichmentStates(prev => {
+                const now = Date.now();
+                let hasUpdates = false;
+                
+                const newMap = new Map(prev);
+                newMap.forEach((state, testCaseId) => {
+                    // Обновляем только если есть startedAt и estimatedDuration и статус processing
+                    if (state.status === 'processing' && state.startedAt && state.estimatedDuration && !state.indeterminate) {
+                        const elapsed = now - state.startedAt;
+                        const remaining = Math.max(0, state.estimatedDuration - elapsed);
+                        
+                        // Обновляем только remainingTime, не трогаем progress
+                        if (Math.abs((state.remainingTime || 0) - remaining) > 500) {
+                            hasUpdates = true;
+                            newMap.set(testCaseId, {
+                                ...state,
+                                remainingTime: remaining,
+                            });
+                        }
+                    }
+                });
+                
+                return hasUpdates ? newMap : prev;
+            });
+        };
+        
+        // Запускаем обновление каждую секунду
+        remainingTimeUpdateRef.current = setInterval(updateRemainingTime, 1000);
+        
+        return () => {
+            if (remainingTimeUpdateRef.current) {
+                clearInterval(remainingTimeUpdateRef.current);
+            }
+        };
+    }, []);
+
+    // Обработчик SSE событий обогащения
+    const handleEnrichmentEvent = useCallback((event: EnrichmentProgressEvent) => {
+        // Логируем входящее событие для отладки
+        console.log('[Enrichment] Event received:', {
+            sessionId: event.sessionId,
+            testCaseId: event.testCaseId,
+            status: event.status,
+            testCaseProgress: event.testCaseProgress,
+            progress: event.progress,
+            message: event.message,
+            activeSessionId: activeSessionIdRef.current
+        });
+        
+        // При получении события STARTED обновляем activeSessionId
+        if (event.status === 'STARTED' && event.sessionId) {
+            activeSessionIdRef.current = event.sessionId;
+            console.log('[Enrichment] Active session updated from STARTED event:', event.sessionId);
+        }
+        
+        setEnrichmentStates(prev => {
+            const newMap = new Map(prev);
+            
+            if (event.testCaseId) {
+                const existingState = newMap.get(event.testCaseId);
+                
+                // Проверяем принадлежность к текущей сессии (если есть активная сессия)
+                // Это предотвращает обработку старых событий из буфера SSE
+                if (activeSessionIdRef.current && event.sessionId && event.sessionId !== activeSessionIdRef.current) {
+                    console.log('[Enrichment] Event from different session, skipping. Event session:', event.sessionId, 'Active:', activeSessionIdRef.current);
+                    return prev;
+                }
+                
+                // Если состояние уже завершено (isPersisted), проверяем - это новая сессия или старая?
+                // Разрешаем сброс только при STARTED (новая сессия), но не при PROCESSING
+                // Это предотвращает перезапись 100% прогресса старыми PROCESSING событиями из буфера SSE
+                if (existingState?.isPersisted) {
+                    if (event.status === 'STARTED') {
+                        // Новая сессия - сбрасываем и начинаем заново
+                        console.log('[Enrichment] Resetting persisted state for new enrichment:', event.testCaseId);
+                    } else if (event.status === 'PROCESSING') {
+                        // PROCESSING после COMPLETED - это старое событие из буфера, пропускаем
+                        console.log('[Enrichment] Ignoring PROCESSING for already completed test case:', event.testCaseId);
+                        return prev;
+                    } else {
+                        // Другие статусы - пропускаем
+                        console.log('[Enrichment] State already persisted, skipping update for:', event.testCaseId);
+                        return prev;
+                    }
+                }
+                
+                const now = Date.now();
+                
+                // Получаем прогноз времени генерации
+                const estimate = estimateDuration();
+                
+                let testCaseProgress: number;
+                let testCaseStatus: EnrichmentStatus;
+                let startedAt: number | null = null;
+                let estimatedDuration: number | null = null;
+                let remainingTime: number | null = null;
+                let indeterminate = false;
+                
+                if (event.status === 'STARTED') {
+                    testCaseStatus = 'queued';
+                    testCaseProgress = 0;
+                    // При перезапуске детализации сбрасываем прогресс без анимации
+                    // noTransition будет установлен ниже
+                } else if (event.status === 'PROCESSING') {
+                    testCaseStatus = 'processing';
+                    
+                    // Используем testCaseProgress из события сервера (прогресс конкретного тест-кейса)
+                    // Если testCaseProgress не предоставлен, используем indeterminate режим
+                    if (typeof event.testCaseProgress === 'number' && event.testCaseProgress !== null) {
+                        testCaseProgress = event.testCaseProgress;
+                        indeterminate = false;
+                        console.log('[Enrichment] Using server progress:', testCaseProgress);
+                    } else {
+                        // Сервер не предоставляет детальный прогресс - используем indeterminate
+                        testCaseProgress = existingState?.progress || 0;
+                        indeterminate = true;
+                        console.log('[Enrichment] No server progress, using indeterminate');
+                    }
+                    
+                    // Устанавливаем время начала и прогноз
+                    startedAt = existingState?.startedAt ?? now;
+                    if (estimate.estimatedDuration > 1000) {
+                        estimatedDuration = estimate.estimatedDuration;
+                        remainingTime = estimate.estimatedDuration;
+                    }
+                    
+                } else if (event.status === 'COMPLETED') {
+                    testCaseStatus = 'completed';
+                    testCaseProgress = 100;
+                    
+                    // Сохраняем запись в историю и вычисляем время генерации
+                    let generationDurationMs: number | null = null;
+                    if (existingState?.startedAt) {
+                        generationDurationMs = now - existingState.startedAt;
+                        saveRecord({
+                            testCaseId: event.testCaseId,
+                            projectId: projectId,
+                            duration: generationDurationMs,
+                            timestamp: now,
+                            success: true,
+                        });
+                    }
+                    
+                    const newState: TestCaseEnrichmentState = {
+                      status: 'completed',
+                      progress: 100,
+                      message: event.message || 'Завершено',
+                      testCaseTitle: event.testCaseTitle || existingState?.testCaseTitle || '',
+                      startedAt: existingState?.startedAt ?? null,
+                      estimatedDuration: null,
+                      remainingTime: null,
+                      indeterminate: false,
+                      noTransition: false,
+                      generationDurationMs,
+                      isPersisted: true,
+                      sessionId: event.sessionId || existingState?.sessionId || null,
+                    };
+                    newMap.set(event.testCaseId, newState);
+                    return newMap;
+                } else if (event.status === 'FAILED') {
+                    testCaseStatus = 'failed';
+                    testCaseProgress = 100;
+                    
+                    // Сохраняем неудачную запись тоже
+                    let generationDurationMs: number | null = null;
+                    if (existingState?.startedAt) {
+                        generationDurationMs = now - existingState.startedAt;
+                        saveRecord({
+                            testCaseId: event.testCaseId,
+                            projectId: projectId,
+                            duration: generationDurationMs,
+                            timestamp: now,
+                            success: false,
+                        });
+                    }
+                    
+                    // Сохраняем состояние с флагом isPersisted
+                    const newState: TestCaseEnrichmentState = {
+                      status: 'failed',
+                      progress: 100,
+                      message: event.message || 'Ошибка',
+                      testCaseTitle: event.testCaseTitle || existingState?.testCaseTitle || '',
+                      startedAt: existingState?.startedAt ?? null,
+                      estimatedDuration: null,
+                      remainingTime: null,
+                      indeterminate: false,
+                      noTransition: false,
+                      generationDurationMs,
+                      isPersisted: true,
+                      sessionId: event.sessionId || existingState?.sessionId || null,
+                    };
+                    newMap.set(event.testCaseId, newState);
+                    return newMap;
+                } else {
+                    testCaseStatus = 'idle';
+                    testCaseProgress = 0;
+                }
+                
+                const newState: TestCaseEnrichmentState = {
+                  status: testCaseStatus,
+                  progress: testCaseProgress,
+                  message: event.message,
+                  testCaseTitle: event.testCaseTitle || existingState?.testCaseTitle || '',
+                  startedAt: startedAt ?? existingState?.startedAt ?? null,
+                  estimatedDuration: estimatedDuration ?? existingState?.estimatedDuration ?? null,
+                  remainingTime: (remainingTime && remainingTime > 0) ? remainingTime : (existingState?.remainingTime ?? null),
+                  indeterminate,
+                  noTransition: testCaseStatus === 'queued',
+                  generationDurationMs: null,
+                  isPersisted: false,
+                  sessionId: event.sessionId || existingState?.sessionId || null,
+                };
+                newMap.set(event.testCaseId, newState);
+            }
+            
+            return newMap;
+        });
+    }, [estimateDuration, saveRecord, projectId]);
+
+    // Подписка на SSE события обогащения
+    useEnrichmentProgress({
+        projectId,
+        onEvent: handleEnrichmentEvent,
+        onSessionCompleted: (event) => {
+            // Обновляем данные после завершения сессии
+            queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            
+            // Очищаем detailingIds после завершения сессии
+            setDetailingIds(prev => {
+                const newSet = new Set(prev);
+                newSet.clear();
+                return newSet;
+            });
+            
+            // После завершения сессии очищаем все состояния обогащения
+            // Зелёная рамка и сообщение "Детализация завершена" не должны отображаться
+            setTimeout(() => {
+                setEnrichmentStates(new Map());
+            }, 100);
+        },
         enabled: !!projectId,
     });
 
@@ -181,23 +501,49 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const selectedCount = selectedIds.size;
 
     const enrichMutation = useMutation({
-        mutationFn: (ids: string[]) => api.enrichTestCases(ids),
+        mutationFn: (ids: string[]) => api.enrichTestCases(ids, projectId),
         onSuccess: (result, ids) => {
             toast.success(`Обогащение запущено для ${ids.length} тест-кейсов`);
+            
+            // Сохраняем ID сессии из результата (если есть) или генерируем новый
+            const sessionId = result?.sessionId || `session-${Date.now()}`;
+            activeSessionIdRef.current = sessionId;
+            console.log('[Enrichment] Active session set:', sessionId);
+            
+            // Устанавливаем начальный статус "queued" для всех выбранных тест-кейсов
             setDetailingIds(prev => {
                 const newSet = new Set(prev);
                 ids.forEach(id => newSet.add(id));
                 return newSet;
             });
-            clearSelection();
-            setTimeout(() => {
-                queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-                setDetailingIds(prev => {
-                    const newSet = new Set(prev);
-                    ids.forEach(id => newSet.delete(id));
-                    return newSet;
+            
+            // Получаем прогноз времени
+            const estimate = estimateDuration();
+            
+            // Устанавливаем состояние enrichmentStates для всех выбранных
+            setEnrichmentStates(prev => {
+                const newMap = new Map(prev);
+                ids.forEach(id => {
+                    const testCase = testCases.find(tc => tc.id === id);
+                    newMap.set(id, {
+                        status: 'queued',
+                        progress: 0,
+                        message: 'Добавлен в очередь на детализацию',
+                        testCaseTitle: testCase?.title || '',
+                        startedAt: null,
+                        estimatedDuration: estimate.estimatedDuration,
+                        remainingTime: null,
+                        indeterminate: false,
+                        noTransition: true,
+                        generationDurationMs: null,
+                        isPersisted: false,
+                        sessionId: sessionId,
+                    });
                 });
-            }, 5000);
+                return newMap;
+            });
+            
+            clearSelection();
         },
         onError: (error: Error) => {
             toast.error(`Ошибка обогащения: ${error.message}`);
@@ -214,6 +560,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onSuccess: () => {
             toast.success('Тест-кейс удален');
             queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
         },
         onError: (error: Error) => {
             toast.error(`Ошибка удаления: ${error.message}`);
@@ -227,6 +574,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onSuccess: () => {
             toast.success(`Удалено ${selectedCount} тест-кейсов`);
             queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
             clearSelection();
         },
         onError: (error: Error) => {
@@ -239,6 +587,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onSuccess: () => {
             toast.success('Тест-кейс скопирован');
             queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
         },
         onError: (error: Error) => {
             toast.error(`Ошибка копирования: ${error.message}`);
@@ -252,6 +601,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         onSuccess: () => {
             toast.success(`Скопировано ${selectedCount} тест-кейсов`);
             queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
             clearSelection();
         },
         onError: (error: Error) => {
@@ -279,6 +629,21 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         if (confirm(`Удалить ${selectedCount} выбранных тест-кейсов? Это действие нельзя отменить.`)) {
             bulkDeleteMutation.mutate(Array.from(selectedIds));
         }
+    };
+
+    // Массовое удаление из контекстного меню (с одним подтверждением)
+    const handleBulkDelete = async (testCases: TestCase[]) => {
+        const count = testCases.length;
+        if (confirm(`Удалить ${count} выбранных тест-кейсов? Это действие нельзя отменить.`)) {
+            const ids = testCases.map(tc => tc.id);
+            bulkDeleteMutation.mutate(ids);
+        }
+    };
+
+    // Массовое клонирование из контекстного меню
+    const handleBulkClone = async (testCases: TestCase[]) => {
+        const ids = testCases.map(tc => tc.id);
+        bulkCloneMutation.mutate(ids);
     };
 
     const isLoading = isTestCasesLoading || deleteMutation.isPending || bulkDeleteMutation.isPending;
@@ -377,6 +742,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                             detailingIds={detailingIds}
+                            enrichmentStates={enrichmentStates}
                             onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
                         />
                     </div>
@@ -387,6 +753,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                             onClone={handleClone}
                             onDelete={handleDelete}
+                            onBulkClone={handleBulkClone}
+                            onBulkDelete={handleBulkDelete}
                             selectedIds={selectedIds}
                             onSelectRow={selectRow}
                             onSelectAll={selectAll}
@@ -394,6 +762,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             isAllSelected={isAllSelected}
                             isIndeterminate={isIndeterminate}
                             detailingIds={detailingIds}
+                            enrichmentStates={enrichmentStates}
                             onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
                         />
                     </div>

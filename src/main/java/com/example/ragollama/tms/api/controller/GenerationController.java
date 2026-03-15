@@ -99,10 +99,11 @@ public class GenerationController {
             @RequestBody EnrichTestCasesRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        log.info("Enriching {} test cases", request.testCaseIds().size());
+        log.info("Enriching {} test cases for project {}", request.testCaseIds().size(), request.projectId());
 
         AgentContext context = AgentContext.builder()
                 .input("testCaseIds", request.testCaseIds())
+                .input("projectId", request.projectId())
                 .input("skillName", "test-case-enrichment")
                 .build();
 
@@ -113,7 +114,7 @@ public class GenerationController {
     /**
      * Request для обогащения тест-кейсов.
      */
-    public record EnrichTestCasesRequest(List<String> testCaseIds) {}
+    public record EnrichTestCasesRequest(List<String> testCaseIds, String projectId) {}
 
     // ==================== Helper Methods ====================
 

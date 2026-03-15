@@ -22,6 +22,8 @@ export const TableRow = <T,>({
   onEdit,
   onClone,
   onDelete,
+  onBulkClone,
+  onBulkDelete,
   renderActions,
   getItemId,
   isDetailing,
@@ -29,6 +31,8 @@ export const TableRow = <T,>({
   onMouseDown,
   onMouseEnter,
   onAuxClick,
+  selectedIds,
+  selectedItems,
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -37,23 +41,54 @@ export const TableRow = <T,>({
   // Найти первую колонку с данными (после чекбокса)
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
 
+  // Определяем, есть ли множественное выделение
+  const hasMultipleSelection = selectedIds && selectedIds.size > 1 && isSelected;
+  const selectedCount = selectedIds?.size ?? 0;
+
   const handleEdit = useCallback(() => {
     onEdit?.(item);
   }, [item, onEdit]);
 
   const handleClone = useCallback(() => {
-    onClone?.(item);
-  }, [item, onClone]);
+    // Если выделено несколько элементов и есть массовый обработчик - используем его
+    if (hasMultipleSelection && selectedItems && onBulkClone) {
+      onBulkClone(selectedItems);
+    } else if (hasMultipleSelection && selectedItems && onClone) {
+      // Fallback: вызываем для каждого элемента отдельно
+      selectedItems.forEach(selectedItem => onClone?.(selectedItem));
+    } else {
+      onClone?.(item);
+    }
+  }, [item, onClone, onBulkClone, hasMultipleSelection, selectedItems]);
 
   const handleDelete = useCallback(() => {
-    onDelete?.(item);
-  }, [item, onDelete]);
+    // Если выделено несколько элементов и есть массовый обработчик - используем его
+    if (hasMultipleSelection && selectedItems && onBulkDelete) {
+      onBulkDelete(selectedItems);
+    } else if (hasMultipleSelection && selectedItems && onDelete) {
+      // Fallback: вызываем для каждого элемента отдельно
+      selectedItems.forEach(selectedItem => onDelete?.(selectedItem));
+    } else {
+      onDelete?.(item);
+    }
+  }, [item, onDelete, onBulkDelete, hasMultipleSelection, selectedItems]);
 
   // Пункты контекстного меню
   const contextMenuItems: ContextMenuItem[] = [
     { key: 'edit', label: 'Редактировать', icon: <Pencil size={14} />, onClick: handleEdit },
-    ...(onClone ? [{ key: 'clone', label: 'Клонировать', icon: <Copy size={14} />, onClick: handleClone }] : []),
-    { key: 'delete', label: 'Удалить', icon: <Trash2 size={14} />, onClick: handleDelete, variant: 'danger' as const },
+    ...(onClone ? [{ 
+      key: 'clone', 
+      label: hasMultipleSelection ? `Клонировать (${selectedCount})` : 'Клонировать', 
+      icon: <Copy size={14} />, 
+      onClick: handleClone 
+    }] : []),
+    { 
+      key: 'delete', 
+      label: hasMultipleSelection ? `Удалить (${selectedCount})` : 'Удалить', 
+      icon: <Trash2 size={14} />, 
+      onClick: handleDelete, 
+      variant: 'danger' as const 
+    },
   ];
 
   // Обработчик mouseDown для drag selection
@@ -75,7 +110,7 @@ export const TableRow = <T,>({
     <ContextMenu items={contextMenuItems}>
       <div
         ref={rowRef}
-        className={`${styles.tableRow} ${isSelected ? styles.selected : ''}`}
+        className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.processing : ''}`}
         onMouseDown={handleMouseDown}
         onMouseEnter={handleMouseEnter}
         onAuxClick={handleAuxClick}
@@ -117,7 +152,7 @@ export const TableRow = <T,>({
           return (
             <div
               key={col.key}
-              className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''}`}
+              className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               style={{ width: col.width }}
             >
               {col.render ? col.render(item, col) : String((item as Record<string, unknown>)[col.key] ?? '')}

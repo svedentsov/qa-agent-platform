@@ -116,4 +116,14 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
     @Query("SELECT COUNT(*) FROM test_cases WHERE source_id = :sourceId")
     Mono<Long> countBySourceId(@Param("sourceId") UUID sourceId);
+
+    /**
+     * Сбрасывает прогресс детализации для указанных тест-кейсов.
+     * Используется перед началом обогащения.
+     *
+     * @param testCaseIds список ID тест-кейсов
+     * @return количество обновлённых записей
+     */
+    @Query("UPDATE test_cases SET progress = 0, updated_at = NOW() WHERE id = ANY(:testCaseIds)")
+    Mono<Integer> resetProgressByIds(@Param("testCaseIds") UUID[] testCaseIds);
 }

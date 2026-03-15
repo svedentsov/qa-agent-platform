@@ -164,6 +164,7 @@ export interface TestCase {
   inputTokens?: number;
   outputTokens?: number;
   generationDurationMs?: number;
+  progress?: number; // Прогресс детализации/обогащения (0-100)
   createdBy: string;
   createdAt: string;
   updatedBy?: string;
@@ -325,6 +326,8 @@ export interface AgentExecution {
   result?: Record<string, unknown>;
   durationMs: number;
   completedAt?: string;
+  /** ID сессии обогащения (для отслеживания прогресса) */
+  sessionId?: string;
 }
 
 export interface AgentAction {

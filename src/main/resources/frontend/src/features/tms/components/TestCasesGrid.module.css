@@ -54,19 +54,104 @@
     box-shadow: inset 3px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary)), 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+/* Статусы обогащения для карточек */
+.itemCard.queued {
+    border-left: 3px solid hsl(var(--muted-foreground));
+    animation: cardPulse 2s ease-in-out infinite;
+}
+
+.itemCard.processing {
+    border-left: 3px solid hsl(var(--primary));
+    animation: cardGlow 1.5s ease-in-out infinite;
+}
+
+.itemCard.completed {
+    border-left: 3px solid hsl(142 76% 36%);
+}
+
+.itemCard.failed {
+    border-left: 3px solid hsl(0 84% 60%);
+    animation: cardBlink 0.8s ease-in-out infinite;
+}
+
+@keyframes cardPulse {
+    0%, 100% { 
+        opacity: 1; 
+    }
+    50% { 
+        opacity: 0.7; 
+    }
+}
+
+@keyframes cardGlow {
+    0%, 100% { 
+        box-shadow: 0 0 4px hsl(var(--primary) / 0.2);
+    }
+    50% { 
+        box-shadow: 0 0 12px hsl(var(--primary) / 0.4);
+    }
+}
+
+@keyframes cardBlink {
+    0%, 100% { 
+        opacity: 1; 
+    }
+    50% { 
+        opacity: 0.5; 
+    }
+}
+
+/* Иконка статуса */
+.statusIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.statusIconSpin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Строка заголовка с иконкой */
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+}
+
+/* Сообщение об обогащении */
+.enrichmentMessage {
+    font-size: 12px;
+    margin-top: 4px;
+    padding: 4px 8px;
+    background: hsl(var(--secondary) / 0.3);
+    border-radius: var(--radius);
+    animation: messageFade 0.3s ease-out;
+}
+
+@keyframes messageFade {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 .detailingSpinner {
     animation: spin 1s linear infinite;
     color: hsl(var(--primary));
     flex-shrink: 0;
-}
-
-@keyframes spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
 }
 
 /* Item Content */

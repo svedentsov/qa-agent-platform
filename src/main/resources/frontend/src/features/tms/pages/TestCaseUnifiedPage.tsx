@@ -191,6 +191,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       setTestCaseFormDirty(false); // Сбрасываем флаг изменений в store
       setIsDirty(false); // Сбрасываем локальный флаг isDirty
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
       // Переход на страницу редактирования созданного тест-кейса
       if (newTestCase?.id) {
         navigate(`/tms/${newTestCase.id}/edit`);
@@ -214,6 +215,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       setIsDirty(false); // Сбрасываем локальный флаг isDirty
       queryClient.invalidateQueries({ queryKey: ['testCase', testCaseId] });
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     },
     onError: (error: Error) => {
       toast.error(`Ошибка обновления: ${error.message}`);

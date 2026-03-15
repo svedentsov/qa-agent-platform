@@ -15,6 +15,8 @@ export const DataTable = <T,>({
   onEdit,
   onClone,
   onDelete,
+  onBulkClone,
+  onBulkDelete,
   onAuxClick,
   selectedIds: externalSelectedIds,
   onSelectRow,
@@ -172,6 +174,12 @@ export const DataTable = <T,>({
     return null;
   };
 
+  // Получаем выбранные элементы для массовых операций
+  const selectedItems = useMemo(() => {
+    if (!selectedIds || selectedIds.size === 0) return [];
+    return sortedData.filter(item => selectedIds.has(getItemId(item)));
+  }, [selectedIds, sortedData, getItemId]);
+
   // Вычисляем состояние "все выбраны"
   const isAllSelected = externalIsAllSelected ?? (selectedIds.size === sortedData.length && sortedData.length > 0);
   const isIndeterminate = externalIsIndeterminate ?? (selectedIds.size > 0 && selectedIds.size < sortedData.length);
@@ -225,6 +233,8 @@ export const DataTable = <T,>({
                 onEdit={onEdit}
                 onClone={onClone}
                 onDelete={onDelete}
+                onBulkClone={onBulkClone}
+                onBulkDelete={onBulkDelete}
                 onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
                 renderActions={renderActions}
                 getItemId={getItemId}
@@ -232,6 +242,8 @@ export const DataTable = <T,>({
                 isDragSelecting={isDragSelecting}
                 onMouseDown={handleRowMouseDown(itemId)}
                 onMouseEnter={handleRowMouseEnter(itemId)}
+                selectedIds={selectedIds}
+                selectedItems={selectedItems}
               />
             );
           })}

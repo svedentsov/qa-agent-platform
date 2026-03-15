@@ -30,11 +30,23 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
   const [selectedRun, setSelectedRun] = useState<TestRun | null>(null);
   const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
   
-  // Используем внешний state если он передан, иначе внутренний
-  const isCreateModalOpen = externalIsCreateModalOpen ?? internalIsCreateModalOpen;
-  const setIsCreateModalOpen = onCloseCreateModal 
-    ? (open: boolean) => { if (!open) onCloseCreateModal(); }
-    : setInternalIsCreateModalOpen;
+  // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
+  useEffect(() => {
+    if (externalIsCreateModalOpen) {
+      setInternalIsCreateModalOpen(true);
+    }
+  }, [externalIsCreateModalOpen]);
+  
+  // Используем внутренний state для управления модальным окном
+  const isCreateModalOpen = internalIsCreateModalOpen;
+  
+  // Функция для закрытия модального окна
+  const handleCloseCreateModal = () => {
+    setInternalIsCreateModalOpen(false);
+    if (onCloseCreateModal) {
+      onCloseCreateModal();
+    }
+  };
   
   // Fetch runs
   const { data: runs = [], isLoading } = useQuery({
@@ -290,6 +302,15 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
               />
             </>
           }
+          right={
+            <button
+              className={styles.primaryBtn}
+              onClick={() => setInternalIsCreateModalOpen(true)}
+            >
+              <Plus size={16} />
+              Создать прогон
+            </button>
+          }
         />
 
         {/* Runs Table */}
@@ -298,7 +319,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
             <p>У вас пока нет тестовых прогонов. Создайте первый прогон для выполнения тестов.</p>
             <button
               className={styles.primaryBtn}
-              onClick={() => setIsCreateModalOpen(true)}
+              onClick={() => setInternalIsCreateModalOpen(true)}
               style={{ marginTop: '1rem' }}
             >
               <Plus size={16} />
@@ -328,9 +349,9 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
       {isCreateModalOpen && (
         <CreateRunModal
           projectId={projectId}
-          onClose={() => setIsCreateModalOpen(false)}
+          onClose={handleCloseCreateModal}
           onSuccess={() => {
-            setIsCreateModalOpen(false);
+            handleCloseCreateModal();
             queryClient.invalidateQueries({ queryKey: ['testRuns', projectId] });
           }}
         />

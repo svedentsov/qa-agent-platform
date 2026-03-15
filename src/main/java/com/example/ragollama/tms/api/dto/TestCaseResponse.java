@@ -28,6 +28,7 @@ public record TestCaseResponse(
         Long inputTokens,
         Long outputTokens,
         Long generationDurationMs,
+        Integer progress,
         String createdBy,
         OffsetDateTime createdAt,
         String updatedBy,

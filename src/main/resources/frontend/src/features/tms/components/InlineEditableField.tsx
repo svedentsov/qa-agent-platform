@@ -91,17 +91,6 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
     setCurrentValue(value);
   }, [value]);
 
-  // Вычисляем позицию dropdown при открытии
-  useEffect(() => {
-    if (isOpen && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setDropdownPosition({
-        top: rect.bottom + 4,
-        left: rect.left,
-      });
-    }
-  }, [isOpen]);
-
   // Закрытие при клике вне
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -128,6 +117,14 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
     e?.stopPropagation();
     e?.preventDefault();
     if (!disabled && !isLoading) {
+      // Вычисляем позицию ДО открытия dropdown, чтобы избежать мелькания в левом верхнем углу
+      if (triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect();
+        setDropdownPosition({
+          top: rect.bottom + 4,
+          left: rect.left,
+        });
+      }
       setIsOpen((prev) => !prev);
     }
   }, [disabled, isLoading]);

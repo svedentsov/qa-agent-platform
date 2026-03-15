@@ -1,5 +1,5 @@
 import React from 'react';
-import { MoreVertical, Pencil, Trash2, Copy, Loader2 } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Copy } from 'lucide-react';
 import { DropdownMenu } from '../molecules';
 import type { DropdownItem } from '../molecules';
 import styles from '../styles/Menu.module.css';
@@ -48,20 +48,8 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
   onClone,
   onDelete,
   items: customItems,
-  isDetailing,
   className,
 }) => {
-  // Если идёт детализация, показываем спиннер
-  if (isDetailing) {
-    return (
-      <div className={`${styles.rowActionsMenu} ${className || ''}`}>
-        <span className={styles.rowActionsMenuSpinner}>
-          <Loader2 size={16} />
-        </span>
-      </div>
-    );
-  }
-
   // Стандартные пункты меню
   const defaultItems: DropdownItem[] = [
     {

@@ -374,6 +374,7 @@ public class TestCasePersistenceService {
                     .inputTokens(inputTokens)
                     .outputTokens(outputTokens)
                     .generationDurationMs(generationDurationMs)
+                    .progress(100) // Детализированный тест-кейс полностью готов
                     .createdBy(createdBy != null ? createdBy : "test-case-detail-skill")
                     .createdAt(now)
                     .updatedAt(now)
@@ -486,13 +487,34 @@ public class TestCasePersistenceService {
                                         + generationDurationMs);
                     }
 
+                    // Устанавливаем прогресс = 100% при завершении обогащения
+                    testCase.setProgress(100);
+
                     testCase.setUpdatedAt(OffsetDateTime.now());
                     return testCase;
                 })
                 .flatMap(testCaseRepository::save)
-                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms)", 
+                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)", 
                         saved.getTitle(), inputTokens, outputTokens, generationDurationMs))
                 .doOnError(e -> log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage()));
+    }
+
+    /**
+     * Сбрасывает прогресс детализации для указанных тест-кейсов.
+     * Используется перед началом обогащения.
+     *
+     * @param testCaseIds список ID тест-кейсов
+     * @return количество обновлённых записей
+     */
+    public Mono<Integer> resetProgress(List<UUID> testCaseIds) {
+        if (testCaseIds == null || testCaseIds.isEmpty()) {
+            return Mono.just(0);
+        }
+
+        log.info("Сброс прогресса для {} тест-кейсов", testCaseIds.size());
+        UUID[] idsArray = testCaseIds.toArray(new UUID[0]);
+        return testCaseRepository.resetProgressByIds(idsArray)
+                .doOnSuccess(count -> log.info("Сброшен прогресс для {} тест-кейсов", count));
     }
 
     /**

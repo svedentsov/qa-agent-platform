@@ -78,6 +78,10 @@ export interface TableRowProps<T = unknown> {
   onEdit?: (item: T) => void;
   onClone?: (item: T) => void;
   onDelete?: (item: T) => void;
+  /** Массовое клонирование выбранных элементов */
+  onBulkClone?: (items: T[]) => void;
+  /** Массовое удаление выбранных элементов */
+  onBulkDelete?: (items: T[]) => void;
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
   isDetailing?: boolean;
@@ -87,6 +91,9 @@ export interface TableRowProps<T = unknown> {
   onMouseEnter?: (e: React.MouseEvent) => void;
   // Middle click handler
   onAuxClick?: (e: React.MouseEvent) => void;
+  // Selected items for bulk operations
+  selectedIds?: Set<string>;
+  selectedItems?: T[];
 }
 
 export interface TableColumnSettingsProps {
@@ -122,6 +129,10 @@ export interface DataTableProps<T = unknown> {
   onEdit?: (item: T) => void;
   onClone?: (item: T) => void;
   onDelete?: (item: T) => void;
+  /** Массовое клонирование выбранных элементов */
+  onBulkClone?: (items: T[]) => void;
+  /** Массовое удаление выбранных элементов */
+  onBulkDelete?: (items: T[]) => void;
   /** Обработчик клика средней кнопкой мыши (открытие в новой вкладке) */
   onAuxClick?: (item: T) => void;
   selectedIds?: Set<string>;

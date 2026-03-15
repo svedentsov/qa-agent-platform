@@ -4,6 +4,7 @@ import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.api.dto.TestCaseStep;
+import com.example.ragollama.tms.application.service.EnrichmentProgressService;
 import com.example.ragollama.tms.application.service.TestCasePersistenceService;
 import com.example.ragollama.tms.application.service.agents.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
@@ -46,6 +47,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
     private final JsonExtractorUtil jsonExtractorUtil;
     private final TestCaseRepository testCaseRepository;
     private final TestCasePersistenceService persistenceService;
+    private final EnrichmentProgressService progressService;
 
     @Override
     public String getName() {
@@ -73,8 +75,10 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
             return Mono.just(Result.error("DocumentLoaderTool not available"));
         }
 
+        String sessionId = context.sessionId();
+        
         return enrichTestCases(context, docLoaderTool)
-                .map(this::buildResult)
+                .map(testCases -> buildResult(testCases, sessionId))
                 .onErrorResume(e -> {
                     log.error("TestCaseEnrichmentSkill failed: {}", e.getMessage(), e);
                     return Mono.just(Result.error("Enrichment failed: " + e.getMessage()));
@@ -89,32 +93,132 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
             AgentTool<UUID, List<Document>> docLoaderTool) {
         
         List<UUID> testCaseIds = context.testCaseIds();
+        String sessionId = context.sessionId();
+        UUID projectId = context.projectId();
 
-        log.info("TestCaseEnrichmentSkill: обогащение {} тест-кейсов", testCaseIds.size());
+        log.info("TestCaseEnrichmentSkill: обогащение {} тест-кейсов (session={})", testCaseIds.size(), sessionId);
 
-        return Flux.fromIterable(testCaseIds)
-                .index()
-                .concatMap(tuple -> {
-                    long index = tuple.getT1();
-                    UUID testCaseId = tuple.getT2();
+        // Сбрасываем прогресс и запускаем сессию обогащения
+        return persistenceService.resetProgress(testCaseIds)
+                .doOnSuccess(count -> log.info("Сброшен прогресс для {} тест-кейсов", count))
+                .then(Mono.fromRunnable(() -> progressService.startEnrichmentSession(sessionId, projectId, testCaseIds)))
+                .thenMany(Flux.fromIterable(testCaseIds)
+                        .index()
+                        .concatMap(tuple -> {
+                            long index = tuple.getT1();
+                            UUID testCaseId = tuple.getT2();
 
-                    return enrichSingleTestCase(testCaseId, docLoaderTool, index + 1, testCaseIds.size())
-                            .timeout(java.time.Duration.ofMinutes(2))
-                            .doOnError(e -> log.error("[{}/{}] Ошибка при обработке {}: {}",
-                                    index + 1, testCaseIds.size(), testCaseId, e.getMessage()))
-                            .onErrorResume(e -> {
-                                log.warn("[{}/{}] Пропускаем тест-кейс {} из-за ошибки",
-                                        index + 1, testCaseIds.size(), testCaseId);
-                                return Mono.empty();
-                            });
-                })
+                            return enrichSingleTestCaseWithContext(testCaseId, docLoaderTool, index + 1, testCaseIds.size(), sessionId)
+                                    .timeout(java.time.Duration.ofMinutes(2))
+                                    .doOnError(e -> log.error("[{}/{}] Ошибка при обработке {}: {}",
+                                            index + 1, testCaseIds.size(), testCaseId, e.getMessage()))
+                                    .onErrorResume(e -> {
+                                        log.warn("[{}/{}] Пропускаем тест-кейс {} из-за ошибки",
+                                                index + 1, testCaseIds.size(), testCaseId);
+                                        // Отправляем событие ошибки
+                                        return testCaseRepository.findById(testCaseId)
+                                                .doOnNext(tc -> progressService.updateProgress(sessionId, testCaseId, tc.getTitle(), "FAILED"))
+                                                .then(Mono.empty());
+                                    });
+                        }))
                 .collectList()
                 .doOnNext(saved -> log.info("Успешно обогащено {} тест-кейсов из {}",
-                        saved.size(), testCaseIds.size()));
+                        saved.size(), testCaseIds.size()))
+                .doOnTerminate(() -> progressService.completeSession(sessionId));
     }
 
     /**
-     * Обогащает один тест-кейс.
+     * Обогащает один тест-кейс с отправкой событий прогресса.
+     * 
+     * Этапы прогресса:
+     * - 10%: Начало обработки
+     * - 25%: Документы загружены
+     * - 50%: Запрос к LLM отправлен
+     * - 75%: Ответ LLM получен, парсинг
+     * - 90%: Сохранение в БД
+     * - 100%: Завершено
+     */
+    private Mono<TestCase> enrichSingleTestCaseWithContext(
+            UUID testCaseId,
+            AgentTool<UUID, List<Document>> docLoaderTool,
+            long index,
+            long total,
+            String sessionId) {
+
+        return testCaseRepository.findById(testCaseId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
+                .flatMap(testCase -> {
+                    String testCaseTitle = testCase.getTitle();
+                    log.info("[{}/{}] Обработка тест-кейса: {} ('{}')", index, total, testCaseId, testCaseTitle);
+                    
+                    // Отправляем событие начала обработки (10%)
+                    progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "PROCESSING", 10);
+                    
+                    // Небольшая задержка для отображения начального прогресса
+                    return Mono.delay(java.time.Duration.ofMillis(100))
+                            .then(Mono.defer(() -> {
+                                // Загружаем связанные документы через Tool
+                                Mono<List<Document>> docsMono;
+                                if (docLoaderTool instanceof DocumentLoaderTool dlTool) {
+                                    docsMono = dlTool.execute(testCaseId, testCaseTitle);
+                                } else {
+                                    docsMono = docLoaderTool.execute(testCaseId);
+                                }
+                                return docsMono;
+                            }))
+                            .flatMap(documents -> {
+                                // Документы загружены (25%)
+                                progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "PROCESSING", 25);
+                                
+                                // Строим параметры для шаблона и вызываем LLM с retry
+                                Map<String, Object> templateParams = buildTemplateParams(testCase, documents);
+                                
+                                // Небольшая задержка перед вызовом LLM
+                                return Mono.delay(java.time.Duration.ofMillis(100))
+                                        .then(Mono.defer(() -> {
+                                            // Запрос к LLM отправлен (50%)
+                                            progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "PROCESSING", 50);
+                                            
+                                            // Измеряем время генерации
+                                            long startTime = System.currentTimeMillis();
+                                            return callLlmWithRetry(templateParams, testCaseTitle)
+                                                    .flatMap(result -> {
+                                                        long durationMs = System.currentTimeMillis() - startTime;
+                                                        
+                                                        // Ответ LLM получен, парсинг (75%)
+                                                        progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "PROCESSING", 75);
+                                                        
+                                                        if (result.data() == null) {
+                                                            log.info("[{}/{}] Тест-кейс '{}' не изменён (пустой ответ LLM после {} попыток)",
+                                                                    index, total, testCaseTitle, MAX_RETRIES);
+                                                            // Отправляем событие ошибки (без изменения)
+                                                            progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "FAILED");
+                                                            return Mono.just(testCase);
+                                                        }
+                                                        log.info("[{}/{}] Тест-кейс '{}': LLM call completed (tokens: {}/{}, duration: {}ms)", 
+                                                                index, total, testCaseTitle, result.inputTokens(), result.outputTokens(), durationMs);
+                                                        
+                                                        // Небольшая задержка перед сохранением
+                                                        return Mono.delay(java.time.Duration.ofMillis(100))
+                                                                .then(Mono.defer(() -> {
+                                                                    // Сохранение в БД (90%)
+                                                                    progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "PROCESSING", 90);
+                                                                    
+                                                                    return persistenceService.updateTestCaseWithTokensAndDuration(
+                                                                            testCaseId, result.data(), result.inputTokens(), result.outputTokens(), durationMs)
+                                                                            .doOnSuccess(saved -> {
+                                                                                // Отправляем событие успешного завершения (100%)
+                                                                                progressService.updateProgress(sessionId, testCaseId, testCaseTitle, "COMPLETED");
+                                                                            });
+                                                                }));
+                                                    });
+                                        }));
+                            });
+                });
+    }
+
+    /**
+     * Обогащает один тест-кейс (без отправки событий прогресса).
      */
     private Mono<TestCase> enrichSingleTestCase(
             UUID testCaseId,
@@ -129,7 +233,6 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     log.info("[{}/{}] Обработка тест-кейса: {} ('{}')", index, total, testCaseId, testCaseTitle);
                     
                     // Загружаем связанные документы через Tool
-                    // Используем DocumentLoaderTool с названием для логирования
                     Mono<List<Document>> docsMono;
                     if (docLoaderTool instanceof DocumentLoaderTool dlTool) {
                         docsMono = dlTool.execute(testCaseId, testCaseTitle);
@@ -138,9 +241,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     }
                     
                     return docsMono.flatMap(documents -> {
-                                // Строим параметры для шаблона и вызываем LLM с retry
                                 Map<String, Object> templateParams = buildTemplateParams(testCase, documents);
-                                // Измеряем время генерации
                                 long startTime = System.currentTimeMillis();
                                 return callLlmWithRetry(templateParams, testCaseTitle)
                                         .flatMap(result -> {
@@ -357,7 +458,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
     // ==================== Result Building ====================
 
-    private Result buildResult(List<TestCase> testCases) {
+    private Result buildResult(List<TestCase> testCases, String sessionId) {
         if (testCases == null) {
             testCases = List.of();
         }
@@ -373,7 +474,8 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                 null,
                 testCaseIds,
                 testCases.size(),
-                summary
+                summary,
+                sessionId
         );
     }
 
@@ -383,13 +485,22 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
      * Контекст для обогащения тест-кейсов.
      */
     public record Context(
-            List<UUID> testCaseIds
+            List<UUID> testCaseIds,
+            String sessionId,
+            UUID projectId
     ) {
         /**
          * Создаёт контекст из списка ID тест-кейсов.
          */
         public static Context fromIds(List<UUID> testCaseIds) {
-            return new Context(testCaseIds);
+            return new Context(testCaseIds, UUID.randomUUID().toString(), null);
+        }
+
+        /**
+         * Создаёт контекст с указанием проекта.
+         */
+        public static Context fromIdsWithProject(List<UUID> testCaseIds, UUID projectId) {
+            return new Context(testCaseIds, UUID.randomUUID().toString(), projectId);
         }
 
         /**
@@ -404,7 +515,16 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
             List<UUID> testCaseIds = idsStr.stream()
                     .map(UUID::fromString)
                     .toList();
-            return new Context(testCaseIds);
+            
+            String sessionId = (String) map.get("sessionId");
+            if (sessionId == null || sessionId.isBlank()) {
+                sessionId = UUID.randomUUID().toString();
+            }
+            
+            String projectIdStr = (String) map.get("projectId");
+            UUID projectId = projectIdStr != null ? UUID.fromString(projectIdStr) : null;
+            
+            return new Context(testCaseIds, sessionId, projectId);
         }
     }
 
@@ -416,13 +536,21 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
             String error,
             List<UUID> testCaseIds,
             int count,
-            String summary
+            String summary,
+            String sessionId
     ) {
         /**
          * Создаёт результат с ошибкой.
          */
         public static Result error(String error) {
-            return new Result(false, error, List.of(), 0, "Ошибка: " + error);
+            return new Result(false, error, List.of(), 0, "Ошибка: " + error, null);
+        }
+
+        /**
+         * Создаёт результат с sessionId.
+         */
+        public static Result withSession(boolean success, List<UUID> testCaseIds, int count, String summary, String sessionId) {
+            return new Result(success, null, testCaseIds, count, summary, sessionId);
         }
 
         /**

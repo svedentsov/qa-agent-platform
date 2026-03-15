@@ -1,7 +1,7 @@
 // Table Components - Atomic Design
 // Organisms
 export { DataTable } from './DataTable';
-export type { DataTableProps, ColumnDef, SortState } from './types';
+export type { DataTableProps, ColumnDef, SortState, GenerationRowConfig } from './types';
 
 // Molecules
 export { TableHeader } from './molecules/TableHeader';
@@ -9,7 +9,7 @@ export { TableRow } from './molecules/TableRow';
 export { TableColumnSettings } from './molecules/TableColumnSettings';
 export { ActionsMenu } from './molecules/ActionsMenu';
 export { MiniProgress } from './molecules/MiniProgress';
-export type { MiniProgressProps } from './molecules/MiniProgress';
+export type { MiniProgressProps, EnrichmentStatus } from './molecules/MiniProgress';
 
 // Atoms
 export { TableCheckbox } from './atoms/TableCheckbox';

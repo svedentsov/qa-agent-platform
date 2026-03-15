@@ -1,29 +1,262 @@
-import React from 'react';
+import React, { useState, useCallback, useRef, useLayoutEffect, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import styles from '../styles/Table.module.css';
+
+export type EnrichmentStatus = 'idle' | 'queued' | 'processing' | 'completed' | 'failed';
 
 export interface MiniProgressProps {
   value: number; // 0-100
   showValue?: boolean;
   className?: string;
+  status?: EnrichmentStatus;
+  animated?: boolean;
+  /** Показывать indeterminate-анимацию (бегущая полоска) */
+  indeterminate?: boolean;
+  /** Оставшееся время в миллисекундах */
+  remainingTime?: number;
+  /** Показывать текст статуса */
+  showStatusText?: boolean;
+  /** Кастомный текст статуса */
+  statusText?: string;
+  /** Отключить анимацию перехода (для мгновенного сброса в 0) */
+  noTransition?: boolean;
+}
+
+/**
+ * Форматирует оставшееся время для отображения
+ */
+function formatRemainingTime(ms: number): string {
+  if (ms <= 0) {
+    return 'почти готово';
+  }
+  
+  const seconds = Math.ceil(ms / 1000);
+  
+  if (seconds < 60) {
+    return `~${seconds} сек`;
+  }
+  
+  const minutes = Math.ceil(seconds / 60);
+  return `~${minutes} мин`;
 }
 
 export const MiniProgress: React.FC<MiniProgressProps> = ({
   value,
-  showValue = true,
+  showValue = false,
   className = '',
+  status = 'idle',
+  animated = false,
+  indeterminate = false,
+  remainingTime,
+  showStatusText = false,
+  statusText,
+  noTransition = false,
 }) => {
-  const clampedValue = Math.min(100, Math.max(0, value));
+  const [showTooltip, setShowTooltip] = useState(false);
+  const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipRoot = document.getElementById('tooltip-root');
+  
+  // Внутренняя анимация прогресса для плавного перехода
+  const [animatedValue, setAnimatedValue] = useState(value);
+  const animationRef = useRef<number | null>(null);
+  const prevValueRef = useRef(value);
+  
+  // Анимация прогресса при изменении value
+  useEffect(() => {
+    // Если noTransition или скачок больше 50% - мгновенное обновление
+    if (noTransition || Math.abs(value - animatedValue) > 50) {
+      setAnimatedValue(value);
+      prevValueRef.current = value;
+      return;
+    }
+    
+    // Если значение не изменилось - ничего не делаем
+    if (value === prevValueRef.current) return;
+    
+    // Отменяем предыдущую анимацию
+    if (animationRef.current !== null) {
+      cancelAnimationFrame(animationRef.current);
+    }
+    
+    const startValue = animatedValue;
+    const endValue = value;
+    const duration = 400; // 400мс на анимацию
+    const startTime = performance.now();
+    
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // Easing: ease-out
+      const eased = 1 - Math.pow(1 - progress, 2);
+      
+      const newValue = startValue + (endValue - startValue) * eased;
+      setAnimatedValue(newValue);
+      
+      if (progress < 1) {
+        animationRef.current = requestAnimationFrame(animate);
+      } else {
+        setAnimatedValue(endValue);
+        animationRef.current = null;
+      }
+    };
+    
+    animationRef.current = requestAnimationFrame(animate);
+    prevValueRef.current = value;
+    
+    return () => {
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [value, noTransition, animatedValue]);
+  
+  const clampedValue = Math.min(100, Math.max(0, animatedValue));
+  
+  // Определяем классы для прогресс-бара
+  const progressClasses = useMemo(() => {
+    const classes = [styles.miniProgressFill];
+    
+    if (noTransition) {
+      classes.push(styles.noTransition);
+    }
+    
+    // Для queued - пульсация
+    if (status === 'queued') {
+      classes.push(styles.progressQueued);
+    } else if (indeterminate) {
+      // Сине-фиолетовый градиент для генерации (Gemini-style)
+      classes.push(styles.progressGenerating);
+    } else if (status === 'processing') {
+      classes.push(styles.progressAnimated);
+    }
+    
+    if (status === 'completed') {
+      classes.push(styles.progressCompleted);
+    } else if (status === 'failed') {
+      classes.push(styles.progressFailed);
+    }
+    
+    return classes.join(' ');
+  }, [indeterminate, status, noTransition]);
+
+  // Текст статуса
+  const displayStatusText = useMemo(() => {
+    if (statusText) return statusText;
+    
+    switch (status) {
+      case 'queued':
+        return 'В очереди';
+      case 'processing':
+        // Показываем время только если оно валидно (> 1000ms)
+        if (remainingTime && remainingTime > 1000) {
+          return `Генерация... ${formatRemainingTime(remainingTime)}`;
+        }
+        return 'Генерация...';
+      case 'completed':
+        return 'Готово';
+      case 'failed':
+        return 'Ошибка';
+      default:
+        return '';
+    }
+  }, [status, statusText, remainingTime]);
+
+  const calculatePosition = useCallback(() => {
+    if (!containerRef.current || !tooltipRef.current) return;
+    
+    const triggerRect = containerRef.current.getBoundingClientRect();
+    const tooltipRect = tooltipRef.current.getBoundingClientRect();
+    const space = 8;
+    
+    // Позиционируем сверху по центру
+    let top = triggerRect.top - tooltipRect.height - space;
+    let left = triggerRect.left + (triggerRect.width - tooltipRect.width) / 2;
+    
+    // Проверяем границы экрана
+    if (left < space) left = space;
+    if (left + tooltipRect.width > window.innerWidth - space) {
+      left = window.innerWidth - tooltipRect.width - space;
+    }
+    if (top < space) {
+      // Если не помещается сверху, показываем снизу
+      top = triggerRect.bottom + space;
+    }
+    if (top + tooltipRect.height > window.innerHeight - space) {
+      top = triggerRect.top - tooltipRect.height - space;
+    }
+    
+    setTooltipPos({ top, left });
+  }, []);
+
+  const handleMouseEnter = useCallback(() => {
+    setShowTooltip(true);
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    setShowTooltip(false);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (showTooltip) {
+      calculatePosition();
+    }
+  }, [showTooltip, calculatePosition]);
+
+  // Контент тултипа
+  const tooltipContent = (
+    <div className={styles.progressTooltipContent}>
+      {indeterminate ? (
+        <span>{displayStatusText || 'Обработка...'}</span>
+      ) : (
+        <span>Прогресс: {Math.round(clampedValue)}%</span>
+      )}
+      {remainingTime && remainingTime > 1000 && status === 'processing' && (
+        <span className={styles.progressTooltipTime}>
+          Осталось: {formatRemainingTime(remainingTime)}
+        </span>
+      )}
+    </div>
+  );
 
   return (
-    <div className={`${styles.miniProgress} ${className}`}>
+    <div 
+      ref={containerRef}
+      className={`${styles.miniProgress} ${className}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       <div className={styles.miniProgressBar}>
-        <div
-          className={styles.miniProgressFill}
-          style={{ width: `${clampedValue}%` }}
-        />
+        {indeterminate ? (
+          <div className={progressClasses} />
+        ) : (
+          <div
+            className={progressClasses}
+            style={{ width: `${clampedValue}%` }}
+          />
+        )}
       </div>
-      {showValue && (
+      
+      {showStatusText && displayStatusText && (
+        <span className={styles.progressStatusText}>{displayStatusText}</span>
+      )}
+      
+      {showValue && !indeterminate && (
         <span className={styles.passRateValue}>{clampedValue}%</span>
+      )}
+      
+      {tooltipRoot && createPortal(
+        <div
+          ref={tooltipRef}
+          className={`${styles.progressTooltipPortal} ${showTooltip ? styles.visible : ''}`}
+          style={{ top: tooltipPos.top, left: tooltipPos.left }}
+          role="tooltip"
+        >
+          {tooltipContent}
+        </div>,
+        tooltipRoot
       )}
     </div>
   );

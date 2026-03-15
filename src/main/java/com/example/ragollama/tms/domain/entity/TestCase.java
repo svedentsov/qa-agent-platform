@@ -86,6 +86,10 @@ public class TestCase {
     @Column("generation_duration_ms")
     private Long generationDurationMs = 0L;
 
+    @Builder.Default
+    @Column("progress")
+    private Integer progress = 0; // Прогресс детализации/обогащения (0-100)
+
     @Column("created_by")
     private String createdBy;
 

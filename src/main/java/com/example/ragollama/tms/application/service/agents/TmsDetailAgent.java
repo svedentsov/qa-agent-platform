@@ -103,6 +103,7 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
     private Object createTestCaseEnrichmentContext(AgentContext context) {
         @SuppressWarnings("unchecked")
         List<String> testCaseIdsStr = (List<String>) context.payload().get(TEST_CASE_IDS_KEY);
+        String projectIdStr = (String) context.payload().get(PROJECT_ID_KEY);
 
         if (testCaseIdsStr == null || testCaseIdsStr.isEmpty()) {
             throw new IllegalArgumentException("testCaseIds is required and cannot be empty");
@@ -112,9 +113,11 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
                 .map(UUID::fromString)
                 .toList();
 
-        log.info("TmsDetailAgent: режим ENRICHMENT для {} тест-кейсов", testCaseIds.size());
+        UUID projectId = projectIdStr != null ? UUID.fromString(projectIdStr) : null;
 
-        return TestCaseEnrichmentSkill.Context.fromIds(testCaseIds);
+        log.info("TmsDetailAgent: режим ENRICHMENT для {} тест-кейсов (projectId={})", testCaseIds.size(), projectId);
+
+        return TestCaseEnrichmentSkill.Context.fromIdsWithProject(testCaseIds, projectId);
     }
 
     /**

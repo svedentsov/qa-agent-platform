@@ -81,14 +81,40 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     // Reorder projects state - используем projects напрямую как начальное значение
     const [orderedProjects, setOrderedProjects] = useState<TestCaseProject[]>(() => [...projects]);
 
-    // Sync ordered projects with fetched projects только когда projects изменился
-    const prevProjectsLengthRef = useRef(projects.length);
+    // Ref для хранения предыдущих данных проектов (для сравнения)
+    const prevProjectsDataRef = useRef<string>('');
+
+    // Sync ordered projects with fetched projects когда projects изменился
     React.useEffect(() => {
-        // Обновляем только если изменилось количество или состав проектов
-        if (projects.length !== prevProjectsLengthRef.current || 
+        // Создаём уникальный ключ на основе ID и счётчиков тест-кейсов для обнаружения изменений
+        const projectsDataKey = projects
+            .map(p => `${p.id}:${p.totalTestCases}:${p.activeTestCases}:${p.draftTestCases}:${p.updatedAt}`)
+            .sort()
+            .join('|');
+
+        // Обновляем если:
+        // 1. Изменилось количество проектов
+        // 2. Изменились данные проектов (счётчики, updatedAt)
+        // 3. orderedProjects пуст, но projects есть
+        if (projectsDataKey !== prevProjectsDataRef.current ||
             (projects.length > 0 && orderedProjects.length === 0)) {
-            prevProjectsLengthRef.current = projects.length;
-            setOrderedProjects([...projects]);
+            prevProjectsDataRef.current = projectsDataKey;
+
+            // Если у пользователя есть свой порядок (orderedProjects не пуст),
+            // сохраняем порядок, но обновляем данные проектов
+            if (orderedProjects.length > 0 && projects.length === orderedProjects.length) {
+                // Создаём Map для быстрого поиска обновлённых данных
+                const projectsMap = new Map(projects.map(p => [p.id, p]));
+                // Обновляем данные в существующем порядке
+                const updatedOrdered = orderedProjects.map(op => {
+                    const updated = projectsMap.get(op.id);
+                    return updated || op;
+                });
+                setOrderedProjects(updatedOrdered);
+            } else {
+                // Если порядка нет или количество изменилось - берём новый список
+                setOrderedProjects([...projects]);
+            }
         }
     }, [projects]);
 

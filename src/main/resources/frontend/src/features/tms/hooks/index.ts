@@ -17,3 +17,6 @@ export { usePipelineEvents } from './usePipelineEvents';
 
 // Хук для работы с уведомлениями
 export { useNotifications } from './useNotifications';
+
+// Хук для анимации прогресса
+export { useAnimatedProgress, useAnimatedProgressMap } from './useAnimatedProgress';
