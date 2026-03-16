@@ -129,20 +129,6 @@ const AGENT_CONFIGS: AgentConfig[] = [
     ]
   },
   {
-    id: 'test-case-clustering',
-    name: 'Test Clustering',
-    description: 'Группирует тест-кейсы по семантической схожести',
-    icon: <FiLayers />,
-    level: 'L3',
-    category: 'Анализ',
-    requiresApproval: false,
-    resultType: 'CLUSTERING',
-    params: [
-      { key: 'projectId', label: 'ID проекта', type: 'text' },
-      { key: 'testCaseId', label: 'ID тест-кейса (для поиска похожих)', type: 'text' },
-    ]
-  },
-  {
     id: 'test-debt-analyzer',
     name: 'Debt Analyzer',
     description: 'Анализирует тестовый технический долг',
@@ -290,12 +276,6 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
             requirements: params.requirements,
             feature: params.feature,
             userStory: params.userStory,
-          });
-          break;
-        case 'test-case-clustering':
-          result = await agentExtendedApi.executeClustering({
-            projectId: params.projectId,
-            testCaseId: params.testCaseId,
           });
           break;
         case 'test-debt-analyzer':

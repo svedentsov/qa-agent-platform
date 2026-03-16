@@ -29,4 +29,3 @@ export { InfoRow } from './InfoRow';
 
 // AI компоненты
 export { AIReviewPanel } from '../AIReviewPanel';
-export { SimilarTestCasesModal } from '../SimilarTestCasesModal';

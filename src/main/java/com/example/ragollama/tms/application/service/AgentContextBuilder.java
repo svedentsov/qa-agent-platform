@@ -118,26 +118,6 @@ public class AgentContextBuilder {
         return builder.build();
     }
 
-    /**
-     * Создаёт контекст для поиска похожих тест-кейсов.
-     */
-    public AgentContext forSimilaritySearch(UUID testCaseId, double minSimilarity, int maxResults) {
-        return AgentContext.builder()
-                .input("testCaseId", testCaseId)
-                .input("minSimilarity", minSimilarity)
-                .input("maxResults", maxResults)
-                .build();
-    }
-
-    /**
-     * Создаёт контекст для поиска дубликатов.
-     */
-    public AgentContext forDeduplication(UUID projectId, double threshold) {
-        return AgentContext.builder()
-                .input("projectId", projectId)
-                .input("threshold", threshold)
-                .build();
-    }
 
     /**
      * Создаёт контекст для анализа зависимостей.
@@ -221,15 +201,6 @@ public class AgentContextBuilder {
         }
 
         return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для кластеризации тест-кейсов.
-     */
-    public AgentContext forClustering(UUID projectId) {
-        return AgentContext.builder()
-                .input("projectId", projectId)
-                .build();
     }
 
     /**

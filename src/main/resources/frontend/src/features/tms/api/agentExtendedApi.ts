@@ -44,11 +44,6 @@ export interface TestDesignerRequest {
   userStory?: string;
 }
 
-export interface ClusteringRequest {
-  projectId?: string;
-  testCaseId?: string;
-}
-
 export interface DebtAnalyzerRequest {
   projectId?: string;
 }
@@ -113,29 +108,6 @@ export interface CoverageAnalysis {
     priority: 'HIGH' | 'MEDIUM' | 'LOW';
     effort: 'LOW' | 'MEDIUM' | 'HIGH';
   }>;
-}
-
-export interface ClusteringResult {
-  clusters: Array<{
-    clusterId: string;
-    clusterName: string;
-    clusterTheme: string;
-    testCaseIds: string[];
-    representativeTestId: string;
-    similarityScore: number;
-    recommendation: string;
-  }>;
-  potentialDuplicates: Array<{
-    testCaseId1: string;
-    testCaseId2: string;
-    similarityScore: number;
-    reason: string;
-    action: 'MERGE' | 'KEEP_BOTH' | 'REVIEW';
-  }>;
-  clustersCount: number;
-  potentialDuplicatesCount: number;
-  optimizationPotential: number;
-  recommendations: string[];
 }
 
 export interface DebtAnalysis {
@@ -269,21 +241,6 @@ export const executeTestDesigner = async (
 };
 
 /**
- * Запуск кластеризации тест-кейсов.
- */
-export const executeClustering = async (
-  request: ClusteringRequest
-): Promise<AgentResult> => {
-  const response = await fetch(`${BASE_URL}/clustering/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-  });
-  if (!response.ok) throw new Error('Failed to execute clustering');
-  return response.json();
-};
-
-/**
  * Запуск анализа тестового техдолга.
  */
 export const executeDebtAnalyzer = async (
@@ -335,7 +292,6 @@ export const agentExtendedApi = {
   executeCoverageAnalyzer,
   executeTestCaseGenerator,
   executeTestDesigner,
-  executeClustering,
   executeDebtAnalyzer,
   executeRequirementTracer,
   executeQualityGate,

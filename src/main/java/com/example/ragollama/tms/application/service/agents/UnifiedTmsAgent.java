@@ -7,7 +7,8 @@ import com.example.ragollama.tms.application.service.AgentCollaborationEventServ
 import com.example.ragollama.tms.application.service.agents.core.AgentConfiguration;
 import com.example.ragollama.tms.application.service.agents.core.AgentDomain;
 import com.example.ragollama.tms.application.service.agents.core.AgentMode;
-import com.example.ragollama.tms.application.service.agents.execution.*;
+import com.example.ragollama.tms.application.service.agents.execution.ExecutionMode;
+import com.example.ragollama.tms.application.service.agents.execution.ExecutionStrategy;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentContext;
 import com.example.ragollama.tms.application.service.agents.support.prompt.PromptEnrichmentService;
@@ -79,8 +80,8 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
             AgentConfiguration configuration) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
 
-        this.configuration = configuration != null 
-                ? configuration 
+        this.configuration = configuration != null
+                ? configuration
                 : AgentConfiguration.defaultForDomain(AgentDomain.UNIVERSAL);
         this.domain = this.configuration.getDomain();
 
@@ -123,8 +124,8 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
                 configuration.getName() != null ? configuration.getName() : generateName(),
                 configuration.getDescription() != null ? configuration.getDescription() : "Unified TMS Agent",
                 configuration.getLevel() != null ? configuration.getLevel() : AgentLevel.L3,
-                configuration.getCategories() != null 
-                        ? configuration.getCategories().toArray(new String[0]) 
+                configuration.getCategories() != null
+                        ? configuration.getCategories().toArray(new String[0])
                         : new String[]{"TESTING"}
         );
     }
@@ -220,16 +221,31 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
      * Возвращает доступные skills для домена.
      */
     protected List<String> getAvailableSkillsForDomain() {
-        return configuration.getAvailableSkills().stream()
+        List<String> configured = configuration.getAvailableSkills();
+        log.info("getAvailableSkillsForDomain: configured skills={}, skillRegistry keys={}",
+                configured, skillRegistry != null ? skillRegistry.keySet() : "null");
+
+        List<String> available = configured.stream()
                 .filter(this::isSkillAvailable)
                 .toList();
+
+        log.info("getAvailableSkillsForDomain: available after filtering={}", available);
+        return available;
     }
 
     /**
      * Проверяет доступность skill.
      */
     protected boolean isSkillAvailable(String skillName) {
-        return hasSkill(skillName) && hasRequiredTools(skillName);
+        boolean hasSkill = hasSkill(skillName);
+        boolean hasTools = hasRequiredTools(skillName);
+        if (!hasSkill) {
+            log.info("Skill '{}' not found in registry. Available skills: {}", skillName, skillRegistry.keySet());
+        } else if (!hasTools) {
+            Set<String> missing = getMissingTools(skillName);
+            log.info("Skill '{}' missing required tools: {}", skillName, missing);
+        }
+        return hasSkill && hasTools;
     }
 
     // ==================== Enrichment ====================
@@ -358,8 +374,8 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
             return AgentMode.COMBINED;
         }
 
-        return configuration.getDefaultMode() != null 
-                ? configuration.getDefaultMode() 
+        return configuration.getDefaultMode() != null
+                ? configuration.getDefaultMode()
                 : AgentMode.ADAPTIVE;
     }
 
@@ -401,6 +417,11 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
                     skillContext.put(key, value);
                 }
             });
+        }
+        // Важно: передаём testCaseIds из оригинального контекста для BATCH режима
+        Object testCaseIds = context.getInput("testCaseIds");
+        if (testCaseIds != null) {
+            skillContext.putIfAbsent("testCaseIds", testCaseIds);
         }
         return skillContext;
     }

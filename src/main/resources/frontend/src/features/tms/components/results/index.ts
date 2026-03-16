@@ -1,5 +1,4 @@
 export { CoverageAnalysisResult } from './CoverageAnalysisResult';
-export { ClusteringResultView } from './ClusteringResultView';
 export { DebtAnalysisResult } from './DebtAnalysisResult';
 export { QualityGateResult } from './QualityGateResult';
 export { GeneratedTestCasesResult } from './GeneratedTestCasesResult';
@@ -11,12 +10,6 @@ export type {
   PriorityAction, 
   CoverageAnalysisData 
 } from './CoverageAnalysisResult';
-
-export type { 
-  Cluster, 
-  PotentialDuplicate, 
-  ClusteringData 
-} from './ClusteringResultView';
 
 export type { 
   DebtItem, 

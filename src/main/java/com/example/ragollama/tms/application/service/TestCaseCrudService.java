@@ -77,6 +77,7 @@ public class TestCaseCrudService {
 
     public Flux<TestCaseResponse> getTestCasesByProject(UUID projectId) {
         return testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
+                .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)
                 .map(mapper::toTestCaseResponse);
     }
 

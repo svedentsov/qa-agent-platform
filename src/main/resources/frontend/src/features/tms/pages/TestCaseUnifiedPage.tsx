@@ -435,6 +435,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       variant: 'secondary',
       onClick: handleCancel,
     });
+
     actions.push({
       label: isCreateMode ? 'Создать' : 'Сохранить',
       icon: isLoading ? undefined : <Save size={16} />,

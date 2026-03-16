@@ -33,6 +33,8 @@ public final class AgentResults {
         private List<String> matchReasons;
         private String aiRelation;
         private String aiReason;
+        private UUID sourceTestCaseId;
+        private String sourceTestCaseTitle;
 
         /**
          * Создаёт результат с минимальными данными.

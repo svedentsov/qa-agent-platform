@@ -4,7 +4,6 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.tms.application.service.agents.skills.AgentSkill;
 import com.example.ragollama.tms.application.service.agents.support.AgentResultBuilder;
-import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentContext;
 import com.example.ragollama.tms.application.service.agents.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
@@ -53,10 +52,10 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
 
         try {
             AgentSkill<Object, Object> skill = (AgentSkill<Object, Object>) rawSkill;
-            
+
             Set<String> requiredTools = skill.getRequiredTools();
             Map<String, AgentTool<?, ?>> availableTools = filterTools(requiredTools, toolRegistry);
-            
+
             return skill.execute(skillContext, availableTools)
                     .onErrorResume(e -> {
                         log.error("Skill {} execution failed: {}", skillName, e.getMessage());
@@ -102,7 +101,7 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
     protected Map<String, AgentTool<?, ?>> filterTools(
             Set<String> requiredToolNames,
             Map<String, AgentTool<?, ?>> toolRegistry) {
-        
+
         if (requiredToolNames == null || requiredToolNames.isEmpty()) {
             return Map.of();
         }
@@ -131,17 +130,17 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
             String skillName,
             Map<String, AgentSkill<?, ?>> skillRegistry,
             Map<String, AgentTool<?, ?>> toolRegistry) {
-        
+
         AgentSkill<?, ?> skill = skillRegistry.get(skillName);
         if (skill == null) {
             return false;
         }
-        
+
         Set<String> requiredTools = skill.getRequiredTools();
         if (requiredTools == null || requiredTools.isEmpty()) {
             return true;
         }
-        
+
         return requiredTools.stream().allMatch(toolRegistry::containsKey);
     }
 

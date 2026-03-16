@@ -1,0 +1,132 @@
+.container {
+  padding: 1.5rem;
+  background: hsl(var(--card));
+  border-radius: 0.75rem;
+  border: 1px solid hsl(var(--border));
+}
+
+.stagesContainer {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  position: relative;
+}
+
+.stagesContainer::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: 40px;
+  right: 40px;
+  height: 2px;
+  background: hsl(var(--border));
+  z-index: 0;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  z-index: 1;
+}
+
+.stageIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: hsl(var(--card));
+  border: 2px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+  transition: all 0.3s ease;
+}
+
+.stage.completed .stageIcon {
+  background: hsl(142 76% 36%);
+  border-color: hsl(142 76% 36%);
+  color: white;
+}
+
+.stage.current .stageIcon {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+
+.stageLabel {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+  max-width: 100px;
+}
+
+.stage.completed .stageLabel,
+.stage.current .stageLabel {
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progressSection {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.progressBar {
+  flex: 1;
+  height: 8px;
+  background: hsl(var(--muted));
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: hsl(var(--primary));
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progressText {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  min-width: 40px;
+  text-align: right;
+}
+
+.message {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  margin: 0 0 1rem 0;
+}
+
+.duplicatesPreview {
+  padding: 0.75rem;
+  background: hsl(142 76% 36% / 0.1);
+  border-radius: 0.5rem;
+  border: 1px solid hsl(142 76% 36% / 0.3);
+}
+
+.duplicatesCount {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(142 76% 36%);
+}

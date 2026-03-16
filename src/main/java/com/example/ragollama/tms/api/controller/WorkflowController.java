@@ -3,14 +3,13 @@ package com.example.ragollama.tms.api.controller;
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.tms.api.agent.AgentType;
+import com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest;
 import com.example.ragollama.tms.api.dto.agent.ParallelExecutionRequest;
 import com.example.ragollama.tms.api.dto.agent.WorkflowExecutionRequest;
 import com.example.ragollama.tms.api.dto.agent.WorkflowResult;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
 import com.example.ragollama.tms.application.service.agents.TmsAnalysisAgent;
-import com.example.ragollama.tms.application.service.agents.TmsSimilarityAgent;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +21,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * API для workflow и параллельного выполнения агентов.
@@ -35,19 +33,15 @@ import java.util.UUID;
 public class WorkflowController {
 
     private final TmsAnalysisAgent analysisAgent;
-    private final TmsSimilarityAgent similarityAgent;
     private final AgentContextBuilder contextBuilder;
 
     // ==================== Generic Agent Execute ====================
 
     @PostMapping("/{agentName}/execute")
     @Operation(summary = "Запуск агента по имени")
-    public Mono<ResponseEntity<AgentResult>> executeAgent(
-            @PathVariable String agentName,
-            @RequestBody com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest request) {
+    public Mono<ResponseEntity<AgentResult>> executeAgent(@PathVariable String agentName, @RequestBody AgentExecutionRequest request) {
 
-        log.info("Executing agent: {} for testCaseId: {}, projectId: {}",
-                agentName, request.testCaseId(), request.projectId());
+        log.info("Executing agent: {} for testCaseId: {}, projectId: {}", agentName, request.testCaseId(), request.projectId());
 
         AgentContext.Builder contextBuilder = AgentContext.builder()
                 .input("testCaseId", request.testCaseId())
@@ -67,8 +61,7 @@ public class WorkflowController {
 
     @PostMapping("/workflow")
     @Operation(summary = "Запустить workflow агентов")
-    public Mono<ResponseEntity<WorkflowResult>> executeWorkflow(
-            @RequestBody WorkflowExecutionRequest request) {
+    public Mono<ResponseEntity<WorkflowResult>> executeWorkflow(@RequestBody WorkflowExecutionRequest request) {
         return Mono.just(ResponseEntity.ok(
                 new WorkflowResult(
                         request.workflowType(),
@@ -86,48 +79,26 @@ public class WorkflowController {
 
     @PostMapping("/workflow/full-review")
     @Operation(summary = "Запустить полный анализ тест-кейса")
-    public Mono<ResponseEntity<AgentResult>> executeFullReview(
-            @RequestBody WorkflowExecutionRequest request) {
-
+    public Mono<ResponseEntity<AgentResult>> executeFullReview(@RequestBody WorkflowExecutionRequest request) {
         AgentContext context = AgentContext.builder()
                 .input("testCaseId", request.testCaseId())
                 .input("projectId", request.projectId())
                 .input("mode", "COMBINED")
                 .build();
-
         return analysisAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
     @PostMapping("/workflow/quick-check")
     @Operation(summary = "Запустить быструю проверку")
-    public Mono<ResponseEntity<AgentResult>> executeQuickCheck(
-            @RequestBody WorkflowExecutionRequest request) {
-
+    public Mono<ResponseEntity<AgentResult>> executeQuickCheck(@RequestBody WorkflowExecutionRequest request) {
         AgentContext context = AgentContext.builder()
                 .input("testCaseId", request.testCaseId())
                 .input("projectId", request.projectId())
                 .input("mode", "SINGLE")
                 .input("analysisType", "PriorityAnalysisSkill")
                 .build();
-
         return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
-    }
-
-    @PostMapping("/workflow/duplicate-scan")
-    @Operation(summary = "Запустить поиск дубликатов")
-    public Mono<ResponseEntity<AgentResult>> executeDuplicateScan(
-            @RequestBody WorkflowExecutionRequest request) {
-
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId())
-                .input("mode", "SINGLE")
-                .input("analysisType", "SimilarityDetectionSkill")
-                .build();
-
-        return similarityAgent.execute(context)
                 .map(ResponseEntity::ok);
     }
 
@@ -135,9 +106,7 @@ public class WorkflowController {
 
     @PostMapping("/parallel")
     @Operation(summary = "Запустить несколько агентов параллельно")
-    public Mono<ResponseEntity<Map<String, AgentResult>>> executeAgentsParallel(
-            @RequestBody ParallelExecutionRequest request) {
-
+    public Mono<ResponseEntity<Map<String, AgentResult>>> executeAgentsParallel(@RequestBody ParallelExecutionRequest request) {
         Map<String, AgentResult> results = new HashMap<>();
         for (String agentName : request.agentNames()) {
             results.put(agentName, AgentResult.success(agentName, Map.of("status", "executed")));
@@ -156,7 +125,6 @@ public class WorkflowController {
 
         return switch (type) {
             case TEST_CASE_ANALYZER, REQUIREMENT_TRACER -> analysisAgent.execute(context);
-            case SIMILARITY -> similarityAgent.execute(context);
             default -> Mono.just(AgentResult.failure("Agent not implemented in workflow: " + agentName));
         };
     }

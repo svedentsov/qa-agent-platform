@@ -24,7 +24,6 @@ import java.util.Map;
  * L3 Specialist Agent для массовых операций над тест-кейсами.
  * <p>
  * Делегирует выполнение соответствующим skills:
- * - DUPLICATE_DETECTION → DuplicateDetectionSkill
  * - MERGE_TAGS → TagMergingSkill
  * - STATUS_CHANGE → BulkStatusChangeSkill
  * - PRIORITY_CHANGE → BulkPriorityChangeSkill
@@ -41,7 +40,6 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
     public static final String OPTIONS_KEY = "options";
 
     private static final Map<BulkOperationResult.OperationType, String> OPERATION_TO_SKILL = Map.of(
-            BulkOperationResult.OperationType.DUPLICATE_DETECTION, "DuplicateDetectionSkill",
             BulkOperationResult.OperationType.MERGE_TAGS, "TagMergingSkill",
             BulkOperationResult.OperationType.STATUS_CHANGE, "BulkStatusChangeSkill",
             BulkOperationResult.OperationType.PRIORITY_CHANGE, "BulkPriorityChangeSkill"
@@ -58,8 +56,8 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
                 AgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
                         .name("test-case-bulk-operations")
-                        .description("Агент для массовых операций над тест-кейсами: дубликаты, теги, статусы, приоритеты")
-                        .skills(List.of("DuplicateDetectionSkill", "TagMergingSkill", "BulkStatusChangeSkill", "BulkPriorityChangeSkill"))
+                        .description("Агент для массовых операций над тест-кейсами: теги, статусы, приоритеты")
+                        .skills(List.of("TagMergingSkill", "BulkStatusChangeSkill", "BulkPriorityChangeSkill"))
                         .defaultMode(AgentMode.SINGLE)
                         .adaptiveEnrichment(true)
                         .ragEnabled(false)
@@ -92,7 +90,7 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
         } catch (IllegalArgumentException e) {
             return Mono.just(AgentResult.failure(getAgentName(),
                     "Неизвестный тип операции: " + operationType +
-                            ". Поддерживаемые: DUPLICATE_DETECTION, MERGE_TAGS, STATUS_CHANGE, PRIORITY_CHANGE"));
+                            ". Поддерживаемые: MERGE_TAGS, STATUS_CHANGE, PRIORITY_CHANGE"));
         }
 
         // Получаем имя skill для операции

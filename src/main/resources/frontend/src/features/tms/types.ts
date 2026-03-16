@@ -1807,3 +1807,169 @@ export interface CreateExecutionLogRequest {
   stackTrace?: string;
   triggeredByAgent?: string;
 }
+
+// ==================== Duplicate Scan Types ====================
+
+export const SimilarityCategory = {
+  EXACT_DUPLICATE: 'EXACT_DUPLICATE',
+  SEMANTIC_DUPLICATE: 'SEMANTIC_DUPLICATE',
+  HIGHLY_SIMILAR: 'HIGHLY_SIMILAR',
+  SIMILAR: 'SIMILAR',
+  RELATED: 'RELATED'
+} as const;
+
+export type SimilarityCategoryType = typeof SimilarityCategory[keyof typeof SimilarityCategory];
+
+export const SimilarityCategoryLabels: Record<SimilarityCategoryType, string> = {
+  [SimilarityCategory.EXACT_DUPLICATE]: 'Точный дубликат',
+  [SimilarityCategory.SEMANTIC_DUPLICATE]: 'Семантический дубликат',
+  [SimilarityCategory.HIGHLY_SIMILAR]: 'Высокая схожесть',
+  [SimilarityCategory.SIMILAR]: 'Похожие',
+  [SimilarityCategory.RELATED]: 'Связанные'
+};
+
+export const SimilarityCategoryColors: Record<SimilarityCategoryType, string> = {
+  [SimilarityCategory.EXACT_DUPLICATE]: '#ef4444',
+  [SimilarityCategory.SEMANTIC_DUPLICATE]: '#f97316',
+  [SimilarityCategory.HIGHLY_SIMILAR]: '#eab308',
+  [SimilarityCategory.SIMILAR]: '#3b82f6',
+  [SimilarityCategory.RELATED]: '#6b7280'
+};
+
+export const DuplicateActionType = {
+  MERGE: 'MERGE',
+  DEPRECATE: 'DEPRECATE',
+  KEEP_BOTH: 'KEEP_BOTH',
+  LINK_AS_RELATED: 'LINK_AS_RELATED',
+  NEEDS_REVIEW: 'NEEDS_REVIEW'
+} as const;
+
+export type DuplicateActionTypeType = typeof DuplicateActionType[keyof typeof DuplicateActionType];
+
+export const DuplicateActionTypeLabels: Record<DuplicateActionTypeType, string> = {
+  [DuplicateActionType.MERGE]: 'Объединить',
+  [DuplicateActionType.DEPRECATE]: 'Пометить устаревшим',
+  [DuplicateActionType.KEEP_BOTH]: 'Оставить оба',
+  [DuplicateActionType.LINK_AS_RELATED]: 'Связать',
+  [DuplicateActionType.NEEDS_REVIEW]: 'На ревью'
+};
+
+export const ScanStatus = {
+  PENDING: 'PENDING',
+  RUNNING: 'RUNNING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED'
+} as const;
+
+export type ScanStatusType = typeof ScanStatus[keyof typeof ScanStatus];
+
+export const ScanStatusLabels: Record<ScanStatusType, string> = {
+  [ScanStatus.PENDING]: 'Ожидает',
+  [ScanStatus.RUNNING]: 'Выполняется',
+  [ScanStatus.COMPLETED]: 'Завершено',
+  [ScanStatus.FAILED]: 'Ошибка',
+  [ScanStatus.CANCELLED]: 'Отменено'
+};
+
+export const ScanStage = {
+  LOADING_TEST_CASES: 'LOADING_TEST_CASES',
+  CALCULATING_SIMILARITY: 'CALCULATING_SIMILARITY',
+  ANALYZING_PAIRS: 'ANALYZING_PAIRS',
+  COMPLETED: 'COMPLETED'
+} as const;
+
+export type ScanStageType = typeof ScanStage[keyof typeof ScanStage];
+
+export const ScanStageLabels: Record<ScanStageType, string> = {
+  [ScanStage.LOADING_TEST_CASES]: 'Загрузка тест-кейсов',
+  [ScanStage.CALCULATING_SIMILARITY]: 'Расчёт схожести',
+  [ScanStage.ANALYZING_PAIRS]: 'Анализ пар',
+  [ScanStage.COMPLETED]: 'Завершено'
+};
+
+// Duplicate Scan Interfaces
+export interface RecommendedAction {
+  action: DuplicateActionTypeType;
+  targetTestCaseId: string;
+  reasoning: string;
+  confidence: number;
+}
+
+export interface DuplicatePair {
+  testCaseAId: string;
+  testCaseATitle: string;
+  testCaseBId: string;
+  testCaseBTitle: string;
+  similarityScore: number;
+  category: SimilarityCategoryType;
+  matchReasons: string[];
+  differences: string[];
+  recommendedAction?: RecommendedAction;
+}
+
+export interface DuplicateScanRequest {
+  testCaseIds: string[];
+  projectId?: string;
+  similarityThreshold?: number;
+  includeActions?: boolean;
+  autoApply?: boolean;
+}
+
+export interface DuplicateScanResult {
+  scanId: string;
+  totalScanned: number;
+  duplicateCount: number;
+  pairs: DuplicatePair[];
+  byCategory: Record<string, number>;
+  summary: string;
+  durationMs: number;
+}
+
+export interface ScanProgressEvent {
+  sessionId: string;
+  stage: ScanStageType;
+  progress: number;
+  message: string;
+  currentTestCase?: {
+    id: string;
+    title: string;
+  };
+  foundDuplicates: DuplicatePair[];
+}
+
+export interface ScanSession {
+  id: string;
+  projectId?: string;
+  status: ScanStatusType;
+  totalScanned: number;
+  duplicatesFound: number;
+  startedAt?: string;
+  completedAt?: string;
+  similarityThreshold: number;
+  pairs: DuplicatePair[];
+}
+
+export interface ApplyActionRequest {
+  sessionId: string;
+  primaryTestCaseId: string;
+  duplicateTestCaseId: string;
+  action: DuplicateActionTypeType;
+  reason?: string;
+}
+
+export interface ActionResult {
+  success: boolean;
+  message: string;
+  affectedIds: string[];
+  action: DuplicateActionTypeType;
+}
+
+export interface SessionStatistics {
+  totalScans: number;
+  totalDuplicatesFound: number;
+  totalMerged: number;
+  totalDeprecated: number;
+  averageScanDuration: number;
+  byCategory: Record<string, number>;
+}

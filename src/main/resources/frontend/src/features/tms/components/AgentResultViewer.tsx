@@ -5,12 +5,10 @@ import {
 } from 'react-icons/fi';
 import {
   CoverageAnalysisResult,
-  ClusteringResultView,
   DebtAnalysisResult,
   QualityGateResult,
   GeneratedTestCasesResult,
   CoverageAnalysisData,
-  ClusteringData,
   DebtAnalysisData,
   QualityGateData,
   GeneratedTestCase
@@ -75,7 +73,9 @@ const getResultTypeInfo = (type: AgentResultType) => {
 const formatDuration = (ms: number): string => {
   if (ms < 1000) return `${ms}мс`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}с`;
-  return `${Math.floor(ms / 60000)}м ${Math.floor((ms % 60000) / 1000)}с`;
+  const minutes = Math.floor(ms / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  return `${minutes}м ${seconds}с`;
 };
 
 export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
@@ -113,13 +113,6 @@ export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
         return (
           <CoverageAnalysisResult 
             data={output as CoverageAnalysisData} 
-          />
-        );
-
-      case 'CLUSTERING':
-        return (
-          <ClusteringResultView 
-            data={output as ClusteringData} 
           />
         );
 

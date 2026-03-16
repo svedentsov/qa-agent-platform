@@ -11,7 +11,8 @@ public enum AgentMode {
     COMBINED,
     AUTO,
     SEQUENTIAL,
-    ADAPTIVE;
+    ADAPTIVE,
+    BATCH;
 
     /**
      * Преобразует в ExecutionMode для использования в стратегиях выполнения.

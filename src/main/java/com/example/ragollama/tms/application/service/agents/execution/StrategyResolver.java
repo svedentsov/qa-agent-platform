@@ -105,6 +105,7 @@ public class StrategyResolver {
             case SEQUENTIAL -> ExecutionMode.SEQUENTIAL;
             case AUTO -> ExecutionMode.AUTO;
             case ADAPTIVE -> ExecutionMode.ADAPTIVE;
+            case BATCH -> ExecutionMode.BATCH;
         };
     }
 
