@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -219,4 +220,37 @@ public interface TraceabilityLinkRepository extends R2dbcRepository<Traceability
             LIMIT :limit
             """)
     Flux<TraceabilityLink> findLinkHistory(UUID entityId, int limit);
+
+    // === Вставка с обработкой конфликтов ===
+
+    /**
+     * Вставить связь, игнорируя конфликт уникальности.
+     * Использует INSERT ... SELECT ... WHERE NOT EXISTS паттерн, так как partial unique index
+     * не поддерживается в ON CONFLICT.
+     * Возвращает количество вставленных строк (1 - вставлено, 0 - уже существует).
+     */
+    @Query("""
+            INSERT INTO traceability_links 
+            (id, source_entity_type, source_entity_id, target_entity_type, target_entity_id, 
+             link_type, strength, confidence, is_manual, context, version, valid_from, 
+             created_by, created_at, updated_at)
+            SELECT :id, :sourceEntityType, :sourceEntityId, :targetEntityType, :targetEntityId,
+                   :linkType, :strength, :confidence, :isManual, :context::jsonb, :version, :validFrom,
+                   :createdBy, :createdAt, :updatedAt
+            WHERE NOT EXISTS (
+                SELECT 1 FROM traceability_links
+                WHERE source_entity_type = :sourceEntityType
+                  AND source_entity_id = :sourceEntityId
+                  AND target_entity_type = :targetEntityType
+                  AND target_entity_id = :targetEntityId
+                  AND link_type = :linkType
+                  AND valid_to IS NULL
+            )
+            """)
+    Mono<Integer> insertIgnoreConflict(UUID id, EntityType sourceEntityType, UUID sourceEntityId,
+                                       EntityType targetEntityType, UUID targetEntityId,
+                                       LinkType linkType, Float strength, Float confidence,
+                                       Boolean isManual, String context, Integer version,
+                                       OffsetDateTime validFrom, String createdBy,
+                                       OffsetDateTime createdAt, OffsetDateTime updatedAt);
 }

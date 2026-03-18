@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, Wand2, GitCompare } from 'lucide-react';
+import { Plus, Copy, Trash2, Wand2, GitCompare, Merge } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
@@ -13,6 +13,7 @@ import { useEnrichmentProgress, EnrichmentProgressEvent } from '../hooks/useEnri
 import { useGenerationHistory } from '../hooks/useGenerationHistory';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import { DuplicateScanPanel } from './DuplicateScanPanel';
+import MergePreviewModal from './MergePreviewModal';
 import {
     BulkActionButton,
     DataTableToolbar,
@@ -125,6 +126,9 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     // Duplicate scan state
     const [showDuplicateScan, setShowDuplicateScan] = useState(false);
+    
+    // Merge state
+    const [showMergeModal, setShowMergeModal] = useState(false);
 
     const activeSessionIdRef = useRef<string | null>(null);
     const [enrichmentStates, setEnrichmentStates] = useState<Map<string, TestCaseEnrichmentState>>(new Map());
@@ -527,6 +531,14 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 onClick={() => setShowDuplicateScan(true)}
                             />
                             <BulkActionButton
+                                icon={<Merge size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Объединить {count} выбранных"
+                                tooltipWithoutSelection="Выберите минимум 2 тест-кейса для объединения"
+                                onClick={() => setShowMergeModal(true)}
+                                disabled={selectedCount < 2}
+                            />
+                            <BulkActionButton
                                 icon={<Trash2 size={18} />}
                                 variant="danger"
                                 selectedCount={selectedCount}
@@ -624,6 +636,20 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     onViewTestCase={(id) => {
                         setShowDuplicateScan(false);
                         navigate(`/tms/${id}/edit`);
+                    }}
+                />
+            )}
+            
+            {/* Merge Preview Modal */}
+            {showMergeModal && (
+                <MergePreviewModal
+                    projectId={projectId}
+                    testCaseIds={Array.from(selectedIds)}
+                    onClose={() => setShowMergeModal(false)}
+                    onMerged={() => {
+                        queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+                        clearSelection();
+                        setShowMergeModal(false);
                     }}
                 />
             )}

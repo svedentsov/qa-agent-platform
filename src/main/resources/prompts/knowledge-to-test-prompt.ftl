@@ -51,9 +51,9 @@ ${documentContent}
       "priority": "HIGH|MEDIUM|LOW",
       "preconditions": ["Предусловие 1"],
       "steps": [
-        "Шаг 1: Действие",
-        "Шаг 2: Действие",
-        "Шаг 3: Действие"
+        {"step": "Шаг 1: Действие", "testData": "Тестовые данные (опционально)", "expectedResult": "Результат шага 1"},
+        {"step": "Шаг 2: Действие", "testData": null, "expectedResult": "Результат шага 2"},
+        {"step": "Шаг 3: Действие", "testData": "Данные для шага 3", "expectedResult": "Результат шага 3"}
       ],
       "expectedResult": "Ожидаемый результат после выполнения всех шагов",
       "labels": {
