@@ -63,9 +63,10 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
       <div className={styles.stepsList}>
         {steps.map((step, index) => (
           <div key={index} id={`step-card-${index}`} className={styles.stepItemCard}>
-            {/* Кружок с номером шага */}
-            <div className={styles.stepItemNumber}>{index + 1}</div>
-            
+            {/* Номер шага в правом нижнем углу */}
+            <div className={styles.stepNumberPill}>
+              Шаг {index + 1}
+            </div>
             {/* Контент шага */}
             <div className={styles.stepItemContent}>
               {/* Описание шага */}
@@ -126,7 +127,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                   type="button"
                   className={styles.stepActionBtn}
                   onClick={() => onAddStepAfter?.(index)}
-                  title="Добавить шаг"
+                  data-tooltip="Добавить шаг"
                 >
                   <Plus size={14} />
                 </button>
@@ -135,7 +136,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                   className={styles.stepActionBtn}
                   onClick={() => onMoveStep(index, 'up')}
                   disabled={index === 0}
-                  title="Вверх"
+                  data-tooltip="Вверх"
                 >
                   <ArrowUp size={14} />
                 </button>
@@ -144,7 +145,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                   className={styles.stepActionBtn}
                   onClick={() => onMoveStep(index, 'down')}
                   disabled={index === steps.length - 1}
-                  title="Вниз"
+                  data-tooltip="Вниз"
                 >
                   <ArrowDown size={14} />
                 </button>
@@ -152,7 +153,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                   type="button"
                   className={styles.stepActionBtn}
                   onClick={() => onCopyStep?.(index)}
-                  title="Копировать"
+                  data-tooltip="Копировать"
                 >
                   <Copy size={14} />
                 </button>
@@ -160,7 +161,7 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
                   type="button"
                   className={`${styles.stepActionBtn} ${styles.stepActionBtnDanger}`}
                   onClick={() => onRemoveStep(index)}
-                  title="Удалить"
+                  data-tooltip="Удалить"
                 >
                   <Trash2 size={14} />
                 </button>

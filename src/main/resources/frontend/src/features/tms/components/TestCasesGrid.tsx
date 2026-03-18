@@ -367,9 +367,25 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     })()}
                                 </div>
                                 <div className={styles.footerRight}>
-                                    <span className={styles.stepsCount}>
+                                    <a
+                                        href={`/tms/${tc.id}/edit?tab=steps`}
+                                        className={styles.stepsCountPill}
+                                        onClick={(e) => {
+                                            // Ctrl+ЛКМ или Cmd+ЛКМ - открываем в новой вкладке
+                                            if (e.ctrlKey || e.metaKey) {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                window.open(`/tms/${tc.id}/edit?tab=steps`, '_blank');
+                                                return;
+                                            }
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            window.location.href = `/tms/${tc.id}/edit?tab=steps`;
+                                        }}
+                                        title="Открыть шаги тест-кейса"
+                                    >
                                         {tc.steps.length} {tc.steps.length === 1 ? 'шаг' : tc.steps.length > 1 && tc.steps.length < 5 ? 'шага' : 'шагов'}
-                                    </span>
+                                    </a>
                                 </div>
                             </div>
                             </div>

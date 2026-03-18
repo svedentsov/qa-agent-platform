@@ -71,12 +71,29 @@
 }
 
 /* Новый стиль карточки шага в виде itemCard */
+.stepNumberPill {
+  position: absolute;
+  right: 52px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  z-index: 1;
+}
+
 .stepItemCard {
   display: flex;
   gap: 16px;
   padding: 16px;
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: var(--radius);
   transition: border-color 0.2s, box-shadow 0.2s;
   position: relative;
@@ -84,26 +101,21 @@
 
 .stepItemCard:hover {
   border-color: hsl(var(--primary) / 0.3);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
-.stepItemCard:hover .stepItemActions {
-  opacity: 1;
-}
-
-/* Кружок с номером шага */
-.stepItemNumber {
-  width: 32px;
-  height: 32px;
+/* Вертикальная полоска с номером шага */
+.stepItemBar {
+  width: 20px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  font-weight: 600;
-  font-size: 14px;
-  border-radius: 50%;
+  justify-content: flex-start;
   flex-shrink: 0;
+  background: hsl(var(--muted));
+  border-radius: var(--radius) 0 0 var(--radius);
+  margin: -16px 0 -16px -16px;
+  padding: 10px 2px;
 }
 
 /* Контент шага */
@@ -186,18 +198,16 @@
 /* Действия с шагом */
 .stepItemActions {
   display: flex;
-  flex-direction: row;
-  gap: 4px;
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  background: hsl(var(--card) / 0.95);
-  padding: 4px;
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  z-index: 10;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  flex-shrink: 0;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  border-left: 1px solid hsl(var(--border));
+  margin: -16px -16px -16px 0;
+  padding: 0;
 }
 
 /* Старые стили для совместимости */
@@ -313,23 +323,24 @@
 }
 
 .stepActionBtn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
-  border-radius: 4px;
-  color: hsl(var(--foreground));
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  color: hsl(var(--muted-foreground));
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.2s, color 0.2s;
 }
 
 .stepActionBtn:hover:not(:disabled) {
-  background: hsl(var(--accent));
-  border-color: hsl(var(--border));
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
 }
 
 .stepActionBtn:disabled {
@@ -339,12 +350,37 @@
 
 .stepActionBtnDanger {
   color: hsl(var(--destructive));
-  border-color: hsl(var(--destructive) / 0.3);
 }
 
 .stepActionBtnDanger:hover:not(:disabled) {
-  background: hsl(var(--destructive) / 0.1);
-  border-color: hsl(var(--destructive) / 0.5);
+  background-color: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
+}
+
+/* Подсказка слева от кнопки при наведении */
+.stepActionBtn::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 4px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.stepActionBtn:hover:not(:disabled)::before {
+  opacity: 1;
+  visibility: visible;
 }
 
 /* Стили для сайдбара */
@@ -470,7 +506,7 @@
 
 .stepNavigation {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: var(--radius);
   padding: 16px;
   position: sticky;

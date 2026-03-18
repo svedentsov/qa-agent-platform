@@ -58,7 +58,7 @@
 /* Active Section */
 .activeSection {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 8px;
   padding: 16px;
 }
@@ -78,7 +78,7 @@
 
 .activeRunCard {
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 6px;
   padding: 12px;
 }
@@ -132,7 +132,7 @@
 .actionButton {
   padding: 6px 12px;
   background: hsl(var(--muted));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 4px;
   cursor: pointer;
   font-size: 13px;
@@ -149,7 +149,7 @@
 /* Table */
 .runsTable {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -270,7 +270,7 @@
 .iconButton {
   padding: 6px;
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 4px;
   cursor: pointer;
   display: flex;
@@ -490,7 +490,7 @@
 
 .statCard {
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 6px;
   padding: 12px;
   text-align: center;
@@ -525,7 +525,7 @@
 
 .resultsTable {
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -595,7 +595,7 @@
 .sourceBtn {
   flex: 1;
   padding: 10px 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 6px;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
@@ -617,7 +617,7 @@
 /* Test Case Selector */
 .testCaseSelector {
   margin-top: 16px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -635,7 +635,7 @@
 .selectAllBtn {
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--primary) / 0.15);
   border-radius: 4px;
   font-size: 12px;
   cursor: pointer;
