@@ -13,7 +13,7 @@
   padding: 0 1.5rem;
   height: 48px;
   min-height: 48px;
-  border-bottom: 1px solid hsl(var(--primary) / 0.15);
+  border-bottom: 1px solid hsl(var(--border-subtle));
   background: hsl(var(--background));
   position: sticky;
   top: 0;
@@ -68,7 +68,7 @@
   display: flex;
   gap: 0;
   background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   overflow: hidden;
   height: 2.25rem;
@@ -94,7 +94,7 @@
   background: hsl(var(--secondary) / 0.5);
   padding: 0.125rem;
   border-radius: var(--radius);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   height: 2.25rem;
   box-sizing: border-box;
   flex: 0 0 auto;
@@ -175,7 +175,7 @@
 .btn-secondary {
   background-color: hsl(var(--secondary));
   color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -205,7 +205,7 @@
 .btn-icon {
   padding: 8px;
   background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   cursor: pointer;
   display: flex;
@@ -269,7 +269,7 @@
 .form-group select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   font-size: 14px;
   background: hsl(var(--background));
@@ -375,7 +375,7 @@
 /* Info Cards */
 .info-card {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 12px;
   padding: 16px;
 }
@@ -425,7 +425,7 @@
 /* Content Sections */
 .content-section {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 12px;
   padding: 20px;
 }
@@ -462,7 +462,7 @@
   gap: 16px;
   padding: 20px;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 12px;
 }
 
@@ -514,7 +514,7 @@
 .input {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 8px;
   font-size: 14px;
   background: hsl(var(--background));
@@ -540,7 +540,7 @@
 .textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 8px;
   font-size: 14px;
   background: hsl(var(--background));
@@ -565,7 +565,7 @@
 .select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 8px;
   font-size: 14px;
   background: hsl(var(--background));

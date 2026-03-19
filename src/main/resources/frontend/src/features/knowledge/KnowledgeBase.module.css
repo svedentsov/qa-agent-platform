@@ -29,7 +29,7 @@
 
 .statusFilter {
     padding: 0.5rem 0.75rem;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -43,7 +43,7 @@
     justify-content: center;
     width: 36px;
     height: 36px;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background-color: transparent;
     color: hsl(var(--muted-foreground));
@@ -98,7 +98,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background-color: transparent;
     color: hsl(var(--foreground));
@@ -148,7 +148,7 @@
 .titleInput {
     flex: 1;
     padding: 0.75rem 1rem;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -491,7 +491,7 @@
 .actionMenuDropdown {
     position: fixed !important;
     background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     z-index: 9999;

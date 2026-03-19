@@ -38,7 +38,7 @@
 .buttonSecondary {
   background-color: hsl(var(--secondary));
   color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
 }
 
 .buttonSecondary:hover:not(:disabled) {
@@ -78,7 +78,7 @@
 /* Контурные кнопки */
 .buttonOutline {
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   color: hsl(var(--foreground));
 }
 

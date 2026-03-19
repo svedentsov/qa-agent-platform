@@ -1,5 +1,5 @@
 .details {
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     margin-top: 1rem;
     background-color: hsl(var(--secondary) / 0.5);

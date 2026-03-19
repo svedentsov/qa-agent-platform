@@ -1,7 +1,7 @@
 /* CollapsibleSection - молекула сворачиваемого раздела */
 
 .section {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   overflow: hidden;
 }

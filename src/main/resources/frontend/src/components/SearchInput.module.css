@@ -23,7 +23,7 @@
     height: var(--control-height-md);
     padding: 0.5rem 2.25rem;
     border-radius: var(--radius);
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     background-color: hsl(var(--secondary));
     color: hsl(var(--foreground));
     font-family: var(--font-family-sans);

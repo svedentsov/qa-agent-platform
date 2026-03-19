@@ -13,7 +13,7 @@
     height: 36px;
     padding: 0;
     background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));
     cursor: pointer;

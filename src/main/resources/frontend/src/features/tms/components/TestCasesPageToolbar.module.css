@@ -36,7 +36,7 @@
     padding: 0 1rem;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border: none;
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     font-size: var(--font-size-sm);
     font-weight: 500;

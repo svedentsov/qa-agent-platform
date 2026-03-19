@@ -5,7 +5,7 @@
   padding: 1.5rem;
   background: hsl(var(--background));
   border-radius: var(--radius);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
 }
 
 .header {
@@ -102,7 +102,7 @@
 .select {
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   background: hsl(var(--background));
   color: hsl(var(--foreground));
@@ -134,7 +134,7 @@
   gap: 0.25rem;
   padding: 0.75rem;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -272,7 +272,7 @@
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   background: hsl(var(--secondary));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -294,7 +294,7 @@
 .scenarioCard {
   padding: 1rem;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
 }
 

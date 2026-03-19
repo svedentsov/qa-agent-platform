@@ -4,7 +4,7 @@
     align-items: center;
     padding: 1rem;
     background-color: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     gap: 2rem;
     transition: border-color 0.2s;

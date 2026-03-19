@@ -7,7 +7,7 @@
   background: hsl(var(--secondary) / 0.5);
   padding: 0.125rem;
   border-radius: var(--radius);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   height: 2.25rem;
   box-sizing: border-box;
 }

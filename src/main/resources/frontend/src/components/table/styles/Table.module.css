@@ -168,7 +168,7 @@
   color: hsl(var(--muted-foreground));
   font-size: 0.8rem;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--primary) / 0.15);
+  border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -247,7 +247,7 @@
   position: relative;
   min-height: 50px;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--primary) / 0.15);
+  border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
   background-color: transparent;
@@ -289,7 +289,7 @@
 .tableRow > div {
   min-height: 50px;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid hsl(var(--primary) / 0.15);
+  border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
   background-color: transparent;
@@ -359,7 +359,7 @@
   width: 280px;
   max-height: calc(100vh - 100px);
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 9999;
@@ -550,7 +550,7 @@
 .pageSizeDropdown {
   position: fixed;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 9999;
@@ -596,7 +596,7 @@
   height: 32px;
   padding: 0 0.5rem;
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   color: hsl(var(--foreground));
   font-size: 0.875rem;
@@ -1036,7 +1036,7 @@
 .dropdown {
   position: fixed;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 9999;

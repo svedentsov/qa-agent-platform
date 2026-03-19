@@ -119,7 +119,7 @@
     padding: 0 1rem;
     background-color: hsl(var(--secondary));
     color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     font-size: 0.875rem;
     font-weight: 500;

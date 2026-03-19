@@ -91,7 +91,7 @@
 .secondaryButton {
     padding: 0.5rem 1.25rem;
     background-color: transparent;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     font-size: 0.875rem;
     cursor: pointer;
@@ -124,12 +124,12 @@
 .chatMessage { display: flex; max-width: 85%; }
 .user { align-self: flex-end; }
 .assistant { align-self: flex-start; }
-.chatBubble { background-color: hsl(var(--secondary) / 0.5); padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid hsl(var(--border)); }
+.chatBubble { background-color: hsl(var(--secondary) / 0.5); padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid hsl(var(--border-subtle)); }
 .user .chatBubble { background-color: hsl(var(--accent)); border-color: transparent; }
 
 .inputArea { padding: 1rem 1.5rem; border-top: 1px solid hsl(var(--border)); }
 .inputWrapper { position: relative; max-width: 800px; margin: 0 auto; }
-.runInput { width: 100%; padding: 0.75rem; padding-right: 3rem; border-radius: var(--radius); border: 1px solid hsl(var(--border)); background-color: hsl(var(--secondary) / 0.3); resize: none; min-height: 50px; font-family: inherit; }
+.runInput { width: 100%; padding: 0.75rem; padding-right: 3rem; border-radius: var(--radius); border: 1px solid hsl(var(--border-subtle)); background-color: hsl(var(--secondary) / 0.3); resize: none; min-height: 50px; font-family: inherit; }
 .runButton { position: absolute; right: 0.75rem; bottom: 0.75rem; background: hsl(var(--primary)); color: white; border: none; border-radius: 4px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .jsonResult { font-family: var(--font-family-mono); font-size: 0.8rem; margin: 0; }
 
@@ -152,7 +152,7 @@
     gap: 0.75rem;
     padding: 1rem;
     background: hsl(var(--secondary) / 0.3);
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
 }
 
@@ -167,7 +167,7 @@
 
 .historySection {
     background: hsl(var(--secondary) / 0.2);
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     padding: 1rem;
 }

@@ -45,7 +45,7 @@
 .filterToggle {
   padding: 8px;
   background: transparent;
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -102,7 +102,7 @@
   flex: 1;
   padding: 8px 12px;
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   font-size: 14px;
   color: inherit;
@@ -127,7 +127,7 @@
 .filterGroup select {
   padding: 8px 12px;
   background: hsl(var(--background));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   font-size: 14px;
   color: inherit;
@@ -142,7 +142,7 @@
 .clearFilters {
   padding: 8px 12px;
   background: transparent;
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
@@ -173,7 +173,7 @@
 
 .card {
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--primary) / 0.15);
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -260,7 +260,7 @@
 .actionButton {
   padding: 6px;
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 4px;
   cursor: pointer;
   display: flex;
@@ -340,7 +340,7 @@
 .formSelect {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   font-size: 14px;
   background: hsl(var(--background));
@@ -392,7 +392,7 @@
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   background: hsl(var(--secondary));
   color: hsl(var(--foreground));
   transition: all 0.2s ease;
@@ -435,7 +435,7 @@
 
 /* Test Case Selector */
 .testCaseSelector {
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   overflow: hidden;
 }
@@ -453,7 +453,7 @@
 .selectAllBtn {
   padding: 4px 10px;
   background: transparent;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 4px;
   font-size: 12px;
   cursor: pointer;

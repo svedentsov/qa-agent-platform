@@ -62,7 +62,7 @@
     padding: 0 1rem;
     background-color: transparent;
     color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     font-size: var(--font-size-sm);
     font-weight: 500;
@@ -89,7 +89,7 @@
 
 .dropdownMenu {
     background-color: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     min-width: 180px;

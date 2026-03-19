@@ -20,7 +20,7 @@
 .textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: 6px;
   font-size: 14px;
   background: hsl(var(--background));

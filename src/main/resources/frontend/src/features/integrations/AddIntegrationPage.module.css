@@ -147,7 +147,7 @@
 .authButton {
     padding: 0.6rem 1.25rem;
     border-radius: 999px;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     background-color: transparent;
     color: hsl(var(--foreground));
     font-size: 0.9rem;
@@ -177,7 +177,7 @@
     height: 50px;
     padding: 0 1.5rem;
     white-space: nowrap;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     background-color: transparent;
     border-radius: var(--radius);
     color: hsl(var(--foreground));

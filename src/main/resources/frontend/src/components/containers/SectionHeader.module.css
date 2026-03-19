@@ -90,7 +90,7 @@
 .sectionHeaderCard {
   padding: 16px;
   background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
 }
 

@@ -55,7 +55,7 @@
 .cancelButton {
     background-color: transparent;
     color: hsl(var(--foreground));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
 }
 
 .cancelButton:hover:not(:disabled) {

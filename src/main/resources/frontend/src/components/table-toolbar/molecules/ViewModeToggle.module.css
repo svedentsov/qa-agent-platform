@@ -6,13 +6,11 @@
     align-items: center;
     gap: 0;
     border-radius: var(--radius);
-    border-left: 1px solid hsl(var(--border));
-    border-right: 1px solid hsl(var(--border));
-    border-top: none;
-    border-bottom: none;
+    border: 1px solid hsl(var(--border-subtle));
     background: hsl(var(--background));
     overflow: hidden;
     height: 36px;
+    box-sizing: border-box;
 }
 
 .toggleBtn {
@@ -24,7 +22,7 @@
     padding: 0;
     background: transparent;
     border: none;
-    border-right: 1px solid hsl(var(--border));
+    border-right: 1px solid hsl(var(--border-subtle));
     color: hsl(var(--muted-foreground));
     cursor: pointer;
     transition: all 0.15s ease;

@@ -163,7 +163,7 @@
 
 .detailModal {
     background: hsl(var(--background));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: 12px;
     max-width: 800px;
     width: 90%;
@@ -251,7 +251,7 @@
 
 .jsonBlock {
     background: hsl(var(--muted));
-    border: 1px solid hsl(var(--border));
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: 6px;
     padding: 1rem;
     overflow-x: auto;
