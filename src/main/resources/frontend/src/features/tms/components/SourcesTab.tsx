@@ -1,12 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
-import { SourceTypeType } from '../types';
+import { SourceTypeType, GenerateDraftRequest } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { GenerationSettingsModal, GenerationSettings } from './GenerationSettingsModal';
 import styles from './shared/SourceTraceability.module.css';
 
 interface SourcesTabProps {
@@ -25,6 +26,11 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   const navigate = useRouter().navigate;
   const queryClient = useQueryClient();
   const { startGeneration, stopGeneration } = useTestCasesStore();
+  
+  // Состояние для модального окна настроек генерации
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [selectedSourceTitle, setSelectedSourceTitle] = useState<string>('');
 
   // Fetch sources
   const { data: sources = [], isLoading } = useQuery({
@@ -89,8 +95,10 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
 
   // Generate test cases mutation
   const generateDraftMutation = useMutation({
-    mutationFn: (sourceId: string) => api.generateDraft(sourceId, {}),
-    onSuccess: (_, sourceId) => {
+    mutationFn: ({ sourceId, request }: { sourceId: string; request: GenerateDraftRequest }) => 
+      api.generateDraft(sourceId, request),
+    onSuccess: (_, variables) => {
+      const sourceId = variables.sourceId;
       toast.success('Генерация тест-кейсов запущена');
       // Инвалидируем кэш тест-кейсов проекта для обновления вкладки "Тест-кейсы"
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
@@ -147,13 +155,34 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     }
   };
 
-  const handleGenerateDraft = (sourceId: string) => {
-    // Находим название источника и запускаем состояние генерации сразу
+  const handleOpenGenerateModal = (sourceId: string) => {
     const source = sources.find(s => s.id === sourceId);
-    const sourceTitle = source?.title || null;
-    startGeneration(sourceId, sourceTitle);
+    setSelectedSourceId(sourceId);
+    setSelectedSourceTitle(source?.title || 'Источник');
+    setIsModalOpen(true);
+  };
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false);
+    setSelectedSourceId(null);
+    setSelectedSourceTitle('');
+  };
+
+  const handleGenerateWithSettings = (settings: GenerationSettings) => {
+    if (!selectedSourceId) return;
     
-    generateDraftMutation.mutate(sourceId);
+    const source = sources.find(s => s.id === selectedSourceId);
+    const sourceTitle = source?.title || null;
+    startGeneration(selectedSourceId, sourceTitle);
+    
+    const request: GenerateDraftRequest = {
+      testTypes: settings.testTypes,
+      count: settings.count,
+      priority: settings.priority,
+    };
+    
+    generateDraftMutation.mutate({ sourceId: selectedSourceId, request });
+    handleCloseModal();
   };
 
   const getTestCasesForSource = (sourceId: string) => {
@@ -300,9 +329,9 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                 <div className={styles.actions}>
                   <button
                     className={styles.actionBtn}
-                    onClick={() => handleGenerateDraft(source.id)}
+                    onClick={() => handleOpenGenerateModal(source.id)}
                     disabled={generateDraftMutation.isPending}
-                    title="Перегенерировать"
+                    title="Настройки генерации"
                   >
                     <RefreshCw size={14} />
                   </button>
@@ -366,6 +395,14 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
         </button>
       )}
       </div>
+
+      <GenerationSettingsModal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        onGenerate={handleGenerateWithSettings}
+        sourceTitle={selectedSourceTitle}
+        isGenerating={generateDraftMutation.isPending}
+      />
     </div>
   );
 };

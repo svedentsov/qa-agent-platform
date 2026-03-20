@@ -15,17 +15,13 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Skill для генерации черновиков тест-кейсов.
  * <p>
  * Создаёт тест-кейсы со статусом DRAFT на основе требований.
  * Это первый этап workflow генерации тест-кейсов.
- * <p>
- * Рефакторинг:
- * - Использует FTL-шаблоны через PromptService
- * - Использует callWithTemplateForJson из UnifiedLlmClient
- * - Сохранение вынесено в TestCasePersistenceService
  */
 @Slf4j
 @Component
@@ -73,9 +69,20 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         // Подготавливаем параметры для шаблона
         Map<String, Object> templateParams = new HashMap<>();
         templateParams.put("requirements", context.requirements());
-        
+
         if (context.additionalContext() != null && !context.additionalContext().isEmpty()) {
             templateParams.put("additionalContext", context.additionalContext());
+        }
+
+        // Новые параметры генерации
+        if (context.testTypes() != null && !context.testTypes().isEmpty()) {
+            templateParams.put("testTypes", context.testTypes());
+        }
+        if (context.count() > 0) {
+            templateParams.put("count", context.count());
+        }
+        if (context.priority() != null && !context.priority().isBlank()) {
+            templateParams.put("priority", context.priority());
         }
 
         // Измеряем время генерации
@@ -86,10 +93,16 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                 .flatMap(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
                     List<TestCasePersistenceService.DraftItem> draftItems = parseDraftResponse(response.text());
-                    log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}, durationMs={}", 
-                            response.promptTokens(), response.completionTokens(), response.totalTokens(), durationMs);
+
+                    // Фильтрация по типам и ограничение количества
+                    List<TestCasePersistenceService.DraftItem> filteredItems = filterDraftItems(draftItems, context);
+
+                    log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}, durationMs={}, filtered={}/{}",
+                            response.promptTokens(), response.completionTokens(), response.totalTokens(), durationMs,
+                            filteredItems.size(), draftItems.size());
+
                     return persistenceService.saveDraftsWithTokensAndDuration(
-                            draftItems,
+                            filteredItems,
                             context.projectId(),
                             context.sourceId(),
                             "test-case-draft-skill",
@@ -114,7 +127,8 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                 return List.of();
             }
 
-            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            });
             Object items = result.get("draftItems");
 
             if (items instanceof List<?> itemsList) {
@@ -143,6 +157,42 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
             log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
             throw new RuntimeException("Не удалось распарсить ответ", e);
         }
+    }
+
+    /**
+     * Фильтрует черновики по типам и ограничивает количество.
+     */
+    private List<TestCasePersistenceService.DraftItem> filterDraftItems(
+            List<TestCasePersistenceService.DraftItem> items,
+            Context context) {
+
+        if (items == null || items.isEmpty()) {
+            return List.of();
+        }
+
+        List<TestCasePersistenceService.DraftItem> filtered = items;
+
+        // Фильтрация по разрешённым типам
+        if (context.testTypes() != null && !context.testTypes().isEmpty()) {
+            Set<String> allowedTypes = context.testTypes().stream()
+                    .map(String::toUpperCase)
+                    .collect(Collectors.toSet());
+
+            filtered = filtered.stream()
+                    .filter(item -> allowedTypes.contains(item.type().toUpperCase()))
+                    .toList();
+
+            log.debug("Отфильтровано по типам {}: {} из {} элементов",
+                    allowedTypes, filtered.size(), items.size());
+        }
+
+        // Ограничение количества
+        if (context.count() > 0 && filtered.size() > context.count()) {
+            filtered = filtered.subList(0, context.count());
+            log.debug("Ограничено количество: {} элементов", filtered.size());
+        }
+
+        return filtered;
     }
 
     // ==================== Result Building ====================
@@ -202,25 +252,65 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
             String requirements,
             String additionalContext,
             UUID projectId,
-            UUID sourceId
+            UUID sourceId,
+            List<String> testTypes,
+            int count,
+            String priority
     ) {
         /**
-         * Создаёт контекст из требований.
+         * Создаёт контекст из требований с параметрами по умолчанию.
          */
         public static Context fromRequirements(String requirements, UUID projectId, UUID sourceId) {
-            return new Context(requirements, null, projectId, sourceId);
+            return new Context(requirements, null, projectId, sourceId,
+                    List.of("POSITIVE", "NEGATIVE", "EDGE_CASE"), 10, "AUTO");
         }
 
         /**
          * Создаёт контекст из Map (для совместимости с AgentContext).
          */
+        @SuppressWarnings("unchecked")
         public static Context fromMap(Map<String, Object> map) {
+            List<String> testTypes = (List<String>) map.get("testTypes");
+            if (testTypes == null || testTypes.isEmpty()) {
+                testTypes = List.of("POSITIVE", "NEGATIVE", "EDGE_CASE");
+            }
+
+            Integer count = (Integer) map.get("count");
+            if (count == null || count <= 0) {
+                count = 10;
+            }
+
+            String priority = (String) map.get("priority");
+            if (priority == null || priority.isBlank()) {
+                priority = "AUTO";
+            }
+
             return new Context(
                     (String) map.get("sourceContent"),
                     (String) map.get("additionalContext"),
                     UUID.fromString((String) map.get("projectId")),
-                    UUID.fromString((String) map.get("sourceId"))
+                    UUID.fromString((String) map.get("sourceId")),
+                    testTypes,
+                    count,
+                    priority
             );
+        }
+
+        /**
+         * Создаёт контекст с полными параметрами.
+         */
+        public static Context withParams(
+                String requirements,
+                String additionalContext,
+                UUID projectId,
+                UUID sourceId,
+                List<String> testTypes,
+                int count,
+                String priority) {
+            return new Context(requirements, additionalContext, projectId, sourceId,
+                    testTypes != null ? testTypes : List.of("POSITIVE", "NEGATIVE", "EDGE_CASE"),
+                    count > 0 ? count : 10,
+                    priority != null ? priority : "AUTO");
         }
     }
 

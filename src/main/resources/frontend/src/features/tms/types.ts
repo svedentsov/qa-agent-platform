@@ -234,6 +234,9 @@ export interface ReviewRequest {
 
 export interface GenerateDraftRequest {
   assignedTo?: string;
+  testTypes?: TestCaseTypeType[];
+  count?: number;
+  priority?: 'AUTO' | PriorityType;
 }
 
 export interface GenerateTestCasesRequest {

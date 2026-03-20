@@ -2,7 +2,6 @@ package com.example.ragollama.tms.application.service.agents;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentLevel;
-import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.application.service.AgentCollaborationEventService;
@@ -16,7 +15,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
@@ -32,6 +30,7 @@ import java.util.UUID;
  * - Использует TestCaseDraftSkill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
  * - Упрощённая конфигурация через AgentConfiguration
+ * - Параметризация генерации: testTypes, count, priority
  */
 @Slf4j
 @Component
@@ -40,6 +39,11 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
     public static final String SOURCE_CONTENT_KEY = "sourceContent";
     public static final String SOURCE_ID_KEY = "sourceId";
     public static final String PROJECT_ID_KEY = "projectId";
+
+    // Новые ключи параметров генерации
+    public static final String TEST_TYPES_KEY = "testTypes";
+    public static final String COUNT_KEY = "count";
+    public static final String PRIORITY_KEY = "priority";
 
     public TmsDraftAgent(
             AgentCollaborationEventService eventService,
@@ -70,6 +74,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Object createSkillContext(
             String skillName,
             AgentContext context,
@@ -83,22 +88,46 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
         String additionalContext = (String) context.payload().get("additionalContext");
 
         // Валидация обязательных параметров
-        if (sourceContent == null || sourceContent.isBlank()) {
-            throw new IllegalArgumentException("sourceContent is required");
-        }
-        if (sourceId == null) {
-            throw new IllegalArgumentException("sourceId is required");
-        }
-        if (projectIdStr == null) {
-            throw new IllegalArgumentException("projectId is required");
+        validateRequired(sourceContent, SOURCE_CONTENT_KEY);
+        validateRequired(sourceId, SOURCE_ID_KEY);
+        validateRequired(projectIdStr, PROJECT_ID_KEY);
+
+        // Извлекаем новые параметры генерации с значениями по умолчанию
+        List<String> testTypes = (List<String>) context.payload().get(TEST_TYPES_KEY);
+        if (testTypes == null || testTypes.isEmpty()) {
+            testTypes = List.of("POSITIVE", "NEGATIVE", "EDGE_CASE");
         }
 
-        // Создаём контекст для Skill
+        Integer count = (Integer) context.payload().get(COUNT_KEY);
+        if (count == null || count <= 0) {
+            count = 10;
+        }
+
+        String priority = (String) context.payload().get(PRIORITY_KEY);
+        if (priority == null || priority.isBlank()) {
+            priority = "AUTO";
+        }
+
+        log.info("Параметры генерации: testTypes={}, count={}, priority={}", testTypes, count, priority);
+
+        // Создаём контекст для Skill с полными параметрами
         return new TestCaseDraftSkill.Context(
                 sourceContent,
                 additionalContext,
                 UUID.fromString(projectIdStr),
-                UUID.fromString(sourceId)
+                UUID.fromString(sourceId),
+                testTypes,
+                count,
+                priority
         );
+    }
+
+    /**
+     * Валидирует обязательный параметр.
+     */
+    private void validateRequired(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
     }
 }

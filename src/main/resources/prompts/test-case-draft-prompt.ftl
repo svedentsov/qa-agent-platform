@@ -14,12 +14,44 @@
 - Приоритет: HIGH / MEDIUM / LOW
 - Тип: POSITIVE / NEGATIVE / EDGE_CASE
 
+ПАРАМЕТРЫ ГЕНЕРАЦИИ:
+<#if count?has_content>
+- Количество пунктов: ${count}
+</#if>
+<#if testTypes?has_content>
+- Типы тестов: ${testTypes?join(", ")}
+</#if>
+<#if priority?has_content>
+<#if priority == "AUTO">
+- Приоритет: АВТОМАТИЧЕСКИЙ — LLM сам определяет приоритет для каждого тест-кейса на основе критичности сценария
+<#elseif priority == "HIGH">
+- Приоритет: ВЫСОКИЙ — все тест-кейсы с приоритетом HIGH
+<#elseif priority == "MEDIUM">
+- Приоритет: СРЕДНИЙ — все тест-кейсы с приоритетом MEDIUM
+<#elseif priority == "LOW">
+- Приоритет: НИЗКИЙ — все тест-кейсы с приоритетом LOW
+</#if>
+</#if>
+
 ПРАВИЛА:
-1. Создай 5-15 пунктов чек-листа — достаточно для покрытия основного функционала
+1. Создай <#if count?has_content>${count}<#else>5-15</#if> пунктов чек-листа — достаточно для покрытия основного функционала
 2. Фокусируйся на пользовательских сценариях, а не на технических деталях
-3. Включи проверки позитивные и негативные сценарии
-4. Укажи приоритет HIGH для критичных бизнес-сценариев
-5. Распредели типы тестов: ~60% POSITIVE, ~30% NEGATIVE, ~10% EDGE_CASE
+<#if priority?has_content && priority != "AUTO">
+3. ВАЖНО: Все тест-кейсы должны иметь приоритет ${priority}
+<#else>
+3. Укажи приоритет HIGH для критичных бизнес-сценариев, MEDIUM для обычных, LOW для второстепенных
+</#if>
+<#if testTypes?has_content>
+4. ВАЖНО: Создавай ТОЛЬКО тесты следующих типов: ${testTypes?join(", ")}
+   <#if testTypes?seq_contains("POSITIVE") && !testTypes?seq_contains("NEGATIVE")>
+   - НЕ включай негативные тесты (NEGATIVE)
+   </#if>
+   <#if testTypes?seq_contains("NEGATIVE") && !testTypes?seq_contains("POSITIVE")>
+   - НЕ включай позитивные тесты (POSITIVE)
+   </#if>
+<#else>
+4. Распредели типы тестов: ~60% POSITIVE, ~30% NEGATIVE, ~10% EDGE_CASE
+</#if>
 
 ФОРМАТ ВЫВОДА (строго JSON):
 ```json

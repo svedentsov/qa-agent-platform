@@ -99,11 +99,24 @@ public class TestCaseWorkflowService {
                     final UUID finalWorkflowId = workflowId;
                     final UUID finalProjectId = projectId;
                     return contentMono.flatMap(sourceContent -> {
-                        AgentContext context = new AgentContext(Map.of(
+                        // Создаём payload с параметрами генерации из запроса
+                        Map<String, Object> payload = new java.util.HashMap<>(Map.of(
                                 TmsDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
                                 TmsDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
                                 TmsDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
                         ));
+                        // Добавляем параметры генерации из запроса
+                        if (request.testTypes() != null && !request.testTypes().isEmpty()) {
+                            payload.put(TmsDraftAgent.TEST_TYPES_KEY, request.testTypes());
+                        }
+                        if (request.count() != null && request.count() > 0) {
+                            payload.put(TmsDraftAgent.COUNT_KEY, request.count());
+                        }
+                        if (request.priority() != null && !request.priority().isBlank()) {
+                            payload.put(TmsDraftAgent.PRIORITY_KEY, request.priority());
+                        }
+                        
+                        AgentContext context = new AgentContext(payload);
                         context = context.withSessionId(finalWorkflowId);
 
                         return orchestratorService.invokeSingle("test-case-draft-generator", context)
