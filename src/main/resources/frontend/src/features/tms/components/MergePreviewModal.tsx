@@ -11,6 +11,7 @@ import {
   SourceStepDto
 } from '../api/mergeApi';
 import { MergeProgressIndicator, MergeStageType } from './MergeProgressIndicator';
+import { StepCard } from '../../../components/shared/molecules';
 import styles from './MergePreviewModal.module.css';
 
 interface Props {
@@ -215,10 +216,63 @@ export const MergePreviewModal: React.FC<Props> = ({
     }
   };
 
-  const updateStep = (index: number, field: 'action' | 'testData' | 'expectedResult', value: string) => {
+  const updateStep = (index: number, field: 'step' | 'testData' | 'expectedResult', value: string) => {
     setEditedSteps(prev => {
       const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
+      // Маппинг: step -> action
+      const targetField = field === 'step' ? 'action' : field;
+      updated[index] = { ...updated[index], [targetField]: value };
+      return updated;
+    });
+  };
+
+  // Удаление шага
+  const removeStep = (index: number) => {
+    setEditedSteps(prev => prev.filter((_, idx) => idx !== index));
+  };
+
+  // Перемещение шага вверх
+  const moveStepUp = (index: number) => {
+    if (index === 0) return;
+    setEditedSteps(prev => {
+      const updated = [...prev];
+      [updated[index - 1], updated[index]] = [updated[index], updated[index - 1]];
+      return updated;
+    });
+  };
+
+  // Перемещение шага вниз
+  const moveStepDown = (index: number) => {
+    setEditedSteps(prev => {
+      if (index >= prev.length - 1) return prev;
+      const updated = [...prev];
+      [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
+      return updated;
+    });
+  };
+
+  // Копирование шага
+  const copyStep = (index: number) => {
+    setEditedSteps(prev => {
+      const stepToCopy = prev[index];
+      const updated = [...prev];
+      updated.splice(index + 1, 0, { ...stepToCopy });
+      return updated;
+    });
+  };
+
+  // Добавление шага после указанного
+  const addStepAfter = (index: number) => {
+    setEditedSteps(prev => {
+      const updated = [...prev];
+      updated.splice(index + 1, 0, {
+        order: index + 2,
+        action: '',
+        testData: '',
+        expectedResult: '',
+        sourceTestCases: [],
+        isMerged: false
+      });
       return updated;
     });
   };
@@ -481,48 +535,23 @@ export const MergePreviewModal: React.FC<Props> = ({
         <div className={styles.stepsList}>
           {editedSteps.length > 0 ? (
             editedSteps.map((step, idx) => (
-              <div key={idx} className={styles.stepItemCard}>
-                {/* Кружок с номером шага */}
-                <div className={styles.stepItemNumber}>{idx + 1}</div>
-                
-                {/* Контент шага */}
-                <div className={styles.stepItemContent}>
-                  {/* Описание шага */}
-                  <div className={styles.stepItemGroup}>
-                    <textarea
-                      className={styles.stepItemTitle}
-                      value={step.action}
-                      onChange={(e) => updateStep(idx, 'action', e.target.value)}
-                      placeholder="Описание шага..."
-                      rows={1}
-                    />
-                  </div>
-
-                  {/* Тестовые данные */}
-                  <div className={styles.stepItemGroup}>
-                    <label className={styles.stepItemLabel}>Тестовые данные</label>
-                    <textarea
-                      className={styles.stepItemDescription}
-                      value={step.testData || ''}
-                      onChange={(e) => updateStep(idx, 'testData', e.target.value)}
-                      placeholder="Вводимые значения..."
-                      rows={1}
-                    />
-                  </div>
-
-                  {/* Ожидаемый результат */}
-                  <div className={styles.stepItemGroup}>
-                    <label className={styles.stepItemLabel}>Ожидаемый результат</label>
-                    <textarea
-                      className={styles.stepItemDescription}
-                      value={step.expectedResult || ''}
-                      onChange={(e) => updateStep(idx, 'expectedResult', e.target.value)}
-                      placeholder="Что должно произойти..."
-                      rows={1}
-                    />
-                  </div>
-                </div>
-              </div>
+              <StepCard
+                key={idx}
+                stepNumber={idx + 1}
+                step={step.action}
+                testData={step.testData}
+                expectedResult={step.expectedResult}
+                onFieldChange={(field, value) => updateStep(idx, field, value)}
+                onRemove={() => removeStep(idx)}
+                onMoveUp={() => moveStepUp(idx)}
+                onMoveDown={() => moveStepDown(idx)}
+                onCopy={() => copyStep(idx)}
+                onAddAfter={() => addStepAfter(idx)}
+                isFirst={idx === 0}
+                isLast={idx === editedSteps.length - 1}
+                readOnly={false}
+                showActions={true}
+              />
             ))
           ) : (
             <div className={styles.noSteps}>Нет шагов</div>

@@ -1,0 +1,190 @@
+/* StepCard - Карточка шага тест-кейса */
+
+/* Карточка шага */
+.stepItemCard {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+
+.stepItemCard:hover {
+  border-color: hsl(var(--primary) / 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Номер шага в правом нижнем углу */
+.stepNumberPill {
+  position: absolute;
+  right: 52px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  z-index: 1;
+}
+
+/* Контент шага */
+.stepItemContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Группа полей */
+.stepItemGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Метка поля */
+.stepItemLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+/* Описание шага */
+.stepItemTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  line-height: 1.5;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  font-family: inherit;
+}
+
+.stepItemTitle:focus {
+  outline: none;
+}
+
+.stepItemTitle::placeholder {
+  color: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Описание ожидаемого результата / тестовых данных */
+.stepItemDescription {
+  margin: 0;
+  font-size: 14px;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+  width: 100%;
+  min-height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  font-family: inherit;
+}
+
+.stepItemDescription:focus {
+  outline: none;
+}
+
+.stepItemDescription::placeholder {
+  color: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* Действия с шагом */
+.stepItemActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  flex-shrink: 0;
+  background: hsl(var(--muted) / 0.5);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  border-left: 1px solid hsl(var(--border));
+  margin: -16px -16px -16px 0;
+  padding: 0;
+}
+
+/* Кнопка действия */
+.stepActionBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.stepActionBtn:hover:not(:disabled) {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+.stepActionBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepActionBtnDanger {
+  color: hsl(var(--destructive));
+}
+
+.stepActionBtnDanger:hover:not(:disabled) {
+  background-color: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive));
+}
+
+/* Подсказка слева от кнопки при наведении */
+.stepActionBtn::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 4px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.stepActionBtn:hover:not(:disabled)::before {
+  opacity: 1;
+  visibility: visible;
+}

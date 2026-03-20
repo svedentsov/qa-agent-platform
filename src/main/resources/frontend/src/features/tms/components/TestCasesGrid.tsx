@@ -192,7 +192,8 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                 {sortedTestCases.map((tc) => {
                     const isDetailing = detailingIds?.has(tc.id);
                     const enrichmentState = enrichmentStates?.get(tc.id);
-                    const status = enrichmentState?.status ?? 'idle';
+                    // Для сохранённых состояний (isPersisted) не показываем статус completed - это вызывает мигание рамки при F5
+                    const status = enrichmentState?.isPersisted ? 'idle' : (enrichmentState?.status ?? 'idle');
                     const config = statusConfig[status];
                     
                     return (

@@ -142,7 +142,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid hsl(var(--border-subtle));
+  border: none;
   background: transparent;
   border-radius: var(--radius);
   color: hsl(var(--muted-foreground));
@@ -152,8 +152,7 @@
 }
 
 .menuButton:hover {
-  background-color: hsl(var(--background));
-  border-color: hsl(var(--border-subtle));
+  background-color: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
 
@@ -175,7 +174,6 @@
 /* Open state */
 .menuButtonOpen {
   background-color: hsl(var(--accent));
-  border-color: hsl(var(--border-subtle));
   color: hsl(var(--foreground));
 }
 

@@ -82,7 +82,7 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
   { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 5 },
   { key: 'progress', label: 'Прогресс', width: '100px', sortable: true, visible: false, order: 6 },
   { key: 'tokens', label: 'Токены', width: '90px', sortable: true, visible: false, order: 7 },
-  { key: 'generationDuration', label: 'Время ген.', width: '100px', sortable: true, visible: false, order: 8 },
+  { key: 'generationDuration', label: 'Генерация', width: '100px', sortable: true, visible: false, order: 8 },
   { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: true, order: 9 },
   { key: 'createdBy', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
   { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 11 },
