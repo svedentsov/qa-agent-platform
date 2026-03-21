@@ -1,6 +1,5 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.model.SimilarTestCase.SimilarityCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -11,6 +10,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.example.ragollama.tms.domain.testcase.model.SimilarTestCase.SimilarityCategory;
 
 /**
  * DTO классы для API поиска дубликатов тест-кейсов.

@@ -1,15 +1,13 @@
 package com.example.ragollama.knowledge.traceability;
 
-import com.example.ragollama.agent.AgentContext;
-import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +19,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -56,7 +57,7 @@ public class AutoTraceabilityService {
             UUID knowledgePageId,
             UUID projectId
     ) {
-        log.info("Автоматическое связывание документа {} с тест-кейсами проекта {}", 
+        log.info("Автоматическое связывание документа {} с тест-кейсами проекта {}",
                 knowledgePageId, projectId);
 
         return knowledgePageRepository.findById(knowledgePageId)
@@ -68,7 +69,7 @@ public class AutoTraceabilityService {
 
                     return testCasesFlux
                             .collectList()
-                            .flatMapMany(testCases -> 
+                            .flatMapMany(testCases ->
                                     analyzeAndCreateLinks(page, testCases));
                 });
     }
@@ -142,7 +143,7 @@ public class AutoTraceabilityService {
      */
     private Mono<Integer> processPagesInBatches(List<KnowledgePage> pages, UUID projectId) {
         List<List<KnowledgePage>> batches = partitionList(pages, BATCH_SIZE);
-        
+
         return Flux.fromIterable(batches)
                 .concatMap(batch -> processBatch(batch, projectId))
                 .reduce(0, Integer::sum);
@@ -169,7 +170,8 @@ public class AutoTraceabilityService {
                 log.warn("Не удалось извлечь JSON из ответа AI: {}", jsonResponse);
                 return List.of();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            });
         } catch (Exception e) {
             log.error("Ошибка парсинга ответа AI: {}", e.getMessage());
             return List.of();
@@ -238,8 +240,8 @@ public class AutoTraceabilityService {
         if (content == null) {
             return "";
         }
-        return content.length() > maxLength 
-                ? content.substring(0, maxLength) + "..." 
+        return content.length() > maxLength
+                ? content.substring(0, maxLength) + "..."
                 : content;
     }
 
@@ -289,5 +291,6 @@ public class AutoTraceabilityService {
             String relationType,
             float confidenceScore,
             String reason
-    ) {}
+    ) {
+    }
 }

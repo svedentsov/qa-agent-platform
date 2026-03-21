@@ -1,7 +1,7 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.EntityType;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.LinkType;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink.EntityType;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink.LinkType;
 
 import java.util.UUID;
 

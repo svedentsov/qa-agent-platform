@@ -2,12 +2,12 @@ package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationRequest;
 import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationResponse;
-import com.example.ragollama.tms.domain.entity.TestCaseBulkOperation;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.model.TestType;
-import com.example.ragollama.tms.domain.repository.TestCaseBulkOperationRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.integration.entity.TestCaseBulkOperation;
+import com.example.ragollama.tms.domain.integration.repository.TestCaseBulkOperationRepository;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;

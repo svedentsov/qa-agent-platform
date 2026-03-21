@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.entity.TestCaseTemplate;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseTemplate;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 
 import java.time.Instant;
 import java.util.List;

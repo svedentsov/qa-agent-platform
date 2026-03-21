@@ -1,9 +1,9 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.FavoriteDto.FavoriteResponse;
-import com.example.ragollama.tms.domain.entity.TestCaseFavorite;
-import com.example.ragollama.tms.domain.repository.TestCaseFavoriteRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseFavorite;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseFavoriteRepository;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

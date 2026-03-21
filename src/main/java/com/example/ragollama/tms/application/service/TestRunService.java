@@ -1,11 +1,11 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.shared.exception.NotFoundException;
-import com.example.ragollama.tms.domain.entity.TestRun;
-import com.example.ragollama.tms.domain.entity.TestRunResult;
-import com.example.ragollama.tms.domain.repository.TestPlanItemRepository;
-import com.example.ragollama.tms.domain.repository.TestRunRepository;
-import com.example.ragollama.tms.domain.repository.TestRunResultRepository;
+import com.example.ragollama.tms.domain.testplan.repository.TestPlanItemRepository;
+import com.example.ragollama.tms.domain.testrun.entity.TestRun;
+import com.example.ragollama.tms.domain.testrun.entity.TestRunResult;
+import com.example.ragollama.tms.domain.testrun.repository.TestRunRepository;
+import com.example.ragollama.tms.domain.testrun.repository.TestRunResultRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

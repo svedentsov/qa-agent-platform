@@ -4,7 +4,8 @@ import com.example.ragollama.tms.api.dto.TestCaseResponse;
 import com.example.ragollama.tms.api.dto.TestCaseSearchRequest;
 import com.example.ragollama.tms.api.dto.TestCaseSearchResponse;
 import com.example.ragollama.tms.application.mapper.TestCaseMapper;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -68,7 +69,7 @@ public class TestCaseSearchService {
                 return Mono.just(TestCaseSearchResponse.empty(page, size));
             }
 
-            Flux<com.example.ragollama.tms.domain.entity.TestCase> results = projectId != null
+            Flux<TestCase> results = projectId != null
                     ? testCaseRepository.searchByTextInProject(projectId, query, size, offset)
                     : testCaseRepository.searchByText(query, size, offset);
 

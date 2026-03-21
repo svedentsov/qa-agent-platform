@@ -2,12 +2,12 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest;
-import com.example.ragollama.tms.api.dto.agent.requests.AgentRequests;
-import com.example.ragollama.tms.application.service.AgentContextBuilder;
-import com.example.ragollama.tms.application.service.agents.TmsDetailAgent;
-import com.example.ragollama.tms.application.service.agents.TmsDraftAgent;
-import com.example.ragollama.tms.application.service.agents.TmsGenerationAgent;
+import com.example.ragollama.tms.agent.TmsDetailAgent;
+import com.example.ragollama.tms.agent.TmsDraftAgent;
+import com.example.ragollama.tms.agent.TmsGenerationAgent;
+import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
+import com.example.ragollama.tms.agent.api.dto.requests.AgentRequests;
+import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.UUID;
 
 /**
  * API для генерации тест-кейсов.
@@ -114,7 +113,8 @@ public class GenerationController {
     /**
      * Request для обогащения тест-кейсов.
      */
-    public record EnrichTestCasesRequest(List<String> testCaseIds, String projectId) {}
+    public record EnrichTestCasesRequest(List<String> testCaseIds, String projectId) {
+    }
 
     // ==================== Helper Methods ====================
 

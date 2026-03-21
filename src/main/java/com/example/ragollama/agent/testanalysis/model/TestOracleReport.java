@@ -1,6 +1,6 @@
 package com.example.ragollama.agent.testanalysis.model;
 
-import com.example.ragollama.tms.domain.model.TraceabilityLinkInfo;
+import com.example.ragollama.tms.domain.integration.model.TraceabilityLinkInfo;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 

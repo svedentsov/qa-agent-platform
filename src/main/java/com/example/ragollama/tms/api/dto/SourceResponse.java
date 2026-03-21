@@ -1,6 +1,6 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.entity.TestCaseSource;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseSource;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;

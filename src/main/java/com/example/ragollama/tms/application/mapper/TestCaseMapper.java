@@ -1,9 +1,13 @@
 package com.example.ragollama.tms.application.mapper;
 
 import com.example.ragollama.tms.api.dto.*;
-import com.example.ragollama.tms.domain.entity.*;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.integration.entity.TestCaseProject;
+import com.example.ragollama.tms.domain.testcase.entity.ChecklistDraft;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseSource;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseVersion;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

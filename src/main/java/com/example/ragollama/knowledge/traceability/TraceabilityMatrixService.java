@@ -3,12 +3,11 @@ package com.example.ragollama.knowledge.traceability;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.knowledge.traceability.dto.TraceabilityMatrixDto;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;

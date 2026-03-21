@@ -1,7 +1,7 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

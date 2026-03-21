@@ -2,8 +2,8 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.tms.application.service.TestRunService;
 import com.example.ragollama.tms.application.service.TestRunService.RunStatistics;
-import com.example.ragollama.tms.domain.entity.TestRun;
-import com.example.ragollama.tms.domain.entity.TestRunResult;
+import com.example.ragollama.tms.domain.testrun.entity.TestRun;
+import com.example.ragollama.tms.domain.testrun.entity.TestRunResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -2,9 +2,9 @@ package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.TestCaseTemplateRequest;
 import com.example.ragollama.tms.api.dto.TestCaseTemplateResponse;
-import com.example.ragollama.tms.domain.entity.TestCaseTemplate;
-import com.example.ragollama.tms.domain.model.TestType;
-import com.example.ragollama.tms.domain.repository.TestCaseTemplateRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseTemplate;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseTemplateRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

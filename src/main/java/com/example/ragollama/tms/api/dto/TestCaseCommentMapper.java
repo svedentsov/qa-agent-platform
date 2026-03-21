@@ -1,6 +1,6 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.entity.TestCaseComment;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseComment;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;

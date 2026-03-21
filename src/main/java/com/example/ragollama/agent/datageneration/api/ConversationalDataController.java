@@ -6,7 +6,7 @@ import com.example.ragollama.agent.datageneration.impl.TestDataBindingAgent;
 import com.example.ragollama.agent.datageneration.impl.TestDataConversationalAgent;
 import com.example.ragollama.agent.datageneration.model.ConversationalAgentResponse;
 import com.example.ragollama.agent.datageneration.model.ConversationalDataSession;
-import com.example.ragollama.tms.api.annotation.CurrentUser;
+import com.example.ragollama.tms.infrastructure.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

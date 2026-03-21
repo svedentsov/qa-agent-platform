@@ -1,10 +1,10 @@
 package com.example.ragollama.tms.application.service;
 
-import com.example.ragollama.tms.domain.entity.DocumentRegistry;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentStatus;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry.DocumentType;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry.SourceSystem;
-import com.example.ragollama.tms.domain.repository.DocumentRegistryRepository;
+import com.example.ragollama.tms.domain.integration.entity.DocumentRegistry;
+import com.example.ragollama.tms.domain.integration.entity.DocumentRegistry.DocumentStatus;
+import com.example.ragollama.tms.domain.integration.entity.DocumentRegistry.DocumentType;
+import com.example.ragollama.tms.domain.integration.entity.DocumentRegistry.SourceSystem;
+import com.example.ragollama.tms.domain.integration.repository.DocumentRegistryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

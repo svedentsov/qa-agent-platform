@@ -1,9 +1,9 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.entity.TestCaseVersion;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseVersion;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 
 import java.time.OffsetDateTime;
 import java.util.List;

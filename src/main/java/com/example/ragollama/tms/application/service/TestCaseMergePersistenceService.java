@@ -2,14 +2,16 @@ package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.MergeDtos.SourceStepDto;
 import com.example.ragollama.tms.api.dto.MergeDtos.SourceTestCaseInfo;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.entity.TestCaseComment;
-import com.example.ragollama.tms.domain.entity.TestCaseMergeRecord;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.repository.TestCaseCommentRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
-import com.example.ragollama.tms.domain.repository.TraceabilityLinkRepository;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink;
+import com.example.ragollama.tms.domain.integration.repository.TraceabilityLinkRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseComment;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseMergeRecord;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseCommentRepository;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -567,8 +569,8 @@ public class TestCaseMergePersistenceService {
     public record MergedTestCaseData(
             String title,
             String description,
-            com.example.ragollama.tms.domain.model.TestType type,
-            com.example.ragollama.tms.domain.model.Priority priority,
+            TestType type,
+            Priority priority,
             String preconditions,
             Json stepsJson,
             String expectedResult,

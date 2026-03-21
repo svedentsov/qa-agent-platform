@@ -1,11 +1,11 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.TestCaseStep;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.model.TestType;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -104,11 +104,11 @@ public class TestCasePersistenceService {
     /**
      * Сохраняет черновики тест-кейсов с информацией о токенах.
      *
-     * @param draftItems  список черновиков
-     * @param projectId   ID проекта
-     * @param sourceId    ID источника
-     * @param createdBy   кто создал
-     * @param inputTokens количество входных токенов
+     * @param draftItems   список черновиков
+     * @param projectId    ID проекта
+     * @param sourceId     ID источника
+     * @param createdBy    кто создал
+     * @param inputTokens  количество входных токенов
      * @param outputTokens количество выходных токенов
      * @return список сохранённых тест-кейсов
      */
@@ -132,7 +132,7 @@ public class TestCasePersistenceService {
         long outputTokensPerItem = draftItems.size() > 0 ? outputTokens / draftItems.size() : 0;
 
         return Flux.fromIterable(draftItems)
-                .flatMap(item -> saveSingleDraftWithTokens(item, projectId, sourceId, createdBy, 
+                .flatMap(item -> saveSingleDraftWithTokens(item, projectId, sourceId, createdBy,
                         tokensPerItem, outputTokensPerItem))
                 .collectList()
                 .doOnNext(saved -> log.info("Завершено сохранение {} черновиков тест-кейсов для source={}",
@@ -150,7 +150,7 @@ public class TestCasePersistenceService {
             long inputTokens,
             long outputTokens) {
 
-        return saveSingleDraftWithTokensAndDuration(item, projectId, sourceId, createdBy, 
+        return saveSingleDraftWithTokensAndDuration(item, projectId, sourceId, createdBy,
                 inputTokens, outputTokens, 0L);
     }
 
@@ -187,7 +187,7 @@ public class TestCasePersistenceService {
                 .build();
 
         return testCaseRepository.save(testCase)
-                .doOnSuccess(saved -> log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)", 
+                .doOnSuccess(saved -> log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
                         saved.getTitle(), saved.getPriority(), inputTokens, outputTokens, generationDurationMs))
                 .doOnError(e -> log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage()));
     }
@@ -195,12 +195,12 @@ public class TestCasePersistenceService {
     /**
      * Сохраняет черновики тест-кейсов с информацией о токенах и времени генерации.
      *
-     * @param draftItems  список черновиков
-     * @param projectId   ID проекта
-     * @param sourceId    ID источника
-     * @param createdBy   кто создал
-     * @param inputTokens количество входных токенов
-     * @param outputTokens количество выходных токенов
+     * @param draftItems           список черновиков
+     * @param projectId            ID проекта
+     * @param sourceId             ID источника
+     * @param createdBy            кто создал
+     * @param inputTokens          количество входных токенов
+     * @param outputTokens         количество выходных токенов
      * @param generationDurationMs время генерации в миллисекундах
      * @return список сохранённых тест-кейсов
      */
@@ -226,7 +226,7 @@ public class TestCasePersistenceService {
         long durationPerItem = draftItems.size() > 0 ? generationDurationMs / draftItems.size() : 0;
 
         return Flux.fromIterable(draftItems)
-                .flatMap(item -> saveSingleDraftWithTokensAndDuration(item, projectId, sourceId, createdBy, 
+                .flatMap(item -> saveSingleDraftWithTokensAndDuration(item, projectId, sourceId, createdBy,
                         tokensPerItem, outputTokensPerItem, durationPerItem))
                 .collectList()
                 .doOnNext(saved -> log.info("Завершено сохранение {} черновиков тест-кейсов для source={}",
@@ -281,11 +281,11 @@ public class TestCasePersistenceService {
      * Используется TestCaseDetailSkill для сохранения
      * детализированных тест-кейсов из черновиков.
      *
-     * @param data       данные тест-кейса от LLM
-     * @param projectId  ID проекта
-     * @param sourceId   ID источника
-     * @param draftId    ID черновика
-     * @param createdBy  кто создал
+     * @param data      данные тест-кейса от LLM
+     * @param projectId ID проекта
+     * @param sourceId  ID источника
+     * @param draftId   ID черновика
+     * @param createdBy кто создал
      * @return сохранённый тест-кейс
      */
     public Mono<TestCase> saveDetailedTestCase(
@@ -304,13 +304,13 @@ public class TestCasePersistenceService {
      * Используется TestCaseDetailSkill для сохранения
      * детализированных тест-кейсов из черновиков.
      *
-     * @param data            данные тест-кейса от LLM
-     * @param projectId       ID проекта
-     * @param sourceId        ID источника
-     * @param draftId         ID черновика
-     * @param createdBy       кто создал
-     * @param inputTokens     количество входных токенов
-     * @param outputTokens    количество выходных токенов
+     * @param data         данные тест-кейса от LLM
+     * @param projectId    ID проекта
+     * @param sourceId     ID источника
+     * @param draftId      ID черновика
+     * @param createdBy    кто создал
+     * @param inputTokens  количество входных токенов
+     * @param outputTokens количество выходных токенов
      * @return сохранённый тест-кейс
      */
     public Mono<TestCase> saveDetailedTestCase(
@@ -331,13 +331,13 @@ public class TestCasePersistenceService {
      * Используется TestCaseDetailSkill для сохранения
      * детализированных тест-кейсов из черновиков.
      *
-     * @param data               данные тест-кейса от LLM
-     * @param projectId          ID проекта
-     * @param sourceId           ID источника
-     * @param draftId            ID черновика
-     * @param createdBy          кто создал
-     * @param inputTokens        количество входных токенов
-     * @param outputTokens       количество выходных токенов
+     * @param data                 данные тест-кейса от LLM
+     * @param projectId            ID проекта
+     * @param sourceId             ID источника
+     * @param draftId              ID черновика
+     * @param createdBy            кто создал
+     * @param inputTokens          количество входных токенов
+     * @param outputTokens         количество выходных токенов
      * @param generationDurationMs время генерации в миллисекундах
      * @return сохранённый тест-кейс
      */
@@ -381,9 +381,9 @@ public class TestCasePersistenceService {
                     .build();
 
             return testCaseRepository.save(testCase)
-                    .doOnSuccess(saved -> log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)", 
+                    .doOnSuccess(saved -> log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
                             saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs))
-                    .doOnError(e -> log.error("✗ Ошибка сохранения тест-кейса '{}': {}", 
+                    .doOnError(e -> log.error("✗ Ошибка сохранения тест-кейса '{}': {}",
                             data.title(), e.getMessage()));
 
         } catch (JsonProcessingException e) {
@@ -415,10 +415,10 @@ public class TestCasePersistenceService {
      * Используется TestCaseEnrichmentSkill для обновления
      * тест-кейсов детальными шагами.
      *
-     * @param testCaseId    ID тест-кейса
-     * @param data          данные обогащения
-     * @param inputTokens   количество входных токенов
-     * @param outputTokens  количество выходных токенов
+     * @param testCaseId   ID тест-кейса
+     * @param data         данные обогащения
+     * @param inputTokens  количество входных токенов
+     * @param outputTokens количество выходных токенов
      * @return обновлённый тест-кейс
      */
     public Mono<TestCase> updateTestCaseWithTokens(
@@ -436,10 +436,10 @@ public class TestCasePersistenceService {
      * Используется TestCaseEnrichmentSkill для обновления
      * тест-кейсов детальными шагами.
      *
-     * @param testCaseId         ID тест-кейса
-     * @param data               данные обогащения
-     * @param inputTokens        количество входных токенов
-     * @param outputTokens       количество выходных токенов
+     * @param testCaseId           ID тест-кейса
+     * @param data                 данные обогащения
+     * @param inputTokens          количество входных токенов
+     * @param outputTokens         количество выходных токенов
      * @param generationDurationMs время генерации в миллисекундах
      * @return обновлённый тест-кейс
      */
@@ -483,7 +483,7 @@ public class TestCasePersistenceService {
                     // Добавляем время генерации к существующему
                     if (generationDurationMs > 0) {
                         testCase.setGenerationDurationMs(
-                                (testCase.getGenerationDurationMs() != null ? testCase.getGenerationDurationMs() : 0L) 
+                                (testCase.getGenerationDurationMs() != null ? testCase.getGenerationDurationMs() : 0L)
                                         + generationDurationMs);
                     }
 
@@ -494,7 +494,7 @@ public class TestCasePersistenceService {
                     return testCase;
                 })
                 .flatMap(testCaseRepository::save)
-                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)", 
+                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)",
                         saved.getTitle(), inputTokens, outputTokens, generationDurationMs))
                 .doOnError(e -> log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage()));
     }
@@ -520,11 +520,11 @@ public class TestCasePersistenceService {
     /**
      * Пакетное сохранение детальных тест-кейсов.
      *
-     * @param dataList   список данных тест-кейсов
-     * @param projectId  ID проекта
-     * @param sourceId   ID источника
-     * @param draftId    ID черновика
-     * @param createdBy  кто создал
+     * @param dataList  список данных тест-кейсов
+     * @param projectId ID проекта
+     * @param sourceId  ID источника
+     * @param draftId   ID черновика
+     * @param createdBy кто создал
      * @return список сохранённых тест-кейсов
      */
     public Mono<List<TestCase>> saveDetailedTestCases(
@@ -546,7 +546,7 @@ public class TestCasePersistenceService {
                     long index = tuple.getT1() + 1;
                     DetailedTestCaseData data = tuple.getT2();
                     return saveDetailedTestCase(data, projectId, sourceId, draftId, createdBy)
-                            .doOnSuccess(saved -> log.info("[{}/{}] Сохранён: '{}'", 
+                            .doOnSuccess(saved -> log.info("[{}/{}] Сохранён: '{}'",
                                     index, dataList.size(), saved.getTitle()));
                 })
                 .collectList()
@@ -606,7 +606,7 @@ public class TestCasePersistenceService {
                 String preconditions,
                 List<TestCaseStep> steps,
                 String expectedResult) {
-            return new DetailedTestCaseData(title, description, type, priority, 
+            return new DetailedTestCaseData(title, description, type, priority,
                     preconditions, steps, expectedResult, Map.of());
         }
     }

@@ -2,7 +2,7 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.application.service.agents.TmsChatAgent;
+import com.example.ragollama.tms.agent.TmsChatAgent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

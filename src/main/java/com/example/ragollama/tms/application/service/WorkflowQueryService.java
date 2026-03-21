@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.shared.exception.NotFoundException;
-import com.example.ragollama.tms.domain.entity.TestCaseWorkflow;
-import com.example.ragollama.tms.domain.repository.TestCaseWorkflowRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseWorkflow;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseWorkflowRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

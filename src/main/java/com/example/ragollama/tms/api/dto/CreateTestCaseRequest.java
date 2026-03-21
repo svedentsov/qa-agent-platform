@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.api.dto;
 
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

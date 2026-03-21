@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.api.controller;
 
+import com.example.ragollama.tms.agent.skills.TestCaseMergeSkill;
 import com.example.ragollama.tms.api.dto.MergeDtos.*;
 import com.example.ragollama.tms.application.service.TestCaseMergePersistenceService;
-import com.example.ragollama.tms.application.service.agents.skills.TestCaseMergeSkill;
 import com.example.ragollama.tms.application.service.merge.MergeValidator;
 import com.example.ragollama.tms.application.service.merge.MergeValidator.ValidationResult;
 import io.swagger.v3.oas.annotations.Operation;
@@ -176,5 +176,6 @@ public class MergeController {
     public record RollbackResponse(
             @Schema(description = "Успешность") boolean success,
             @Schema(description = "Сообщение") String message,
-            @Schema(description = "Восстановленные ID") List<UUID> restoredTestCaseIds) {}
+            @Schema(description = "Восстановленные ID") List<UUID> restoredTestCaseIds) {
+    }
 }

@@ -1,15 +1,14 @@
 package com.example.ragollama.tms.application.service;
 
-import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
-import com.example.ragollama.tms.domain.entity.DocumentRegistry;
-import com.example.ragollama.tms.domain.entity.TraceabilityHistory;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.EntityType;
-import com.example.ragollama.tms.domain.entity.TraceabilityLink.LinkType;
-import com.example.ragollama.tms.domain.repository.DocumentRegistryRepository;
-import com.example.ragollama.tms.domain.repository.TraceabilityHistoryRepository;
-import com.example.ragollama.tms.domain.repository.TraceabilityLinkRepository;
+import com.example.ragollama.tms.domain.integration.entity.DocumentRegistry;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityHistory;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink.EntityType;
+import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink.LinkType;
+import com.example.ragollama.tms.domain.integration.repository.DocumentRegistryRepository;
+import com.example.ragollama.tms.domain.integration.repository.TraceabilityHistoryRepository;
+import com.example.ragollama.tms.domain.integration.repository.TraceabilityLinkRepository;
 import com.example.ragollama.web.FileMetadataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -95,8 +94,8 @@ public class TraceabilityService {
                 )
                 .flatMap(existingDoc -> {
                     // Если у документа "плохое" название (UUID), обновляем его
-                    if (existingDoc.getTitle() != null && 
-                        existingDoc.getTitle().matches("Knowledge Page: [0-9a-f-]{36}")) {
+                    if (existingDoc.getTitle() != null &&
+                            existingDoc.getTitle().matches("Knowledge Page: [0-9a-f-]{36}")) {
                         return updateDocumentTitleFromKnowledgePage(existingDoc, knowledgePageId);
                     }
                     return Mono.just(existingDoc);

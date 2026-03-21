@@ -4,9 +4,10 @@ import com.example.ragollama.tms.api.dto.ChecklistDraftResponse;
 import com.example.ragollama.tms.api.dto.CreateTestCaseRequest;
 import com.example.ragollama.tms.api.dto.SourceResponse;
 import com.example.ragollama.tms.api.dto.TestCaseResponse;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.entity.TestCaseSource;
-import com.example.ragollama.tms.domain.entity.TestCaseWorkflow;
+import com.example.ragollama.tms.domain.testcase.entity.ChecklistDraft;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseSource;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseWorkflow;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,7 +54,7 @@ public class TestCaseManagementService {
         return draftService.getDraft(id);
     }
 
-    public Mono<com.example.ragollama.tms.domain.entity.ChecklistDraft> getDraftEntity(UUID id) {
+    public Mono<ChecklistDraft> getDraftEntity(UUID id) {
         return draftService.getDraftEntity(id);
     }
 

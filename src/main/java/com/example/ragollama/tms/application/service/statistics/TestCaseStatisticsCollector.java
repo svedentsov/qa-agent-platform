@@ -1,9 +1,9 @@
 package com.example.ragollama.tms.application.service.statistics;
 
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;

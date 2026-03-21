@@ -2,15 +2,15 @@ package com.example.ragollama.web;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.application.service.agents.TmsGenerationAgent;
 import com.example.ragollama.agent.testanalysis.model.TestCase;
 import com.example.ragollama.ingestion.ContentExtractionService;
 import com.example.ragollama.knowledge.traceability.KnowledgeTraceabilityService;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
+import com.example.ragollama.tms.agent.TmsGenerationAgent;
 import com.example.ragollama.tms.api.dto.SourceResponse;
 import com.example.ragollama.tms.application.service.TestCaseManagementService;
-import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
 import com.example.ragollama.web.dto.GenerateTestsFromFileRequest;
+import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,7 +21,6 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * Сервис для генерации тест-кейсов из загруженных файлов.
@@ -40,7 +39,7 @@ public class FileTestGenerationService {
     /**
      * Генерирует тест-кейсы из содержимого загруженного файла.
      *
-     * @param request запрос на генерацию тестов
+     * @param request  запрос на генерацию тестов
      * @param userName имя пользователя
      * @return ответ с результатами генерации
      */
@@ -92,7 +91,7 @@ public class FileTestGenerationService {
                                             }
                                             return Mono.just(sourceResponse);
                                         })
-                                        .flatMap(sourceResponse -> 
+                                        .flatMap(sourceResponse ->
                                                 generateTestCases(content, request, sourceResponse, metadata.getFileName())
                                         );
                             });
@@ -114,7 +113,7 @@ public class FileTestGenerationService {
                 "requirementsText", content,
                 "testTypes", request.testTypes(),
                 "count", request.count(),
-                "additionalContext", request.additionalContext() != null 
+                "additionalContext", request.additionalContext() != null
                         ? request.additionalContext() : ""
         ));
 

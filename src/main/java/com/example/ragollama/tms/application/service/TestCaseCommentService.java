@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.shared.exception.NotFoundException;
-import com.example.ragollama.tms.domain.entity.TestCaseComment;
-import com.example.ragollama.tms.domain.repository.TestCaseCommentRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseComment;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseCommentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

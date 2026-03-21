@@ -2,8 +2,8 @@ package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.LabelDto.LabelRequest;
 import com.example.ragollama.tms.api.dto.LabelDto.LabelResponse;
-import com.example.ragollama.tms.domain.entity.TestCaseLabel;
-import com.example.ragollama.tms.domain.repository.TestCaseLabelRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseLabel;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseLabelRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

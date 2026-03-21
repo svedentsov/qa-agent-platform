@@ -2,8 +2,8 @@ package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.SavedFilterDto.SavedFilterRequest;
 import com.example.ragollama.tms.api.dto.SavedFilterDto.SavedFilterResponse;
-import com.example.ragollama.tms.domain.entity.TestCaseSavedFilter;
-import com.example.ragollama.tms.domain.repository.TestCaseSavedFilterRepository;
+import com.example.ragollama.tms.domain.integration.entity.TestCaseSavedFilter;
+import com.example.ragollama.tms.domain.integration.repository.TestCaseSavedFilterRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;

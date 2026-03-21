@@ -1,8 +1,8 @@
 package com.example.ragollama.tms.application.service.merge;
 
 import com.example.ragollama.tms.api.dto.MergeDtos.MergeOptions;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -85,9 +85,9 @@ public class MergeValidator {
     /**
      * Валидирует загруженные тест-кейсы.
      *
-     * @param testCases загруженные тест-кейсы
+     * @param testCases    загруженные тест-кейсы
      * @param requestedIds запрошенные ID
-     * @param projectId ID проекта
+     * @param projectId    ID проекта
      * @return результат валидации
      */
     public ValidationResult validateTestCases(
@@ -172,7 +172,7 @@ public class MergeValidator {
     /**
      * Проверяет возможность отката объединения.
      *
-     * @param mergedTestCaseId ID объединённого тест-кейса
+     * @param mergedTestCaseId  ID объединённого тест-кейса
      * @param sourceTestCaseIds ID исходных тест-кейсов
      * @return результат валидации
      */

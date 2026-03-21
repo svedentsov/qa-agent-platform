@@ -1,9 +1,9 @@
 package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.tms.application.service.TestPlanService;
-import com.example.ragollama.tms.domain.entity.TestPlan;
-import com.example.ragollama.tms.domain.entity.TestPlanItem;
-import com.example.ragollama.tms.domain.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testplan.entity.TestPlan;
+import com.example.ragollama.tms.domain.testplan.entity.TestPlanItem;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

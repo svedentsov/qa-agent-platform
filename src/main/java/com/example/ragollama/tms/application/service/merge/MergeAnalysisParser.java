@@ -1,9 +1,12 @@
 package com.example.ragollama.tms.application.service.merge;
 
 import com.example.ragollama.shared.util.JsonExtractorUtil;
-import com.example.ragollama.tms.api.dto.MergeDtos.*;
-import com.example.ragollama.tms.domain.model.Priority;
-import com.example.ragollama.tms.domain.model.TestType;
+import com.example.ragollama.tms.api.dto.MergeDtos.ConflictValueDto;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergeConflictDto;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergeRecommendationDto;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergedStepDto;
+import com.example.ragollama.tms.domain.testcase.model.Priority;
+import com.example.ragollama.tms.domain.testcase.model.TestType;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -43,15 +46,16 @@ public class MergeAnalysisParser {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(llmResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", 
+                log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}",
                         llmResponse.length() > 500 ? llmResponse.substring(0, 500) + "..." : llmResponse);
                 return getDefaultResult();
             }
 
-            log.debug("Извлечённый JSON (первые 1000 символов): {}", 
+            log.debug("Извлечённый JSON (первые 1000 символов): {}",
                     cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
 
-            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {});
+            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            });
 
             // Логируем ключевые поля для диагностики
             log.info("Парсинг ответа LLM: proposedTitle={}, proposedDescription length={}, mergedSteps count={}",
@@ -109,11 +113,11 @@ public class MergeAnalysisParser {
                 if (stepText == null) {
                     stepText = extractString(m, "action");
                 }
-                
+
                 // Логируем каждый шаг для диагностики
-                log.debug("Парсинг шага {}: step={}, testData={}, expectedResult={}", 
+                log.debug("Парсинг шага {}: step={}, testData={}, expectedResult={}",
                         order, stepText, extractString(m, "testData"), extractString(m, "expectedResult"));
-                
+
                 steps.add(new MergedStepDto(
                         order++,
                         stepText,
@@ -177,8 +181,8 @@ public class MergeAnalysisParser {
         }
 
         Object confidenceObj = recMap.get("confidence");
-        double confidence = confidenceObj != null 
-                ? ((Number) confidenceObj).doubleValue() 
+        double confidence = confidenceObj != null
+                ? ((Number) confidenceObj).doubleValue()
                 : 0.5;
 
         return new MergeRecommendationDto(
@@ -301,16 +305,55 @@ public class MergeAnalysisParser {
             private List<MergeConflictDto> conflicts = List.of();
             private MergeRecommendationDto recommendation;
 
-            public Builder proposedTitle(String title) { this.proposedTitle = title; return this; }
-            public Builder proposedDescription(String desc) { this.proposedDescription = desc; return this; }
-            public Builder proposedType(TestType type) { this.proposedType = type; return this; }
-            public Builder proposedPriority(Priority priority) { this.proposedPriority = priority; return this; }
-            public Builder mergedSteps(List<MergedStepDto> steps) { this.mergedSteps = steps; return this; }
-            public Builder mergedPreconditions(String preconditions) { this.mergedPreconditions = preconditions; return this; }
-            public Builder mergedExpectedResult(String result) { this.mergedExpectedResult = result; return this; }
-            public Builder mergedTestData(Map<String, Object> data) { this.mergedTestData = data; return this; }
-            public Builder conflicts(List<MergeConflictDto> conflicts) { this.conflicts = conflicts; return this; }
-            public Builder recommendation(MergeRecommendationDto rec) { this.recommendation = rec; return this; }
+            public Builder proposedTitle(String title) {
+                this.proposedTitle = title;
+                return this;
+            }
+
+            public Builder proposedDescription(String desc) {
+                this.proposedDescription = desc;
+                return this;
+            }
+
+            public Builder proposedType(TestType type) {
+                this.proposedType = type;
+                return this;
+            }
+
+            public Builder proposedPriority(Priority priority) {
+                this.proposedPriority = priority;
+                return this;
+            }
+
+            public Builder mergedSteps(List<MergedStepDto> steps) {
+                this.mergedSteps = steps;
+                return this;
+            }
+
+            public Builder mergedPreconditions(String preconditions) {
+                this.mergedPreconditions = preconditions;
+                return this;
+            }
+
+            public Builder mergedExpectedResult(String result) {
+                this.mergedExpectedResult = result;
+                return this;
+            }
+
+            public Builder mergedTestData(Map<String, Object> data) {
+                this.mergedTestData = data;
+                return this;
+            }
+
+            public Builder conflicts(List<MergeConflictDto> conflicts) {
+                this.conflicts = conflicts;
+                return this;
+            }
+
+            public Builder recommendation(MergeRecommendationDto rec) {
+                this.recommendation = rec;
+                return this;
+            }
 
             public MergeAnalysisResult build() {
                 return new MergeAnalysisResult(

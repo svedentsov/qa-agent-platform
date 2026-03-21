@@ -1,12 +1,12 @@
 package com.example.ragollama.tms.application.service;
 
 import com.example.ragollama.tms.api.dto.AnalyticsDto.*;
-import com.example.ragollama.tms.domain.entity.TestCaseProject;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.repository.TestCaseExecutionMetricsRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseFavoriteRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseProjectRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.integration.entity.TestCaseProject;
+import com.example.ragollama.tms.domain.integration.repository.TestCaseProjectRepository;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseFavoriteRepository;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testrun.repository.TestCaseExecutionMetricsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

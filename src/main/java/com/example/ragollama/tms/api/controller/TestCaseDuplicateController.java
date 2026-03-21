@@ -1,13 +1,14 @@
 package com.example.ragollama.tms.api.controller;
 
+import com.example.ragollama.tms.agent.TmsDuplicateScanAgent;
+import com.example.ragollama.tms.agent.skills.DuplicateActionSkill;
+import com.example.ragollama.tms.agent.skills.DuplicateDetectionSkill;
 import com.example.ragollama.tms.api.dto.DuplicateScanDtos;
 import com.example.ragollama.tms.api.dto.DuplicateScanDtos.*;
 import com.example.ragollama.tms.application.service.DuplicateScanPersistenceService;
-import com.example.ragollama.tms.application.service.agents.TmsDuplicateScanAgent;
-import com.example.ragollama.tms.application.service.agents.skills.DuplicateActionSkill;
-import com.example.ragollama.tms.application.service.agents.skills.DuplicateDetectionSkill;
-import com.example.ragollama.tms.domain.entity.DuplicateScanSession;
-import com.example.ragollama.tms.domain.entity.TestCasePair;
+import com.example.ragollama.tms.domain.testcase.entity.DuplicateScanSession;
+import com.example.ragollama.tms.domain.testcase.entity.TestCasePair;
+import com.example.ragollama.tms.domain.testcase.repository.DuplicateScanSessionRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -192,7 +193,7 @@ public class TestCaseDuplicateController {
      */
     @GetMapping("/statistics/{projectId}")
     @Operation(summary = "Статистика сканирований проекта")
-    public Mono<com.example.ragollama.tms.domain.repository.DuplicateScanSessionRepository.SessionStatistics> getProjectStatistics(
+    public Mono<DuplicateScanSessionRepository.SessionStatistics> getProjectStatistics(
             @Parameter(description = "ID проекта") @PathVariable UUID projectId) {
 
         return persistenceService.getProjectStatistics(projectId);

@@ -1,10 +1,9 @@
 package com.example.ragollama.tms.api.controller;
 
-import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentMetricsCollector;
-import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentMetricsCollector.EnricherHealthIssue;
-import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentMetricsCollector.EnricherStatistics;
-import com.example.ragollama.tms.application.service.agents.support.prompt.EnrichmentMetricsCollector.OverallStatistics;
-import com.example.ragollama.tms.application.service.agents.support.prompt.PromptEnrichmentService;
+import com.example.ragollama.tms.agent.support.prompt.EnrichmentMetricsCollector.EnricherHealthIssue;
+import com.example.ragollama.tms.agent.support.prompt.EnrichmentMetricsCollector.EnricherStatistics;
+import com.example.ragollama.tms.agent.support.prompt.EnrichmentMetricsCollector.OverallStatistics;
+import com.example.ragollama.tms.agent.support.prompt.PromptEnrichmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -91,7 +90,7 @@ public class EnrichmentMetricsController {
     public ResponseEntity<EnrichmentSummary> getSummary() {
         OverallStatistics overall = enrichmentService.getOverallStatistics();
         List<EnricherHealthIssue> issues = enrichmentService.getEnrichersWithIssues();
-        
+
         String healthStatus;
         if (overall.getTotalExecutions() == 0) {
             healthStatus = "NO_DATA";

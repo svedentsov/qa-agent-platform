@@ -1,12 +1,12 @@
 package com.example.ragollama.agent.testanalysis.domain;
 
 import com.example.ragollama.agent.*;
-import com.example.ragollama.tms.domain.model.GeneratedTestCase;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.example.ragollama.tms.domain.testcase.model.GeneratedTestCase;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -50,7 +50,7 @@ public class AdversarialTesterAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String requirements = (String) context.payload().get("requirementsText");
         GeneratedTestCase initialTest = (GeneratedTestCase) context.payload().get("initialTestCase");
-        
+
         // Валидация входных данных
         if (requirements == null || requirements.isBlank()) {
             return Mono.just(new AgentResult(
@@ -68,15 +68,15 @@ public class AdversarialTesterAgent implements ToolAgent {
                     Map.of()
             ));
         }
-        
+
         try {
             String initialTestJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(initialTest);
-            
+
             // Используем HashMap вместо Map.of() для поддержки null-значений
             Map<String, Object> promptParams = new HashMap<>();
             promptParams.put("requirements", requirements);
             promptParams.put("initial_test_json", initialTestJson);
-            
+
             return promptService.renderAsync("adversarialTesterPrompt", promptParams)
                     .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))

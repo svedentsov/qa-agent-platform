@@ -5,14 +5,14 @@ import com.example.ragollama.agent.AgentOrchestratorService;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
+import com.example.ragollama.tms.agent.TmsDetailAgent;
+import com.example.ragollama.tms.agent.TmsDraftAgent;
 import com.example.ragollama.tms.api.dto.*;
-import com.example.ragollama.tms.application.service.agents.TmsDetailAgent;
-import com.example.ragollama.tms.application.service.agents.TmsDraftAgent;
-import com.example.ragollama.tms.domain.entity.ChecklistDraft;
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.entity.TestCaseSource;
-import com.example.ragollama.tms.domain.entity.TestCaseWorkflow;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.entity.ChecklistDraft;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseSource;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseWorkflow;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
@@ -115,7 +115,7 @@ public class TestCaseWorkflowService {
                         if (request.priority() != null && !request.priority().isBlank()) {
                             payload.put(TmsDraftAgent.PRIORITY_KEY, request.priority());
                         }
-                        
+
                         AgentContext context = new AgentContext(payload);
                         context = context.withSessionId(finalWorkflowId);
 
@@ -158,14 +158,14 @@ public class TestCaseWorkflowService {
         // 3. details.data.results.skillName.testCaseIds
         @SuppressWarnings("unchecked")
         List<String> testCaseIds = null;
-        
+
         // Сначала пробуем получить напрямую из details
         Object testCaseIdsObj = result.details().get("testCaseIds");
-        
+
         // Если нет напрямую, пробуем получить из results -> skill result
         if (testCaseIdsObj == null) {
             Map<String, Object> resultsMap = (Map<String, Object>) result.details().get("results");
-            
+
             // Если results нет напрямую, пробуем через data
             if (resultsMap == null) {
                 Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
@@ -173,7 +173,7 @@ public class TestCaseWorkflowService {
                     resultsMap = (Map<String, Object>) dataMap.get("results");
                 }
             }
-            
+
             if (resultsMap != null && !resultsMap.isEmpty()) {
                 // Берём результат первого skill (обычно test-case-draft)
                 Object firstResult = resultsMap.values().iterator().next();
@@ -183,7 +183,7 @@ public class TestCaseWorkflowService {
                 }
             }
         }
-        
+
         if (testCaseIdsObj instanceof List) {
             testCaseIds = (List<String>) testCaseIdsObj;
         }
@@ -214,7 +214,7 @@ public class TestCaseWorkflowService {
                         null,
                         null
                 )))
-                .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}", 
+                .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}",
                         itemCount, sourceId));
     }
 

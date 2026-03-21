@@ -2,9 +2,9 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.api.dto.agent.AgentExecutionRequest;
-import com.example.ragollama.tms.application.service.AgentContextBuilder;
-import com.example.ragollama.tms.application.service.agents.TmsAnalysisAgent;
+import com.example.ragollama.tms.agent.TmsAnalysisAgent;
+import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
+import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -1,7 +1,7 @@
 package com.example.ragollama.knowledge.traceability;
 
-import com.example.ragollama.tms.domain.entity.TestCase;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.testcase.entity.TestCase;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,7 +28,7 @@ public class KnowledgeTraceabilityService {
      */
     @Transactional
     public Mono<KnowledgeTestRelation> createRelation(UUID knowledgePageId, UUID testCaseId, String relationType) {
-        log.info("Creating relation between knowledge page {} and test case {} with type {}", 
+        log.info("Creating relation between knowledge page {} and test case {} with type {}",
                 knowledgePageId, testCaseId, relationType);
 
         // Проверяем существование связи
@@ -49,14 +49,14 @@ public class KnowledgeTraceabilityService {
      * Создать связь, автоматически сгенерированную AI
      */
     @Transactional
-    public Mono<KnowledgeTestRelation> createAiGeneratedRelation(UUID knowledgePageId, UUID testCaseId, 
-                                                                  String relationType, Float confidenceScore) {
+    public Mono<KnowledgeTestRelation> createAiGeneratedRelation(UUID knowledgePageId, UUID testCaseId,
+                                                                 String relationType, Float confidenceScore) {
         KnowledgeTestRelation relation = new KnowledgeTestRelation(knowledgePageId, testCaseId, relationType);
         relation.setCreatedByAi(true);
         relation.setConfidenceScore(confidenceScore);
         relation.setCreatedAt(LocalDateTime.now());
         relation.setUpdatedAt(LocalDateTime.now());
-        
+
         return relationRepository.save(relation)
                 .doOnSuccess(r -> log.info("Created AI-generated relation with confidence {}", confidenceScore));
     }
@@ -123,12 +123,12 @@ public class KnowledgeTraceabilityService {
     @Transactional
     public Flux<KnowledgeTestRelation> createBulkRelations(java.util.List<KnowledgeTestRelation> relations) {
         log.info("Creating {} bulk relations", relations.size());
-        
+
         relations.forEach(r -> {
             r.setCreatedAt(LocalDateTime.now());
             r.setUpdatedAt(LocalDateTime.now());
         });
-        
+
         return relationRepository.saveAll(relations);
     }
 
@@ -195,12 +195,12 @@ public class KnowledgeTraceabilityService {
     @Transactional
     public Mono<KnowledgeTestRelation> linkSourceToKnowledgePage(UUID sourceId, UUID knowledgePageId, String userName) {
         log.info("Linking source {} to knowledge page {} by user {}", sourceId, knowledgePageId, userName);
-        
+
         // Создаем связь типа "generated_from" между источником и документом знаний
         KnowledgeTestRelation relation = new KnowledgeTestRelation(knowledgePageId, sourceId, "generated_from");
         relation.setCreatedAt(LocalDateTime.now());
         relation.setUpdatedAt(LocalDateTime.now());
-        
+
         return relationRepository.save(relation)
                 .doOnSuccess(r -> log.info("Successfully linked source {} to knowledge page {}", sourceId, knowledgePageId));
     }

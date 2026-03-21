@@ -3,7 +3,7 @@ package com.example.ragollama.tms.api.controller;
 import com.example.ragollama.tms.api.dto.TestCaseCommentDto;
 import com.example.ragollama.tms.api.dto.TestCaseCommentMapper;
 import com.example.ragollama.tms.application.service.TestCaseCommentService;
-import com.example.ragollama.tms.domain.entity.TestCaseComment;
+import com.example.ragollama.tms.domain.testcase.entity.TestCaseComment;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

@@ -4,10 +4,10 @@ import com.example.ragollama.shared.exception.NotFoundException;
 import com.example.ragollama.tms.api.dto.CreateProjectRequest;
 import com.example.ragollama.tms.api.dto.ProjectResponse;
 import com.example.ragollama.tms.application.mapper.TestCaseMapper;
-import com.example.ragollama.tms.domain.entity.TestCaseProject;
-import com.example.ragollama.tms.domain.model.TestCaseStatus;
-import com.example.ragollama.tms.domain.repository.TestCaseProjectRepository;
-import com.example.ragollama.tms.domain.repository.TestCaseRepository;
+import com.example.ragollama.tms.domain.integration.entity.TestCaseProject;
+import com.example.ragollama.tms.domain.integration.repository.TestCaseProjectRepository;
+import com.example.ragollama.tms.domain.testcase.model.TestCaseStatus;
+import com.example.ragollama.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,6 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Сервис для управления проектами тест-кейсов.
