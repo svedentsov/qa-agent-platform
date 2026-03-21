@@ -3,17 +3,16 @@ import { api } from '../api';
 import { SystemMetricsResponse } from '../types';
 import styles from './SystemMetricsWidget.module.css';
 
-const INTERVAL_OPTIONS = [
-    { value: 1000, label: '1 сек.' },
-    { value: 5000, label: '5 сек.' },
-    { value: 10000, label: '10 сек.' },
-];
+const REFRESH_INTERVAL_MS = 1000;
+const STORAGE_KEY = 'systemMetricsWidget_collapsed';
 
 export const SystemMetricsWidget: React.FC = () => {
     const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
     const [error, setError] = useState<boolean>(false);
-    const [intervalMs, setIntervalMs] = useState<number>(1000);
-    const [showIntervalMenu, setShowIntervalMenu] = useState<boolean>(false);
+    const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved === 'true';
+    });
 
     const fetchMetrics = useCallback(async () => {
         try {
@@ -27,10 +26,14 @@ export const SystemMetricsWidget: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        if (isCollapsed) {
+            return;
+        }
+        
         fetchMetrics();
-        const interval = setInterval(fetchMetrics, intervalMs);
+        const interval = setInterval(fetchMetrics, REFRESH_INTERVAL_MS);
         return () => clearInterval(interval);
-    }, [fetchMetrics, intervalMs]);
+    }, [fetchMetrics, isCollapsed]);
 
     const getUsageClass = (percent: number): string => {
         if (percent < 60) return styles.low;
@@ -45,111 +48,130 @@ export const SystemMetricsWidget: React.FC = () => {
         return `${usedMb}/${totalMb} MB`;
     };
 
+    const toggleCollapse = useCallback(() => {
+        setIsCollapsed(prev => {
+            const newValue = !prev;
+            localStorage.setItem(STORAGE_KEY, String(newValue));
+            return newValue;
+        });
+    }, []);
+
+    // Collapsed state - show only the three dots icon without border
+    if (isCollapsed) {
+        return (
+            <div className={styles.widgetCollapsed}>
+                <button 
+                    className={styles.collapseButton}
+                    onClick={toggleCollapse}
+                    title="Развернуть"
+                >
+                    <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
+                        <circle cx="4" cy="6" r="2" />
+                        <circle cx="10" cy="6" r="2" />
+                        <circle cx="16" cy="6" r="2" />
+                    </svg>
+                </button>
+            </div>
+        );
+    }
+
+    const renderCollapseButton = (hasError: boolean = false) => (
+        <div className={styles.collapseButtonContainer}>
+            <button 
+                className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
+                onClick={toggleCollapse}
+                title={hasError ? "Нет связи с сервером" : "Свернуть"}
+            >
+                <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
+                    <circle cx="4" cy="6" r="2" className={hasError ? styles.dot1 : ''} />
+                    <circle cx="10" cy="6" r="2" className={hasError ? styles.dot2 : ''} />
+                    <circle cx="16" cy="6" r="2" className={hasError ? styles.dot3 : ''} />
+                </svg>
+            </button>
+        </div>
+    );
+
     if (error && !metrics) {
         return (
-            <div className={styles.widget}>
-                <div className={styles.error}>Нет данных</div>
-            </div>
+            <>
+                <div className={styles.widget}>
+                    <div className={styles.error}>Нет данных</div>
+                </div>
+                {renderCollapseButton(true)}
+            </>
         );
     }
 
     if (!metrics) {
         return (
-            <div className={styles.widget}>
-                <div className={styles.loading}>Загрузка...</div>
-            </div>
+            <>
+                <div className={styles.widget}>
+                    <div className={styles.loading}>Загрузка...</div>
+                </div>
+                {renderCollapseButton(false)}
+            </>
         );
     }
 
-    const handleIntervalChange = (value: number) => {
-        setIntervalMs(value);
-        setShowIntervalMenu(false);
-    };
-
-    const currentIntervalLabel = INTERVAL_OPTIONS.find(o => o.value === intervalMs)?.label || '1s';
-
     return (
-        <div className={styles.widget}>
-            <div className={styles.titleRow}>
-                <span className={styles.title}>Система</span>
-                <div className={styles.intervalSelector}>
-                    <button 
-                        className={styles.intervalButton}
-                        onClick={() => setShowIntervalMenu(!showIntervalMenu)}
-                        title="Интервал обновления"
-                    >
-                        {currentIntervalLabel}
-                    </button>
-                    {showIntervalMenu && (
-                        <div className={styles.intervalMenu}>
-                            {INTERVAL_OPTIONS.map(option => (
-                                <button
-                                    key={option.value}
-                                    className={`${styles.intervalOption} ${intervalMs === option.value ? styles.active : ''}`}
-                                    onClick={() => handleIntervalChange(option.value)}
-                                >
-                                    {option.label}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-            
-            <div className={styles.metricRow}>
-                <div className={styles.metricContent}>
-                    <div className={styles.metricHeader}>
-                        <span className={styles.metricLabel}>CPU</span>
-                        <span className={styles.metricValue}>{metrics.cpuUsage.toFixed(1)}%</span>
-                    </div>
-                    <div className={styles.progressBar}>
-                        <div 
-                            className={`${styles.progressFill} ${getUsageClass(metrics.cpuUsage)}`}
-                            style={{ width: `${Math.min(metrics.cpuUsage, 100)}%` }}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <div className={styles.metricRow}>
-                <div className={styles.metricContent}>
-                    <div className={styles.metricHeader}>
-                        <span className={styles.metricLabel}>RAM</span>
-                        <span className={styles.metricValue}>
-                            {formatMemory(metrics.memory.usedMb, metrics.memory.totalMb)}
-                        </span>
-                    </div>
-                    <div className={styles.progressBar}>
-                        <div 
-                            className={`${styles.progressFill} ${getUsageClass(metrics.memory.usagePercent)}`}
-                            style={{ width: `${Math.min(metrics.memory.usagePercent, 100)}%` }}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {metrics.gpu && (
+        <>
+            <div className={styles.widget}>
                 <div className={styles.metricRow}>
                     <div className={styles.metricContent}>
                         <div className={styles.metricHeader}>
-                            <span className={styles.metricLabel} title={metrics.gpu.name}>GPU</span>
+                            <span className={styles.metricLabel}>CPU</span>
+                            <span className={styles.metricValue}>{metrics.cpuUsage.toFixed(1)}%</span>
+                        </div>
+                        <div className={styles.progressBar}>
+                            <div 
+                                className={`${styles.progressFill} ${getUsageClass(metrics.cpuUsage)}`}
+                                style={{ width: `${Math.min(metrics.cpuUsage, 100)}%` }}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div className={styles.metricRow}>
+                    <div className={styles.metricContent}>
+                        <div className={styles.metricHeader}>
+                            <span className={styles.metricLabel}>RAM</span>
                             <span className={styles.metricValue}>
-                                {metrics.gpu.usagePercent.toFixed(0)}% · {metrics.gpu.temperature.toFixed(0)}°C
+                                {formatMemory(metrics.memory.usedMb, metrics.memory.totalMb)}
                             </span>
                         </div>
                         <div className={styles.progressBar}>
                             <div 
-                                className={`${styles.progressFill} ${getUsageClass(metrics.gpu.usagePercent)}`}
-                                style={{ width: `${Math.min(metrics.gpu.usagePercent, 100)}%` }}
+                                className={`${styles.progressFill} ${getUsageClass(metrics.memory.usagePercent)}`}
+                                style={{ width: `${Math.min(metrics.memory.usagePercent, 100)}%` }}
                             />
-                        </div>
-                        <div className={styles.gpuMemory}>
-                            <span>{formatMemory(metrics.gpu.usedMb, metrics.gpu.totalMb)}</span>
-                            <span className={styles.gpuName}>{metrics.gpu.name}</span>
                         </div>
                     </div>
                 </div>
-            )}
-        </div>
+
+                {metrics.gpu && (
+                    <div className={styles.metricRow}>
+                        <div className={styles.metricContent}>
+                            <div className={styles.metricHeader}>
+                                <span className={styles.metricLabel} title={metrics.gpu.name}>GPU</span>
+                                <span className={styles.metricValue}>
+                                    {metrics.gpu.usagePercent.toFixed(0)}% · {metrics.gpu.temperature.toFixed(0)}°C
+                                </span>
+                            </div>
+                            <div className={styles.progressBar}>
+                                <div 
+                                    className={`${styles.progressFill} ${getUsageClass(metrics.gpu.usagePercent)}`}
+                                    style={{ width: `${Math.min(metrics.gpu.usagePercent, 100)}%` }}
+                                />
+                            </div>
+                            <div className={styles.gpuMemory}>
+                                <span>{formatMemory(metrics.gpu.usedMb, metrics.gpu.totalMb)}</span>
+                                <span className={styles.gpuName}>{metrics.gpu.name}</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+            {renderCollapseButton(error)}
+        </>
     );
 };

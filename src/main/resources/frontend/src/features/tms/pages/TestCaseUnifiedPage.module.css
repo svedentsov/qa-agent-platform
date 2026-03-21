@@ -123,21 +123,24 @@
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   padding: 0 0.75rem;
-  height: 2.25rem;
-  margin-bottom: 1.5rem;
+  height: 36px;
+  margin-bottom: 16px;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 1.5rem;
+  box-sizing: border-box;
 }
 
 .infoLabel {
+  font-size: 0.875rem;
   font-weight: 500;
   color: hsl(var(--muted-foreground));
   margin-right: 0.25rem;
 }
 
 .infoValue {
+  font-size: 0.875rem;
   color: hsl(var(--foreground));
 }
 

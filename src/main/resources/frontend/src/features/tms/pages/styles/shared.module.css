@@ -393,7 +393,7 @@
 .info-row {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   white-space: nowrap;
 }
 
@@ -403,17 +403,17 @@
 }
 
 .info-row label {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: hsl(var(--muted-foreground));
 }
 
 .info-row span {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: hsl(var(--foreground));
 }
 
 .info-row small {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: hsl(var(--muted-foreground));
 }
 

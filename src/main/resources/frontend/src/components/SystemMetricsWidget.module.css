@@ -9,83 +9,70 @@
     font-size: 0.75rem;
 }
 
-.titleRow {
+.widgetCollapsed {
+    padding: 0.25rem;
+    margin: 0 0.5rem;
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
-    margin-bottom: 0.5rem;
 }
 
-.title {
-    font-weight: 600;
-    color: hsl(var(--foreground));
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    opacity: 0.7;
+.collapseButtonContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0.25rem;
+    margin: 0 0.5rem;
 }
 
-.intervalSelector {
-    position: relative;
-}
-
-.intervalButton {
+.collapseButton {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.15rem 0.4rem;
-    background-color: hsl(var(--secondary));
+    justify-content: center;
+    width: 32px;
+    height: 20px;
+    background-color: transparent;
     border: 1px solid hsl(var(--border));
     border-radius: calc(var(--radius) - 2px);
     color: hsl(var(--muted-foreground));
-    font-size: 0.65rem;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
-.intervalButton:hover {
+.collapseButton:hover {
     background-color: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
+    border-color: hsl(var(--accent));
 }
 
-.intervalButton span {
-    font-family: monospace;
+.collapseButton.connectionError {
+    border-color: hsl(var(--destructive));
+    color: hsl(var(--destructive));
 }
 
-.intervalMenu {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    margin-top: 0.25rem;
-    background-color: hsl(var(--popover));
-    border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    z-index: 100;
-    overflow: hidden;
+/* Connection error animation for dots */
+@keyframes dotPulse {
+    0%, 100% {
+        opacity: 0.3;
+    }
+    50% {
+        opacity: 1;
+    }
 }
 
-.intervalOption {
-    display: block;
-    width: 100%;
-    padding: 0.35rem 0.6rem;
-    background: none;
-    border: none;
-    color: hsl(var(--foreground));
-    font-size: 0.7rem;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
+.dot1 {
+    animation: dotPulse 1.5s ease-in-out infinite;
+    animation-delay: 0s;
 }
 
-.intervalOption:hover {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+.dot2 {
+    animation: dotPulse 1.5s ease-in-out infinite;
+    animation-delay: 0.3s;
 }
 
-.intervalOption.active {
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+.dot3 {
+    animation: dotPulse 1.5s ease-in-out infinite;
+    animation-delay: 0.6s;
 }
 
 .metricRow {
@@ -181,6 +168,8 @@
 }
 
 /* Collapsed sidebar styles */
-html.sidebar-collapsed .widget {
+html.sidebar-collapsed .widget,
+html.sidebar-collapsed .widgetCollapsed,
+html.sidebar-collapsed .collapseButtonContainer {
     display: none;
 }
