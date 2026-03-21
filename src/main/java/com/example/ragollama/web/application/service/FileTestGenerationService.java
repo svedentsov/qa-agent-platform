@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.application.service;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
@@ -9,8 +9,9 @@ import com.example.ragollama.shared.exception.ResourceNotFoundException;
 import com.example.ragollama.tms.agent.TmsGenerationAgent;
 import com.example.ragollama.tms.api.dto.SourceResponse;
 import com.example.ragollama.tms.application.service.TestCaseManagementService;
-import com.example.ragollama.web.dto.GenerateTestsFromFileRequest;
-import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
+import com.example.ragollama.web.api.dto.GenerateTestsFromFileRequest;
+import com.example.ragollama.web.api.dto.GeneratedTestCaseResponse;
+import com.example.ragollama.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.api.controller;
 
 import com.example.ragollama.orchestration.TaskOrchestrator;
 import com.example.ragollama.orchestration.dto.UniversalRequest;
@@ -7,7 +7,7 @@ import com.example.ragollama.orchestration.handlers.PullModelHandler;
 import com.example.ragollama.shared.llm.OllamaManagementService;
 import com.example.ragollama.shared.task.TaskLifecycleService;
 import com.example.ragollama.shared.task.TaskSubmissionResponse;
-import com.example.ragollama.web.dto.PullModelRequest;
+import com.example.ragollama.web.api.dto.PullModelRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

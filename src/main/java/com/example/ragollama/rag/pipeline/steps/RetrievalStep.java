@@ -6,7 +6,7 @@ import com.example.ragollama.rag.pipeline.RagFlowContext;
 import com.example.ragollama.rag.pipeline.RagPipelineStep;
 import com.example.ragollama.rag.retrieval.HybridRetrievalStrategy;
 import com.example.ragollama.shared.task.TaskLifecycleService;
-import com.example.ragollama.web.FileContentService;
+import com.example.ragollama.web.application.service.FileContentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;

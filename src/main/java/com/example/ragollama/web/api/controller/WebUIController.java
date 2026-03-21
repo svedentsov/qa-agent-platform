@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.api.controller;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;

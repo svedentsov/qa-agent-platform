@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.application.service;
 
 import com.example.ragollama.indexing.IndexingPipelineService;
 import com.example.ragollama.indexing.IndexingRequest;
@@ -6,6 +6,9 @@ import com.example.ragollama.ingestion.ContentExtractionService;
 import com.example.ragollama.shared.exception.AccessDeniedException;
 import com.example.ragollama.shared.exception.ProcessingException;
 import com.example.ragollama.shared.exception.ResourceNotFoundException;
+import com.example.ragollama.web.domain.model.FileMetadata;
+import com.example.ragollama.web.domain.repository.FileMetadataRepository;
+import com.example.ragollama.web.infrastructure.config.FileManagerProperties;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -253,8 +256,8 @@ public class FileManagerService {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
                     return Mono.fromCallable(() ->
-                            contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
-                    ).subscribeOn(Schedulers.boundedElastic())
+                                    contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
+                            ).subscribeOn(Schedulers.boundedElastic())
                             .flatMap(content -> {
                                 log.info("Файл {} отправлен на переиндексацию...", metadata.getFileName());
                                 IndexingRequest indexingRequest = new IndexingRequest(

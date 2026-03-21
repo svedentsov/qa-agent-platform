@@ -1,4 +1,4 @@
-package com.example.ragollama.web.dto;
+package com.example.ragollama.web.api.dto;
 
 /**
  * DTO для ответа с метриками системы.

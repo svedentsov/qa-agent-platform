@@ -11,7 +11,7 @@ import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.orchestration.dto.MessageDto;
 import com.example.ragollama.orchestration.dto.UniversalRequest;
 import com.example.ragollama.shared.config.properties.AppProperties;
-import com.example.ragollama.web.FileMetadataRepository;
+import com.example.ragollama.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

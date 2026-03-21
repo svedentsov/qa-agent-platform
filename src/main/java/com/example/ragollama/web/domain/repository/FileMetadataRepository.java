@@ -1,5 +1,6 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.domain.repository;
 
+import com.example.ragollama.web.domain.model.FileMetadata;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import org.springframework.stereotype.Repository;

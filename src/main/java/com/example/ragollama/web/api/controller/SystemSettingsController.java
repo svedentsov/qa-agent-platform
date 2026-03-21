@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.api.controller;
 
 import com.example.ragollama.shared.config.SystemSettingsService;
 import io.swagger.v3.oas.annotations.Operation;

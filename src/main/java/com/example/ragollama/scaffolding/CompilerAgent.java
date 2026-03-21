@@ -3,7 +3,7 @@ package com.example.ragollama.scaffolding;
 import com.example.ragollama.agent.*;
 import com.example.ragollama.scaffolding.dto.CompilationResult;
 import com.example.ragollama.shared.exception.ProcessingException;
-import com.example.ragollama.web.FileManagerProperties;
+import com.example.ragollama.web.infrastructure.config.FileManagerProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

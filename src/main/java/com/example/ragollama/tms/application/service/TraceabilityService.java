@@ -9,7 +9,7 @@ import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink.Link
 import com.example.ragollama.tms.domain.integration.repository.DocumentRegistryRepository;
 import com.example.ragollama.tms.domain.integration.repository.TraceabilityHistoryRepository;
 import com.example.ragollama.tms.domain.integration.repository.TraceabilityLinkRepository;
-import com.example.ragollama.web.FileMetadataRepository;
+import com.example.ragollama.web.domain.repository.FileMetadataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;

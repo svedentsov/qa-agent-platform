@@ -1,5 +1,6 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.application.service;
 
+import com.example.ragollama.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -62,7 +63,7 @@ public class FileContentService {
                                         return Mono.empty(); // Пропускаем файл с ошибкой чтения
                                     });
                         })
-                        .switchIfEmpty(Mono.fromRunnable(() -> 
+                        .switchIfEmpty(Mono.fromRunnable(() ->
                                 log.warn("Файл с ID {} не найден в базе данных", fileId))));
     }
 

@@ -1,8 +1,8 @@
 package com.example.ragollama.shared;
 
-import com.example.ragollama.web.dto.SystemMetricsResponse;
-import com.example.ragollama.web.dto.SystemMetricsResponse.GpuInfo;
-import com.example.ragollama.web.dto.SystemMetricsResponse.MemoryInfo;
+import com.example.ragollama.web.api.dto.SystemMetricsResponse;
+import com.example.ragollama.web.api.dto.SystemMetricsResponse.GpuInfo;
+import com.example.ragollama.web.api.dto.SystemMetricsResponse.MemoryInfo;
 import io.micrometer.core.annotation.Timed;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

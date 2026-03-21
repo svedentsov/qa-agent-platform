@@ -1,7 +1,10 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.api.controller;
 
-import com.example.ragollama.web.dto.GeneratedTestCaseResponse;
-import com.example.ragollama.web.dto.GenerateTestsFromFileRequest;
+import com.example.ragollama.web.api.dto.GenerateTestsFromFileRequest;
+import com.example.ragollama.web.api.dto.GeneratedTestCaseResponse;
+import com.example.ragollama.web.application.service.FileManagerService;
+import com.example.ragollama.web.application.service.FileTestGenerationService;
+import com.example.ragollama.web.domain.model.FileMetadata;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;

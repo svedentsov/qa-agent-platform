@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.infrastructure.config;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

@@ -1,4 +1,4 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.domain.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;

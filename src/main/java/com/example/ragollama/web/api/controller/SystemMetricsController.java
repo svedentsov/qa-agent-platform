@@ -1,7 +1,7 @@
-package com.example.ragollama.web;
+package com.example.ragollama.web.api.controller;
 
 import com.example.ragollama.shared.SystemMetricsService;
-import com.example.ragollama.web.dto.SystemMetricsResponse;
+import com.example.ragollama.web.api.dto.SystemMetricsResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
