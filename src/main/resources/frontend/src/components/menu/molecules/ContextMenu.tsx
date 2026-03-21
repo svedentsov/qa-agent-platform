@@ -37,6 +37,8 @@ export interface ContextMenuProps {
   onClose?: () => void;
   /** Дополнительный className */
   className?: string;
+  /** Порог долгого нажатия в мс (по умолчанию 500мс). При долгом нажатии показывается стандартное браузерное меню */
+  longPressThreshold?: number;
 }
 
 /**
@@ -50,10 +52,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onOpen,
   onClose,
   className,
+  longPressThreshold = 500,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
+  
+  // Ref для отслеживания времени нажатия правой кнопки мыши
+  const rightMouseDownTimeRef = useRef<number | null>(null);
 
   // Размеры меню для позиционирования
   const MENU_HEIGHT = 100;
@@ -86,12 +92,32 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     return { top, left };
   }, [minWidth]);
 
+  // Обработчик нажатия кнопки мыши (для отслеживания времени)
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button === 2) { // Правая кнопка мыши
+      rightMouseDownTimeRef.current = Date.now();
+    }
+  }, []);
+
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
+    // Вычисляем длительность нажатия
+    const pressDuration = rightMouseDownTimeRef.current 
+      ? Date.now() - rightMouseDownTimeRef.current 
+      : 0;
+    rightMouseDownTimeRef.current = null;
+    
+    // Если долгое нажатие - НЕ вызываем preventDefault, позволяя браузеру показать стандартное меню
+    if (pressDuration >= longPressThreshold) {
+      // Не вызываем preventDefault() - браузер покажет стандартное контекстное меню
+      return;
+    }
+    
+    // Быстрое нажатие - предотвращаем стандартное меню и показываем своё
     e.preventDefault();
     setPosition(calculatePosition(e.clientX, e.clientY));
     setIsOpen(true);
     onOpen?.();
-  }, [calculatePosition, onOpen]);
+  }, [calculatePosition, onOpen, longPressThreshold]);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -135,6 +161,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     <>
       <div
         ref={triggerRef}
+        onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
         className={styles.contextTrigger}
       >

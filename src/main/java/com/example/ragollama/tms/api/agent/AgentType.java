@@ -42,6 +42,11 @@ public enum AgentType {
             "L3", Set.of("testing", "quality"),
             List.of()),
 
+    // Traceability agents
+    TRACEABILITY("traceability", "Связывание тест-кейсов с требованиями",
+            "L3", Set.of("testing", "traceability", "analytics"),
+            List.of("traceability-analyzer", "coverage")),
+
     // Similarity agents
     SIMILARITY("similarity", "Поиск похожих и дубликатов",
             "L3", Set.of("testing", "analytics"),
@@ -55,12 +60,7 @@ public enum AgentType {
     // Integration agents
     INTEGRATION("integration", "Интеграция с Jira/Confluence",
             "L3", Set.of("integration", "jira", "confluence"),
-            List.of("jira", "confluence")),
-
-    // Requirement tracer
-    REQUIREMENT_TRACER("requirement-tracer", "Трассировка тестов к требованиям",
-            "L3", Set.of("testing", "traceability"),
-            List.of());
+            List.of("jira", "confluence"));
 
     private final String name;
     private final String description;
@@ -108,9 +108,9 @@ public enum AgentType {
         }
 
         return switch (status.toUpperCase()) {
-            case "DRAFT" -> this == TEST_GENERATOR || this == TEST_CASE_ANALYZER;
-            case "IN_REVIEW" -> this == TEST_CASE_ANALYZER || this == SIMILARITY || this == PROJECT_ANALYTICS;
-            case "APPROVED", "ACTIVE" -> this == PROJECT_ANALYTICS || this == QUALITY_GATE || this == SIMILARITY;
+            case "DRAFT" -> this == TEST_GENERATOR || this == TEST_CASE_ANALYZER || this == TRACEABILITY;
+            case "IN_REVIEW" -> this == TEST_CASE_ANALYZER || this == SIMILARITY || this == PROJECT_ANALYTICS || this == TRACEABILITY;
+            case "APPROVED", "ACTIVE" -> this == PROJECT_ANALYTICS || this == QUALITY_GATE || this == SIMILARITY || this == TRACEABILITY;
             default -> false;
         };
     }

@@ -11,6 +11,7 @@ public record AgentExecutionRequest(
         UUID testCaseId,
         UUID projectId,
         List<UUID> testCaseIds,
+        String mode,
         Map<String, Object> input
 ) {
 }

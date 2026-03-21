@@ -392,19 +392,14 @@
 
 .info-row {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .info-row svg {
   color: hsl(var(--muted-foreground));
-  margin-top: 2px;
-}
-
-.info-row > div {
-  display: flex;
-  flex-direction: column;
+  flex-shrink: 0;
 }
 
 .info-row label {
@@ -413,7 +408,7 @@
 }
 
 .info-row span {
-  font-size: 14px;
+  font-size: 12px;
   color: hsl(var(--foreground));
 }
 
@@ -672,12 +667,15 @@
 /* Info Section */
 .infoSection {
   display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-  padding: 16px;
-  background: hsl(var(--secondary));
-  border-radius: 8px;
-  margin-bottom: 24px;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1.5rem;
+  padding: 0 0.75rem;
+  height: 2.25rem;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  margin-bottom: 1.5rem;
 }
 
 .infoLabel {

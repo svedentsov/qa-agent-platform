@@ -579,7 +579,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           <div className={styles.cardContent}>
                             {/* Название */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="title">Название</label>
+                              <label className={styles.formLabel}>Название</label>
                               <div className={styles.formControl}>
                                 <input
                                   id="title"
@@ -595,7 +595,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                             {/* Задача тест-кейса */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="description">Задача тест-кейса</label>
+                              <label className={styles.formLabel}>Задача тест-кейса</label>
                               <div className={styles.formControl}>
                                 <textarea
                                   id="description"
@@ -612,7 +612,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                             {/* Предварительные действия */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="preconditions">Предварительные действия до начала работы с тест-кейсом</label>
+                              <label className={styles.formLabel}>Предварительные действия до начала работы с тест-кейсом</label>
                               <div className={styles.formControl}>
                                 <textarea
                                   id="preconditions"
@@ -629,7 +629,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                             {/* Ожидаемый результат */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="expectedResult">Ожидаемый результат</label>
+                              <label className={styles.formLabel}>Ожидаемый результат</label>
                               <div className={styles.formControl}>
                                 <textarea
                                   id="expectedResult"
@@ -657,7 +657,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                           <div className={styles.cardContent}>
                             {/* Статус */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="status">Статус</label>
+                              <label className={styles.formLabel}>Статус</label>
                               <div className={styles.formControl}>
                                 <select
                                   id="status"
@@ -678,7 +678,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                             {/* Приоритет */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="priority">Приоритет</label>
+                              <label className={styles.formLabel}>Приоритет</label>
                               <div className={styles.formControl}>
                                 <select
                                   id="priority"
@@ -695,7 +695,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
                             {/* Тип теста */}
                             <div className={styles.formItem}>
-                              <label className={styles.formLabel} htmlFor="type">Тип теста</label>
+                              <label className={styles.formLabel}>Тип теста</label>
                               <div className={styles.formControl}>
                                 <select
                                   id="type"

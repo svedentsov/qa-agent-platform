@@ -1,7 +1,6 @@
 // Agent Extended API
 export {
   agentExtendedApi,
-  executeAdversarialTester,
   executeCoverageAnalyzer,
   executeTestCaseGenerator,
   executeTestDesigner,
@@ -12,7 +11,6 @@ export {
 
 export type {
   AgentResult,
-  AdversarialTesterRequest,
   CoverageAnalyzerRequest,
   TestCaseGeneratorRequest,
   TestDesignerRequest,

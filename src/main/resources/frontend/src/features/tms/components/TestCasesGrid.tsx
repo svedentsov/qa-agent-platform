@@ -175,7 +175,6 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
         { label: 'Удалить', icon: <Trash2 size={14} />, onClick: () => handleDelete(tc), danger: true },
     ];
 
-
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
         const day = date.getDate().toString().padStart(2, '0');
@@ -197,24 +196,24 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                     const config = statusConfig[status];
                     
                     return (
-                    <ContextMenu
-                        key={tc.id}
-                        items={getContextMenuItems(tc)}
-                        trigger="contextmenu"
-                    >
-                        <a
-                            href={`/tms/${tc.id}/edit`}
-                            className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
-                            onClick={(e) => {
-                                // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
-                                if (e.ctrlKey || e.metaKey) {
-                                    return;
-                                }
-                                e.preventDefault();
-                                onSelectRow?.(tc.id);
-                            }}
+                        <ContextMenu
+                            key={tc.id}
+                            items={getContextMenuItems(tc)}
+                            trigger="contextmenu"
                         >
-                            <div className={styles.itemContent}>
+                            <a
+                                href={`/tms/${tc.id}/edit`}
+                                className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
+                                onClick={(e) => {
+                                    // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
+                                    if (e.ctrlKey || e.metaKey) {
+                                        return;
+                                    }
+                                    e.preventDefault();
+                                    onSelectRow?.(tc.id);
+                                }}
+                            >
+                                <div className={styles.itemContent}>
                             <div className={styles.itemHeader}>
                                 <div className={styles.titleRow}>
                                     {status !== 'idle' && (
@@ -231,7 +230,20 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         onClick={(e) => {
                                             e.preventDefault();
                                             e.stopPropagation();
+                                            // Ctrl+ЛКМ - открываем в новой вкладке
+                                            if (e.ctrlKey || e.metaKey) {
+                                                window.open(`/tms/${tc.id}/edit`, '_blank');
+                                                return;
+                                            }
                                             onEdit(tc);
+                                        }}
+                                        onAuxClick={(e) => {
+                                            // Нажатие колесика мыши (button === 1) - открываем в новой вкладке
+                                            if (e.button === 1) {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                window.open(`/tms/${tc.id}/edit`, '_blank');
+                                            }
                                         }}
                                         title={tc.title}
                                     >
@@ -366,11 +378,9 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         }
                                         return null;
                                     })()}
-                                </div>
-                                <div className={styles.footerRight}>
                                     <a
                                         href={`/tms/${tc.id}/edit?tab=steps`}
-                                        className={styles.stepsCountPill}
+                                        className={styles.metaInfo}
                                         onClick={(e) => {
                                             // Ctrl+ЛКМ или Cmd+ЛКМ - открываем в новой вкладке
                                             if (e.ctrlKey || e.metaKey) {
@@ -385,13 +395,13 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         }}
                                         title="Открыть шаги тест-кейса"
                                     >
-                                        {tc.steps.length} {tc.steps.length === 1 ? 'шаг' : tc.steps.length > 1 && tc.steps.length < 5 ? 'шага' : 'шагов'}
+                                        <span className={styles.metaLabel}>Шаги:</span> {tc.steps.length}
                                     </a>
                                 </div>
                             </div>
                             </div>
                         </a>
-                    </ContextMenu>
+                        </ContextMenu>
                     );
                 })}
             </div>

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   FiCpu, FiPlay, FiChevronDown, FiX,
   FiAlertTriangle, FiZap, FiLayers, FiTarget, FiGitBranch,
-  FiFileText, FiClock, FiShield, FiCheckCircle, FiSettings,
+  FiFileText, FiClock, FiCheckCircle, FiSettings,
   FiRepeat, FiTrendingUp, FiMoreVertical
 } from 'react-icons/fi';
 import styles from './AIAgentsPanel.module.css';
@@ -60,19 +60,6 @@ interface AIAgentsPanelProps {
 // ==================== Agent Configurations ====================
 
 const AGENT_CONFIGS: AgentConfig[] = [
-  {
-    id: 'adversarial-tester',
-    name: 'Adversarial Tester',
-    description: 'Генерирует негативные и граничные тесты для упущенных сценариев',
-    icon: <FiShield />,
-    level: 'L3',
-    category: 'Генерация',
-    requiresApproval: false,
-    resultType: 'TEST_CASES',
-    params: [
-      { key: 'testCaseId', label: 'ID тест-кейса', type: 'text', required: true },
-    ]
-  },
   {
     id: 'test-coverage-analyzer',
     name: 'Coverage Analyzer',
@@ -139,21 +126,6 @@ const AGENT_CONFIGS: AgentConfig[] = [
     resultType: 'DEBT_ANALYSIS',
     params: [
       { key: 'projectId', label: 'ID проекта', type: 'text' },
-    ]
-  },
-  {
-    id: 'requirement-tracer',
-    name: 'Requirement Tracer',
-    description: 'Связывает тесты с требованиями и находит пробелы',
-    icon: <FiGitBranch />,
-    level: 'L3',
-    category: 'Трассировка',
-    requiresApproval: false,
-    resultType: 'GENERIC',
-    params: [
-      { key: 'testCaseId', label: 'ID тест-кейса', type: 'text' },
-      { key: 'projectId', label: 'ID проекта', type: 'text' },
-      { key: 'requirements', label: 'Требования', type: 'textarea', placeholder: 'Список требований для трассировки...' },
     ]
   },
   {
@@ -259,12 +231,6 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
       const params = { ...paramValues };
 
       switch (selectedAgent.id) {
-        case 'adversarial-tester':
-          result = await agentExtendedApi.executeAdversarialTester({
-            testCaseId: params.testCaseId,
-            projectId: params.projectId,
-          });
-          break;
         case 'test-coverage-analyzer':
           result = await agentExtendedApi.executeCoverageAnalyzer({
             projectId: params.projectId,
@@ -281,13 +247,6 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
         case 'test-debt-analyzer':
           result = await agentExtendedApi.executeDebtAnalyzer({
             projectId: params.projectId,
-          });
-          break;
-        case 'requirement-tracer':
-          result = await agentExtendedApi.executeRequirementTracer({
-            testCaseId: params.testCaseId,
-            projectId: params.projectId,
-            requirements: params.requirements,
           });
           break;
         case 'test-quality-gate':

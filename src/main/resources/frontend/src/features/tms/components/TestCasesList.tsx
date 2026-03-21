@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, Wand2, GitCompare, Merge } from 'lucide-react';
+import { Plus, Copy, Trash2, Wand2, GitCompare, Merge, Link2 } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
@@ -488,6 +488,39 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         bulkCloneMutation.mutate(testCases.map(tc => tc.id));
     };
 
+    // Traceability analysis mutation
+    const traceabilityMutation = useMutation({
+        mutationFn: async (params: { testCaseIds: string[]; projectId: string }) => {
+            const response = await fetch('/api/v1/tms/agents/traceability/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: 'BATCH',
+                    testCaseIds: params.testCaseIds,
+                    projectId: params.projectId,
+                }),
+            });
+            if (!response.ok) throw new Error('Ошибка анализа связей');
+            return response.json();
+        },
+        onSuccess: (result) => {
+            const createdCount = result.createdCount || 0;
+            const pendingCount = result.pendingCount || 0;
+            toast.success(`Создано ${createdCount} связей, ${pendingCount} на подтверждении`);
+            queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+            clearSelection();
+        },
+        onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+    });
+
+    const handleTraceabilityAnalysis = async () => {
+        if (selectedCount === 0) return;
+        traceabilityMutation.mutate({
+            testCaseIds: Array.from(selectedIds),
+            projectId,
+        });
+    };
+
     const isLoading = isTestCasesLoading || deleteMutation.isPending || bulkDeleteMutation.isPending;
 
     if (isLoading) {
@@ -537,6 +570,13 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 tooltipWithoutSelection="Выберите минимум 2 тест-кейса для объединения"
                                 onClick={() => setShowMergeModal(true)}
                                 disabled={selectedCount < 2}
+                            />
+                            <BulkActionButton
+                                icon={<Link2 size={18} />}
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Связать {count} с требованиями"
+                                tooltipWithoutSelection="Выберите тест-кейсы для связывания с требованиями"
+                                onClick={() => handleTraceabilityAnalysis()}
                             />
                             <BulkActionButton
                                 icon={<Trash2 size={18} />}

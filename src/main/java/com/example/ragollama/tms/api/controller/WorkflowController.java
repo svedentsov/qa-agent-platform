@@ -8,6 +8,7 @@ import com.example.ragollama.tms.api.dto.agent.ParallelExecutionRequest;
 import com.example.ragollama.tms.api.dto.agent.WorkflowExecutionRequest;
 import com.example.ragollama.tms.api.dto.agent.WorkflowResult;
 import com.example.ragollama.tms.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.application.service.agents.TmsTraceabilityAgent;
 import com.example.ragollama.tms.application.service.agents.TmsAnalysisAgent;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,7 @@ import java.util.Map;
 public class WorkflowController {
 
     private final TmsAnalysisAgent analysisAgent;
+    private final TmsTraceabilityAgent traceabilityAgent;
     private final AgentContextBuilder contextBuilder;
 
     // ==================== Generic Agent Execute ====================
@@ -41,11 +43,14 @@ public class WorkflowController {
     @Operation(summary = "Запуск агента по имени")
     public Mono<ResponseEntity<AgentResult>> executeAgent(@PathVariable String agentName, @RequestBody AgentExecutionRequest request) {
 
-        log.info("Executing agent: {} for testCaseId: {}, projectId: {}", agentName, request.testCaseId(), request.projectId());
+        log.info("Executing agent: {} for testCaseId: {}, projectId: {}, mode: {}", 
+                agentName, request.testCaseId(), request.projectId(), request.mode());
 
         AgentContext.Builder contextBuilder = AgentContext.builder()
                 .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId());
+                .input("projectId", request.projectId())
+                .input("testCaseIds", request.testCaseIds())
+                .input("mode", request.mode());
 
         if (request.input() != null) {
             request.input().forEach(contextBuilder::input);
@@ -124,7 +129,8 @@ public class WorkflowController {
         }
 
         return switch (type) {
-            case TEST_CASE_ANALYZER, REQUIREMENT_TRACER -> analysisAgent.execute(context);
+            case TEST_CASE_ANALYZER -> analysisAgent.execute(context);
+            case TRACEABILITY -> traceabilityAgent.execute(context);
             default -> Mono.just(AgentResult.failure("Agent not implemented in workflow: " + agentName));
         };
     }

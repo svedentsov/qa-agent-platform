@@ -450,6 +450,53 @@
     color: hsl(var(--muted-foreground));
 }
 
+/* Context Menu */
+.contextMenu {
+    position: fixed;
+    z-index: 9999;
+    min-width: 160px;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    padding: 4px 0;
+}
+
+.contextMenuItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 14px;
+    cursor: pointer;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.contextMenuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.contextMenuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.contextMenuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+}
+
+.contextMenuIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .grid {

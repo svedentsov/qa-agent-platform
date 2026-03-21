@@ -19,11 +19,6 @@ export interface AgentResult extends BaseAgentResult {
 
 // ==================== Types ====================
 
-export interface AdversarialTesterRequest {
-  testCaseId: string;
-  projectId?: string;
-}
-
 export interface CoverageAnalyzerRequest {
   projectId?: string;
   testCaseId?: string;
@@ -46,12 +41,6 @@ export interface TestDesignerRequest {
 
 export interface DebtAnalyzerRequest {
   projectId?: string;
-}
-
-export interface RequirementTracerRequest {
-  testCaseId?: string;
-  projectId?: string;
-  requirements?: string;
 }
 
 export interface QualityGateRequest {
@@ -181,21 +170,6 @@ export interface QualityGateResult {
 // ==================== API Functions ====================
 
 /**
- * Запуск генерации негативных и граничных тестов.
- */
-export const executeAdversarialTester = async (
-  request: AdversarialTesterRequest
-): Promise<AgentResult> => {
-  const response = await fetch(`${BASE_URL}/adversarial-tester/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-  });
-  if (!response.ok) throw new Error('Failed to execute adversarial tester');
-  return response.json();
-};
-
-/**
  * Запуск анализа покрытия тестами.
  */
 export const executeCoverageAnalyzer = async (
@@ -256,21 +230,6 @@ export const executeDebtAnalyzer = async (
 };
 
 /**
- * Запуск трассировки требований.
- */
-export const executeRequirementTracer = async (
-  request: RequirementTracerRequest
-): Promise<AgentResult> => {
-  const response = await fetch(`${BASE_URL}/requirement-tracer/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-  });
-  if (!response.ok) throw new Error('Failed to execute requirement tracer');
-  return response.json();
-};
-
-/**
  * Запуск оценки качества (Quality Gate).
  */
 export const executeQualityGate = async (
@@ -288,12 +247,10 @@ export const executeQualityGate = async (
 // ==================== Agent Extended API Object ====================
 
 export const agentExtendedApi = {
-  executeAdversarialTester,
   executeCoverageAnalyzer,
   executeTestCaseGenerator,
   executeTestDesigner,
   executeDebtAnalyzer,
-  executeRequirementTracer,
   executeQualityGate,
 };
 

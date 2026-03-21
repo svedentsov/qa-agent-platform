@@ -20,6 +20,8 @@ interface ContextMenuProps {
   onOpen?: () => void;
   /** Callback при закрытии меню */
   onClose?: () => void;
+  /** Порог долгого нажатия в мс (по умолчанию 500мс). При долгом нажатии показывается стандартное браузерное меню */
+  longPressThreshold?: number;
 }
 
 /**
@@ -34,11 +36,15 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   position: externalPosition,
   onOpen,
   onClose,
+  longPressThreshold = 500,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  
+  // Ref для отслеживания времени нажатия правой кнопки мыши
+  const rightMouseDownTimeRef = useRef<number | null>(null);
 
   // Размеры меню (приблизительные)
   const MENU_WIDTH = 160;
@@ -96,13 +102,33 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     onClose?.();
   }, [onClose]);
 
+  // Обработчик нажатия кнопки мыши (для отслеживания времени)
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button === 2) { // Правая кнопка мыши
+      rightMouseDownTimeRef.current = Date.now();
+    }
+  }, []);
+
   // Обработчик правого клика
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
     if (trigger === 'contextmenu') {
+      // Вычисляем длительность нажатия
+      const pressDuration = rightMouseDownTimeRef.current 
+        ? Date.now() - rightMouseDownTimeRef.current 
+        : 0;
+      rightMouseDownTimeRef.current = null;
+      
+      // Если долгое нажатие - НЕ вызываем preventDefault, позволяя браузеру показать стандартное меню
+      if (pressDuration >= longPressThreshold) {
+        // Не вызываем preventDefault() - браузер покажет стандартное контекстное меню
+        return;
+      }
+      
+      // Быстрое нажатие - предотвращаем стандартное меню и показываем своё
+      e.preventDefault();
       openMenu(e.clientX, e.clientY);
     }
-  }, [trigger, openMenu]);
+  }, [trigger, openMenu, longPressThreshold]);
 
   // Обработчик левого клика
   const handleClick = useCallback((e: React.MouseEvent) => {
@@ -185,6 +211,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     <>
       <div
         ref={triggerRef}
+        onMouseDown={handleMouseDown}
         onContextMenu={handleContextMenu}
         onClick={handleClick}
         style={{ display: 'contents' }}

@@ -30,7 +30,7 @@
 .scrollableContent {
   flex: 1;
   overflow: auto;
-  padding: 24px;
+  padding: 16px 24px 24px 24px;
   width: 100%;
   box-sizing: border-box;
   background-color: hsl(var(--muted) / 0.3);
@@ -118,10 +118,16 @@
 
 /* Info Section */
 .infoSection {
-  padding: 0 0 1.5rem 0;
-  margin-bottom: 0;
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius);
+  padding: 0 0.75rem;
+  height: 2.25rem;
+  margin-bottom: 1.5rem;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 1.5rem;
 }
 
@@ -201,8 +207,6 @@
   font-size: 0.875rem;
   font-weight: 500;
   color: hsl(--foreground);
-  cursor: pointer;
-  user-select: none;
 }
 
 .formControl {

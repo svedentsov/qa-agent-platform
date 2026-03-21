@@ -94,11 +94,6 @@ export interface UseAIAgentsReturn {
     releaseVersion?: string;
   }) => Promise<AgentResult | null>;
   
-  executeAdversarialTester: (params: {
-    testCaseId: string;
-    projectId?: string;
-  }) => Promise<AgentResult | null>;
-  
   // Управление
   clearHistory: () => void;
   cancelExecution: (executionId: string) => void;
@@ -412,40 +407,6 @@ export const useAIAgents = (): UseAIAgentsReturn => {
     }
   }, []);
 
-  const executeAdversarialTester = useCallback(async (params: {
-    testCaseId: string;
-    projectId?: string;
-  }): Promise<AgentResult | null> => {
-    const executionId = createExecution('adversarial-tester', 'Adversarial Tester');
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const result = await agentExtendedApi.executeAdversarialTester(params);
-      const success = result.status === 'SUCCESS';
-      
-      completeExecution(executionId, result, success);
-      
-      if (success && result.output) {
-        const output = result.output as { testCases?: GeneratedTestCase[]; generatedTestCases?: GeneratedTestCase[] };
-        const testCases = output.testCases || output.generatedTestCases || [];
-        setGeneratedTestCases(prev => [...prev, ...testCases]);
-      }
-      
-      return result;
-    } catch (err) {
-      handleError(err);
-      updateExecution(executionId, { 
-        status: 'error', 
-        error: err instanceof Error ? err.message : 'Unknown error',
-        completedAt: new Date().toISOString()
-      });
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   // ==================== Management Methods ====================
 
   const clearHistory = useCallback(() => {
@@ -519,7 +480,6 @@ export const useAIAgents = (): UseAIAgentsReturn => {
     analyzeDebt,
     executeClustering,
     executeQualityGate,
-    executeAdversarialTester,
     
     // Management
     clearHistory,
