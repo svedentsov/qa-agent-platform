@@ -15,13 +15,13 @@
 - Тип: POSITIVE / NEGATIVE / EDGE_CASE
 
 ПАРАМЕТРЫ ГЕНЕРАЦИИ:
-<#if count?has_content>
+<#if count?? && (count gt 0)>
 - Количество пунктов: ${count}
 </#if>
-<#if testTypes?has_content>
+<#if testTypes?? && testTypes?size gt 0>
 - Типы тестов: ${testTypes?join(", ")}
 </#if>
-<#if priority?has_content>
+<#if priority?? && priority?has_content>
 <#if priority == "AUTO">
 - Приоритет: АВТОМАТИЧЕСКИЙ — LLM сам определяет приоритет для каждого тест-кейса на основе критичности сценария
 <#elseif priority == "HIGH">
@@ -34,14 +34,14 @@
 </#if>
 
 ПРАВИЛА:
-1. Создай <#if count?has_content>${count}<#else>5-15</#if> пунктов чек-листа — достаточно для покрытия основного функционала
+1. Создай <#if count?? && (count gt 0)>${count}<#else>5-15</#if> пунктов чек-листа — достаточно для покрытия основного функционала
 2. Фокусируйся на пользовательских сценариях, а не на технических деталях
-<#if priority?has_content && priority != "AUTO">
+<#if priority?? && priority?has_content && priority != "AUTO">
 3. ВАЖНО: Все тест-кейсы должны иметь приоритет ${priority}
 <#else>
 3. Укажи приоритет HIGH для критичных бизнес-сценариев, MEDIUM для обычных, LOW для второстепенных
 </#if>
-<#if testTypes?has_content>
+<#if testTypes?? && testTypes?size gt 0>
 4. ВАЖНО: Создавай ТОЛЬКО тесты следующих типов: ${testTypes?join(", ")}
    <#if testTypes?seq_contains("POSITIVE") && !testTypes?seq_contains("NEGATIVE")>
    - НЕ включай негативные тесты (NEGATIVE)
@@ -54,6 +54,8 @@
 </#if>
 
 ФОРМАТ ВЫВОДА (строго JSON):
+ВАЖНО: Корневой ключ должен быть "draftItems", а НЕ "checklist" или что-либо другое!
+
 ```json
 {
   "draftItems": [

@@ -66,6 +66,12 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
      * Генерирует черновики тест-кейсов через LLM с использованием FTL-шаблона.
      */
     private Mono<List<TestCase>> generateDraftTestCases(Context context) {
+        log.info("=== Генерация черновиков тест-кейсов ===");
+        log.info("Context: projectId={}, sourceId={}", context.projectId(), context.sourceId());
+        log.info("Requirements length: {}", context.requirements() != null ? context.requirements().length() : "null");
+        log.debug("Requirements content: {}", context.requirements());
+        log.info("Test types: {}, count: {}, priority: {}", context.testTypes(), context.count(), context.priority());
+        
         // Подготавливаем параметры для шаблона
         Map<String, Object> templateParams = new HashMap<>();
         templateParams.put("requirements", context.requirements());
@@ -84,6 +90,8 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         if (context.priority() != null && !context.priority().isBlank()) {
             templateParams.put("priority", context.priority());
         }
+        
+        log.debug("Template params: {}", templateParams.keySet());
 
         // Измеряем время генерации
         long startTime = System.currentTimeMillis();
@@ -121,27 +129,51 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
     @SuppressWarnings("unchecked")
     private List<TestCasePersistenceService.DraftItem> parseDraftResponse(String jsonResponse) {
         try {
+            log.debug("Парсинг ответа LLM, длина: {}", jsonResponse != null ? jsonResponse.length() : "null");
+            log.trace("Сырой ответ LLM: {}", jsonResponse);
+            
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("Не удалось извлечь JSON из ответа LLM");
+                log.warn("Не удалось извлечь JSON из ответа LLM. Сырой ответ: {}", 
+                        jsonResponse != null && jsonResponse.length() > 500 
+                                ? jsonResponse.substring(0, 500) + "..." 
+                                : jsonResponse);
                 return List.of();
             }
+            
+            log.debug("Извлечённый JSON (первые 500 символов): {}", 
+                    cleanedJson.length() > 500 ? cleanedJson.substring(0, 500) + "..." : cleanedJson);
 
             Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
             });
+            
+            // Поддерживаем оба ключа: draftItems (ожидаемый) и checklist (fallback для совместимости с LLM)
             Object items = result.get("draftItems");
+            if (items == null) {
+                items = result.get("checklist");
+                if (items != null) {
+                    log.debug("Ключ 'draftItems' не найден, используем 'checklist'");
+                }
+            }
 
             if (items instanceof List<?> itemsList) {
-                return itemsList.stream()
+                log.debug("Найдено {} элементов в массиве", itemsList.size());
+                
+                List<TestCasePersistenceService.DraftItem> parsedItems = itemsList.stream()
                         .map(item -> {
                             if (item instanceof Map<?, ?> map) {
                                 String id = map.containsKey("id") ? (String) map.get("id") : UUID.randomUUID().toString();
                                 String priority = map.containsKey("priority") ? (String) map.get("priority") : "MEDIUM";
                                 String type = map.containsKey("type") ? (String) map.get("type") : "POSITIVE";
+                                String title = (String) map.get("title");
+                                String description = (String) map.get("description");
+                                
+                                log.debug("Парсинг элемента: title='{}', type={}, priority={}", title, type, priority);
+                                
                                 return new TestCasePersistenceService.DraftItem(
                                         id,
-                                        (String) map.get("title"),
-                                        (String) map.get("description"),
+                                        title,
+                                        description,
                                         priority,
                                         type
                                 );
@@ -149,12 +181,18 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                             return null;
                         })
                         .filter(Objects::nonNull)
+                        .filter(item -> item.title() != null && !item.title().isBlank())
                         .toList();
+                
+                log.info("Успешно распарсено {} черновиков тест-кейсов", parsedItems.size());
+                return parsedItems;
             }
 
+            log.warn("Ответ LLM не содержит массив draftItems. Ключи: {}", result.keySet());
             return List.of();
         } catch (Exception e) {
             log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
+            log.debug("Проблемный JSON: {}", jsonResponse);
             throw new RuntimeException("Не удалось распарсить ответ", e);
         }
     }

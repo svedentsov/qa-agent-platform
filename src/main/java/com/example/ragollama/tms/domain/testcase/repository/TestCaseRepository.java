@@ -122,8 +122,8 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
      * Используется перед началом обогащения.
      *
      * @param testCaseIds список ID тест-кейсов
-     * @return количество обновлённых записей
+     * @return Flux с единицами для каждого обновлённого тест-кейса
      */
-    @Query("UPDATE test_cases SET progress = 0, updated_at = NOW() WHERE id = ANY(:testCaseIds)")
-    Mono<Integer> resetProgressByIds(@Param("testCaseIds") UUID[] testCaseIds);
+    @Query("UPDATE test_cases SET progress = 0, updated_at = NOW() WHERE id = ANY(:testCaseIds) RETURNING 1")
+    Flux<Integer> resetProgressByIds(@Param("testCaseIds") UUID[] testCaseIds);
 }

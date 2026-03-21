@@ -81,11 +81,19 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
             UUID testCaseId,
             UUID projectId) {
 
+        log.info("=== TmsDraftAgent.createSkillContext ===");
+        log.info("skillName={}, testCaseId={}, projectId={}", skillName, testCaseId, projectId);
+        log.debug("context.payload() keys: {}", context.payload().keySet());
+
         // Извлекаем параметры из контекста
         String sourceContent = (String) context.payload().get(SOURCE_CONTENT_KEY);
         String sourceId = (String) context.payload().get(SOURCE_ID_KEY);
         String projectIdStr = (String) context.payload().get(PROJECT_ID_KEY);
         String additionalContext = (String) context.payload().get("additionalContext");
+
+        log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
+        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
+        log.info("sourceId={}, projectIdStr={}", sourceId, projectIdStr);
 
         // Валидация обязательных параметров
         validateRequired(sourceContent, SOURCE_CONTENT_KEY);
@@ -111,7 +119,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
         log.info("Параметры генерации: testTypes={}, count={}, priority={}", testTypes, count, priority);
 
         // Создаём контекст для Skill с полными параметрами
-        return new TestCaseDraftSkill.Context(
+        TestCaseDraftSkill.Context skillContext = new TestCaseDraftSkill.Context(
                 sourceContent,
                 additionalContext,
                 UUID.fromString(projectIdStr),
@@ -120,6 +128,10 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
                 count,
                 priority
         );
+
+        log.info("Создан Context для TestCaseDraftSkill: requirements length={}", skillContext.requirements() != null ? skillContext.requirements().length() : "null");
+
+        return skillContext;
     }
 
     /**

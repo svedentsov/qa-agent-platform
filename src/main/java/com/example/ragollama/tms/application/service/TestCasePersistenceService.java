@@ -506,14 +506,15 @@ public class TestCasePersistenceService {
      * @param testCaseIds список ID тест-кейсов
      * @return количество обновлённых записей
      */
-    public Mono<Integer> resetProgress(List<UUID> testCaseIds) {
+    public Mono<Long> resetProgress(List<UUID> testCaseIds) {
         if (testCaseIds == null || testCaseIds.isEmpty()) {
-            return Mono.just(0);
+            return Mono.just(0L);
         }
 
         log.info("Сброс прогресса для {} тест-кейсов", testCaseIds.size());
         UUID[] idsArray = testCaseIds.toArray(new UUID[0]);
         return testCaseRepository.resetProgressByIds(idsArray)
+                .count()
                 .doOnSuccess(count -> log.info("Сброшен прогресс для {} тест-кейсов", count));
     }
 

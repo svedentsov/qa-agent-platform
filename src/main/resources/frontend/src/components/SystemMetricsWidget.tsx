@@ -154,7 +154,7 @@ export const SystemMetricsWidget: React.FC = () => {
                             <div className={styles.metricHeader}>
                                 <span className={styles.metricLabel} title={metrics.gpu.name}>GPU</span>
                                 <span className={styles.metricValue}>
-                                    {metrics.gpu.usagePercent.toFixed(0)}% · {metrics.gpu.temperature.toFixed(0)}°C
+                                    {metrics.gpu.usagePercent.toFixed(0)}% {metrics.gpu.temperature.toFixed(0)}°C
                                 </span>
                             </div>
                             <div className={styles.progressBar}>

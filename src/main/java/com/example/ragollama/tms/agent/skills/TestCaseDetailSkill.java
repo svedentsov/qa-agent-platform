@@ -74,7 +74,19 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         UUID sourceId = context.sourceId();
         UUID draftId = context.draftId();
 
-        log.info("TestCaseDetailSkill: детализация {} пунктов черновика {}", items.size(), draftId);
+        log.info("=== TestCaseDetailSkill: Генерация детальных тест-кейсов ===");
+        log.info("Context: projectId={}, sourceId={}, draftId={}", projectId, sourceId, draftId);
+        log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
+        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
+        log.info("Количество пунктов черновика: {}", items.size());
+
+        if (items.isEmpty()) {
+            log.warn("Получен пустой список пунктов черновика!");
+            return Mono.just(List.of());
+        }
+
+        items.forEach(item -> log.debug("Пункт черновика: id={}, title='{}', type={}, priority={}",
+                item.id(), item.title(), item.type(), item.priority()));
 
         return Flux.fromIterable(items)
                 .index()
@@ -109,6 +121,9 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
             UUID sourceId,
             UUID draftId) {
 
+        log.debug("=== Генерация тест-кейса для пункта: '{}' ===", item.title());
+        log.debug("Параметры: type={}, priority={}", item.type(), item.priority());
+
         // Подготавливаем параметры для FTL-шаблона
         Map<String, Object> templateParams = new HashMap<>();
         templateParams.put("checklistItem", Map.of(
@@ -119,10 +134,16 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         ));
         templateParams.put("sourceContent", sourceContent);
 
+        log.debug("Template params: checklistItem.title='{}', sourceContent length={}",
+                item.title(), sourceContent != null ? sourceContent.length() : "null");
+
         // Измеряем время генерации
         long startTime = System.currentTimeMillis();
 
         return llmClient.callWithTemplateForTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+                .doOnNext(response -> log.debug("LLM response received: inputTokens={}, outputTokens={}, text length={}",
+                        response.promptTokens(), response.completionTokens(),
+                        response.text() != null ? response.text().length() : "null"))
                 .map(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
                     TestCasePersistenceService.DetailedTestCaseData data = parseTestCaseResponse(response.text());
@@ -151,10 +172,16 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
     @SuppressWarnings("unchecked")
     private TestCasePersistenceService.DetailedTestCaseData parseTestCaseResponse(String jsonResponse) {
         try {
+            log.debug("Парсинг ответа LLM, длина: {}", jsonResponse != null ? jsonResponse.length() : "null");
+            log.trace("Сырой ответ LLM: {}", jsonResponse);
+
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
+                log.warn("Не найден JSON блок в ответе LLM. Сырой ответ: {}", jsonResponse != null && jsonResponse.length() > 500 ? jsonResponse.substring(0, 500) + "..." : jsonResponse);
                 throw new IllegalArgumentException("Не найден JSON блок в ответе LLM");
             }
+
+            log.debug("Извлечённый JSON (первые 500 символов): {}", cleanedJson.length() > 500 ? cleanedJson.substring(0, 500) + "..." : cleanedJson);
 
             Map<String, Object> tcData;
 

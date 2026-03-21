@@ -124,6 +124,9 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
      * Создаёт контекст для детализации черновика.
      */
     private Object createDraftDetailContext(AgentContext context) {
+        log.info("=== TmsDetailAgent.createDraftDetailContext ===");
+        log.debug("context.payload() keys: {}", context.payload().keySet());
+
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> draftItemsData = (List<Map<String, Object>>) context.payload().get(DRAFT_ITEMS_KEY);
         String sourceContent = (String) context.payload().get(SOURCE_CONTENT_KEY);
@@ -131,42 +134,64 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
         String sourceId = (String) context.payload().get(SOURCE_ID_KEY);
         String draftId = (String) context.payload().get(DRAFT_ID_KEY);
 
+        log.info("draftItemsData size: {}", draftItemsData != null ? draftItemsData.size() : "null");
+        log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
+        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200
+                ? sourceContent.substring(0, 200) + "..."
+                : sourceContent);
+        log.info("projectId={}, sourceId={}, draftId={}", projectIdStr, sourceId, draftId);
+
         // Валидация обязательных параметров
         if (draftItemsData == null || draftItemsData.isEmpty()) {
+            log.error("draftItems is null or empty!");
             throw new IllegalArgumentException("draftItems is required and cannot be empty");
         }
         if (sourceContent == null || sourceContent.isBlank()) {
+            log.error("sourceContent is null or blank!");
             throw new IllegalArgumentException("sourceContent is required");
         }
         if (projectIdStr == null) {
+            log.error("projectId is null!");
             throw new IllegalArgumentException("projectId is required");
         }
         if (sourceId == null) {
+            log.error("sourceId is null!");
             throw new IllegalArgumentException("sourceId is required");
         }
         if (draftId == null) {
+            log.error("draftId is null!");
             throw new IllegalArgumentException("draftId is required");
         }
 
         // Конвертируем Map в DraftItem объекты
         List<DraftItem> draftItems = draftItemsData.stream()
-                .map(m -> new DraftItem(
-                        (String) m.getOrDefault("id", UUID.randomUUID().toString()),
-                        (String) m.get("title"),
-                        (String) m.get("description"),
-                        (String) m.getOrDefault("priority", "MEDIUM"),
-                        (String) m.getOrDefault("type", "POSITIVE")
-                ))
+                .map(m -> {
+                    String id = (String) m.getOrDefault("id", UUID.randomUUID().toString());
+                    String title = (String) m.get("title");
+                    String description = (String) m.get("description");
+                    String priority = (String) m.getOrDefault("priority", "MEDIUM");
+                    String type = (String) m.getOrDefault("type", "POSITIVE");
+
+                    log.debug("DraftItem: id={}, title='{}', type={}, priority={}", id, title, type, priority);
+
+                    return new DraftItem(id, title, description, priority, type);
+                })
                 .toList();
 
         log.info("TmsDetailAgent: режим DRAFT_DETAIL для {} пунктов черновика {}", draftItems.size(), draftId);
 
-        return new TestCaseDetailSkill.Context(
+        TestCaseDetailSkill.Context skillContext = new TestCaseDetailSkill.Context(
                 draftItems,
                 sourceContent,
                 UUID.fromString(projectIdStr),
                 UUID.fromString(sourceId),
                 UUID.fromString(draftId)
         );
+
+        log.info("Создан Context для TestCaseDetailSkill: draftItems={}, sourceContent length={}",
+                skillContext.draftItems().size(),
+                skillContext.sourceContent() != null ? skillContext.sourceContent().length() : "null");
+
+        return skillContext;
     }
 }

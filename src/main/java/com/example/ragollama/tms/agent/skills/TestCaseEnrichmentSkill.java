@@ -100,7 +100,6 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
         // Сбрасываем прогресс и запускаем сессию обогащения
         return persistenceService.resetProgress(testCaseIds)
-                .doOnSuccess(count -> log.info("Сброшен прогресс для {} тест-кейсов", count))
                 .then(Mono.fromRunnable(() -> progressService.startEnrichmentSession(sessionId, projectId, testCaseIds)))
                 .thenMany(Flux.fromIterable(testCaseIds)
                         .index()
