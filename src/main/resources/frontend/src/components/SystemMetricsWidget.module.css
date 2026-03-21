@@ -1,0 +1,186 @@
+/* System Metrics Widget Styles */
+
+.widget {
+    padding: 0.75rem;
+    margin: 0 0.5rem 0.5rem 0.5rem;
+    background-color: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    font-size: 0.75rem;
+}
+
+.titleRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.title {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    opacity: 0.7;
+}
+
+.intervalSelector {
+    position: relative;
+}
+
+.intervalButton {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.4rem;
+    background-color: hsl(var(--secondary));
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius) - 2px);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.65rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.intervalButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.intervalButton span {
+    font-family: monospace;
+}
+
+.intervalMenu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 0.25rem;
+    background-color: hsl(var(--popover));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    z-index: 100;
+    overflow: hidden;
+}
+
+.intervalOption {
+    display: block;
+    width: 100%;
+    padding: 0.35rem 0.6rem;
+    background: none;
+    border: none;
+    color: hsl(var(--foreground));
+    font-size: 0.7rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.intervalOption:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.intervalOption.active {
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.metricRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.metricRow:last-child {
+    margin-bottom: 0;
+}
+
+.metricContent {
+    flex: 1;
+    min-width: 0;
+}
+
+.metricHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.25rem;
+}
+
+.metricLabel {
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.metricValue {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.progressBar {
+    height: 4px;
+    background-color: hsl(var(--muted));
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.progressFill.low {
+    background-color: hsl(var(--chart-2, 142 76% 36%));
+}
+
+.progressFill.medium {
+    background-color: hsl(var(--chart-3, 38 92% 50%));
+}
+
+.progressFill.high {
+    background-color: hsl(var(--chart-1, 0 84% 60%));
+}
+
+.gpuMemory {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.65rem;
+    color: hsl(var(--muted-foreground));
+    margin-top: 0.25rem;
+}
+
+.gpuName {
+    font-size: 0.6rem;
+    color: hsl(var(--muted-foreground));
+    opacity: 0.7;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.loading,
+.error {
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+    padding: 0.5rem;
+}
+
+.error {
+    color: hsl(var(--destructive));
+}
+
+/* Collapsed sidebar styles */
+html.sidebar-collapsed .widget {
+    display: none;
+}

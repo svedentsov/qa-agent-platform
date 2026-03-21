@@ -7,6 +7,7 @@ import { useTestCasesStore } from '../features/tms/useTestCasesStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
+import { SystemMetricsWidget } from './SystemMetricsWidget';
 import styles from './RootSidebar.module.css';
 
 interface NavItemProps {
@@ -114,6 +115,7 @@ export const RootSidebar: React.FC = () => {
                 </ul>
             </nav>
             <div className={styles.sidebarFooter}>
+                <SystemMetricsWidget />
                 <UserMenu />
             </div>
         </aside>

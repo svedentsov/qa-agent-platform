@@ -26,7 +26,8 @@ import {
     CategoryInfo,
     AgentStats,
     GenerateTestsFromFileRequest,
-    GeneratedTestCaseResponse
+    GeneratedTestCaseResponse,
+    SystemMetricsResponse
 } from './types';
 
 const API_BASE_URL = '/api/v1';
@@ -478,7 +479,11 @@ export const api = {
     deleteRunTemplate: (id: string) =>
         handleApi(() => apiClientVoid(`/pipelines/templates/${id}`, { method: 'DELETE' })),
     compareExecutions: (execution1Id: string, execution2Id: string) =>
-        handleApi(() => apiClient<ExecutionComparison>(`/pipelines/executions/compare?execution1Id=${execution1Id}&execution2Id=${execution2Id}`))
+        handleApi(() => apiClient<ExecutionComparison>(`/pipelines/executions/compare?execution1Id=${execution1Id}&execution2Id=${execution2Id}`)),
+
+    // System Metrics API
+    getSystemMetrics: () =>
+        handleApi(() => apiClient<SystemMetricsResponse>('/system/metrics'))
 };
 
 // Named export for generateTestsFromFile (used by GenerateTestsModal)
