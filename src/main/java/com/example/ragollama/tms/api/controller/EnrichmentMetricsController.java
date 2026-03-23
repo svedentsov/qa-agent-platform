@@ -69,8 +69,7 @@ public class EnrichmentMetricsController {
      * Возвращает топ обогатителей по качеству.
      */
     @GetMapping("/top")
-    public ResponseEntity<List<Map.Entry<String, Double>>> getTopEnrichers(
-            @RequestParam(defaultValue = "5") int limit) {
+    public ResponseEntity<List<Map.Entry<String, Double>>> getTopEnrichers(@RequestParam(defaultValue = "5") int limit) {
         return ResponseEntity.ok(enrichmentService.getMetricsCollector().getTopEnrichersByQuality(limit));
     }
 

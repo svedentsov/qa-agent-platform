@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.application.service;
 
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.api.dto.CloneDto.CloneRequest;
 import com.example.ragollama.tms.api.dto.CloneDto.CloneResponse;
 import com.example.ragollama.tms.api.dto.QuickEditDto.QuickEditRequest;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.Set;
 
 /**
  * Сервис для клонирования и быстрого редактирования тест-кейсов.
@@ -70,7 +72,7 @@ public class CloneService {
                                     request.field(),
                                     oldValue,
                                     request.newValue(),
-                                    saved.getUpdatedAt()
+                                    testCase.getUpdatedAt()
                             ));
                 });
     }
@@ -92,9 +94,9 @@ public class CloneService {
         switch (field) {
             case "title" -> testCase.setTitle((String) value);
             case "description" -> testCase.setDescription((String) value);
-            case "priority" -> testCase.setPriority(Priority.valueOf((String) value));
+            case "priority" -> testCase.setPriority(TestCaseParsingUtil.parsePriority((String) value));
             case "status" -> testCase.setStatus(TestCaseStatus.valueOf((String) value));
-            case "type" -> testCase.setType(TestType.valueOf((String) value));
+            case "type" -> testCase.setType(TestCaseParsingUtil.parseTestType((String) value));
             case "preconditions" -> testCase.setPreconditions((String) value);
             case "expectedResult" -> testCase.setExpectedResult((String) value);
         }

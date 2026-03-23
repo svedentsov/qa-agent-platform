@@ -15,9 +15,5 @@ public interface TestCaseSourceRepository extends R2dbcRepository<TestCaseSource
 
     Flux<TestCaseSource> findAllByProjectIdAndSourceTypeOrderByCreatedAtDesc(UUID projectId, TestCaseSource.SourceType sourceType);
 
-    Mono<TestCaseSource> findByConfluencePageId(String confluencePageId);
-
-    Mono<Boolean> existsByConfluencePageId(String confluencePageId);
-
     Flux<TestCaseSource> findAllByContentHash(String contentHash);
 }

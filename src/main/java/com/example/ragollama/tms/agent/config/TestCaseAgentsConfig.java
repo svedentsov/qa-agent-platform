@@ -16,10 +16,16 @@ import java.util.Map;
 /**
  * Конфигурация для автоматической регистрации AI-агентов.
  * <p>
- * При старте приложения:
- * - Находит все бины, реализующие QaAgent, и регистрирует их в Orchestrator
+ * При старте приложения находит все бины, реализующие QaAgent,
+ * и регистрирует их в TestCaseAgentOrchestrator.
  * <p>
- * ВАЖНО: Регистрация Skills выполняется в AgentToolsConfig.
+ * Порядок инициализации:
+ * 1. Tools (AgentInitializationOrder.TOOLS_REGISTRATION)
+ * 2. Skills (AgentInitializationOrder.SKILLS_REGISTRATION)
+ * 3. Dependency Validation (AgentInitializationOrder.DEPENDENCY_VALIDATION)
+ * 4. Agents (AgentInitializationOrder.AGENT_REGISTRATION) - этот класс
+ * <p>
+ * ВАЖНО: Регистрация Skills и Tools выполняется в AgentToolsConfig.
  * Здесь только регистрация Agents.
  */
 @Slf4j
@@ -32,18 +38,11 @@ public class TestCaseAgentsConfig {
 
     /**
      * Автоматически регистрирует всех агентов при готовности приложения.
-     * Выполняется после AgentToolsConfig.registerSkills()
+     * Выполняется после AgentToolsConfig.validateDependencies().
      */
     @EventListener(ApplicationReadyEvent.class)
-    @Order(4)  // AGENT_REGISTRATION - после Skills
-    public void registerAgentsAndSkills() {
-        registerAgents();
-    }
-
-    /**
-     * Регистрирует всех агентов, реализующих QaAgent.
-     */
-    private void registerAgents() {
+    @Order(AgentInitializationOrder.AGENT_REGISTRATION)
+    public void registerAgents() {
         log.info("Starting automatic agent registration...");
 
         Map<String, QaAgent> agents = applicationContext.getBeansOfType(QaAgent.class);
@@ -53,7 +52,6 @@ public class TestCaseAgentsConfig {
             try {
                 QaAgent agent = entry.getValue();
 
-                // Register SkillBasedAgent instances - they require proper skill/tool registries
                 if (agent instanceof SkillBasedAgent) {
                     // SkillBasedAgent already has skills/tools injected via constructor
                     // Skills will be populated by AgentToolsConfig before this runs

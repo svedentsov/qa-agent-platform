@@ -114,7 +114,6 @@ public class TraceabilityLink {
         KNOWLEDGE_PAGE,     // Страница базы знаний
         DOCUMENT,           // Документ из реестра
         REQUIREMENT,        // Требование
-        JIRA_TASK,          // Задача в Jira
         ANALYTICS_REPORT,   // Аналитический отчёт
         API_SPEC,           // API спецификация
         DESIGN_DOC          // Дизайн-документ

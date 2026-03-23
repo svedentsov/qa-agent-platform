@@ -16,9 +16,8 @@ import java.util.Set;
  * - Могут быть переиспользованы в разных агентах
  *
  * @param <TContext> тип контекста выполнения
- * @param <TResult>  тип результата
  */
-public interface AgentSkill<TContext, TResult> {
+public interface AgentSkill<TContext> {
 
     /**
      * Возвращает уникальное имя навыка.
@@ -42,7 +41,7 @@ public interface AgentSkill<TContext, TResult> {
      * @param tools   доступные инструменты
      * @return Mono с результатом выполнения
      */
-    Mono<TResult> execute(TContext context, Map<String, AgentTool<?, ?>> tools);
+    Mono<AgentSkillResult> execute(TContext context, Map<String, AgentTool<?, ?>> tools);
 
     /**
      * Проверяет, все ли необходимые инструменты доступны.

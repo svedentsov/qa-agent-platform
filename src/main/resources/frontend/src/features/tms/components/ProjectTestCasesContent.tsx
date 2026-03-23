@@ -11,7 +11,7 @@ import { TestPlansTab } from './TestPlansTab';
 import { SourceAttachModal } from './SourceAttachModal';
 import AIAgentsPanel from './AIAgentsPanel';
 import { useRouter } from '../../../hooks/useRouter';
-import { Heading, SectionHeader, Tabs, Button } from '../../../components';
+import { Heading, SectionHeader, Button, ToggleGroup } from '../../../components';
 import { TestingPageSkeleton } from './shared';
 import { useTestCasesStore } from '../useTestCasesStore';
 import styles from './ProjectTestCasesContent.module.css';
@@ -233,9 +233,9 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
                 actions={getActionsForTab()}
             >
-                <Tabs
-                    tabs={TEST_TABS}
-                    activeTab={activeTab}
+                <ToggleGroup
+                    options={TEST_TABS}
+                    activeOption={activeTab}
                     onChange={handleTabChange}
                 />
             </SectionHeader>

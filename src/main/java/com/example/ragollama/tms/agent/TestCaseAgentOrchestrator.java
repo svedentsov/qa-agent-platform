@@ -5,6 +5,7 @@ import com.example.ragollama.agent.AgentMetadata;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.AgentResult.Status;
 import com.example.ragollama.agent.QaAgent;
+import com.example.ragollama.tms.agent.api.dto.AgentInfo;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.agent.domain.entity.AgentApprovalWorkflow;
 import com.example.ragollama.tms.agent.domain.repository.AgentApprovalWorkflowRepository;
@@ -285,18 +286,17 @@ public class TestCaseAgentOrchestrator {
         return agents.values().stream()
                 .map(agent -> {
                     AgentMetadata meta = agent.getClass().getAnnotation(AgentMetadata.class);
-                    String name = agent.getName();
-                    String description = agent.getDescription();
-                    String level = meta != null ? meta.level().name() : "L2";
-                    String[] categories = meta != null ? meta.categories() : new String[0];
+                    if (meta != null) {
+                        return AgentInfo.fromMetadata(meta);
+                    }
                     return new AgentInfo(
-                            name,
-                            description,
-                            level,
-                            categories
+                            agent.getName(),
+                            agent.getDescription(),
+                            "L2",
+                            List.of()
                     );
                 })
-                .sorted(Comparator.comparing(AgentInfo::getName))
+                .sorted(Comparator.comparing(AgentInfo::name))
                 .toList();
     }
 
@@ -308,18 +308,17 @@ public class TestCaseAgentOrchestrator {
                 .filter(agent -> isAgentAvailableForStatus(agent, testCaseStatus))
                 .map(agent -> {
                     AgentMetadata meta = agent.getClass().getAnnotation(AgentMetadata.class);
-                    String name = agent.getName();
-                    String description = agent.getDescription();
-                    String level = meta != null ? meta.level().name() : "L2";
-                    String[] categories = meta != null ? meta.categories() : new String[0];
+                    if (meta != null) {
+                        return AgentInfo.fromMetadata(meta);
+                    }
                     return new AgentInfo(
-                            name,
-                            description,
-                            level,
-                            categories
+                            agent.getName(),
+                            agent.getDescription(),
+                            "L2",
+                            List.of()
                     );
                 })
-                .sorted(Comparator.comparing(AgentInfo::getName))
+                .sorted(Comparator.comparing(AgentInfo::name))
                 .toList();
     }
 
@@ -434,14 +433,5 @@ public class TestCaseAgentOrchestrator {
         private boolean success;
         private OffsetDateTime completedAt;
         private List<String> recommendations;
-    }
-
-    @lombok.Data
-    @lombok.AllArgsConstructor
-    public static class AgentInfo {
-        private String name;
-        private String description;
-        private String level;
-        private String[] categories;
     }
 }

@@ -5,20 +5,18 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
-import com.example.ragollama.tms.agent.skills.DuplicateActionSkill;
-import com.example.ragollama.tms.agent.skills.DuplicateDetectionSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.*;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.example.ragollama.tms.api.dto.DuplicateScanDtos;
 import com.example.ragollama.tms.api.dto.DuplicateScanDtos.ActionType;
 import com.example.ragollama.tms.api.dto.DuplicateScanDtos.DuplicatePair;
 import com.example.ragollama.tms.application.service.DuplicateScanPersistenceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -65,23 +63,23 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
-            @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry,
-            DuplicateScanPersistenceService persistenceService) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            DuplicateScanPersistenceService persistenceService,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.SIMILARITY)
-                        .name("test-case-duplicate-scanner")
+                        .name("similarity")
                         .description("Находит дублирующиеся тест-кейсы и предлагает действия по их устранению")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "SIMILARITY", "DEDUPLICATION"))
                         .skills(List.of(DuplicateDetectionSkill.NAME, DuplicateActionSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
-                        .adaptiveEnrichment(false)
-                        .ragEnabled(false)
-                        .examplesEnabled(false)
-                        .historyEnabled(false)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.disabled())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
 
         this.persistenceService = persistenceService;
     }
@@ -203,9 +201,9 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
 
                                 // Получаем skill из реестра
                                 @SuppressWarnings("unchecked")
-                                AgentSkill<DuplicateDetectionSkill.Context, DuplicateDetectionSkill.Result> skill =
-                                        (AgentSkill<DuplicateDetectionSkill.Context, DuplicateDetectionSkill.Result>)
-                                                skillRegistry.get(DuplicateDetectionSkill.NAME);
+                                AgentSkill<DuplicateDetectionSkill.Context> skill =
+                                        (AgentSkill<DuplicateDetectionSkill.Context>)
+                                                skillRegistry.getSkill(DuplicateDetectionSkill.NAME);
 
                                 if (skill == null) {
                                     return Mono.error(new IllegalStateException("DuplicateDetectionSkill not found"));
@@ -214,21 +212,23 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
                                 // Выполняем сканирование
                                 return skill.execute(skillContext, Map.of())
                                         .flatMap(result -> {
-                                            if (!result.success()) {
-                                                return persistenceService.failSession(sessionId, result.error())
+                                            if (!result.isSuccess()) {
+                                                return persistenceService.failSession(sessionId, result.getErrorMessage())
                                                         .then(Mono.just(buildScanResult(result, startTime)));
                                             }
 
-                                            List<DuplicatePair> pairs = result.duplicatePairs();
+                                            @SuppressWarnings("unchecked")
+                                            List<DuplicatePair> pairs = (List<DuplicatePair>) result.getData().get("duplicatePairs");
 
                                             // Сохраняем результаты
                                             return persistenceService.saveAllPairs(pairs, projectId, sessionId)
                                                     .collectList()
                                                     .flatMap(savedPairs -> {
                                                         // Завершаем сессию
+                                                        int totalScanned = (Integer) result.getData().get("totalScanned");
                                                         return persistenceService.completeSession(
                                                                 sessionId,
-                                                                result.totalScanned(),
+                                                                totalScanned,
                                                                 pairs.size()
                                                         ).then(Mono.just(buildScanResult(result, startTime)));
                                                     });
@@ -253,16 +253,18 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
     /**
      * Формирует результат сканирования.
      */
+    @SuppressWarnings("unchecked")
     private DuplicateScanDtos.DuplicateScanResult buildScanResult(
-            DuplicateDetectionSkill.Result result,
+            AgentSkillResult result,
             long startTime) {
+        Map<String, Object> data = result.getData();
         return new DuplicateScanDtos.DuplicateScanResult(
-                result.sessionId(),
-                result.totalScanned(),
-                result.duplicateCount(),
-                result.duplicatePairs(),
-                result.byCategory(),
-                result.summary(),
+                data.get("sessionId") != null ? (UUID) data.get("sessionId") : null,
+                (Integer) data.getOrDefault("totalScanned", 0),
+                (Integer) data.getOrDefault("duplicateCount", 0),
+                (List<DuplicatePair>) data.getOrDefault("duplicatePairs", List.of()),
+                (Map<String, Long>) data.getOrDefault("byCategory", Map.of()),
+                (String) data.getOrDefault("summary", ""),
                 System.currentTimeMillis() - startTime
         );
     }

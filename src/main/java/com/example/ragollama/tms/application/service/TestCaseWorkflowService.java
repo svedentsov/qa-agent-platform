@@ -119,12 +119,11 @@ public class TestCaseWorkflowService {
                         AgentContext context = new AgentContext(payload);
                         context = context.withSessionId(finalWorkflowId);
 
-                        return orchestratorService.invokeSingle("test-case-draft-generator", context)
+                        return orchestratorService.invokeSingle("test-draft", context)
                                 .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
                                         .filter(throwable -> !(throwable instanceof IllegalStateException))
                                         .doBeforeRetry(retrySignal ->
-                                                log.warn("Повторная попытка генерации черновика (попытка {} из {})",
-                                                        retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
+                                                log.warn("Повторная попытка генерации черновика (попытка {} из {})", retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
                                 .map(List::of)
                                 .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, request, initiatedBy))
                                 .onErrorResume(e -> {
@@ -151,41 +150,55 @@ public class TestCaseWorkflowService {
                     .then(Mono.error(new WorkflowException("Ошибка генерации: " + result.summary())));
         }
 
-        // Извлекаем testCaseIds из вложенной структуры
-        // Возможные структуры:
-        // 1. details.testCaseIds (прямо)
-        // 2. details.results.skillName.testCaseIds
-        // 3. details.data.results.skillName.testCaseIds
         @SuppressWarnings("unchecked")
         List<String> testCaseIds = null;
 
-        // Сначала пробуем получить напрямую из details
-        Object testCaseIdsObj = result.details().get("testCaseIds");
+        // Сначала получаем "data" из details
+        Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
 
-        // Если нет напрямую, пробуем получить из results -> skill result
-        if (testCaseIdsObj == null) {
-            Map<String, Object> resultsMap = (Map<String, Object>) result.details().get("results");
-
-            // Если results нет напрямую, пробуем через data
-            if (resultsMap == null) {
-                Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
-                if (dataMap != null) {
-                    resultsMap = (Map<String, Object>) dataMap.get("results");
-                }
-            }
+        if (dataMap != null) {
+            // Затем получаем "results" из data
+            Map<String, Object> resultsMap = (Map<String, Object>) dataMap.get("results");
 
             if (resultsMap != null && !resultsMap.isEmpty()) {
                 // Берём результат первого skill (обычно test-case-draft)
                 Object firstResult = resultsMap.values().iterator().next();
                 if (firstResult instanceof Map) {
                     Map<String, Object> skillResult = (Map<String, Object>) firstResult;
-                    testCaseIdsObj = skillResult.get("testCaseIds");
+
+                    // Вариант 1: testCaseIds напрямую в skillResult
+                    Object testCaseIdsObj = skillResult.get("testCaseIds");
+
+                    // Вариант 2: testCaseIds в skillResult.data
+                    if (testCaseIdsObj == null) {
+                        Map<String, Object> skillDataMap = (Map<String, Object>) skillResult.get("data");
+                        if (skillDataMap != null) {
+                            testCaseIdsObj = skillDataMap.get("testCaseIds");
+                        }
+                    }
+
+                    // Вариант 3: testCaseIds в skillResult.skillResult.data (вложенная структура)
+                    if (testCaseIdsObj == null) {
+                        Object nestedSkillResult = skillResult.get("skillResult");
+                        if (nestedSkillResult instanceof Map) {
+                            Map<String, Object> nested = (Map<String, Object>) nestedSkillResult;
+                            // Прямо в skillResult
+                            testCaseIdsObj = nested.get("testCaseIds");
+                            // Или в skillResult.data
+                            if (testCaseIdsObj == null) {
+                                Map<String, Object> nestedData = (Map<String, Object>) nested.get("data");
+                                if (nestedData != null) {
+                                    testCaseIdsObj = nestedData.get("testCaseIds");
+                                }
+                            }
+                        }
+                    }
+
+                    if (testCaseIdsObj instanceof List) {
+                        testCaseIds = (List<String>) testCaseIdsObj;
+                    }
                 }
             }
-        }
-
-        if (testCaseIdsObj instanceof List) {
-            testCaseIds = (List<String>) testCaseIdsObj;
         }
 
         if (testCaseIds == null || testCaseIds.isEmpty()) {
@@ -206,7 +219,7 @@ public class TestCaseWorkflowService {
                         projectId != null ? UUID.fromString(projectId) : null,
                         null, // status - null т.к. это не черновик
                         null, // draftItems больше нет
-                        "test-case-draft-generator",
+                        "test-draft",
                         false,
                         null,
                         null,
@@ -291,7 +304,7 @@ public class TestCaseWorkflowService {
                             ))
                             .build();
 
-                    return orchestratorService.invokeSingle("test-case-detail-generator", context)
+                    return orchestratorService.invokeSingle("test-detail", context)
                             .map(List::of)
                             .flatMap(results -> processTestCaseGenerationResult(results, workflowId, draftId, request, initiatedBy));
                 });

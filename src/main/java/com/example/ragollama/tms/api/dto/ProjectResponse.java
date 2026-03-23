@@ -10,7 +10,6 @@ public record ProjectResponse(
         String name,
         String description,
         String confluenceUrl,
-        String jiraProjectKey,
         TestCaseProject.ProjectStatus status,
         int sortOrder,
         String createdBy,

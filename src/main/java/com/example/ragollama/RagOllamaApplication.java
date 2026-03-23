@@ -31,7 +31,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         EvaluationProperties.class,
         ConfluenceProperties.class,
         com.example.ragollama.agent.config.JiraProperties.class,
-        com.example.ragollama.shared.config.properties.JiraProperties.class,
         GitProperties.class,
         PiiRedactionService.PiiRedactionProperties.class,
         LlmRouterService.LlmProperties.class,

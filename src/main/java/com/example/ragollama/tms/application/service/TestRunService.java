@@ -198,7 +198,6 @@ public class TestRunService {
                             .browser(originalRun.getBrowser())
                             .os(originalRun.getOs())
                             .version(originalRun.getVersion())
-                            .jiraSprintId(originalRun.getJiraSprintId())
                             .buildNumber(originalRun.getBuildNumber())
                             .branch(originalRun.getBranch())
                             .configuration(originalRun.getConfiguration())

@@ -5,19 +5,18 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
 import com.example.ragollama.tms.agent.skills.TestCaseDraftSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -45,27 +44,35 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
     public static final String COUNT_KEY = "count";
     public static final String PRIORITY_KEY = "priority";
 
+    /**
+     * Конструктор для Spring инъекции.
+     */
     public TmsDraftAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
-            @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
-                        .name("test-case-draft-generator")
+                        .name("test-draft")
                         .description("Генерирует тест-кейсы (черновики) на основе требований. Создаёт тест-кейсы со статусом DRAFT.")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "GENERATION"))
                         .skills(List.of(TestCaseDraftSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
-                        .adaptiveEnrichment(true)
-                        .ragEnabled(true)
-                        .examplesEnabled(true)
-                        .historyEnabled(false)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
+                                .adaptiveEnabled(true)
+                                .ragEnabled(true)
+                                .examplesEnabled(true)
+                                .historyEnabled(false)
+                                .build())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
     }
 
     @Override
@@ -75,11 +82,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Object createSkillContext(
-            String skillName,
-            AgentContext context,
-            UUID testCaseId,
-            UUID projectId) {
+    public Object createSkillContext(String skillName, AgentContext context, UUID testCaseId, UUID projectId) {
 
         log.info("=== TmsDraftAgent.createSkillContext ===");
         log.info("skillName={}, testCaseId={}, projectId={}", skillName, testCaseId, projectId);

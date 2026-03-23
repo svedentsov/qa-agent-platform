@@ -5,11 +5,12 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.example.ragollama.tms.domain.integration.model.BulkOperationResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -50,20 +51,25 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
-                        .name("test-case-bulk-operations")
+                        .name("bulk-operations")
                         .description("Агент для массовых операций над тест-кейсами: теги, статусы, приоритеты")
                         .skills(List.of("TagMergingSkill", "BulkStatusChangeSkill", "BulkPriorityChangeSkill"))
                         .defaultMode(AgentMode.SINGLE)
-                        .adaptiveEnrichment(true)
-                        .ragEnabled(false)
-                        .historyEnabled(false)
-                        .examplesEnabled(true)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
+                                .adaptiveEnabled(true)
+                                .ragEnabled(false)
+                                .historyEnabled(false)
+                                .examplesEnabled(true)
+                                .build())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
     }
 
     @Override
@@ -103,8 +109,7 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
         // Проверяем наличие skill
         if (!hasSkill(skillName)) {
             log.warn("Skill {} not found, operation will fail", skillName);
-            return Mono.just(AgentResult.failure(getAgentName(),
-                    "Skill " + skillName + " не зарегистрирован"));
+            return Mono.just(AgentResult.failure(getAgentName(), "Skill " + skillName + " не зарегистрирован"));
         }
 
         // Обогащаем контекст именем skill и делегируем выполнение родительскому классу

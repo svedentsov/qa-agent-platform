@@ -1,6 +1,7 @@
 package com.example.ragollama.tms.agent.skills;
 
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.tools.AgentTool;
 import com.example.ragollama.tms.agent.tools.QualityMetricsTool;
 import com.example.ragollama.tms.agent.tools.StatisticsCalculatorTool;
@@ -25,11 +26,12 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, QualityGateSkill.Result> {
+public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context> {
 
     public static final String NAME = "quality-gate";
 
     private final UnifiedLlmClient llmClient;
+    private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
     public String getName() {
@@ -51,10 +53,10 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         Set<String> missing = getMissingTools(tools);
         if (!missing.isEmpty()) {
-            return Mono.just(Result.error("Missing required tools: " + missing));
+            return Mono.just(AgentSkillResult.failure(NAME, "Missing required tools: " + missing));
         }
 
         TestCaseLoaderTool loaderTool = (TestCaseLoaderTool) tools.get(TestCaseLoaderTool.NAME);
@@ -64,7 +66,7 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
         return loadAndAnalyze(context, loaderTool, statsTool, metricsTool);
     }
 
-    private Mono<Result> loadAndAnalyze(
+    private Mono<AgentSkillResult> loadAndAnalyze(
             Context context,
             TestCaseLoaderTool loaderTool,
             StatisticsCalculatorTool statsTool,
@@ -74,19 +76,19 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
         return loaderTool.execute(TestCaseLoaderTool.Input.byProject(context.projectId()))
                 .flatMap(loaderOutput -> {
                     if (!loaderOutput.success()) {
-                        return Mono.just(Result.error(loaderOutput.error()));
+                        return Mono.just(AgentSkillResult.failure(NAME, loaderOutput.error()));
                     }
 
                     List<TestCase> testCases = loaderOutput.testCases();
                     if (testCases.isEmpty()) {
-                        return Mono.just(Result.error("No test cases found in project"));
+                        return Mono.just(AgentSkillResult.failure(NAME, "No test cases found in project"));
                     }
 
                     // Рассчитываем статистику
                     return statsTool.execute(StatisticsCalculatorTool.Input.of(testCases))
                             .flatMap(statsOutput -> {
                                 if (!statsOutput.success()) {
-                                    return Mono.just(Result.error("Statistics calculation failed: " + statsOutput.error()));
+                                    return Mono.just(AgentSkillResult.failure(NAME, "Statistics calculation failed: " + statsOutput.error()));
                                 }
 
                                 // Рассчитываем метрики качества
@@ -95,7 +97,7 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
                                 return metricsTool.execute(metricsInput)
                                         .flatMap(metricsOutput -> {
                                             if (!metricsOutput.success()) {
-                                                return Mono.just(Result.error("Metrics calculation failed: " + metricsOutput.error()));
+                                                return Mono.just(AgentSkillResult.failure(NAME, "Metrics calculation failed: " + metricsOutput.error()));
                                             }
 
                                             // Если нужен AI-анализ
@@ -213,21 +215,18 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
         Map<String, Object> result = new HashMap<>();
 
         try {
-            String json = response;
-            if (json.contains("```json")) {
-                json = json.substring(json.indexOf("```json") + 7, json.lastIndexOf("```"));
-            } else if (json.contains("```")) {
-                json = json.substring(json.indexOf("```") + 3, json.lastIndexOf("```"));
+            String json = jsonExtractorUtil.extractJsonBlock(response);
+            if (json.isEmpty()) {
+                json = response;
             }
 
-            // Простой парсинг ключевых полей
-            result.put("decision", extractString(json, "decision", "CONDITIONAL_GO"));
-            result.put("confidence", extractInt(json, "confidence", 70));
-            result.put("summary", extractString(json, "summary", ""));
+            result.put("decision", jsonExtractorUtil.extractString(json, "decision", "CONDITIONAL_GO"));
+            result.put("confidence", jsonExtractorUtil.extractInt(json, "confidence", 70));
+            result.put("summary", jsonExtractorUtil.extractString(json, "summary", ""));
             result.put("aiAnalyzed", true);
 
         } catch (Exception e) {
-            log.warn("Failed to parse AI response", e);
+            log.warn("Ошибка парсинга AI ответа для quality gate", e);
             result.put("aiError", e.getMessage());
             result.put("decision", "CONDITIONAL_GO");
         }
@@ -235,7 +234,7 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
         return result;
     }
 
-    private Result buildResult(
+    private AgentSkillResult buildResult(
             Context context,
             StatisticsCalculatorTool.Output stats,
             QualityMetricsTool.Output metrics,
@@ -271,25 +270,23 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
             }
         }
 
-        return new Result(
-                true,
-                null,
-                context.projectId(),
-                context.releaseVersion(),
-                decision,
-                confidence,
-                metrics.gateStatus().name(),
-                metrics.overallScore(),
-                metrics.passRate(),
-                metrics.coverageScore(),
-                metrics.automationScore(),
-                metrics.riskAssessment(),
-                recommendations,
-                blockers,
-                stats.toMap(),
-                metrics.metrics(),
-                aiResult
-        );
+        Map<String, Object> data = new HashMap<>();
+        data.put("projectId", context.projectId());
+        data.put("releaseVersion", context.releaseVersion() != null ? context.releaseVersion() : "");
+        data.put("decision", decision);
+        data.put("confidence", confidence);
+        data.put("gateStatus", metrics.gateStatus().name());
+        data.put("overallScore", metrics.overallScore());
+        data.put("passRate", metrics.passRate());
+        data.put("coverageScore", metrics.coverageScore());
+        data.put("automationScore", metrics.automationScore());
+        data.put("riskAssessment", metrics.riskAssessment());
+        data.put("recommendations", recommendations);
+        data.put("blockers", blockers);
+        data.put("statistics", stats.toMap());
+        data.put("metrics", metrics.metrics());
+        data.put("aiAnalysis", aiResult != null ? aiResult : Map.of());
+        return AgentSkillResult.success(NAME, data);
     }
 
     private String determineDecision(QualityMetricsTool.Output metrics, Map<String, Object> aiResult) {
@@ -323,41 +320,6 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
             confidence = Math.min(100, confidence + 10);
         }
         return confidence;
-    }
-
-    private String extractString(String json, String key, String defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start = json.indexOf("\"", start + pattern.length());
-            if (start < 0) return defaultValue;
-            start++;
-            int end = json.indexOf("\"", start);
-            if (end < 0) return defaultValue;
-            return json.substring(start, end);
-        } catch (Exception e) {
-            return defaultValue;
-        }
-    }
-
-    private int extractInt(String json, String key, int defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start += pattern.length();
-            while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\n')) {
-                start++;
-            }
-            int end = start;
-            while (end < json.length() && Character.isDigit(json.charAt(end))) {
-                end++;
-            }
-            return Integer.parseInt(json.substring(start, end));
-        } catch (Exception e) {
-            return defaultValue;
-        }
     }
 
     // ==================== Context & Result ====================
@@ -421,68 +383,4 @@ public class QualityGateSkill implements AgentSkill<QualityGateSkill.Context, Qu
         }
     }
 
-    /**
-     * Результат оценки качества.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            UUID projectId,
-            String releaseVersion,
-            String decision,
-            int confidence,
-            String gateStatus,
-            double overallScore,
-            double passRate,
-            double coverageScore,
-            double automationScore,
-            QualityMetricsTool.RiskAssessment riskAssessment,
-            List<String> recommendations,
-            List<String> blockers,
-            Map<String, Object> statistics,
-            Map<String, Object> metrics,
-            Map<String, Object> aiAnalysis
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, null, null, "NO_GO", 0, "FAILED",
-                    0, 0, 0, 0,
-                    new QualityMetricsTool.RiskAssessment("UNKNOWN", List.of()),
-                    List.of(), List.of(), Map.of(), Map.of(), Map.of());
-        }
-
-        /**
-         * Проверяет, пройден ли quality gate.
-         */
-        public boolean isPassed() {
-            return "GO".equals(decision) || "CONDITIONAL_GO".equals(decision);
-        }
-
-        /**
-         * Проверяет, готов ли проект к релизу.
-         */
-        public boolean isReadyForRelease() {
-            return "GO".equals(decision);
-        }
-
-        /**
-         * Проверяет, есть ли блокеры.
-         */
-        public boolean hasBlockers() {
-            return blockers != null && !blockers.isEmpty();
-        }
-
-        /**
-         * Проверяет, есть ли критические риски.
-         */
-        public boolean hasCriticalRisk() {
-            return "CRITICAL".equals(riskAssessment.overallRisk());
-        }
-
-        /**
-         * Возвращает количество рекомендаций.
-         */
-        public int recommendationCount() {
-            return recommendations != null ? recommendations.size() : 0;
-        }
-    }
 }

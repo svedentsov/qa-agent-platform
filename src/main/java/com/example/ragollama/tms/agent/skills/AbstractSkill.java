@@ -3,13 +3,19 @@ package com.example.ragollama.tms.agent.skills;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Базовый абстрактный класс для Skills с общим функционалом.
@@ -18,22 +24,61 @@ import java.util.Set;
  * - JSON parsing через JsonExtractorUtil
  * - Error handling и logging
  * - Вспомогательные методы для работы с LLM
+ * - Circuit Breaker для отказоустойчивости LLM вызовов
  * - Утилиты для построения промптов
  *
  * @param <TContext> тип контекста выполнения
- * @param <TResult>  тип результата
  */
 @Slf4j
-public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TContext, TResult> {
+public abstract class AbstractSkill<TContext> implements AgentSkill<TContext> {
 
     protected final UnifiedLlmClient llmClient;
     protected final ObjectMapper objectMapper;
     protected final JsonExtractorUtil jsonExtractorUtil;
 
+    // Circuit Breaker для LLM вызовов
+    private final CircuitBreaker llmCircuitBreaker;
+
+    // Кэш Circuit Breaker'ов по имени skill
+    private static final Map<String, CircuitBreaker> circuitBreakerCache = new ConcurrentHashMap<>();
+
     protected AbstractSkill(UnifiedLlmClient llmClient, ObjectMapper objectMapper, JsonExtractorUtil jsonExtractorUtil) {
         this.llmClient = llmClient;
         this.objectMapper = objectMapper;
         this.jsonExtractorUtil = jsonExtractorUtil;
+        this.llmCircuitBreaker = getOrCreateCircuitBreaker();
+    }
+
+    /**
+     * Создаёт или возвращает существующий Circuit Breaker для skill.
+     */
+    private CircuitBreaker getOrCreateCircuitBreaker() {
+        String skillName = getName();
+        return circuitBreakerCache.computeIfAbsent(skillName, name -> {
+            CircuitBreakerConfig config = CircuitBreakerConfig.custom()
+                    .slidingWindowSize(10)
+                    .failureRateThreshold(50.0f)
+                    .waitDurationInOpenState(Duration.ofSeconds(30))
+                    .permittedNumberOfCallsInHalfOpenState(3)
+                    .slowCallDurationThreshold(Duration.ofSeconds(60))
+                    .slowCallRateThreshold(80.0f)
+                    .recordExceptions(Exception.class)
+                    .build();
+
+            CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(config);
+            CircuitBreaker cb = registry.circuitBreaker("llm-skill-" + name, config);
+
+            cb.getEventPublisher()
+                    .onStateTransition(event -> log.warn("Circuit Breaker '{}': состояние изменено {} -> {}",
+                            name, event.getStateTransition().getFromState(), event.getStateTransition().getToState()))
+                    .onError(event -> log.warn("Circuit Breaker '{}': зафиксирована ошибка {}",
+                            name, event.getThrowable().getMessage()))
+                    .onSuccess(event -> log.debug("Circuit Breaker '{}': успешный вызов за {} мс",
+                            name, event.getElapsedDuration().toMillis()));
+
+            log.info("Создан Circuit Breaker для skill: {}", name);
+            return cb;
+        });
     }
 
     @Override
@@ -44,21 +89,121 @@ public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TCo
     // ==================== LLM Operations ====================
 
     /**
-     * Выполняет вызов LLM с обработкой ошибок.
+     * Выполняет вызов LLM через Circuit Breaker для отказоустойчивости.
      */
-    protected Mono<String> callLlm(String prompt) {
-        return llmClient.call(prompt)
-                .onErrorMap(e -> new SkillExecutionException("LLM call failed: " + e.getMessage(), e));
+    protected Mono<String> callLlmWithCircuitBreaker(String prompt) {
+        log.debug("Вызов LLM через Circuit Breaker для skill: {}", getName());
+
+        return Mono.just(prompt)
+                .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
+                .flatMap(p -> llmClient.call(p))
+                .onErrorMap(e -> {
+                    if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
+                        log.error("Circuit Breaker ОТКРЫТ для skill {}, вызов отклонён", getName());
+                        return new SkillExecutionException(
+                                "Circuit Breaker открыт — сервис LLM недоступен", e);
+                    }
+                    return new SkillExecutionException("Ошибка вызова LLM: " + e.getMessage(), e);
+                });
     }
 
     /**
-     * Выполняет вызов LLM с fallback значением.
+     * Выполняет вызов LLM через Circuit Breaker с fallback значением.
      */
-    protected Mono<String> callLlmWithFallback(String prompt, String fallback) {
-        return callLlm(prompt)
+    protected Mono<String> callLlmWithCircuitBreakerAndFallback(String prompt, String fallback) {
+        return callLlmWithCircuitBreaker(prompt)
                 .onErrorResume(e -> {
-                    log.warn("LLM call failed for skill {}, using fallback: {}", getName(), e.getMessage());
+                    log.warn("Ошибка вызова LLM через Circuit Breaker для skill {}, используется fallback: {}", getName(), e.getMessage());
                     return Mono.just(fallback);
+                });
+    }
+
+    /**
+     * Возвращает текущее состояние Circuit Breaker.
+     */
+    protected CircuitBreaker.State getCircuitBreakerState() {
+        return llmCircuitBreaker.getState();
+    }
+
+    /**
+     * Проверяет, открыт ли Circuit Breaker.
+     */
+    protected boolean isCircuitBreakerOpen() {
+        return llmCircuitBreaker.getState() == CircuitBreaker.State.OPEN;
+    }
+
+    /**
+     * Возвращает метрики Circuit Breaker.
+     */
+    protected CircuitBreaker.Metrics getCircuitBreakerMetrics() {
+        return llmCircuitBreaker.getMetrics();
+    }
+
+    // ==================== Circuit Breaker Wrappers for LLM Client ====================
+
+    /**
+     * Выполняет вызов LLM для JSON через Circuit Breaker.
+     */
+    protected Mono<String> callLlmForJsonWithCircuitBreaker(String prompt) {
+        return Mono.just(prompt)
+                .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
+                .flatMap(p -> llmClient.callForJson(p, com.example.ragollama.shared.llm.ModelCapability.BALANCED))
+                .onErrorMap(e -> {
+                    if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
+                        log.error("Circuit Breaker ОТКРЫТ для skill {}, JSON-вызов отклонён", getName());
+                        return new SkillExecutionException("Circuit Breaker открыт — сервис LLM недоступен", e);
+                    }
+                    return new SkillExecutionException("Ошибка JSON-вызова LLM: " + e.getMessage(), e);
+                });
+    }
+
+    /**
+     * Выполняет вызов LLM с шаблоном для JSON через Circuit Breaker.
+     */
+    protected Mono<String> callLlmWithTemplateForJsonWithCircuitBreaker(String templateName, Map<String, Object> params) {
+        return Mono.just(params)
+                .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
+                .flatMap(p -> llmClient.callWithTemplateForJson(templateName, p, com.example.ragollama.shared.llm.ModelCapability.BALANCED))
+                .onErrorMap(e -> {
+                    if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
+                        log.error("Circuit Breaker ОТКРЫТ для skill {}, вызов шаблона отклонён", getName());
+                        return new SkillExecutionException("Circuit Breaker открыт — сервис LLM недоступен", e);
+                    }
+                    return new SkillExecutionException("Ошибка вызова шаблона LLM: " + e.getMessage(), e);
+                });
+    }
+
+    /**
+     * Выполняет вызов LLM с шаблоном для JSON с токенами через Circuit Breaker.
+     */
+    protected Mono<UnifiedLlmClient.TokenUsageResponse> callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(
+            String templateName, Map<String, Object> params) {
+        return Mono.just(params)
+                .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
+                .flatMap(p -> llmClient.callWithTemplateForJsonWithTokenUsage(templateName, p, com.example.ragollama.shared.llm.ModelCapability.BALANCED))
+                .onErrorMap(e -> {
+                    if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
+                        log.error("Circuit Breaker ОТКРЫТ для skill {}, вызов с токенами отклонён", getName());
+                        return new SkillExecutionException("Circuit Breaker открыт — сервис LLM недоступен", e);
+                    }
+                    return new SkillExecutionException("Ошибка вызова LLM с токенами: " + e.getMessage(), e);
+                });
+    }
+
+    /**
+     * Выполняет вызов LLM с шаблоном для токенов через Circuit Breaker.
+     */
+    protected Mono<UnifiedLlmClient.TokenUsageResponse> callLlmWithTemplateForTokenUsageCircuitBreaker(
+            String templateName, Map<String, Object> params) {
+        return Mono.just(params)
+                .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
+                .flatMap(p -> llmClient.callWithTemplateForTokenUsage(templateName, p, com.example.ragollama.shared.llm.ModelCapability.BALANCED))
+                .onErrorMap(e -> {
+                    if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
+                        log.error("Circuit Breaker ОТКРЫТ для skill {}, вызов токенов шаблона отклонён", getName());
+                        return new SkillExecutionException("Circuit Breaker открыт — сервис LLM недоступен", e);
+                    }
+                    return new SkillExecutionException("Ошибка вызова токенов шаблона LLM: " + e.getMessage(), e);
                 });
     }
 
@@ -68,43 +213,8 @@ public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TCo
      * Извлекает JSON блок из ответа LLM.
      */
     protected String extractJson(String response) {
-        if (response == null || response.isEmpty()) {
-            return "{}";
-        }
-
-        // Пытаемся найти JSON в markdown блоке
-        if (response.contains("```json")) {
-            int start = response.indexOf("```json") + 7;
-            int end = response.indexOf("```", start);
-            if (end > start) {
-                return response.substring(start, end).trim();
-            }
-        }
-
-        // Пытаемся найти JSON в обычном блоке кода
-        if (response.contains("```")) {
-            int start = response.indexOf("```") + 3;
-            // Пропускаем возможный идентификатор языка
-            while (start < response.length() && response.charAt(start) != '\n' && response.charAt(start) != '{') {
-                start++;
-            }
-            if (start < response.length() && response.charAt(start) == '\n') {
-                start++;
-            }
-            int end = response.indexOf("```", start);
-            if (end > start) {
-                return response.substring(start, end).trim();
-            }
-        }
-
-        // Пытаемся найти JSON объект напрямую
-        int start = response.indexOf('{');
-        int end = response.lastIndexOf('}');
-        if (start >= 0 && end > start) {
-            return response.substring(start, end + 1);
-        }
-
-        return response;
+        String extracted = jsonExtractorUtil.extractJsonBlock(response);
+        return extracted.isEmpty() ? "{}" : extracted;
     }
 
     /**
@@ -112,10 +222,9 @@ public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TCo
      */
     protected Map<String, Object> parseJsonToMap(String json) {
         try {
-            String extracted = extractJson(json);
-            return jsonExtractorUtil.parseToMap(extracted);
+            return jsonExtractorUtil.parseToMap(json);
         } catch (Exception e) {
-            log.warn("Failed to parse JSON for skill {}: {}", getName(), e.getMessage());
+            log.warn("Ошибка парсинга JSON для skill {}: {}", getName(), e.getMessage());
             return new HashMap<>();
         }
     }
@@ -125,54 +234,11 @@ public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TCo
      */
     protected List<Map<String, Object>> parseJsonToList(String json) {
         try {
-            String extracted = extractJson(json);
-            return jsonExtractorUtil.parseToList(extracted);
+            return jsonExtractorUtil.parseToList(json);
         } catch (Exception e) {
-            log.warn("Failed to parse JSON list for skill {}: {}", getName(), e.getMessage());
+            log.warn("Ошибка парсинга JSON-списка для skill {}: {}", getName(), e.getMessage());
             return List.of();
         }
-    }
-
-    /**
-     * Извлекает строковое значение из JSON.
-     */
-    protected String extractString(String json, String key, String defaultValue) {
-        return jsonExtractorUtil.extractString(json, key, defaultValue);
-    }
-
-    /**
-     * Извлекает числовое значение из JSON.
-     */
-    protected double extractDouble(String json, String key, double defaultValue) {
-        return jsonExtractorUtil.extractDouble(json, key, defaultValue);
-    }
-
-    /**
-     * Извлекает целочисленное значение из JSON.
-     */
-    protected int extractInt(String json, String key, int defaultValue) {
-        return jsonExtractorUtil.extractInt(json, key, defaultValue);
-    }
-
-    /**
-     * Извлекает boolean значение из JSON.
-     */
-    protected boolean extractBoolean(String json, String key, boolean defaultValue) {
-        return jsonExtractorUtil.extractBoolean(json, key, defaultValue);
-    }
-
-    /**
-     * Извлекает список строк из JSON.
-     */
-    protected List<String> extractStringList(String json, String key) {
-        return jsonExtractorUtil.extractStringList(json, key);
-    }
-
-    /**
-     * Извлекает вложенный объект из JSON.
-     */
-    protected Map<String, Object> extractMap(String json, String key) {
-        return jsonExtractorUtil.extractMap(json, key);
     }
 
     // ==================== Prompt Building ====================
@@ -225,23 +291,18 @@ public abstract class AbstractSkill<TContext, TResult> implements AgentSkill<TCo
     /**
      * Создаёт ошибку выполнения Skill.
      */
-    protected Mono<TResult> error(String message) {
-        log.warn("Skill {} error: {}", getName(), message);
-        return Mono.just(createErrorResult(message));
+    protected Mono<AgentSkillResult> error(String message) {
+        log.warn("Ошибка skill {}: {}", getName(), message);
+        return Mono.just(AgentSkillResult.failure(getName(), message));
     }
 
     /**
      * Создаёт ошибку выполнения Skill с исключением.
      */
-    protected Mono<TResult> error(String message, Throwable cause) {
-        log.warn("Skill {} error: {}", getName(), message, cause);
-        return Mono.just(createErrorResult(message + ": " + cause.getMessage()));
+    protected Mono<AgentSkillResult> error(String message, Throwable cause) {
+        log.warn("Ошибка skill {}: {}", getName(), message, cause);
+        return Mono.just(AgentSkillResult.failure(getName(), message + ": " + cause.getMessage()));
     }
-
-    /**
-     * Создаёт результат с ошибкой. Должен быть переопределён в наследниках.
-     */
-    protected abstract TResult createErrorResult(String message);
 
     // ==================== Exception ====================
 

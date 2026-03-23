@@ -32,7 +32,7 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSkill.Context, TestCaseEnrichmentSkill.Result> {
+public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSkill.Context> {
 
     public static final String NAME = "test-case-enrichment";
     private static final String TEMPLATE_NAME = "test-case-enrichment";
@@ -65,14 +65,14 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         // Получаем DocumentLoaderTool из реестра
         @SuppressWarnings("unchecked")
         AgentTool<UUID, List<Document>> docLoaderTool =
                 (AgentTool<UUID, List<Document>>) tools.get(DocumentLoaderTool.NAME);
 
         if (docLoaderTool == null) {
-            return Mono.just(Result.error("DocumentLoaderTool not available"));
+            return Mono.just(AgentSkillResult.failure(NAME, "DocumentLoaderTool not available"));
         }
 
         String sessionId = context.sessionId();
@@ -81,7 +81,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                 .map(testCases -> buildResult(testCases, sessionId))
                 .onErrorResume(e -> {
                     log.error("TestCaseEnrichmentSkill failed: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Enrichment failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Enrichment failed: " + e.getMessage()));
                 });
     }
 
@@ -112,8 +112,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                                     .doOnError(e -> log.error("[{}/{}] Ошибка при обработке {}: {}",
                                             index + 1, testCaseIds.size(), testCaseId, e.getMessage()))
                                     .onErrorResume(e -> {
-                                        log.warn("[{}/{}] Пропускаем тест-кейс {} из-за ошибки",
-                                                index + 1, testCaseIds.size(), testCaseId);
+                                        log.warn("[{}/{}] Пропускаем тест-кейс {} из-за ошибки", index + 1, testCaseIds.size(), testCaseId);
                                         // Отправляем событие ошибки
                                         return testCaseRepository.findById(testCaseId)
                                                 .doOnNext(tc -> progressService.updateProgress(sessionId, testCaseId, tc.getTitle(), "FAILED"))
@@ -302,8 +301,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
                     // Ответ невалидный - пробуем снова если есть попытки
                     if (attempt < MAX_RETRIES) {
-                        log.warn("[Попытка {}/{}] Невалидный формат ответа LLM для тест-кейса '{}', повторяем запрос...",
-                                attempt, MAX_RETRIES, testCaseTitle);
+                        log.warn("[Попытка {}/{}] Невалидный формат ответа LLM для тест-кейса '{}', повторяем запрос...", attempt, MAX_RETRIES, testCaseTitle);
 
                         // Добавляем подсказку в параметры для следующей попытки
                         Map<String, Object> enhancedParams = new HashMap<>(templateParams);
@@ -320,14 +318,12 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                     }
 
                     // Исчерпаны все попытки
-                    log.warn("Исчерпаны все {} попыток для тест-кейса '{}'. Последний ответ был невалидным.",
-                            MAX_RETRIES, testCaseTitle);
+                    log.warn("Исчерпаны все {} попыток для тест-кейса '{}'. Последний ответ был невалидным.", MAX_RETRIES, testCaseTitle);
                     return Mono.just(new EnrichmentResult(null, 0, 0, 0L));
                 })
                 .onErrorResume(e -> {
                     if (attempt < MAX_RETRIES) {
-                        log.warn("[Попытка {}/{}] Ошибка LLM для тест-кейса '{}': {}. Повторяем...",
-                                attempt, MAX_RETRIES, testCaseTitle, e.getMessage());
+                        log.warn("[Попытка {}/{}] Ошибка LLM для тест-кейса '{}': {}. Повторяем...", attempt, MAX_RETRIES, testCaseTitle, e.getMessage());
                         return attemptLlmCall(templateParams, testCaseTitle, attempt + 1);
                     }
                     log.error("Исчерпаны все {} попыток для тест-кейса '{}'. Последняя ошибка: {}",
@@ -392,8 +388,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("Не найден JSON блок в ответе LLM. Ответ: {}",
-                        jsonResponse.length() > 200 ? jsonResponse.substring(0, 200) + "..." : jsonResponse);
+                log.warn("Не найден JSON блок в ответе LLM. Ответ: {}", jsonResponse.length() > 200 ? jsonResponse.substring(0, 200) + "..." : jsonResponse);
                 return null;
             }
 
@@ -460,7 +455,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
     // ==================== Result Building ====================
 
-    private Result buildResult(List<TestCase> testCases, String sessionId) {
+    private AgentSkillResult buildResult(List<TestCase> testCases, String sessionId) {
         if (testCases == null) {
             testCases = List.of();
         }
@@ -471,14 +466,12 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                 .map(TestCase::getId)
                 .toList();
 
-        return new Result(
-                true,
-                null,
-                testCaseIds,
-                testCases.size(),
-                summary,
-                sessionId
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCaseIds", testCaseIds,
+                "count", testCases.size(),
+                "summary", summary,
+                "sessionId", sessionId
+        ));
     }
 
     // ==================== Context & Result ====================
@@ -530,36 +523,4 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         }
     }
 
-    /**
-     * Результат обогащения тест-кейсов.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            List<UUID> testCaseIds,
-            int count,
-            String summary,
-            String sessionId
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(false, error, List.of(), 0, "Ошибка: " + error, null);
-        }
-
-        /**
-         * Создаёт результат с sessionId.
-         */
-        public static Result withSession(boolean success, List<UUID> testCaseIds, int count, String summary, String sessionId) {
-            return new Result(success, null, testCaseIds, count, summary, sessionId);
-        }
-
-        /**
-         * Проверяет наличие обогащённых тест-кейсов.
-         */
-        public boolean hasTestCases() {
-            return testCaseIds != null && !testCaseIds.isEmpty();
-        }
-    }
 }

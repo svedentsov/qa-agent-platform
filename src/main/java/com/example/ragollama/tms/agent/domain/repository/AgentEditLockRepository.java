@@ -22,8 +22,7 @@ public interface AgentEditLockRepository extends ReactiveCrudRepository<AgentEdi
 
     Flux<AgentEditLock> findByTestCaseIdAndExpiresAtGreaterThan(UUID testCaseId, OffsetDateTime time);
 
-    Mono<AgentEditLock> findByTestCaseIdAndAgentNameAndExpiresAtGreaterThan(
-            UUID testCaseId, String agentName, OffsetDateTime time);
+    Mono<AgentEditLock> findByTestCaseIdAndAgentNameAndExpiresAtGreaterThan(UUID testCaseId, String agentName, OffsetDateTime time);
 
     Mono<Long> deleteByExpiresAtLessThan(OffsetDateTime time);
 }

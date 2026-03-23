@@ -42,7 +42,6 @@ public class TestCaseMapper {
                 project.getName(),
                 project.getDescription(),
                 project.getConfluenceUrl(),
-                project.getJiraProjectKey(),
                 project.getStatus(),
                 project.getSortOrder() != null ? project.getSortOrder() : 0,
                 project.getCreatedBy(),
@@ -63,8 +62,6 @@ public class TestCaseMapper {
                 source.getId(),
                 source.getProjectId(),
                 source.getSourceType(),
-                source.getConfluenceUrl(),
-                source.getConfluencePageId(),
                 source.getTitle(),
                 contentPreview,
                 source.getContentHash(),
@@ -129,27 +126,10 @@ public class TestCaseMapper {
                 .name(request.name())
                 .description(request.description())
                 .confluenceUrl(request.confluenceUrl())
-                .jiraProjectKey(request.jiraProjectKey())
                 .status(TestCaseProject.ProjectStatus.ACTIVE)
                 .createdBy(createdBy)
                 .createdAt(OffsetDateTime.now())
                 .updatedAt(OffsetDateTime.now())
-                .build();
-    }
-
-    public TestCaseSource toSourceEntity(ImportFromConfluenceRequest request, String content,
-                                         String contentHash, String createdBy) {
-        return TestCaseSource.builder()
-                .projectId(request.projectId())
-                .sourceType(TestCaseSource.SourceType.CONFLUENCE)
-                .confluenceUrl(request.confluenceUrl())
-                .confluencePageId(request.confluencePageId())
-                .title(request.title())
-                .content(content)
-                .contentHash(contentHash)
-                .createdBy(createdBy)
-                .createdAt(OffsetDateTime.now())
-                .extractedAt(OffsetDateTime.now())
                 .build();
     }
 

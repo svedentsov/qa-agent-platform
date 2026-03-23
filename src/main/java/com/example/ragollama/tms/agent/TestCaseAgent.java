@@ -4,6 +4,7 @@ import com.example.ragollama.agent.*;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService.EventBuilder;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService.EventType;
+import com.example.ragollama.tms.agent.support.AgentMdcContext;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,36 +102,43 @@ public abstract class TestCaseAgent implements QaAgent {
     protected abstract Mono<AgentResult> doExecute(AgentContext context);
 
     /**
-     * Точка входа для выполнения агента с публикацией событий.
+     * Точка входа для выполнения агента с публикацией событий и MDC контекстом.
      */
     public Mono<AgentResult> execute(AgentContext context) {
         String agentName = getAgentName();
         UUID testCaseId = extractTestCaseId(context);
         UUID projectId = extractProjectId(context);
+        String traceId = context.traceId() != null ? context.traceId() : AgentMdcContext.generateTraceId();
 
-        log.info("Starting agent: {} for testCase: {}", agentName, testCaseId);
+        return Mono.deferContextual(ctx -> {
+            AgentMdcContext.setMdc(traceId, agentName, null, projectId != null ? projectId.toString() : null);
+            log.info("Starting agent for testCase: {}", testCaseId);
 
-        // Публикуем событие начала выполнения
-        EventBuilder eventBuilder = eventService.eventBuilder()
-                .eventType(EventType.AGENT_STARTED)
-                .agentName(agentName)
-                .description("Agent " + agentName + " started");
+            // Публикуем событие начала выполнения
+            EventBuilder eventBuilder = eventService.eventBuilder()
+                    .eventType(EventType.AGENT_STARTED)
+                    .agentName(agentName)
+                    .description("Agent " + agentName + " started");
 
-        if (testCaseId != null) {
-            eventBuilder.testCaseId(testCaseId);
-        }
-        if (projectId != null) {
-            eventBuilder.projectId(projectId);
-        }
+            if (testCaseId != null) {
+                eventBuilder.testCaseId(testCaseId);
+            }
+            if (projectId != null) {
+                eventBuilder.projectId(projectId);
+            }
 
-        return eventService.publishEvent(eventBuilder.build())
-                .flatMap(startEvent -> doExecute(context)
-                        .doOnNext(result -> log.info("Agent {} completed with status: {}", agentName, result.status()))
-                        .doOnError(error -> log.error("Agent {} failed: {}", agentName, error.getMessage()))
-                        .flatMap(result -> publishCompletionEvent(result, testCaseId, projectId))
-                        .onErrorResume(error -> publishFailureEvent(error, testCaseId, projectId)
-                                .then(Mono.just(AgentResult.failure(agentName, error.getMessage()))))
-                );
+            return eventService.publishEvent(eventBuilder.build())
+                    .flatMap(startEvent -> doExecute(context)
+                            .doOnEach(AgentMdcContext.logOnNext(result -> 
+                                log.info("Agent completed with status: {}", result.status())))
+                            .doOnEach(AgentMdcContext.logOnError(error -> 
+                                log.error("Agent failed: {}", error.getMessage())))
+                            .flatMap(result -> publishCompletionEvent(result, testCaseId, projectId))
+                            .onErrorResume(error -> publishFailureEvent(error, testCaseId, projectId)
+                                    .then(Mono.just(AgentResult.failure(agentName, error.getMessage()))))
+                    )
+                    .doFinally(signal -> AgentMdcContext.clearMdc());
+        }).contextWrite(AgentMdcContext.createContext(traceId, agentName, null, projectId != null ? projectId.toString() : null));
     }
 
     /**

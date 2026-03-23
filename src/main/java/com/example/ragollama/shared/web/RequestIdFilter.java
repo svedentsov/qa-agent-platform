@@ -1,6 +1,6 @@
 package com.example.ragollama.shared.web;
 
-import org.slf4j.MDC;
+import com.example.ragollama.tms.agent.support.AgentMdcContext;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -9,29 +9,23 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
-import reactor.util.context.Context;
-
-import java.util.UUID;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestIdFilter implements WebFilter {
     public static final String REQUEST_ID_HEADER = "X-Request-ID";
-    private static final String MDC_KEY = "requestId";
 
     @Override
     @NonNull
     public Mono<Void> filter(@NonNull ServerWebExchange exchange, @NonNull WebFilterChain chain) {
-        String requestId = exchange.getRequest().getHeaders().getFirst(REQUEST_ID_HEADER);
-        if (requestId == null || requestId.isBlank()) {
-            requestId = UUID.randomUUID().toString();
+        String traceId = exchange.getRequest().getHeaders().getFirst(REQUEST_ID_HEADER);
+        if (traceId == null || traceId.isBlank()) {
+            traceId = AgentMdcContext.generateTraceId();
         }
-        exchange.getResponse().getHeaders().add(REQUEST_ID_HEADER, requestId);
-        // Добавляем в MDC для текущего потока (для логов до переключения)
-        MDC.put(MDC_KEY, requestId);
-        // И в реактивный контекст для проброса дальше
+        exchange.getResponse().getHeaders().add(REQUEST_ID_HEADER, traceId);
+        
         return chain.filter(exchange)
-                .contextWrite(Context.of(MDC_KEY, requestId))
-                .doFinally(signal -> MDC.remove(MDC_KEY));
+                .contextWrite(AgentMdcContext.createContext(traceId, null, null, null))
+                .doFinally(signal -> AgentMdcContext.clearMdc());
     }
 }

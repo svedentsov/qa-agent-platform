@@ -2,9 +2,7 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -43,30 +41,25 @@ public class SingleExecutionStrategy extends AbstractExecutionStrategy {
         log.debug("SingleExecutionStrategy: executing skill '{}' for agent {}",
                 skillName, config.agentName());
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry =
-                (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry =
-                (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
         // Проверяем наличие skill
-        if (!hasSkill(skillName, skillRegistry)) {
+        if (!skillExecutor.hasSkill(skillName)) {
             return Mono.just(errorResult(config.agentName(),
                     "Skill not found: " + skillName));
         }
 
-        // Проверяем наличие требуемых tools
-        if (!hasRequiredTools(skillName, skillRegistry, toolRegistry)) {
+        // Проверяем возможность выполнения
+        if (!skillExecutor.canExecute(skillName)) {
             return Mono.just(errorResult(config.agentName(),
                     "Missing required tools for skill: " + skillName));
         }
 
-        // Выполняем skill (контекст создаётся внутри executeSkill через агента)
-        return executeSkill(skillName, context, config, skillRegistry, toolRegistry)
+        // Выполняем skill через SkillExecutor
+        return skillExecutor.executeSingle(skillName, context, config.agent())
                 .map(result -> {
                     Map<String, Object> results = new LinkedHashMap<>();
-                    results.put(skillName, result);
+                    results.put(skillName, result.details());
                     return buildResult(
                             config.agentName(),
                             config.testCaseId(),

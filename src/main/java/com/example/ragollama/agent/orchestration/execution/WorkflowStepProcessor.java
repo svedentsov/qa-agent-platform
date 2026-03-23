@@ -8,6 +8,7 @@ import com.example.ragollama.agent.history.AgentExecutionHistory;
 import com.example.ragollama.agent.history.AgentExecutionHistoryService;
 import com.example.ragollama.agent.orchestration.model.ComputableGraph;
 import com.example.ragollama.agent.registry.AgentRegistryService;
+import com.example.ragollama.tms.agent.support.AgentMdcContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,9 +38,13 @@ public class WorkflowStepProcessor {
     }
 
     public Mono<StepProcessingResult> processStep(ComputableGraph.Node node, ExecutionState currentState) {
-        return Mono.defer(() -> {
+        return Mono.deferContextual(ctx -> {
+            String traceId = AgentMdcContext.currentTraceId();
             QaAgent agent = resolveAgent(node.agentName());
-            AgentContext stepContext = prepareContext(node, currentState);
+            AgentContext stepContext = prepareContext(node, currentState, traceId);
+            
+            AgentMdcContext.setMdc(traceId, agent.getName(), null, null);
+            log.info("Processing step: {}", node.agentName());
             
             // Начинаем запись истории выполнения
             String pipelineName = extractPipelineName(currentState);
@@ -49,6 +54,10 @@ public class WorkflowStepProcessor {
                     .flatMap(historyRecord -> 
                             agent.execute(stepContext)
                                     .subscribeOn(Schedulers.boundedElastic())
+                                    .doOnEach(AgentMdcContext.logOnNext(result -> 
+                                        log.info("Step completed: {}", node.agentName())))
+                                    .doOnEach(AgentMdcContext.logOnError(e -> 
+                                        log.error("Step failed: {}", e.getMessage())))
                                     .flatMap(result -> 
                                             historyService.completeExecution(historyRecord.getId(), result)
                                                     .thenReturn(updateStateAfterExecution(result, currentState))
@@ -57,7 +66,8 @@ public class WorkflowStepProcessor {
                                             historyService.failExecution(historyRecord.getId(), e.getMessage())
                                                     .then(Mono.error(e))
                                     )
-                    );
+                    )
+                    .doFinally(signal -> AgentMdcContext.clearMdc());
         });
     }
     
@@ -72,12 +82,15 @@ public class WorkflowStepProcessor {
                 .orElseThrow(() -> new IllegalArgumentException("Агент '" + agentName + "' не найден в реестре."));
     }
 
-    private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state) {
+    private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state, String traceId) {
         Map<String, Object> stepPayload = new HashMap<>(state.getAccumulatedContext());
         if (node.arguments() != null) {
             stepPayload.putAll(node.arguments());
         }
-        return new AgentContext(stepPayload);
+        return AgentContext.builder()
+                .traceId(traceId)
+                .payload(stepPayload)
+                .build();
     }
 
     private StepProcessingResult updateStateAfterExecution(AgentResult result, ExecutionState state) {

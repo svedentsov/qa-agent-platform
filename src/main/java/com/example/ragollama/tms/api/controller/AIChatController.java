@@ -2,12 +2,13 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.TmsChatAgent;
+import com.example.ragollama.tms.agent.api.controller.AbstractAgentController;
+import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.agent.application.service.AgentExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,11 +28,14 @@ import java.util.UUID;
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/tms/ai")
-@RequiredArgsConstructor
 @Tag(name = "AI Chat", description = "API для AI-чата и анализа")
-public class AIChatController {
+public class AIChatController extends AbstractAgentController {
 
-    private final TmsChatAgent tmsChatAgent;
+    private static final String CHAT_AGENT = "tms-chat";
+
+    public AIChatController(AgentExecutionService agentExecutionService, AgentContextBuilder contextBuilder) {
+        super(agentExecutionService, contextBuilder);
+    }
 
     // ==================== Chat with Tests ====================
 
@@ -44,17 +48,18 @@ public class AIChatController {
 
         log.info("Chat request from user {}: {}", userName, request.message());
 
-        AgentContext context = AgentContext.builder()
-                .input("message", request.message())
-                .input("projectId", request.projectId())
-                .input("conversationId", request.conversationId())
-                .input("history", request.history())
-                .input("userName", userName)
-                .input("language", request.language() != null ? request.language() : "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message(request.message())
+                        .projectId(request.projectId())
+                        .conversationId(request.conversationId())
+                        .history(request.history())
+                        .userName(userName)
+                        .language(request.language())
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     @PostMapping("/projects/{projectId}/chat")
@@ -64,17 +69,18 @@ public class AIChatController {
             @Valid @RequestBody ChatRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = AgentContext.builder()
-                .input("message", request.message())
-                .input("projectId", projectId)
-                .input("conversationId", request.conversationId())
-                .input("history", request.history())
-                .input("userName", userName)
-                .input("language", request.language() != null ? request.language() : "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message(request.message())
+                        .projectId(projectId)
+                        .conversationId(request.conversationId())
+                        .history(request.history())
+                        .userName(userName)
+                        .language(request.language())
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     // ==================== AI Bot Assistant ====================
@@ -88,15 +94,16 @@ public class AIChatController {
 
         log.info("Assistant question from user {}: {}", userName, request.question());
 
-        AgentContext context = AgentContext.builder()
-                .input("question", request.question())
-                .input("projectId", request.projectId())
-                .input("userName", userName)
-                .input("language", request.language() != null ? request.language() : "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message(request.question())
+                        .projectId(request.projectId())
+                        .userName(userName)
+                        .language(request.language())
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     @GetMapping("/assistant/topics")
@@ -104,7 +111,6 @@ public class AIChatController {
     public Mono<ResponseEntity<List<String>>> getAssistantTopics() {
         List<String> topics = List.of(
                 "Запуск тестов",
-                "Интеграция с Jira",
                 "Создание тест-кейсов",
                 "Тест-планы",
                 "AI-функции",
@@ -123,15 +129,16 @@ public class AIChatController {
             @RequestParam UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = AgentContext.builder()
-                .input("message", "Покажи сводку по проекту")
-                .input("projectId", projectId)
-                .input("userName", userName)
-                .input("language", "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message("Покажи сводку по проекту")
+                        .projectId(projectId)
+                        .userName(userName)
+                        .language("ru")
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     @PostMapping("/quick-coverage")
@@ -140,15 +147,16 @@ public class AIChatController {
             @RequestParam UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = AgentContext.builder()
-                .input("message", "Покажи покрытие тестами")
-                .input("projectId", projectId)
-                .input("userName", userName)
-                .input("language", "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message("Покажи покрытие тестами")
+                        .projectId(projectId)
+                        .userName(userName)
+                        .language("ru")
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     @PostMapping("/quick-duplicates")
@@ -157,15 +165,16 @@ public class AIChatController {
             @RequestParam UUID projectId,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = AgentContext.builder()
-                .input("message", "Найди дубликаты тест-кейсов")
-                .input("projectId", projectId)
-                .input("userName", userName)
-                .input("language", "ru")
-                .build();
+        AgentContext context = contextBuilder.forChat(
+                AgentContextBuilder.ChatParams.builder()
+                        .message("Найди дубликаты тест-кейсов")
+                        .projectId(projectId)
+                        .userName(userName)
+                        .language("ru")
+                        .build()
+        );
 
-        return tmsChatAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(CHAT_AGENT, context);
     }
 
     // ==================== DTO Records ====================

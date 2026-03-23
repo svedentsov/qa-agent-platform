@@ -1,5 +1,7 @@
 package com.example.ragollama.tms.agent.api.controller;
 
+import com.example.ragollama.tms.agent.application.service.AgentActivityService;
+import com.example.ragollama.tms.agent.domain.entity.AgentActivityLog;
 import com.example.ragollama.tms.agent.domain.entity.AgentApprovalWorkflow;
 import com.example.ragollama.tms.agent.domain.entity.AgentDelegation;
 import com.example.ragollama.tms.agent.domain.entity.AgentNotification;
@@ -34,6 +36,7 @@ import java.util.UUID;
 @Tag(name = "Agent-TestCase Collaboration", description = "API для управления совместной работой агентов и тест-кейсов")
 public class AgentTestCaseCollaborationController {
 
+    private final AgentActivityService activityService;
     private final AgentTestCaseMappingRepository mappingRepository;
     private final AgentDelegationRepository delegationRepository;
     private final CollaborationTimelineRepository timelineRepository;
@@ -167,9 +170,7 @@ public class AgentTestCaseCollaborationController {
 
     @GetMapping("/workflows")
     @Operation(summary = "Получить все workflows")
-    public Flux<AgentApprovalWorkflow> getAllWorkflows(
-            @RequestParam(required = false) UUID projectId,
-            @RequestParam(required = false) String status) {
+    public Flux<AgentApprovalWorkflow> getAllWorkflows(@RequestParam(required = false) UUID projectId, @RequestParam(required = false) String status) {
         if (projectId != null && status != null) {
             return workflowRepository.findAllByStatusAndProjectId(status, projectId);
         } else if (status != null) {
@@ -337,6 +338,77 @@ public class AgentTestCaseCollaborationController {
                 .map(ResponseEntity::ok);
     }
 
+    // ==================== Agent Activity ====================
+
+    @GetMapping("/activity")
+    @Operation(summary = "Получить всю текущую активность агентов")
+    public Flux<AgentActivityLog> getAllActivity() {
+        return activityService.getActiveActivities();
+    }
+
+    @GetMapping("/activity/testcase/{testCaseId}")
+    @Operation(summary = "Получить активность агентов для тест-кейса")
+    public Flux<AgentActivityLog> getActivityForTestCase(@PathVariable UUID testCaseId) {
+        return activityService.getActiveActivitiesForTestCase(testCaseId);
+    }
+
+    @GetMapping("/activity/project/{projectId}")
+    @Operation(summary = "Получить активность агентов для проекта")
+    public Flux<AgentActivityLog> getActivityForProject(@PathVariable UUID projectId) {
+        return activityService.getActiveActivitiesForProject(projectId);
+    }
+
+    @GetMapping("/activity/agent/{agentName}")
+    @Operation(summary = "Получить активность агента")
+    public Flux<AgentActivityLog> getActivityForAgent(@PathVariable String agentName) {
+        return activityService.getActiveActivitiesForAgent(agentName);
+    }
+
+    @GetMapping("/activity/testcase/{testCaseId}/count")
+    @Operation(summary = "Подсчитать активные сессии для тест-кейса")
+    public Mono<Long> countActiveForTestCase(@PathVariable UUID testCaseId) {
+        return activityService.countActiveForTestCase(testCaseId);
+    }
+
+    @GetMapping("/activity/project/{projectId}/count")
+    @Operation(summary = "Подсчитать активные сессии для проекта")
+    public Mono<Long> countActiveForProject(@PathVariable UUID projectId) {
+        return activityService.countActiveForProject(projectId);
+    }
+
+    @PostMapping("/activity/start")
+    @Operation(summary = "Начать активность агента")
+    public Mono<ResponseEntity<AgentActivityLog>> startActivity(
+            @RequestParam String agentName,
+            @RequestParam(required = false) UUID testCaseId,
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam String activityType) {
+        return activityService.startActivity(
+                        agentName,
+                        testCaseId,
+                        projectId,
+                        AgentActivityLog.ActivityType.valueOf(activityType),
+                        null
+                )
+                .map(saved -> ResponseEntity.status(HttpStatus.CREATED).body(saved));
+    }
+
+    @PutMapping("/activity/{activityId}/heartbeat")
+    @Operation(summary = "Обновить heartbeat активности")
+    public Mono<ResponseEntity<AgentActivityLog>> updateHeartbeat(@PathVariable UUID activityId) {
+        return activityService.updateHeartbeat(activityId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/activity/{activityId}/end")
+    @Operation(summary = "Завершить активность")
+    public Mono<ResponseEntity<AgentActivityLog>> endActivity(@PathVariable UUID activityId) {
+        return activityService.endActivity(activityId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
     // ==================== Dashboard ====================
 
     @GetMapping("/dashboard/{projectId}")
@@ -348,13 +420,17 @@ public class AgentTestCaseCollaborationController {
                         .filter(d -> d.getStatus().equals(AgentDelegation.Status.PENDING.name())).count(),
                 workflowRepository.findAllByStatusAndProjectId(
                         AgentApprovalWorkflow.Status.PENDING.name(), projectId).count(),
-                timelineRepository.findTop10ByProjectIdOrderByCreatedAtDesc(projectId).collectList()
+                timelineRepository.findTop10ByProjectIdOrderByCreatedAtDesc(projectId).collectList(),
+                activityService.countActiveForProject(projectId),
+                activityService.getActiveActivitiesForProject(projectId).collectList()
         ).map(tuple -> {
             java.util.HashMap<String, Object> stats = new java.util.HashMap<>();
             stats.put("activeMappings", tuple.getT1());
             stats.put("pendingDelegations", tuple.getT2());
             stats.put("pendingApprovals", tuple.getT3());
             stats.put("recentEvents", tuple.getT4());
+            stats.put("activeAgentsCount", tuple.getT5());
+            stats.put("activeAgents", tuple.getT6());
             return stats;
         });
     }

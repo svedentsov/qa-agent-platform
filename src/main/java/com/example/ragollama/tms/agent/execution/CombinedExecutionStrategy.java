@@ -2,9 +2,7 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -42,63 +40,39 @@ public class CombinedExecutionStrategy extends AbstractExecutionStrategy {
                     "skillNames or analysisTypes is required for COMBINED mode"));
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry =
-                (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry =
-                (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
-        // Ограничиваем количество параллельных skills
-        List<String> limitedSkills = skillNames.stream()
+        // Фильтруем доступные skills
+        List<String> availableSkills = skillNames.stream()
+                .filter(name -> skillExecutor.hasSkill(name) && skillExecutor.canExecute(name))
                 .limit(config.maxParallelSkills())
-                .filter(name -> isSkillAvailable(name, skillRegistry, toolRegistry))
                 .collect(Collectors.toList());
 
-        if (limitedSkills.isEmpty()) {
+        if (availableSkills.isEmpty()) {
             return Mono.just(errorResult(config.agentName(),
                     "No available skills found. Requested: " + skillNames));
         }
 
         log.debug("CombinedExecutionStrategy: executing {} skills for agent {}",
-                limitedSkills.size(), config.agentName());
+                availableSkills.size(), config.agentName());
 
-        // Выполняем все skills параллельно (контекст создаётся внутри executeSkill через агента)
-        List<Mono<Map.Entry<String, Object>>> monos = limitedSkills.stream()
-                .map(skillName -> executeSkill(skillName, context, config, skillRegistry, toolRegistry)
-                        .map(result -> Map.<String, Object>entry(skillName, result))
-                        .onErrorResume(e -> {
-                            log.warn("Skill {} failed: {}", skillName, e.getMessage());
-                            return Mono.just(Map.entry(skillName, (Object) Map.of("error", e.getMessage())));
-                        }))
-                .collect(Collectors.toList());
-
-        return Mono.zip(monos, results -> {
+        // Выполняем все skills параллельно через SkillExecutor
+        return skillExecutor.executeParallel(availableSkills, context, config.agent(), config.maxParallelSkills())
+                .map(results -> {
+                    // Преобразуем List<AgentResult> в Map<String, Object>
                     Map<String, Object> combined = new LinkedHashMap<>();
-                    for (Object result : results) {
-                        @SuppressWarnings("unchecked")
-                        Map.Entry<String, Object> entry = (Map.Entry<String, Object>) result;
-                        combined.put(entry.getKey(), entry.getValue());
+                    for (int i = 0; i < availableSkills.size(); i++) {
+                        String skillName = availableSkills.get(i);
+                        AgentResult result = results.get(i);
+                        combined.put(skillName, result.details() != null ? result.details() : Map.of("error", "Execution failed"));
                     }
-                    return combined;
-                })
-                .map(combined -> buildResult(
-                        config.agentName(),
-                        config.testCaseId(),
-                        config.projectId(),
-                        combined,
-                        getMode()
-                ));
-    }
-
-    /**
-     * Проверяет доступность skill.
-     */
-    private boolean isSkillAvailable(
-            String skillName,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-        return hasSkill(skillName, skillRegistry) &&
-                hasRequiredTools(skillName, skillRegistry, toolRegistry);
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            combined,
+                            getMode()
+                    );
+                });
     }
 }

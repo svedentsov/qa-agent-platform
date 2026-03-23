@@ -154,8 +154,7 @@ public class TestCaseMergePersistenceService {
                         .filter(TraceabilityLink::isActive)
                         .flatMap(link -> createTransferredLink(link, targetTestCaseId, reason))
                 )
-                .doOnNext(link -> log.debug("Перенесена связь {} на тест-кейс {}",
-                        link.getId(), targetTestCaseId));
+                .doOnNext(link -> log.debug("Перенесена связь {} на тест-кейс {}", link.getId(), targetTestCaseId));
     }
 
     /**
@@ -222,8 +221,7 @@ public class TestCaseMergePersistenceService {
                                     .build();
                             return Mono.just(newLink);
                         } else {
-                            log.debug("Связь уже существует (ON CONFLICT): тест-кейс {} -> {} {}, пропускаем",
-                                    newSourceId, original.getTargetEntityType(), original.getTargetEntityId());
+                            log.debug("Связь уже существует (ON CONFLICT): тест-кейс {} -> {} {}, пропускаем", newSourceId, original.getTargetEntityType(), original.getTargetEntityId());
                             return Mono.empty();
                         }
                     });
@@ -247,8 +245,7 @@ public class TestCaseMergePersistenceService {
                         .flatMap(comment -> createTransferredComment(comment, targetTestCaseId,
                                 testCaseTitles.getOrDefault(sourceId, "Unknown")))
                 )
-                .doOnNext(comment -> log.debug("Перенесён комментарий {} на тест-кейс {}",
-                        comment.getId(), targetTestCaseId));
+                .doOnNext(comment -> log.debug("Перенесён комментарий {} на тест-кейс {}", comment.getId(), targetTestCaseId));
     }
 
     /**

@@ -3,7 +3,6 @@ package com.example.ragollama.tms.application.service;
 import com.example.ragollama.knowledge.domain.KnowledgePage;
 import com.example.ragollama.knowledge.repository.KnowledgePageRepository;
 import com.example.ragollama.shared.exception.NotFoundException;
-import com.example.ragollama.tms.api.dto.ImportFromConfluenceRequest;
 import com.example.ragollama.tms.api.dto.ImportFromKnowledgeRequest;
 import com.example.ragollama.tms.api.dto.SourceResponse;
 import com.example.ragollama.tms.application.mapper.TestCaseMapper;
@@ -32,25 +31,6 @@ public class SourceService {
     private final TestCaseSourceRepository sourceRepository;
     private final KnowledgePageRepository knowledgePageRepository;
     private final TestCaseMapper mapper;
-
-    @Transactional
-    public Mono<SourceResponse> importFromConfluence(ImportFromConfluenceRequest request, String content,
-                                                     String contentHash, String createdBy) {
-        return projectRepository.existsById(request.projectId())
-                .flatMap(exists -> {
-                    if (Boolean.FALSE.equals(exists)) {
-                        return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
-                    }
-                    TestCaseSource source = mapper.toSourceEntity(request, content, contentHash, createdBy);
-                    source.setCreatedAt(OffsetDateTime.now());
-                    source.setExtractedAt(OffsetDateTime.now());
-                    return sourceRepository.save(source);
-                })
-                .map(source -> {
-                    log.info("Импортирован источник из Confluence: {} (id={})", source.getTitle(), source.getId());
-                    return mapper.toSourceResponse(source);
-                });
-    }
 
     @Transactional
     public Mono<SourceResponse> importFromFile(UUID projectId, String fileName, String content,

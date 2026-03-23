@@ -5,20 +5,19 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
 import com.example.ragollama.tms.agent.skills.TestCaseMergeSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.example.ragollama.tms.api.dto.MergeDtos.ApprovedMergePreview;
 import com.example.ragollama.tms.api.dto.MergeDtos.MergeOptions;
 import com.example.ragollama.tms.api.dto.MergeDtos.MergedStepDto;
-import com.example.ragollama.tms.domain.testcase.model.Priority;
-import com.example.ragollama.tms.domain.testcase.model.TestType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -62,10 +61,11 @@ public class TmsMergeAgent extends UnifiedTmsAgent {
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
-            @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
                         .name("test-case-merge")
                         .description("Интеллектуальное объединение тест-кейсов с сохранением связей и комментариев")
@@ -73,11 +73,10 @@ public class TmsMergeAgent extends UnifiedTmsAgent {
                         .categories(List.of("TESTING", "MERGE", "GENERATION"))
                         .skills(List.of(TestCaseMergeSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
-                        .adaptiveEnrichment(false)
-                        .ragEnabled(false)
-                        .examplesEnabled(false)
-                        .historyEnabled(false)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.disabled())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
     }
 
     @Override
@@ -202,8 +201,8 @@ public class TmsMergeAgent extends UnifiedTmsAgent {
                 steps,
                 (String) map.get("preconditions"),
                 (String) map.get("expectedResult"),
-                typeStr != null ? TestType.valueOf(typeStr) : null,
-                priorityStr != null ? Priority.valueOf(priorityStr) : null
+                typeStr != null ? TestCaseParsingUtil.parseTestType(typeStr) : null,
+                priorityStr != null ? TestCaseParsingUtil.parsePriority(priorityStr) : null
         );
     }
 }

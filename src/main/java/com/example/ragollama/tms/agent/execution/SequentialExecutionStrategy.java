@@ -2,17 +2,15 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Стратегия последовательного выполнения skills.
@@ -42,78 +40,37 @@ public class SequentialExecutionStrategy extends AbstractExecutionStrategy {
                     "skillNames is required for SEQUENTIAL mode"));
         }
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry =
-                (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry =
-                (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
         log.debug("SequentialExecutionStrategy: executing {} skills sequentially for agent {}",
                 skillNames.size(), config.agentName());
 
         // Фильтруем доступные skills
         List<String> availableSkills = skillNames.stream()
-                .filter(name -> isSkillAvailable(name, skillRegistry, toolRegistry))
-                .collect(java.util.stream.Collectors.toList());
+                .filter(name -> skillExecutor.hasSkill(name) && skillExecutor.canExecute(name))
+                .collect(Collectors.toList());
 
         if (availableSkills.isEmpty()) {
             return Mono.just(errorResult(config.agentName(),
                     "No available skills found. Requested: " + skillNames));
         }
 
-        // Строим цепочку последовательного выполнения
-        Mono<Map<String, Object>> pipeline = Mono.just(new LinkedHashMap<String, Object>());
-        final AgentContext[] currentAgentContext = new AgentContext[]{context};
-
-        for (String skillName : availableSkills) {
-            final String currentSkillName = skillName;
-
-            pipeline = pipeline.flatMap(accumulatedResults -> {
-                log.debug("SequentialExecutionStrategy: executing skill '{}'", currentSkillName);
-
-                return executeSkill(currentSkillName, currentAgentContext[0], config, skillRegistry, toolRegistry)
-                        .map(result -> {
-                            accumulatedResults.put(currentSkillName, result);
-
-                            // Обновляем контекст для следующего skill
-                            if (result instanceof Map) {
-                                @SuppressWarnings("unchecked")
-                                Map<String, Object> resultMap = (Map<String, Object>) result;
-                                Map<String, Object> newPayload = new HashMap<>(currentAgentContext[0].payload() != null ? currentAgentContext[0].payload() : Map.of());
-                                newPayload.putAll(resultMap);
-                                newPayload.put("previousSkill", currentSkillName);
-                                newPayload.put("previousResult", resultMap);
-                                currentAgentContext[0] = AgentContext.builder().payload(newPayload).build();
-                            }
-
-                            return accumulatedResults;
-                        })
-                        .onErrorResume(e -> {
-                            log.warn("Sequential skill {} failed: {}", currentSkillName, e.getMessage());
-                            accumulatedResults.put(currentSkillName, Map.of("error", e.getMessage()));
-                            return Mono.just(accumulatedResults);
-                        });
-            });
-        }
-
-        return pipeline.map(combined -> buildResult(
-                config.agentName(),
-                config.testCaseId(),
-                config.projectId(),
-                combined,
-                getMode()
-        ));
-    }
-
-    /**
-     * Проверяет доступность skill.
-     */
-    private boolean isSkillAvailable(
-            String skillName,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-        return hasSkill(skillName, skillRegistry) &&
-                hasRequiredTools(skillName, skillRegistry, toolRegistry);
+        // Выполняем skills последовательно через SkillExecutor
+        return skillExecutor.executeSequential(availableSkills, context, config.agent())
+                .map(result -> {
+                    // Результат последнего skill
+                    Map<String, Object> results = new LinkedHashMap<>();
+                    if (result.details() != null) {
+                        results.put("finalResult", result.details());
+                    }
+                    results.put("executedSkills", availableSkills);
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            results,
+                            getMode()
+                    );
+                });
     }
 }

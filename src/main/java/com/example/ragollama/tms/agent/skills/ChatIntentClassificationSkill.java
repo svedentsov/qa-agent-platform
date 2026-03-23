@@ -18,7 +18,7 @@ import java.util.Set;
  */
 @Slf4j
 @Component
-public class ChatIntentClassificationSkill implements AgentSkill<ChatIntentClassificationSkill.Input, ChatIntentClassificationSkill.Result> {
+public class ChatIntentClassificationSkill implements AgentSkill<ChatIntentClassificationSkill.Input> {
 
     public static final String NAME = "chat-intent-classification";
 
@@ -39,11 +39,14 @@ public class ChatIntentClassificationSkill implements AgentSkill<ChatIntentClass
     }
 
     @Override
-    public Mono<Result> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
         String message = input.message();
 
         if (message == null || message.isBlank()) {
-            return Mono.just(Result.of(ChatIntent.GENERAL, "Пустое сообщение"));
+            return Mono.just(AgentSkillResult.success(getName(), Map.of(
+                    "intent", ChatIntent.GENERAL,
+                    "reasoning", "Пустое сообщение"
+            )));
         }
 
         String lowerMessage = message.toLowerCase();
@@ -52,7 +55,10 @@ public class ChatIntentClassificationSkill implements AgentSkill<ChatIntentClass
 
         log.debug("Classified intent: {} for message: {}", intent, message.substring(0, Math.min(50, message.length())));
 
-        return Mono.just(Result.of(intent, reasoning));
+        return Mono.just(AgentSkillResult.success(getName(), Map.of(
+                "intent", intent,
+                "reasoning", reasoning
+        )));
     }
 
     /**
@@ -144,13 +150,4 @@ public class ChatIntentClassificationSkill implements AgentSkill<ChatIntentClass
     public record Input(String message) {
     }
 
-    /**
-     * Результат классификации.
-     */
-    public record Result(ChatIntent intent, String reasoning) {
-
-        public static Result of(ChatIntent intent, String reasoning) {
-            return new Result(intent, reasoning);
-        }
-    }
 }

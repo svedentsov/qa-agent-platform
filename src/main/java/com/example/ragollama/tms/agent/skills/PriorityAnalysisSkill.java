@@ -1,6 +1,8 @@
 package com.example.ragollama.tms.agent.skills;
 
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.agent.tools.AgentTool;
 import com.example.ragollama.tms.agent.tools.TestCaseLoaderTool;
 import com.example.ragollama.tms.domain.testcase.entity.TestCase;
@@ -25,11 +27,12 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.Context, PriorityAnalysisSkill.Result> {
+public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.Context> {
 
     public static final String NAME = "priority-analysis";
 
     private final UnifiedLlmClient llmClient;
+    private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
     public String getName() {
@@ -47,10 +50,10 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         Set<String> missing = getMissingTools(tools);
         if (!missing.isEmpty()) {
-            return Mono.just(Result.error("Missing required tools: " + missing));
+            return Mono.just(AgentSkillResult.failure(NAME, "Missing required tools: " + missing));
         }
 
         TestCaseLoaderTool loaderTool = (TestCaseLoaderTool) tools.get(TestCaseLoaderTool.NAME);
@@ -58,7 +61,7 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
         return loaderTool.execute(TestCaseLoaderTool.Input.single(context.testCaseId()))
                 .flatMap(output -> {
                     if (!output.success()) {
-                        return Mono.just(Result.error(output.error()));
+                        return Mono.just(AgentSkillResult.failure(NAME, output.error()));
                     }
 
                     TestCase testCase = output.testCase();
@@ -69,7 +72,7 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
     /**
      * Анализирует приоритет тест-кейса через LLM.
      */
-    private Mono<Result> analyzePriority(TestCase testCase, Context context) {
+    private Mono<AgentSkillResult> analyzePriority(TestCase testCase, Context context) {
         String prompt = buildPriorityPrompt(testCase, context);
 
         return llmClient.call(prompt)
@@ -77,7 +80,7 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
                 .map(analysis -> buildResult(testCase, analysis))
                 .onErrorResume(e -> {
                     log.warn("Priority analysis failed for test case {}", testCase.getId(), e);
-                    return Mono.just(Result.error("Priority analysis failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Priority analysis failed: " + e.getMessage()));
                 });
     }
 
@@ -135,22 +138,20 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
         Map<String, Object> result = new HashMap<>();
 
         try {
-            String json = response;
-            if (json.contains("```json")) {
-                json = json.substring(json.indexOf("```json") + 7, json.lastIndexOf("```"));
-            } else if (json.contains("```")) {
-                json = json.substring(json.indexOf("```") + 3, json.lastIndexOf("```"));
+            String json = jsonExtractorUtil.extractJsonBlock(response);
+            if (json.isEmpty()) {
+                json = response;
             }
 
-            result.put("contentScore", extractDouble(json, "contentScore", 0.5));
-            result.put("businessImpact", extractString(json, "businessImpact", ""));
-            result.put("suggestedPriority", extractString(json, "suggestedPriority", "MEDIUM"));
-            result.put("reasoning", extractString(json, "reasoning", ""));
-            result.put("automationPotential", extractDouble(json, "automationPotential", 0.5));
-            result.put("executionFrequency", extractString(json, "executionFrequency", "PER_RELEASE"));
+            result.put("contentScore", jsonExtractorUtil.extractDouble(json, "contentScore", 0.5));
+            result.put("businessImpact", jsonExtractorUtil.extractString(json, "businessImpact", ""));
+            result.put("suggestedPriority", jsonExtractorUtil.extractString(json, "suggestedPriority", "MEDIUM"));
+            result.put("reasoning", jsonExtractorUtil.extractString(json, "reasoning", ""));
+            result.put("automationPotential", jsonExtractorUtil.extractDouble(json, "automationPotential", 0.5));
+            result.put("executionFrequency", jsonExtractorUtil.extractString(json, "executionFrequency", "PER_RELEASE"));
 
         } catch (Exception e) {
-            log.warn("Failed to parse priority result", e);
+            log.warn("Ошибка парсинга результата анализа приоритета", e);
             result.put("contentScore", 0.5);
             result.put("error", e.getMessage());
         }
@@ -161,73 +162,25 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
     /**
      * Строит финальный результат.
      */
-    private Result buildResult(TestCase testCase, Map<String, Object> analysis) {
+    private AgentSkillResult buildResult(TestCase testCase, Map<String, Object> analysis) {
         double contentScore = (double) analysis.getOrDefault("contentScore", 0.5);
         String suggestedPriority = (String) analysis.getOrDefault("suggestedPriority", "MEDIUM");
 
-        return new Result(
-                true,
-                null,
-                testCase.getId(),
-                testCase.getTitle(),
-                testCase.getPriority(),
-                determinePriority(suggestedPriority),
-                contentScore,
-                (String) analysis.getOrDefault("businessImpact", ""),
-                (String) analysis.getOrDefault("reasoning", ""),
-                (double) analysis.getOrDefault("automationPotential", 0.5),
-                analysis
-        );
-    }
-
-    /**
-     * Определяет приоритет из строки.
-     */
-    private Priority determinePriority(String priorityStr) {
-        try {
-            return Priority.valueOf(priorityStr.toUpperCase());
-        } catch (Exception e) {
-            return Priority.MEDIUM;
-        }
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCaseId", testCase.getId(),
+                "testCaseTitle", testCase.getTitle(),
+                "currentPriority", testCase.getPriority(),
+                "suggestedPriority", TestCaseParsingUtil.parsePriority(suggestedPriority),
+                "contentScore", contentScore,
+                "businessImpact", analysis.getOrDefault("businessImpact", ""),
+                "reasoning", analysis.getOrDefault("reasoning", ""),
+                "automationPotential", analysis.getOrDefault("automationPotential", 0.5),
+                "details", analysis
+        ));
     }
 
     private String safeStr(Object value) {
         return value != null ? value.toString() : "Не указано";
-    }
-
-    private double extractDouble(String json, String key, double defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start += pattern.length();
-            while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\n')) {
-                start++;
-            }
-            int end = start;
-            while (end < json.length() && (Character.isDigit(json.charAt(end)) || json.charAt(end) == '.')) {
-                end++;
-            }
-            return Double.parseDouble(json.substring(start, end));
-        } catch (Exception e) {
-            return defaultValue;
-        }
-    }
-
-    private String extractString(String json, String key, String defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start = json.indexOf("\"", start + pattern.length());
-            if (start < 0) return defaultValue;
-            start++;
-            int end = json.indexOf("\"", start);
-            if (end < 0) return defaultValue;
-            return json.substring(start, end);
-        } catch (Exception e) {
-            return defaultValue;
-        }
     }
 
     // ==================== Context & Result ====================
@@ -249,36 +202,4 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
         }
     }
 
-    /**
-     * Результат анализа приоритета.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            UUID testCaseId,
-            String testCaseTitle,
-            Priority currentPriority,
-            Priority suggestedPriority,
-            double contentScore,
-            String businessImpact,
-            String reasoning,
-            double automationPotential,
-            Map<String, Object> details
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, null, null, null, null, 0, "", "", 0, Map.of());
-        }
-
-        public boolean priorityChanged() {
-            return currentPriority != suggestedPriority;
-        }
-
-        public boolean isHighPriority() {
-            return suggestedPriority == Priority.HIGH;
-        }
-
-        public boolean isAutomatable() {
-            return automationPotential >= 0.7;
-        }
-    }
 }

@@ -51,7 +51,6 @@ public class TestRunController {
                 .browser(request.browser())
                 .os(request.os())
                 .version(request.version())
-                .jiraSprintId(request.jiraSprintId())
                 .buildNumber(request.buildNumber())
                 .branch(request.branch())
                 .createdBy(userName)
@@ -253,7 +252,6 @@ public class TestRunController {
             String browser,
             String os,
             String version,
-            String jiraSprintId,
             String buildNumber,
             String branch
     ) {

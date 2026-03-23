@@ -22,7 +22,7 @@ public class AgentIntegrationConfig {
 
     private UUID projectId;
 
-    // Integration type: JIRA, CONFLUENCE, CICD
+    // Integration type: CONFLUENCE, CICD
     private String integrationType;
 
     // Configuration
@@ -45,7 +45,6 @@ public class AgentIntegrationConfig {
     private OffsetDateTime updatedAt;
 
     public enum IntegrationType {
-        JIRA,
         CONFLUENCE,
         CICD
     }

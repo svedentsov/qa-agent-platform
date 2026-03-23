@@ -37,3 +37,7 @@ export type { SearchInputProps, SearchInputSize } from './SearchInput';
 // Tabs
 export { Tabs } from './Tabs';
 export type { TabsProps, Tab } from './Tabs';
+
+// ToggleGroup
+export { ToggleGroup } from './ToggleGroup';
+export type { ToggleGroupProps, ToggleGroupOption } from './ToggleGroup';

@@ -28,7 +28,7 @@ import java.util.Set;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.Context, TestDebtAnalysisSkill.Result> {
+public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.Context> {
 
     public static final String NAME = "test-debt-analysis";
 
@@ -52,14 +52,14 @@ public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.C
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return analyzeDebt(context);
     }
 
     /**
      * Анализирует техдолг через LLM.
      */
-    private Mono<Result> analyzeDebt(Context context) {
+    private Mono<AgentSkillResult> analyzeDebt(Context context) {
         String prompt = buildPrompt(context);
 
         return llmClient.callForJson(prompt, ModelCapability.BALANCED)
@@ -67,7 +67,7 @@ public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.C
                 .map(analysis -> buildResult(analysis, context))
                 .onErrorResume(e -> {
                     log.warn("Test debt analysis failed", e);
-                    return Mono.just(Result.error("Analysis failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Analysis failed: " + e.getMessage()));
                 });
     }
 
@@ -152,7 +152,7 @@ public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.C
      * Строит финальный результат.
      */
     @SuppressWarnings("unchecked")
-    private Result buildResult(Map<String, Object> analysis, Context context) {
+    private AgentSkillResult buildResult(Map<String, Object> analysis, Context context) {
         int debtScore = analysis.containsKey("debtScore")
                 ? ((Number) analysis.get("debtScore")).intValue()
                 : 0;
@@ -173,19 +173,17 @@ public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.C
                 .filter(p -> "HIGH".equals(p.get("impact")))
                 .count();
 
-        return new Result(
-                true,
-                null,
-                context.projectId(),
-                debtScore,
-                debtLevel,
-                categories,
-                priorities,
-                totalIssues,
-                (int) highImpactCount,
-                summary,
-                generateSummary(debtScore, debtLevel, totalIssues)
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "projectId", context.projectId(),
+                "debtScore", debtScore,
+                "debtLevel", debtLevel,
+                "categories", categories,
+                "priorities", priorities,
+                "totalIssues", totalIssues,
+                "highImpactIssues", (int) highImpactCount,
+                "summary", summary,
+                "detailedSummary", generateSummary(debtScore, debtLevel, totalIssues)
+        ));
     }
 
     /**
@@ -247,58 +245,4 @@ public class TestDebtAnalysisSkill implements AgentSkill<TestDebtAnalysisSkill.C
         }
     }
 
-    /**
-     * Результат анализа техдолга.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            String projectId,
-            int debtScore,
-            String debtLevel,
-            List<Map<String, Object>> categories,
-            List<Map<String, Object>> priorities,
-            int totalIssues,
-            int highImpactIssues,
-            String summary,
-            String detailedSummary
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(
-                    false, error,
-                    null, 0, "UNKNOWN",
-                    List.of(), List.of(),
-                    0, 0, "", "Ошибка: " + error
-            );
-        }
-
-        /**
-         * Проверяет, высокий ли техдолг.
-         */
-        public boolean isHighDebt() {
-            return "HIGH".equals(debtLevel) || debtScore >= 70;
-        }
-
-        /**
-         * Проверяет, есть ли приоритетные действия.
-         */
-        public boolean hasPriorities() {
-            return !priorities.isEmpty();
-        }
-
-        /**
-         * Возвращает количество категорий с проблемами.
-         */
-        public int categoriesWithIssues() {
-            return (int) categories.stream()
-                    .filter(c -> {
-                        List<?> issues = (List<?>) c.getOrDefault("issues", List.of());
-                        return !issues.isEmpty();
-                    })
-                    .count();
-        }
-    }
 }

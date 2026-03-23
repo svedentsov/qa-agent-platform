@@ -2,10 +2,7 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.UnifiedTmsAgent;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -34,15 +31,10 @@ public class AutoExecutionStrategy extends AbstractExecutionStrategy {
             ExecutionConfig config,
             EnrichmentContext enrichmentContext) {
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry =
-                (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry =
-                (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
         // Автоматически определяем skills на основе контекста
-        List<String> autoSkills = determineAutoSkills(context, config.availableSkills(), skillRegistry, toolRegistry);
+        List<String> autoSkills = determineAutoSkills(context, config.availableSkills(), skillExecutor);
 
         if (autoSkills.isEmpty()) {
             return Mono.just(errorResult(config.agentName(),
@@ -51,27 +43,13 @@ public class AutoExecutionStrategy extends AbstractExecutionStrategy {
 
         log.debug("AutoExecutionStrategy: auto-determined skills: {}", autoSkills);
 
-        // Выполняем как COMBINED с автоматически определёнными skills
-        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
-        modifiedPayload.put("skillNames", autoSkills);
+        // Если один skill - выполняем как SINGLE
+        if (autoSkills.size() == 1) {
+            return executeSingle(autoSkills.get(0), context, config, skillExecutor);
+        }
 
-        AgentContext modifiedContext = AgentContext.builder()
-                .payload(modifiedPayload)
-                .build();
-
-        // Создаём обновлённую конфигурацию
-        ExecutionConfig modifiedConfig = ExecutionConfig.builder()
-                .agentName(config.agentName())
-                .testCaseId(config.testCaseId())
-                .projectId(config.projectId())
-                .availableSkills(autoSkills)
-                .skillRegistry(config.skillRegistry())
-                .toolRegistry(config.toolRegistry())
-                .maxParallelSkills(config.maxParallelSkills())
-                .build();
-
-        // Делегируем выполнение CombinedExecutionStrategy
-        return executeCombined(modifiedContext, modifiedConfig, skillRegistry, toolRegistry, config.agent());
+        // Иначе выполняем параллельно
+        return executeParallel(autoSkills, context, config, skillExecutor);
     }
 
     /**
@@ -80,14 +58,13 @@ public class AutoExecutionStrategy extends AbstractExecutionStrategy {
     private List<String> determineAutoSkills(
             AgentContext context,
             List<String> configuredSkills,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            SkillExecutor skillExecutor) {
 
         List<String> skills = new ArrayList<>();
         String query = getQueryFromContext(context);
 
         for (String skillName : configuredSkills) {
-            if (!isSkillAvailable(skillName, skillRegistry, toolRegistry)) {
+            if (!skillExecutor.hasSkill(skillName) || !skillExecutor.canExecute(skillName)) {
                 continue;
             }
 
@@ -143,19 +120,12 @@ public class AutoExecutionStrategy extends AbstractExecutionStrategy {
                 continue;
             }
 
-            // Интеграции - по ключевым словам
-            if (lower.contains("jira") || lower.contains("confluence")) {
-                if (query.contains("jira") || query.contains("confluence") ||
-                        query.contains("синхрониз") || query.contains("экспорт")) {
-                    skills.add(skillName);
-                }
-            }
         }
 
         // Если ничего не определили, берём первый доступный
         if (skills.isEmpty() && !configuredSkills.isEmpty()) {
             for (String skillName : configuredSkills) {
-                if (isSkillAvailable(skillName, skillRegistry, toolRegistry)) {
+                if (skillExecutor.hasSkill(skillName) && skillExecutor.canExecute(skillName)) {
                     skills.add(skillName);
                     break;
                 }
@@ -180,65 +150,52 @@ public class AutoExecutionStrategy extends AbstractExecutionStrategy {
     }
 
     /**
-     * Проверяет доступность skill.
+     * Выполняет один skill.
      */
-    private boolean isSkillAvailable(
+    private Mono<AgentResult> executeSingle(
             String skillName,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-        return hasSkill(skillName, skillRegistry) &&
-                hasRequiredTools(skillName, skillRegistry, toolRegistry);
+            AgentContext context,
+            ExecutionConfig config,
+            SkillExecutor skillExecutor) {
+
+        return skillExecutor.executeSingle(skillName, context, config.agent())
+                .map(result -> {
+                    Map<String, Object> results = new LinkedHashMap<>();
+                    results.put(skillName, result.details());
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            results,
+                            getMode()
+                    );
+                });
     }
 
     /**
-     * Выполняет skills параллельно (аналогично CombinedExecutionStrategy).
+     * Выполняет skills параллельно.
      */
-    private Mono<AgentResult> executeCombined(
+    private Mono<AgentResult> executeParallel(
+            List<String> skillNames,
             AgentContext context,
             ExecutionConfig config,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry,
-            UnifiedTmsAgent agent) {
+            SkillExecutor skillExecutor) {
 
-        List<String> skillNames = config.availableSkills();
-
-        // Создаём конфигурацию с агентом
-        ExecutionConfig configWithAgent = ExecutionConfig.builder()
-                .agentName(config.agentName())
-                .testCaseId(config.testCaseId())
-                .projectId(config.projectId())
-                .availableSkills(skillNames)
-                .skillRegistry(config.skillRegistry())
-                .toolRegistry(config.toolRegistry())
-                .maxParallelSkills(config.maxParallelSkills())
-                .agent(agent)
-                .build();
-
-        // Выполняем все skills параллельно (контекст создаётся внутри executeSkill через агента)
-        List<Mono<Map.Entry<String, Object>>> monos = skillNames.stream()
-                .map(skillName -> executeSkill(skillName, context, configWithAgent, skillRegistry, toolRegistry)
-                        .map(result -> Map.<String, Object>entry(skillName, result))
-                        .onErrorResume(e -> {
-                            log.warn("Skill {} failed: {}", skillName, e.getMessage());
-                            return Mono.just(Map.entry(skillName, (Object) Map.of("error", e.getMessage())));
-                        }))
-                .collect(Collectors.toList());
-
-        return Mono.zip(monos, results -> {
+        return skillExecutor.executeParallel(skillNames, context, config.agent(), config.maxParallelSkills())
+                .map(results -> {
                     Map<String, Object> combined = new LinkedHashMap<>();
-                    for (Object result : results) {
-                        @SuppressWarnings("unchecked")
-                        Map.Entry<String, Object> entry = (Map.Entry<String, Object>) result;
-                        combined.put(entry.getKey(), entry.getValue());
+                    for (int i = 0; i < skillNames.size(); i++) {
+                        String skillName = skillNames.get(i);
+                        AgentResult result = results.get(i);
+                        combined.put(skillName, result.details() != null ? result.details() : Map.of("error", "Execution failed"));
                     }
-                    return combined;
-                })
-                .map(combined -> buildResult(
-                        config.agentName(),
-                        config.testCaseId(),
-                        config.projectId(),
-                        combined,
-                        getMode()
-                ));
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            combined,
+                            getMode()
+                    );
+                });
     }
 }

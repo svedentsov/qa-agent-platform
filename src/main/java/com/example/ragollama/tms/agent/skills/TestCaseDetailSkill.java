@@ -29,7 +29,7 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Context, TestCaseDetailSkill.Result> {
+public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Context> {
 
     public static final String NAME = "test-case-detail";
     private static final String TEMPLATE_NAME = "test-case-detail";
@@ -55,12 +55,12 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return generateDetailedTestCases(context)
                 .map(this::buildResult)
                 .onErrorResume(e -> {
                     log.error("TestCaseDetailSkill failed: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Detail generation failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Detail generation failed: " + e.getMessage()));
                 });
     }
 
@@ -101,8 +101,7 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
                             .doOnError(e -> log.error("[{}/{}] Ошибка при обработке '{}': {}",
                                     index + 1, items.size(), item.title(), e.getMessage()))
                             .onErrorResume(e -> {
-                                log.warn("[{}/{}] Пропускаем пункт '{}' из-за ошибки",
-                                        index + 1, items.size(), item.title());
+                                log.warn("[{}/{}] Пропускаем пункт '{}' из-за ошибки", index + 1, items.size(), item.title());
                                 return Mono.empty();
                             });
                 })
@@ -253,7 +252,7 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
 
     // ==================== Result Building ====================
 
-    private Result buildResult(List<TestCase> testCases) {
+    private AgentSkillResult buildResult(List<TestCase> testCases) {
         if (testCases == null) {
             testCases = List.of();
         }
@@ -275,16 +274,14 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
                 .filter(tc -> tc.getType() == TestType.EDGE_CASE)
                 .count();
 
-        return new Result(
-                true,
-                null,
-                testCaseIds,
-                testCases.size(),
-                positiveCount,
-                negativeCount,
-                edgeCaseCount,
-                summary
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCaseIds", testCaseIds,
+                "count", testCases.size(),
+                "positiveCount", positiveCount,
+                "negativeCount", negativeCount,
+                "edgeCaseCount", edgeCaseCount,
+                "summary", summary
+        ));
     }
 
     // ==================== Context & Result ====================
@@ -337,33 +334,6 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         }
     }
 
-    /**
-     * Результат детализации тест-кейсов.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            List<UUID> testCaseIds,
-            int count,
-            long positiveCount,
-            long negativeCount,
-            long edgeCaseCount,
-            String summary
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(false, error, List.of(), 0, 0, 0, 0, "Ошибка: " + error);
-        }
-
-        /**
-         * Проверяет наличие созданных тест-кейсов.
-         */
-        public boolean hasTestCases() {
-            return testCaseIds != null && !testCaseIds.isEmpty();
-        }
-    }
 
     /**
      * Пункт черновика для детализации.

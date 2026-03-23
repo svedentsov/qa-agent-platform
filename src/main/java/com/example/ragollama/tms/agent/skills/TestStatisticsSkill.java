@@ -23,7 +23,7 @@ import java.util.*;
  */
 @Slf4j
 @Component
-public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Context, TestStatisticsSkill.Result> {
+public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Context> {
 
     public static final String NAME = "test-statistics";
 
@@ -43,10 +43,10 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         Set<String> missing = getMissingTools(tools);
         if (!missing.isEmpty()) {
-            return Mono.just(Result.error("Missing required tools: " + missing));
+            return Mono.just(AgentSkillResult.failure(NAME, "Missing required tools: " + missing));
         }
 
         StatisticsCalculatorTool statsTool = (StatisticsCalculatorTool) tools.get(StatisticsCalculatorTool.NAME);
@@ -54,7 +54,7 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
         return calculateStatistics(context, statsTool);
     }
 
-    private Mono<Result> calculateStatistics(Context context, StatisticsCalculatorTool statsTool) {
+    private Mono<AgentSkillResult> calculateStatistics(Context context, StatisticsCalculatorTool statsTool) {
         // Используем переданные тест-кейсы из контекста
         List<TestCase> testCases = context.testCases();
 
@@ -64,7 +64,7 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
             if (context.testRuns() != null && !context.testRuns().isEmpty()) {
                 return calculateFromRuns(context, statsTool);
             }
-            return Mono.just(Result.error("No test cases or test runs provided"));
+            return Mono.just(AgentSkillResult.failure(NAME, "No test cases or test runs provided"));
         }
 
         // Рассчитываем статистику по тест-кейсам
@@ -73,7 +73,7 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
         return statsTool.execute(input)
                 .map(statsOutput -> {
                     if (!statsOutput.success()) {
-                        return Result.error(statsOutput.error());
+                        return AgentSkillResult.failure(NAME, statsOutput.error());
                     }
 
                     // Дополнительная статистика по результатам тестов (если есть)
@@ -83,7 +83,7 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
                 });
     }
 
-    private Mono<Result> calculateFromRuns(Context context, StatisticsCalculatorTool statsTool) {
+    private Mono<AgentSkillResult> calculateFromRuns(Context context, StatisticsCalculatorTool statsTool) {
         // Симулируем расчёт на основе данных о прогонах
         List<Map<String, Object>> runs = context.testRuns();
 
@@ -196,7 +196,7 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
         return "STABLE";
     }
 
-    private Result buildResult(
+    private AgentSkillResult buildResult(
             Context context,
             StatisticsCalculatorTool.Output statsOutput,
             Map<String, Object> testResultsStats) {
@@ -215,44 +215,38 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
         statistics.put("calculatedAt", java.time.OffsetDateTime.now().toString());
         statistics.put("dataSource", context.dataSource() != null ? context.dataSource() : "testCases");
 
-        return new Result(
-                true,
-                null,
-                statistics,
-                statsOutput.totalTestCases(),
-                statsOutput.activeTestCases(),
-                statsOutput.draftTestCases(),
-                statsOutput.archivedTestCases(),
-                statsOutput.highAndCriticalCount(),
-                statsOutput.automationPercentage(),
-                statsOutput.hasNegativeTests(),
-                statsOutput.hasSecurityTests()
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "statistics", statistics,
+                "totalTestCases", statsOutput.totalTestCases(),
+                "activeTestCases", statsOutput.activeTestCases(),
+                "draftTestCases", statsOutput.draftTestCases(),
+                "archivedTestCases", statsOutput.archivedTestCases(),
+                "highPriorityCount", statsOutput.highAndCriticalCount(),
+                "automationPercentage", statsOutput.automationPercentage(),
+                "hasNegativeTests", statsOutput.hasNegativeTests(),
+                "hasSecurityTests", statsOutput.hasSecurityTests()
+        ));
     }
 
-    private Result buildRunBasedResult(Context context, Map<String, Object> runStats) {
+    private AgentSkillResult buildRunBasedResult(Context context, Map<String, Object> runStats) {
         Map<String, Object> statistics = new LinkedHashMap<>(runStats);
 
         statistics.put("calculatedAt", java.time.OffsetDateTime.now().toString());
         statistics.put("dataSource", "testRuns");
 
         int total = (Integer) runStats.getOrDefault("totalTests", 0);
-        int passed = (Integer) runStats.getOrDefault("passedTests", 0);
-        int failed = (Integer) runStats.getOrDefault("failedTests", 0);
 
-        return new Result(
-                true,
-                null,
-                statistics,
-                total,
-                0, // active - not applicable for runs
-                0, // draft - not applicable for runs
-                0, // archived - not applicable for runs
-                0, // high priority count - not applicable for runs
-                0, // automation percentage - not available
-                false, // has negative tests - not known
-                false // has security tests - not known
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "statistics", statistics,
+                "totalTestCases", total,
+                "activeTestCases", 0L,
+                "draftTestCases", 0L,
+                "archivedTestCases", 0L,
+                "highPriorityCount", 0L,
+                "automationPercentage", 0.0,
+                "hasNegativeTests", false,
+                "hasSecurityTests", false
+        ));
     }
 
     // ==================== Context & Result ====================
@@ -296,78 +290,4 @@ public class TestStatisticsSkill implements AgentSkill<TestStatisticsSkill.Conte
         }
     }
 
-    /**
-     * Результат расчёта статистики.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            Map<String, Object> statistics,
-            int totalTestCases,
-            long activeTestCases,
-            long draftTestCases,
-            long archivedTestCases,
-            long highPriorityCount,
-            double automationPercentage,
-            boolean hasNegativeTests,
-            boolean hasSecurityTests
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, Map.of(), 0, 0, 0, 0, 0, 0, false, false);
-        }
-
-        /**
-         * Возвращает процент активных тестов.
-         */
-        public double activePercentage() {
-            return totalTestCases > 0 ? (double) activeTestCases / totalTestCases * 100 : 0;
-        }
-
-        /**
-         * Возвращает процент draft тестов.
-         */
-        public double draftPercentage() {
-            return totalTestCases > 0 ? (double) draftTestCases / totalTestCases * 100 : 0;
-        }
-
-        /**
-         * Проверяет, достаточно ли негативных тестов.
-         */
-        public boolean hasAdequateNegativeCoverage() {
-            return totalTestCases > 0 && hasNegativeTests;
-        }
-
-        /**
-         * Проверяет, есть ли тесты безопасности.
-         */
-        public boolean hasSecurityCoverage() {
-            return hasSecurityTests;
-        }
-
-        /**
-         * Проверяет, достаточно ли автоматизировано.
-         */
-        public boolean isAdequatelyAutomated() {
-            return automationPercentage >= 50;
-        }
-
-        /**
-         * Возвращает статистику в виде Map для сериализации.
-         */
-        public Map<String, Object> toMap() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("success", success);
-            if (error != null) map.put("error", error);
-            if (statistics != null) map.put("statistics", statistics);
-            map.put("totalTestCases", totalTestCases);
-            map.put("activeTestCases", activeTestCases);
-            map.put("draftTestCases", draftTestCases);
-            map.put("archivedTestCases", archivedTestCases);
-            map.put("highPriorityCount", highPriorityCount);
-            map.put("automationPercentage", automationPercentage);
-            map.put("hasNegativeTests", hasNegativeTests);
-            map.put("hasSecurityTests", hasSecurityTests);
-            return map;
-        }
-    }
 }

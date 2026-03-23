@@ -5,11 +5,12 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -44,20 +45,25 @@ public class TmsChatAgent extends UnifiedTmsAgent {
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.CHAT)
                         .name("tms-chat")
                         .description("Агент для чата с тест-кейсами и AI-помощника")
                         .skills(List.of("ChatIntentSkill", "ChatContextSkill", "ChatResponseSkill", "ChatActionSkill"))
                         .defaultMode(AgentMode.ADAPTIVE)
-                        .adaptiveEnrichment(true)
-                        .ragEnabled(true)
-                        .historyEnabled(true)
-                        .examplesEnabled(true)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
+                                .adaptiveEnabled(true)
+                                .ragEnabled(true)
+                                .historyEnabled(true)
+                                .examplesEnabled(true)
+                                .build())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
     }
 
     @Override

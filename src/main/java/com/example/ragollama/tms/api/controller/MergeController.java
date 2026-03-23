@@ -1,7 +1,10 @@
 package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.tms.agent.skills.TestCaseMergeSkill;
-import com.example.ragollama.tms.api.dto.MergeDtos.*;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergeExecuteRequest;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergeHistoryRecord;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergePreviewRequest;
+import com.example.ragollama.tms.api.dto.MergeDtos.MergeResultResponse;
 import com.example.ragollama.tms.application.service.TestCaseMergePersistenceService;
 import com.example.ragollama.tms.application.service.merge.MergeValidator;
 import com.example.ragollama.tms.application.service.merge.MergeValidator.ValidationResult;
@@ -18,6 +21,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -36,7 +40,7 @@ public class MergeController {
 
     @PostMapping("/preview")
     @Operation(summary = "Предпросмотр объединения")
-    public Mono<ResponseEntity<MergePreviewResponse>> previewMerge(
+    public Mono<ResponseEntity<Object>> previewMerge(
             @Valid @RequestBody MergePreviewRequest request,
             @Parameter(hidden = true)
             @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
@@ -46,7 +50,7 @@ public class MergeController {
         ValidationResult validation = validator.validateIds(request.testCaseIds());
         if (!validation.valid()) {
             return Mono.just(ResponseEntity.badRequest()
-                    .body(MergePreviewResponse.error(validation.errorMessage())));
+                    .body(java.util.Map.of("success", false, "error", validation.errorMessage())));
         }
 
         TestCaseMergeSkill.Context context = TestCaseMergeSkill.Context.forPreview(
@@ -54,16 +58,18 @@ public class MergeController {
 
         return mergeSkill.execute(context, java.util.Map.of())
                 .map(result -> {
-                    if (!result.success()) {
+                    if (!result.isSuccess()) {
                         return ResponseEntity.badRequest()
-                                .body(MergePreviewResponse.error(result.error()));
+                                .<Object>body(java.util.Map.of("success", false, "error", result.getErrorMessage()));
                     }
-                    return ResponseEntity.ok(result.preview());
+                    // preview - это MergePreviewResponse, возвращаем напрямую
+                    Object preview = result.get("preview");
+                    return ResponseEntity.ok().<Object>body(preview);
                 })
                 .onErrorResume(e -> {
                     log.error("Preview merge failed: {}", e.getMessage());
-                    return Mono.just(ResponseEntity.internalServerError()
-                            .body(MergePreviewResponse.error(e.getMessage())));
+                    return Mono.just(ResponseEntity.<Object>internalServerError()
+                            .body(Map.of("success", false, "error", e.getMessage())));
                 });
     }
 
@@ -91,19 +97,20 @@ public class MergeController {
 
         return mergeSkill.execute(context, java.util.Map.of())
                 .map(result -> {
-                    if (!result.success()) {
+                    if (!result.isSuccess()) {
                         return ResponseEntity.badRequest()
-                                .body(MergeResultResponse.error(result.error()));
+                                .body(MergeResultResponse.error(result.getErrorMessage()));
                     }
+                    java.util.Map<String, Object> data = result.getData();
                     return ResponseEntity.ok(new MergeResultResponse(
                             true, null,
-                            result.mergedTestCaseId(),
-                            result.mergedTitle(),
-                            result.archivedTestCaseIds(),
-                            result.transferredLinksCount(),
-                            result.transferredCommentsCount(),
-                            result.mergeRecordId(),
-                            result.durationMs()));
+                            result.getAs("mergedTestCaseId", UUID.class),
+                            result.getAs("mergedTitle", String.class),
+                            result.getListAs("archivedTestCaseIds", UUID.class),
+                            result.getAs("transferredLinksCount", Integer.class),
+                            result.getAs("transferredCommentsCount", Integer.class),
+                            result.getAs("mergeRecordId", UUID.class),
+                            result.getAs("durationMs", Long.class)));
                 })
                 .onErrorResume(e -> {
                     log.error("Execute merge failed: {}", e.getMessage());
@@ -117,7 +124,6 @@ public class MergeController {
     public Flux<MergeHistoryRecord> getMergeHistory(
             @PathVariable UUID projectId,
             @RequestParam(defaultValue = "50") int limit) {
-
         return persistenceService.getMergeHistory(projectId)
                 .take(limit)
                 .map(record -> new MergeHistoryRecord(

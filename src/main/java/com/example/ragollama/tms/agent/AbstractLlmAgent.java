@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -73,8 +75,7 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
     protected Mono<String> callLlm(String prompt) {
         log.debug("Calling LLM with prompt length: {}", prompt.length());
         return llmClient.call(prompt)
-                .doOnNext(response -> log.debug("LLM response length: {}",
-                        response != null ? response.length() : 0))
+                .doOnNext(response -> log.debug("LLM response length: {}", response != null ? response.length() : 0))
                 .doOnError(e -> log.error("LLM call failed: {}", e.getMessage()));
     }
 
@@ -106,5 +107,21 @@ public abstract class AbstractLlmAgent extends TestCaseAgent {
             log.error("Failed to parse JSON to {}: {}", clazz.getSimpleName(), e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Парсит JSON в Map.
+     * Делегирует в JsonExtractorUtil для унификации логики.
+     */
+    protected Map<String, Object> parseJsonToMap(String json) {
+        return jsonExtractorUtil.parseToMap(json);
+    }
+
+    /**
+     * Парсит JSON в список Map.
+     * Делегирует в JsonExtractorUtil для унификации логики.
+     */
+    protected List<Map<String, Object>> parseJsonToList(String json) {
+        return jsonExtractorUtil.parseToList(json);
     }
 }

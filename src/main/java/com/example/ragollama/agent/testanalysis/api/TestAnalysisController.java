@@ -65,7 +65,7 @@ public class TestAnalysisController {
     @PostMapping("/bulk-operations")
     @Operation(summary = "Выполнить массовые операции над тест-кейсами")
     public Mono<List<AgentResult>> bulkOperations(@Valid @RequestBody TestCaseBulkOperationsRequest request) {
-        return orchestratorService.invoke("test-case-bulk-operations", request.toAgentContext());
+        return orchestratorService.invoke("bulk-operations", request.toAgentContext());
     }
 
     @PostMapping("/prioritize")

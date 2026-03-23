@@ -1,9 +1,12 @@
 package com.example.ragollama.tms.agent.skills;
 
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -11,6 +14,8 @@ import java.util.Map;
  */
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class AgentSkillResult {
 
     private boolean success;
@@ -25,16 +30,6 @@ public class AgentSkillResult {
         return AgentSkillResult.builder()
                 .success(true)
                 .skillName(skillName)
-                .data(data != null ? data : new HashMap<>())
-                .build();
-    }
-
-    /**
-     * Создаёт успешный результат с данными.
-     */
-    public static AgentSkillResult success(Map<String, Object> data) {
-        return AgentSkillResult.builder()
-                .success(true)
                 .data(data != null ? data : new HashMap<>())
                 .build();
     }
@@ -74,14 +69,47 @@ public class AgentSkillResult {
     }
 
     /**
-     * Получает значение из data по ключу с значением по умолчанию.
+     * Получает значение из data по ключу с приведением типа.
+     */
+    public <T> T getAs(String key, Class<T> type) {
+        if (data == null) {
+            return null;
+        }
+        Object value = data.get(key);
+        return type.isInstance(value) ? type.cast(value) : null;
+    }
+
+    /**
+     * Получает список из data по ключу с приведением типа элементов.
      */
     @SuppressWarnings("unchecked")
-    public <T> T get(String key, T defaultValue) {
+    public <T> List<T> getListAs(String key, Class<T> elementType) {
         if (data == null) {
-            return defaultValue;
+            return List.of();
         }
-        T value = (T) data.get(key);
-        return value != null ? value : defaultValue;
+        Object value = data.get(key);
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .filter(elementType::isInstance)
+                    .map(elementType::cast)
+                    .toList();
+        }
+        return List.of();
     }
+
+    /**
+     * Получает Map из data по ключу.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getMap(String key) {
+        if (data == null) {
+            return Map.of();
+        }
+        Object value = data.get(key);
+        if (value instanceof Map<?, ?> map) {
+            return (Map<String, Object>) map;
+        }
+        return Map.of();
+    }
+
 }

@@ -107,9 +107,6 @@ public class TestRun {
     private Json configuration;
 
     // Связи
-    @Column("jira_sprint_id")
-    private String jiraSprintId;
-
     @Column("build_number")
     private String buildNumber;
 

@@ -56,145 +56,172 @@ public class PromptEnrichmentService {
 
     /**
      * Обогащает базовый промпт, последовательно применяя все зарегистрированные обогатители.
-     * Собирает метрики по каждому обогатителю.
+     * Полностью реактивная реализация без блокировок.
      *
      * @param basePrompt базовый промпт
      * @param context    контекст обогащения
-     * @return обогащенный промпт
+     * @return обогащенный промпт в Mono
      */
-    public String enrich(String basePrompt, EnrichmentContext context) {
+    public Mono<String> enrichReactive(String basePrompt, EnrichmentContext context) {
         if (basePrompt == null || basePrompt.isBlank()) {
             log.warn("Empty base prompt provided, skipping enrichment");
-            return basePrompt;
+            return Mono.justOrEmpty(basePrompt);
         }
 
         if (context == null) {
             log.debug("No enrichment context provided, returning base prompt");
-            return basePrompt;
+            return Mono.just(basePrompt);
         }
 
-        String enrichedPrompt = basePrompt;
+        // Начинаем с базового промпта и последовательно применяем enrichers
+        Mono<String> result = Mono.just(basePrompt);
 
         for (PromptEnricher enricher : enrichers) {
             if (enricher.canEnrich(context)) {
-                String enricherName = enricher.getClass().getSimpleName();
-                Instant start = Instant.now();
-                int inputLength = enrichedPrompt.length();
-                Map<String, Object> additionalMetrics = new HashMap<>();
+                result = result.flatMap(prompt -> applyEnricher(prompt, context, enricher));
+            }
+        }
 
-                try {
-                    String before = enrichedPrompt;
-                    enrichedPrompt = enricher.enrich(enrichedPrompt, context).block();
+        return result;
+    }
+
+    /**
+     * Применяет один enricher к промпту с метриками.
+     */
+    private Mono<String> applyEnricher(String prompt, EnrichmentContext context, PromptEnricher enricher) {
+        String enricherName = enricher.getClass().getSimpleName();
+        Instant start = Instant.now();
+        int inputLength = prompt.length();
+
+        return enricher.enrich(prompt, context)
+                .map(enriched -> {
                     Duration executionTime = Duration.between(start, Instant.now());
 
-                    if (enrichedPrompt != null && !enrichedPrompt.equals(before)) {
-                        int addedChars = enrichedPrompt.length() - before.length();
-                        log.debug("Enriched prompt with {}: +{} chars in {}ms",
-                                enricherName, addedChars, executionTime.toMillis());
+                    if (enriched != null && !enriched.equals(prompt)) {
+                        int addedChars = enriched.length() - prompt.length();
+                        log.debug("Enriched prompt with {}: +{} chars in {}ms", enricherName, addedChars, executionTime.toMillis());
 
-                        // Добавляем специфичные метрики
+                        Map<String, Object> additionalMetrics = new HashMap<>();
                         additionalMetrics.put("addedChars", addedChars);
                         additionalMetrics.put("enricherType", enricherName);
 
-                        // Записываем успешные метрики
                         metricsCollector.recordSuccess(
                                 enricherName,
                                 inputLength,
-                                enrichedPrompt.length(),
+                                enriched.length(),
                                 executionTime,
                                 additionalMetrics
                         );
                     }
-                } catch (Exception e) {
+                    return enriched;
+                })
+                .onErrorResume(e -> {
                     Duration executionTime = Duration.between(start, Instant.now());
                     log.error("Error enriching with {}: {}", enricherName, e.getMessage());
-
-                    // Записываем метрики ошибки
                     metricsCollector.recordError(enricherName, e.getMessage(), executionTime);
-                }
-            }
-        }
-
-        return enrichedPrompt;
+                    // Возвращаем исходный промпт при ошибке
+                    return Mono.just(prompt);
+                })
+                .switchIfEmpty(Mono.just(prompt));
     }
 
     /**
      * Асинхронная версия обогащения промпта с метриками.
+     * Алиас для enrichReactive для удобства.
      *
      * @param basePrompt базовый промпт
      * @param context    контекст обогащения
      * @return обогащенный промпт в Mono
      */
     public Mono<String> enrichAsync(String basePrompt, EnrichmentContext context) {
-        return Mono.fromCallable(() -> enrich(basePrompt, context));
+        return enrichReactive(basePrompt, context);
     }
 
     /**
      * Асинхронная версия с детальными метриками.
+     * Полностью реактивная реализация.
      *
      * @param basePrompt базовый промпт
      * @param context    контекст обогащения
      * @return EnrichmentResult с промптом и метриками
      */
     public Mono<EnrichmentResult> enrichWithMetrics(String basePrompt, EnrichmentContext context) {
-        return Mono.fromCallable(() -> {
-            if (basePrompt == null || basePrompt.isBlank()) {
-                return EnrichmentResult.empty(basePrompt);
+        if (basePrompt == null || basePrompt.isBlank()) {
+            return Mono.just(EnrichmentResult.empty(basePrompt));
+        }
+
+        if (context == null) {
+            return Mono.just(EnrichmentResult.empty(basePrompt));
+        }
+
+        Instant totalStart = Instant.now();
+        Map<String, EnrichmentMetrics> enricherMetrics = new HashMap<>();
+
+        // Используем аккумулятор для сбора метрик
+        Mono<String> result = Mono.just(basePrompt);
+
+        for (PromptEnricher enricher : enrichers) {
+            if (enricher.canEnrich(context)) {
+                result = result.flatMap(prompt ->
+                        applyEnricherWithMetrics(prompt, context, enricher, enricherMetrics));
             }
+        }
 
-            if (context == null) {
-                return EnrichmentResult.empty(basePrompt);
-            }
-
-            String enrichedPrompt = basePrompt;
-            Map<String, EnrichmentMetrics> enricherMetrics = new HashMap<>();
-            Instant totalStart = Instant.now();
-
-            for (PromptEnricher enricher : enrichers) {
-                if (enricher.canEnrich(context)) {
-                    String enricherName = enricher.getClass().getSimpleName();
-                    Instant start = Instant.now();
-                    int inputLength = enrichedPrompt.length();
-                    Map<String, Object> additionalMetrics = new HashMap<>();
-
-                    try {
-                        String before = enrichedPrompt;
-                        enrichedPrompt = enricher.enrich(enrichedPrompt, context).block();
-                        Duration executionTime = Duration.between(start, Instant.now());
-
-                        if (enrichedPrompt != null && !enrichedPrompt.equals(before)) {
-                            int addedChars = enrichedPrompt.length() - before.length();
-                            additionalMetrics.put("addedChars", addedChars);
-                            additionalMetrics.put("enricherType", enricherName);
-
-                            EnrichmentMetrics metrics = EnrichmentMetrics.success(
-                                    enricherName, inputLength, enrichedPrompt.length(),
-                                    executionTime, additionalMetrics);
-                            enricherMetrics.put(enricherName, metrics);
-                            metricsCollector.record(metrics);
-                        }
-                    } catch (Exception e) {
-                        Duration executionTime = Duration.between(start, Instant.now());
-                        EnrichmentMetrics metrics = EnrichmentMetrics.error(
-                                enricherName, e.getMessage(), executionTime);
-                        enricherMetrics.put(enricherName, metrics);
-                        metricsCollector.record(metrics);
-                    }
-                }
-            }
-
+        return result.map(enriched -> {
             Duration totalTime = Duration.between(totalStart, Instant.now());
             double overallQualityScore = calculateOverallQualityScore(enricherMetrics);
 
             return EnrichmentResult.builder()
                     .originalPrompt(basePrompt)
-                    .enrichedPrompt(enrichedPrompt)
-                    .enricherMetrics(enricherMetrics)
+                    .enrichedPrompt(enriched)
+                    .enricherMetrics(new HashMap<>(enricherMetrics))
                     .totalEnrichmentTime(totalTime)
                     .overallQualityScore(overallQualityScore)
                     .enrichersApplied(enricherMetrics.size())
                     .build();
         });
+    }
+
+    /**
+     * Применяет enricher с записью метрик в Map.
+     */
+    private Mono<String> applyEnricherWithMetrics(
+            String prompt,
+            EnrichmentContext context,
+            PromptEnricher enricher,
+            Map<String, EnrichmentMetrics> enricherMetrics) {
+
+        String enricherName = enricher.getClass().getSimpleName();
+        Instant start = Instant.now();
+        int inputLength = prompt.length();
+
+        return enricher.enrich(prompt, context)
+                .map(enriched -> {
+                    Duration executionTime = Duration.between(start, Instant.now());
+
+                    if (enriched != null && !enriched.equals(prompt)) {
+                        int addedChars = enriched.length() - prompt.length();
+                        Map<String, Object> additionalMetrics = new HashMap<>();
+                        additionalMetrics.put("addedChars", addedChars);
+                        additionalMetrics.put("enricherType", enricherName);
+
+                        EnrichmentMetrics metrics = EnrichmentMetrics.success(
+                                enricherName, inputLength, enriched.length(),
+                                executionTime, additionalMetrics);
+                        enricherMetrics.put(enricherName, metrics);
+                        metricsCollector.record(metrics);
+                    }
+                    return enriched;
+                })
+                .onErrorResume(e -> {
+                    Duration executionTime = Duration.between(start, Instant.now());
+                    EnrichmentMetrics metrics = EnrichmentMetrics.error(
+                            enricherName, e.getMessage(), executionTime);
+                    enricherMetrics.put(enricherName, metrics);
+                    metricsCollector.record(metrics);
+                    return Mono.just(prompt);
+                })
+                .switchIfEmpty(Mono.just(prompt));
     }
 
     /**

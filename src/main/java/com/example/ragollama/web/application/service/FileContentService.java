@@ -24,16 +24,6 @@ public class FileContentService {
 
     private final FileMetadataRepository fileMetadataRepository;
 
-    @Deprecated
-    public Mono<String> getAggregatedContent(List<UUID> fileIds) {
-        if (fileIds == null || fileIds.isEmpty()) {
-            return Mono.empty();
-        }
-        return getDocuments(fileIds)
-                .map(doc -> formatFileContent((String) doc.getMetadata().get("file_name"), doc.getText()))
-                .collect(Collectors.joining("\n\n---\n\n"));
-    }
-
     public Flux<Document> getDocuments(List<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return Flux.empty();
@@ -76,10 +66,6 @@ public class FileContentService {
                 throw new RuntimeException("Ошибка чтения файла: " + path.getFileName(), e);
             }
         }).subscribeOn(Schedulers.boundedElastic());
-    }
-
-    private String formatFileContent(String fileName, String content) {
-        return String.format("<document name=\"%s\">\n%s\n</document>", fileName, content);
     }
 
     private String getCurrentUsername() {

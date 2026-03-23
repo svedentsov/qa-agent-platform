@@ -1,6 +1,7 @@
 package com.example.ragollama.tms.agent.skills;
 
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
+import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.tools.AgentTool;
 import com.example.ragollama.tms.agent.tools.TestCaseLoaderTool;
 import com.example.ragollama.tms.domain.testcase.entity.TestCase;
@@ -21,11 +22,12 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.Result> {
+public class ReviewSkill implements AgentSkill<ReviewSkill.Context> {
 
     public static final String NAME = "review";
 
     private final UnifiedLlmClient llmClient;
+    private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
     public String getName() {
@@ -43,11 +45,11 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         // Проверяем наличие необходимых инструментов
         Set<String> missing = getMissingTools(tools);
         if (!missing.isEmpty()) {
-            return Mono.just(Result.error("Missing required tools: " + missing));
+            return Mono.just(AgentSkillResult.failure(NAME, "Missing required tools: " + missing));
         }
 
         TestCaseLoaderTool loaderTool = (TestCaseLoaderTool) tools.get(TestCaseLoaderTool.NAME);
@@ -56,7 +58,7 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
         return loaderTool.execute(TestCaseLoaderTool.Input.single(context.testCaseId()))
                 .flatMap(output -> {
                     if (!output.success()) {
-                        return Mono.just(Result.error(output.error()));
+                        return Mono.just(AgentSkillResult.failure(NAME, output.error()));
                     }
 
                     TestCase testCase = output.testCase();
@@ -67,7 +69,7 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
     /**
      * Выполняет ревью тест-кейса через LLM.
      */
-    private Mono<Result> performReview(TestCase testCase, Context context) {
+    private Mono<AgentSkillResult> performReview(TestCase testCase, Context context) {
         String prompt = buildReviewPrompt(testCase, context);
 
         return llmClient.call(prompt)
@@ -75,7 +77,7 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
                 .map(review -> buildResult(testCase, review))
                 .onErrorResume(e -> {
                     log.warn("Review failed for test case {}", testCase.getId(), e);
-                    return Mono.just(Result.error("Review failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Review failed: " + e.getMessage()));
                 });
     }
 
@@ -146,26 +148,21 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
         Map<String, Object> result = new HashMap<>();
 
         try {
-            // Извлекаем JSON из ответа
-            String json = response;
-            if (json.contains("```json")) {
-                json = json.substring(json.indexOf("```json") + 7, json.lastIndexOf("```"));
-            } else if (json.contains("```")) {
-                json = json.substring(json.indexOf("```") + 3, json.lastIndexOf("```"));
+            String json = jsonExtractorUtil.extractJsonBlock(response);
+            if (json.isEmpty()) {
+                json = response;
             }
 
-            // Парсим основные поля
-            result.put("qualityScore", extractInt(json, "qualityScore", 0));
-            result.put("overallAssessment", extractString(json, "overallAssessment", ""));
-            result.put("issuesCount", extractInt(json, "issuesCount", 0));
-            result.put("criticalIssuesCount", extractInt(json, "criticalIssuesCount", 0));
+            result.put("qualityScore", jsonExtractorUtil.extractInt(json, "qualityScore", 0));
+            result.put("overallAssessment", jsonExtractorUtil.extractString(json, "overallAssessment", ""));
+            result.put("issuesCount", jsonExtractorUtil.extractInt(json, "issuesCount", 0));
+            result.put("criticalIssuesCount", jsonExtractorUtil.extractInt(json, "criticalIssuesCount", 0));
 
-            // Определяем категорию качества
             int score = (int) result.get("qualityScore");
             result.put("qualityCategory", determineQualityCategory(score));
 
         } catch (Exception e) {
-            log.warn("Failed to parse review result", e);
+            log.warn("Ошибка парсинга результата ревью", e);
             result.put("qualityScore", 0);
             result.put("error", e.getMessage());
         }
@@ -176,18 +173,16 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
     /**
      * Строит финальный результат.
      */
-    private Result buildResult(TestCase testCase, Map<String, Object> review) {
-        return new Result(
-                true,
-                null,
-                testCase.getId(),
-                testCase.getTitle(),
-                (int) review.getOrDefault("qualityScore", 0),
-                (String) review.getOrDefault("qualityCategory", "NEEDS_WORK"),
-                (String) review.getOrDefault("overallAssessment", ""),
-                review,
-                generateRecommendations(review)
-        );
+    private AgentSkillResult buildResult(TestCase testCase, Map<String, Object> review) {
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCaseId", testCase.getId(),
+                "testCaseTitle", testCase.getTitle(),
+                "qualityScore", review.getOrDefault("qualityScore", 0),
+                "qualityCategory", review.getOrDefault("qualityCategory", "NEEDS_WORK"),
+                "overallAssessment", review.getOrDefault("overallAssessment", ""),
+                "details", review,
+                "recommendations", generateRecommendations(review)
+        ));
     }
 
     /**
@@ -230,42 +225,7 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
         return stepsJson.toString();
     }
 
-    private int extractInt(String json, String key, int defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start += pattern.length();
-            while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\n')) {
-                start++;
-            }
-            int end = start;
-            while (end < json.length() && Character.isDigit(json.charAt(end))) {
-                end++;
-            }
-            return Integer.parseInt(json.substring(start, end));
-        } catch (Exception e) {
-            return defaultValue;
-        }
-    }
-
-    private String extractString(String json, String key, String defaultValue) {
-        try {
-            String pattern = "\"" + key + "\":";
-            int start = json.indexOf(pattern);
-            if (start < 0) return defaultValue;
-            start = json.indexOf("\"", start + pattern.length());
-            if (start < 0) return defaultValue;
-            start++;
-            int end = json.indexOf("\"", start);
-            if (end < 0) return defaultValue;
-            return json.substring(start, end);
-        } catch (Exception e) {
-            return defaultValue;
-        }
-    }
-
-    // ==================== Context & Result ====================
+    // ==================== Context ====================
 
     /**
      * Контекст выполнения ревью.
@@ -285,38 +245,6 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context, ReviewSkill.
 
         public static Context detailed(UUID testCaseId) {
             return new Context(testCaseId, null, true);
-        }
-    }
-
-    /**
-     * Результат ревью.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            UUID testCaseId,
-            String testCaseTitle,
-            int qualityScore,
-            String qualityCategory,
-            String overallAssessment,
-            Map<String, Object> details,
-            List<String> recommendations
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, null, null, 0, "ERROR", error, Map.of(), List.of());
-        }
-
-        public boolean isExcellent() {
-            return "EXCELLENT".equals(qualityCategory);
-        }
-
-        public boolean needsImprovement() {
-            return qualityScore < 70;
-        }
-
-        public boolean hasCriticalIssues() {
-            return details.containsKey("criticalIssuesCount")
-                    && (int) details.get("criticalIssuesCount") > 0;
         }
     }
 }

@@ -2,19 +2,21 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.TmsAnalysisAgent;
+import com.example.ragollama.tms.agent.api.controller.AbstractAgentController;
 import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
 import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.agent.application.service.AgentExecutionService;
+import com.example.ragollama.tms.agent.domain.model.AgentType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -24,12 +26,12 @@ import java.util.UUID;
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/tms/agents")
-@RequiredArgsConstructor
 @Tag(name = "Test Case Analysis", description = "API для анализа тест-кейсов")
-public class TestCaseAnalysisController {
+public class TestCaseAnalysisController extends AbstractAgentController {
 
-    private final TmsAnalysisAgent analysisAgent;
-    private final AgentContextBuilder contextBuilder;
+    public TestCaseAnalysisController(AgentExecutionService agentExecutionService, AgentContextBuilder contextBuilder) {
+        super(agentExecutionService, contextBuilder);
+    }
 
     // ==================== Generic Analysis ====================
 
@@ -43,10 +45,14 @@ public class TestCaseAnalysisController {
                 request.testCaseId(),
                 request.input() != null ? request.input().get("mode") : "AUTO");
 
-        AgentContext context = buildContext(request);
+        AgentContext context = contextBuilder.forTestCaseAnalysis(
+                request.testCaseId(),
+                request.input() != null ? (String) request.input().get("mode") : null,
+                request.input() != null ? (String) request.input().get("analysisType") : null,
+                request.input()
+        );
 
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     // ==================== Priority Analysis ====================
@@ -59,15 +65,13 @@ public class TestCaseAnalysisController {
 
         log.info("Priority analysis for testCase: {}", testCaseId);
 
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", testCaseId)
-                .input("mode", "SINGLE")
-                .input("analysisType", "PriorityAnalysisSkill")
-                .input("projectContext", projectContext)
-                .build();
+        Map<String, Object> additionalParams = projectContext != null 
+                ? Map.of("projectContext", projectContext) 
+                : null;
 
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        AgentContext context = contextBuilder.forTestCaseAnalysis(testCaseId, "SINGLE", "PriorityAnalysisSkill", additionalParams);
+
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     // ==================== Review ====================
@@ -80,15 +84,13 @@ public class TestCaseAnalysisController {
 
         log.info("Review for testCase: {}", testCaseId);
 
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", testCaseId)
-                .input("requirements", requirements)
-                .input("mode", "SINGLE")
-                .input("analysisType", "ReviewSkill")
-                .build();
+        Map<String, Object> additionalParams = requirements != null 
+                ? Map.of("requirements", requirements) 
+                : null;
 
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        AgentContext context = contextBuilder.forTestCaseAnalysis(testCaseId, "SINGLE", "ReviewSkill", additionalParams);
+
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     // ==================== Smart Tagging ====================
@@ -101,15 +103,13 @@ public class TestCaseAnalysisController {
 
         log.info("Tagging for testCase: {}", testCaseId);
 
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", testCaseId)
-                .input("mode", "SINGLE")
-                .input("analysisType", "SmartTaggingSkill")
-                .input("existingTags", existingTags)
-                .build();
+        Map<String, Object> additionalParams = existingTags != null 
+                ? Map.of("existingTags", existingTags) 
+                : null;
 
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        AgentContext context = contextBuilder.forTestCaseAnalysis(testCaseId, "SINGLE", "SmartTaggingSkill", additionalParams);
+
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     // ==================== Requirement Tracing ====================
@@ -121,19 +121,16 @@ public class TestCaseAnalysisController {
 
         log.info("Executing requirement-tracer for testCaseId: {}", request.testCaseId());
 
-        AgentContext.Builder contextBuilder = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId())
-                .input("mode", "AUTO");
+        AgentContext context = contextBuilder.forWorkflowExecution(
+                request.testCaseId(),
+                request.projectId(),
+                "AUTO",
+                request.input() != null && request.input().get("requirements") != null 
+                        ? Map.of("requirements", request.input().get("requirements")) 
+                        : null
+        );
 
-        if (request.input() != null && request.input().get("requirements") != null) {
-            contextBuilder.input("requirements", request.input().get("requirements"));
-        }
-
-        AgentContext context = contextBuilder.build();
-
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TRACEABILITY.getName(), context);
     }
 
     // ==================== Test Case Specific Endpoints ====================
@@ -144,9 +141,7 @@ public class TestCaseAnalysisController {
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = contextBuilder.forTestCase(id);
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
 
     @PostMapping("/test-cases/{id}/priority")
@@ -155,9 +150,7 @@ public class TestCaseAnalysisController {
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = contextBuilder.forTestCase(id);
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
 
     @PostMapping("/test-cases/{id}/tags")
@@ -166,9 +159,7 @@ public class TestCaseAnalysisController {
             @PathVariable UUID id,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
-        AgentContext context = contextBuilder.forTestCase(id);
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
 
     @PostMapping("/test-cases/{id}/dependencies")
@@ -179,21 +170,6 @@ public class TestCaseAnalysisController {
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
 
         AgentContext context = contextBuilder.forDependencyAnalysis(id, relatedTestCaseIds);
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
-    }
-
-    // ==================== Helper Methods ====================
-
-    private AgentContext buildContext(AgentExecutionRequest request) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId());
-
-        if (request.input() != null) {
-            request.input().forEach(builder::input);
-        }
-
-        return builder.build();
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 }

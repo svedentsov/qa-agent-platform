@@ -101,8 +101,7 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
                 .flatMap(link -> loadDocumentContent(link.getTargetEntityId()))
                 .doOnNext(doc -> log.debug("Загружен документ: {}{}", doc.getMetadata().get("file_name"), titleInfo))
                 .onErrorResume(e -> {
-                    log.warn("Не удалось загрузить некоторые файлы для тест-кейса {}{}: {}",
-                            testCaseId, titleInfo, e.getMessage());
+                    log.warn("Не удалось загрузить некоторые файлы для тест-кейса {}{}: {}", testCaseId, titleInfo, e.getMessage());
                     return Flux.empty();
                 });
     }
@@ -115,8 +114,7 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
      */
     public Mono<Document> loadDocumentContent(UUID documentRegistryId) {
         return documentRegistryRepository.findById(documentRegistryId)
-                .switchIfEmpty(Mono.fromRunnable(() ->
-                        log.warn("Документ с ID {} не найден в document_registry", documentRegistryId)))
+                .switchIfEmpty(Mono.fromRunnable(() -> log.warn("Документ с ID {} не найден в document_registry", documentRegistryId)))
                 .flatMap(this::resolveDocumentContent);
     }
 
@@ -160,8 +158,7 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
         try {
             UUID fileId = UUID.fromString(doc.getExternalId());
             return fileMetadataRepository.findById(fileId)
-                    .switchIfEmpty(Mono.fromRunnable(() ->
-                            log.warn("Файл с ID {} не найден в file_metadata", fileId)))
+                    .switchIfEmpty(Mono.fromRunnable(() -> log.warn("Файл с ID {} не найден в file_metadata", fileId)))
                     .flatMap(this::readFileContent)
                     .map(content -> createDocument(doc, content));
         } catch (IllegalArgumentException e) {

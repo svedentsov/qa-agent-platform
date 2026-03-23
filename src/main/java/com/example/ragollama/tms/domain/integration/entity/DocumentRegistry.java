@@ -31,7 +31,7 @@ public class DocumentRegistry {
     // === Идентификация ===
 
     /**
-     * ID во внешней системе (Confluence page ID, Jira key, etc.)
+     * ID во внешней системе (Confluence page ID, etc.)
      */
     @Column("external_id")
     private String externalId;
@@ -142,8 +142,6 @@ public class DocumentRegistry {
      * Системы-источники документов
      */
     public enum SourceSystem {
-        CONFLUENCE,         // Confluence
-        JIRA,               // Jira
         GIT,                // Git репозиторий
         FILE,               // Загруженный файл
         MANUAL,             // Ручной ввод

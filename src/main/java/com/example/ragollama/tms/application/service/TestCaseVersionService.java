@@ -34,8 +34,7 @@ public class TestCaseVersionService {
 
     public Mono<TestCaseVersion> getVersion(UUID testCaseId, Integer versionNumber) {
         return versionRepository.findByTestCaseIdAndVersionNumber(testCaseId, versionNumber)
-                .switchIfEmpty(Mono.error(new NotFoundException(
-                        "Версия " + versionNumber + " не найдена для тест-кейса " + testCaseId)));
+                .switchIfEmpty(Mono.error(new NotFoundException("Версия " + versionNumber + " не найдена для тест-кейса " + testCaseId)));
     }
 
     public Mono<TestCaseVersion> getLatestVersion(UUID testCaseId) {

@@ -21,7 +21,7 @@ import java.util.*;
  */
 @Slf4j
 @Component
-public class TrendAnalysisSkill implements AgentSkill<TrendAnalysisSkill.Context, TrendAnalysisSkill.Result> {
+public class TrendAnalysisSkill implements AgentSkill<TrendAnalysisSkill.Context> {
 
     public static final String NAME = "trend-analysis";
 
@@ -41,15 +41,15 @@ public class TrendAnalysisSkill implements AgentSkill<TrendAnalysisSkill.Context
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         if (context.testRuns() == null || context.testRuns().isEmpty()) {
-            return Mono.just(Result.error("No test runs provided for trend analysis"));
+            return Mono.just(AgentSkillResult.failure(NAME, "No test runs provided for trend analysis"));
         }
 
         return analyzeTrends(context);
     }
 
-    private Mono<Result> analyzeTrends(Context context) {
+    private Mono<AgentSkillResult> analyzeTrends(Context context) {
         List<Map<String, Object>> runs = context.testRuns();
         Map<String, Object> analysis = new LinkedHashMap<>();
 
@@ -86,18 +86,16 @@ public class TrendAnalysisSkill implements AgentSkill<TrendAnalysisSkill.Context
         analysis.put("totalRuns", runs.size());
         analysis.put("timeRange", context.timeRange() != null ? context.timeRange() : "CUSTOM");
 
-        return Mono.just(new Result(
-                true,
-                null,
-                analysis,
-                overallTrend,
-                (double) passRateTrend.getOrDefault("currentValue", 0.0),
-                (int) basicStats.getOrDefault("failedRuns", 0),
-                (int) basicStats.getOrDefault("passedRuns", 0),
-                failurePatterns.size(),
-                anomalies.size(),
-                recommendations
-        ));
+        return Mono.just(AgentSkillResult.success(NAME, Map.of(
+                "analysis", analysis,
+                "trendDirection", overallTrend,
+                "currentPassRate", passRateTrend.getOrDefault("currentValue", 0.0),
+                "failedRuns", basicStats.getOrDefault("failedRuns", 0),
+                "passedRuns", basicStats.getOrDefault("passedRuns", 0),
+                "patternCount", failurePatterns.size(),
+                "anomalyCount", anomalies.size(),
+                "recommendations", recommendations
+        )));
     }
 
     private Map<String, Object> calculateBasicStatistics(List<Map<String, Object>> runs) {
@@ -576,55 +574,4 @@ public class TrendAnalysisSkill implements AgentSkill<TrendAnalysisSkill.Context
         }
     }
 
-    /**
-     * Результат анализа трендов.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            Map<String, Object> analysis,
-            String trendDirection,
-            double currentPassRate,
-            int failedRuns,
-            int passedRuns,
-            int patternCount,
-            int anomalyCount,
-            List<String> recommendations
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, Map.of(), "ERROR", 0, 0, 0, 0, 0, List.of());
-        }
-
-        /**
-         * Проверяет, есть ли критические проблемы.
-         */
-        public boolean hasCriticalIssues() {
-            return "CRITICAL".equals(trendDirection) || "DECLINING".equals(trendDirection);
-        }
-
-        /**
-         * Проверяет, есть ли аномалии.
-         */
-        public boolean hasAnomalies() {
-            return anomalyCount > 0;
-        }
-
-        /**
-         * Возвращает анализ в виде Map для сериализации.
-         */
-        public Map<String, Object> toMap() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("success", success);
-            if (error != null) map.put("error", error);
-            if (analysis != null) map.put("analysis", analysis);
-            map.put("trendDirection", trendDirection);
-            map.put("currentPassRate", currentPassRate);
-            map.put("failedRuns", failedRuns);
-            map.put("passedRuns", passedRuns);
-            map.put("patternCount", patternCount);
-            map.put("anomalyCount", anomalyCount);
-            map.put("recommendations", recommendations);
-            return map;
-        }
-    }
 }

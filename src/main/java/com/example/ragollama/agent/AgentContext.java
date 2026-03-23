@@ -5,16 +5,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-public record AgentContext(
-        UUID sessionId,
-        Map<String, Object> payload
-) {
+public record AgentContext(UUID sessionId, String traceId, Map<String, Object> payload) {
+
     public AgentContext(Map<String, Object> payload) {
-        this(null, payload);
+        this(null, null, payload);
     }
 
     public AgentContext withSessionId(UUID sessionId) {
-        return new AgentContext(sessionId, this.payload);
+        return new AgentContext(sessionId, this.traceId, this.payload);
+    }
+
+    public AgentContext withTraceId(String traceId) {
+        return new AgentContext(this.sessionId, traceId, this.payload);
     }
 
     public static Builder builder() {
@@ -52,10 +54,16 @@ public record AgentContext(
 
     public static class Builder {
         private UUID sessionId;
+        private String traceId;
         private Map<String, Object> payload = new HashMap<>();
 
         public Builder sessionId(UUID sessionId) {
             this.sessionId = sessionId;
+            return this;
+        }
+
+        public Builder traceId(String traceId) {
+            this.traceId = traceId;
             return this;
         }
 
@@ -89,7 +97,7 @@ public record AgentContext(
         }
 
         public AgentContext build() {
-            return new AgentContext(sessionId, payload);
+            return new AgentContext(sessionId, traceId, payload);
         }
     }
 }

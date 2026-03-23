@@ -1,4 +1,4 @@
-package com.example.ragollama.tms.api.controller;
+package com.example.ragollama.tms.agent.api.controller;
 
 import com.example.ragollama.agent.AgentResult;
 import lombok.extern.slf4j.Slf4j;

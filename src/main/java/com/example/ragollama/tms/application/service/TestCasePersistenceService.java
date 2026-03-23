@@ -1,5 +1,7 @@
 package com.example.ragollama.tms.application.service;
 
+import com.example.ragollama.tms.agent.support.AgentMdcContext;
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.api.dto.TestCaseStep;
 import com.example.ragollama.tms.domain.testcase.entity.TestCase;
 import com.example.ragollama.tms.domain.testcase.model.Priority;
@@ -86,8 +88,8 @@ public class TestCasePersistenceService {
                 .sourceId(sourceId)
                 .title(item.title())
                 .description(item.description())
-                .type(parseTestType(item.type()))
-                .priority(parsePriority(item.priority()))
+                .type(TestCaseParsingUtil.parseTestType(item.type()))
+                .priority(TestCaseParsingUtil.parsePriority(item.priority()))
                 .status(TestCaseStatus.DRAFT)
                 .stepsJson(Json.of("[]"))
                 .expectedResult("")
@@ -97,8 +99,10 @@ public class TestCasePersistenceService {
                 .build();
 
         return testCaseRepository.save(testCase)
-                .doOnSuccess(saved -> log.info("✓ Сохранён черновик: '{}' [{}]", saved.getTitle(), saved.getPriority()))
-                .doOnError(e -> log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage()));
+                .doOnEach(AgentMdcContext.logOnNext(saved ->
+                        log.info("✓ Сохранён черновик: '{}' [{}]", saved.getTitle(), saved.getPriority())))
+                .doOnEach(AgentMdcContext.logOnError(e ->
+                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage())));
     }
 
     /**
@@ -173,8 +177,8 @@ public class TestCasePersistenceService {
                 .sourceId(sourceId)
                 .title(item.title())
                 .description(item.description())
-                .type(parseTestType(item.type()))
-                .priority(parsePriority(item.priority()))
+                .type(TestCaseParsingUtil.parseTestType(item.type()))
+                .priority(TestCaseParsingUtil.parsePriority(item.priority()))
                 .status(TestCaseStatus.DRAFT)
                 .stepsJson(Json.of("[]"))
                 .expectedResult("")
@@ -187,9 +191,10 @@ public class TestCasePersistenceService {
                 .build();
 
         return testCaseRepository.save(testCase)
-                .doOnSuccess(saved -> log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
-                        saved.getTitle(), saved.getPriority(), inputTokens, outputTokens, generationDurationMs))
-                .doOnError(e -> log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage()));
+                .doOnEach(AgentMdcContext.logOnNext(saved ->
+                        log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)", saved.getTitle(), saved.getPriority(), inputTokens, outputTokens, generationDurationMs)))
+                .doOnEach(AgentMdcContext.logOnError(e ->
+                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage())));
     }
 
     /**
@@ -247,30 +252,6 @@ public class TestCasePersistenceService {
         return testCaseRepository.saveAll(testCases)
                 .collectList()
                 .doOnNext(saved -> log.info("Сохранено {} тест-кейсов", saved.size()));
-    }
-
-    // ==================== Parsing Helpers ====================
-
-    private Priority parsePriority(String priority) {
-        if (priority == null) {
-            return Priority.MEDIUM;
-        }
-        try {
-            return Priority.valueOf(priority.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return Priority.MEDIUM;
-        }
-    }
-
-    private TestType parseTestType(String type) {
-        if (type == null) {
-            return TestType.POSITIVE;
-        }
-        try {
-            return TestType.valueOf(type.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return TestType.POSITIVE;
-        }
     }
 
     // ==================== Detail & Enrichment Methods ====================
@@ -381,10 +362,11 @@ public class TestCasePersistenceService {
                     .build();
 
             return testCaseRepository.save(testCase)
-                    .doOnSuccess(saved -> log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
-                            saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs))
-                    .doOnError(e -> log.error("✗ Ошибка сохранения тест-кейса '{}': {}",
-                            data.title(), e.getMessage()));
+                    .doOnEach(AgentMdcContext.logOnNext(saved ->
+                            log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
+                                    saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs)))
+                    .doOnEach(AgentMdcContext.logOnError(e ->
+                            log.error("✗ Ошибка сохранения тест-кейса '{}': {}", data.title(), e.getMessage())));
 
         } catch (JsonProcessingException e) {
             log.error("Ошибка сериализации JSON: {}", e.getMessage());
@@ -494,9 +476,11 @@ public class TestCasePersistenceService {
                     return testCase;
                 })
                 .flatMap(testCaseRepository::save)
-                .doOnSuccess(saved -> log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)",
-                        saved.getTitle(), inputTokens, outputTokens, generationDurationMs))
-                .doOnError(e -> log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage()));
+                .doOnEach(AgentMdcContext.logOnNext(saved ->
+                        log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)",
+                                saved.getTitle(), inputTokens, outputTokens, generationDurationMs)))
+                .doOnEach(AgentMdcContext.logOnError(e ->
+                        log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage())));
     }
 
     /**

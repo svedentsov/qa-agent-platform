@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.application.service;
 
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationRequest;
 import com.example.ragollama.tms.api.dto.BulkOperationDto.BulkOperationResponse;
 import com.example.ragollama.tms.domain.integration.entity.TestCaseBulkOperation;
@@ -67,9 +68,10 @@ public class BulkOperationService {
             Map<String, Object> config
     ) {
         List<UUID> targetIds = Arrays.asList(operation.getTargetIds());
+        String userId = operation.getUserId();
 
         return Flux.fromIterable(targetIds)
-                .flatMap(testCaseId -> processSingleBulkItem(testCaseId, operation.getOperationType(), config))
+                .flatMap(testCaseId -> processSingleBulkItem(testCaseId, operation.getOperationType(), config, userId))
                 .collectList()
                 .flatMap(results -> {
                     int successCount = (int) results.stream().filter(r -> r).count();
@@ -93,7 +95,8 @@ public class BulkOperationService {
     private Mono<Boolean> processSingleBulkItem(
             UUID testCaseId,
             TestCaseBulkOperation.OperationType operationType,
-            Map<String, Object> config
+            Map<String, Object> config,
+            String userId
     ) {
         return testCaseRepository.findById(testCaseId)
                 .flatMap(testCase -> {
@@ -103,13 +106,14 @@ public class BulkOperationService {
                                 testCase.setStatus(TestCaseStatus.valueOf((String) config.get("status")));
                                 break;
                             case PRIORITY_CHANGE:
-                                testCase.setPriority(Priority.valueOf((String) config.get("priority")));
+                                testCase.setPriority(TestCaseParsingUtil.parsePriority((String) config.get("priority")));
                                 break;
                             case TYPE_CHANGE:
-                                testCase.setType(TestType.valueOf((String) config.get("type")));
+                                testCase.setType(TestCaseParsingUtil.parseTestType((String) config.get("type")));
                                 break;
                             case DELETE:
-                                return testCaseRepository.delete(testCase).thenReturn(true);
+                                return testCaseRepository.delete(testCase)
+                                        .thenReturn(true);
                             case ARCHIVE:
                                 testCase.setStatus(TestCaseStatus.ARCHIVED);
                                 break;
@@ -119,7 +123,8 @@ public class BulkOperationService {
                             default:
                                 return Mono.just(false);
                         }
-                        return testCaseRepository.save(testCase).thenReturn(true);
+                        return testCaseRepository.save(testCase)
+                                .thenReturn(true);
                     } catch (Exception e) {
                         log.error("Error processing bulk operation for test case {}", testCaseId, e);
                         return Mono.just(false);

@@ -28,7 +28,7 @@ import java.util.Set;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, SmartTaggingSkill.Result> {
+public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context> {
 
     public static final String NAME = "smart-tagging";
 
@@ -61,14 +61,14 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return generateTags(context);
     }
 
     /**
      * Генерирует теги через LLM.
      */
-    private Mono<Result> generateTags(Context context) {
+    private Mono<AgentSkillResult> generateTags(Context context) {
         String prompt = buildPrompt(context);
 
         return llmClient.callForJson(prompt, ModelCapability.BALANCED)
@@ -76,7 +76,7 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
                 .map(tags -> buildResult(tags, context))
                 .onErrorResume(e -> {
                     log.warn("Smart tagging failed", e);
-                    return Mono.just(Result.error("Tagging failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Tagging failed: " + e.getMessage()));
                 });
     }
 
@@ -150,7 +150,7 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
      * Строит финальный результат.
      */
     @SuppressWarnings("unchecked")
-    private Result buildResult(Map<String, Object> tags, Context context) {
+    private AgentSkillResult buildResult(Map<String, Object> tags, Context context) {
         List<String> suggestedTags = (List<String>) tags.getOrDefault("suggestedTags", List.of());
         Map<String, String> categories = (Map<String, String>) tags.getOrDefault("categories", Map.of());
         double confidence = tags.containsKey("confidence")
@@ -170,18 +170,16 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
         // Определяем категорию теста
         String testCategory = determineTestCategory(categories, suggestedTags);
 
-        return new Result(
-                true,
-                null,
-                context.testCaseId(),
-                suggestedTags,
-                newTags,
-                categories,
-                testCategory,
-                confidence,
-                reasoning,
-                generateSummary(suggestedTags.size(), newTags.size())
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCaseId", context.testCaseId(),
+                "suggestedTags", suggestedTags,
+                "newTags", newTags,
+                "categories", categories,
+                "testCategory", testCategory,
+                "confidence", confidence,
+                "reasoning", reasoning,
+                "summary", generateSummary(suggestedTags.size(), newTags.size())
+        ));
     }
 
     /**
@@ -211,7 +209,7 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
         return String.format("Предложено %d тегов (%d новых)", totalTags, newTags);
     }
 
-    // ==================== Context & Result ====================
+    // ==================== Context ====================
 
     /**
      * Контекст тегирования.
@@ -248,54 +246,6 @@ public class SmartTaggingSkill implements AgentSkill<SmartTaggingSkill.Context, 
                 List<String> steps,
                 List<String> existingTags) {
             return new Context(testCaseId, testCaseTitle, description, steps, existingTags, true);
-        }
-    }
-
-    /**
-     * Результат тегирования.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            String testCaseId,
-            List<String> suggestedTags,
-            List<String> newTags,
-            Map<String, String> categories,
-            String testCategory,
-            double confidence,
-            String reasoning,
-            String summary
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(
-                    false, error,
-                    null, List.of(), List.of(),
-                    Map.of(), "unknown", 0, "", "Ошибка: " + error
-            );
-        }
-
-        /**
-         * Проверяет, есть ли предложенные теги.
-         */
-        public boolean hasSuggestedTags() {
-            return !suggestedTags.isEmpty();
-        }
-
-        /**
-         * Проверяет, есть ли новые теги.
-         */
-        public boolean hasNewTags() {
-            return !newTags.isEmpty();
-        }
-
-        /**
-         * Проверяет высокую уверенность.
-         */
-        public boolean isHighConfidence() {
-            return confidence >= 0.7;
         }
     }
 }

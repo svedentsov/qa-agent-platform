@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrievalSkill.Input, ChatContextRetrievalSkill.Result> {
+public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrievalSkill.Input> {
 
     public static final String NAME = "chat-context-retrieval";
 
@@ -44,7 +44,7 @@ public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrieva
     }
 
     @Override
-    public Mono<Result> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
         TestCaseLoaderTool loaderTool = (TestCaseLoaderTool) tools.get(TestCaseLoaderTool.NAME);
         StatisticsCalculatorTool statsTool = (StatisticsCalculatorTool) tools.get(StatisticsCalculatorTool.NAME);
 
@@ -52,7 +52,10 @@ public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrieva
         ContextData contextData = new ContextData();
 
         return fetchContextForIntent(intent, input, loaderTool, statsTool, contextData)
-                .map(data -> Result.of(data, "Контекст получен для интента: " + intent.name()));
+                .map(data -> AgentSkillResult.success(getName(), Map.of(
+                        "contextData", data,
+                        "message", "Контекст получен для интента: " + intent.name()
+                )));
     }
 
     /**
@@ -147,7 +150,8 @@ public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrieva
                                         data.setStatistics(statistics);
                                     }
                                     return data;
-                                });
+                                })
+                                .onErrorResume(e -> Mono.just(data));
                     }
                     return Mono.just(data);
                 });
@@ -260,15 +264,6 @@ public class ChatContextRetrievalSkill implements AgentSkill<ChatContextRetrieva
             java.util.UUID projectId,
             java.util.UUID testCaseId
     ) {
-    }
-
-    /**
-     * Результат получения контекста.
-     */
-    public record Result(ContextData contextData, String message) {
-        public static Result of(ContextData contextData, String message) {
-            return new Result(contextData, message);
-        }
     }
 
     /**

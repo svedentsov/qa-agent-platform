@@ -1,4 +1,4 @@
-package com.example.ragollama.tms.api.controller;
+package com.example.ragollama.tms.agent.api.controller;
 
 import com.example.ragollama.agent.orchestration.model.PendingApproval;
 import com.example.ragollama.tms.application.service.TestCaseApprovalService;

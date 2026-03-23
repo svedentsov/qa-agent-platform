@@ -1,6 +1,7 @@
 package com.example.ragollama.tms.application.service.merge;
 
 import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.api.dto.MergeDtos.ConflictValueDto;
 import com.example.ragollama.tms.api.dto.MergeDtos.MergeConflictDto;
 import com.example.ragollama.tms.api.dto.MergeDtos.MergeRecommendationDto;
@@ -9,6 +10,7 @@ import com.example.ragollama.tms.domain.testcase.model.Priority;
 import com.example.ragollama.tms.domain.testcase.model.TestType;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -46,13 +48,11 @@ public class MergeAnalysisParser {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(llmResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}",
-                        llmResponse.length() > 500 ? llmResponse.substring(0, 500) + "..." : llmResponse);
+                log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", llmResponse.length() > 500 ? llmResponse.substring(0, 500) + "..." : llmResponse);
                 return getDefaultResult();
             }
 
-            log.debug("Извлечённый JSON (первые 1000 символов): {}",
-                    cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
+            log.debug("Извлечённый JSON (первые 1000 символов): {}", cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
 
             Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
             });
@@ -66,8 +66,8 @@ public class MergeAnalysisParser {
             MergeAnalysisResult analysisResult = MergeAnalysisResult.builder()
                     .proposedTitle(parseString(result, "proposedTitle", "Объединённый тест-кейс"))
                     .proposedDescription(parseString(result, "proposedDescription", ""))
-                    .proposedType(parseTestType((String) result.get("proposedType")))
-                    .proposedPriority(parsePriority((String) result.get("proposedPriority")))
+                    .proposedType(TestCaseParsingUtil.parseTestType((String) result.get("proposedType")))
+                    .proposedPriority(TestCaseParsingUtil.parsePriority((String) result.get("proposedPriority")))
                     .mergedSteps(parseSteps(result.get("mergedSteps")))
                     .mergedPreconditions(parseString(result, "mergedPreconditions", ""))
                     .mergedExpectedResult(parseString(result, "mergedExpectedResult", ""))
@@ -77,10 +77,10 @@ public class MergeAnalysisParser {
                     .build();
 
             log.info("Результат парсинга: title='{}', description length={}, steps count={}, preconditions length={}",
-                    analysisResult.proposedTitle(),
-                    analysisResult.proposedDescription().length(),
-                    analysisResult.mergedSteps().size(),
-                    analysisResult.mergedPreconditions().length());
+                    analysisResult.getProposedTitle(),
+                    analysisResult.getProposedDescription().length(),
+                    analysisResult.getMergedSteps().size(),
+                    analysisResult.getMergedPreconditions().length());
 
             return analysisResult;
 
@@ -115,8 +115,7 @@ public class MergeAnalysisParser {
                 }
 
                 // Логируем каждый шаг для диагностики
-                log.debug("Парсинг шага {}: step={}, testData={}, expectedResult={}",
-                        order, stepText, extractString(m, "testData"), extractString(m, "expectedResult"));
+                log.debug("Парсинг шага {}: step={}, testData={}, expectedResult={}", order, stepText, extractString(m, "testData"), extractString(m, "expectedResult"));
 
                 steps.add(new MergedStepDto(
                         order++,
@@ -222,26 +221,6 @@ public class MergeAnalysisParser {
                 .toList();
     }
 
-    private TestType parseTestType(String value) {
-        if (value == null) return TestType.POSITIVE;
-        try {
-            return TestType.valueOf(value);
-        } catch (IllegalArgumentException e) {
-            log.debug("Неизвестный тип теста: {}", value);
-            return TestType.POSITIVE;
-        }
-    }
-
-    private Priority parsePriority(String value) {
-        if (value == null) return Priority.MEDIUM;
-        try {
-            return Priority.valueOf(value);
-        } catch (IllegalArgumentException e) {
-            log.debug("Неизвестный приоритет: {}", value);
-            return Priority.MEDIUM;
-        }
-    }
-
     private UUID parseUUID(Object obj) {
         if (obj == null) return null;
         try {
@@ -272,96 +251,27 @@ public class MergeAnalysisParser {
                 .build();
     }
 
-    // ==================== Result Record ====================
+    // ==================== Result Class ====================
 
     /**
      * Результат анализа LLM для объединения.
      */
-    public record MergeAnalysisResult(
-            String proposedTitle,
-            String proposedDescription,
-            TestType proposedType,
-            Priority proposedPriority,
-            List<MergedStepDto> mergedSteps,
-            String mergedPreconditions,
-            String mergedExpectedResult,
-            Map<String, Object> mergedTestData,
-            List<MergeConflictDto> conflicts,
-            MergeRecommendationDto recommendation
-    ) {
-        public static Builder builder() {
-            return new Builder();
-        }
-
-        public static class Builder {
-            private String proposedTitle;
-            private String proposedDescription;
-            private TestType proposedType;
-            private Priority proposedPriority;
-            private List<MergedStepDto> mergedSteps = List.of();
-            private String mergedPreconditions;
-            private String mergedExpectedResult;
-            private Map<String, Object> mergedTestData = Map.of();
-            private List<MergeConflictDto> conflicts = List.of();
-            private MergeRecommendationDto recommendation;
-
-            public Builder proposedTitle(String title) {
-                this.proposedTitle = title;
-                return this;
-            }
-
-            public Builder proposedDescription(String desc) {
-                this.proposedDescription = desc;
-                return this;
-            }
-
-            public Builder proposedType(TestType type) {
-                this.proposedType = type;
-                return this;
-            }
-
-            public Builder proposedPriority(Priority priority) {
-                this.proposedPriority = priority;
-                return this;
-            }
-
-            public Builder mergedSteps(List<MergedStepDto> steps) {
-                this.mergedSteps = steps;
-                return this;
-            }
-
-            public Builder mergedPreconditions(String preconditions) {
-                this.mergedPreconditions = preconditions;
-                return this;
-            }
-
-            public Builder mergedExpectedResult(String result) {
-                this.mergedExpectedResult = result;
-                return this;
-            }
-
-            public Builder mergedTestData(Map<String, Object> data) {
-                this.mergedTestData = data;
-                return this;
-            }
-
-            public Builder conflicts(List<MergeConflictDto> conflicts) {
-                this.conflicts = conflicts;
-                return this;
-            }
-
-            public Builder recommendation(MergeRecommendationDto rec) {
-                this.recommendation = rec;
-                return this;
-            }
-
-            public MergeAnalysisResult build() {
-                return new MergeAnalysisResult(
-                        proposedTitle, proposedDescription, proposedType, proposedPriority,
-                        mergedSteps, mergedPreconditions, mergedExpectedResult,
-                        mergedTestData, conflicts, recommendation
-                );
-            }
-        }
+    @lombok.Getter
+    @lombok.AllArgsConstructor
+    @Builder
+    public static class MergeAnalysisResult {
+        private final String proposedTitle;
+        private final String proposedDescription;
+        private final TestType proposedType;
+        private final Priority proposedPriority;
+        @Builder.Default
+        private final List<MergedStepDto> mergedSteps = List.of();
+        private final String mergedPreconditions;
+        private final String mergedExpectedResult;
+        @Builder.Default
+        private final Map<String, Object> mergedTestData = Map.of();
+        @Builder.Default
+        private final List<MergeConflictDto> conflicts = List.of();
+        private final MergeRecommendationDto recommendation;
     }
 }

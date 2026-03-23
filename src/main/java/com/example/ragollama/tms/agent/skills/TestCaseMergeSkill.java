@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context, TestCaseMergeSkill.Result> {
+public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context> {
 
     public static final String NAME = "test-case-merge";
     private static final String TEMPLATE_NAME = "test-case-merge-prompt";
@@ -69,7 +69,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         long startTime = System.currentTimeMillis();
 
         log.info("TestCaseMergeSkill: режим={}, {} тест-кейсов, projectId={}",
@@ -78,23 +78,23 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
         return validateAndExecute(context, startTime)
                 .onErrorResume(e -> {
                     log.error("TestCaseMergeSkill failed: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Merge failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Merge failed: " + e.getMessage()));
                 });
     }
 
     // ==================== Validation & Execution Flow ====================
 
-    private Mono<Result> validateAndExecute(Context context, long startTime) {
+    private Mono<AgentSkillResult> validateAndExecute(Context context, long startTime) {
         // 1. Валидация ID
         ValidationResult idValidation = validator.validateIds(context.testCaseIds());
         if (!idValidation.valid()) {
-            return Mono.just(Result.error(idValidation.errorMessage()));
+            return Mono.just(AgentSkillResult.failure(NAME, idValidation.errorMessage()));
         }
 
         // 2. Валидация опций
         ValidationResult optionsValidation = validator.validateOptions(context.options());
         if (!optionsValidation.valid()) {
-            return Mono.just(Result.error(optionsValidation.errorMessage()));
+            return Mono.just(AgentSkillResult.failure(NAME, optionsValidation.errorMessage()));
         }
 
         // 3. Загрузка данных
@@ -102,7 +102,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                 .flatMap(dataContext -> validateAndExecuteWithContext(context, dataContext, startTime));
     }
 
-    private Mono<Result> validateAndExecuteWithContext(
+    private Mono<AgentSkillResult> validateAndExecuteWithContext(
             Context context,
             MergeDataContext dataContext,
             long startTime) {
@@ -112,11 +112,11 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                 dataContext.testCases(), context.testCaseIds(), context.projectId());
 
         if (!tcValidation.valid()) {
-            return Mono.just(Result.error(tcValidation.errorMessage()));
+            return Mono.just(AgentSkillResult.failure(NAME, tcValidation.errorMessage()));
         }
 
         if (dataContext.isEmpty()) {
-            return Mono.just(Result.error("Не найдены тест-кейсы для объединения"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Не найдены тест-кейсы для объединения"));
         }
 
         // 5. Выполнение в зависимости от режима
@@ -129,22 +129,22 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
 
     // ==================== Preview Mode ====================
 
-    private Mono<Result> executePreview(
+    private Mono<AgentSkillResult> executePreview(
             MergeDataContext dataContext,
             Context context,
             long startTime) {
 
         return analyzeWithLLM(dataContext)
                 .flatMap(analysis -> responseBuilder.buildPreviewResponse(dataContext, analysis, startTime))
-                .map(preview -> new Result(
-                        true, null, preview, null, null, List.of(), 0, 0, null,
-                        System.currentTimeMillis() - startTime
-                ));
+                .map(preview -> AgentSkillResult.success(NAME, Map.of(
+                        "preview", preview,
+                        "durationMs", System.currentTimeMillis() - startTime
+                )));
     }
 
     // ==================== Execute Mode ====================
 
-    private Mono<Result> executeMerge(
+    private Mono<AgentSkillResult> executeMerge(
             MergeDataContext dataContext,
             Context context,
             long startTime) {
@@ -159,7 +159,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                 .flatMap(analysis -> executeWithAnalysis(dataContext, context, analysis, startTime));
     }
 
-    private Mono<Result> executeWithApprovedPreview(
+    private Mono<AgentSkillResult> executeWithApprovedPreview(
             MergeDataContext dataContext,
             Context context,
             long startTime) {
@@ -167,13 +167,13 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
         Optional<MergedTestCaseData> mergeDataOpt = responseBuilder.buildMergeDataFromPreview(context.approvedPreview());
 
         if (mergeDataOpt.isEmpty()) {
-            return Mono.just(Result.error("Ошибка подготовки данных из предпросмотра"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Ошибка подготовки данных из предпросмотра"));
         }
 
         return doExecuteMerge(dataContext, context, mergeDataOpt.get(), startTime);
     }
 
-    private Mono<Result> executeWithAnalysis(
+    private Mono<AgentSkillResult> executeWithAnalysis(
             MergeDataContext dataContext,
             Context context,
             MergeAnalysisResult analysis,
@@ -183,7 +183,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
         Optional<MergedTestCaseData> mergeDataOpt = responseBuilder.buildMergeDataFromAnalysis(analysis, customTitle);
 
         if (mergeDataOpt.isEmpty()) {
-            return Mono.just(Result.error("Ошибка подготовки данных из анализа"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Ошибка подготовки данных из анализа"));
         }
 
         return doExecuteMerge(dataContext, context, mergeDataOpt.get(), startTime);
@@ -204,7 +204,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
         return llmClient.callWithTemplateForJson(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
                 .map(analysisParser::parse)
                 .doOnNext(analysis -> log.info("LLM анализ завершён: shouldMerge={}, confidence={}",
-                        analysis.recommendation().shouldMerge(), analysis.recommendation().confidence()));
+                        analysis.getRecommendation().shouldMerge(), analysis.getRecommendation().confidence()));
     }
 
     private Map<String, Object> toTemplateMap(TestCase tc, MergeDataContext context) {
@@ -276,7 +276,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
 
     // ==================== Merge Execution ====================
 
-    private Mono<Result> doExecuteMerge(
+    private Mono<AgentSkillResult> doExecuteMerge(
             MergeDataContext dataContext,
             Context context,
             MergedTestCaseData mergeData,
@@ -298,7 +298,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                         mergedTc, sourceIds, tcTitles, context, reason, createdBy, startTime));
     }
 
-    private Mono<Result> executePostMergeOperations(
+    private Mono<AgentSkillResult> executePostMergeOperations(
             TestCase mergedTc,
             List<UUID> sourceIds,
             Map<UUID, String> tcTitles,
@@ -345,12 +345,15 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                     log.info("Объединение завершено: создан TC {}, архивировано {}, перенесено связей {}, комментариев {}",
                             mergedTc.getId(), archived.size(), linksCount, commentsCount);
 
-                    return new Result(
-                            true, null, null,
-                            mergedTc.getId(), mergedTc.getTitle(),
-                            sourceIds, linksCount, commentsCount, recordId,
-                            System.currentTimeMillis() - startTime
-                    );
+                    return AgentSkillResult.success(NAME, Map.of(
+                            "mergedTestCaseId", mergedTc.getId(),
+                            "mergedTitle", mergedTc.getTitle(),
+                            "archivedTestCaseIds", sourceIds,
+                            "transferredLinksCount", linksCount,
+                            "transferredCommentsCount", commentsCount,
+                            "mergeRecordId", recordId,
+                            "durationMs", System.currentTimeMillis() - startTime
+                    ));
                 });
     }
 
@@ -377,30 +380,6 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                                          String mergedBy) {
             return new Context(testCaseIds, projectId, MergeMode.EXECUTE,
                     options, approvedPreview, mergedBy);
-        }
-    }
-
-    /**
-     * Результат объединения.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            MergePreviewResponse preview,
-            UUID mergedTestCaseId,
-            String mergedTitle,
-            List<UUID> archivedTestCaseIds,
-            int transferredLinksCount,
-            int transferredCommentsCount,
-            UUID mergeRecordId,
-            long durationMs
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, null, null, null, null, 0, 0, null, 0);
-        }
-
-        public boolean isPreview() {
-            return preview != null;
         }
     }
 

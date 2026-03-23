@@ -164,7 +164,6 @@ public class ProjectService {
                     project.setName(request.name());
                     project.setDescription(request.description());
                     project.setConfluenceUrl(request.confluenceUrl());
-                    project.setJiraProjectKey(request.jiraProjectKey());
                     project.setUpdatedAt(OffsetDateTime.now());
                     return projectRepository.save(project);
                 })

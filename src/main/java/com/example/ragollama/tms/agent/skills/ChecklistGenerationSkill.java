@@ -25,7 +25,7 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationSkill.Context, ChecklistGenerationSkill.Result> {
+public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationSkill.Context> {
 
     public static final String NAME = "checklist-generation";
 
@@ -49,14 +49,14 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return generateChecklist(context);
     }
 
     /**
      * Генерирует чек-лист через LLM.
      */
-    private Mono<Result> generateChecklist(Context context) {
+    private Mono<AgentSkillResult> generateChecklist(Context context) {
         String prompt = buildPrompt(context);
 
         return llmClient.callForJson(prompt, ModelCapability.BALANCED)
@@ -64,7 +64,7 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
                 .map(checklist -> buildResult(checklist, context))
                 .onErrorResume(e -> {
                     log.warn("Checklist generation failed", e);
-                    return Mono.just(Result.error("Generation failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(getName(), "Generation failed: " + e.getMessage()));
                 });
     }
 
@@ -138,7 +138,7 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
      * Строит финальный результат.
      */
     @SuppressWarnings("unchecked")
-    private Result buildResult(Map<String, Object> checklist, Context context) {
+    private AgentSkillResult buildResult(Map<String, Object> checklist, Context context) {
         String title = (String) checklist.getOrDefault("title", "Чек-лист тестирования");
         List<Map<String, Object>> sections = (List<Map<String, Object>>) checklist.getOrDefault("sections", List.of());
 
@@ -163,17 +163,16 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
             }
         }
 
-        return new Result(
-                true,
-                null,
-                title,
-                sections,
-                totalItems,
-                sections.size(),
-                highPriorityItems,
-                new ArrayList<>(categories),
-                generateSummary(title, totalItems, sections.size())
-        );
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("title", title);
+        data.put("sections", sections);
+        data.put("totalItems", totalItems);
+        data.put("sectionsCount", sections.size());
+        data.put("highPriorityItems", highPriorityItems);
+        data.put("categories", new ArrayList<>(categories));
+        data.put("summary", generateSummary(title, totalItems, sections.size()));
+
+        return AgentSkillResult.success(getName(), data);
     }
 
     /**
@@ -183,7 +182,7 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
         return String.format("Чек-лист '%s': %d проверок в %d секциях", title, totalItems, sectionsCount);
     }
 
-    // ==================== Context & Result ====================
+    // ==================== Context ====================
 
     /**
      * Контекст генерации чек-листа.
@@ -214,47 +213,6 @@ public class ChecklistGenerationSkill implements AgentSkill<ChecklistGenerationS
          */
         public static Context full(String functionality, String description, String testType, String projectId) {
             return new Context(functionality, description, testType, projectId, 50);
-        }
-    }
-
-    /**
-     * Результат генерации чек-листа.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            String title,
-            List<Map<String, Object>> sections,
-            int totalItems,
-            int sectionsCount,
-            int highPriorityItems,
-            List<String> categories,
-            String summary
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(
-                    false, error,
-                    null, List.of(),
-                    0, 0, 0, List.of(),
-                    "Ошибка: " + error
-            );
-        }
-
-        /**
-         * Проверяет, есть ли проверки.
-         */
-        public boolean hasItems() {
-            return totalItems > 0;
-        }
-
-        /**
-         * Возвращает процент высокоприоритетных проверок.
-         */
-        public double highPriorityPercentage() {
-            return totalItems > 0 ? (double) highPriorityItems / totalItems * 100 : 0;
         }
     }
 }

@@ -9,8 +9,6 @@ public record SourceResponse(
         UUID id,
         UUID projectId,
         TestCaseSource.SourceType sourceType,
-        String confluenceUrl,
-        String confluencePageId,
         String title,
         String contentPreview,
         String contentHash,

@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -41,28 +40,11 @@ public class TestCaseCrudService {
 
     @Transactional
     public Mono<TestCaseResponse> createTestCase(CreateTestCaseRequest request, String createdBy) {
-        return projectRepository.existsById(request.projectId())
-                .flatMap(exists -> {
-                    if (Boolean.FALSE.equals(exists)) {
-                        return Mono.error(new NotFoundException("Проект не найден: " + request.projectId()));
-                    }
-                    if (request.sourceId() != null) {
-                        return sourceRepository.existsById(request.sourceId())
-                                .flatMap(sourceExists -> {
-                                    if (Boolean.FALSE.equals(sourceExists)) {
-                                        return Mono.error(new NotFoundException("Источник не найден: " + request.sourceId()));
-                                    }
-                                    return Mono.just(true);
-                                });
-                    }
-                    return Mono.just(true);
-                })
-                .flatMap(exists -> {
+        return validateReferences(request.projectId(), request.sourceId())
+                .then(Mono.defer(() -> {
                     TestCase testCase = mapper.toTestCaseEntity(request, createdBy);
-                    testCase.setCreatedAt(OffsetDateTime.now());
-                    testCase.setUpdatedAt(OffsetDateTime.now());
                     return testCaseRepository.save(testCase);
-                })
+                }))
                 .map(testCase -> {
                     log.info("Создан тест-кейс: {} (id={})", testCase.getTitle(), testCase.getId());
                     return mapper.toTestCaseResponse(testCase);
@@ -96,14 +78,14 @@ public class TestCaseCrudService {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)))
                 .flatMap(testCase -> {
+                    // Создаём версию с текущим состоянием (до изменений)
                     return versionService.createVersion(id, TestCaseVersion.ChangeType.UPDATED, "Обновление тест-кейса", updatedBy)
-                            .then(testCaseRepository.findById(id))
-                            .flatMap(savedTestCase -> {
-                                mapper.updateTestCaseFromRequest(savedTestCase, request);
-                                savedTestCase.setUpdatedBy(updatedBy);
-                                savedTestCase.setUpdatedAt(OffsetDateTime.now());
-                                return testCaseRepository.save(savedTestCase);
-                            });
+                            .then(Mono.defer(() -> {
+                                // Применяем изменения
+                                mapper.updateTestCaseFromRequest(testCase, request);
+                                testCase.updateBy(updatedBy);
+                                return testCaseRepository.save(testCase);
+                            }));
                 })
                 .map(testCase -> {
                     log.info("Обновлен тест-кейс: {} (by {})", id, updatedBy);
@@ -116,32 +98,12 @@ public class TestCaseCrudService {
         return testCaseRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)))
                 .flatMap(testCase -> {
-                    TestCaseStatus newStatus;
-                    if (request.decision() == TestCaseReview.ReviewDecision.APPROVED) {
-                        newStatus = TestCaseStatus.ACTIVE;
-                        testCase.setStatus(newStatus);
-                        testCase.setApprovedBy(reviewer);
-                        testCase.setApprovedAt(OffsetDateTime.now());
-                    } else if (request.decision() == TestCaseReview.ReviewDecision.REJECTED) {
-                        newStatus = TestCaseStatus.DRAFT;
-                        testCase.setStatus(newStatus);
-                    } else {
-                        newStatus = TestCaseStatus.EDITING;
-                        testCase.setStatus(newStatus);
-                    }
-                    testCase.setUpdatedAt(OffsetDateTime.now());
-                    return testCaseRepository.save(testCase);
-                })
-                .flatMap(testCase -> {
-                    TestCaseReview review = TestCaseReview.builder()
-                            .testCaseId(id)
-                            .reviewer(reviewer)
-                            .decision(request.decision())
-                            .comments(request.comments())
-                            .createdAt(OffsetDateTime.now())
-                            .build();
-                    return reviewRepository.save(review)
-                            .thenReturn(testCase);
+                    // Применяем решение ревью
+                    applyReviewDecision(testCase, request.decision(), reviewer);
+                    
+                    return testCaseRepository.save(testCase)
+                            .flatMap(saved -> createReviewRecord(id, request, reviewer)
+                                    .thenReturn(saved));
                 })
                 .map(testCase -> {
                     log.info("Тест-кейс {} ревьюирован: {} (by {})", id, request.decision(), reviewer);
@@ -150,19 +112,61 @@ public class TestCaseCrudService {
     }
 
     @Transactional
-    public Mono<Void> deleteTestCase(UUID id) {
-        return testCaseRepository.deleteById(id)
-                .doOnSuccess(v -> log.info("Удален тест-кейс: {}", id));
-    }
-
-    public Mono<TestCase> getTestCaseEntity(UUID id) {
+    public Mono<Void> deleteTestCase(UUID id, String deletedBy) {
         return testCaseRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Тест-кейс не найден: " + id)));
+                .flatMap(testCase -> testCaseRepository.deleteById(id))
+                .doOnSuccess(v -> log.info("Удален тест-кейс: {} (by {})", id, deletedBy));
     }
 
-    @Transactional
-    public Mono<TestCase> saveTestCaseEntity(TestCase testCase) {
-        testCase.setUpdatedAt(OffsetDateTime.now());
-        return testCaseRepository.save(testCase);
+    // ==================== Private Helper Methods ====================
+
+    /**
+     * Валидирует ссылки на проект и источник.
+     */
+    private Mono<Void> validateReferences(UUID projectId, UUID sourceId) {
+        Mono<Boolean> projectCheck = projectRepository.existsById(projectId)
+                .flatMap(exists -> {
+                    if (Boolean.FALSE.equals(exists)) {
+                        return Mono.error(new NotFoundException("Проект не найден: " + projectId));
+                    }
+                    return Mono.just(true);
+                });
+
+        Mono<Boolean> sourceCheck = sourceId != null
+                ? sourceRepository.existsById(sourceId)
+                        .flatMap(exists -> {
+                            if (Boolean.FALSE.equals(exists)) {
+                                return Mono.error(new NotFoundException("Источник не найден: " + sourceId));
+                            }
+                            return Mono.just(true);
+                        })
+                : Mono.just(true);
+
+        return Mono.zip(projectCheck, sourceCheck).then();
+    }
+
+    /**
+     * Применяет решение ревью к тест-кейсу.
+     */
+    private void applyReviewDecision(TestCase testCase, TestCaseReview.ReviewDecision decision, String reviewer) {
+        switch (decision) {
+            case APPROVED -> testCase.approveBy(reviewer);
+            case REJECTED -> testCase.reject();
+            case NEEDS_CHANGES -> testCase.sendForEditing();
+        }
+    }
+
+    /**
+     * Создаёт запись о ревью.
+     */
+    private Mono<TestCaseReview> createReviewRecord(UUID testCaseId, ReviewTestCaseRequest request, String reviewer) {
+        TestCaseReview review = TestCaseReview.builder()
+                .testCaseId(testCaseId)
+                .reviewer(reviewer)
+                .decision(request.decision())
+                .comments(request.comments())
+                .createdAt(java.time.OffsetDateTime.now())
+                .build();
+        return reviewRepository.save(review);
     }
 }

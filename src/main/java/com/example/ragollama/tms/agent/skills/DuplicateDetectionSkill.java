@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DuplicateDetectionSkill implements AgentSkill<DuplicateDetectionSkill.Context, DuplicateDetectionSkill.Result> {
+public class DuplicateDetectionSkill implements AgentSkill<DuplicateDetectionSkill.Context> {
 
     public static final String NAME = "duplicate-detection";
     private static final String TEMPLATE_NAME = "duplicate-detection";
@@ -63,14 +63,14 @@ public class DuplicateDetectionSkill implements AgentSkill<DuplicateDetectionSki
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         long startTime = System.currentTimeMillis();
 
         return detectDuplicates(context)
                 .map(pairs -> buildResult(pairs, context, System.currentTimeMillis() - startTime))
                 .onErrorResume(e -> {
                     log.error("DuplicateDetectionSkill failed: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Detection failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(getName(), "Detection failed: " + e.getMessage()));
                 });
     }
 
@@ -500,24 +500,23 @@ public class DuplicateDetectionSkill implements AgentSkill<DuplicateDetectionSki
     /**
      * Формирование результата.
      */
-    private Result buildResult(List<DuplicatePair> pairs, Context context, long durationMs) {
+    private AgentSkillResult buildResult(List<DuplicatePair> pairs, Context context, long durationMs) {
         Map<String, Long> byCategory = pairs.stream()
                 .collect(Collectors.groupingBy(p -> p.category().name(), Collectors.counting()));
 
         String summary = String.format("Найдено %d пар дубликатов из %d тест-кейсов (порог: %.2f)",
                 pairs.size(), context.testCaseIds().size(), context.similarityThreshold());
 
-        return new Result(
-                true,
-                null,
-                context.sessionId(),
-                pairs,
-                context.testCaseIds().size(),
-                pairs.size(),
-                byCategory,
-                summary,
-                durationMs
-        );
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("sessionId", context.sessionId());
+        data.put("duplicatePairs", pairs);
+        data.put("totalScanned", context.testCaseIds().size());
+        data.put("duplicateCount", pairs.size());
+        data.put("byCategory", byCategory);
+        data.put("summary", summary);
+        data.put("durationMs", durationMs);
+
+        return AgentSkillResult.success(getName(), data);
     }
 
     // ==================== Context & Result ====================
@@ -539,29 +538,6 @@ public class DuplicateDetectionSkill implements AgentSkill<DuplicateDetectionSki
         public static Context withSession(List<UUID> testCaseIds, UUID projectId, double threshold,
                                           boolean includeActions, UUID sessionId) {
             return new Context(testCaseIds, projectId, threshold, includeActions, sessionId);
-        }
-    }
-
-    /**
-     * Результат обнаружения дубликатов.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            UUID sessionId,
-            List<DuplicatePair> duplicatePairs,
-            int totalScanned,
-            int duplicateCount,
-            Map<String, Long> byCategory,
-            String summary,
-            long durationMs
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, null, List.of(), 0, 0, Map.of(), "Ошибка: " + error, 0);
-        }
-
-        public boolean hasDuplicates() {
-            return duplicatePairs != null && !duplicatePairs.isEmpty();
         }
     }
 

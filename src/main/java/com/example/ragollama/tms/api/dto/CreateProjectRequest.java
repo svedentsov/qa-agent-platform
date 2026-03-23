@@ -10,8 +10,6 @@ public record CreateProjectRequest(
 
         String description,
 
-        String confluenceUrl,
-
-        String jiraProjectKey
+        String confluenceUrl
 ) {
 }

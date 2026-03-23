@@ -58,18 +58,18 @@ public class MergeResponseBuilder {
                 .map(linksInfo -> new MergePreviewResponse(
                         true,
                         null,
-                        analysis.proposedTitle(),
-                        analysis.proposedDescription(),
-                        analysis.proposedType(),
-                        analysis.proposedPriority(),
-                        analysis.mergedSteps(),
-                        analysis.mergedPreconditions(),
-                        analysis.mergedExpectedResult(),
-                        analysis.mergedTestData(),
+                        analysis.getProposedTitle(),
+                        analysis.getProposedDescription(),
+                        analysis.getProposedType(),
+                        analysis.getProposedPriority(),
+                        analysis.getMergedSteps(),
+                        analysis.getMergedPreconditions(),
+                        analysis.getMergedExpectedResult(),
+                        analysis.getMergedTestData(),
                         linksInfo,
                         commentsInfo,
-                        analysis.conflicts(),
-                        analysis.recommendation(),
+                        analysis.getConflicts(),
+                        analysis.getRecommendation(),
                         sourceStats
                 ));
     }
@@ -106,17 +106,17 @@ public class MergeResponseBuilder {
             String customTitle) {
 
         try {
-            Json stepsJson = serializeSteps(analysis.mergedSteps());
-            Json testDataJson = serializeTestData(analysis.mergedTestData());
+            Json stepsJson = serializeSteps(analysis.getMergedSteps());
+            Json testDataJson = serializeTestData(analysis.getMergedTestData());
 
             return Optional.of(new MergedTestCaseData(
-                    customTitle != null ? customTitle : analysis.proposedTitle(),
-                    analysis.proposedDescription(),
-                    analysis.proposedType(),
-                    analysis.proposedPriority(),
-                    analysis.mergedPreconditions(),
+                    customTitle != null ? customTitle : analysis.getProposedTitle(),
+                    analysis.getProposedDescription(),
+                    analysis.getProposedType(),
+                    analysis.getProposedPriority(),
+                    analysis.getMergedPreconditions(),
                     stepsJson,
-                    analysis.mergedExpectedResult(),
+                    analysis.getMergedExpectedResult(),
                     testDataJson
             ));
         } catch (Exception e) {
@@ -238,7 +238,7 @@ public class MergeResponseBuilder {
         return new MergeSourceStatistics(
                 dataContext.testCases().size(),
                 totalSteps,
-                analysis.mergedSteps().size(),
+                analysis.getMergedSteps().size(),
                 dataContext.traceabilityLinks().size(),
                 dataContext.comments().size(),
                 sourceInfos

@@ -2,10 +2,8 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.AgentResultBuilder;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -38,10 +36,7 @@ public class BatchExecutionStrategy extends AbstractExecutionStrategy {
 
         log.info("BatchExecutionStrategy: executing batch operation for agent {}", config.agentName());
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry = (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry = (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
         // Определяем skill для выполнения
         String resolvedSkillName = resolveSkillName(context, config.availableSkills());
@@ -53,7 +48,8 @@ public class BatchExecutionStrategy extends AbstractExecutionStrategy {
         }
 
         if (resolvedSkillName == null) {
-            log.warn("BatchExecutionStrategy: No skill found. Available skills: {}, context input keys: {}", config.availableSkills(), context.payload() != null ? context.payload().keySet() : "null");
+            log.warn("BatchExecutionStrategy: No skill found. Available skills: {}, context input keys: {}", 
+                    config.availableSkills(), context.payload() != null ? context.payload().keySet() : "null");
             return Mono.just(errorResult(config.agentName(), "No skill specified for BATCH mode"));
         }
 
@@ -81,15 +77,16 @@ public class BatchExecutionStrategy extends AbstractExecutionStrategy {
 
         log.info("BatchExecutionStrategy: processing {} items", testCaseIdsObj instanceof List<?> list ? list.size() : "unknown");
 
-        // Выполняем skill с полным контекстом (включая testCaseIds)
-        return executeSkill(skillName, context, config, skillRegistry, toolRegistry)
-                .map(skillResult -> {
+        // Выполняем skill через SkillExecutor
+        return skillExecutor.executeSingle(skillName, context, config.agent())
+                .map(result -> {
                     // Преобразуем результат skill в Map для корректной сериализации
                     Map<String, Object> results = new LinkedHashMap<>();
-                    results.put(skillName, skillResult);
+                    Map<String, Object> details = result.details();
+                    results.put(skillName, details);
 
-                    // Извлекаем данные из record-результата для фронтенда
-                    Map<String, Object> extractedData = extractRecordData(skillResult);
+                    // Извлекаем данные из результата для фронтенда
+                    Map<String, Object> extractedData = details != null ? details : new LinkedHashMap<>();
 
                     return buildBatchResult(
                             config.agentName(),

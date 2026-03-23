@@ -4,14 +4,14 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.agent.history.AgentExecutionHistory;
 import com.example.ragollama.agent.history.AgentExecutionHistoryService;
-import com.example.ragollama.tms.agent.TmsAnalyticsAgent;
+import com.example.ragollama.tms.agent.api.controller.AbstractAgentController;
 import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
 import com.example.ragollama.tms.agent.api.dto.requests.AgentRequests;
 import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.agent.application.service.AgentExecutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,13 +29,19 @@ import java.util.UUID;
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/tms/agents")
-@RequiredArgsConstructor
 @Tag(name = "TMS Project Analytics", description = "API для аналитики проекта TMS")
-public class TmsAnalyticsController {
+public class TmsAnalyticsController extends AbstractAgentController {
 
-    private final TmsAnalyticsAgent analyticsAgent;
-    private final AgentContextBuilder contextBuilder;
+    private static final String ANALYTICS_AGENT = "project-statistics";
+
     private final AgentExecutionHistoryService historyService;
+
+    public TmsAnalyticsController(AgentExecutionService agentExecutionService,
+                                   AgentContextBuilder contextBuilder,
+                                   AgentExecutionHistoryService historyService) {
+        super(agentExecutionService, contextBuilder);
+        this.historyService = historyService;
+    }
 
     // ==================== Generic Analytics ====================
 
@@ -49,10 +55,14 @@ public class TmsAnalyticsController {
                 request.projectId(),
                 request.input() != null ? request.input().get("analysisMode") : "SINGLE");
 
-        AgentContext context = buildProjectContext(request);
+        AgentContext context = contextBuilder.forProjectAnalytics(
+                request.projectId(),
+                request.input() != null ? (String) request.input().get("analysisMode") : null,
+                request.input() != null ? (String) request.input().get("analysisType") : null,
+                request.input()
+        );
 
-        return analyticsAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== Coverage Analysis ====================
@@ -64,14 +74,9 @@ public class TmsAnalyticsController {
 
         log.info("Coverage analysis for project: {}", projectId);
 
-        AgentContext context = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("analysisMode", "SINGLE")
-                .input("analysisType", "COVERAGE")
-                .build();
+        AgentContext context = contextBuilder.forProjectAnalytics(projectId, "SINGLE", "COVERAGE");
 
-        return analyticsAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== Debt Analysis ====================
@@ -84,15 +89,13 @@ public class TmsAnalyticsController {
 
         log.info("Debt analysis for project: {}", projectId);
 
-        AgentContext context = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("analysisMode", "SINGLE")
-                .input("analysisType", "DEBT")
-                .input("projectName", projectName)
-                .build();
+        Map<String, Object> additionalParams = projectName != null 
+                ? Map.of("projectName", projectName) 
+                : null;
+        
+        AgentContext context = contextBuilder.forProjectAnalytics(projectId, "SINGLE", "DEBT", additionalParams);
 
-        return analyticsAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== Impact Analysis ====================
@@ -105,15 +108,9 @@ public class TmsAnalyticsController {
 
         log.info("Impact analysis for project: {}, {} files changed", projectId, changedFiles.size());
 
-        AgentContext context = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("changedFiles", changedFiles)
-                .input("analysisMode", "SINGLE")
-                .input("analysisType", "IMPACT")
-                .build();
+        AgentContext context = contextBuilder.forImpactAnalysis(projectId, changedFiles);
 
-        return analyticsAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== Dashboard ====================
@@ -126,16 +123,9 @@ public class TmsAnalyticsController {
 
         log.info("Dashboard analytics for project: {}", projectId);
 
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("analysisMode", "DASHBOARD");
+        AgentContext context = contextBuilder.forProjectAnalytics(projectId, "DASHBOARD", null, options);
 
-        if (options != null) {
-            options.forEach(builder::input);
-        }
-
-        return analyticsAgent.execute(builder.build())
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== Clustering ====================
@@ -147,14 +137,14 @@ public class TmsAnalyticsController {
 
         log.info("Executing clustering for projectId: {}", request.projectId());
 
-        AgentContext context = AgentContext.builder()
-                .input("projectId", request.projectId())
-                .input("testCaseId", request.testCaseId())
-                .input("analysisType", "CLUSTERING")
-                .build();
+        AgentContext context = contextBuilder.forProjectAnalytics(
+                request.projectId(),
+                null,
+                "CLUSTERING",
+                request.testCaseId() != null ? Map.of("testCaseId", request.testCaseId()) : null
+        );
 
-        return analyticsAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(ANALYTICS_AGENT, context);
     }
 
     // ==================== History ====================
@@ -163,18 +153,5 @@ public class TmsAnalyticsController {
     @Operation(summary = "История запусков агентов для тест-кейса")
     public Flux<AgentExecutionHistory> getAgentHistory(@PathVariable UUID id) {
         return historyService.getTestCaseHistory(id);
-    }
-
-    // ==================== Helper Methods ====================
-
-    private AgentContext buildProjectContext(AgentExecutionRequest request) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", request.projectId());
-
-        if (request.input() != null) {
-            request.input().forEach(builder::input);
-        }
-
-        return builder.build();
     }
 }

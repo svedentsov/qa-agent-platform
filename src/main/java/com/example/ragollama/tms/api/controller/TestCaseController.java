@@ -1,7 +1,6 @@
 package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.dashboard.domain.TokenUsageService;
-import com.example.ragollama.agent.orchestration.model.PendingApproval;
 import com.example.ragollama.tms.api.dto.*;
 import com.example.ragollama.tms.application.service.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,20 +52,23 @@ public class TestCaseController {
 
     @GetMapping("/test-cases/{id}")
     @Operation(summary = "Получить тест-кейс по ID")
-    public Mono<ResponseEntity<TestCaseResponse>> getTestCase(@PathVariable UUID id) {
+    public Mono<ResponseEntity<TestCaseResponse>> getTestCase(
+            @PathVariable UUID id) {
         return testCaseCrudService.getTestCase(id)
                 .map(ResponseEntity::ok);
     }
 
     @GetMapping("/projects/{projectId}/test-cases")
     @Operation(summary = "Получить тест-кейсы проекта")
-    public Flux<TestCaseResponse> getTestCasesByProject(@PathVariable UUID projectId) {
+    public Flux<TestCaseResponse> getTestCasesByProject(
+            @PathVariable UUID projectId) {
         return testCaseCrudService.getTestCasesByProject(projectId);
     }
 
     @GetMapping("/drafts/{draftId}/test-cases")
     @Operation(summary = "Получить тест-кейсы, созданные из черновика")
-    public Flux<TestCaseResponse> getTestCasesByDraft(@PathVariable UUID draftId) {
+    public Flux<TestCaseResponse> getTestCasesByDraft(
+            @PathVariable UUID draftId) {
         return testCaseCrudService.getTestCasesByDraft(draftId);
     }
 
@@ -93,8 +95,10 @@ public class TestCaseController {
     @DeleteMapping("/test-cases/{id}")
     @Operation(summary = "Удалить тест-кейс")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> deleteTestCase(@PathVariable UUID id) {
-        return testCaseCrudService.deleteTestCase(id);
+    public Mono<Void> deleteTestCase(
+            @PathVariable UUID id,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseCrudService.deleteTestCase(id, userName);
     }
 
     // ==================== Favorites ====================
@@ -190,7 +194,8 @@ public class TestCaseController {
 
     @GetMapping("/projects/{projectId}/labels")
     @Operation(summary = "Получить лейблы проекта")
-    public Flux<LabelDto.LabelResponse> getProjectLabels(@PathVariable UUID projectId) {
+    public Flux<LabelDto.LabelResponse> getProjectLabels
+            (@PathVariable UUID projectId) {
         return labelService.getProjectLabels(projectId);
     }
 
@@ -228,7 +233,8 @@ public class TestCaseController {
 
     @GetMapping("/bulk/{operationId}")
     @Operation(summary = "Получить статус операции")
-    public Mono<ResponseEntity<BulkOperationDto.BulkOperationResponse>> getOperationStatus(@PathVariable UUID operationId) {
+    public Mono<ResponseEntity<BulkOperationDto.BulkOperationResponse>> getOperationStatus(
+            @PathVariable UUID operationId) {
         return bulkOperationService.getOperationStatus(operationId)
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
@@ -236,7 +242,8 @@ public class TestCaseController {
 
     @GetMapping("/projects/{projectId}/bulk/history")
     @Operation(summary = "Получить историю массовых операций")
-    public Flux<BulkOperationDto.BulkOperationResponse> getOperationHistory(@PathVariable UUID projectId) {
+    public Flux<BulkOperationDto.BulkOperationResponse> getOperationHistory(
+            @PathVariable UUID projectId) {
         return bulkOperationService.getOperationHistory(projectId);
     }
 
@@ -267,7 +274,8 @@ public class TestCaseController {
 
     @GetMapping("/projects/{projectId}/analytics")
     @Operation(summary = "Получить аналитику проекта")
-    public Mono<ResponseEntity<AnalyticsDto.ProjectAnalyticsResponse>> getProjectAnalytics(@PathVariable UUID projectId) {
+    public Mono<ResponseEntity<AnalyticsDto.ProjectAnalyticsResponse>> getProjectAnalytics(
+            @PathVariable UUID projectId) {
         return analyticsService.getProjectAnalytics(projectId)
                 .map(ResponseEntity::ok);
     }
@@ -316,5 +324,6 @@ public class TestCaseController {
     public record TokenCostsResponse(
             double inputCostPer1k,
             double outputCostPer1k
-    ) {}
+    ) {
+    }
 }

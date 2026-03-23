@@ -18,6 +18,8 @@ import org.springframework.data.relational.core.mapping.Table;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import static com.example.ragollama.tms.domain.testcase.model.TestCaseStatus.*;
+
 @Table("test_cases")
 @Data
 @Builder
@@ -113,4 +115,48 @@ public class TestCase {
     @ReadOnlyProperty
     @Column("search_vector")
     private String searchVector;
+
+    // ==================== Domain Methods ====================
+
+    /**
+     * Утверждает тест-кейс ревьюером.
+     */
+    public void approveBy(String reviewer) {
+        this.status = ACTIVE;
+        this.approvedBy = reviewer;
+        this.approvedAt = OffsetDateTime.now();
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    /**
+     * Отклоняет тест-кейс, возвращая в черновики.
+     */
+    public void reject() {
+        this.status = DRAFT;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    /**
+     * Отправляет тест-кейс на доработку.
+     */
+    public void sendForEditing() {
+        this.status = EDITING;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    /**
+     * Обновляет тест-кейс с указанием автора изменений.
+     */
+    public void updateBy(String updatedBy) {
+        this.updatedBy = updatedBy;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    /**
+     * Архивирует тест-кейс.
+     */
+    public void archive() {
+        this.status = ARCHIVED;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }

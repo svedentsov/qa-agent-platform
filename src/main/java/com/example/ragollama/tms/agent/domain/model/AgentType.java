@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.agent.domain.model;
 
+import com.example.ragollama.tms.agent.api.dto.AgentInfo;
 import lombok.Getter;
 import org.springframework.lang.Nullable;
 
@@ -58,9 +59,9 @@ public enum AgentType {
             List.of("bulk")),
 
     // Integration agents
-    INTEGRATION("integration", "Интеграция с Jira/Confluence",
-            "L3", Set.of("integration", "jira", "confluence"),
-            List.of("jira", "confluence"));
+    INTEGRATION("integration", "Интеграция с внешними системами",
+            "L3", Set.of("integration"),
+            List.of());
 
     private final String name;
     private final String description;
@@ -138,16 +139,5 @@ public enum AgentType {
      */
     public AgentInfo toAgentInfo() {
         return new AgentInfo(name, description, level, tags.stream().toList());
-    }
-
-    /**
-     * DTO для информации об агенте.
-     */
-    public record AgentInfo(
-            String name,
-            String description,
-            String level,
-            List<String> tags
-    ) {
     }
 }

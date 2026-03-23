@@ -2,14 +2,11 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,20 +42,15 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
         log.debug("AdaptiveExecutionStrategy: selected strategy {} for agent {}. Reason: {}",
                 strategy.type(), config.agentName(), strategy.reason());
 
-        @SuppressWarnings("unchecked")
-        Map<String, AgentSkill<?, ?>> skillRegistry =
-                (Map<String, AgentSkill<?, ?>>) config.skillRegistry().get("skills");
-        @SuppressWarnings("unchecked")
-        Map<String, AgentTool<?, ?>> toolRegistry =
-                (Map<String, AgentTool<?, ?>>) config.toolRegistry().get("tools");
+        SkillExecutor skillExecutor = config.skillExecutor();
 
         // Выбираем и выполняем соответствующую стратегию
         return switch (strategy.type()) {
-            case SINGLE -> executeAsSingle(context, config, strategy, skillRegistry, toolRegistry);
-            case COMBINED -> executeAsCombined(context, config, strategy, skillRegistry, toolRegistry);
-            case SEQUENTIAL -> executeAsSequential(context, config, strategy, skillRegistry, toolRegistry);
-            case BATCH -> executeAsBatch(context, config, skillRegistry, toolRegistry);
-            default -> executeAsAuto(context, config, skillRegistry, toolRegistry);
+            case SINGLE -> executeAsSingle(context, config, strategy, skillExecutor);
+            case COMBINED -> executeAsCombined(context, config, strategy, skillExecutor);
+            case SEQUENTIAL -> executeAsSequential(context, config, strategy, skillExecutor);
+            case BATCH -> executeAsBatch(context, config, skillExecutor);
+            default -> executeAsAuto(context, config, skillExecutor);
         };
     }
 
@@ -133,17 +125,6 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
             }
         }
 
-        if (lowerQuery.contains("jira") || lowerQuery.contains("confluence")) {
-            List<String> integrationSkills = availableSkills.stream()
-                    .filter(s -> s.toLowerCase().contains("jira") ||
-                            s.toLowerCase().contains("confluence"))
-                    .collect(Collectors.toList());
-            if (!integrationSkills.isEmpty()) {
-                return new AdaptiveStrategy(ExecutionMode.SEQUENTIAL, integrationSkills.get(0),
-                        integrationSkills, "Query indicates integration");
-            }
-        }
-
         // По умолчанию - AUTO режим
         return new AdaptiveStrategy(ExecutionMode.AUTO, null, availableSkills, "Default adaptive strategy");
     }
@@ -165,20 +146,12 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
             AgentContext context,
             ExecutionConfig config,
             AdaptiveStrategy strategy,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            SkillExecutor skillExecutor) {
 
-        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
-        modifiedPayload.put("skillName", strategy.primarySkill());
-
-        AgentContext singleContext = AgentContext.builder()
-                .payload(modifiedPayload)
-                .build();
-
-        return executeSkill(strategy.primarySkill(), singleContext, config, skillRegistry, toolRegistry)
+        return skillExecutor.executeSingle(strategy.primarySkill(), context, config.agent())
                 .map(result -> {
                     Map<String, Object> results = new LinkedHashMap<>();
-                    results.put(strategy.primarySkill(), result);
+                    results.put(strategy.primarySkill(), result.details());
                     return buildResult(
                             config.agentName(),
                             config.testCaseId(),
@@ -202,46 +175,32 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
             AgentContext context,
             ExecutionConfig config,
             AdaptiveStrategy strategy,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            SkillExecutor skillExecutor) {
 
-        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
-        modifiedPayload.put("skillNames", strategy.skills());
-
-        AgentContext combinedContext = AgentContext.builder()
-                .payload(modifiedPayload)
-                .build();
-
-        List<Mono<Map.Entry<String, Object>>> monos = strategy.skills().stream()
-                .filter(name -> isSkillAvailable(name, skillRegistry, toolRegistry))
-                .map(skillName -> executeSkill(skillName, combinedContext, config, skillRegistry, toolRegistry)
-                        .map(result -> Map.<String, Object>entry(skillName, result))
-                        .onErrorResume(e -> {
-                            log.warn("Skill {} failed: {}", skillName, e.getMessage());
-                            return Mono.just(Map.entry(skillName, (Object) Map.of("error", e.getMessage())));
-                        }))
+        List<String> availableSkills = strategy.skills().stream()
+                .filter(name -> skillExecutor.hasSkill(name) && skillExecutor.canExecute(name))
                 .collect(Collectors.toList());
 
-        if (monos.isEmpty()) {
+        if (availableSkills.isEmpty()) {
             return Mono.just(errorResult(config.agentName(), "No available skills for COMBINED mode"));
         }
 
-        return Mono.zip(monos, results -> {
+        return skillExecutor.executeParallel(availableSkills, context, config.agent(), config.maxParallelSkills())
+                .map(results -> {
                     Map<String, Object> combined = new LinkedHashMap<>();
-                    for (Object result : results) {
-                        @SuppressWarnings("unchecked")
-                        Map.Entry<String, Object> entry = (Map.Entry<String, Object>) result;
-                        combined.put(entry.getKey(), entry.getValue());
+                    for (int i = 0; i < availableSkills.size(); i++) {
+                        String skillName = availableSkills.get(i);
+                        AgentResult result = results.get(i);
+                        combined.put(skillName, result.details() != null ? result.details() : Map.of("error", "Execution failed"));
                     }
-                    return combined;
-                })
-                .map(combined -> buildResult(
-                        config.agentName(),
-                        config.testCaseId(),
-                        config.projectId(),
-                        combined,
-                        ExecutionMode.COMBINED
-                ));
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            combined,
+                            ExecutionMode.COMBINED
+                    );
+                });
     }
 
     /**
@@ -251,61 +210,31 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
             AgentContext context,
             ExecutionConfig config,
             AdaptiveStrategy strategy,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-
-        Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
-        modifiedPayload.put("skillNames", strategy.skills());
-
-        AgentContext seqContext = AgentContext.builder()
-                .payload(modifiedPayload)
-                .build();
+            SkillExecutor skillExecutor) {
 
         List<String> availableSkills = strategy.skills().stream()
-                .filter(name -> isSkillAvailable(name, skillRegistry, toolRegistry))
+                .filter(name -> skillExecutor.hasSkill(name) && skillExecutor.canExecute(name))
                 .collect(Collectors.toList());
 
         if (availableSkills.isEmpty()) {
             return Mono.just(errorResult(config.agentName(), "No available skills for SEQUENTIAL mode"));
         }
 
-        Mono<Map<String, Object>> pipeline = Mono.just(new LinkedHashMap<String, Object>());
-        final AgentContext[] currentAgentContext = new AgentContext[]{seqContext};
-
-        for (String skillName : availableSkills) {
-            final String currentSkillName = skillName;
-
-            pipeline = pipeline.flatMap(accumulatedResults ->
-                    executeSkill(currentSkillName, currentAgentContext[0], config, skillRegistry, toolRegistry)
-                            .map(result -> {
-                                accumulatedResults.put(currentSkillName, result);
-
-                                if (result instanceof Map) {
-                                    @SuppressWarnings("unchecked")
-                                    Map<String, Object> resultMap = (Map<String, Object>) result;
-                                    Map<String, Object> newPayload = new HashMap<>(currentAgentContext[0].payload() != null ? currentAgentContext[0].payload() : Map.of());
-                                    newPayload.putAll(resultMap);
-                                    newPayload.put("previousSkill", currentSkillName);
-                                    currentAgentContext[0] = AgentContext.builder().payload(newPayload).build();
-                                }
-
-                                return accumulatedResults;
-                            })
-                            .onErrorResume(e -> {
-                                log.warn("Sequential skill {} failed: {}", currentSkillName, e.getMessage());
-                                accumulatedResults.put(currentSkillName, Map.of("error", e.getMessage()));
-                                return Mono.just(accumulatedResults);
-                            })
-            );
-        }
-
-        return pipeline.map(combined -> buildResult(
-                config.agentName(),
-                config.testCaseId(),
-                config.projectId(),
-                combined,
-                ExecutionMode.SEQUENTIAL
-        ));
+        return skillExecutor.executeSequential(availableSkills, context, config.agent())
+                .map(result -> {
+                    Map<String, Object> results = new LinkedHashMap<>();
+                    if (result.details() != null) {
+                        results.put("finalResult", result.details());
+                    }
+                    results.put("executedSkills", availableSkills);
+                    return buildResult(
+                            config.agentName(),
+                            config.testCaseId(),
+                            config.projectId(),
+                            results,
+                            ExecutionMode.SEQUENTIAL
+                    );
+                });
     }
 
     /**
@@ -314,12 +243,11 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
     private Mono<AgentResult> executeAsAuto(
             AgentContext context,
             ExecutionConfig config,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            SkillExecutor skillExecutor) {
 
         // Для AUTO просто выполняем первый доступный skill
         String skillName = config.availableSkills().stream()
-                .filter(name -> isSkillAvailable(name, skillRegistry, toolRegistry))
+                .filter(name -> skillExecutor.hasSkill(name) && skillExecutor.canExecute(name))
                 .findFirst()
                 .orElse(null);
 
@@ -328,10 +256,10 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
                     "No available skills found"));
         }
 
-        return executeSkill(skillName, context, config, skillRegistry, toolRegistry)
+        return skillExecutor.executeSingle(skillName, context, config.agent())
                 .map(result -> {
                     Map<String, Object> results = new LinkedHashMap<>();
-                    results.put(skillName, result);
+                    results.put(skillName, result.details());
                     return buildResult(
                             config.agentName(),
                             config.testCaseId(),
@@ -348,8 +276,7 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
     private Mono<AgentResult> executeAsBatch(
             AgentContext context,
             ExecutionConfig config,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            SkillExecutor skillExecutor) {
 
         // Определяем skill для выполнения
         String skillName = resolveSkillName(context, config.availableSkills());
@@ -361,11 +288,10 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
         log.info("AdaptiveExecutionStrategy: BATCH mode using skill {} for agent {}",
                 skillName, config.agentName());
 
-        // Выполняем skill с полным контекстом (включая testCaseIds)
-        return executeSkill(skillName, context, config, skillRegistry, toolRegistry)
+        return skillExecutor.executeSingle(skillName, context, config.agent())
                 .map(result -> {
                     Map<String, Object> results = new LinkedHashMap<>();
-                    results.put(skillName, result);
+                    results.put(skillName, result.details());
                     return buildResult(
                             config.agentName(),
                             config.testCaseId(),
@@ -380,17 +306,6 @@ public class AdaptiveExecutionStrategy extends AbstractExecutionStrategy {
                     return Mono.just(errorResult(config.agentName(),
                             "Batch execution failed: " + e.getMessage()));
                 });
-    }
-
-    /**
-     * Проверяет доступность skill.
-     */
-    private boolean isSkillAvailable(
-            String skillName,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-        return hasSkill(skillName, skillRegistry) &&
-                hasRequiredTools(skillName, skillRegistry, toolRegistry);
     }
 
     /**

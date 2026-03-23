@@ -2,17 +2,15 @@ package com.example.ragollama.tms.agent.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.TmsAnalysisAgent;
-import com.example.ragollama.tms.agent.TmsTraceabilityAgent;
 import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
 import com.example.ragollama.tms.agent.api.dto.ParallelExecutionRequest;
 import com.example.ragollama.tms.agent.api.dto.WorkflowExecutionRequest;
 import com.example.ragollama.tms.agent.api.dto.WorkflowResult;
 import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.agent.application.service.AgentExecutionService;
 import com.example.ragollama.tms.agent.domain.model.AgentType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,44 +27,50 @@ import java.util.Map;
 @Slf4j
 @RestController("tmsWorkflowController")
 @RequestMapping("/api/v1/tms/agents")
-@RequiredArgsConstructor
 @Tag(name = "Workflow Execution", description = "API для запуска workflow агентов")
-public class WorkflowController {
+public class WorkflowController extends AbstractAgentController {
 
-    private final TmsAnalysisAgent analysisAgent;
-    private final TmsTraceabilityAgent traceabilityAgent;
-    private final AgentContextBuilder contextBuilder;
+    public WorkflowController(AgentExecutionService agentExecutionService, AgentContextBuilder contextBuilder) {
+        super(agentExecutionService, contextBuilder);
+    }
 
     // ==================== Generic Agent Execute ====================
 
     @PostMapping("/{agentName}/execute")
     @Operation(summary = "Запуск агента по имени")
-    public Mono<ResponseEntity<AgentResult>> executeAgent(@PathVariable String agentName, @RequestBody AgentExecutionRequest request) {
+    public Mono<ResponseEntity<AgentResult>> executeAgent(
+            @PathVariable String agentName,
+            @RequestBody AgentExecutionRequest request) {
 
-        log.info("Executing agent: {} for testCaseId: {}, projectId: {}, mode: {}",
-                agentName, request.testCaseId(), request.projectId(), request.mode());
+        log.info("Executing agent: {} for testCaseId: {}, testCaseIds: {}, projectId: {}, mode: {}", 
+                agentName, request.testCaseId(), request.testCaseIds(), request.projectId(), request.mode());
 
-        AgentContext.Builder contextBuilder = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId())
-                .input("testCaseIds", request.testCaseIds())
-                .input("mode", request.mode());
-
+        // Создаём базовый контекст
+        Map<String, Object> additionalParams = new HashMap<>();
         if (request.input() != null) {
-            request.input().forEach(contextBuilder::input);
+            additionalParams.putAll(request.input());
+        }
+        // Добавляем testCaseIds если они есть
+        if (request.testCaseIds() != null && !request.testCaseIds().isEmpty()) {
+            additionalParams.put("testCaseIds", request.testCaseIds());
         }
 
-        AgentContext context = contextBuilder.build();
+        AgentContext context = contextBuilder.forWorkflowExecution(
+                request.testCaseId(),
+                request.projectId(),
+                request.mode(),
+                additionalParams.isEmpty() ? null : additionalParams
+        );
 
-        return executeAgentByType(agentName, context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(agentName, context);
     }
 
     // ==================== Workflow Execution ====================
 
     @PostMapping("/workflow")
     @Operation(summary = "Запустить workflow агентов")
-    public Mono<ResponseEntity<WorkflowResult>> executeWorkflow(@RequestBody WorkflowExecutionRequest request) {
+    public Mono<ResponseEntity<WorkflowResult>> executeWorkflow(
+            @RequestBody WorkflowExecutionRequest request) {
         return Mono.just(ResponseEntity.ok(
                 new WorkflowResult(
                         request.workflowType(),
@@ -84,54 +88,41 @@ public class WorkflowController {
 
     @PostMapping("/workflow/full-review")
     @Operation(summary = "Запустить полный анализ тест-кейса")
-    public Mono<ResponseEntity<AgentResult>> executeFullReview(@RequestBody WorkflowExecutionRequest request) {
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId())
-                .input("mode", "COMBINED")
-                .build();
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+    public Mono<ResponseEntity<AgentResult>> executeFullReview(
+            @RequestBody WorkflowExecutionRequest request) {
+
+        AgentContext context = contextBuilder.forWorkflowExecution(
+                request.testCaseId(),
+                request.projectId(),
+                "COMBINED"
+        );
+
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     @PostMapping("/workflow/quick-check")
     @Operation(summary = "Запустить быструю проверку")
-    public Mono<ResponseEntity<AgentResult>> executeQuickCheck(@RequestBody WorkflowExecutionRequest request) {
-        AgentContext context = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId())
-                .input("mode", "SINGLE")
-                .input("analysisType", "PriorityAnalysisSkill")
-                .build();
-        return analysisAgent.execute(context)
-                .map(ResponseEntity::ok);
+    public Mono<ResponseEntity<AgentResult>> executeQuickCheck(
+            @RequestBody WorkflowExecutionRequest request) {
+
+        AgentContext context = contextBuilder.forWorkflowExecution(
+                request.testCaseId(),
+                request.projectId(),
+                "SINGLE",
+                Map.of("analysisType", "PriorityAnalysisSkill")
+        );
+
+        return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);
     }
 
     // ==================== Parallel Execution ====================
 
     @PostMapping("/parallel")
     @Operation(summary = "Запустить несколько агентов параллельно")
-    public Mono<ResponseEntity<Map<String, AgentResult>>> executeAgentsParallel(@RequestBody ParallelExecutionRequest request) {
-        Map<String, AgentResult> results = new HashMap<>();
-        for (String agentName : request.agentNames()) {
-            results.put(agentName, AgentResult.success(agentName, Map.of("status", "executed")));
-        }
-        return Mono.just(ResponseEntity.ok(results));
-    }
+    public Mono<ResponseEntity<Map<String, AgentResult>>> executeAgentsParallel(
+            @RequestBody ParallelExecutionRequest request) {
 
-    // ==================== Helper Methods ====================
-
-    private Mono<AgentResult> executeAgentByType(String agentName, AgentContext context) {
-        AgentType type = AgentType.fromNameOrAlias(agentName);
-
-        if (type == null) {
-            return Mono.just(AgentResult.failure("Unknown agent: " + agentName));
-        }
-
-        return switch (type) {
-            case TEST_CASE_ANALYZER -> analysisAgent.execute(context);
-            case TRACEABILITY -> traceabilityAgent.execute(context);
-            default -> Mono.just(AgentResult.failure("Agent not implemented in workflow: " + agentName));
-        };
+        AgentContext context = contextBuilder.fromMap(Map.of());
+        return executeParallel(request.agentNames(), context);
     }
 }

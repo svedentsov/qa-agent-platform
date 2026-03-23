@@ -2,8 +2,6 @@ package com.example.ragollama.tms.agent.api.controller;
 
 import com.example.ragollama.tms.agent.domain.entity.AgentIntegrationConfig;
 import com.example.ragollama.tms.agent.domain.repository.AgentIntegrationConfigRepository;
-import com.example.ragollama.tms.domain.testcase.entity.TestCaseJiraLink;
-import com.example.ragollama.tms.domain.testcase.repository.TestCaseJiraLinkRepository;
 import com.example.ragollama.tms.domain.testrun.entity.TestExecutionLog;
 import com.example.ragollama.tms.domain.testrun.repository.TestExecutionLogRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,14 +18,12 @@ import java.util.UUID;
 public class AgentIntegrationController {
 
     private final AgentIntegrationConfigRepository integrationConfigRepository;
-    private final TestCaseJiraLinkRepository jiraLinkRepository;
     private final TestExecutionLogRepository executionLogRepository;
 
     // ========== Integration Config Endpoints ==========
 
     @GetMapping("/configs")
-    public Flux<AgentIntegrationConfig> getAllConfigs(@RequestParam(required = false) UUID projectId,
-                                                      @RequestParam(required = false) String integrationType) {
+    public Flux<AgentIntegrationConfig> getAllConfigs(@RequestParam(required = false) UUID projectId, @RequestParam(required = false) String integrationType) {
         if (projectId != null && integrationType != null) {
             return integrationConfigRepository.findByProjectIdAndIntegrationType(projectId, integrationType);
         } else if (projectId != null) {
@@ -51,30 +47,6 @@ public class AgentIntegrationController {
     @DeleteMapping("/configs/{id}")
     public Mono<Void> deleteConfig(@PathVariable UUID id) {
         return integrationConfigRepository.deleteById(id);
-    }
-
-    // ========== Jira Integration Endpoints ==========
-
-    @GetMapping("/jira/links")
-    public Flux<TestCaseJiraLink> getJiraLinks(@RequestParam(required = false) UUID testCaseId,
-                                               @RequestParam(required = false) UUID projectId) {
-        if (testCaseId != null) {
-            return jiraLinkRepository.findByTestCaseId(testCaseId);
-        } else if (projectId != null) {
-            return jiraLinkRepository.findByProjectId(projectId);
-        }
-        return jiraLinkRepository.findAll();
-    }
-
-    @PostMapping("/jira/links")
-    public Mono<TestCaseJiraLink> createJiraLink(@RequestBody TestCaseJiraLink link) {
-        link.setId(UUID.randomUUID());
-        return jiraLinkRepository.save(link);
-    }
-
-    @GetMapping("/jira/links/sync-status/{status}")
-    public Flux<TestCaseJiraLink> getJiraLinksBySyncStatus(@PathVariable String status) {
-        return jiraLinkRepository.findBySyncStatus(status);
     }
 
     // ========== CI/CD Integration Endpoints ==========

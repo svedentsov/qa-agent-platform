@@ -113,8 +113,7 @@ public class DuplicateScanPersistenceService {
         );
 
         return pairRepository.save(entity)
-                .doOnNext(saved -> log.debug("Сохранена пара дубликатов: {} <-> {} (score={})",
-                        pair.testCaseAId(), pair.testCaseBId(), pair.similarityScore()));
+                .doOnNext(saved -> log.debug("Сохранена пара дубликатов: {} <-> {} (score={})", pair.testCaseAId(), pair.testCaseBId(), pair.similarityScore()));
     }
 
     /**
@@ -128,8 +127,7 @@ public class DuplicateScanPersistenceService {
 
         return Flux.fromIterable(pairs)
                 .flatMap(pair -> saveOrUpdatePair(pair, projectId, sessionId))
-                .doOnNext(saved -> log.debug("Сохранена пара: {} <-> {}",
-                        saved.getPrimaryTestCaseId(), saved.getPairedTestCaseId()));
+                .doOnNext(saved -> log.debug("Сохранена пара: {} <-> {}", saved.getPrimaryTestCaseId(), saved.getPairedTestCaseId()));
     }
 
     /**

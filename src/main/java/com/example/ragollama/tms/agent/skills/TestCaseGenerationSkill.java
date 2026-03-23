@@ -30,7 +30,7 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSkill.Context, TestCaseGenerationSkill.Result> {
+public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSkill.Context> {
 
     public static final String NAME = "test-case-generation";
 
@@ -54,14 +54,14 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return generateTestCases(context);
     }
 
     /**
      * Генерирует тест-кейсы через LLM.
      */
-    private Mono<Result> generateTestCases(Context context) {
+    private Mono<AgentSkillResult> generateTestCases(Context context) {
         String prompt = buildGenerationPrompt(context);
 
         return llmClient.callForJson(prompt, ModelCapability.BALANCED)
@@ -69,7 +69,7 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
                 .map(this::buildResult)
                 .onErrorResume(e -> {
                     log.warn("Test case generation failed", e);
-                    return Mono.just(Result.error("Generation failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Generation failed: " + e.getMessage()));
                 });
     }
 
@@ -166,7 +166,7 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
     /**
      * Строит финальный результат.
      */
-    private Result buildResult(List<TestCaseGenerationResult> testCases) {
+    private AgentSkillResult buildResult(List<TestCaseGenerationResult> testCases) {
         // Подсчет по типам
         long positiveCount = testCases.stream()
                 .filter(tc -> "POSITIVE".equalsIgnoreCase(tc.type()))
@@ -186,18 +186,16 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
                 .filter(tc -> "HIGH".equalsIgnoreCase(tc.priority()))
                 .count();
 
-        return new Result(
-                true,
-                null,
-                testCases,
-                testCases.size(),
-                positiveCount,
-                negativeCount,
-                edgeCaseCount,
-                criticalCount,
-                highCount,
-                generateSummary(testCases.size(), positiveCount, negativeCount, edgeCaseCount)
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "testCases", testCases,
+                "totalCount", testCases.size(),
+                "positiveCount", positiveCount,
+                "negativeCount", negativeCount,
+                "edgeCaseCount", edgeCaseCount,
+                "criticalPriorityCount", criticalCount,
+                "highPriorityCount", highCount,
+                "summary", generateSummary(testCases.size(), positiveCount, negativeCount, edgeCaseCount)
+        ));
     }
 
     /**
@@ -272,51 +270,4 @@ public class TestCaseGenerationSkill implements AgentSkill<TestCaseGenerationSki
         }
     }
 
-    /**
-     * Результат генерации тест-кейсов.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            List<TestCaseGenerationResult> testCases,
-            int totalCount,
-            long positiveCount,
-            long negativeCount,
-            long edgeCaseCount,
-            long criticalPriorityCount,
-            long highPriorityCount,
-            String summary
-    ) {
-        /**
-         * Создаёт результат с ошибкой.
-         */
-        public static Result error(String error) {
-            return new Result(
-                    false, error,
-                    List.of(), 0, 0, 0, 0, 0, 0,
-                    "Ошибка генерации: " + error
-            );
-        }
-
-        /**
-         * Проверяет, есть ли сгенерированные тест-кейсы.
-         */
-        public boolean hasTestCases() {
-            return testCases != null && !testCases.isEmpty();
-        }
-
-        /**
-         * Возвращает процент позитивных тестов.
-         */
-        public double positivePercentage() {
-            return totalCount > 0 ? (double) positiveCount / totalCount * 100 : 0;
-        }
-
-        /**
-         * Возвращает процент негативных тестов.
-         */
-        public double negativePercentage() {
-            return totalCount > 0 ? (double) negativeCount / totalCount * 100 : 0;
-        }
-    }
 }

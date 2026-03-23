@@ -7,7 +7,6 @@ import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -49,10 +48,9 @@ public interface ExecutionStrategy {
             UUID testCaseId,
             UUID projectId,
             List<String> availableSkills,
-            Map<String, Object> skillRegistry,
-            Map<String, Object> toolRegistry,
             int maxParallelSkills,
-            UnifiedTmsAgent agent
+            UnifiedTmsAgent agent,
+            SkillExecutor skillExecutor
     ) {
         public static ExecutionConfigBuilder builder() {
             return new ExecutionConfigBuilder();
@@ -63,10 +61,9 @@ public interface ExecutionStrategy {
             private UUID testCaseId;
             private UUID projectId;
             private List<String> availableSkills = List.of();
-            private Map<String, Object> skillRegistry = Map.of();
-            private Map<String, Object> toolRegistry = Map.of();
             private int maxParallelSkills = 5;
             private UnifiedTmsAgent agent;
+            private SkillExecutor skillExecutor;
 
             public ExecutionConfigBuilder agentName(String agentName) {
                 this.agentName = agentName;
@@ -88,16 +85,6 @@ public interface ExecutionStrategy {
                 return this;
             }
 
-            public ExecutionConfigBuilder skillRegistry(Map<String, Object> skillRegistry) {
-                this.skillRegistry = skillRegistry != null ? skillRegistry : Map.of();
-                return this;
-            }
-
-            public ExecutionConfigBuilder toolRegistry(Map<String, Object> toolRegistry) {
-                this.toolRegistry = toolRegistry != null ? toolRegistry : Map.of();
-                return this;
-            }
-
             public ExecutionConfigBuilder maxParallelSkills(int maxParallelSkills) {
                 this.maxParallelSkills = maxParallelSkills;
                 return this;
@@ -108,16 +95,20 @@ public interface ExecutionStrategy {
                 return this;
             }
 
+            public ExecutionConfigBuilder skillExecutor(SkillExecutor skillExecutor) {
+                this.skillExecutor = skillExecutor;
+                return this;
+            }
+
             public ExecutionConfig build() {
                 return new ExecutionConfig(
                         agentName,
                         testCaseId,
                         projectId,
                         availableSkills,
-                        skillRegistry,
-                        toolRegistry,
                         maxParallelSkills,
-                        agent
+                        agent,
+                        skillExecutor
                 );
             }
         }

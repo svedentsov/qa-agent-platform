@@ -130,8 +130,8 @@ public final class ChatAgentUtils {
         if (containsAny(lowerQuestion, "run", "execute", "execution", "запуск", "выполнение")) {
             return "test-execution";
         }
-        if (containsAny(lowerQuestion, "jira", "интеграция", "integration", "sync", "синхронизация")) {
-            return "jira-integration";
+        if (containsAny(lowerQuestion, "интеграция", "integration", "sync", "синхронизация")) {
+            return "integration";
         }
         if (containsAny(lowerQuestion, "create", "создать", "new test", "новый тест", "generation", "генерация")) {
             return "test-case-creation";

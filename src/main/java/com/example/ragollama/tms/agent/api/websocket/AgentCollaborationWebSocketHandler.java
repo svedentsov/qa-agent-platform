@@ -1,7 +1,9 @@
 package com.example.ragollama.tms.agent.api.websocket;
 
+import com.example.ragollama.tms.agent.application.service.AgentActivityService;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService.AgentCollaborationEvent;
+import com.example.ragollama.tms.agent.domain.entity.AgentActivityLog;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.UUID;
 public class AgentCollaborationWebSocketHandler implements WebSocketHandler {
 
     private final AgentCollaborationEventService eventService;
+    private final AgentActivityService activityService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -33,6 +36,19 @@ public class AgentCollaborationWebSocketHandler implements WebSocketHandler {
         String query = session.getHandshakeInfo().getUri().getQuery();
         SubscriptionParams params = parseQueryParams(query);
 
+        // Начинаем отслеживание активности агента
+        Mono<AgentActivityLog> startActivity = Mono.empty();
+        if (params.agentName != null) {
+            startActivity = activityService.startActivity(
+                    params.agentName,
+                    params.testCaseId,
+                    params.projectId,
+                    AgentActivityLog.ActivityType.VIEWING,
+                    null
+            ).doOnNext(activity -> 
+                    log.debug("Started activity tracking for agent: {}", params.agentName));
+        }
+
         // Выбираем поток в зависимости от параметров
         var eventFlux = switch (params.subscriptionType) {
             case PROJECT -> eventService.subscribeToProjectEvents(params.projectId);
@@ -41,10 +57,20 @@ public class AgentCollaborationWebSocketHandler implements WebSocketHandler {
             case ALL -> eventService.subscribeToEvents();
         };
 
-        return session.send(eventFlux
-                .map(this::serializeEvent)
-                .map(session::textMessage)
-        );
+        // Завершаем активность при закрытии сессии
+        Mono<Void> endActivity = Mono.empty();
+        if (params.agentName != null && params.testCaseId != null) {
+            endActivity = activityService.endActivityByAgentAndTestCase(params.agentName, params.testCaseId)
+                    .doOnTerminate(() -> 
+                            log.debug("Ended activity tracking for agent: {}", params.agentName));
+        }
+
+        return startActivity
+                .then(session.send(eventFlux
+                        .map(this::serializeEvent)
+                        .map(session::textMessage)
+                ))
+                .then(endActivity);
     }
 
     private String serializeEvent(AgentCollaborationEvent event) {

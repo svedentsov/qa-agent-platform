@@ -12,22 +12,6 @@ public final class AgentRequests {
     private AgentRequests() {
     }
 
-    // ==================== Adversarial Tester ====================
-
-    public record AdversarialTesterRequest(
-            UUID testCaseId,
-            UUID projectId
-    ) {
-    }
-
-    // ==================== Coverage Analyzer ====================
-
-    public record CoverageAnalyzerRequest(
-            UUID projectId,
-            UUID testCaseId
-    ) {
-    }
-
     // ==================== Test Case Generator ====================
 
     public record TestCaseGeneratorRequest(
@@ -49,36 +33,20 @@ public final class AgentRequests {
     ) {
     }
 
-    // ==================== Clustering ====================
-
-    public record ClusteringRequest(
-            UUID projectId,
-            UUID testCaseId
-    ) {
-    }
-
-    // ==================== Debt Analyzer ====================
-
-    public record DebtAnalyzerRequest(
-            UUID projectId
-    ) {
-    }
-
-    // ==================== Requirement Tracer ====================
-
-    public record RequirementTracerRequest(
-            UUID testCaseId,
-            UUID projectId,
-            String requirements
-    ) {
-    }
-
     // ==================== Quality Gate ====================
 
     public record QualityGateRequest(
             UUID projectId,
             String releaseVersion,
             Map<String, Object> qualityCriteria
+    ) {
+    }
+
+    // ==================== Clustering ====================
+
+    public record ClusteringRequest(
+            UUID projectId,
+            UUID testCaseId
     ) {
     }
 }

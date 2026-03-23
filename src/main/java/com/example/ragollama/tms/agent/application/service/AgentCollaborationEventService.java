@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.agent.application.service;
 
+import com.example.ragollama.tms.agent.domain.entity.AgentActivityLog;
 import com.example.ragollama.tms.agent.domain.entity.AgentNotification;
 import com.example.ragollama.tms.agent.domain.repository.AgentNotificationRepository;
 import com.example.ragollama.tms.domain.integration.entity.CollaborationTimeline;
@@ -27,6 +28,7 @@ public class AgentCollaborationEventService {
 
     private final CollaborationTimelineRepository timelineRepository;
     private final AgentNotificationRepository notificationRepository;
+    private final AgentActivityService activityService;
 
     // Sink для multicast событий всем подписчикам
     private final Sinks.Many<AgentCollaborationEvent> eventSink = Sinks.many().multicast().onBackpressureBuffer();
@@ -78,6 +80,76 @@ public class AgentCollaborationEventService {
 
         return publishEvent(event)
                 .flatMap(saved -> createNotification(saved, targetAgent, notificationType, title, message)
+                        .thenReturn(saved));
+    }
+
+    /**
+     * Публикует событие и логирует активность агента.
+     *
+     * @param event        событие
+     * @param activityType тип активности для логирования
+     * @return опубликованное событие
+     */
+    public Mono<AgentCollaborationEvent> publishEventWithActivity(
+            AgentCollaborationEvent event,
+            AgentActivityLog.ActivityType activityType) {
+
+        return publishEvent(event)
+                .flatMap(saved -> {
+                    // Логируем активность агента
+                    return activityService.startActivity(
+                                    saved.getAgentName(),
+                                    saved.getTestCaseId(),
+                                    saved.getProjectId(),
+                                    activityType,
+                                    saved.getData()
+                            )
+                            .thenReturn(saved);
+                });
+    }
+
+    /**
+     * Публикует событие о начале работы агента и логирует активность.
+     */
+    public Mono<AgentCollaborationEvent> publishAgentStarted(
+            String agentName,
+            UUID testCaseId,
+            UUID projectId,
+            String description) {
+
+        AgentCollaborationEvent event = eventBuilder()
+                .eventType(EventType.AGENT_STARTED)
+                .agentName(agentName)
+                .testCaseId(testCaseId)
+                .projectId(projectId)
+                .description(description)
+                .build();
+
+        return publishEventWithActivity(event, AgentActivityLog.ActivityType.EDITING);
+    }
+
+    /**
+     * Публикует событие о завершении работы агента и завершает активность.
+     */
+    public Mono<AgentCollaborationEvent> publishAgentCompleted(
+            String agentName,
+            UUID testCaseId,
+            UUID projectId,
+            String description,
+            Map<String, Object> result) {
+
+        AgentCollaborationEvent event = eventBuilder()
+                .eventType(EventType.AGENT_COMPLETED)
+                .agentName(agentName)
+                .testCaseId(testCaseId)
+                .projectId(projectId)
+                .description(description)
+                .data(result)
+                .build();
+
+        return publishEvent(event)
+                .flatMap(saved -> activityService
+                        .endActivityByAgentAndTestCase(agentName, testCaseId)
                         .thenReturn(saved));
     }
 

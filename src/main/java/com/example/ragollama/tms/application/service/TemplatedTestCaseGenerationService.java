@@ -3,6 +3,7 @@ package com.example.ragollama.tms.application.service;
 import com.example.ragollama.shared.llm.LlmClient;
 import com.example.ragollama.shared.llm.ModelCapability;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
+import com.example.ragollama.tms.agent.support.TestCaseParsingUtil;
 import com.example.ragollama.tms.api.dto.TestCaseStep;
 import com.example.ragollama.tms.domain.testcase.entity.ChecklistDraft;
 import com.example.ragollama.tms.domain.testcase.entity.TestCase;
@@ -130,7 +131,7 @@ public class TemplatedTestCaseGenerationService {
         Map<String, Object> tcData = parseTestCaseResponse(jsonResponse);
 
         // Парсинг шагов с поддержкой новой структуры (объекты с testData и expectedResult)
-        List<TestCaseStep> steps = parseSteps(tcData.get("steps"));
+        List<TestCaseStep> steps = TestCaseParsingUtil.parseSteps(tcData.get("steps"));
         @SuppressWarnings("unchecked")
         Map<String, Object> testData = (Map<String, Object>) tcData.get("testData");
 
@@ -155,39 +156,6 @@ public class TemplatedTestCaseGenerationService {
                 .createdAt(OffsetDateTime.now())
                 .updatedAt(OffsetDateTime.now())
                 .build();
-    }
-
-    /**
-     * Парсит шаги из ответа LLM, поддерживая как новый формат (объекты),
-     * так и старый формат (строки) для обратной совместимости.
-     */
-    @SuppressWarnings("unchecked")
-    private List<TestCaseStep> parseSteps(Object stepsData) {
-        if (stepsData == null) {
-            return List.of();
-        }
-
-        List<TestCaseStep> steps = new ArrayList<>();
-
-        if (stepsData instanceof List<?>) {
-            List<Object> stepsList = (List<Object>) stepsData;
-
-            for (Object stepObj : stepsList) {
-                if (stepObj instanceof Map<?, ?>) {
-                    // Новый формат: объект с полями step, testData, expectedResult
-                    Map<String, Object> stepMap = (Map<String, Object>) stepObj;
-                    String step = (String) stepMap.get("step");
-                    String testData = (String) stepMap.get("testData");
-                    String expectedResult = (String) stepMap.get("expectedResult");
-                    steps.add(new TestCaseStep(step, testData, expectedResult));
-                } else if (stepObj instanceof String) {
-                    // Старый формат: просто строка
-                    steps.add(new TestCaseStep((String) stepObj));
-                }
-            }
-        }
-
-        return steps;
     }
 
     // ... (остальные методы private без изменений) ...

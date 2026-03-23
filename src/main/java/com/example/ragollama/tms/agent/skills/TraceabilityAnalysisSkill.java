@@ -6,6 +6,7 @@ import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.prompts.PromptService;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.api.dto.TestCaseStep;
 import com.example.ragollama.tms.application.service.TraceabilityService;
 import com.example.ragollama.tms.domain.integration.entity.TraceabilityLink;
 import com.example.ragollama.tms.domain.integration.repository.TraceabilityLinkRepository;
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysisSkill.Context, TraceabilityAnalysisSkill.Result> {
+public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysisSkill.Context> {
 
     public static final String NAME = "traceability-analysis";
     private static final String TEMPLATE_NAME = "traceability-analysis-prompt";
@@ -69,7 +70,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return switch (context.mode()) {
             case SINGLE -> analyzeSingleTestCase(context);
             case BATCH -> analyzeBatchTestCases(context);
@@ -79,7 +80,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     // ==================== SINGLE Mode ====================
 
-    private Mono<Result> analyzeSingleTestCase(Context context) {
+    private Mono<AgentSkillResult> analyzeSingleTestCase(Context context) {
         UUID testCaseId = context.testCaseId();
         log.info("Анализ тест-кейса {} для связывания с требованиями", testCaseId);
 
@@ -95,7 +96,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     // ==================== BATCH Mode ====================
 
-    private Mono<Result> analyzeBatchTestCases(Context context) {
+    private Mono<AgentSkillResult> analyzeBatchTestCases(Context context) {
         List<UUID> testCaseIds = context.testCaseIds();
         log.info("Массовый анализ {} тест-кейсов для связывания с требованиями", testCaseIds.size());
 
@@ -106,7 +107,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 .collectList()
                 .flatMap(testCases -> {
                     if (testCases.isEmpty()) {
-                        return Mono.just(Result.error("Не найдено тест-кейсов для анализа"));
+                        return Mono.just(AgentSkillResult.failure(NAME, "Не найдено тест-кейсов для анализа"));
                     }
 
                     return loadRequirementCandidates(context.projectId(), context.requirementTypes())
@@ -117,7 +118,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     // ==================== COVERAGE Mode ====================
 
-    private Mono<Result> analyzeCoverage(Context context) {
+    private Mono<AgentSkillResult> analyzeCoverage(Context context) {
         log.info("Анализ покрытия требований для проекта {}", context.projectId());
 
         return loadRequirementCandidates(context.projectId(), context.requirementTypes())
@@ -132,13 +133,13 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     // ==================== Analysis Methods ====================
 
-    private Mono<Result> analyzeTestCaseWithCandidates(
+    private Mono<AgentSkillResult> analyzeTestCaseWithCandidates(
             TestCase testCase,
             List<RequirementCandidate> candidates,
             Context context) {
 
         if (candidates.isEmpty()) {
-            return Mono.just(Result.error("Не найдено требований для анализа"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа"));
         }
 
         // Подготавливаем параметры для шаблона
@@ -148,7 +149,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         return callLlmAndProcessResult(templateParams, List.of(testCase), candidates, context);
     }
 
-    private Mono<Result> analyzeBatchWithCandidates(
+    private Mono<AgentSkillResult> analyzeBatchWithCandidates(
             List<TestCase> testCases,
             List<RequirementCandidate> candidates,
             Context context) {
@@ -156,7 +157,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         log.info("analyzeBatchWithCandidates: testCases={}, candidates={}", testCases.size(), candidates.size());
         if (candidates.isEmpty()) {
             log.warn("Не найдено требований для анализа");
-            return Mono.just(Result.error("Не найдено требований для анализа"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа"));
         }
 
         List<TestCaseInfo> testCaseInfos = testCases.stream()
@@ -169,13 +170,13 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         return callLlmAndProcessResult(templateParams, testCases, candidates, context);
     }
 
-    private Mono<Result> analyzeCoverageWithRequirements(
+    private Mono<AgentSkillResult> analyzeCoverageWithRequirements(
             List<RequirementCandidate> requirements,
             List<TestCase> testCases,
             Context context) {
 
         if (requirements.isEmpty()) {
-            return Mono.just(Result.error("Не найдено требований для анализа покрытия"));
+            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа покрытия"));
         }
 
         List<TestCaseInfo> testCaseInfos = testCases.stream()
@@ -190,7 +191,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     // ==================== LLM Call & Processing ====================
 
-    private Mono<Result> callLlmAndProcessResult(
+    private Mono<AgentSkillResult> callLlmAndProcessResult(
             Map<String, Object> templateParams,
             List<TestCase> testCases,
             List<RequirementCandidate> candidates,
@@ -208,11 +209,11 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 })
                 .onErrorResume(e -> {
                     log.error("Ошибка при анализе связей: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Ошибка анализа: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(NAME, "Ошибка анализа: " + e.getMessage()));
                 });
     }
 
-    private Mono<Result> parseAndProcessResponse(
+    private Mono<AgentSkillResult> parseAndProcessResponse(
             String jsonResponse,
             List<TestCase> testCases,
             List<RequirementCandidate> candidates,
@@ -223,7 +224,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
                 log.warn("Не удалось извлечь JSON из ответа LLM");
-                return Mono.just(Result.error("Не удалось извлечь JSON из ответа"));
+                return Mono.just(AgentSkillResult.failure(NAME, "Не удалось извлечь JSON из ответа"));
             }
             log.info("Очищенный JSON: {}", cleanedJson);
 
@@ -260,7 +261,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
         } catch (Exception e) {
             log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
-            return Mono.just(Result.error("Ошибка парсинга: " + e.getMessage()));
+            return Mono.just(AgentSkillResult.failure(NAME, "Ошибка парсинга: " + e.getMessage()));
         }
     }
 
@@ -435,14 +436,14 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
     }
 
     private TestCaseInfo toTestCaseInfo(TestCase tc) {
-        // Парсим шаги из JSON
-        List<StepInfo> steps = new ArrayList<>();
+        // Парсим шаги из JSON используя TestCaseStep
+        List<TestCaseStep> steps = new ArrayList<>();
         if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
             try {
-                steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<>() {
-                });
+                steps = objectMapper.readValue(tc.getStepsJson().asString(),
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, TestCaseStep.class));
             } catch (Exception e) {
-                log.debug("Не удалось распарсить шаги тест-кейса {}", tc.getId());
+                log.debug("Не удалось распарсить шаги тест-кейса {}: {}", tc.getId(), e.getMessage());
             }
         }
 
@@ -459,7 +460,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         return content.length() > maxLength ? content.substring(0, maxLength) + "..." : content;
     }
 
-    private Result buildFinalResult(
+    private AgentSkillResult buildFinalResult(
             List<LinkInfo> createdLinks,
             List<LinkInfo> pendingLinks,
             List<Map<String, Object>> uncoveredData,
@@ -474,17 +475,15 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 ))
                 .toList();
 
-        return new Result(
-                true,
-                null,
-                createdLinks,
-                pendingLinks,
-                uncovered,
-                totalAnalyzed,
-                createdLinks.size(),
-                pendingLinks.size(),
-                summary
-        );
+        return AgentSkillResult.success(NAME, Map.of(
+                "createdLinks", createdLinks,
+                "pendingApproval", pendingLinks,
+                "uncoveredRequirements", uncovered,
+                "totalAnalyzed", totalAnalyzed,
+                "createdCount", createdLinks.size(),
+                "pendingCount", pendingLinks.size(),
+                "summary", summary
+        ));
     }
 
     // ==================== Context & Result ====================
@@ -551,27 +550,6 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         }
     }
 
-    public record Result(
-            boolean success,
-            String error,
-            List<LinkInfo> createdLinks,
-            List<LinkInfo> pendingApproval,
-            List<UncoveredRequirement> uncoveredRequirements,
-            int totalAnalyzed,
-            int createdCount,
-            int pendingCount,
-            String summary
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, List.of(), List.of(), List.of(), 0, 0, 0, "Ошибка: " + error);
-        }
-
-        public boolean hasLinks() {
-            return (createdLinks != null && !createdLinks.isEmpty()) ||
-                    (pendingApproval != null && !pendingApproval.isEmpty());
-        }
-    }
-
     public record LinkInfo(
             UUID testCaseId,
             UUID requirementId,
@@ -602,13 +580,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
             String id,
             String title,
             String description,
-            List<StepInfo> steps
-    ) {
-    }
-
-    public record StepInfo(
-            String step,
-            String expectedResult
+            List<TestCaseStep> steps
     ) {
     }
 }

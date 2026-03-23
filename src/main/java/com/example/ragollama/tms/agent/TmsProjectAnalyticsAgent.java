@@ -5,11 +5,13 @@ import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
+import com.example.ragollama.tms.agent.application.service.AgentCoverageService;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -50,25 +52,34 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
     public static final String MODE_DASHBOARD = "DASHBOARD";
     public static final String MODE_FULL = "FULL";
 
+    private final AgentCoverageService coverageService;
+
     public TmsProjectAnalyticsAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver,
+            AgentCoverageService coverageService) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYTICS)
                         .name("project-analytics")
                         .description("Универсальный агент для аналитики проекта: покрытие, техдолг, влияние, кластеризация")
                         .skills(List.of("ProjectCoverageAnalysisSkill", "TestDebtAnalysisSkill", "TrendAnalysisSkill", "ImpactAnalysisSkill", "TestClusteringSkill"))
                         .defaultMode(AgentMode.ADAPTIVE)
-                        .adaptiveEnrichment(true)
-                        .ragEnabled(true)
-                        .historyEnabled(true)
-                        .examplesEnabled(true)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
+                                .adaptiveEnabled(true)
+                                .ragEnabled(true)
+                                .historyEnabled(true)
+                                .examplesEnabled(true)
+                                .build())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
+        this.coverageService = coverageService;
     }
 
     @Override
@@ -82,8 +93,35 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
         String skillName = resolveSkillNameFromAnalysisType(analysisType);
         context = enrichContextWithAnalysisType(context, analysisType);
 
-        return super.doExecute(context)
+        // Для анализа покрытия обогащаем контекст историческими данными
+        Mono<AgentContext> enrichedContextMono = COVERAGE.equals(analysisType) && projectId != null
+                ? enrichContextWithCoverageHistory(context, projectId)
+                : Mono.just(context);
+
+        return enrichedContextMono
+                .flatMap(super::doExecute)
                 .map(result -> enrichResultWithAnalysisType(result, analysisType));
+    }
+
+    /**
+     * Обогащает контекст историческими данными о покрытии.
+     */
+    private Mono<AgentContext> enrichContextWithCoverageHistory(AgentContext context, UUID projectId) {
+        return coverageService.getProjectCoverage(projectId)
+                .collectList()
+                .map(coverageHistory -> {
+                    Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
+                    modifiedPayload.put("coverageHistory", coverageHistory);
+                    modifiedPayload.put("agentName", "project-analytics");
+
+                    return AgentContext.builder()
+                            .payload(modifiedPayload)
+                            .build();
+                })
+                .onErrorResume(e -> {
+                    log.warn("Failed to load coverage history: {}", e.getMessage());
+                    return Mono.just(context);
+                });
     }
 
     /**

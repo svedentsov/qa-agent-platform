@@ -4,29 +4,29 @@ import com.example.ragollama.agent.*;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
 import com.example.ragollama.tms.agent.execution.ExecutionMode;
 import com.example.ragollama.tms.agent.execution.ExecutionStrategy;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
+import com.example.ragollama.tms.agent.execution.SkillExecutor;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
 import com.example.ragollama.tms.agent.support.prompt.EnrichmentContext;
 import com.example.ragollama.tms.agent.support.prompt.PromptEnrichmentService;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import reactor.core.publisher.Mono;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * L3-L4 Единый универсальный агент для всех TMS операций.
  * <p>
  * Ключевые особенности:
  * - Единая точка входа для всех операций с тест-кейсами
- * - Динамическая конфигурация через AgentConfiguration POJO
+ * - Динамическая конфигурация через TmsAgentConfiguration POJO
  * - Адаптивное обогащение промптов на основе контекста
  * - Автоматический выбор и выполнение skills через стратегии
  * - Поддержка режимов: SINGLE, COMBINED, AUTO, SEQUENTIAL, ADAPTIVE
@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <pre>
  * public class CustomAgent extends UnifiedTmsAgent {
  *     public CustomAgent(...) {
- *         super(..., AgentConfiguration.builder()
+ *         super(..., TmsAgentConfiguration.builder()
  *             .domain(AgentDomain.ANALYSIS)
  *             .name("custom-agent")
  *             .skills(List.of("CustomSkill"))
@@ -47,10 +47,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class UnifiedTmsAgent extends SkillBasedAgent {
 
-    @Autowired
-    protected PromptEnrichmentService promptEnrichmentService;
-
-    protected final AgentConfiguration configuration;
+    protected final PromptEnrichmentService promptEnrichmentService;
+    protected final TmsAgentConfiguration configuration;
     protected final AgentDomain domain;
 
     // Флаги обогащения (для обратной совместимости)
@@ -61,29 +59,48 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
     protected boolean domainKnowledgeEnabled = true;
     protected int maxParallelSkills = 5;
 
-    // Стратегии выполнения
-    protected final Map<ExecutionMode, ExecutionStrategy> strategies = new EnumMap<>(ExecutionMode.class);
-
-    // Кэш для результатов обогащения
-    private final Map<String, EnrichmentContext> enrichmentCache = new ConcurrentHashMap<>();
+    // Резолвер стратегий выполнения
+    protected final StrategyResolver strategyResolver;
 
     /**
-     * Конструктор с явной конфигурацией.
+     * Конструктор с явной конфигурацией (без PromptEnrichmentService).
+     * Для обратной совместимости.
      */
     public UnifiedTmsAgent(
             AgentCollaborationEventService eventService,
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry,
-            AgentConfiguration configuration) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            TmsAgentConfiguration configuration,
+            StrategyResolver strategyResolver) {
+        this(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
+                configuration, null, strategyResolver);
+    }
+
+    /**
+     * Полный конструктор с PromptEnrichmentService.
+     * Рекомендуется использовать этот конструктор для полной инъекции зависимостей.
+     */
+    public UnifiedTmsAgent(
+            AgentCollaborationEventService eventService,
+            UnifiedLlmClient llmClient,
+            ObjectMapper objectMapper,
+            JsonExtractorUtil jsonExtractorUtil,
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            TmsAgentConfiguration configuration,
+            PromptEnrichmentService promptEnrichmentService,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry);
 
         this.configuration = configuration != null
                 ? configuration
-                : AgentConfiguration.defaultForDomain(AgentDomain.UNIVERSAL);
+                : TmsAgentConfiguration.defaultForDomain(AgentDomain.UNIVERSAL);
         this.domain = this.configuration.getDomain();
+        this.promptEnrichmentService = promptEnrichmentService;
+        this.strategyResolver = strategyResolver;
 
         applyConfiguration();
     }
@@ -92,28 +109,25 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
      * Применяет конфигурацию к полям класса.
      */
     private void applyConfiguration() {
-        this.adaptiveEnrichment = configuration.isAdaptiveEnrichment();
-        this.ragEnabled = configuration.isRagEnabled();
-        this.historyEnabled = configuration.isHistoryEnabled();
-        this.examplesEnabled = configuration.isExamplesEnabled();
-        this.domainKnowledgeEnabled = configuration.isDomainKnowledgeEnabled();
-        this.maxParallelSkills = configuration.getMaxParallelSkills();
-    }
+        TmsAgentConfiguration.EnrichmentConfig enrichmentConfig = configuration.getEnrichmentConfig();
+        TmsAgentConfiguration.ExecutionConfig executionConfig = configuration.getExecutionConfig();
 
-    /**
-     * Устанавливает стратегии выполнения.
-     */
-    @Autowired(required = false)
-    public void setStrategies(List<ExecutionStrategy> strategyList) {
-        for (ExecutionStrategy strategy : strategyList) {
-            strategies.put(strategy.getMode(), strategy);
+        if (enrichmentConfig != null) {
+            this.adaptiveEnrichment = enrichmentConfig.isAdaptiveEnabled();
+            this.ragEnabled = enrichmentConfig.isRagEnabled() && enrichmentConfig.isAdaptiveEnabled();
+            this.historyEnabled = enrichmentConfig.isHistoryEnabled() && enrichmentConfig.isAdaptiveEnabled();
+            this.examplesEnabled = enrichmentConfig.isExamplesEnabled();
+            this.domainKnowledgeEnabled = enrichmentConfig.isDomainKnowledgeEnabled();
         }
-        log.debug("Registered {} execution strategies for agent {}", strategies.size(), getAgentName());
+
+        if (executionConfig != null) {
+            this.maxParallelSkills = executionConfig.getMaxParallelSkills();
+        }
     }
 
     @Override
     public AgentMetadata getMetadata() {
-        // Сначала проверяем аннотацию @AgentMetadata на классе
+        // Сначала проверяем аннотации @AgentMetadata на классе
         AgentMetadata annotation = this.getClass().getAnnotation(AgentMetadata.class);
         if (annotation != null) {
             return annotation;
@@ -172,20 +186,16 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         // Создаём контекст обогащения
         EnrichmentContext enrichmentContext = createEnrichmentContext(context);
 
-        log.info("UnifiedTmsAgent [{}]: domain={}, mode={}, testCaseId={}, projectId={}",
-                getAgentName(), domain, mode, testCaseId, projectId);
+        log.info("UnifiedTmsAgent [{}]: domain={}, mode={}, testCaseId={}, projectId={}", getAgentName(), domain, mode, testCaseId, projectId);
 
         // Адаптивное обогащение контекста
         if (adaptiveEnrichment) {
             enrichmentContext = adaptEnrichmentContext(enrichmentContext, context);
         }
 
-        // Получаем стратегию выполнения
-        ExecutionStrategy strategy = strategies.get(mode);
-        if (strategy == null) {
-            log.warn("No strategy found for mode {}, using ADAPTIVE", mode);
-            strategy = strategies.get(ExecutionMode.ADAPTIVE);
-        }
+        // Получаем стратегию выполнения через StrategyResolver
+        AgentMode agentMode = AgentMode.fromExecutionMode(mode);
+        ExecutionStrategy strategy = strategyResolver.resolve(agentMode);
 
         if (strategy == null) {
             return Mono.just(AgentResult.failure(getAgentName(),
@@ -205,15 +215,16 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
      * Строит конфигурацию выполнения.
      */
     protected ExecutionStrategy.ExecutionConfig buildExecutionConfig(UUID testCaseId, UUID projectId) {
+        SkillExecutor executor = new SkillExecutor(skillRegistry, toolRegistry);
+
         return ExecutionStrategy.ExecutionConfig.builder()
                 .agentName(getAgentName())
                 .testCaseId(testCaseId)
                 .projectId(projectId)
                 .availableSkills(getAvailableSkillsForDomain())
-                .skillRegistry(Map.of("skills", skillRegistry))
-                .toolRegistry(Map.of("tools", toolRegistry))
                 .maxParallelSkills(maxParallelSkills)
                 .agent(this)
+                .skillExecutor(executor)
                 .build();
     }
 
@@ -223,7 +234,7 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
     protected List<String> getAvailableSkillsForDomain() {
         List<String> configured = configuration.getAvailableSkills();
         log.info("getAvailableSkillsForDomain: configured skills={}, skillRegistry keys={}",
-                configured, skillRegistry != null ? skillRegistry.keySet() : "null");
+                configured, skillRegistry != null ? skillRegistry.getSkillNames() : "null");
 
         List<String> available = configured.stream()
                 .filter(this::isSkillAvailable)
@@ -238,14 +249,14 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
      */
     protected boolean isSkillAvailable(String skillName) {
         boolean hasSkill = hasSkill(skillName);
-        boolean hasTools = hasRequiredTools(skillName);
+        boolean canExecute = canExecuteSkill(skillName);
         if (!hasSkill) {
-            log.info("Skill '{}' not found in registry. Available skills: {}", skillName, skillRegistry.keySet());
-        } else if (!hasTools) {
-            Set<String> missing = getMissingTools(skillName);
+            log.info("Skill '{}' not found in registry. Available skills: {}", skillName, skillRegistry.getSkillNames());
+        } else if (!canExecute) {
+            var missing = getMissingTools(skillName);
             log.info("Skill '{}' missing required tools: {}", skillName, missing);
         }
-        return hasSkill && hasTools;
+        return hasSkill && canExecute;
     }
 
     // ==================== Enrichment ====================
@@ -297,7 +308,7 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
             case SIMILARITY -> domains.addAll(Set.of("test-cases", "similarity", "deduplication"));
             case ANALYSIS -> domains.addAll(Set.of("test-cases", "quality", "priority"));
             case GENERATION -> domains.addAll(Set.of("test-cases", "templates", "best-practices"));
-            case INTEGRATION -> domains.addAll(Set.of("jira", "confluence", "integrations"));
+            case INTEGRATION -> domains.addAll(Set.of("integrations"));
             case QUALITY -> domains.addAll(Set.of("quality", "testing", "best-practices"));
             case ANALYTICS -> domains.addAll(Set.of("analytics", "metrics", "reports"));
             case CHAT -> domains.addAll(Set.of("general", "test-cases"));
@@ -308,8 +319,6 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         String query = context.getUserQuery();
         if (query != null) {
             String lower = query.toLowerCase();
-            if (lower.contains("jira")) domains.add("jira");
-            if (lower.contains("confluence")) domains.add("confluence");
             if (lower.contains("api")) domains.add("api-testing");
             if (lower.contains("ui") || lower.contains("e2e")) domains.add("ui-testing");
         }
@@ -426,35 +435,4 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         return skillContext;
     }
 
-    // ==================== Getters ====================
-
-    public AgentConfiguration getConfiguration() {
-        return configuration;
-    }
-
-    public AgentDomain getDomain() {
-        return domain;
-    }
-
-    // ==================== Setters for Configuration ====================
-
-    public void setAdaptiveEnrichment(boolean enabled) {
-        this.adaptiveEnrichment = enabled;
-    }
-
-    public void setRagEnabled(boolean enabled) {
-        this.ragEnabled = enabled;
-    }
-
-    public void setHistoryEnabled(boolean enabled) {
-        this.historyEnabled = enabled;
-    }
-
-    public void setExamplesEnabled(boolean enabled) {
-        this.examplesEnabled = enabled;
-    }
-
-    public void setDomainKnowledgeEnabled(boolean enabled) {
-        this.domainKnowledgeEnabled = enabled;
-    }
 }

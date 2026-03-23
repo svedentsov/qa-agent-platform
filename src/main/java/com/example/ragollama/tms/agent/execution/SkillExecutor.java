@@ -4,7 +4,9 @@ import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
 import com.example.ragollama.tms.agent.UnifiedTmsAgent;
 import com.example.ragollama.tms.agent.skills.AgentSkill;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
 import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -25,12 +27,12 @@ import java.util.*;
 @Slf4j
 public class SkillExecutor {
 
-    private final Map<String, AgentSkill<?, ?>> skillRegistry;
-    private final Map<String, AgentTool<?, ?>> toolRegistry;
+    private final AgentSkillRegistry skillRegistry;
+    private final AgentToolRegistry toolRegistry;
 
     public SkillExecutor(
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry) {
         this.skillRegistry = Objects.requireNonNull(skillRegistry, "skillRegistry cannot be null");
         this.toolRegistry = Objects.requireNonNull(toolRegistry, "toolRegistry cannot be null");
     }
@@ -50,15 +52,15 @@ public class SkillExecutor {
 
         log.debug("Executing skill: {}", skillName);
 
-        AgentSkill<?, ?> skill = skillRegistry.get(skillName);
+        AgentSkill<?> skill = skillRegistry.getSkill(skillName);
         if (skill == null) {
             log.warn("Skill not found: {}", skillName);
             return Mono.just(AgentResult.failure(agent.getAgentName(),
                     "Skill not found: " + skillName));
         }
 
-        // Получаем требуемые tools
-        Map<String, AgentTool<?, ?>> requiredTools = filterTools(skill.getRequiredTools());
+        // Получаем требуемые tools через реестр
+        Map<String, AgentTool<?, ?>> requiredTools = skillRegistry.getToolsForSkill(skillName);
 
         // Создаём контекст для skill
         Object skillContext = agent.createSkillContext(
@@ -141,41 +143,30 @@ public class SkillExecutor {
      * @return true если skill зарегистрирован
      */
     public boolean hasSkill(String skillName) {
-        return skillRegistry.containsKey(skillName);
+        return skillRegistry.hasSkill(skillName);
     }
 
     /**
-     * Проверяет наличие всех требуемых tools для skill.
+     * Проверяет возможность выполнения skill (наличие всех требуемых tools).
      *
      * @param skillName имя skill
      * @return true если все tools доступны
      */
-    public boolean hasRequiredTools(String skillName) {
-        AgentSkill<?, ?> skill = skillRegistry.get(skillName);
-        if (skill == null) {
-            return false;
-        }
-
-        Set<String> requiredTools = skill.getRequiredTools();
-        if (requiredTools == null || requiredTools.isEmpty()) {
-            return true;
-        }
-
-        return requiredTools.stream().allMatch(toolRegistry::containsKey);
+    public boolean canExecute(String skillName) {
+        return skillRegistry.canExecute(skillName);
     }
 
     // ==================== Private Methods ====================
 
     @SuppressWarnings("unchecked")
-    private <TContext, TResult> Mono<AgentResult> executeSkillInternal(
-            AgentSkill<?, ?> skill,
+    private <TContext> Mono<AgentResult> executeSkillInternal(
+            AgentSkill<?> skill,
             Object context,
             Map<String, AgentTool<?, ?>> tools,
             String agentName) {
 
         try {
-            AgentSkill<TContext, TResult> typedSkill = (AgentSkill<TContext, TResult>) skill;
-            @SuppressWarnings("unchecked")
+            AgentSkill<TContext> typedSkill = (AgentSkill<TContext>) skill;
             TContext typedContext = (TContext) context;
 
             return typedSkill.execute(typedContext, tools)
@@ -190,23 +181,6 @@ public class SkillExecutor {
             return Mono.just(AgentResult.failure(agentName,
                     "Skill context type mismatch: " + e.getMessage()));
         }
-    }
-
-    private Map<String, AgentTool<?, ?>> filterTools(Set<String> requiredToolNames) {
-        if (requiredToolNames == null || requiredToolNames.isEmpty()) {
-            return Map.of();
-        }
-
-        Map<String, AgentTool<?, ?>> filtered = new HashMap<>();
-        for (String toolName : requiredToolNames) {
-            AgentTool<?, ?> tool = toolRegistry.get(toolName);
-            if (tool != null) {
-                filtered.put(toolName, tool);
-            } else {
-                log.debug("Tool '{}' not available in registry", toolName);
-            }
-        }
-        return filtered;
     }
 
     private AgentContext enrichContextWithResult(AgentContext context, AgentResult result) {

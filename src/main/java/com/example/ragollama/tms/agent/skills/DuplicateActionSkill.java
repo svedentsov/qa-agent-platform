@@ -28,7 +28,7 @@ import java.util.UUID;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Context, DuplicateActionSkill.Result> {
+public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Context> {
 
     public static final String NAME = "duplicate-action";
 
@@ -50,12 +50,12 @@ public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Con
     }
 
     @Override
-    public Mono<Result> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         return applyAction(context)
                 .map(this::buildResult)
                 .onErrorResume(e -> {
                     log.error("DuplicateActionSkill failed: {}", e.getMessage(), e);
-                    return Mono.just(Result.error("Action failed: " + e.getMessage()));
+                    return Mono.just(AgentSkillResult.failure(getName(), "Action failed: " + e.getMessage()));
                 });
     }
 
@@ -167,7 +167,7 @@ public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Con
      */
     private Mono<ActionResult> applyNeedsReview(UUID primaryId, UUID duplicateId, String reason) {
         log.info("NEEDS_REVIEW: пара {} <-> {} требует ручного анализа. Причина: {}", primaryId, duplicateId, reason);
-        // В будущем можно создать задачу в Jira или уведомление
+        // В будущем можно создать уведомление для ручного анализа
         return Mono.just(new ActionResult(
                 true,
                 "Пара помечена как требующая ручного анализа: " + reason,
@@ -179,12 +179,14 @@ public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Con
     /**
      * Формирует результат.
      */
-    private Result buildResult(ActionResult actionResult) {
-        return new Result(
-                actionResult.success(),
-                actionResult.success() ? null : actionResult.message(),
-                actionResult
-        );
+    private AgentSkillResult buildResult(ActionResult actionResult) {
+        if (actionResult.success()) {
+            return AgentSkillResult.success(getName(), Map.of(
+                    "actionResult", actionResult
+            ));
+        } else {
+            return AgentSkillResult.failure(getName(), actionResult.message());
+        }
     }
 
     // ==================== Context & Result ====================
@@ -217,20 +219,4 @@ public class DuplicateActionSkill implements AgentSkill<DuplicateActionSkill.Con
         }
     }
 
-    /**
-     * Результат применения действия.
-     */
-    public record Result(
-            boolean success,
-            String error,
-            ActionResult actionResult
-    ) {
-        public static Result error(String error) {
-            return new Result(false, error, new ActionResult(false, error, List.of(), null));
-        }
-
-        public boolean isSuccessful() {
-            return success;
-        }
-    }
 }

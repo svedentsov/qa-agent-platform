@@ -64,6 +64,7 @@ public class PromptService {
                     }
                     if (baseName.equals("test-case-draft")) {
                         defaultPromptContentCache.put("test-case-draft-generator", content);
+                        defaultPromptContentCache.put("test-draft", content);
                     }
                 }
             }

@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class AgentSkillRegistry {
 
-    private final Map<String, AgentSkill<?, ?>> skills = new ConcurrentHashMap<>();
+    private final Map<String, AgentSkill<?>> skills = new ConcurrentHashMap<>();
     private final AgentToolRegistry toolRegistry;
 
     /**
@@ -32,7 +32,7 @@ public class AgentSkillRegistry {
      * @param skill навык для регистрации
      * @return этот реестр для цепочки вызовов
      */
-    public AgentSkillRegistry register(AgentSkill<?, ?> skill) {
+    public AgentSkillRegistry register(AgentSkill<?> skill) {
         String name = skill.getName();
         if (skills.containsKey(name)) {
             log.warn("Skill '{}' already registered, replacing", name);
@@ -43,57 +43,10 @@ public class AgentSkillRegistry {
     }
 
     /**
-     * Регистрирует несколько навыков.
-     */
-    public AgentSkillRegistry registerAll(List<AgentSkill<?, ?>> skillList) {
-        skillList.forEach(this::register);
-        return this;
-    }
-
-    /**
-     * Отменяет регистрацию навыка.
-     */
-    public AgentSkill<?, ?> unregister(String name) {
-        AgentSkill<?, ?> removed = skills.remove(name);
-        if (removed != null) {
-            log.debug("Unregistered skill: {}", name);
-        }
-        return removed;
-    }
-
-    /**
      * Получает навык по имени.
      */
-    public AgentSkill<?, ?> getSkill(String name) {
+    public AgentSkill<?> getSkill(String name) {
         return skills.get(name);
-    }
-
-    /**
-     * Получает навык по имени с приведением типа.
-     */
-    @SuppressWarnings("unchecked")
-    public <T extends AgentSkill<?, ?>> T getSkill(String name, Class<T> type) {
-        AgentSkill<?, ?> skill = skills.get(name);
-        if (skill == null) {
-            throw new IllegalArgumentException("Skill not found: " + name);
-        }
-        if (!type.isInstance(skill)) {
-            throw new IllegalArgumentException(
-                    "Skill '%s' is not of expected type. Expected: %s, Actual: %s"
-                            .formatted(name, type.getName(), skill.getClass().getName()));
-        }
-        return (T) skill;
-    }
-
-    /**
-     * Получает навык или выбрасывает исключение.
-     */
-    public AgentSkill<?, ?> getSkillOrThrow(String name) {
-        AgentSkill<?, ?> skill = skills.get(name);
-        if (skill == null) {
-            throw new IllegalArgumentException("Skill not found: " + name);
-        }
-        return skill;
     }
 
     /**
@@ -128,7 +81,7 @@ public class AgentSkillRegistry {
      * Проверяет, все ли необходимые инструменты доступны для навыка.
      */
     public boolean canExecute(String skillName) {
-        AgentSkill<?, ?> skill = skills.get(skillName);
+        AgentSkill<?> skill = skills.get(skillName);
         if (skill == null) {
             return false;
         }
@@ -139,7 +92,7 @@ public class AgentSkillRegistry {
      * Возвращает список отсутствующих инструментов для навыка.
      */
     public Set<String> getMissingTools(String skillName) {
-        AgentSkill<?, ?> skill = skills.get(skillName);
+        AgentSkill<?> skill = skills.get(skillName);
         if (skill == null) {
             return Set.of();
         }
@@ -150,7 +103,7 @@ public class AgentSkillRegistry {
      * Получает инструменты, необходимые для выполнения навыка.
      */
     public Map<String, AgentTool<?, ?>> getToolsForSkill(String skillName) {
-        AgentSkill<?, ?> skill = skills.get(skillName);
+        AgentSkill<?> skill = skills.get(skillName);
         if (skill == null) {
             return Map.of();
         }
@@ -160,7 +113,7 @@ public class AgentSkillRegistry {
     /**
      * Валидирует доступность инструментов для навыка.
      */
-    private Set<String> validateTools(AgentSkill<?, ?> skill) {
+    private Set<String> validateTools(AgentSkill<?> skill) {
         Set<String> missing = new HashSet<>();
         for (String toolName : skill.getRequiredTools()) {
             if (!toolRegistry.hasTool(toolName)) {
@@ -168,14 +121,6 @@ public class AgentSkillRegistry {
             }
         }
         return missing;
-    }
-
-    /**
-     * Очищает реестр (полезно для тестов).
-     */
-    public void clear() {
-        skills.clear();
-        log.debug("Skill registry cleared");
     }
 
     /**

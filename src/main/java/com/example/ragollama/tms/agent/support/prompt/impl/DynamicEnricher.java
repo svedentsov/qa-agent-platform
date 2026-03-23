@@ -46,7 +46,7 @@ public class DynamicEnricher extends AbstractPromptEnricher {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
     private static final Pattern INTEGRATION_PATTERN = Pattern.compile(
-            "(jira|confluence|интеграц|integrat|синхрониз|sync|экспорт|export)",
+            "(интеграц|integrat|синхрониз|sync|экспорт|export)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     );
 
@@ -214,60 +214,13 @@ public class DynamicEnricher extends AbstractPromptEnricher {
                     - Parameterized tests для data-driven
                     - Retry mechanism для flaky tests
                     """),
-            // Интеграции
-            Map.entry("jira", """
-                    ## Интеграция с Jira
-                    Поддерживаемые операции: создание задач, синхронизация статусов, привязка тест-кейсов.
-                    Маппинг полей: summary, description, priority, status, labels.
-                    Связи: test-case -> jira-issue (bidirectional sync).
-                    
-                    Маппинг приоритетов:
-                    - P0 → Blocker/Critical
-                    - P1 → Major
-                    - P2 → Minor
-                    - P3 → Trivial
-                    
-                    Маппинг статусов:
-                    - Draft → Open
-                    - Active → In Progress/Verified
-                    - Deprecated → Closed
-                    - Archived → Resolved
-                    
-                    Типы связей:
-                    - tests: тест-кейс проверяет задачу
-                    - validated-by: задача валидирована тестом
-                    - blocked-by: тест заблокирован задачей
-                    """),
-            Map.entry("confluence", """
-                    ## Интеграция с Confluence
-                    Поддерживаемые операции: импорт тест-кейсов из страниц, экспорт отчётов.
-                    Формат страниц: таблицы с колонками (Step, Action, Expected Result).
-                    Пространства: TEST, QA, DOCS.
-                    
-                    Формат импорта:
-                    | Step | Action | Expected Result |
-                    |------|--------|-----------------|
-                    | 1    | ...    | ...             |
-                    
-                    Формат экспорта отчётов:
-                    - Test Execution Report
-                    - Coverage Report
-                    - Quality Dashboard
-                    
-                    Макросы:
-                    - {test-case} - встраивание тест-кейса
-                    - {test-report} - встраивание отчёта
-                    - {coverage-matrix} - матрица покрытия
-                    """),
             Map.entry("integrations", """
                     ## Интеграции
-                    Доступные интеграции: Jira, Confluence, Git, CI/CD.
+                    Доступные интеграции: Git, CI/CD.
                     Синхронизация: двусторонняя, по расписанию, по событию.
                     Аутентификация: OAuth 2.0, API Token.
                     
                     Поддерживаемые системы:
-                    - Jira (Cloud, Data Center)
-                    - Confluence (Cloud, Data Center)
                     - Git (GitHub, GitLab, Bitbucket)
                     - CI/CD (Jenkins, GitLab CI, GitHub Actions)
                     - TestRail, Zephyr, Xray
@@ -719,23 +672,6 @@ public class DynamicEnricher extends AbstractPromptEnricher {
                     - Граничные тесты (edge cases)
                     """;
         }
-        if (lower.contains("jira")) {
-            return """
-                    При работе с Jira:
-                    - Проверяй существование задачи
-                    - Соблюдай маппинг полей
-                    - Устанавливай правильные связи
-                    """;
-        }
-        if (lower.contains("confluence")) {
-            return """
-                    При работе с Confluence:
-                    - Используй правильный формат таблиц
-                    - Соблюдай структуру страницы
-                    - Добавляй метаданные
-                    """;
-        }
-
         return "";
     }
 
@@ -760,8 +696,6 @@ public class DynamicEnricher extends AbstractPromptEnricher {
             if (lower.contains("дубликат") || lower.contains("duplicate")) relevantDomains.add("deduplication");
             if (lower.contains("качеств") || lower.contains("quality")) relevantDomains.add("quality");
             if (lower.contains("приоритет") || lower.contains("priority")) relevantDomains.add("priority");
-            if (lower.contains("jira")) relevantDomains.add("jira");
-            if (lower.contains("confluence")) relevantDomains.add("confluence");
             if (lower.contains("аналитик") || lower.contains("analytics")) relevantDomains.add("analytics");
             if (lower.contains("метрик") || lower.contains("metric")) relevantDomains.add("metrics");
             if (lower.contains("отчёт") || lower.contains("report")) relevantDomains.add("reports");
@@ -779,8 +713,6 @@ public class DynamicEnricher extends AbstractPromptEnricher {
             if (lower.contains("quality") || lower.contains("review")) relevantDomains.add("quality");
             if (lower.contains("priority")) relevantDomains.add("priority");
             if (lower.contains("generation")) relevantDomains.add("templates");
-            if (lower.contains("jira")) relevantDomains.add("jira");
-            if (lower.contains("confluence")) relevantDomains.add("confluence");
         }
 
         // Собираем знания

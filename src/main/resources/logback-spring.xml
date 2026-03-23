@@ -17,12 +17,13 @@
                 %d{ISO8601}     - дата и время в формате ISO 8601
                 %highlight(%-5level) - уровень логгирования с подсветкой
                 [%15.15t]       - имя потока
+                [%X{traceId:-}] - traceId из MDC (сквозная трассировка)
+                [%X{agentName:-}] - имя агента из MDC
                 %cyan(%C{1})    - имя класса с подсветкой
-                [rid:%X{requestId}] - ID запроса из MDC
                 %masked         - наше кастомное правило для маскирования сообщения
                 %n%throwable    - перенос строки и stack trace, если есть
             -->
-            <Pattern>%d{ISO8601} %highlight(%-5level) [%15.15t] %cyan(%C{1}): [rid:%X{requestId}] %masked%n%throwable</Pattern>
+            <Pattern>%d{ISO8601} %highlight(%-5level) [%15.15t] [%X{traceId:-}] [%X{agentName:-}] %cyan(%C{1}): %masked%n%throwable</Pattern>
         </encoder>
     </appender>
 
@@ -30,7 +31,7 @@
     <appender name="RollingFile" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOGS}/${appName}.log</file>
         <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <Pattern>%d %p %C{1} [%t] [rid:%X{requestId}] %masked%n</Pattern>
+            <Pattern>%d %p [%t] [%X{traceId:-}] [%X{agentName:-}] %C{1}: %masked%n</Pattern>
         </encoder>
 
         <!-- Политика ротации файлов по времени и размеру -->

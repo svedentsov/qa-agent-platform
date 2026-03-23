@@ -1,5 +1,6 @@
 package com.example.ragollama.tms.agent.api.controller;
 
+import com.example.ragollama.tms.agent.api.dto.AgentInfo;
 import com.example.ragollama.tms.agent.domain.model.AgentType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,8 +28,8 @@ public class AgentDiscoveryController {
 
     @GetMapping
     @Operation(summary = "Получить список доступных агентов")
-    public Mono<ResponseEntity<List<AgentType.AgentInfo>>> getAvailableAgents() {
-        List<AgentType.AgentInfo> agents = List.of(AgentType.values()).stream()
+    public Mono<ResponseEntity<List<AgentInfo>>> getAvailableAgents() {
+        List<AgentInfo> agents = List.of(AgentType.values()).stream()
                 .map(AgentType::toAgentInfo)
                 .toList();
         return Mono.just(ResponseEntity.ok(agents));
@@ -36,9 +37,8 @@ public class AgentDiscoveryController {
 
     @GetMapping("/for-status/{status}")
     @Operation(summary = "Получить агентов, доступных для статуса тест-кейса")
-    public Mono<ResponseEntity<List<AgentType.AgentInfo>>> getAgentsForStatus(
-            @PathVariable String status) {
-        List<AgentType.AgentInfo> agents = AgentType.getAgentsForStatus(status).stream()
+    public Mono<ResponseEntity<List<AgentInfo>>> getAgentsForStatus(@PathVariable String status) {
+        List<AgentInfo> agents = AgentType.getAgentsForStatus(status).stream()
                 .map(AgentType::toAgentInfo)
                 .toList();
         return Mono.just(ResponseEntity.ok(agents));
@@ -46,8 +46,7 @@ public class AgentDiscoveryController {
 
     @GetMapping("/{agentName}/info")
     @Operation(summary = "Получить информацию об агенте по имени")
-    public Mono<ResponseEntity<AgentType.AgentInfo>> getAgentInfo(
-            @PathVariable String agentName) {
+    public Mono<ResponseEntity<AgentInfo>> getAgentInfo(@PathVariable String agentName) {
         AgentType type = AgentType.fromNameOrAlias(agentName);
         if (type == null) {
             return Mono.just(ResponseEntity.notFound().build());

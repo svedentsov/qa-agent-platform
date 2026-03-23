@@ -19,7 +19,7 @@ import java.util.Set;
  */
 @Slf4j
 @Component
-public class ChatResponseGenerationSkill implements AgentSkill<ChatResponseGenerationSkill.Input, ChatResponseGenerationSkill.Result> {
+public class ChatResponseGenerationSkill implements AgentSkill<ChatResponseGenerationSkill.Input> {
 
     public static final String NAME = "chat-response-generation";
 
@@ -46,17 +46,20 @@ public class ChatResponseGenerationSkill implements AgentSkill<ChatResponseGener
     }
 
     @Override
-    public Mono<Result> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
+    public Mono<AgentSkillResult> execute(Input input, Map<String, AgentTool<?, ?>> tools) {
         String prompt = buildPrompt(input);
 
         return llmClient.call(prompt)
-                .map(response -> Result.of(response, "Ответ сгенерирован"))
+                .map(response -> AgentSkillResult.success(getName(), Map.of(
+                        "response", response,
+                        "message", "Ответ сгенерирован"
+                )))
                 .onErrorResume(error -> {
                     log.error("Error generating response: {}", error.getMessage());
-                    return Mono.just(Result.of(
-                            generateFallbackResponse(input.intent(), input.contextData()),
-                            "Сгенерирован резервный ответ"
-                    ));
+                    return Mono.just(AgentSkillResult.success(getName(), Map.of(
+                            "response", generateFallbackResponse(input.intent(), input.contextData()),
+                            "message", "Сгенерирован резервный ответ"
+                    )));
                 });
     }
 
@@ -211,12 +214,4 @@ public class ChatResponseGenerationSkill implements AgentSkill<ChatResponseGener
     ) {
     }
 
-    /**
-     * Результат генерации ответа.
-     */
-    public record Result(String response, String message) {
-        public static Result of(String response, String message) {
-            return new Result(response, message);
-        }
-    }
 }

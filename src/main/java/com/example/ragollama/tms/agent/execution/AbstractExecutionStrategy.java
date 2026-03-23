@@ -2,149 +2,27 @@ package com.example.ragollama.tms.agent.execution;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
 import com.example.ragollama.tms.agent.support.AgentResultBuilder;
-import com.example.ragollama.tms.agent.tools.AgentTool;
 import lombok.extern.slf4j.Slf4j;
-import reactor.core.publisher.Mono;
 
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Базовый абстрактный класс для стратегий выполнения.
  * <p>
  * Предоставляет общий функционал:
- * - Выполнение skills
+ * - Разрешение имён skills из контекста
  * - Построение результатов
  * - Обработка ошибок
+ * <p>
+ * Выполнение skills делегируется SkillExecutor.
  */
 @Slf4j
 public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
 
-    // ==================== Skill Execution ====================
-
-    /**
-     * Выполняет skill по имени с использованием контекста от агента.
-     */
-    @SuppressWarnings("unchecked")
-    protected Mono<Object> executeSkill(
-            String skillName,
-            AgentContext agentContext,
-            ExecutionConfig config,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-
-        AgentSkill<?, ?> rawSkill = skillRegistry.get(skillName);
-        if (rawSkill == null) {
-            log.warn("Skill not found: {}", skillName);
-            return Mono.just(Map.of("error", "Skill not found: " + skillName));
-        }
-
-        // Используем метод агента для создания правильного контекста
-        Object skillContext;
-        if (config.agent() != null) {
-            skillContext = config.agent().createSkillContext(
-                    skillName, agentContext, config.testCaseId(), config.projectId());
-        } else {
-            // Fallback - создаём Map
-            skillContext = createSkillContextFallback(agentContext, config.testCaseId(), config.projectId());
-        }
-
-        try {
-            AgentSkill<Object, Object> skill = (AgentSkill<Object, Object>) rawSkill;
-
-            Set<String> requiredTools = skill.getRequiredTools();
-            Map<String, AgentTool<?, ?>> availableTools = filterTools(requiredTools, toolRegistry);
-
-            return skill.execute(skillContext, availableTools)
-                    .onErrorResume(e -> {
-                        log.error("Skill {} execution failed: {}", skillName, e.getMessage());
-                        return Mono.just(Map.of("error", e.getMessage()));
-                    });
-        } catch (ClassCastException e) {
-            log.error("Skill context type mismatch for skill '{}': {}", skillName, e.getMessage());
-            return Mono.just(Map.of("error", "Skill context type mismatch: " + skillName));
-        }
-    }
-
-    /**
-     * Fallback-метод для создания контекста, если агент недоступен.
-     */
-    protected Map<String, Object> createSkillContextFallback(
-            AgentContext context,
-            UUID testCaseId,
-            UUID projectId) {
-
-        Map<String, Object> skillContext = new HashMap<>();
-
-        if (testCaseId != null) {
-            skillContext.put("testCaseId", testCaseId);
-        }
-        if (projectId != null) {
-            skillContext.put("projectId", projectId);
-        }
-
-        if (context.payload() != null) {
-            context.payload().forEach((key, value) -> {
-                if (!skillContext.containsKey(key)) {
-                    skillContext.put(key, value);
-                }
-            });
-        }
-
-        return skillContext;
-    }
-
-    /**
-     * Фильтрует доступные tools на основе требуемых.
-     */
-    protected Map<String, AgentTool<?, ?>> filterTools(
-            Set<String> requiredToolNames,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-
-        if (requiredToolNames == null || requiredToolNames.isEmpty()) {
-            return Map.of();
-        }
-
-        Map<String, AgentTool<?, ?>> filtered = new HashMap<>();
-        for (String toolName : requiredToolNames) {
-            AgentTool<?, ?> tool = toolRegistry.get(toolName);
-            if (tool != null) {
-                filtered.put(toolName, tool);
-            }
-        }
-        return filtered;
-    }
-
-    /**
-     * Проверяет наличие skill в реестре.
-     */
-    protected boolean hasSkill(String skillName, Map<String, AgentSkill<?, ?>> skillRegistry) {
-        return skillRegistry != null && skillRegistry.containsKey(skillName);
-    }
-
-    /**
-     * Проверяет наличие всех требуемых tools для skill.
-     */
-    protected boolean hasRequiredTools(
-            String skillName,
-            Map<String, AgentSkill<?, ?>> skillRegistry,
-            Map<String, AgentTool<?, ?>> toolRegistry) {
-
-        AgentSkill<?, ?> skill = skillRegistry.get(skillName);
-        if (skill == null) {
-            return false;
-        }
-
-        Set<String> requiredTools = skill.getRequiredTools();
-        if (requiredTools == null || requiredTools.isEmpty()) {
-            return true;
-        }
-
-        return requiredTools.stream().allMatch(toolRegistry::containsKey);
-    }
-
-    // ==================== Context Helpers ====================
+    // ==================== Skill Name Resolution ====================
 
     /**
      * Извлекает имя skill из контекста.
@@ -175,35 +53,6 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
         return skillNames;
     }
 
-    /**
-     * Создаёт контекст для skill.
-     */
-    protected Map<String, Object> createSkillContext(
-            AgentContext context,
-            UUID testCaseId,
-            UUID projectId) {
-
-        Map<String, Object> skillContext = new HashMap<>();
-
-        if (testCaseId != null) {
-            skillContext.put("testCaseId", testCaseId);
-        }
-        if (projectId != null) {
-            skillContext.put("projectId", projectId);
-        }
-
-        // Копируем все параметры из контекста агента
-        if (context.payload() != null) {
-            context.payload().forEach((key, value) -> {
-                if (!skillContext.containsKey(key)) {
-                    skillContext.put(key, value);
-                }
-            });
-        }
-
-        return skillContext;
-    }
-
     // ==================== Result Building ====================
 
     /**
@@ -211,8 +60,8 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
      */
     protected AgentResult buildResult(
             String agentName,
-            UUID testCaseId,
-            UUID projectId,
+            java.util.UUID testCaseId,
+            java.util.UUID projectId,
             Map<String, Object> results,
             ExecutionMode mode) {
 

@@ -5,9 +5,11 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 @Data
@@ -20,20 +22,29 @@ public class AgentActivityLog {
     @Id
     private UUID id;
 
+    @Column("agent_name")
     private String agentName;
+
+    @Column("project_id")
     private UUID projectId;
+
+    @Column("test_case_id")
     private UUID testCaseId;
 
-    // Activity type: EDITING, VIEWING, COMMENTING, DELEGATING, APPROVING
+    @Column("activity_type")
     private String activityType;
 
-    // Details (JSON)
-    private String details;
+    @Column("details")
+    private Map<String, Object> details;
 
-    // Status for editing
-    private String status; // ACTIVE, IDLE, DISCONNECTED
+    @Column("status")
+    @Builder.Default
+    private String status = Status.ACTIVE.name();
 
+    @Column("started_at")
     private OffsetDateTime startedAt;
+
+    @Column("last_heartbeat")
     private OffsetDateTime lastHeartbeat;
 
     public enum ActivityType {

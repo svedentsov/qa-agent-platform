@@ -2,16 +2,15 @@ package com.example.ragollama.tms.api.controller;
 
 import com.example.ragollama.agent.AgentContext;
 import com.example.ragollama.agent.AgentResult;
-import com.example.ragollama.tms.agent.TmsDetailAgent;
-import com.example.ragollama.tms.agent.TmsDraftAgent;
-import com.example.ragollama.tms.agent.TmsGenerationAgent;
+import com.example.ragollama.tms.agent.api.controller.AbstractAgentController;
 import com.example.ragollama.tms.agent.api.dto.AgentExecutionRequest;
 import com.example.ragollama.tms.agent.api.dto.requests.AgentRequests;
 import com.example.ragollama.tms.agent.application.service.AgentContextBuilder;
+import com.example.ragollama.tms.agent.application.service.AgentExecutionService;
+import com.example.ragollama.tms.agent.domain.model.AgentType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -26,14 +25,12 @@ import java.util.List;
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/tms/agents")
-@RequiredArgsConstructor
 @Tag(name = "Test Case Generation", description = "API для генерации тест-кейсов")
-public class GenerationController {
+public class GenerationController extends AbstractAgentController {
 
-    private final TmsGenerationAgent generationAgent;
-    private final TmsDraftAgent draftAgent;
-    private final TmsDetailAgent detailAgent;
-    private final AgentContextBuilder contextBuilder;
+    public GenerationController(AgentExecutionService agentExecutionService, AgentContextBuilder contextBuilder) {
+        super(agentExecutionService, contextBuilder);
+    }
 
     // ==================== Test Case Generator ====================
 
@@ -44,15 +41,16 @@ public class GenerationController {
 
         log.info("Executing test-generator for projectId: {}", request.projectId());
 
-        AgentContext context = AgentContext.builder()
-                .input("projectId", request.projectId())
-                .input("requirementsText", request.requirements())
-                .input("count", request.targetCount())
-                .input("testTypes", request.testType() != null ? List.of(request.testType()) : List.of("POSITIVE"))
-                .build();
+        AgentContext context = contextBuilder.forTestGeneration(
+                AgentContextBuilder.GenerationParams.builder()
+                        .projectId(request.projectId())
+                        .requirementsText(request.requirements())
+                        .count(request.targetCount())
+                        .testTypes(request.testType() != null ? List.of(request.testType()) : List.of("POSITIVE"))
+                        .build()
+        );
 
-        return generationAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TEST_GENERATOR.getName(), context);
     }
 
     @PostMapping("/test-designer/execute")
@@ -62,15 +60,16 @@ public class GenerationController {
 
         log.info("Executing test-designer");
 
-        AgentContext context = AgentContext.builder()
-                .input("requirements", request.requirements())
-                .input("feature", request.feature())
-                .input("userStory", request.userStory())
-                .input("count", 1)
-                .build();
+        AgentContext context = contextBuilder.forTestGeneration(
+                AgentContextBuilder.GenerationParams.builder()
+                        .requirements(request.requirements())
+                        .feature(request.feature())
+                        .userStory(request.userStory())
+                        .count(1)
+                        .build()
+        );
 
-        return generationAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TEST_GENERATOR.getName(), context);
     }
 
     // ==================== Test Draft ====================
@@ -83,10 +82,14 @@ public class GenerationController {
         log.info("Executing test-draft for testCaseId: {}, projectId: {}",
                 request.testCaseId(), request.projectId());
 
-        AgentContext context = buildContext(request);
+        AgentContext context = contextBuilder.create(
+                AgentContextBuilder.Params.create()
+                        .testCaseId(request.testCaseId())
+                        .projectId(request.projectId())
+                        .inputAll(request.input())
+        );
 
-        return draftAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TEST_DRAFT.getName(), context);
     }
 
     // ==================== Test Case Enrichment ====================
@@ -100,33 +103,17 @@ public class GenerationController {
 
         log.info("Enriching {} test cases for project {}", request.testCaseIds().size(), request.projectId());
 
-        AgentContext context = AgentContext.builder()
-                .input("testCaseIds", request.testCaseIds())
-                .input("projectId", request.projectId())
-                .input("skillName", "test-case-enrichment")
-                .build();
+        AgentContext context = contextBuilder.forEnrichment(
+                request.testCaseIds(),
+                request.projectId() != null ? java.util.UUID.fromString(request.projectId()) : null
+        );
 
-        return detailAgent.execute(context)
-                .map(ResponseEntity::ok);
+        return executeWithContext(AgentType.TEST_DETAIL.getName(), context);
     }
 
     /**
      * Request для обогащения тест-кейсов.
      */
     public record EnrichTestCasesRequest(List<String> testCaseIds, String projectId) {
-    }
-
-    // ==================== Helper Methods ====================
-
-    private AgentContext buildContext(AgentExecutionRequest request) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("testCaseId", request.testCaseId())
-                .input("projectId", request.projectId());
-
-        if (request.input() != null) {
-            request.input().forEach(builder::input);
-        }
-
-        return builder.build();
     }
 }

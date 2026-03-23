@@ -5,17 +5,17 @@ import com.example.ragollama.agent.AgentLevel;
 import com.example.ragollama.shared.llm.UnifiedLlmClient;
 import com.example.ragollama.shared.util.JsonExtractorUtil;
 import com.example.ragollama.tms.agent.application.service.AgentCollaborationEventService;
-import com.example.ragollama.tms.agent.core.AgentConfiguration;
 import com.example.ragollama.tms.agent.core.AgentDomain;
 import com.example.ragollama.tms.agent.core.AgentMode;
-import com.example.ragollama.tms.agent.skills.AgentSkill;
+import com.example.ragollama.tms.agent.core.TmsAgentConfiguration;
+import com.example.ragollama.tms.agent.execution.StrategyResolver;
+import com.example.ragollama.tms.agent.skills.AgentSkillRegistry;
 import com.example.ragollama.tms.agent.skills.TestCaseDetailSkill;
 import com.example.ragollama.tms.agent.skills.TestCaseDetailSkill.DraftItem;
 import com.example.ragollama.tms.agent.skills.TestCaseEnrichmentSkill;
-import com.example.ragollama.tms.agent.tools.AgentTool;
+import com.example.ragollama.tms.agent.tools.AgentToolRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -53,22 +53,27 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
             UnifiedLlmClient llmClient,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            @Qualifier("skillRegistry") Map<String, AgentSkill<?, ?>> skillRegistry,
-            @Qualifier("toolRegistry") Map<String, AgentTool<?, ?>> toolRegistry) {
+            AgentSkillRegistry skillRegistry,
+            AgentToolRegistry toolRegistry,
+            StrategyResolver strategyResolver) {
         super(eventService, llmClient, objectMapper, jsonExtractorUtil, skillRegistry, toolRegistry,
-                AgentConfiguration.builder()
+                TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
-                        .name("test-case-detail-generator")
+                        .name("test-detail")
                         .description("Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "GENERATION"))
                         .skills(List.of(TestCaseDetailSkill.NAME, TestCaseEnrichmentSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
-                        .adaptiveEnrichment(true)
-                        .ragEnabled(true)
-                        .examplesEnabled(true)
-                        .historyEnabled(false)
-                        .build());
+                        .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
+                                .adaptiveEnabled(true)
+                                .ragEnabled(true)
+                                .examplesEnabled(true)
+                                .historyEnabled(false)
+                                .build())
+                        .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
+                        .build(),
+                strategyResolver);
     }
 
     @Override
@@ -136,9 +141,7 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
 
         log.info("draftItemsData size: {}", draftItemsData != null ? draftItemsData.size() : "null");
         log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
-        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200
-                ? sourceContent.substring(0, 200) + "..."
-                : sourceContent);
+        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
         log.info("projectId={}, sourceId={}, draftId={}", projectIdStr, sourceId, draftId);
 
         // Валидация обязательных параметров

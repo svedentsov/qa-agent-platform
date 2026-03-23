@@ -1,9 +1,13 @@
 package com.example.ragollama.tms.agent.application.service;
 
 import com.example.ragollama.agent.AgentContext;
+import lombok.Builder;
+import lombok.RequiredArgsConstructor;
+import lombok.With;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -12,16 +16,10 @@ import java.util.UUID;
  * Унифицирует создание контекста для различных сценариев запуска агентов.
  */
 @Component
+@RequiredArgsConstructor
 public class AgentContextBuilder {
 
-    /**
-     * Создаёт контекст для работы с отдельным тест-кейсом.
-     */
-    public AgentContext forTestCase(UUID testCaseId) {
-        return AgentContext.builder()
-                .input("testCaseId", testCaseId)
-                .build();
-    }
+    // ==================== TestCase Contexts ====================
 
     /**
      * Создаёт контекст для работы с тест-кейсом в рамках проекта.
@@ -43,96 +41,199 @@ public class AgentContextBuilder {
     }
 
     /**
-     * Создаёт контекст для генерации тест-кейсов.
-     */
-    public AgentContext forGeneration(UUID projectId, String requirements) {
-        return AgentContext.builder()
-                .input("projectId", projectId)
-                .input("requirements", requirements)
-                .build();
-    }
-
-    /**
-     * Создаёт контекст для генерации тест-кейсов с дополнительными параметрами.
-     */
-    public AgentContext forGeneration(
-            UUID projectId,
-            UUID sourceId,
-            String requirements,
-            Integer targetCount,
-            String testType,
-            String priority) {
-
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("requirements", requirements);
-
-        if (sourceId != null) {
-            builder.input("sourceId", sourceId);
-        }
-        if (targetCount != null) {
-            builder.input("targetCount", targetCount);
-        }
-        if (testType != null) {
-            builder.input("testType", testType);
-        }
-        if (priority != null) {
-            builder.input("priority", priority);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа качества (quality gate).
-     */
-    public AgentContext forQualityGate(UUID projectId, String releaseVersion) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId);
-
-        if (releaseVersion != null) {
-            builder.input("releaseVersion", releaseVersion);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа качества с критериями.
-     */
-    public AgentContext forQualityGate(
-            UUID projectId,
-            String releaseVersion,
-            Map<String, Object> qualityCriteria) {
-
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId);
-
-        if (releaseVersion != null) {
-            builder.input("releaseVersion", releaseVersion);
-        }
-        if (qualityCriteria != null && !qualityCriteria.isEmpty()) {
-            builder.input("qualityCriteria", qualityCriteria);
-        }
-
-        return builder.build();
-    }
-
-
-    /**
      * Создаёт контекст для анализа зависимостей.
      */
-    public AgentContext forDependencyAnalysis(UUID testCaseId, java.util.List<UUID> relatedTestCaseIds) {
+    public AgentContext forDependencyAnalysis(UUID testCaseId, List<UUID> relatedTestCaseIds) {
         return AgentContext.builder()
                 .input("testCaseId", testCaseId)
                 .input("relatedTestCaseIds", relatedTestCaseIds)
                 .build();
     }
 
+    // ==================== Chat Contexts ====================
+
     /**
-     * Создаёт контекст для трассировки требований.
+     * Создаёт контекст для AI-чата.
      */
-    public AgentContext forRequirementTracing(UUID testCaseId, UUID projectId, String requirements) {
+    public AgentContext forChat(ChatParams params) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("message", params.message())
+                .input("projectId", params.projectId())
+                .input("userName", params.userName())
+                .input("language", params.language() != null ? params.language() : "ru");
+
+        if (params.conversationId() != null) {
+            builder.input("conversationId", params.conversationId());
+        }
+        if (params.history() != null) {
+            builder.input("history", params.history());
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * Параметры для чата.
+     */
+    @Builder
+    public record ChatParams(
+            String message,
+            UUID projectId,
+            @With String conversationId,
+            @With List<Map<String, String>> history,
+            @With String userName,
+            @With String language
+    ) {
+    }
+
+    // ==================== Generation Contexts ====================
+
+    /**
+     * Создаёт контекст для генерации тест-кейсов.
+     */
+    public AgentContext forTestGeneration(GenerationParams params) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("projectId", params.projectId());
+
+        if (params.requirementsText() != null) {
+            builder.input("requirementsText", params.requirementsText());
+        }
+        if (params.requirements() != null) {
+            builder.input("requirements", params.requirements());
+        }
+        if (params.count() != null) {
+            builder.input("count", params.count());
+        }
+        if (params.testTypes() != null) {
+            builder.input("testTypes", params.testTypes());
+        }
+        if (params.testType() != null) {
+            builder.input("testType", params.testType());
+        }
+        if (params.feature() != null) {
+            builder.input("feature", params.feature());
+        }
+        if (params.userStory() != null) {
+            builder.input("userStory", params.userStory());
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * Параметры для генерации тест-кейсов.
+     */
+    @Builder
+    public record GenerationParams(
+            UUID projectId,
+            @With String requirementsText,
+            @With String requirements,
+            @With Integer count,
+            @With List<String> testTypes,
+            @With String testType,
+            @With String feature,
+            @With String userStory
+    ) {
+    }
+
+    // ==================== Analytics Contexts ====================
+
+    /**
+     * Создаёт контекст для аналитики проекта.
+     */
+    public AgentContext forProjectAnalytics(UUID projectId, String analysisMode, String analysisType) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("projectId", projectId);
+
+        if (analysisMode != null) {
+            builder.input("analysisMode", analysisMode);
+        }
+        if (analysisType != null) {
+            builder.input("analysisType", analysisType);
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * Создаёт контекст для аналитики проекта с дополнительными параметрами.
+     */
+    public AgentContext forProjectAnalytics(UUID projectId, String analysisMode, String analysisType, Map<String, Object> additionalParams) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("projectId", projectId);
+
+        if (analysisMode != null) {
+            builder.input("analysisMode", analysisMode);
+        }
+        if (analysisType != null) {
+            builder.input("analysisType", analysisType);
+        }
+        if (additionalParams != null) {
+            additionalParams.forEach(builder::input);
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * Создаёт контекст для impact-анализа.
+     */
+    public AgentContext forImpactAnalysis(UUID projectId, List<String> changedFiles) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("projectId", projectId)
+                .input("analysisMode", "SINGLE")
+                .input("analysisType", "IMPACT");
+
+        if (changedFiles != null && !changedFiles.isEmpty()) {
+            builder.input("changedFiles", changedFiles);
+        }
+
+        return builder.build();
+    }
+
+    // ==================== Enrichment Contexts ====================
+
+    /**
+     * Создаёт контекст для обогащения тест-кейсов.
+     */
+    public AgentContext forEnrichment(List<String> testCaseIds, UUID projectId) {
+        return AgentContext.builder()
+                .input("testCaseIds", testCaseIds)
+                .input("projectId", projectId)
+                .input("skillName", "test-case-enrichment")
+                .build();
+    }
+
+    // ==================== Integration Contexts ====================
+
+    /**
+     * Создаёт контекст для интеграции.
+     */
+    public AgentContext forIntegration(UUID projectId, String integrationType) {
+        return AgentContext.builder()
+                .input("projectId", projectId)
+                .input("integrationType", integrationType)
+                .build();
+    }
+
+    // ==================== Bulk Operations Contexts ====================
+
+    /**
+     * Создаёт контекст для массовых операций.
+     */
+    public AgentContext forBulkOperation(List<UUID> testCaseIds, String operationType) {
+        return AgentContext.builder()
+                .input("testCaseIds", testCaseIds)
+                .input("operationType", operationType)
+                .build();
+    }
+
+    // ==================== Workflow Contexts ====================
+
+    /**
+     * Создаёт контекст для workflow выполнения.
+     */
+    public AgentContext forWorkflowExecution(UUID testCaseId, UUID projectId, String mode) {
         AgentContext.Builder builder = AgentContext.builder();
 
         if (testCaseId != null) {
@@ -141,29 +242,101 @@ public class AgentContextBuilder {
         if (projectId != null) {
             builder.input("projectId", projectId);
         }
-        if (requirements != null) {
-            builder.input("requirements", requirements);
+        if (mode != null) {
+            builder.input("mode", mode);
         }
 
         return builder.build();
     }
 
     /**
-     * Создаёт контекст для проектирования теста.
+     * Создаёт контекст для workflow выполнения с дополнительными параметрами.
      */
-    public AgentContext forTestDesign(String requirements, String feature, String userStory) {
+    public AgentContext forWorkflowExecution(UUID testCaseId, UUID projectId, String mode, Map<String, Object> additionalParams) {
         AgentContext.Builder builder = AgentContext.builder();
 
-        if (requirements != null) {
-            builder.input("requirements", requirements);
+        if (testCaseId != null) {
+            builder.input("testCaseId", testCaseId);
         }
-        if (feature != null) {
-            builder.input("feature", feature);
+        if (projectId != null) {
+            builder.input("projectId", projectId);
         }
-        if (userStory != null) {
-            builder.input("userStory", userStory);
+        if (mode != null) {
+            builder.input("mode", mode);
+        }
+        if (additionalParams != null) {
+            additionalParams.forEach(builder::input);
         }
 
+        return builder.build();
+    }
+
+    // ==================== Analysis Contexts ====================
+
+    /**
+     * Создаёт контекст для анализа тест-кейса.
+     */
+    public AgentContext forTestCaseAnalysis(UUID testCaseId, String mode, String analysisType) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("testCaseId", testCaseId);
+
+        if (mode != null) {
+            builder.input("mode", mode);
+        }
+        if (analysisType != null) {
+            builder.input("analysisType", analysisType);
+        }
+
+        return builder.build();
+    }
+
+    /**
+     * Создаёт контекст для анализа тест-кейса с дополнительными параметрами.
+     */
+    public AgentContext forTestCaseAnalysis(UUID testCaseId, String mode, String analysisType, Map<String, Object> additionalParams) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("testCaseId", testCaseId);
+
+        if (mode != null) {
+            builder.input("mode", mode);
+        }
+        if (analysisType != null) {
+            builder.input("analysisType", analysisType);
+        }
+        if (additionalParams != null) {
+            additionalParams.forEach(builder::input);
+        }
+
+        return builder.build();
+    }
+
+    // ==================== Quality Gate Contexts ====================
+
+    /**
+     * Создаёт контекст для оценки качества (Quality Gate).
+     */
+    public AgentContext forQualityGate(UUID projectId, String releaseVersion, Map<String, Object> qualityCriteria) {
+        AgentContext.Builder builder = AgentContext.builder()
+                .input("projectId", projectId);
+
+        if (releaseVersion != null) {
+            builder.input("releaseVersion", releaseVersion);
+        }
+        if (qualityCriteria != null) {
+            builder.input("qualityCriteria", qualityCriteria);
+        }
+
+        return builder.build();
+    }
+
+    // ==================== Universal Methods ====================
+
+    /**
+     * Создаёт контекст с произвольными параметрами.
+     */
+    public AgentContext create(Params params) {
+        AgentContext.Builder builder = AgentContext.builder();
+        params.getInputs().forEach(builder::input);
         return builder.build();
     }
 
@@ -179,180 +352,9 @@ public class AgentContextBuilder {
     }
 
     /**
-     * Создаёт контекст с произвольными параметрами.
-     */
-    public AgentContext create(Params params) {
-        AgentContext.Builder builder = AgentContext.builder();
-        params.getInputs().forEach(builder::input);
-        return builder.build();
-    }
-
-    // ==================== Agent-Specific Contexts ====================
-
-    /**
-     * Создаёт контекст для анализа покрытия тестами.
-     */
-    public AgentContext forCoverageAnalysis(UUID projectId, UUID testCaseId) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId);
-
-        if (testCaseId != null) {
-            builder.input("testCaseId", testCaseId);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа влияния изменений.
-     */
-    public AgentContext forImpactAnalysis(UUID projectId, java.util.List<String> changedFiles) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId);
-
-        if (changedFiles != null && !changedFiles.isEmpty()) {
-            builder.input("changedFiles", changedFiles);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа влияния с детальными изменениями.
-     */
-    public AgentContext forImpactAnalysis(
-            UUID projectId,
-            java.util.List<String> changedFiles,
-            Map<String, Object> codeChanges,
-            String analysisType) {
-
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId);
-
-        if (changedFiles != null && !changedFiles.isEmpty()) {
-            builder.input("changedFiles", changedFiles);
-        }
-        if (codeChanges != null && !codeChanges.isEmpty()) {
-            builder.input("codeChanges", codeChanges);
-        }
-        if (analysisType != null) {
-            builder.input("analysisType", analysisType);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа приоритета.
-     */
-    public AgentContext forPriorityAnalysis(UUID testCaseId, UUID projectId) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("testCaseId", testCaseId);
-
-        if (projectId != null) {
-            builder.input("projectId", projectId);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для ревью тест-кейса.
-     */
-    public AgentContext forReview(UUID testCaseId, String requirements) {
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("testCaseId", testCaseId);
-
-        if (requirements != null) {
-            builder.input("requirements", requirements);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для анализа техдолга.
-     */
-    public AgentContext forDebtAnalysis(UUID projectId) {
-        return AgentContext.builder()
-                .input("projectId", projectId)
-                .build();
-    }
-
-    /**
-     * Создаёт контекст для генерации тест-кейсов с полными параметрами.
-     */
-    public AgentContext forTestCaseGeneration(
-            UUID projectId,
-            UUID sourceId,
-            String requirements,
-            Integer targetCount,
-            String testType,
-            String priority,
-            String additionalContext) {
-
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("projectId", projectId)
-                .input("requirements", requirements);
-
-        if (sourceId != null) {
-            builder.input("sourceId", sourceId);
-        }
-        if (targetCount != null) {
-            builder.input("targetCount", targetCount);
-        }
-        if (testType != null) {
-            builder.input("testType", testType);
-        }
-        if (priority != null) {
-            builder.input("priority", priority);
-        }
-        if (additionalContext != null) {
-            builder.input("additionalContext", additionalContext);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для запуска агента по имени.
-     */
-    public AgentContext forAgent(String agentName, Map<String, Object> params) {
-        AgentContext.Builder builder = AgentContext.builder();
-
-        if (params != null) {
-            params.forEach(builder::input);
-        }
-
-        return builder.build();
-    }
-
-    /**
-     * Создаёт контекст для workflow.
-     */
-    public AgentContext forWorkflow(
-            String workflowType,
-            UUID testCaseId,
-            UUID projectId,
-            String mode) {
-
-        AgentContext.Builder builder = AgentContext.builder()
-                .input("workflowType", workflowType)
-                .input("mode", mode != null ? mode : "AUTO");
-
-        if (testCaseId != null) {
-            builder.input("testCaseId", testCaseId);
-        }
-        if (projectId != null) {
-            builder.input("projectId", projectId);
-        }
-
-        return builder.build();
-    }
-
-    /**
      * Вспомогательный класс для построения параметров.
      */
+    @RequiredArgsConstructor
     public static class Params {
         private final Map<String, Object> inputs = new HashMap<>();
 
@@ -387,62 +389,6 @@ public class AgentContextBuilder {
             if (params != null) {
                 inputs.putAll(params);
             }
-            return this;
-        }
-
-        /**
-         * Добавляет ID источника.
-         */
-        public Params sourceId(UUID sourceId) {
-            inputs.put("sourceId", sourceId);
-            return this;
-        }
-
-        /**
-         * Добавляет целевое количество.
-         */
-        public Params targetCount(Integer count) {
-            inputs.put("targetCount", count);
-            return this;
-        }
-
-        /**
-         * Добавляет тип теста.
-         */
-        public Params testType(String testType) {
-            inputs.put("testType", testType);
-            return this;
-        }
-
-        /**
-         * Добавляет приоритет.
-         */
-        public Params priority(String priority) {
-            inputs.put("priority", priority);
-            return this;
-        }
-
-        /**
-         * Добавляет список изменённых файлов.
-         */
-        public Params changedFiles(java.util.List<String> files) {
-            inputs.put("changedFiles", files);
-            return this;
-        }
-
-        /**
-         * Добавляет версию релиза.
-         */
-        public Params releaseVersion(String version) {
-            inputs.put("releaseVersion", version);
-            return this;
-        }
-
-        /**
-         * Добавляет критерии качества.
-         */
-        public Params qualityCriteria(Map<String, Object> criteria) {
-            inputs.put("qualityCriteria", criteria);
             return this;
         }
 
