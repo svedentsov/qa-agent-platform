@@ -1,0 +1,50 @@
+package com.svedentsov.rag.consciousness;
+
+import com.svedentsov.rag.agent.dynamic.ExecutionStateRepository;
+import com.svedentsov.rag.consciousness.model.EmotionEventLog;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class BeliefStateMonitor {
+
+    private final CoreEmotionStateService emotionStateService;
+    private final ExecutionStateRepository executionStateRepository;
+    private final EmotionEventLogRepository eventLogRepository;
+
+    public Mono<Beliefs> getCurrentBeliefs() {
+        Mono<AiEmotionState> stateMono = emotionStateService.getCurrentState();
+
+        Mono<List<Map<String, Object>>> memoriesMono = executionStateRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
+                .take(5)
+                .map(exec -> Map.<String, Object>of(
+                        "goal", exec.getAccumulatedContext().getOrDefault("business_goal", "N/A"),
+                        "status", exec.getStatus()
+                ))
+                .collectList();
+
+        Mono<List<EmotionEventLog>> recentEventsMono = eventLogRepository
+                .findAllByOrderByCreatedAtDesc(PageRequest.of(0, 10))
+                .collectList();
+
+        Mono<Map<String, Double>> metricsMono = Mono.just(Map.of(
+                "cpu_load", 0.5,
+                "error_rate_5m", 0.02
+        ));
+
+        return Mono.zip(stateMono, memoriesMono, metricsMono, recentEventsMono)
+                .map(tuple -> Beliefs.builder()
+                        .emotionState(tuple.getT1())
+                        .recentMemories(tuple.getT2())
+                        .systemMetrics(tuple.getT3())
+                        .recentEvents(tuple.getT4())
+                        .build());
+    }
+}

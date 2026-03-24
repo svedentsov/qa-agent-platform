@@ -1,0 +1,14 @@
+package com.svedentsov.rag.agent.strategy.model;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.util.List;
+
+@Schema(description = "План на следующий спринт, сгенерированный AI")
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record SprintPlan(
+        String sprintGoal,
+        List<SprintTask> sprintBacklog
+) {
+}

@@ -7,7 +7,7 @@
     <springProperty scope="context" name="appName" source="spring.application.name"/>
 
     <!-- Регистрируем наш кастомный конвертер для маскирования данных -->
-    <conversionRule conversionWord="masked" converterClass="com.example.ragollama.shared.util.LogMaskingConverter" />
+    <conversionRule conversionWord="masked" converterClass="com.svedentsov.rag.shared.util.LogMaskingConverter"/>
 
     <!-- Аппендер для вывода логов в консоль -->
     <appender name="Console" class="ch.qos.logback.core.ConsoleAppender">
@@ -23,7 +23,9 @@
                 %masked         - наше кастомное правило для маскирования сообщения
                 %n%throwable    - перенос строки и stack trace, если есть
             -->
-            <Pattern>%d{ISO8601} %highlight(%-5level) [%15.15t] [%X{traceId:-}] [%X{agentName:-}] %cyan(%C{1}): %masked%n%throwable</Pattern>
+            <Pattern>%d{ISO8601} %highlight(%-5level) [%15.15t] [%X{traceId:-}] [%X{agentName:-}] %cyan(%C{1}):
+                %masked%n%throwable
+            </Pattern>
         </encoder>
     </appender>
 
@@ -48,7 +50,7 @@
     </root>
 
     <!-- Логгер для нашего приложения. Устанавливаем уровень DEBUG для более подробных логов -->
-    <logger name="com.example.ragollama" level="debug" additivity="false">
+    <logger name="com.svedentsov.rag" level="debug" additivity="false">
         <appender-ref ref="Console"/>
         <appender-ref ref="RollingFile"/>
     </logger>

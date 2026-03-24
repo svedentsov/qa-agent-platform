@@ -1,0 +1,67 @@
+package com.svedentsov.rag.agent.testanalysis.domain;
+
+import com.svedentsov.rag.agent.AgentContext;
+import com.svedentsov.rag.agent.AgentResult;
+import com.svedentsov.rag.agent.ToolAgent;
+import com.svedentsov.rag.agent.analytics.domain.AnalyticsService;
+import com.svedentsov.rag.shared.llm.LlmClient;
+import com.svedentsov.rag.shared.llm.ModelCapability;
+import com.svedentsov.rag.shared.prompts.PromptService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class TestMetricsAnalyzerAgent implements ToolAgent {
+
+    private final AnalyticsService analyticsService;
+    private final LlmClient llmClient;
+    private final PromptService promptService;
+
+    @Override
+    public String getName() {
+        return "test-metrics-analyzer";
+    }
+
+    @Override
+    public String getDescription() {
+        return "Анализирует исторические метрики тестов, выявляет тренды и генерирует отчет.";
+    }
+
+    @Override
+    public boolean canHandle(AgentContext context) {
+        return context.payload().containsKey("days");
+    }
+
+    @Override
+    public Mono<AgentResult> execute(AgentContext context) {
+        Integer days = (Integer) context.payload().get("days");
+        return analyticsService.getDailyTestMetrics(days)
+                .collectList()
+                .flatMap(metrics -> {
+                    if (metrics.isEmpty()) {
+                        return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет данных для анализа за указанный период.", Map.of()));
+                    }
+
+                    String dataForLlm = metrics.stream()
+                            .map(m -> String.format("date: %s, failures: %d, total_tests: %d, pass_rate: %.2f%%",
+                                    m.date(), m.totalFailures(), m.totalTests(), m.passRate()))
+                            .collect(Collectors.joining("\n"));
+                    return promptService.renderAsync("testTrendAnalyzerPrompt", Map.of("days", days, "metricsData", dataForLlm))
+                            .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
+                            .map(tuple -> new AgentResult(
+                                    getName(),
+                                    AgentResult.Status.SUCCESS,
+                                    "Анализ метрик тестирования завершен.",
+                                    Map.of("analysisReport", tuple.getT1())
+                            ));
+                });
+    }
+}

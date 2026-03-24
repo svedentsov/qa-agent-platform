@@ -1,0 +1,14 @@
+package com.svedentsov.rag.consciousness;
+
+import com.svedentsov.rag.consciousness.model.EmotionEventLog;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.repository.reactive.ReactiveCrudRepository;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+
+import java.util.UUID;
+
+@Repository
+public interface EmotionEventLogRepository extends ReactiveCrudRepository<EmotionEventLog, UUID> {
+    Flux<EmotionEventLog> findAllByOrderByCreatedAtDesc(Pageable pageable);
+}

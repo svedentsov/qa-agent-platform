@@ -1,0 +1,74 @@
+package com.svedentsov.rag.optimization;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.rag.agent.knowledgegraph.domain.GraphQueryService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class GraphContextExpanderService {
+
+    private final GraphQueryService graphQueryService;
+    private final ObjectMapper objectMapper;
+
+    public Mono<List<Document>> expand(List<Document> initialDocs) {
+        if (initialDocs.isEmpty()) {
+            return Mono.just(List.of());
+        }
+
+        return Flux.fromIterable(initialDocs)
+                .flatMap(this::findRelatedNodes)
+                .collectList()
+                .map(relatedDocs -> {
+                    List<Document> combined = new ArrayList<>(initialDocs);
+                    combined.addAll(relatedDocs);
+                    List<Document> distinct = combined.stream()
+                            .filter(doc -> doc.getMetadata().get("chunkId") != null)
+                            .collect(Collectors.toMap(
+                                    doc -> doc.getMetadata().get("chunkId").toString(),
+                                    doc -> doc,
+                                    (doc1, doc2) -> doc1))
+                            .values().stream().toList();
+                    log.info("Граф знаний расширил контекст с {} до {} документов.", initialDocs.size(), distinct.size());
+                    return distinct;
+                });
+    }
+
+    private Flux<Document> findRelatedNodes(Document doc) {
+        String entityId = (String) doc.getMetadata().get("documentId");
+        if (entityId == null) {
+            return Flux.empty();
+        }
+
+        String cypher = "MATCH (n {entityId: $entityId})-[r]-(m) RETURN m.name as relatedNode, type(r) as relationType";
+        return graphQueryService.executeQuery(cypher, Map.of("entityId", entityId))
+                .mapNotNull(this::convertGraphResultToDocument);
+    }
+
+    private Document convertGraphResultToDocument(Map<String, Object> graphRow) {
+        try {
+            String content = "Связанная сущность из графа знаний: " + objectMapper.writeValueAsString(graphRow);
+            Map<String, Object> metadata = Map.of(
+                    "source", "KnowledgeGraph",
+                    "doc_type", "graph_relation",
+                    "chunkId", "graph-" + graphRow.hashCode()
+            );
+            return new Document(content, metadata);
+        } catch (JsonProcessingException e) {
+            log.warn("Не удалось преобразовать результат графа в JSON", e);
+            return null;
+        }
+    }
+}

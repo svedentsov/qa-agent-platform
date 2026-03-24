@@ -5,7 +5,7 @@ plugins {
     id "com.github.node-gradle.node" version "7.0.2"
 }
 
-group = 'com.example.ragollama'
+group = 'com.svedentsov.rag'
 version = '0.0.1-SNAPSHOT'
 
 java {
@@ -114,7 +114,7 @@ dependencies {
     implementation 'com.sun.xml.bind:jaxb-impl:2.3.3'
     implementation 'org.glassfish.jaxb:jaxb-runtime:2.3.3'
     implementation 'javax.activation:activation:1.1.1'
-    
+
     // Jackson XML для экспорта/импорта
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
 

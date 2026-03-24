@@ -1,0 +1,78 @@
+package com.svedentsov.rag.orchestration;
+
+import com.svedentsov.rag.agent.routing.QueryIntent;
+import com.svedentsov.rag.orchestration.dto.MessageDto;
+import com.svedentsov.rag.orchestration.dto.UniversalRequest;
+import com.svedentsov.rag.orchestration.dto.UniversalResponse;
+import com.svedentsov.rag.orchestration.handlers.IntentHandler;
+import com.svedentsov.rag.shared.task.TaskSubmissionResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class UniversalFacade {
+
+    private final IntentRouter intentRouter;
+    private final TaskOrchestrator taskOrchestrator;
+    private final List<IntentHandler> handlers;
+    private final DialogManager dialogManager;
+
+    public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
+        return resolveHandler(request)
+                .flatMap(handler -> taskOrchestrator.executeAsync(request, handler));
+    }
+
+    public Flux<UniversalResponse> processStream(UniversalRequest request) {
+        return resolveHandler(request)
+                .flatMapMany(handler -> taskOrchestrator.executeStream(request, handler));
+    }
+
+    private Mono<IntentHandler> resolveHandler(UniversalRequest request) {
+        if (isExplicitRagRequest(request)) {
+            return Mono.just(findHandlerByIntent(QueryIntent.RAG_QUERY));
+        }
+
+        return dialogManager.getHistoryForRequest(request)
+                .map(history -> enrichRequestWithHistory(request, history))
+                .flatMap(enrichedRequest -> intentRouter.determineIntent(enrichedRequest)
+                        .map(this::findHandlerByIntent));
+    }
+
+    private boolean isExplicitRagRequest(UniversalRequest request) {
+        return !CollectionUtils.isEmpty(request.fileIds()) || !CollectionUtils.isEmpty(request.knowledgePageIds());
+    }
+
+    private IntentHandler findHandlerByIntent(QueryIntent intent) {
+        QueryIntent effectiveIntent = (intent == QueryIntent.UNKNOWN) ? QueryIntent.RAG_QUERY : intent;
+
+        return handlers.stream()
+                .filter(h -> h.canHandle() == effectiveIntent)
+                .findFirst()
+                .orElseGet(() -> handlers.stream()
+                        .filter(h -> h.canHandle() == QueryIntent.CHITCHAT)
+                        .findFirst()
+                        .orElseThrow(() -> new IllegalStateException("No default handler found")));
+    }
+
+    private UniversalRequest enrichRequestWithHistory(UniversalRequest request, List<MessageDto> history) {
+        return new UniversalRequest(
+                request.query(),
+                request.sessionId(),
+                request.parentMessageId(),
+                request.context(),
+                history,
+                request.ragOptions(),
+                request.openApiSource(),
+                request.fileIds(),
+                request.knowledgePageIds()
+        );
+    }
+}
