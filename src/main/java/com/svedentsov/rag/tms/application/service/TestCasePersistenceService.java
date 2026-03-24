@@ -2,7 +2,6 @@ package com.svedentsov.rag.tms.application.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.rag.tms.agent.support.AgentMdcContext;
 import com.svedentsov.rag.tms.agent.support.TestCaseParsingUtil;
 import com.svedentsov.rag.tms.api.dto.TestCaseStep;
 import com.svedentsov.rag.tms.domain.testcase.entity.TestCase;
@@ -99,10 +98,10 @@ public class TestCasePersistenceService {
                 .build();
 
         return testCaseRepository.save(testCase)
-                .doOnEach(AgentMdcContext.logOnNext(saved ->
-                        log.info("✓ Сохранён черновик: '{}' [{}]", saved.getTitle(), saved.getPriority())))
-                .doOnEach(AgentMdcContext.logOnError(e ->
-                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage())));
+                .doOnNext(saved ->
+                        log.info("✓ Сохранён черновик: '{}' [{}]", saved.getTitle(), saved.getPriority()))
+                .doOnError(e ->
+                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage()));
     }
 
     /**
@@ -191,10 +190,10 @@ public class TestCasePersistenceService {
                 .build();
 
         return testCaseRepository.save(testCase)
-                .doOnEach(AgentMdcContext.logOnNext(saved ->
-                        log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)", saved.getTitle(), saved.getPriority(), inputTokens, outputTokens, generationDurationMs)))
-                .doOnEach(AgentMdcContext.logOnError(e ->
-                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage())));
+                .doOnNext(saved ->
+                        log.info("✓ Сохранён черновик: '{}' [{}] (tokens: {}/{}, duration: {}ms)", saved.getTitle(), saved.getPriority(), inputTokens, outputTokens, generationDurationMs))
+                .doOnError(e ->
+                        log.error("✗ Ошибка сохранения черновика '{}': {}", item.title(), e.getMessage()));
     }
 
     /**
@@ -362,11 +361,8 @@ public class TestCasePersistenceService {
                     .build();
 
             return testCaseRepository.save(testCase)
-                    .doOnEach(AgentMdcContext.logOnNext(saved ->
-                            log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
-                                    saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs)))
-                    .doOnEach(AgentMdcContext.logOnError(e ->
-                            log.error("✗ Ошибка сохранения тест-кейса '{}': {}", data.title(), e.getMessage())));
+                    .doOnNext(saved -> log.info("✓ Сохранён детальный тест-кейс: '{}' [{}] (tokens: {}/{}, duration: {}ms)", saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs))
+                    .doOnError(e -> log.error("✗ Ошибка сохранения тест-кейса '{}': {}", data.title(), e.getMessage()));
 
         } catch (JsonProcessingException e) {
             log.error("Ошибка сериализации JSON: {}", e.getMessage());
@@ -476,11 +472,11 @@ public class TestCasePersistenceService {
                     return testCase;
                 })
                 .flatMap(testCaseRepository::save)
-                .doOnEach(AgentMdcContext.logOnNext(saved ->
+                .doOnNext(saved ->
                         log.info("✓ Обновлён тест-кейс: '{}' (tokens: {}/{}, duration: {}ms, progress: 100%)",
-                                saved.getTitle(), inputTokens, outputTokens, generationDurationMs)))
-                .doOnEach(AgentMdcContext.logOnError(e ->
-                        log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage())));
+                                saved.getTitle(), inputTokens, outputTokens, generationDurationMs))
+                .doOnError(e ->
+                        log.error("✗ Ошибка обновления тест-кейса {}: {}", testCaseId, e.getMessage()));
     }
 
     /**

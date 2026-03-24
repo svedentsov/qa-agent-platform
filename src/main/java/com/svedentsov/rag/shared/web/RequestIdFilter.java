@@ -1,6 +1,5 @@
 package com.svedentsov.rag.shared.web;
 
-import com.svedentsov.rag.tms.agent.support.AgentMdcContext;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.lang.NonNull;
@@ -9,6 +8,8 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
+
+import java.util.UUID;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -20,12 +21,10 @@ public class RequestIdFilter implements WebFilter {
     public Mono<Void> filter(@NonNull ServerWebExchange exchange, @NonNull WebFilterChain chain) {
         String traceId = exchange.getRequest().getHeaders().getFirst(REQUEST_ID_HEADER);
         if (traceId == null || traceId.isBlank()) {
-            traceId = AgentMdcContext.generateTraceId();
+            traceId = UUID.randomUUID().toString().substring(0, 8);
         }
         exchange.getResponse().getHeaders().add(REQUEST_ID_HEADER, traceId);
 
-        return chain.filter(exchange)
-                .contextWrite(AgentMdcContext.createContext(traceId, null, null, null))
-                .doFinally(signal -> AgentMdcContext.clearMdc());
+        return chain.filter(exchange);
     }
 }

@@ -6,6 +6,7 @@ import com.svedentsov.rag.agent.routing.QueryIntent;
 import com.svedentsov.rag.orchestration.dto.UniversalRequest;
 import com.svedentsov.rag.orchestration.dto.UniversalResponse;
 import com.svedentsov.rag.orchestration.dto.UniversalSyncResponse;
+import com.svedentsov.rag.shared.exception.OllamaUnavailableException;
 import com.svedentsov.rag.shared.llm.OllamaManagementService;
 import com.svedentsov.rag.shared.task.TaskLifecycleService;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +49,6 @@ public class PullModelHandler implements IntentHandler {
         return ollamaService.pullModel(modelName)
                 .doOnNext(jsonChunk -> processProgressChunk(jsonChunk, taskId, modelName))
                 .doOnCancel(() -> log.warn("Задача {} ({}): отменена пользователем.", taskId, modelName))
-                .doOnError(e -> log.error("Ошибка при скачивании модели {}: {}", modelName, e.getMessage()))
                 .then(Mono.fromCallable(() -> {
                     taskLifecycleService.emitEvent(taskId, new UniversalResponse.Done("Загрузка успешно завершена"));
                     return new UniversalSyncResponse(
@@ -56,7 +56,25 @@ public class PullModelHandler implements IntentHandler {
                             null, null, null, null, null, null, null, null,
                             null, null, null
                     );
-                }));
+                }))
+                .onErrorResume(OllamaUnavailableException.class, e -> {
+                    log.error("Ollama недоступен при скачивании модели {}: {}", modelName, e.getMessage());
+                    taskLifecycleService.emitEvent(taskId, new UniversalResponse.Error(
+                            "Ollama сервис недоступен. Убедитесь, что Ollama запущен на localhost:11434"));
+                    return Mono.just(new UniversalSyncResponse(
+                            null, null, null, null, null, null, null, null, null,
+                            null, null, "Ollama сервис недоступен"
+                    ));
+                })
+                .onErrorResume(Exception.class, e -> {
+                    log.error("Ошибка при скачивании модели {}: {}", modelName, e.getMessage());
+                    taskLifecycleService.emitEvent(taskId, new UniversalResponse.Error(
+                            "Ошибка при скачивании модели: " + e.getMessage()));
+                    return Mono.just(new UniversalSyncResponse(
+                            null, null, null, null, null, null, null, null, null,
+                            null, null, "Ошибка: " + e.getMessage()
+                    ));
+                });
     }
 
     private void processProgressChunk(String jsonChunk, UUID taskId, String modelName) {

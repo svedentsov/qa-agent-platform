@@ -2,11 +2,13 @@ package com.svedentsov.rag.shared.llm;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.svedentsov.rag.shared.exception.OllamaUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -64,7 +66,10 @@ public class OllamaManagementService {
                 .retrieve()
                 .bodyToMono(OllamaModelList.class)
                 .map(OllamaModelList::models)
-                .doOnError(e -> log.error("Ошибка при получении списка моделей из Ollama", e));
+                .onErrorMap(WebClientRequestException.class, e -> {
+                    log.error("Ollama сервис недоступен: {}", e.getMessage());
+                    return new OllamaUnavailableException("Ollama сервис недоступен. Проверьте, что Ollama запущен на localhost:11434", e);
+                });
     }
 
     public Mono<ModelDetailsResponse> showModel(String name) {
@@ -72,7 +77,10 @@ public class OllamaManagementService {
                 .bodyValue(Map.of("name", name))
                 .retrieve()
                 .bodyToMono(ModelDetailsResponse.class)
-                .doOnError(e -> log.error("Ошибка при получении деталей модели {}", name, e));
+                .onErrorMap(WebClientRequestException.class, e -> {
+                    log.error("Ollama сервис недоступен при получении деталей модели {}: {}", name, e.getMessage());
+                    return new OllamaUnavailableException("Ollama сервис недоступен. Проверьте, что Ollama запущен на localhost:11434", e);
+                });
     }
 
     public Mono<Void> deleteModel(String name) {
@@ -81,13 +89,21 @@ public class OllamaManagementService {
                 .bodyValue(Map.of("name", name))
                 .retrieve()
                 .toBodilessEntity()
-                .then();
+                .then()
+                .onErrorMap(WebClientRequestException.class, e -> {
+                    log.error("Ollama сервис недоступен при удалении модели {}: {}", name, e.getMessage());
+                    return new OllamaUnavailableException("Ollama сервис недоступен. Проверьте, что Ollama запущен на localhost:11434", e);
+                });
     }
 
     public Flux<String> pullModel(String name) {
         return webClient.post().uri("/api/pull")
                 .bodyValue(Map.of("name", name, "stream", true)) // Включаем стриминг
                 .retrieve()
-                .bodyToFlux(String.class); // Ollama шлет JSON-строки в потоке
+                .bodyToFlux(String.class) // Ollama шлет JSON-строки в потоке
+                .onErrorMap(WebClientRequestException.class, e -> {
+                    log.error("Ollama сервис недоступен при скачивании модели {}: {}", name, e.getMessage());
+                    return new OllamaUnavailableException("Ollama сервис недоступен. Проверьте, что Ollama запущен на localhost:11434", e);
+                });
     }
 }

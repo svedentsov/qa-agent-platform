@@ -7,7 +7,6 @@ import com.svedentsov.rag.agent.dynamic.ExecutionState;
 import com.svedentsov.rag.agent.history.AgentExecutionHistoryService;
 import com.svedentsov.rag.agent.orchestration.model.ComputableGraph;
 import com.svedentsov.rag.agent.registry.AgentRegistryService;
-import com.svedentsov.rag.tms.agent.support.AgentMdcContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,37 +36,28 @@ public class WorkflowStepProcessor {
     }
 
     public Mono<StepProcessingResult> processStep(ComputableGraph.Node node, ExecutionState currentState) {
-        return Mono.deferContextual(ctx -> {
-            String traceId = AgentMdcContext.currentTraceId();
-            QaAgent agent = resolveAgent(node.agentName());
-            AgentContext stepContext = prepareContext(node, currentState, traceId);
+        QaAgent agent = resolveAgent(node.agentName());
+        AgentContext stepContext = prepareContext(node, currentState);
 
-            AgentMdcContext.setMdc(traceId, agent.getName(), null, null);
-            log.info("Processing step: {}", node.agentName());
+        log.info("Processing step: {}", node.agentName());
 
-            // Начинаем запись истории выполнения
-            String pipelineName = extractPipelineName(currentState);
-            UUID executionId = currentState.getId();
+        // Начинаем запись истории выполнения
+        String pipelineName = extractPipelineName(currentState);
+        UUID executionId = currentState.getId();
 
-            return historyService.startExecution(agent.getName(), stepContext.payload(), pipelineName, executionId)
-                    .flatMap(historyRecord ->
-                            agent.execute(stepContext)
-                                    .subscribeOn(Schedulers.boundedElastic())
-                                    .doOnEach(AgentMdcContext.logOnNext(result ->
-                                            log.info("Step completed: {}", node.agentName())))
-                                    .doOnEach(AgentMdcContext.logOnError(e ->
-                                            log.error("Step failed: {}", e.getMessage())))
-                                    .flatMap(result ->
-                                            historyService.completeExecution(historyRecord.getId(), result)
-                                                    .thenReturn(updateStateAfterExecution(result, currentState))
-                                    )
-                                    .onErrorResume(e ->
-                                            historyService.failExecution(historyRecord.getId(), e.getMessage())
-                                                    .then(Mono.error(e))
-                                    )
-                    )
-                    .doFinally(signal -> AgentMdcContext.clearMdc());
-        });
+        return historyService.startExecution(agent.getName(), stepContext.payload(), pipelineName, executionId)
+                .flatMap(historyRecord ->
+                        agent.execute(stepContext)
+                                .subscribeOn(Schedulers.boundedElastic())
+                                .doOnNext(result -> log.info("Step completed: {}", node.agentName()))
+                                .doOnError(e -> log.error("Step failed: {}", e.getMessage()))
+                                .flatMap(result -> historyService.completeExecution(historyRecord.getId(), result)
+                                        .thenReturn(updateStateAfterExecution(result, currentState))
+                                )
+                                .onErrorResume(e -> historyService.failExecution(historyRecord.getId(), e.getMessage())
+                                        .then(Mono.error(e))
+                                )
+                );
     }
 
     private String extractPipelineName(ExecutionState state) {
@@ -81,13 +71,12 @@ public class WorkflowStepProcessor {
                 .orElseThrow(() -> new IllegalArgumentException("Агент '" + agentName + "' не найден в реестре."));
     }
 
-    private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state, String traceId) {
+    private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state) {
         Map<String, Object> stepPayload = new HashMap<>(state.getAccumulatedContext());
         if (node.arguments() != null) {
             stepPayload.putAll(node.arguments());
         }
         return AgentContext.builder()
-                .traceId(traceId)
                 .payload(stepPayload)
                 .build();
     }

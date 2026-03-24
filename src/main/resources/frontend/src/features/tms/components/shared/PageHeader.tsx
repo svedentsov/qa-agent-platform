@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '../../../../components/elements';
+import { ToggleGroup, ToggleOption } from '../../../../components/toggle-group';
 import sharedStyles from '../../pages/styles/shared.module.css';
 
 export interface PageHeaderAction {
@@ -55,12 +56,13 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   tabs,
   activeTab,
   onTabChange,
-  tabsHighlightStyle,
-  tabsRef,
   navigation,
 }) => {
-  const defaultTabsRef = useRef<HTMLDivElement>(null);
-  const tabsContainerRef = tabsRef || defaultTabsRef;
+  // Конвертируем HeaderTab[] в ToggleOption[]
+  const toggleOptions: ToggleOption[] | undefined = tabs?.map(tab => ({
+    id: tab.id,
+    label: tab.label,
+  }));
 
   return (
     <div className={sharedStyles['page-header']}>
@@ -77,28 +79,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         {badges}
         {subtitle && <span className={sharedStyles['header-subtitle']}>{subtitle}</span>}
       </div>
-      {tabs && tabs.length > 0 && (
-        <div className={sharedStyles['header-tabs']} ref={tabsContainerRef}>
-          {tabsHighlightStyle && (
-            <div
-              className={sharedStyles['header-tabsHighlight']}
-              style={tabsHighlightStyle}
-            />
-          )}
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              data-highlight-id={tab.id}
-              className={`${sharedStyles['header-tab']} ${
-                activeTab === tab.id ? sharedStyles['header-tabActive'] : ''
-              }`}
-              onClick={() => onTabChange?.(tab.id)}
-              type="button"
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {toggleOptions && toggleOptions.length > 0 && (
+        <ToggleGroup
+          options={toggleOptions}
+          activeOption={activeTab || ''}
+          onChange={(id) => onTabChange?.(id)}
+        />
       )}
       {actions && actions.length > 0 && (
         <div className={sharedStyles['header-actions']}>

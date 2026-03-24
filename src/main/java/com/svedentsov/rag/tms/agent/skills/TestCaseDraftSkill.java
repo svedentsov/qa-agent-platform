@@ -3,7 +3,6 @@ package com.svedentsov.rag.tms.agent.skills;
 import com.svedentsov.rag.shared.llm.ModelCapability;
 import com.svedentsov.rag.shared.llm.UnifiedLlmClient;
 import com.svedentsov.rag.shared.util.JsonExtractorUtil;
-import com.svedentsov.rag.tms.agent.support.AgentMdcContext;
 import com.svedentsov.rag.tms.agent.tools.AgentTool;
 import com.svedentsov.rag.tms.application.service.TestCasePersistenceService;
 import com.svedentsov.rag.tms.domain.testcase.entity.TestCase;
@@ -90,9 +89,7 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         long startTime = System.currentTimeMillis();
 
         return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
-                .flatMap(response -> Mono.deferContextual(ctx -> {
-                    AgentMdcContext.restoreFromContext(ctx);
-
+                .flatMap(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
                     List<TestCasePersistenceService.DraftItem> draftItems = parseDraftResponse(response.text());
 
@@ -111,10 +108,9 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                             response.completionTokens(),
                             durationMs
                     );
-                }))
-                .doOnEach(AgentMdcContext.logOnNext((List<TestCase> saved) ->
-                        log.info("Создано {} черновиков тест-кейсов для source={}",
-                                saved.size(), context.sourceId())));
+                })
+                .doOnNext(saved -> log.info("Создано {} черновиков тест-кейсов для source={}",
+                        saved.size(), context.sourceId()));
     }
 
     /**

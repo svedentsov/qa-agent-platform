@@ -4,6 +4,7 @@ import com.svedentsov.rag.orchestration.TaskOrchestrator;
 import com.svedentsov.rag.orchestration.dto.UniversalRequest;
 import com.svedentsov.rag.orchestration.dto.UniversalResponse;
 import com.svedentsov.rag.orchestration.handlers.PullModelHandler;
+import com.svedentsov.rag.shared.exception.OllamaUnavailableException;
 import com.svedentsov.rag.shared.llm.OllamaManagementService;
 import com.svedentsov.rag.shared.task.TaskLifecycleService;
 import com.svedentsov.rag.shared.task.TaskSubmissionResponse;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CancellationException;
@@ -38,7 +40,11 @@ public class ModelsController {
     @GetMapping
     @Operation(summary = "Получить список доступных моделей")
     public Mono<List<OllamaManagementService.ModelInfo>> list() {
-        return ollamaService.listModels();
+        return ollamaService.listModels()
+                .onErrorResume(OllamaUnavailableException.class, e -> {
+                    log.warn("Ollama недоступен, возвращаем пустой список моделей: {}", e.getMessage());
+                    return Mono.just(Collections.emptyList());
+                });
     }
 
     @DeleteMapping("/{name}")

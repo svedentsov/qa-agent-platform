@@ -1,4 +1,4 @@
-import React, { FC, useEffect, useState, useRef } from 'react';
+import React, { FC, useEffect, useState } from 'react';
 import { AgentDefinition, AgentLevel, AgentCategory } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
@@ -6,13 +6,19 @@ import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentListItem } from './components/AgentListItem';
 import { AgentTestModal } from './components/AgentTestModal';
 import { AgentDetails } from './AgentDetails';
-import { SectionHeader, SearchInput, Heading } from '../../components';
-import { useSlidingHighlight } from '../../hooks/useSlidingHighlight';
+import { SectionHeader, SearchInput, Heading, ToggleGroup, ToggleOption } from '../../components';
 import { ChevronDown } from 'lucide-react';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentsPage.module.css';
 
-const LEVELS: (AgentLevel | 'ALL')[] = ['ALL', 'L2', 'L3', 'L4', 'L5', 'L6'];
+const LEVEL_OPTIONS: ToggleOption[] = [
+  { id: 'ALL', label: 'Все уровни' },
+  { id: 'L2', label: 'L2' },
+  { id: 'L3', label: 'L3' },
+  { id: 'L4', label: 'L4' },
+  { id: 'L5', label: 'L5' },
+  { id: 'L6', label: 'L6' },
+];
 
 export const AgentsPage: FC = () => {
   const fetchAgents = useAgentsPageStore(state => state.fetchAgents);
@@ -35,9 +41,6 @@ export const AgentsPage: FC = () => {
   const setTitle = usePageTitleStore(state => state.setTitle);
 
   const contentLayout = useThemeStore(state => state.contentLayout);
-
-  const filterGroupRef = useRef<HTMLDivElement>(null);
-  const highlightStyle = useSlidingHighlight(filterGroupRef, levelFilter, { direction: 'horizontal' });
 
   useEffect(() => {
     fetchAgents();
@@ -114,53 +117,11 @@ export const AgentsPage: FC = () => {
             />
             
             {/* Level Filter */}
-            <div ref={filterGroupRef} style={{ 
-              position: 'relative', 
-              display: 'inline-flex', 
-              alignItems: 'center',
-              backgroundColor: 'hsl(var(--secondary))',
-              borderRadius: 'var(--radius)',
-              padding: '0.25rem',
-              border: '1px solid hsl(var(--border))'
-            }} role="radiogroup" aria-label="Фильтр по уровню">
-              <div style={{
-                position: 'absolute',
-                top: '0.25rem',
-                bottom: '0.25rem',
-                left: 0,
-                backgroundColor: 'hsl(var(--background))',
-                borderRadius: 'calc(var(--radius) - 2px)',
-                boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-                transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                zIndex: 1,
-                ...highlightStyle
-              }} aria-hidden="true" />
-              {LEVELS.map(level => (
-                <button
-                  key={level}
-                  type="button"
-                  role="radio"
-                  aria-checked={levelFilter === level}
-                  data-highlight-id={level}
-                  onClick={() => setLevelFilter(level)}
-                  style={{
-                    padding: '0.375rem 0.875rem',
-                    border: 'none',
-                    backgroundColor: 'transparent',
-                    cursor: 'pointer',
-                    fontSize: 'var(--font-size-sm)',
-                    fontWeight: 500,
-                    color: levelFilter === level ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
-                    transition: 'color 0.3s ease-in-out',
-                    position: 'relative',
-                    zIndex: 2,
-                    borderRadius: 'calc(var(--radius) - 2px)'
-                  }}
-                >
-                  {level === 'ALL' ? 'Все уровни' : level}
-                </button>
-              ))}
-            </div>
+            <ToggleGroup
+              options={LEVEL_OPTIONS}
+              activeOption={levelFilter}
+              onChange={(id) => setLevelFilter(id as AgentLevel | 'ALL')}
+            />
 
             {/* Category Filter */}
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>

@@ -118,6 +118,9 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         if (ex instanceof GitOperationException e) {
             return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Git Repository Unreachable", "Не удалось выполнить операцию с Git-репозиторием. Проверьте URL и учетные данные.");
         }
+        if (ex instanceof OllamaUnavailableException e) {
+            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Ollama Service Unavailable", "Ollama сервис недоступен. Убедитесь, что Ollama запущен и доступен по адресу localhost:11434.");
+        }
         return createProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "Произошла внутренняя ошибка сервера.");
     }
 
