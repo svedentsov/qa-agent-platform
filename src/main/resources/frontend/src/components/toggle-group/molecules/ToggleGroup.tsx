@@ -10,6 +10,8 @@ export interface ToggleOption {
     label: string;
     /** Иконка (опционально) */
     icon?: React.ReactNode;
+    /** Показывать только иконку (без текста) */
+    iconOnly?: boolean;
 }
 
 export interface ToggleGroupProps {
@@ -25,6 +27,8 @@ export interface ToggleGroupProps {
     size?: 'sm' | 'md' | 'lg';
     /** Вариант отображения */
     variant?: 'default' | 'pills' | 'underline';
+    /** Отключить hover эффект (белый фон) */
+    noHover?: boolean;
 }
 
 /**
@@ -53,6 +57,7 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
     className,
     size = 'md',
     variant = 'default',
+    noHover = false,
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [highlightKey, setHighlightKey] = useState(0);
@@ -83,10 +88,13 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
         lg: styles.toggleGroupLg,
     }[size];
 
+    // Класс для отключения hover
+    const hoverClass = noHover ? styles.toggleGroupNoHover : '';
+
     return (
         <div
             ref={containerRef}
-            className={`${styles.toggleGroup} ${variantClass} ${sizeClass} ${className || ''}`}
+            className={`${styles.toggleGroup} ${variantClass} ${sizeClass} ${hoverClass} ${className || ''}`}
             role="radiogroup"
         >
             <ToggleHighlight style={highlightStyle} />
@@ -96,6 +104,7 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
                     id={option.id}
                     label={option.label}
                     icon={option.icon}
+                    iconOnly={option.iconOnly}
                     isActive={activeOption === option.id}
                     onClick={() => onChange(option.id)}
                 />

@@ -422,8 +422,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Формирование заголовка страницы - мемоизировано (должно быть до условных возвратов!)
   const pageTitle = useMemo(() => {
-    if (isCreateMode) return 'Новый тест-кейс';
-    return 'Редактирование тест-кейса';
+    if (isCreateMode) return 'Создание теста';
+    return 'Редактирование теста';
   }, [isCreateMode]);
 
   // Формирование действий в хедере - мемоизировано (должно быть до условных возвратов!)

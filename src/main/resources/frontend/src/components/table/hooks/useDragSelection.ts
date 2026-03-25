@@ -9,6 +9,8 @@ export interface DragSelectionOptions {
   onSelectIds: (ids: Set<string>) => void;
   /** Функция для выбора/снятия выбора одной строки */
   onSelectRow: (id: string) => void;
+  /** Ref контейнера таблицы для вычисления координат */
+  containerRef?: React.RefObject<HTMLElement | null>;
 }
 
 export interface DragSelectionState {
@@ -24,6 +26,13 @@ export interface DragSelectionState {
   hasDragged: boolean;
 }
 
+export interface SelectionRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Хук для управления выделением строк перетаскиванием (drag selection)
  */
@@ -32,6 +41,7 @@ export function useDragSelection({
   selectedIds,
   onSelectIds,
   onSelectRow,
+  containerRef,
 }: DragSelectionOptions) {
   const [state, setState] = useState<DragSelectionState>({
     isSelecting: false,
@@ -41,13 +51,19 @@ export function useDragSelection({
     hasDragged: false,
   });
 
+  // Состояние для прямоугольника выделения
+  const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null);
+
   // Ref для хранения начального выделения при начале drag
   const initialSelectionRef = useRef<Set<string> | null>(null);
+  
+  // Ref для хранения начальных координат мыши
+  const startCoordsRef = useRef<{ x: number; y: number } | null>(null);
 
   /**
    * Начинает режим выделения с указанного элемента
    */
-  const startSelection = useCallback((id: string) => {
+  const startSelection = useCallback((id: string) => (e: React.MouseEvent) => {
     const wasSelected = selectedIds.has(id);
     
     setState({
@@ -60,6 +76,17 @@ export function useDragSelection({
 
     // Сохраняем текущее выделение как базовое
     initialSelectionRef.current = new Set(selectedIds);
+    
+    // Сохраняем начальные координаты мыши (viewport coordinates)
+    startCoordsRef.current = { x: e.clientX, y: e.clientY };
+    
+    // Инициализируем прямоугольник (пока нулевого размера) в viewport space
+    setSelectionRect({
+      left: e.clientX,
+      top: e.clientY,
+      width: 0,
+      height: 0,
+    });
   }, [selectedIds]);
 
   /**
@@ -110,6 +137,39 @@ export function useDragSelection({
   }, [state.isSelecting, state.startId, state.currentId, state.wasStartSelected, itemIds, onSelectIds]);
 
   /**
+   * Обновляет прямоугольник выделения при движении мыши
+   */
+  const updateSelectionRect = useCallback((e: React.MouseEvent) => {
+    if (!state.isSelecting || !startCoordsRef.current) {
+      return;
+    }
+
+    // Используем viewport coordinates (clientX, clientY) для position: fixed
+    const startX = startCoordsRef.current.x;
+    const startY = startCoordsRef.current.y;
+    const currentX = e.clientX;
+    const currentY = e.clientY;
+
+    // Вычисляем координаты прямоугольника (учитывая направление движения)
+    const left = Math.min(startX, currentX);
+    const top = Math.min(startY, currentY);
+    const width = Math.abs(currentX - startX);
+    const height = Math.abs(currentY - startY);
+
+    setSelectionRect({ left, top, width, height });
+    
+    // Отмечаем что было перетаскивание если есть движение
+    if (width > 5 || height > 5) {
+      setState(prev => {
+        if (!prev.hasDragged) {
+          return { ...prev, hasDragged: true };
+        }
+        return prev;
+      });
+    }
+  }, [state.isSelecting]);
+
+  /**
    * Завершает режим выделения
    */
   const endSelection = useCallback(() => {
@@ -128,6 +188,8 @@ export function useDragSelection({
         hasDragged: false,
       });
       initialSelectionRef.current = null;
+      startCoordsRef.current = null;
+      setSelectionRect(null);
     }
   }, [state.isSelecting, state.hasDragged, state.startId, onSelectRow]);
 
@@ -154,8 +216,10 @@ export function useDragSelection({
     hasDragged: state.hasDragged,
     startId: state.startId,
     currentId: state.currentId,
+    selectionRect,
     startSelection,
     updateSelection,
+    updateSelectionRect,
     endSelection,
   };
 }

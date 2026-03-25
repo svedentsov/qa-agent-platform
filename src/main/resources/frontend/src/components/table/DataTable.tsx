@@ -1,6 +1,6 @@
-import React, { useMemo, useCallback, useState } from 'react';
+import React, { useMemo, useCallback, useState, useRef } from 'react';
 import { Settings } from 'lucide-react';
-import { DataTableProps, ColumnDef, SortState } from './types';
+import { DataTableProps, SortState } from './types';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
@@ -35,6 +35,9 @@ export const DataTable = <T,>({
   detailingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
+
+  // Ref для контейнера таблицы (для вычисления координат рамки)
+  const tableContainerRef = useRef<HTMLDivElement>(null);
 
   // Внутреннее состояние выделения для drag selection (если внешнее не предоставлено)
   const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
@@ -111,13 +114,17 @@ export const DataTable = <T,>({
   // Drag selection hook
   const {
     isSelecting: isDragSelecting,
+    hasDragged,
+    selectionRect,
     startSelection,
     updateSelection,
+    updateSelectionRect,
   } = useDragSelection({
     itemIds: sortedItemIds,
     selectedIds,
     onSelectIds: setSelectedIds,
     onSelectRow: handleSelectRow,
+    containerRef: tableContainerRef,
   });
 
   // Обработчик начала drag selection
@@ -132,7 +139,7 @@ export const DataTable = <T,>({
       target.closest(`.${styles.checkboxCell}`);
     
     if (!isInteractiveElement && e.button === 0) {
-      startSelection(id);
+      startSelection(id)(e);
     }
   }, [startSelection]);
 
@@ -140,6 +147,11 @@ export const DataTable = <T,>({
   const handleRowMouseEnter = useCallback((id: string) => () => {
     updateSelection(id);
   }, [updateSelection]);
+
+  // Обработчик движения мыши для обновления рамки
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    updateSelectionRect(e);
+  }, [updateSelectionRect]);
 
   // Обработчик клика средней кнопкой мыши
   const handleRowAuxClick = useCallback((item: T) => (e: React.MouseEvent) => {
@@ -204,7 +216,11 @@ export const DataTable = <T,>({
 
   return (
     <div className={`${styles.tableContainer} ${className}`}>
-      <div className={styles.tableWrapper}>
+      <div 
+        ref={tableContainerRef}
+        className={styles.tableWrapper}
+        onMouseMove={handleMouseMove}
+      >
         <TableHeader
           columns={columns}
           gridTemplateColumns={gridTemplateColumns}
@@ -248,7 +264,21 @@ export const DataTable = <T,>({
             );
           })}
         </div>
+
       </div>
+
+      {/* Selection Rectangle - рамка выделения (вне tableWrapper для корректного fixed позиционирования) */}
+      {isDragSelecting && hasDragged && selectionRect && (
+        <div
+          className={styles.selectionRect}
+          style={{
+            left: selectionRect.left,
+            top: selectionRect.top,
+            width: selectionRect.width,
+            height: selectionRect.height,
+          }}
+        />
+      )}
     </div>
   );
 };

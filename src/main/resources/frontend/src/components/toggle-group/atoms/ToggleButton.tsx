@@ -8,6 +8,8 @@ export interface ToggleButtonProps {
     label: string;
     /** Иконка (опционально) */
     icon?: React.ReactNode;
+    /** Показывать только иконку (без текста) */
+    iconOnly?: boolean;
     /** Активна ли кнопка */
     isActive?: boolean;
     /** Обработчик клика */
@@ -36,6 +38,7 @@ export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(({
     id,
     label,
     icon,
+    iconOnly = false,
     isActive = false,
     onClick,
     disabled = false,
@@ -48,7 +51,8 @@ export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(({
             role="radio"
             aria-checked={isActive}
             disabled={disabled}
-            className={`${styles.toggleButton} ${isActive ? styles.toggleButtonActive : ''} ${className || ''}`}
+            title={iconOnly ? label : undefined}
+            className={`${styles.toggleButton} ${isActive ? styles.toggleButtonActive : ''} ${iconOnly ? styles.toggleButtonIconOnly : ''} ${className || ''}`}
             onClick={onClick}
             type="button"
         >
@@ -57,9 +61,11 @@ export const ToggleButton = forwardRef<HTMLButtonElement, ToggleButtonProps>(({
                     {icon}
                 </span>
             )}
-            <span className={styles.toggleButtonLabel}>
-                {label}
-            </span>
+            {!iconOnly && (
+                <span className={styles.toggleButtonLabel}>
+                    {label}
+                </span>
+            )}
         </button>
     );
 });

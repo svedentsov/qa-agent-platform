@@ -1,6 +1,6 @@
 import React from 'react';
 import { LayoutList, LayoutGrid } from 'lucide-react';
-import styles from './ViewModeToggle.module.css';
+import { ToggleGroup, ToggleOption } from '../../toggle-group/molecules';
 
 export type ViewMode = 'list' | 'grid';
 
@@ -15,8 +15,7 @@ export interface ViewModeToggleProps {
 
 /**
  * ViewModeToggle - молекулярный компонент переключателя режима отображения
- * Используется для переключения между списком и сеткой (карточками)
- * Отображает только иконки в стиле toggle-group
+ * Использует атомарный ToggleGroup для переключения между списком и сеткой (карточками)
  * 
  * Использование:
  * ```tsx
@@ -31,37 +30,29 @@ export const ViewModeToggle: React.FC<ViewModeToggleProps> = ({
     onChange,
     className = '',
 }) => {
-    // Toggle между режимами при нажатии на любую кнопку
-    const handleToggle = () => {
-        onChange(value === 'list' ? 'grid' : 'list');
+    const options: ToggleOption[] = [
+        { id: 'list', label: 'Вид списком', icon: <LayoutList size={16} />, iconOnly: true },
+        { id: 'grid', label: 'Вид карточками', icon: <LayoutGrid size={16} />, iconOnly: true },
+    ];
+
+    // Toggle логика: при клике на активный элемент переключаемся на другой
+    const handleChange = (id: string) => {
+        if (id === value) {
+            // Если нажали на уже активный элемент, переключаемся
+            onChange(value === 'list' ? 'grid' : 'list');
+        } else {
+            onChange(id as ViewMode);
+        }
     };
 
     return (
-        <div
-            className={`${styles.toggleGroup} ${className}`}
-            role="group"
-            aria-label="Режим отображения"
-        >
-            <button
-                className={`${styles.toggleBtn} ${value === 'list' ? styles.toggleBtnActive : ''}`}
-                onClick={handleToggle}
-                type="button"
-                aria-label="Вид списком"
-                aria-pressed={value === 'list'}
-                title="Вид списком"
-            >
-                <LayoutList size={16} />
-            </button>
-            <button
-                className={`${styles.toggleBtn} ${value === 'grid' ? styles.toggleBtnActive : ''}`}
-                onClick={handleToggle}
-                type="button"
-                aria-label="Вид карточками"
-                aria-pressed={value === 'grid'}
-                title="Вид карточками"
-            >
-                <LayoutGrid size={16} />
-            </button>
-        </div>
+        <ToggleGroup
+            options={options}
+            activeOption={value}
+            onChange={handleChange}
+            className={className}
+            size="md"
+            noHover
+        />
     );
 };

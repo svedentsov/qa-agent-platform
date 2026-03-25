@@ -44,9 +44,9 @@ export const TitleCell: React.FC<TitleCellProps> = ({
         {title}
       </a>
       {tags && tags.length > 0 && (
-        <span className={styles.tags}>
+        <span className={styles.tags} title={tags.join(', ')}>
           {tags.slice(0, 2).join(', ')}
-          {tags.length > 2 && '...'}
+          {tags.length > 2 && ` +${tags.length - 2}`}
         </span>
       )}
     </div>

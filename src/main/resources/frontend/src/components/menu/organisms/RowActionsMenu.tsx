@@ -106,7 +106,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
     <div className={`${styles.rowActionsMenu} ${className || ''}`}>
       <DropdownMenu
         items={menuItems}
-        triggerIcon={<MoreVertical size={16} />}
+        triggerIcon={<MoreVertical size={14} />}
         minWidth={160}
       />
     </div>
