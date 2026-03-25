@@ -2,8 +2,8 @@ package com.svedentsov.rag.tms.agent.api.controller;
 
 import com.svedentsov.rag.agent.AgentContext;
 import com.svedentsov.rag.agent.AgentResult;
-import com.svedentsov.rag.tms.agent.application.service.AgentContextBuilder;
-import com.svedentsov.rag.tms.agent.application.service.AgentExecutionService;
+import com.svedentsov.rag.tms.agent.service.AgentContextBuilder;
+import com.svedentsov.rag.tms.agent.service.AgentExecutionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;

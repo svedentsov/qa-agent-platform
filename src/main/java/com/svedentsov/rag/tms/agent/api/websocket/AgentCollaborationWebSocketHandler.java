@@ -2,10 +2,10 @@ package com.svedentsov.rag.tms.agent.api.websocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.rag.tms.agent.application.service.AgentActivityService;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService.AgentCollaborationEvent;
 import com.svedentsov.rag.tms.agent.domain.entity.AgentActivityLog;
+import com.svedentsov.rag.tms.agent.service.AgentActivityService;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService.AgentCollaborationEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

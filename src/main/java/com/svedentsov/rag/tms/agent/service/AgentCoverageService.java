@@ -1,4 +1,4 @@
-package com.svedentsov.rag.tms.agent.application.service;
+package com.svedentsov.rag.tms.agent.service;
 
 import com.svedentsov.rag.tms.agent.domain.entity.AgentCoverageMatrix;
 import com.svedentsov.rag.tms.agent.domain.repository.AgentCoverageMatrixRepository;

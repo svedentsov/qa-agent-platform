@@ -1,7 +1,7 @@
 package com.svedentsov.rag.tms.agent.skills;
 
-import com.svedentsov.rag.tms.agent.application.service.AgentCoverageService;
 import com.svedentsov.rag.tms.agent.domain.entity.AgentCoverageMatrix;
+import com.svedentsov.rag.tms.agent.service.AgentCoverageService;
 import com.svedentsov.rag.tms.agent.tools.AgentTool;
 import com.svedentsov.rag.tms.agent.tools.QualityMetricsTool;
 import com.svedentsov.rag.tms.domain.testcase.entity.TestCase;

@@ -3,7 +3,7 @@ package com.svedentsov.rag.tms.agent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.rag.shared.llm.UnifiedLlmClient;
 import com.svedentsov.rag.shared.util.JsonExtractorUtil;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService;
 import com.svedentsov.rag.tms.agent.skills.AgentSkill;
 import com.svedentsov.rag.tms.agent.skills.AgentSkillRegistry;
 import com.svedentsov.rag.tms.agent.skills.AgentSkillResult;

@@ -1,9 +1,9 @@
 package com.svedentsov.rag.tms.agent;
 
 import com.svedentsov.rag.agent.*;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService.EventBuilder;
-import com.svedentsov.rag.tms.agent.application.service.AgentCollaborationEventService.EventType;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService.EventBuilder;
+import com.svedentsov.rag.tms.agent.service.AgentCollaborationEventService.EventType;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
