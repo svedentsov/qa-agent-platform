@@ -15,7 +15,7 @@ import {
 import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
 import { useTableSelection } from '../../../components/table';
-import { BulkActionButton, DataTableToolbar } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -25,10 +25,29 @@ interface TestRunsTabProps {
   onCloseCreateModal?: () => void;
 }
 
+// Конфигурация фильтров для тестовых прогонов
+const RUN_FILTER_CONFIGS: FilterConfig[] = [
+  {
+    key: 'status',
+    label: 'Статус',
+    options: [
+      { value: RunStatus.PLANNED, label: RunStatusLabels[RunStatus.PLANNED] },
+      { value: RunStatus.IN_PROGRESS, label: RunStatusLabels[RunStatus.IN_PROGRESS] },
+      { value: RunStatus.COMPLETED, label: RunStatusLabels[RunStatus.COMPLETED] },
+      { value: RunStatus.CANCELLED, label: RunStatusLabels[RunStatus.CANCELLED] },
+      { value: RunStatus.PAUSED, label: RunStatusLabels[RunStatus.PAUSED] },
+    ],
+  },
+];
+
 export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateModalOpen: externalIsCreateModalOpen, onCloseCreateModal }) => {
   const queryClient = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<TestRun | null>(null);
   const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
+  
+  // Состояние поиска и фильтров
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterValues, setFilterValues] = useState<Record<string, string | null>>({ status: null });
   
   // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
   useEffect(() => {
@@ -303,13 +322,26 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
             </>
           }
           right={
-            <button
-              className={styles.primaryBtn}
-              onClick={() => setInternalIsCreateModalOpen(true)}
-            >
-              <Plus size={16} />
-              Создать прогон
-            </button>
+            <>
+              <SearchInput
+                placeholder="Поиск прогонов..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <FilterButton
+                tooltip="Фильтры"
+                active={Object.values(filterValues).some(v => v !== null)}
+                count={Object.values(filterValues).filter(v => v !== null).length}
+                dropdown={
+                  <FilterDropdown
+                    configs={RUN_FILTER_CONFIGS}
+                    values={filterValues}
+                    onChange={(key, value) => setFilterValues(prev => ({ ...prev, [key]: value }))}
+                    onClear={() => setFilterValues({ status: null })}
+                  />
+                }
+              />
+            </>
           }
         />
 

@@ -74,8 +74,7 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
         UUID sourceId = context.sourceId();
         UUID draftId = context.draftId();
 
-        log.info("=== TestCaseDetailSkill: Генерация детальных тест-кейсов ===");
-        log.info("Context: projectId={}, sourceId={}, draftId={}", projectId, sourceId, draftId);
+        log.info("Генерация детальных тест-кейсов: projectId={}, sourceId={}, draftId={}", projectId, sourceId, draftId);
         log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
         log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
         log.info("Количество пунктов черновика: {}", items.size());
@@ -120,8 +119,7 @@ public class TestCaseDetailSkill implements AgentSkill<TestCaseDetailSkill.Conte
             UUID sourceId,
             UUID draftId) {
 
-        log.debug("=== Генерация тест-кейса для пункта: '{}' ===", item.title());
-        log.debug("Параметры: type={}, priority={}", item.type(), item.priority());
+        log.debug("[TEST_CASE_DETAIL_SKILL] Генерация тест-кейса для пункта: '{}', type={}, priority={}", item.title(), item.type(), item.priority());
 
         // Подготавливаем параметры для FTL-шаблона
         Map<String, Object> templateParams = new HashMap<>();

@@ -84,8 +84,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
     @SuppressWarnings("unchecked")
     public Object createSkillContext(String skillName, AgentContext context, UUID testCaseId, UUID projectId) {
 
-        log.info("=== TmsDraftAgent.createSkillContext ===");
-        log.info("skillName={}, testCaseId={}, projectId={}", skillName, testCaseId, projectId);
+        log.info("CreateSkillContext: skillName={}, testCaseId={}, projectId={}", skillName, testCaseId, projectId);
         log.debug("context.payload() keys: {}", context.payload().keySet());
 
         // Извлекаем параметры из контекста

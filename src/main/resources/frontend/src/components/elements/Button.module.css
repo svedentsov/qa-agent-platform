@@ -12,7 +12,6 @@
   border: none;
   transition: all 0.2s ease;
   white-space: nowrap;
-  font-family: inherit;
 }
 
 .button:hover:not(:disabled) {
@@ -115,18 +114,18 @@
 
 /* Размеры кнопок */
 .buttonSmall {
-  padding: 6px 12px;
+  padding: 6px 10px 6px 8px;
   height: 2rem;
   font-size: 0.75rem;
 }
 
 .buttonMedium {
-  padding: 0 1rem;
+  padding: 0 10px 0 8px;
   height: 2.25rem;
 }
 
 .buttonLarge {
-  padding: 12px 24px;
+  padding: 8px 14px 8px 10px;
   height: 2.75rem;
   font-size: 1rem;
 }

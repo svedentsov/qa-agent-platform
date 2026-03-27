@@ -53,25 +53,32 @@ public class SkillExecutor {
             AgentContext context,
             UnifiedTmsAgent agent) {
 
-        log.debug("Executing skill: {}", skillName);
+        log.info("Выполнение skill: {}", skillName);
 
         AgentSkill<?> skill = skillRegistry.getSkill(skillName);
         if (skill == null) {
-            log.warn("Skill not found: {}", skillName);
+            log.error("Skill не найден в реестре: {}", skillName);
             return Mono.just(AgentResult.failure(agent.getAgentName(),
                     "Skill not found: " + skillName));
         }
 
+        log.info("Skill найден: {}, описание: {}", skillName, skill.getDescription());
+
         // Получаем требуемые tools через реестр
         Map<String, AgentTool<?, ?>> requiredTools = skillRegistry.getToolsForSkill(skillName);
+        log.info("Инструменты для skill '{}': {} шт.", skillName, requiredTools != null ? requiredTools.size() : 0);
 
         // Создаём контекст для skill
-        Object skillContext = agent.createSkillContext(
-                skillName,
-                context,
-                extractTestCaseId(context),
-                extractProjectId(context)
-        );
+        log.info("Создание контекста для skill '{}'...", skillName);
+        Object skillContext = agent.createSkillContext(skillName, context, extractTestCaseId(context), extractProjectId(context));
+
+        if (skillContext == null) {
+            log.error("Не удалось создать контекст для skill: {}", skillName);
+            return Mono.just(AgentResult.failure(agent.getAgentName(),
+                    "Failed to create skill context for: " + skillName));
+        }
+
+        log.info("Контекст создан, запуск выполнения skill '{}'...", skillName);
 
         return executeSkillInternal(skill, skillContext, requiredTools, agent.getAgentName());
     }
@@ -168,19 +175,30 @@ public class SkillExecutor {
             Map<String, AgentTool<?, ?>> tools,
             String agentName) {
 
+        log.info("Внутреннее выполнение skill: {}", skill.getName());
+
         try {
             AgentSkill<TContext> typedSkill = (AgentSkill<TContext>) skill;
             TContext typedContext = (TContext) context;
 
             return typedSkill.execute(typedContext, tools)
+                    .doOnNext(result -> {
+                        if (result.isSuccess()) {
+                            log.info("Skill '{}' выполнен успешно. Данные: {}", skill.getName(), result.getData());
+                        } else {
+                            log.warn("Skill '{}' завершён с ошибкой: {}", skill.getName(), result.getErrorMessage());
+                        }
+                    })
                     .map(result -> AgentResult.success(agentName, Map.of("skillResult", result)))
                     .onErrorResume(e -> {
-                        log.error("Skill execution failed: {}", e.getMessage());
+                        log.error("Ошибка выполнения skill '{}': {}",
+                                skill.getName(), e.getMessage(), e);
                         return Mono.just(AgentResult.failure(agentName,
                                 "Skill execution failed: " + e.getMessage()));
                     });
         } catch (ClassCastException e) {
-            log.error("Skill context type mismatch: {}", e.getMessage());
+            log.error("Ошибка приведения типа контекста для skill '{}': {}",
+                    skill.getName(), e.getMessage());
             return Mono.just(AgentResult.failure(agentName,
                     "Skill context type mismatch: " + e.getMessage()));
         }

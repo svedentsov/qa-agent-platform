@@ -129,8 +129,7 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
      * Создаёт контекст для детализации черновика.
      */
     private Object createDraftDetailContext(AgentContext context) {
-        log.info("=== TmsDetailAgent.createDraftDetailContext ===");
-        log.debug("context.payload() keys: {}", context.payload().keySet());
+        log.info("CreateDraftDetailContext: context.payload() keys: {}", context.payload().keySet());
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> draftItemsData = (List<Map<String, Object>>) context.payload().get(DRAFT_ITEMS_KEY);

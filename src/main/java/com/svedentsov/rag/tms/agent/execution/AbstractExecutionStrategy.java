@@ -32,8 +32,25 @@ public abstract class AbstractExecutionStrategy implements ExecutionStrategy {
         if (skillName == null) {
             skillName = (String) context.getInput("analysisType");
         }
+
+        // Если skillName не указан явно, выбираем на основе режима (mode)
         if (skillName == null && defaultSkills != null && !defaultSkills.isEmpty()) {
-            skillName = defaultSkills.get(0);
+            String mode = (String) context.getInput("mode");
+            if (mode != null) {
+                skillName = switch (mode.toUpperCase()) {
+                    case "MATCH" -> defaultSkills.stream()
+                            .filter(s -> s.contains("matching") || s.contains("match"))
+                            .findFirst()
+                            .orElse(defaultSkills.get(0));
+                    case "EXTRACT" -> defaultSkills.stream()
+                            .filter(s -> s.contains("extraction") || s.contains("extract"))
+                            .findFirst()
+                            .orElse(defaultSkills.get(0));
+                    default -> defaultSkills.get(0);
+                };
+            } else {
+                skillName = defaultSkills.get(0);
+            }
         }
         return skillName;
     }

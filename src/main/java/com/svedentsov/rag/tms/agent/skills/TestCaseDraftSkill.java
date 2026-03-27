@@ -61,8 +61,7 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
      * Генерирует черновики тест-кейсов через LLM с использованием FTL-шаблона.
      */
     private Mono<List<TestCase>> generateDraftTestCases(Context context) {
-        log.info("=== Генерация черновиков тест-кейсов ===");
-        log.info("Context: projectId={}, sourceId={}", context.projectId(), context.sourceId());
+        log.info("Генерация черновиков тест-кейсов: projectId={}, sourceId={}", context.projectId(), context.sourceId());
         log.info("Requirements length: {}", context.requirements() != null ? context.requirements().length() : "null");
         log.debug("Requirements content: {}", context.requirements());
         log.info("Test types: {}, count: {}, priority: {}", context.testTypes(), context.count(), context.priority());

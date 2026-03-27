@@ -212,7 +212,7 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 1rem 0 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
     background-color: hsl(var(--muted) / 0.3);
@@ -638,7 +638,7 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    margin: 0 1.5rem 1.5rem;
+    margin: 1rem 1.5rem 1.5rem;
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
@@ -651,6 +651,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    margin: 1rem 1.5rem 1.5rem;
 }
 
 .testCaseCard {
@@ -710,7 +711,7 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 3rem 2rem;
+    padding: 16px 2rem 24px;
     color: hsl(var(--muted-foreground));
     background: hsl(var(--background));
     min-height: 40vh;

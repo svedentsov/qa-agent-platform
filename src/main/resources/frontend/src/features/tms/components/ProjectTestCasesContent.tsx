@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/testCaseApi';
 import * as testRunApi from '../api/testRunApi';
@@ -9,7 +9,9 @@ import { SourcesTab } from './SourcesTab';
 import { TestRunsTab } from './TestRunsTab';
 import { TestPlansTab } from './TestPlansTab';
 import { SourceAttachModal } from './SourceAttachModal';
-import AIAgentsPanel from './AIAgentsPanel';
+import { TraceabilityPage, RequirementEditor, RequirementImportModal, TraceabilityGraph } from './traceability';
+import { getProjectRequirements, getRequirementLinks, RequirementDto, RequirementLinkDto } from '../api/requirementsApi';
+import { GitBranch, Plus } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Button, ToggleGroup } from '../../../components';
 import { TestingPageSkeleton } from './shared';
@@ -22,7 +24,7 @@ interface ProjectTestCasesContentProps {
     onCreateTestCase?: () => void;
 }
 
-type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'sources' | 'agents';
+type TabType = 'list' | 'runs' | 'plans' | 'reports' | 'traceability' | 'sources';
 
 const TEST_TABS = [
     { id: 'list', label: 'Тест-кейсы' },
@@ -30,7 +32,7 @@ const TEST_TABS = [
     { id: 'plans', label: 'Планы тестирования' },
     { id: 'sources', label: 'Отслеживание' },
     { id: 'reports', label: 'Отчёты' },
-    { id: 'agents', label: 'AI Агенты' },
+    { id: 'traceability', label: 'Трассировка' },
 ];
 
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
@@ -46,6 +48,9 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
     const [isCreateRunModalOpen, setIsCreateRunModalOpen] = useState(false);
     const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [isRequirementEditorOpen, setIsRequirementEditorOpen] = useState(false);
+    const [isRequirementImportModalOpen, setIsRequirementImportModalOpen] = useState(false);
+    const [isTraceabilityGraphOpen, setIsTraceabilityGraphOpen] = useState(false);
     
     // Get initial tab from URL - defaults to 'list'
     const getInitialTab = (): TabType => {
@@ -54,8 +59,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (tab === 'runs') return 'runs';
         if (tab === 'plans') return 'plans';
         if (tab === 'reports') return 'reports';
+        if (tab === 'traceability') return 'traceability';
         if (tab === 'sources') return 'sources';
-        if (tab === 'agents') return 'agents';
         return 'list';
     };
     
@@ -88,8 +93,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (tabFromUrl === 'runs') newTab = 'runs';
         else if (tabFromUrl === 'plans') newTab = 'plans';
         else if (tabFromUrl === 'reports') newTab = 'reports';
+        else if (tabFromUrl === 'traceability') newTab = 'traceability';
         else if (tabFromUrl === 'sources') newTab = 'sources';
-        else if (tabFromUrl === 'agents') newTab = 'agents';
         
         setActiveTab(newTab);
     }, [projectId, search, projectSelectTimestamp]); // Trigger on projectId, search or timestamp change
@@ -104,8 +109,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
             if (tabFromUrl === 'runs') newTab = 'runs';
             else if (tabFromUrl === 'plans') newTab = 'plans';
             else if (tabFromUrl === 'reports') newTab = 'reports';
+            else if (tabFromUrl === 'traceability') newTab = 'traceability';
             else if (tabFromUrl === 'sources') newTab = 'sources';
-            else if (tabFromUrl === 'agents') newTab = 'agents';
             
             setActiveTab(newTab);
         };
@@ -129,7 +134,34 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     });
 
     const isLoading = isProjectLoading || isTestCasesLoading;
-    
+
+    // Fetch requirements for traceability graph
+    const { data: requirements = [] } = useQuery<RequirementDto[]>({
+        queryKey: ['requirements', projectId],
+        queryFn: () => getProjectRequirements(projectId),
+        enabled: !!projectId,
+    });
+
+    // Fetch links for traceability graph
+    const { data: linksData } = useQuery<Record<string, RequirementLinkDto[]>>({
+        queryKey: ['requirementLinks', projectId],
+        queryFn: async () => {
+            if (!requirements || requirements.length === 0) return {};
+            const linksPromises = requirements.map(req =>
+                getRequirementLinks(req.id).then(links => ({ id: req.id, links: links || [] }))
+            );
+            const linksResults = await Promise.all(linksPromises);
+            const map: Record<string, RequirementLinkDto[]> = {};
+            linksResults.forEach(({ id, links }) => {
+                map[id] = links;
+            });
+            return map;
+        },
+        enabled: !!projectId && requirements.length > 0,
+    });
+
+    const linksMap = linksData || {};
+
     // QueryClient для предзагрузки данных
     const queryClient = useQueryClient();
     
@@ -185,7 +217,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (activeTab === 'list') {
             return (
                 <Button
-                    variant="black"
+                    variant="primary"
+                    icon={<Plus size={16} />}
                     onClick={() => onCreateTestCase ? onCreateTestCase() : navigate(`/tms/new?projectId=${projectId}`)}
                 >
                     Создать тест-кейс
@@ -195,7 +228,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (activeTab === 'plans') {
             return (
                 <Button
-                    variant="black"
+                    variant="primary"
+                    icon={<Plus size={16} />}
                     onClick={() => setIsCreatePlanModalOpen(true)}
                 >
                     Создать план
@@ -205,7 +239,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (activeTab === 'runs') {
             return (
                 <Button
-                    variant="black"
+                    variant="primary"
+                    icon={<Plus size={16} />}
                     onClick={() => setIsCreateRunModalOpen(true)}
                 >
                     Создать прогон
@@ -215,11 +250,37 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         if (activeTab === 'sources') {
             return (
                 <Button
-                    variant="black"
+                    variant="primary"
+                    icon={<Plus size={16} />}
                     onClick={() => setIsImportModalOpen(true)}
                 >
                     Добавить источник
                 </Button>
+            );
+        }
+        if (activeTab === 'traceability') {
+            return (
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <Button
+                        variant="secondary"
+                        onClick={() => setIsTraceabilityGraphOpen(true)}
+                    >
+                        Граф
+                    </Button>
+                    <Button
+                        variant="secondary"
+                        onClick={() => setIsRequirementImportModalOpen(true)}
+                    >
+                        Импорт
+                    </Button>
+                    <Button
+                        variant="primary"
+                        icon={<Plus size={16} />}
+                        onClick={() => setIsRequirementEditorOpen(true)}
+                    >
+                        Добавить требование
+                    </Button>
+                </div>
             );
         }
         return null;
@@ -246,17 +307,17 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 {activeTab === 'runs' && <TestRunsTab projectId={projectId} isCreateModalOpen={isCreateRunModalOpen} onCloseCreateModal={() => setIsCreateRunModalOpen(false)} />}
                 {activeTab === 'plans' && <TestPlansTab projectId={projectId} isCreateModalOpen={isCreatePlanModalOpen} onCloseCreateModal={() => setIsCreatePlanModalOpen(false)} />}
                 {activeTab === 'reports' && <ProjectDashboard testCases={testCases} />}
+                {activeTab === 'traceability' && (
+                    <TraceabilityPage 
+                        projectId={projectId} 
+                    />
+                )}
                 {activeTab === 'sources' && (
                     <SourcesTab
                         key={`sources-${projectId}`}
                         projectId={projectId}
                         onAttachSource={() => setIsImportModalOpen(true)}
                     />
-                )}
-                {activeTab === 'agents' && (
-                    <div className={styles.agentsTabContent}>
-                        <AIAgentsPanel projectId={projectId} />
-                    </div>
                 )}
             </div>
 
@@ -271,6 +332,85 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 allowFiles
                 fileScope="unlinked"
             />
+
+            {/* Requirement Editor Modal */}
+            <RequirementEditor
+                isOpen={isRequirementEditorOpen}
+                onClose={() => setIsRequirementEditorOpen(false)}
+                projectId={projectId}
+                onRequirementCreated={() => setIsRequirementEditorOpen(false)}
+            />
+
+            {/* Requirement Import Modal */}
+            <RequirementImportModal
+                isOpen={isRequirementImportModalOpen}
+                onClose={() => setIsRequirementImportModalOpen(false)}
+                projectId={projectId}
+                onImportComplete={() => setIsRequirementImportModalOpen(false)}
+            />
+
+            {/* Traceability Graph Modal */}
+            {isTraceabilityGraphOpen && (
+                <div style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.8)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 1000,
+                }}>
+                    <div style={{
+                        width: '95%',
+                        height: '90vh',
+                        background: 'var(--color-gray-900, #111827)',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        display: 'flex',
+                        flexDirection: 'column',
+                    }}>
+                        <div style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            padding: '12px 16px',
+                            background: 'var(--color-gray-800, #1f2937)',
+                            borderBottom: '1px solid var(--color-gray-700, #374151)',
+                        }}>
+                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <GitBranch size={18} />
+                                Граф трассировки
+                            </h3>
+                            <button
+                                onClick={() => setIsTraceabilityGraphOpen(false)}
+                                style={{
+                                    background: 'none',
+                                    border: 'none',
+                                    color: 'var(--color-gray-400, #9ca3af)',
+                                    cursor: 'pointer',
+                                    fontSize: '24px',
+                                    padding: '4px 8px',
+                                }}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div style={{ flex: 1 }}>
+                            <TraceabilityGraph
+                                requirements={requirements}
+                                linksMap={linksMap}
+                                onNodeClick={(node) => {
+                                    // Можно добавить переход к требованию
+                                    console.log('Node clicked:', node);
+                                }}
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

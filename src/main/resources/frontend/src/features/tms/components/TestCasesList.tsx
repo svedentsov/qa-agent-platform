@@ -549,6 +549,15 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 disabled={bulkCloneMutation.isPending}
                             />
                             <BulkActionButton
+                                icon={<Trash2 size={18} />}
+                                variant="danger"
+                                selectedCount={selectedCount}
+                                tooltipWithSelection="Удалить {count} выбранных"
+                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
+                                onClick={handleDeleteSelected}
+                                disabled={bulkDeleteMutation.isPending}
+                            />
+                            <BulkActionButton
                                 icon={<Wand2 size={18} />}
                                 selectedCount={selectedCount}
                                 tooltipWithSelection="Детализировать {count} выбранных"
@@ -577,15 +586,6 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 tooltipWithSelection="Связать {count} с требованиями"
                                 tooltipWithoutSelection="Выберите тест-кейсы для связывания с требованиями"
                                 onClick={() => handleTraceabilityAnalysis()}
-                            />
-                            <BulkActionButton
-                                icon={<Trash2 size={18} />}
-                                variant="danger"
-                                selectedCount={selectedCount}
-                                tooltipWithSelection="Удалить {count} выбранных"
-                                tooltipWithoutSelection="Выберите тест-кейсы для удаления"
-                                onClick={handleDeleteSelected}
-                                disabled={bulkDeleteMutation.isPending}
                             />
                         </>
                     }

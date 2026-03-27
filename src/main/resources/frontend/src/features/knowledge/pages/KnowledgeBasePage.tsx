@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState, useCallback, useRef } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, Upload } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, Upload, Plus } from 'lucide-react';
 import * as ReactDOM from 'react-dom';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
@@ -320,7 +320,8 @@ export const KnowledgeBasePage: FC = () => {
                                 <div style={{ position: 'relative', display: 'inline-flex' }}>
                                     <Button
                                         ref={createButtonRef}
-                                        variant="black"
+                                        variant="primary"
+                                        icon={<Plus size={16} />}
                                         onClick={handleCreatePage}
                                         onMouseEnter={handleCreateMouseEnter}
                                         onMouseLeave={handleCreateMouseLeave}

@@ -34,32 +34,38 @@ public class SingleExecutionStrategy extends AbstractExecutionStrategy {
         String skillName = resolveSkillName(context, config.availableSkills());
 
         if (skillName == null) {
+            log.warn("Не указано имя skill для выполнения");
             return Mono.just(errorResult(config.agentName(),
                     "skillName or analysisType is required for SINGLE mode"));
         }
 
-        log.debug("SingleExecutionStrategy: executing skill '{}' for agent {}",
-                skillName, config.agentName());
+        log.info("Запуск выполнения skill: '{}' для агента: {}", skillName, config.agentName());
 
         SkillExecutor skillExecutor = config.skillExecutor();
 
         // Проверяем наличие skill
         if (!skillExecutor.hasSkill(skillName)) {
+            log.error("Skill не найден: {}", skillName);
             return Mono.just(errorResult(config.agentName(),
                     "Skill not found: " + skillName));
         }
 
         // Проверяем возможность выполнения
         if (!skillExecutor.canExecute(skillName)) {
-            return Mono.just(errorResult(config.agentName(),
-                    "Missing required tools for skill: " + skillName));
+            log.error("Отсутствуют необходимые инструменты для skill: {}", skillName);
+            return Mono.just(errorResult(config.agentName(), "Missing required tools for skill: " + skillName));
         }
+
+        log.info("Skill '{}' найден и готов к выполнению", skillName);
 
         // Выполняем skill через SkillExecutor
         return skillExecutor.executeSingle(skillName, context, config.agent())
                 .map(result -> {
                     Map<String, Object> results = new LinkedHashMap<>();
                     results.put(skillName, result.details());
+
+                    log.info("Skill '{}' выполнен успешно: {}", skillName, result.summary());
+
                     return buildResult(
                             config.agentName(),
                             config.testCaseId(),
@@ -69,8 +75,7 @@ public class SingleExecutionStrategy extends AbstractExecutionStrategy {
                     );
                 })
                 .onErrorResume(e -> {
-                    log.error("SingleExecutionStrategy failed for skill {}: {}",
-                            skillName, e.getMessage());
+                    log.error("Ошибка выполнения skill '{}': {}", skillName, e.getMessage());
                     return Mono.just(errorResult(config.agentName(),
                             "Skill " + skillName + " failed: " + e.getMessage()));
                 });

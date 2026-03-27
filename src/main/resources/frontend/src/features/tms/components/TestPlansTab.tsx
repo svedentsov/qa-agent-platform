@@ -15,9 +15,32 @@ import {
 import { Heading } from '../../../components/elements';
 import { TestPlansTable } from './TestPlansTable';
 import { useTableSelection } from '../../../components/table';
-import { BulkActionButton, DataTableToolbar } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
+
+// Конфигурация фильтров для планов тестирования
+const PLAN_FILTER_CONFIGS: FilterConfig[] = [
+  {
+    key: 'status',
+    label: 'Статус',
+    options: [
+      { value: PlanStatus.DRAFT, label: PlanStatusLabels[PlanStatus.DRAFT] },
+      { value: PlanStatus.ACTIVE, label: PlanStatusLabels[PlanStatus.ACTIVE] },
+      { value: PlanStatus.ARCHIVED, label: PlanStatusLabels[PlanStatus.ARCHIVED] },
+    ],
+  },
+  {
+    key: 'type',
+    label: 'Тип',
+    options: [
+      { value: PlanType.REGRESSION, label: PlanTypeLabels[PlanType.REGRESSION] },
+      { value: PlanType.SMOKE, label: PlanTypeLabels[PlanType.SMOKE] },
+      { value: PlanType.EXPLORATORY, label: PlanTypeLabels[PlanType.EXPLORATORY] },
+      { value: PlanType.FUNCTIONAL, label: PlanTypeLabels[PlanType.FUNCTIONAL] },
+    ],
+  },
+];
 
 interface TestPlansTabProps {
   projectId: string;
@@ -29,6 +52,10 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
   const queryClient = useQueryClient();
   const [selectedPlan, setSelectedPlan] = useState<TestPlan | null>(null);
   const [internalIsCreateModalOpen, setInternalIsCreateModalOpen] = useState(false);
+  
+  // Состояние поиска и фильтров
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterValues, setFilterValues] = useState<Record<string, string | null>>({ status: null, type: null });
   
   // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
   useEffect(() => {
@@ -226,13 +253,26 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
             </>
           }
           right={
-            <button
-              className={styles.primaryBtn}
-              onClick={() => setInternalIsCreateModalOpen(true)}
-            >
-              <Plus size={16} />
-              Создать план
-            </button>
+            <>
+              <SearchInput
+                placeholder="Поиск планов..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              <FilterButton
+                tooltip="Фильтры"
+                active={Object.values(filterValues).some(v => v !== null)}
+                count={Object.values(filterValues).filter(v => v !== null).length}
+                dropdown={
+                  <FilterDropdown
+                    configs={PLAN_FILTER_CONFIGS}
+                    values={filterValues}
+                    onChange={(key, value) => setFilterValues(prev => ({ ...prev, [key]: value }))}
+                    onClear={() => setFilterValues({ status: null, type: null })}
+                  />
+                }
+              />
+            </>
           }
         />
 

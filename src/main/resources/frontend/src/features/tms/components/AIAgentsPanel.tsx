@@ -142,6 +142,63 @@ const AGENT_CONFIGS: AgentConfig[] = [
       { key: 'releaseVersion', label: 'Версия релиза', type: 'text', placeholder: 'Например: 1.0.0' },
     ]
   },
+  // ==================== Traceability Agents ====================
+  {
+    id: 'requirement-extractor',
+    name: 'Requirement Extractor',
+    description: 'Извлекает требования из текста документа или спецификации',
+    icon: <FiFileText />,
+    level: 'L3',
+    category: 'Трассировка',
+    requiresApproval: false,
+    resultType: 'REQUIREMENTS',
+    params: [
+      { key: 'documentContent', label: 'Содержимое документа', type: 'textarea', required: true, placeholder: 'Вставьте текст документа или спецификации...' },
+      { key: 'projectId', label: 'ID проекта', type: 'text', required: true },
+    ]
+  },
+  {
+    id: 'requirement-matcher',
+    name: 'Requirement Matcher',
+    description: 'Сопоставляет требования с существующими тест-кейсами',
+    icon: <FiGitBranch />,
+    level: 'L3',
+    category: 'Трассировка',
+    requiresApproval: false,
+    resultType: 'TRACEABILITY_MATRIX',
+    params: [
+      { key: 'projectId', label: 'ID проекта', type: 'text', required: true },
+      { key: 'requirementIds', label: 'ID требований (через запятую)', type: 'text', placeholder: 'Оставьте пустым для всех требований' },
+      { key: 'testCaseIds', label: 'ID тест-кейсов (через запятую)', type: 'text', placeholder: 'Оставьте пустым для всех тест-кейсов' },
+    ]
+  },
+  {
+    id: 'coverage-analyzer',
+    name: 'Coverage Analyzer',
+    description: 'Анализирует покрытие требований тестами',
+    icon: <FiTarget />,
+    level: 'L3',
+    category: 'Трассировка',
+    requiresApproval: false,
+    resultType: 'COVERAGE_ANALYSIS',
+    params: [
+      { key: 'projectId', label: 'ID проекта', type: 'text', required: true },
+    ]
+  },
+  {
+    id: 'traceability-agent',
+    name: 'Traceability Agent',
+    description: 'Полный анализ трассировки: извлечение требований и сопоставление с тестами',
+    icon: <FiLayers />,
+    level: 'L4',
+    category: 'Трассировка',
+    requiresApproval: false,
+    resultType: 'TRACEABILITY_MATRIX',
+    params: [
+      { key: 'projectId', label: 'ID проекта', type: 'text', required: true },
+      { key: 'documentContent', label: 'Содержимое документа', type: 'textarea', placeholder: 'Опционально: вставьте текст для извлечения требований' },
+    ]
+  },
 ];
 
 const CATEGORY_ORDER = ['Генерация', 'Анализ', 'Трассировка', 'Контроль качества'];
