@@ -5,7 +5,8 @@ import {
   Pencil,
   Trash2,
   Plus,
-  ArrowLeft
+  ArrowLeft,
+  Copy
 } from 'lucide-react';
 import {
   RequirementDto,
@@ -26,7 +27,7 @@ import { LinkEditor } from './LinkEditor';
 import { RequirementsTable } from './RequirementsTable';
 import { RequirementsGrid } from './RequirementsGrid';
 import { RequirementEditor } from './RequirementEditor';
-import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../../components/table-toolbar';
+import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
 import styles from './styles/Traceability.module.css';
 
@@ -239,6 +240,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     isIndeterminate,
     selectAll,
     selectRow,
+    setSelectedIds,
   } = useTableSelection(requirementIds);
 
   const handleEditRequirement = useCallback((req: RequirementDto) => {
@@ -439,71 +441,100 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     );
   }
 
+  // Проверяем, есть ли требования вообще (до фильтрации)
+  const hasRequirements = requirements.length > 0;
+  const showEmptyState = filteredRequirements.length === 0 && !loading;
+
   return (
     <div className={styles.traceabilityPage}>
       <div className={styles.mainContent}>
         <div className={styles.contentArea}>
-          {/* Toolbar */}
-          <div className={styles.toolbar}>
-            <div className={styles.toolbarLeft}>
-              {/* Bulk actions can be added here */}
-            </div>
-            <div className={styles.toolbarRight}>
-              <SearchInput
-                placeholder="Поиск требований..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <FilterButton
-                tooltip="Фильтры"
-                active={hasActiveFilters}
-                count={activeFiltersCount}
-                dropdown={
-                  <FilterDropdown
-                    configs={filterConfigs}
-                    values={filters}
-                    onChange={handleFilterChange}
-                    onClear={hasActiveFilters ? clearFilters : undefined}
-                  />
-                }
-              />
-              <ViewModeToggle value={viewMode} onChange={setViewMode} />
-            </div>
-          </div>
-
-          {/* Content */}
-          {viewMode === 'grid' ? (
-            <div className={styles.gridWrapper}>
-              <RequirementsGrid
-                requirements={filteredRequirements}
-                linksMap={linksMap}
-                coverageScores={coverageScores}
-                selectedIds={selectedIds}
-                onSelectRow={selectRow}
-                onEdit={handleEditRequirement}
-                onApprove={handleApprove}
-                onReject={handleReject}
-              />
-            </div>
-          ) : (
-            <div className={styles.tableWrapper}>
-              <RequirementsTable
-                requirements={filteredRequirements}
-                linksMap={linksMap}
-                coverageScores={coverageScores}
-                selectedIds={selectedIds}
-                onSelectRow={selectRow}
-                onSelectAll={selectAll}
-                isAllSelected={isAllSelected}
-                isIndeterminate={isIndeterminate}
-                onEdit={handleEditRequirement}
-                onApprove={handleApprove}
-                onReject={handleReject}
-              />
+          {/* Toolbar - скрываем при отсутствии требований */}
+          {hasRequirements && (
+            <div className={styles.toolbar}>
+              <div className={styles.toolbarLeft}>
+                <BulkActionButton
+                  icon={<Copy size={16} />}
+                  label="Клонировать"
+                  onClick={() => {
+                    // TODO: Implement clone logic
+                    console.log('Clone selected:', Array.from(selectedIds));
+                  }}
+                  disabled={selectedIds.size === 0}
+                  hasSelection={selectedIds.size > 0}
+                />
+                <BulkActionButton
+                  icon={<Trash2 size={16} />}
+                  label="Удалить"
+                  onClick={() => {
+                    // TODO: Implement delete logic
+                    console.log('Delete selected:', Array.from(selectedIds));
+                  }}
+                  disabled={selectedIds.size === 0}
+                  hasSelection={selectedIds.size > 0}
+                  variant="danger"
+                />
+              </div>
+              <div className={styles.toolbarRight}>
+                <SearchInput
+                  placeholder="Поиск требований..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <FilterButton
+                  tooltip="Фильтры"
+                  active={hasActiveFilters}
+                  count={activeFiltersCount}
+                  dropdown={
+                    <FilterDropdown
+                      configs={filterConfigs}
+                      values={filters}
+                      onChange={handleFilterChange}
+                      onClear={hasActiveFilters ? clearFilters : undefined}
+                    />
+                  }
+                />
+                <ViewModeToggle value={viewMode} onChange={setViewMode} />
+              </div>
             </div>
           )}
 
-          {filteredRequirements.length === 0 && !loading && (
+          {/* Content - скрываем при отсутствии требований */}
+          {!showEmptyState && (
+            viewMode === 'grid' ? (
+              <div className={styles.gridWrapper}>
+                <RequirementsGrid
+                  requirements={filteredRequirements}
+                  linksMap={linksMap}
+                  coverageScores={coverageScores}
+                  selectedIds={selectedIds}
+                  onSelectRow={selectRow}
+                  onEdit={handleEditRequirement}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                />
+              </div>
+            ) : (
+              <div className={styles.tableWrapper}>
+                <RequirementsTable
+                  requirements={filteredRequirements}
+                  linksMap={linksMap}
+                  coverageScores={coverageScores}
+                  selectedIds={selectedIds}
+                  onSelectRow={selectRow}
+                  onSelectAll={selectAll}
+                  onSelectIds={setSelectedIds}
+                  isAllSelected={isAllSelected}
+                  isIndeterminate={isIndeterminate}
+                  onEdit={handleEditRequirement}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                />
+              </div>
+            )
+          )}
+
+          {showEmptyState && (
             <div className={styles.emptyState}>
               <div className={styles.emptyIcon}>📋</div>
               <div className={styles.emptyTitle}>Требования не найдены</div>

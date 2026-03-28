@@ -39,14 +39,11 @@
 }
 
 .default.active {
-    background-color: hsl(var(--primary) / 0.1);
-    color: hsl(var(--primary));
-    border-color: hsl(var(--primary) / 0.3);
+    /* цвет кнопки не меняется при выборе элементов */
 }
 
 .default.active:hover:not(:disabled) {
-    background-color: hsl(var(--primary) / 0.2);
-    color: hsl(var(--primary));
+    /* сохраняем стандартный hover */
 }
 
 /* Primary - основное действие */
@@ -70,14 +67,11 @@
 }
 
 .danger.active {
-    background-color: hsl(var(--destructive) / 0.1);
-    color: hsl(var(--destructive));
-    border-color: hsl(var(--destructive) / 0.3);
+    /* цвет кнопки не меняется при выборе элементов */
 }
 
 .danger.active:hover:not(:disabled) {
-    background-color: hsl(var(--destructive) / 0.2);
-    color: hsl(var(--destructive));
+    /* сохраняем стандартный hover */
 }
 
 .danger:hover:not(:disabled) {
@@ -92,14 +86,11 @@
 }
 
 .warning.active {
-    background-color: hsl(var(--destructive) / 0.1);
-    color: hsl(var(--destructive));
-    border-color: hsl(var(--destructive) / 0.3);
+    /* цвет кнопки не меняется при выборе элементов */
 }
 
 .warning.active:hover:not(:disabled) {
-    background-color: hsl(var(--destructive) / 0.2);
-    color: hsl(var(--destructive));
+    /* сохраняем стандартный hover */
 }
 
 /* Success - успешное действие */
@@ -108,14 +99,11 @@
 }
 
 .success.active {
-    background-color: hsl(142, 76%, 36%, 0.1);
-    color: hsl(142, 76%, 36%);
-    border-color: hsl(142, 76%, 36%, 0.3);
+    /* цвет кнопки не меняется при выборе элементов */
 }
 
 .success.active:hover:not(:disabled) {
-    background-color: hsl(142, 76%, 36%, 0.2);
-    color: hsl(142, 76%, 36%);
+    /* сохраняем стандартный hover */
 }
 
 /* Размеры */

@@ -35,6 +35,7 @@
     justify-content: center;
     height: 100%;
     color: hsl(var(--muted-foreground));
+    margin-top: 1rem;
 }
 
 /* Page Header - like KnowledgeBasePage */
@@ -715,7 +716,7 @@
     color: hsl(var(--muted-foreground));
     background: hsl(var(--background));
     min-height: 40vh;
-    margin: 0 1.5rem 1rem;
+    margin: 1rem 1.5rem 1rem;
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
 }

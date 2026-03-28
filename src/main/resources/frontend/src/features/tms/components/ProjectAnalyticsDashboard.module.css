@@ -1,4 +1,5 @@
 .dashboard {
+  margin: 1rem 1.5rem;
   padding: 20px;
   background: var(--bg-secondary, #1e1e2e);
   border-radius: 12px;

@@ -88,7 +88,7 @@ export interface TableRowProps<T = unknown> {
   // Drag selection props
   isDragSelecting?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
-  onMouseEnter?: (e: React.MouseEvent) => void;
+  onMouseEnter?: () => void;
   // Middle click handler
   onAuxClick?: (e: React.MouseEvent) => void;
   // Selected items for bulk operations

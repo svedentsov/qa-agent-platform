@@ -161,7 +161,7 @@
     flex-direction: column;
     height: 100%;
     overflow: hidden;
-    padding: 1rem 0 0;
+    padding: 0;
     background-color: hsl(var(--muted) / 0.3);
 }
 

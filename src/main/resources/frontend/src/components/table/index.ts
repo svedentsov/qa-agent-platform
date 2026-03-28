@@ -26,6 +26,8 @@ export { TokensCell } from './atoms/TokensCell';
 export type { TokensCellProps } from './atoms/TokensCell';
 export { AuthorCell } from './atoms/AuthorCell';
 export type { AuthorCellProps } from './atoms/AuthorCell';
+export { SelectionRect } from './atoms/SelectionRect';
+export type { SelectionRectProps } from './atoms/SelectionRect';
 
 // Menu components (re-exported from menu module for backward compatibility)
 export { ContextMenu } from '../menu/molecules';
@@ -37,6 +39,8 @@ export type { RowActionItem } from '../menu/organisms';
 export { useTableSettings, useTableSelection } from './hooks/useTableSettings';
 export { useDragSelection } from './hooks/useDragSelection';
 export type { DragSelectionOptions, DragSelectionState } from './hooks/useDragSelection';
+export { useSelectionHandlers } from './hooks/useSelectionHandlers';
+export type { UseSelectionHandlersOptions, SelectionHandlers } from './hooks/useSelectionHandlers';
 
 // Constants
 export { CHECKBOX_COLUMN_WIDTH } from './types';

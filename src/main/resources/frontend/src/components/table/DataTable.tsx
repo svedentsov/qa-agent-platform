@@ -143,15 +143,27 @@ export const DataTable = <T,>({
     }
   }, [startSelection]);
 
-  // Обработчик наведения мыши при drag selection
+  // Обработчик наведения мыши при drag selection (fallback для обычного наведения)
   const handleRowMouseEnter = useCallback((id: string) => () => {
     updateSelection(id);
   }, [updateSelection]);
 
-  // Обработчик движения мыши для обновления рамки
+  // Обработчик движения мыши для обновления рамки и определения строки под курсором
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     updateSelectionRect(e);
-  }, [updateSelectionRect]);
+    
+    // При drag selection определяем строку под курсором через data-атрибут
+    if (isDragSelecting) {
+      const target = e.target as HTMLElement;
+      const rowElement = target.closest('[data-row-id]');
+      if (rowElement) {
+        const rowId = rowElement.getAttribute('data-row-id');
+        if (rowId) {
+          updateSelection(rowId);
+        }
+      }
+    }
+  }, [updateSelectionRect, isDragSelecting, updateSelection]);
 
   // Обработчик клика средней кнопкой мыши
   const handleRowAuxClick = useCallback((item: T) => (e: React.MouseEvent) => {

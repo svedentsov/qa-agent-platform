@@ -39,6 +39,7 @@ export const BulkActionButton: React.FC<BulkActionButtonProps> = ({
     variant = 'default',
     tooltip,
     className,
+    disabled,
     ...props
 }) => {
     const hasSelection = selectedCount > 0;
@@ -49,6 +50,9 @@ export const BulkActionButton: React.FC<BulkActionButtonProps> = ({
             ? tooltipWithSelection.replace('{count}', String(selectedCount))
             : tooltipWithoutSelection
     );
+    
+    // Кнопка отключена если нет выбора или передан disabled
+    const isDisabled = !hasSelection || disabled;
 
     return (
         <TableToolbarButton
@@ -57,6 +61,7 @@ export const BulkActionButton: React.FC<BulkActionButtonProps> = ({
             active={hasSelection}
             tooltip={computedTooltip}
             className={className}
+            disabled={isDisabled}
             {...props}
         />
     );

@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { TestCase, TestCaseStep } from '../types';
 import { InlineEditableField } from './InlineEditableField';
@@ -6,7 +6,9 @@ import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/Co
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseApi';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
+import { SelectionRect, useSelectionHandlers } from '../../../components/table';
 import styles from './TestCasesGrid.module.css';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 
 interface TestCaseEnrichmentState {
   status: EnrichmentStatus;
@@ -36,7 +38,6 @@ interface TestCasesGridProps {
     onDelete?: (testCase: TestCase) => void;
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
-    detailingIds?: Set<string>;
     enrichmentStates?: Map<string, TestCaseEnrichmentState>;
     onFieldUpdateSuccess?: () => void;
 }
@@ -85,12 +86,20 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     onEdit,
     onClone,
     onDelete,
-    selectedIds,
-    onSelectRow,
-    detailingIds,
+    selectedIds: externalSelectedIds,
+    onSelectRow: externalOnSelectRow,
     enrichmentStates,
     onFieldUpdateSuccess,
 }) => {
+    // Ref для контейнера grid
+    const gridContainerRef = useRef<HTMLDivElement>(null);
+    
+    // Внутреннее состояние выделения (если внешнее не предоставлено)
+    const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
+    
+    // Используем внешнее или внутреннее состояние выделения
+    const selectedIds = externalSelectedIds ?? internalSelectedIds;
+    
     // Обработчики действий
     const handleEdit = useCallback((tc: TestCase) => {
         onEdit(tc);
@@ -121,6 +130,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     // Глобальное состояние сортировки из store
     const storeSortField = useTestCasesStore((state) => state.sortField);
     const storeSortDesc = useTestCasesStore((state) => state.sortDesc);
+    const setSortedTestCaseIds = useTestCasesStore((state) => state.setSortedTestCaseIds);
 
     // Сортировка тест-кейсов - используем глобальное состояние сортировки
     const sortedTestCases = useMemo(() => {
@@ -156,6 +166,12 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                 valB = b.generationDurationMs ?? 0;
             }
 
+            // Handle progress field (sort by progress percentage)
+            if (storeSortField === 'progress') {
+                valA = a.progress ?? 0;
+                valB = b.progress ?? 0;
+            }
+
             // Handle string comparison (case insensitive)
             if (typeof valA === 'string' && typeof valB === 'string') {
                 valA = valA.toLowerCase();
@@ -167,6 +183,52 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
             return 0;
         });
     }, [testCases, storeSortField, storeSortDesc]);
+
+    // Сохраняем отсортированные ID в store для навигации
+    useEffect(() => {
+        const sortedIds = sortedTestCases.map(tc => tc.id);
+        setSortedTestCaseIds(sortedIds);
+    }, [sortedTestCases, setSortedTestCaseIds]);
+
+    // Функция для обновления выделения
+    const setSelectedIds = useCallback((ids: Set<string>) => {
+        setInternalSelectedIds(ids);
+    }, []);
+    
+    // Функция переключения выделения строки
+    const handleSelectRow = useCallback((id: string) => {
+        if (externalOnSelectRow) {
+            externalOnSelectRow(id);
+        } else {
+            setInternalSelectedIds(prev => {
+                const next = new Set(prev);
+                if (next.has(id)) {
+                    next.delete(id);
+                } else {
+                    next.add(id);
+                }
+                return next;
+            });
+        }
+    }, [externalOnSelectRow]);
+    
+    // Используем хук для обработки выделения (drag selection)
+    const {
+        handleMouseDown: handleCardMouseDown,
+        handleMouseEnter: handleCardMouseEnter,
+        handleMouseMove,
+        dragState,
+    } = useSelectionHandlers({
+        items: sortedTestCases,
+        getItemId: (tc: TestCase) => tc.id,
+        selectedIds,
+        onSelectIds: setSelectedIds,
+        onSelectRow: externalOnSelectRow,
+        containerRef: gridContainerRef,
+        checkboxCellClass: styles.itemTitle, // Исключаем клики по заголовку карточки
+    });
+    
+    const { isSelecting: isDragSelecting, hasDragged, selectionRect } = dragState;
 
     // Формирование пунктов контекстного меню для карточки
     const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
@@ -186,10 +248,13 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     };
 
     return (
-        <div className={styles.gridContainer}>
+        <div 
+            ref={gridContainerRef}
+            className={`${styles.gridContainer} ${isDragSelecting ? tableStyles.dragSelecting : ''}`}
+            onMouseMove={handleMouseMove}
+        >
             <div className={styles.grid}>
                 {sortedTestCases.map((tc) => {
-                    const isDetailing = detailingIds?.has(tc.id);
                     const enrichmentState = enrichmentStates?.get(tc.id);
                     // Для сохранённых состояний (isPersisted) не показываем статус completed - это вызывает мигание рамки при F5
                     const status = enrichmentState?.isPersisted ? 'idle' : (enrichmentState?.status ?? 'idle');
@@ -201,16 +266,32 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                             items={getContextMenuItems(tc)}
                             trigger="contextmenu"
                         >
-                            <a
-                                href={`/tms/${tc.id}/edit`}
+                            <div
                                 className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
+                                onMouseDown={handleCardMouseDown(tc.id)}
+                                onMouseEnter={handleCardMouseEnter(tc.id)}
                                 onClick={(e) => {
-                                    // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
-                                    if (e.ctrlKey || e.metaKey) {
+                                    // Если был drag, игнорируем клик
+                                    if (hasDragged) {
+                                        e.preventDefault();
                                         return;
                                     }
-                                    e.preventDefault();
-                                    onSelectRow?.(tc.id);
+                                    // Ctrl+ЛКМ - открываем в новой вкладке
+                                    if (e.ctrlKey || e.metaKey) {
+                                        e.preventDefault();
+                                        window.open(`/tms/${tc.id}/edit`, '_blank');
+                                        return;
+                                    }
+                                    // Выбор карточки обрабатывается в useDragSelection (endSelection)
+                                    // Не вызываем handleSelectRow здесь, чтобы избежать двойного toggle
+                                }}
+                                onAuxClick={(e) => {
+                                    // Нажатие колесика мыши (button === 1) - открываем в новой вкладке
+                                    if (e.button === 1) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        window.open(`/tms/${tc.id}/edit`, '_blank');
+                                    }
                                 }}
                             >
                                 <div className={styles.itemContent}>
@@ -400,11 +481,18 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                 </div>
                             </div>
                             </div>
-                        </a>
+                        </div>
                         </ContextMenu>
                     );
                 })}
             </div>
+            
+            {/* Прямоугольник выделения */}
+            <SelectionRect
+                rect={selectionRect}
+                isActive={isDragSelecting}
+                hasDragged={hasDragged}
+            />
         </div>
     );
 };

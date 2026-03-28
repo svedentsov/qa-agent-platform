@@ -4,6 +4,7 @@ import {
   DataTable,
   ColumnDef,
   useTableSettings,
+  useTableSelection,
   CHECKBOX_COLUMN_WIDTH,
   SortState,
   TitleCell,
@@ -18,6 +19,7 @@ interface RequirementsTableProps {
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
+  onSelectIds?: (ids: Set<string>) => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   onEdit?: (requirement: RequirementDto) => void;
@@ -41,15 +43,18 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   requirements,
   linksMap,
   coverageScores,
-  selectedIds,
+  selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
-  isAllSelected,
-  isIndeterminate,
+  onSelectIds,
+  isAllSelected: externalIsAllSelected,
+  isIndeterminate: externalIsIndeterminate,
   onEdit,
   onApprove,
   onReject,
 }) => {
+  const requirementIds = requirements.map(r => r.id);
+
   const {
     columns,
     isLoaded,
@@ -57,6 +62,24 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
     moveColumn,
     resetSettings,
   } = useTableSettings<RequirementDto>('requirements-table', DEFAULT_COLUMNS);
+
+  // Внутреннее состояние выделения
+  const {
+    selectedIds: internalSelectedIds,
+    isAllSelected: internalIsAllSelected,
+    isIndeterminate: internalIsIndeterminate,
+    selectAll: internalSelectAll,
+    selectRow: internalSelectRow,
+    setSelectedIds: internalSetSelectedIds,
+  } = useTableSelection(requirementIds);
+
+  // Используем внешнее или внутреннее состояние
+  const selectedIds = externalSelectedIds ?? internalSelectedIds;
+  const activeIsAllSelected = externalIsAllSelected ?? internalIsAllSelected;
+  const activeIsIndeterminate = externalIsIndeterminate ?? internalIsIndeterminate;
+  const activeSelectAll = onSelectAll ?? internalSelectAll;
+  const activeSelectRow = onSelectRow ?? internalSelectRow;
+  const activeSetSelectedIds = onSelectIds ?? internalSetSelectedIds;
 
   // Состояние сортировки
   const [sortState, setSortState] = React.useState<SortState>({
@@ -195,10 +218,11 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
       columns={columnsWithRenderers}
       getItemId={(req) => req.id}
       selectedIds={selectedIds}
-      onSelectRow={onSelectRow}
-      onSelectAll={onSelectAll}
-      isAllSelected={isAllSelected}
-      isIndeterminate={isIndeterminate}
+      onSelectRow={activeSelectRow}
+      onSelectAll={activeSelectAll}
+      onSelectIds={activeSetSelectedIds}
+      isAllSelected={activeIsAllSelected}
+      isIndeterminate={activeIsIndeterminate}
       sortState={sortState}
       onSort={handleSort}
       columnSettings={columnSettings}

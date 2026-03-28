@@ -22,6 +22,7 @@ interface TestPlansTableProps {
   selectedIds?: Set<string>;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
+  onSelectIds?: (ids: Set<string>) => void;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
 }
@@ -54,6 +55,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
+  onSelectIds,
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
 }) => {
@@ -73,6 +75,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
     isIndeterminate: internalIsIndeterminate,
     selectAll: internalSelectAll,
     selectRow: internalSelectRow,
+    setSelectedIds: internalSetSelectedIds,
   } = useTableSelection(planIds);
 
   const activeSelectedIds = externalSelectedIds ?? internalSelectedIds;
@@ -80,6 +83,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
   const activeIsIndeterminate = externalIsIndeterminate ?? internalIsIndeterminate;
   const activeSelectAll = onSelectAll ?? internalSelectAll;
   const activeSelectRow = onSelectRow ?? internalSelectRow;
+  const activeSetSelectedIds = onSelectIds ?? internalSetSelectedIds;
 
   // Состояние сортировки
   const [sortState, setSortState] = useState<SortState>({ field: 'name', desc: false });
@@ -213,6 +217,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
       selectedIds={activeSelectedIds}
       onSelectRow={activeSelectRow}
       onSelectAll={activeSelectAll}
+      onSelectIds={activeSetSelectedIds}
       isAllSelected={activeIsAllSelected}
       isIndeterminate={activeIsIndeterminate}
       sortState={sortState}

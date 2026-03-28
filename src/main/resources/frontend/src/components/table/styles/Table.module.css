@@ -672,7 +672,6 @@
    ============================================ */
 .titleCell {
   gap: 0.5rem;
-  font-weight: 500;
   overflow: hidden;
   display: flex;
   flex-direction: row;
@@ -687,6 +686,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color 0.2s;
+  cursor: pointer;
 }
 
 .titleLink:hover {

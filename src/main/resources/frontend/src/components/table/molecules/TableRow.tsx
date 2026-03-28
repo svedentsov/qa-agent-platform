@@ -97,8 +97,8 @@ export const TableRow = <T,>({
   }, [onMouseDown]);
 
   // Обработчик mouseEnter для drag selection
-  const handleMouseEnter = useCallback((e: React.MouseEvent) => {
-    onMouseEnter?.(e);
+  const handleMouseEnter = useCallback(() => {
+    onMouseEnter?.();
   }, [onMouseEnter]);
 
   // Обработчик auxClick для средней кнопки мыши
@@ -110,15 +110,14 @@ export const TableRow = <T,>({
     <ContextMenu items={contextMenuItems}>
       <div
         ref={rowRef}
+        data-row-id={getItemId(item)}
         className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.processing : ''}`}
-        onMouseDown={handleMouseDown}
-        onMouseEnter={handleMouseEnter}
         onAuxClick={handleAuxClick}
       >
         {visibleColumns.map(col => {
           if (col.key === 'checkbox') {
             return (
-              <div key={col.key} className={`${styles.cell} ${styles.checkboxCell}`}>
+              <div key={col.key} data-row-id={getItemId(item)} className={`${styles.cell} ${styles.checkboxCell}`}>
                 {onSelect && (
                   <TableCheckbox
                     checked={isSelected}
@@ -134,7 +133,7 @@ export const TableRow = <T,>({
 
           if (col.key === 'actions') {
             return (
-              <div key={col.key} className={`${styles.cell} ${styles.cellCenter}`}>
+              <div key={col.key} data-row-id={getItemId(item)} className={`${styles.cell} ${styles.cellCenter}`}>
                 {renderActions ? (
                   renderActions(item)
                 ) : (
@@ -152,8 +151,11 @@ export const TableRow = <T,>({
           return (
             <div
               key={col.key}
+              data-row-id={getItemId(item)}
               className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               style={{ width: col.width }}
+              onMouseDown={handleMouseDown}
+              onMouseEnter={handleMouseEnter}
             >
               {col.render ? col.render(item, col) : String((item as Record<string, unknown>)[col.key] ?? '')}
             </div>

@@ -90,6 +90,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
     isIndeterminate,
     selectAll,
     selectRow,
+    setSelectedIds,
   } = useTableSelection(runIds);
 
   const selectedCount = selectedIds.size;
@@ -370,6 +371,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
               selectedIds={selectedIds}
               onSelectRow={selectRow}
               onSelectAll={selectAll}
+              onSelectIds={setSelectedIds}
               isAllSelected={isAllSelected}
               isIndeterminate={isIndeterminate}
             />
