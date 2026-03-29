@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2 } from 'lucide-react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2, BarChart3, Sparkles, X, MessageSquare, FileSearch, ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
+import * as traceabilityApi from '../api/traceabilityApi';
+import { TraceabilityLinkDto, LinkConfidenceResult, evaluateLinkConfidence } from '../api/traceabilityApi';
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { SourceTypeType, GenerateDraftRequest } from '../types';
@@ -31,6 +33,12 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
   const [selectedSourceTitle, setSelectedSourceTitle] = useState<string>('');
+  
+  // Состояние для оценки уверенности связей
+  const [evaluatingLinkId, setEvaluatingLinkId] = useState<string | null>(null);
+  const [evaluationResults, setEvaluationResults] = useState<Map<string, LinkConfidenceResult>>(new Map());
+  const [selectedEvaluation, setSelectedEvaluation] = useState<LinkConfidenceResult | null>(null);
+  const [selectedSourceForPanel, setSelectedSourceForPanel] = useState<{ id: string; title: string } | null>(null);
 
   // Fetch sources
   const { data: sources = [], isLoading } = useQuery({
@@ -76,6 +84,93 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     },
     enabled: !!projectId && sources.length > 0,
   });
+
+  // Fetch traceability links for the project
+  const { data: traceabilityLinks = [], refetch: refetchLinks } = useQuery({
+    queryKey: ['traceabilityLinks', projectId],
+    queryFn: () => traceabilityApi.getProjectLinks(projectId),
+    enabled: !!projectId,
+  });
+
+  // Group links by source/document
+  const linksBySource = useMemo(() => {
+    const map: Record<string, TraceabilityLinkDto[]> = {};
+    traceabilityLinks.forEach(link => {
+      // Группируем по targetEntityId (документ/источник)
+      const sourceId = link.targetEntityId;
+      if (!map[sourceId]) {
+        map[sourceId] = [];
+      }
+      map[sourceId].push(link);
+    });
+    return map;
+  }, [traceabilityLinks]);
+
+  // Восстановление результатов оценки из данных связи при загрузке
+  useEffect(() => {
+    if (traceabilityLinks && traceabilityLinks.length > 0) {
+      const results = new Map<string, LinkConfidenceResult>();
+      traceabilityLinks.forEach(link => {
+        // Если у связи есть context (проведена оценка), восстанавливаем результат
+        if (link.context) {
+          results.set(link.id, {
+            linkId: link.id,
+            confidence: link.confidence ?? 0,
+            suggestedLinkType: link.context.suggestedLinkType || 'RELATED',
+            reason: link.context.reason || 'Оценка загружена из базы данных',
+            evidence: link.context.evidence || null
+          });
+        }
+      });
+      setEvaluationResults(results);
+    }
+  }, [traceabilityLinks]);
+
+  // Оценка уверенности связи
+  const handleEvaluateConfidence = async (linkId: string, sourceInfo: { id: string; title: string }) => {
+    setEvaluatingLinkId(linkId);
+    try {
+      const result = await evaluateLinkConfidence(linkId);
+      setEvaluationResults(prev => new Map(prev).set(linkId, result));
+      setSelectedEvaluation(result);
+      setSelectedSourceForPanel(sourceInfo);
+      refetchLinks();
+    } catch (error) {
+      toast.error('Ошибка оценки уверенности');
+    } finally {
+      setEvaluatingLinkId(null);
+    }
+  };
+
+  // Открыть боковую панель с результатом оценки
+  const handleShowEvaluation = (linkId: string, sourceInfo: { id: string; title: string }) => {
+    const result = evaluationResults.get(linkId);
+    if (result) {
+      setSelectedEvaluation(result);
+      setSelectedSourceForPanel(sourceInfo);
+    }
+  };
+
+  // Получить цвет уверенности
+  const getConfidenceColor = (confidence: number) => {
+    if (confidence >= 0.7) return '#10b981';
+    if (confidence >= 0.4) return '#f59e0b';
+    return '#ef4444';
+  };
+
+  // Получить метку типа связи на русском
+  const getLinkTypeLabelRu = (linkType: string) => {
+    const labels: Record<string, string> = {
+      'COVERS': 'Покрывает',
+      'VALIDATES': 'Проверяет',
+      'DERIVED_FROM': 'Создан на основе',
+      'REFERENCES': 'Ссылается на',
+      'RELATED_TO': 'Связан с',
+      'PARTIALLY_COVERS': 'Частично покрывает',
+      'NONE': 'Нет связи'
+    };
+    return labels[linkType] || linkType;
+  };
 
   // Delete source mutation
   const deleteMutation = useMutation({
@@ -284,6 +379,11 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
         <div className={styles.list}>
           {sortedSources.map((source) => {
             const sourceTestCasesList = getTestCasesForSource(source.id);
+            const sourceLinks = linksBySource[source.id] || [];
+            // Берём первую связь для отображения оценки (или можно агрегировать)
+            const primaryLink = sourceLinks[0];
+            const hasEvaluation = primaryLink && evaluationResults.has(primaryLink.id);
+            
             return (
               <div key={source.id} className={styles.card}>
                 <div className={styles.cardMain}>
@@ -326,23 +426,80 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                     )}
                   </div>
                 </div>
-                <div className={styles.actions}>
-                  <button
-                    className={styles.actionBtn}
-                    onClick={() => handleOpenGenerateModal(source.id)}
-                    disabled={generateDraftMutation.isPending}
-                    title="Настройки генерации"
-                  >
-                    <RefreshCw size={14} />
-                  </button>
-                  <button
-                    className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                    onClick={() => handleDeleteSource(source.id, source.title)}
-                    disabled={deleteMutation.isPending}
-                    title="Удалить"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                <div className={styles.cardActions}>
+                  {/* Отображение уверенности - показываем если есть оценка */}
+                  {primaryLink && primaryLink.context && primaryLink.confidence !== undefined && (
+                    <div className={styles.confidenceDisplay} title={`Уверенность: ${Math.round(primaryLink.confidence * 100)}%`}>
+                      <div 
+                        className={styles.confidenceMiniBar}
+                        style={{ 
+                          backgroundColor: primaryLink.confidence >= 0.7 ? '#10b981' : primaryLink.confidence >= 0.4 ? '#f59e0b' : '#ef4444'
+                        }}
+                      />
+                      <span className={styles.confidenceMiniValue}>{Math.round(primaryLink.confidence * 100)}%</span>
+                    </div>
+                  )}
+                  
+                  <div className={styles.actions}>
+                    {/* Кнопка оценки уверенности / просмотра отчёта */}
+                    {primaryLink && (
+                      <>
+                        {hasEvaluation ? (
+                          <>
+                            <button
+                              className={styles.actionBtn}
+                              onClick={() => handleShowEvaluation(primaryLink.id, { id: source.id, title: source.title })}
+                              title="Просмотреть отчёт об оценке"
+                              style={{ color: '#10b981', borderColor: '#10b98140' }}
+                            >
+                              <BarChart3 size={14} />
+                            </button>
+                            <button
+                              className={styles.actionBtn}
+                              onClick={() => handleEvaluateConfidence(primaryLink.id, { id: source.id, title: source.title })}
+                              disabled={evaluatingLinkId === primaryLink.id}
+                              title="Переоценить уверенность связи"
+                            >
+                              {evaluatingLinkId === primaryLink.id ? (
+                                <Loader2 size={14} className="animate-spin" />
+                              ) : (
+                                <RefreshCw size={14} />
+                              )}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            className={styles.actionBtn}
+                            onClick={() => handleEvaluateConfidence(primaryLink.id, { id: source.id, title: source.title })}
+                            disabled={evaluatingLinkId === primaryLink.id}
+                            title="Оценить уверенность связи"
+                          >
+                            {evaluatingLinkId === primaryLink.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Sparkles size={14} />
+                            )}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    <button
+                      className={styles.actionBtn}
+                      onClick={() => handleOpenGenerateModal(source.id)}
+                      disabled={generateDraftMutation.isPending}
+                      title="Настройки генерации"
+                    >
+                      <RefreshCw size={14} />
+                    </button>
+                    <button
+                      className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
+                      onClick={() => handleDeleteSource(source.id, source.title)}
+                      disabled={deleteMutation.isPending}
+                      title="Удалить"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -403,6 +560,95 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
         sourceTitle={selectedSourceTitle}
         isGenerating={generateDraftMutation.isPending}
       />
+
+      {/* Боковая панель отчёта об оценке связи */}
+      {selectedEvaluation && selectedSourceForPanel && (
+        <div className={styles.detailPanel}>
+          <div className={styles.detailPanelHeader}>
+            <button
+              className={`${styles.button} ${styles.buttonSecondary}`}
+              onClick={() => {
+                setSelectedEvaluation(null);
+                setSelectedSourceForPanel(null);
+              }}
+            >
+              <ArrowLeft size={14} />
+              Назад
+            </button>
+          </div>
+
+          <div className={styles.detailHeader}>
+            <h2 className={styles.detailTitle}>Отчёт об оценке связи</h2>
+            <div className={styles.detailMeta}>
+              <span style={{ color: '#6b7280' }}>{selectedSourceForPanel.title}</span>
+            </div>
+          </div>
+
+          {/* Уверенность */}
+          <div className={styles.detailSection}>
+            <h3 className={styles.sectionTitle}>
+              <BarChart3 size={16} style={{ display: 'inline', marginRight: '8px' }} />
+              Уверенность связи
+            </h3>
+            <div className={styles.confidenceRow}>
+              <div className={styles.confidenceBarLarge}>
+                <div 
+                  className={styles.confidenceFill}
+                  style={{ 
+                    width: `${selectedEvaluation.confidence * 100}%`,
+                    backgroundColor: getConfidenceColor(selectedEvaluation.confidence)
+                  }}
+                />
+              </div>
+              <span 
+                className={styles.confidenceValueLarge}
+                style={{ color: getConfidenceColor(selectedEvaluation.confidence) }}
+              >
+                {Math.round(selectedEvaluation.confidence * 100)}%
+              </span>
+            </div>
+          </div>
+
+          {/* Предложенный тип связи */}
+          <div className={styles.detailSection}>
+            <h3 className={styles.sectionTitle}>
+              <Link2 size={16} style={{ display: 'inline', marginRight: '8px' }} />
+              Предложенный тип связи
+            </h3>
+            <div className={styles.linkTypeBadge}>
+              {getLinkTypeLabelRu(selectedEvaluation.suggestedLinkType)}
+            </div>
+          </div>
+
+          {/* Обоснование */}
+          {selectedEvaluation.reason && (
+            <div className={styles.detailSection}>
+              <h3 className={styles.sectionTitle}>
+                <MessageSquare size={16} style={{ display: 'inline', marginRight: '8px' }} />
+                Обоснование
+              </h3>
+              <div className={styles.evaluationText}>
+                {selectedEvaluation.reason}
+              </div>
+            </div>
+          )}
+
+          {/* Релевантные фрагменты */}
+          {selectedEvaluation.evidence && (
+            <div className={styles.detailSection}>
+              <h3 className={styles.sectionTitle}>
+                <FileSearch size={16} style={{ display: 'inline', marginRight: '8px' }} />
+                Релевантные фрагменты
+              </h3>
+              <div className={styles.evidenceBlock}>
+                <blockquote className={styles.evidenceQuote}>
+                  "{selectedEvaluation.evidence}"
+                </blockquote>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

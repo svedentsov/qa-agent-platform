@@ -109,6 +109,24 @@ public class Requirement {
     @Column("approved_at")
     private OffsetDateTime approvedAt;
 
+    /**
+     * Количество входных токенов LLM при извлечении
+     */
+    @Column("input_tokens")
+    private Long inputTokens;
+
+    /**
+     * Количество выходных токенов LLM при извлечении
+     */
+    @Column("output_tokens")
+    private Long outputTokens;
+
+    /**
+     * Время генерации в миллисекундах
+     */
+    @Column("generation_duration_ms")
+    private Long generationDurationMs;
+
     // ==================== Domain Methods ====================
 
     /**

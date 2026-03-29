@@ -1,12 +1,10 @@
 package com.svedentsov.rag.tms.agent.skills;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.rag.shared.llm.UnifiedLlmClient;
 import com.svedentsov.rag.shared.util.JsonExtractorUtil;
 import com.svedentsov.rag.tms.agent.tools.AgentTool;
+import com.svedentsov.rag.tms.application.service.RequirementPersistenceService;
 import com.svedentsov.rag.tms.domain.requirement.entity.Requirement;
-import com.svedentsov.rag.tms.domain.requirement.repository.RequirementRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -18,6 +16,11 @@ import java.util.*;
  * <p>
  * Использует LLM для анализа документа и извлечения структурированных требований.
  * Поддерживает различные типы источников: файлы, Knowledge Base, ручной ввод.
+ * <p>
+ * Рефакторинг:
+ * - Использует RequirementPersistenceService для сохранения
+ * - Использует JsonExtractorUtil для стабильного парсинга JSON
+ * - Сохраняет метрики токенов и времени генерации
  */
 @Slf4j
 @Component
@@ -26,15 +29,14 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
     public static final String NAME = "requirement-extraction";
     private static final String TEMPLATE_NAME = "requirement-extraction-prompt";
 
-    private final RequirementRepository requirementRepository;
+    private final RequirementPersistenceService persistenceService;
 
     public RequirementExtractionSkill(
             UnifiedLlmClient llmClient,
-            ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            RequirementRepository requirementRepository) {
-        super(llmClient, objectMapper, jsonExtractorUtil);
-        this.requirementRepository = requirementRepository;
+            RequirementPersistenceService persistenceService) {
+        super(llmClient, null, jsonExtractorUtil);
+        this.persistenceService = persistenceService;
     }
 
     @Override
@@ -65,10 +67,8 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         return callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(TEMPLATE_NAME, templateParams)
                 .flatMap(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
-                    log.info("LLM ответ получен: inputTokens={}, outputTokens={}, durationMs={}ms",
-                            response.promptTokens(), response.completionTokens(), durationMs);
-
-                    return parseAndSaveRequirements(response.text(), context);
+                    log.info("LLM ответ получен: inputTokens={}, outputTokens={}, durationMs={}ms", response.promptTokens(), response.completionTokens(), durationMs);
+                    return parseAndSaveRequirements(response.text(), context, response.promptTokens(), response.completionTokens(), durationMs);
                 })
                 .onErrorResume(e -> {
                     log.error("Ошибка при извлечении требований: {}", e.getMessage(), e);
@@ -76,44 +76,51 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                 });
     }
 
-    private Mono<AgentSkillResult> parseAndSaveRequirements(String jsonResponse, Context context) {
+    /**
+     * Парсит ответ LLM и сохраняет требования.
+     */
+    private Mono<AgentSkillResult> parseAndSaveRequirements(
+            String jsonResponse,
+            Context context,
+            long inputTokens,
+            long outputTokens,
+            long durationMs) {
+
         log.info("Парсинг ответа LLM...");
-        log.debug("JSON ответ (первые 1000 символов): {}", 
-                jsonResponse != null && jsonResponse.length() > 1000 
-                        ? jsonResponse.substring(0, 1000) + "..." 
+        log.debug("JSON ответ (первые 1000 символов): {}",
+                jsonResponse != null && jsonResponse.length() > 1000
+                        ? jsonResponse.substring(0, 1000) + "..."
                         : jsonResponse);
 
         try {
-            String cleanedJson = extractJson(jsonResponse);
+            // Используем JsonExtractorUtil для стабильного извлечения JSON
+            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
                 log.warn("Не удалось извлечь JSON из ответа LLM");
                 return Mono.just(AgentSkillResult.failure(NAME, "Не удалось извлечь JSON из ответа"));
             }
 
-            log.debug("Очищенный JSON (первые 1000 символов): {}", 
+            log.debug("Очищенный JSON (первые 1000 символов): {}",
                     cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
 
-            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
-            
+            // Парсим JSON через JsonExtractorUtil
+            Map<String, Object> result = jsonExtractorUtil.parseToMap(cleanedJson);
             log.debug("Распарсенный результат: keys={}", result.keySet());
 
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> requirementsData = (List<Map<String, Object>>) result.getOrDefault("requirements", List.of());
-
-            // Безопасное извлечение summary - LLM может вернуть как строку, так и объект
-            Object summaryObj = result.get("summary");
-            String summary;
-            if (summaryObj instanceof String) {
-                summary = (String) summaryObj;
-            } else if (summaryObj instanceof Map) {
-                // Если LLM вернул summary как объект, конвертируем в JSON-строку
-                summary = objectMapper.writeValueAsString(summaryObj);
-            } else if (summaryObj == null) {
-                summary = "Извлечение завершено";
-            } else {
-                summary = String.valueOf(summaryObj);
+            // Проверяем, не вернул ли LLM ошибку вместо требований
+            if (result.containsKey("error")) {
+                String errorMessage = String.valueOf(result.get("error"));
+                log.warn("LLM вернул ошибку вместо требований: {}", errorMessage);
+                return Mono.just(AgentSkillResult.failure(NAME,
+                        "LLM не смог извлечь требования: " + errorMessage));
             }
+
+            // Извлекаем список требований (поддерживаем разные ключи)
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> requirementsData = extractRequirementsList(result);
+
+            // Извлекаем summary
+            String summary = extractSummary(result);
 
             log.info("Найдено {} потенциальных требований", requirementsData.size());
 
@@ -122,52 +129,54 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                 return Mono.just(AgentSkillResult.success(NAME, Map.of(
                         "extractedCount", 0,
                         "requirementIds", List.of(),
-                        "summary", "Требования не найдены в документе"
+                        "summary", summary
                 )));
             }
 
-            // Создаём сущности требований с дедупликацией по title
-            Set<String> seenTitles = new HashSet<>();
-            List<Requirement> requirements = requirementsData.stream()
-                    .map(data -> createRequirement(data, context))
+            // Преобразуем в RequirementItem с валидацией
+            List<RequirementPersistenceService.RequirementItem> items = requirementsData.stream()
+                    .map(this::createRequirementItem)
                     .filter(Objects::nonNull)
-                    .filter(req -> {
-                        String titleLower = req.getTitle().toLowerCase().trim();
-                        if (seenTitles.contains(titleLower)) {
-                            log.debug("Дубликат требования пропущен: '{}'", req.getTitle());
-                            return false;
-                        }
-                        seenTitles.add(titleLower);
-                        return true;
-                    })
                     .toList();
 
-            log.info("Создано {} сущностей требований для сохранения", requirements.size());
+            log.info("Создано {} валидных требований для сохранения", items.size());
 
             // Логируем каждое требование
-            for (int i = 0; i < requirements.size(); i++) {
-                Requirement req = requirements.get(i);
-                log.info("Требование #{}: '{}' (тип: {}, приоритет: {}, уверенность: {})",
-                        i + 1, req.getTitle(), req.getType(), req.getPriority(), req.getConfidence());
+            for (int i = 0; i < items.size(); i++) {
+                RequirementPersistenceService.RequirementItem item = items.get(i);
+                log.info("Требование #{}: '{}' (тип: {}, приоритет: {})",
+                        i + 1, item.title(), item.type(), item.priority());
             }
 
-            // Сохраняем в БД
+            // Сохраняем через PersistenceService с дедупликацией
             log.info("Сохранение требований в базу данных...");
-            return requirementRepository.saveAll(requirements)
-                    .collectList()
-                    .map(savedRequirements -> {
-                        List<String> savedIds = savedRequirements.stream()
-                                .map(r -> r.getId().toString())
-                                .toList();
+            return persistenceService.saveRequirementsWithDeduplication(
+                    items,
+                    context.projectId(),
+                    context.sourceId(),
+                    context.sourceType(),
+                    context.sourceReference(),
+                    "requirement-extraction-skill",
+                    inputTokens,
+                    outputTokens,
+                    durationMs,
+                    new HashSet<>()
+            ).map(savedRequirements -> {
+                List<String> savedIds = savedRequirements.stream()
+                        .map(r -> r.getId().toString())
+                        .toList();
 
-                        log.info("Извлечение завершено. Успешно сохранено {} требований", savedRequirements.size());
+                log.info("Извлечение завершено. Успешно сохранено {} требований", savedRequirements.size());
 
-                        return AgentSkillResult.success(NAME, Map.of(
-                                "extractedCount", savedRequirements.size(),
-                                "requirementIds", savedIds,
-                                "summary", summary
-                        ));
-                    });
+                return AgentSkillResult.success(NAME, Map.of(
+                        "extractedCount", savedRequirements.size(),
+                        "requirementIds", savedIds,
+                        "summary", summary,
+                        "inputTokens", inputTokens,
+                        "outputTokens", outputTokens,
+                        "durationMs", durationMs
+                ));
+            });
 
         } catch (Exception e) {
             log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
@@ -175,113 +184,92 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         }
     }
 
-    private Requirement createRequirement(Map<String, Object> data, Context context) {
-        try {
-            log.debug("Создание требования из данных: {}", data);
-            
-            // Поддерживаем оба формата: title и requirement
-            String title = (String) data.get("title");
-            if (title == null || title.isBlank()) {
-                title = (String) data.get("requirement");
-            }
-            
-            // description может быть отдельным полем или совпадать с title
-            String description = (String) data.get("description");
-            if (description == null || description.isBlank()) {
-                description = title; // Используем title как описание, если description нет
-            }
-            
-            // type может называться type или category
-            Object typeObj = data.get("type");
-            if (typeObj == null) {
-                typeObj = data.get("category");
-            }
-            
-            Object priorityObj = data.get("priority");
-            Object confidenceObj = data.get("confidence");
+    /**
+     * Извлекает список требований из результата, поддерживая разные ключи.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> extractRequirementsList(Map<String, Object> result) {
+        Object requirements = result.get("requirements");
+        if (requirements instanceof List<?> list) {
+            return (List<Map<String, Object>>) list;
+        }
 
+        // Fallback на ключ "data"
+        Object data = result.get("data");
+        if (data instanceof List<?> list) {
+            return (List<Map<String, Object>>) list;
+        }
+
+        return List.of();
+    }
+
+    /**
+     * Извлекает summary из результата.
+     */
+    private String extractSummary(Map<String, Object> result) {
+        Object summaryObj = result.get("summary");
+        if (summaryObj instanceof String str) {
+            return str;
+        }
+        if (summaryObj instanceof Map) {
+            return "Извлечение завершено";
+        }
+        if (summaryObj == null) {
+            return "Извлечение завершено";
+        }
+        return String.valueOf(summaryObj);
+    }
+
+    /**
+     * Создаёт RequirementItem из данных LLM.
+     */
+    private RequirementPersistenceService.RequirementItem createRequirementItem(Map<String, Object> data) {
+        try {
+            // Поддерживаем разные форматы ключей для title
+            // Приоритет: title > key > id > requirement > requirementText
+            String title = extractField(data, "title", "key", "id", "requirement", "requirementText");
             if (title == null || title.isBlank()) {
                 log.warn("Требование без title пропущено: {}", data);
                 return null;
             }
 
-            // Безопасное извлечение type
-            String typeStr = "FUNCTIONAL";
-            if (typeObj != null) {
-                String rawType = typeObj.toString().toUpperCase();
-                // Нормализуем возможные значения из промпта к enum значениям
-                if (rawType.contains("ФУНКЦИОНАЛЬН") || rawType.equals("FUNCTIONAL")) {
-                    typeStr = "FUNCTIONAL";
-                } else if (rawType.contains("НЕФУНКЦИОНАЛЬН") || rawType.equals("NON_FUNCTIONAL") || rawType.equals("NONFUNCTIONAL")) {
-                    typeStr = "NON_FUNCTIONAL";
-                } else if (rawType.contains("БИЗНЕС") || rawType.contains("BUSINESSRULE") || rawType.equals("BUSINESS_RULE") || rawType.equals("BUSINESS")) {
-                    typeStr = "BUSINESS_RULE";
-                } else if (rawType.contains("ОГРАНИЧЕН") || rawType.equals("CONSTRAINT")) {
-                    typeStr = "CONSTRAINT";
-                } else if (rawType.contains("SECURITY") || rawType.contains("БЕЗОПАСН")) {
-                    typeStr = "SECURITY";
-                } else if (rawType.contains("PERFORMANCE") || rawType.contains("ПРОИЗВОДИТ")) {
-                    typeStr = "PERFORMANCE";
-                } else if (rawType.contains("USABILITY") || rawType.contains("УДОБСТВ")) {
-                    typeStr = "USABILITY";
-                } else if (rawType.contains("AVAILABILITY") || rawType.contains("ДОСТУПНОСТ") || rawType.contains("SLA")) {
-                    typeStr = "AVAILABILITY";
-                }
+            // Description: если нет, используем title
+            String description = extractField(data, "description");
+            if (description == null || description.isBlank()) {
+                description = title;
             }
 
-            // Безопасное извлечение priority
-            String priorityStr = "MEDIUM";
-            if (priorityObj != null) {
-                priorityStr = priorityObj.toString().toUpperCase();
-                // Убираем лишние кавычки, если есть
-                priorityStr = priorityStr.replace("\"", "").replace("'", "");
-                // Нормализуем возможные значения
-                if (priorityStr.contains("КРИТИЧ") || priorityStr.equals("CRITICAL")) {
-                    priorityStr = "CRITICAL";
-                } else if (priorityStr.contains("ВЫСОК") || priorityStr.equals("HIGH")) {
-                    priorityStr = "HIGH";
-                } else if (priorityStr.contains("СРЕДН") || priorityStr.equals("MEDIUM")) {
-                    priorityStr = "MEDIUM";
-                } else if (priorityStr.contains("НИЗК") || priorityStr.equals("LOW")) {
-                    priorityStr = "LOW";
-                } else if (priorityStr.contains("ОПЦИОНАЛ") || priorityStr.contains("ОПЦИОН") || priorityStr.equals("OPTIONAL")) {
-                    priorityStr = "OPTIONAL";
-                }
-            }
+            String type = extractField(data, "type", "category");
+            String priority = extractField(data, "priority");
+            Object confidence = data.get("confidence");
+            String sourceSnippet = extractField(data, "sourceSnippet");
 
-            // Безопасное извлечение confidence
-            float confidence = 0.7f;
-            if (confidenceObj instanceof Number) {
-                confidence = ((Number) confidenceObj).floatValue();
-            } else if (confidenceObj != null) {
-                try {
-                    confidence = Float.parseFloat(confidenceObj.toString());
-                } catch (NumberFormatException e) {
-                    log.debug("Не удалось распарсить confidence: {}", confidenceObj);
-                }
-            }
+            log.debug("Создание требования: title='{}', type={}, priority={}",
+                    title, type, priority);
 
-            log.debug("Создание требования: title='{}', type={}, priority={}, confidence={}", 
-                    title, typeStr, priorityStr, confidence);
-
-            return Requirement.builder()
-                    .projectId(context.projectId())
-                    .title(title)
-                    .description(description != null ? description : "")
-                    .type(Requirement.RequirementType.valueOf(typeStr))
-                    .priority(Requirement.RequirementPriority.valueOf(priorityStr))
-                    .sourceType(context.sourceType())
-                    .sourceId(context.sourceId())
-                    .sourceReference(context.sourceReference())
-                    .confidence(confidence)
-                    .status(Requirement.RequirementStatus.NEW)
-                    .createdBy("requirement-extraction-agent")
-                    .build();
+            return RequirementPersistenceService.RequirementItem.full(
+                    title, description, type, priority,
+                    confidence != null ? ((Number) confidence).floatValue() : 0.7f,
+                    sourceSnippet
+            );
 
         } catch (Exception e) {
             log.warn("Ошибка создания требования из данных {}: {}", data, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Извлекает поле из Map с поддержкой нескольких ключей.
+     */
+    private String extractField(Map<String, Object> data, String... keys) {
+        for (String key : keys) {
+            Object value = data.get(key);
+            if (value instanceof String str && !str.isBlank()) {
+                return str.trim();
+            }
+        }
+        return null;
     }
 
     // ==================== Context ====================
@@ -296,12 +284,16 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
     ) {
         @SuppressWarnings("unchecked")
         public static Context fromMap(Map<String, Object> map) {
-            UUID projectId = map.containsKey("projectId") ? UUID.fromString((String) map.get("projectId")) : null;
+            UUID projectId = map.containsKey("projectId")
+                    ? UUID.fromString((String) map.get("projectId"))
+                    : null;
             String documentTitle = (String) map.getOrDefault("documentTitle", "Untitled Document");
             String documentContent = (String) map.getOrDefault("documentContent", "");
             String sourceTypeStr = (String) map.getOrDefault("sourceType", "MANUAL");
             Requirement.SourceType sourceType = Requirement.SourceType.valueOf(sourceTypeStr.toUpperCase());
-            UUID sourceId = map.containsKey("sourceId") ? UUID.fromString((String) map.get("sourceId")) : null;
+            UUID sourceId = map.containsKey("sourceId")
+                    ? UUID.fromString((String) map.get("sourceId"))
+                    : null;
             String sourceReference = (String) map.get("sourceReference");
             return new Context(projectId, documentTitle, documentContent, sourceType, sourceId, sourceReference);
         }
