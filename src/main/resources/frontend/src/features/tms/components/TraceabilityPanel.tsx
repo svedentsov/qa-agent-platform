@@ -15,7 +15,8 @@ import {
   X,
   BarChart3,
   FileSearch,
-  MessageSquare
+  MessageSquare,
+  ArrowLeft
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
@@ -77,8 +78,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   // Состояние для оценки уверенности
   const [evaluatingLinkId, setEvaluatingLinkId] = useState<string | null>(null);
   const [evaluationResults, setEvaluationResults] = useState<Map<string, LinkConfidenceResult>>(new Map());
-  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
-  const [selectedEvaluation, setSelectedEvaluation] = useState<LinkConfidenceResult | null>(null);
+  const [selectedSourceForPanel, setSelectedSourceForPanel] = useState<TraceabilityLinkDto | null>(null);
 
   // Восстановление результатов оценки из данных связи при загрузке
   useEffect(() => {
@@ -108,9 +108,11 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
       const result = await evaluateLinkConfidence(linkId);
       // Сохраняем результат в Map
       setEvaluationResults(prev => new Map(prev).set(linkId, result));
-      // Показываем модальное окно с результатом
-      setSelectedEvaluation(result);
-      setShowEvaluationModal(true);
+      // Находим связь и открываем панель
+      const link = links.find(l => l.id === linkId);
+      if (link) {
+        setSelectedSourceForPanel(link);
+      }
       // Обновляем данные
       queryClient.invalidateQueries({ queryKey: ['traceability', 'test-case', testCaseId] });
     } catch (error) {
@@ -120,12 +122,11 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     }
   };
 
-  // Открыть модальное окно с результатом оценки
+  // Открыть панель с результатом оценки
   const handleShowEvaluation = (linkId: string) => {
-    const result = evaluationResults.get(linkId);
-    if (result) {
-      setSelectedEvaluation(result);
-      setShowEvaluationModal(true);
+    const link = links.find(l => l.id === linkId);
+    if (link) {
+      setSelectedSourceForPanel(link);
     }
   };
 
@@ -219,7 +220,8 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   }
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panelWrapper}>
+      <div className={styles.panel}>
       {/* Заголовок со статистикой */}
       <div className={styles.header}>
         <div className={styles.titleRow}>
@@ -421,100 +423,162 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         allowKnowledge
         allowFiles
       />
+      </div>
 
-      {/* Модальное окно отчёта об оценке связи */}
-      {showEvaluationModal && selectedEvaluation && (
-        <div className={styles.modalOverlay} onClick={() => setShowEvaluationModal(false)}>
-          <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <div className={styles.modalTitleRow}>
-                <BarChart3 size={20} />
-                <h3 className={styles.modalTitle}>Отчёт об оценке связи</h3>
-              </div>
-              <button 
-                className={styles.closeBtn}
-                onClick={() => setShowEvaluationModal(false)}
+      {/* Detail Panel для отчёта об оценке связи */}
+      {selectedSourceForPanel && (
+        <div className={styles.detailPanel}>
+            <div className={styles.detailPanelHeader}>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => setSelectedSourceForPanel(null)}
               >
-                <X size={18} />
+                <ArrowLeft size={14} />
+                Назад
               </button>
             </div>
-            
-            <div className={styles.modalBody}>
-              {/* Уверенность */}
-              <div className={styles.evaluationSection}>
-                <div className={styles.evaluationLabel}>
-                  <BarChart3 size={16} />
-                  Уверенность связи
-                </div>
-                <div className={styles.confidenceRow}>
-                  <div className={styles.confidenceBarLarge}>
-                    <div 
-                      className={styles.confidenceFill}
-                      style={{ 
-                        width: `${selectedEvaluation.confidence * 100}%`,
-                        backgroundColor: getConfidenceColor(selectedEvaluation.confidence)
-                      }}
-                    />
+
+            <div className={styles.detailHeader}>
+              <h2 className={styles.detailTitle}>
+                {selectedSourceForPanel.document?.title || `Документ ${selectedSourceForPanel.targetEntityId.slice(0, 8)}`}
+              </h2>
+              <div className={styles.detailMeta}>
+                <span className={`${styles.badge} ${getSourceBadgeClass(selectedSourceForPanel.document?.sourceSystem)}`}>
+                  {selectedSourceForPanel.document?.sourceSystem 
+                    ? getSourceSystemLabel(selectedSourceForPanel.document.sourceSystem)
+                    : 'Документ'}
+                </span>
+                <span style={{ color: '#6b7280' }}>|</span>
+                <span>{getLinkTypeLabelRu(selectedSourceForPanel.linkType)}</span>
+              </div>
+            </div>
+
+            {/* Уверенность связи */}
+            {evaluationResults.has(selectedSourceForPanel.id) && (() => {
+              const evaluation = evaluationResults.get(selectedSourceForPanel.id)!;
+              return (
+                <>
+                  <div className={styles.detailSection}>
+                    <h3 className={styles.sectionTitle}>
+                      Уверенность связи: {Math.round(evaluation.confidence * 100)}%
+                    </h3>
+                    <div className={styles.confidenceBar} style={{ height: '12px' }}>
+                      <div
+                        className={`${styles.confidenceFill} ${evaluation.confidence >= 0.7 ? styles.confidenceHigh : evaluation.confidence >= 0.4 ? styles.confidenceMedium : styles.confidenceLow}`}
+                        style={{ 
+                          width: `${evaluation.confidence * 100}%`,
+                          backgroundColor: getConfidenceColor(evaluation.confidence)
+                        }}
+                      />
+                    </div>
                   </div>
-                  <span 
-                    className={styles.confidenceValueLarge}
-                    style={{ color: getConfidenceColor(selectedEvaluation.confidence) }}
+
+                  {/* Предложенный тип связи */}
+                  <div className={styles.detailSection}>
+                    <h3 className={styles.sectionTitle}>Предложенный тип связи</h3>
+                    <div className={styles.linkTypeBadge}>
+                      {getLinkTypeLabelRu(evaluation.suggestedLinkType)}
+                    </div>
+                  </div>
+
+                  {/* Обоснование */}
+                  {evaluation.reason && (
+                    <div className={styles.detailSection}>
+                      <h3 className={styles.sectionTitle}>Обоснование</h3>
+                      <div className={styles.evaluationText}>
+                        {evaluation.reason}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Релевантные фрагменты */}
+                  {evaluation.evidence && (
+                    <div className={styles.detailSection}>
+                      <h3 className={styles.sectionTitle}>Релевантные фрагменты</h3>
+                      <div className={styles.evidenceBlock}>
+                        <blockquote className={styles.evidenceQuote}>
+                          "{evaluation.evidence}"
+                        </blockquote>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+
+            {/* Если оценка ещё не проведена */}
+            {!evaluationResults.has(selectedSourceForPanel.id) && (
+              <div className={styles.detailSection}>
+                <div style={{ 
+                  padding: '24px', 
+                  textAlign: 'center', 
+                  background: 'hsl(var(--muted) / 0.3)', 
+                  borderRadius: '8px',
+                }}>
+                  <BarChart3 size={24} style={{ marginBottom: '8px', opacity: 0.5 }} />
+                  <div style={{ color: 'hsl(var(--muted-foreground))', marginBottom: '12px' }}>
+                    Оценка уверенности не проведена
+                  </div>
+                  <button 
+                    className={`${styles.button} ${styles.buttonPrimary}`}
+                    onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
+                    disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
                   >
-                    {Math.round(selectedEvaluation.confidence * 100)}%
-                  </span>
+                    {evaluatingLinkId === selectedSourceForPanel.id ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Sparkles size={14} />
+                    )}
+                    Оценить уверенность
+                  </button>
                 </div>
               </div>
+            )}
 
-              {/* Предложенный тип связи */}
-              <div className={styles.evaluationSection}>
-                <div className={styles.evaluationLabel}>
-                  <Link2 size={16} />
-                  Предложенный тип связи
-                </div>
-                <div className={styles.linkTypeBadge}>
-                  {getLinkTypeLabelRu(selectedEvaluation.suggestedLinkType)}
-                </div>
+            {/* Действия */}
+            <div className={styles.detailSection}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {selectedSourceForPanel.document?.sourceUrl && (
+                  <a
+                    href={selectedSourceForPanel.document.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                  >
+                    <ExternalLink size={14} />
+                    Открыть оригинал
+                  </a>
+                )}
+                {evaluationResults.has(selectedSourceForPanel.id) && (
+                  <button 
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                    onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
+                    disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                  >
+                    {evaluatingLinkId === selectedSourceForPanel.id ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <RefreshCw size={14} />
+                    )}
+                    Переоценить
+                  </button>
+                )}
+                <button 
+                  className={`${styles.button} ${styles.buttonDanger}`}
+                  onClick={() => {
+                    handleDeleteLink(selectedSourceForPanel);
+                    setSelectedSourceForPanel(null);
+                  }}
+                  disabled={deleteMutation.isPending}
+                  style={{ background: '#ef4444', color: 'white', border: '1px solid #ef4444' }}
+                >
+                  <Trash2 size={14} />
+                  Удалить связь
+                </button>
               </div>
-
-              {/* Обоснование */}
-              {selectedEvaluation.reason && (
-                <div className={styles.evaluationSection}>
-                  <div className={styles.evaluationLabel}>
-                    <MessageSquare size={16} />
-                    Обоснование
-                  </div>
-                  <div className={styles.evaluationText}>
-                    {selectedEvaluation.reason}
-                  </div>
-                </div>
-              )}
-
-              {/* Релевантные фрагменты */}
-              {selectedEvaluation.evidence && (
-                <div className={styles.evaluationSection}>
-                  <div className={styles.evaluationLabel}>
-                    <FileSearch size={16} />
-                    Релевантные фрагменты
-                  </div>
-                  <div className={styles.evidenceBlock}>
-                    <blockquote className={styles.evidenceQuote}>
-                      "{selectedEvaluation.evidence}"
-                    </blockquote>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className={styles.modalFooter}>
-              <button 
-                className={styles.cancelBtn}
-                onClick={() => setShowEvaluationModal(false)}
-              >
-                Закрыть
-              </button>
             </div>
           </div>
-        </div>
       )}
     </div>
   );

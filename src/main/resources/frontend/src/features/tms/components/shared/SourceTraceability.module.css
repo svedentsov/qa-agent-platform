@@ -991,3 +991,84 @@
 .buttonSecondary:hover {
   background: hsl(var(--muted));
 }
+
+.buttonPrimary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border: none;
+}
+
+.buttonPrimary:hover {
+  opacity: 0.9;
+}
+
+.buttonDanger {
+  background: #ef4444;
+  color: white;
+  border: 1px solid #ef4444;
+}
+
+.buttonDanger:hover {
+  background: #dc2626;
+}
+
+/* Confidence bar variants */
+.confidenceHigh {
+  background-color: #10b981;
+}
+
+.confidenceMedium {
+  background-color: #f59e0b;
+}
+
+.confidenceLow {
+  background-color: #ef4444;
+}
+
+/* Link type badge */
+.linkTypeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  background: hsl(var(--primary) / 0.1);
+  color: hsl(var(--primary));
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Evaluation text */
+.evaluationText {
+  font-size: 14px;
+  line-height: 1.6;
+  color: hsl(var(--foreground));
+  padding: 12px 16px;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 8px;
+  border-left: 3px solid hsl(var(--primary));
+}
+
+/* Evidence block */
+.evidenceBlock {
+  padding: 0;
+}
+
+.evidenceQuote {
+  margin: 0;
+  padding: 16px;
+  background: hsl(var(--muted) / 0.2);
+  border-left: 4px solid hsl(var(--primary) / 0.5);
+  border-radius: 0 8px 8px 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: hsl(var(--foreground));
+  font-style: italic;
+}
+
+.evidenceQuote::before {
+  content: none;
+}
+
+.evidenceQuote::after {
+  content: none;
+}
