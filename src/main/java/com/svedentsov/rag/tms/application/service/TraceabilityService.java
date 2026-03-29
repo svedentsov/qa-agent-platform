@@ -3,6 +3,10 @@ package com.svedentsov.rag.tms.application.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.rag.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.rag.tms.domain.integration.entity.DocumentRegistry;
+import com.svedentsov.rag.tms.domain.testcase.entity.TestCase;
+import com.svedentsov.rag.tms.domain.testcase.repository.TestCaseRepository;
+import com.svedentsov.rag.tms.agent.skills.DocumentLinkConfidenceSkill;
+import com.svedentsov.rag.tms.agent.skills.AgentSkillResult;
 import com.svedentsov.rag.tms.domain.integration.entity.TraceabilityHistory;
 import com.svedentsov.rag.tms.domain.integration.entity.TraceabilityLink;
 import com.svedentsov.rag.tms.domain.integration.entity.TraceabilityLink.EntityType;
@@ -37,6 +41,8 @@ public class TraceabilityService {
     private final TraceabilityHistoryRepository historyRepository;
     private final FileMetadataRepository fileMetadataRepository;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final TestCaseRepository testCaseRepository;
+    private final DocumentLinkConfidenceSkill confidenceSkill;
     private final ObjectMapper objectMapper;
 
     // === Создание связей ===
@@ -350,6 +356,226 @@ public class TraceabilityService {
         }
     }
 
+    // === Оценка уверенности связи ===
+
+    /**
+     * Оценить уверенность связи между тест-кейсом и документом с помощью LLM.
+     * Анализирует содержимое документа и тест-кейса для определения силы связи.
+     * После оценки сохраняет результат в БД.
+     */
+    @Transactional
+    public Mono<LinkConfidenceResult> evaluateLinkConfidence(UUID linkId) {
+        return linkRepository.findById(linkId)
+                .flatMap(link -> {
+                    if (link.getSourceEntityType() != EntityType.TEST_CASE) {
+                        return Mono.just(new LinkConfidenceResult(
+                                linkId, 0.5f, "RELATED", 
+                                "Оценка доступна только для связей тест-кейсов", null
+                        ));
+                    }
+                    
+                    // Используем LLM для оценки связи
+                    DocumentLinkConfidenceSkill.Context context = new DocumentLinkConfidenceSkill.Context(
+                            link.getSourceEntityId(),
+                            link.getTargetEntityId()
+                    );
+                    
+                    return confidenceSkill.execute(context, Map.of())
+                            .flatMap(result -> {
+                                if (!result.isSuccess()) {
+                                    log.warn("LLM оценка не удалась: {}", result.getErrorMessage());
+                                    // Fallback на простой расчёт
+                                    return fallbackEvaluation(link);
+                                }
+                                
+                                Map<String, Object> resultData = result.getData();
+                                float confidence = ((Number) resultData.getOrDefault("confidence", 0.5f)).floatValue();
+                                String linkType = (String) resultData.getOrDefault("linkType", "RELATED");
+                                String reason = (String) resultData.getOrDefault("reason", "LLM оценка");
+                                String evidence = (String) resultData.get("evidence");
+                                
+                                // Сохраняем уверенность и context в БД
+                                link.setConfidence(confidence);
+                                try {
+                                    link.setContext(Json.of(objectMapper.writeValueAsString(Map.of(
+                                            "suggestedLinkType", linkType,
+                                            "reason", reason != null ? reason : "",
+                                            "evidence", evidence != null ? evidence : ""
+                                    ))));
+                                } catch (Exception e) {
+                                    log.warn("Не удалось сериализовать context: {}", e.getMessage());
+                                }
+                                return linkRepository.save(link)
+                                        .map(saved -> new LinkConfidenceResult(
+                                                linkId, confidence, linkType, reason, evidence
+                                        ));
+                            })
+                            .onErrorResume(e -> {
+                                log.error("Ошибка LLM оценки: {}", e.getMessage());
+                                return fallbackEvaluation(link);
+                            });
+                })
+                .switchIfEmpty(Mono.just(new LinkConfidenceResult(
+                        linkId, 0.0f, "NONE",
+                        "Связь не найдена", null
+                )));
+    }
+    
+    /**
+     * Fallback оценка на основе ключевых слов при ошибке LLM.
+     */
+    private Mono<LinkConfidenceResult> fallbackEvaluation(TraceabilityLink link) {
+        return Mono.zip(
+                        getDocumentContentForLink(link.getTargetEntityId()),
+                        getTestCaseContent(link.getSourceEntityId())
+                )
+                .map(tuple -> {
+                    String docContent = tuple.getT1();
+                    String tcContent = tuple.getT2();
+                    
+                    float confidence = calculateConfidence(tcContent, docContent);
+                    String suggestedType = suggestLinkType(tcContent, docContent);
+                    String evidence = generateEvidence(tcContent, docContent);
+                    
+                    return new LinkConfidenceResult(
+                            link.getId(), confidence, suggestedType,
+                            "Оценка на основе ключевых слов (fallback)", evidence
+                    );
+                })
+                .defaultIfEmpty(new LinkConfidenceResult(
+                        link.getId(), 0.5f, "RELATED",
+                        "Не удалось получить содержимое", null
+                ));
+    }
+
+    /**
+     * Обновить уверенность связи
+     */
+    @Transactional
+    public Mono<TraceabilityLink> updateLinkConfidence(UUID linkId, Float confidence, String reason) {
+        return linkRepository.findById(linkId)
+                .flatMap(link -> {
+                    link.setConfidence(confidence);
+                    return linkRepository.save(link)
+                            .flatMap(saved -> recordHistory(saved, TraceabilityHistory.EventType.UPDATED,
+                                    Map.of("oldConfidence", link.getConfidence()),
+                                    Map.of("newConfidence", confidence, "reason", reason))
+                                    .thenReturn(saved));
+                });
+    }
+
+    private Mono<String> getDocumentContentForLink(UUID documentId) {
+        return documentRepository.findById(documentId)
+                .flatMap(doc -> {
+                    if (doc.getSourceSystem() == DocumentRegistry.SourceSystem.KNOWLEDGE_BASE) {
+                        try {
+                            UUID knowledgePageId = UUID.fromString(doc.getExternalId());
+                            return knowledgePageRepository.findById(knowledgePageId)
+                                    .map(kp -> kp.getContent() != null ? kp.getContent() : "")
+                                    .defaultIfEmpty("");
+                        } catch (IllegalArgumentException e) {
+                            return Mono.just("");
+                        }
+                    }
+                    return Mono.just("");
+                });
+    }
+
+    /**
+     * Получить содержимое тест-кейса для анализа связи.
+     * Объединяет title, description, preconditions, expectedResult и steps.
+     */
+    private Mono<String> getTestCaseContent(UUID testCaseId) {
+        return testCaseRepository.findById(testCaseId)
+                .map(tc -> {
+                    StringBuilder content = new StringBuilder();
+                    
+                    if (tc.getTitle() != null && !tc.getTitle().isBlank()) {
+                        content.append(tc.getTitle()).append(" ");
+                    }
+                    if (tc.getDescription() != null && !tc.getDescription().isBlank()) {
+                        content.append(tc.getDescription()).append(" ");
+                    }
+                    if (tc.getPreconditions() != null && !tc.getPreconditions().isBlank()) {
+                        content.append(tc.getPreconditions()).append(" ");
+                    }
+                    if (tc.getExpectedResult() != null && !tc.getExpectedResult().isBlank()) {
+                        content.append(tc.getExpectedResult()).append(" ");
+                    }
+                    
+                    // Извлекаем шаги из JSON
+                    if (tc.getStepsJson() != null) {
+                        try {
+                            String stepsJson = tc.getStepsJson().asString();
+                            if (stepsJson != null && !stepsJson.isBlank()) {
+                                // Простое извлечение текста шагов без полного парсинга
+                                // Ищем поля "step" в JSON
+                                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"step\"\\s*:\\s*\"([^\"]+)\"");
+                                java.util.regex.Matcher matcher = pattern.matcher(stepsJson);
+                                while (matcher.find()) {
+                                    content.append(matcher.group(1)).append(" ");
+                                }
+                            }
+                        } catch (Exception e) {
+                            log.debug("Не удалось извлечь шаги из тест-кейса {}: {}", testCaseId, e.getMessage());
+                        }
+                    }
+                    
+                    return content.toString().trim();
+                })
+                .defaultIfEmpty("");
+    }
+
+    private float calculateConfidence(String testCaseContent, String docContent) {
+        // Простой расчёт на основе перекрытия ключевых слов
+        if (testCaseContent == null || docContent == null || testCaseContent.isEmpty() || docContent.isEmpty()) {
+            return 0.5f;
+        }
+        
+        String[] tcWords = testCaseContent.toLowerCase().split("\\s+");
+        String docLower = docContent.toLowerCase();
+        
+        int matches = 0;
+        for (String word : tcWords) {
+            if (word.length() > 3 && docLower.contains(word)) {
+                matches++;
+            }
+        }
+        
+        float confidence = Math.min(1.0f, (float) matches / Math.max(1, tcWords.length) * 2);
+        return Math.max(0.3f, confidence);
+    }
+
+    private String suggestLinkType(String testCaseContent, String docContent) {
+        float confidence = calculateConfidence(testCaseContent, docContent);
+        if (confidence >= 0.8f) return "COVERS";
+        if (confidence >= 0.6f) return "PARTIALLY_COVERS";
+        return "RELATED";
+    }
+
+    private String generateEvidence(String testCaseContent, String docContent) {
+        // Извлекаем релевантные фрагменты
+        if (docContent == null || docContent.isEmpty()) return null;
+        
+        String[] sentences = docContent.split("[.!?]\\s+");
+        StringBuilder evidence = new StringBuilder();
+        
+        for (String sentence : sentences) {
+            if (evidence.length() > 200) break;
+            if (testCaseContent != null) {
+                String[] tcWords = testCaseContent.toLowerCase().split("\\s+");
+                for (String word : tcWords) {
+                    if (word.length() > 4 && sentence.toLowerCase().contains(word)) {
+                        evidence.append(sentence).append(". ");
+                        break;
+                    }
+                }
+            }
+        }
+        
+        return evidence.length() > 0 ? evidence.toString().trim() : null;
+    }
+
     // === DTO классы ===
 
     /**
@@ -372,4 +598,15 @@ public class TraceabilityService {
             return outgoing + incoming;
         }
     }
+
+    /**
+     * Результат оценки уверенности связи
+     */
+    public record LinkConfidenceResult(
+            UUID linkId,
+            Float confidence,
+            String suggestedLinkType,
+            String reason,
+            String evidence
+    ) {}
 }

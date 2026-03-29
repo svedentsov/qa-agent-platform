@@ -59,6 +59,15 @@ public class RequirementController {
         return requirementService.createRequirement(dto, userId);
     }
 
+    @PutMapping("/{id}")
+    @Operation(summary = "Обновить требование")
+    public Mono<RequirementDto> updateRequirement(
+            @PathVariable UUID id,
+            @RequestBody RequirementDto dto,
+            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId) {
+        return requirementService.updateRequirement(id, dto, userId);
+    }
+
     @PutMapping("/{id}/approve")
     @Operation(summary = "Утвердить требование")
     public Mono<RequirementDto> approveRequirement(

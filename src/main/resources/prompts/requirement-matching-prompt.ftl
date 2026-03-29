@@ -8,9 +8,9 @@
 <#list requirements as req>
 ## Требование ${req.id}
 - **Название**: ${req.title}
-- **Описание**: ${req.description}
-- **Тип**: ${req.type}
-- **Приоритет**: ${req.priority}
+- **Описание**: ${req.description!"Не указано"}
+- **Тип**: ${req.type!"Не указан"}
+- **Приоритет**: ${req.priority!"Не указан"}
 
 </#list>
 

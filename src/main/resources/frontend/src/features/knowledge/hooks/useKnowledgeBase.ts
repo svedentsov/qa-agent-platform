@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as knowledgeApi from '../api/knowledgeApi';
@@ -6,9 +6,11 @@ import * as collectionApi from '../api/collectionApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
+import { useRouter } from '../../../hooks/useRouter';
 
 export function useKnowledgeBase(searchTerm: string, selectedCollectionId: string | null = null) {
     const queryClient = useQueryClient();
+    const { pathname, navigate } = useRouter();
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editingType, setEditingType] = useState<'page' | 'file' | null>(null);
     const [title, setTitle] = useState('');
@@ -417,7 +419,8 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         fileInputRef.current?.click();
     }, []);
 
-    const handleEdit = useCallback(async (item: UnifiedItem) => {
+    // Внутренняя функция для открытия редактора без изменения URL
+    const openEditor = useCallback(async (item: UnifiedItem) => {
         if (item.type === 'page') {
             const page = item.originalItem as KnowledgePage;
             setEditingId(page.id!);
@@ -439,6 +442,13 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         }
     }, []);
 
+    // Публичная функция для открытия редактора с изменением URL (вызывается из UI)
+    const handleEdit = useCallback(async (item: UnifiedItem) => {
+        await openEditor(item);
+        // Обновляем URL при редактировании
+        navigate(`/knowledge/${item.id}`);
+    }, [openEditor, navigate]);
+
     const handleDelete = useCallback((item: UnifiedItem) => {
         if (item.type === 'page') {
             if (confirm(`Удалить страницу "${item.title}"?`)) {
@@ -454,6 +464,30 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
     const isEditing = editingId !== null;
     const isLoading = isLoadingPages || isLoadingFiles;
     const isPending = saveMutation.isPending || updateFileMutation.isPending;
+
+    // Эффект только для обработки кнопки "назад" в браузере
+    useEffect(() => {
+        // Если URL изменился на /knowledge при открытом редакторе - закрываем редактор
+        if (editingId && pathname === '/knowledge') {
+            setEditingId(null);
+            setEditingType(null);
+            setTitle('');
+            setContent('');
+        }
+    }, [pathname, editingId]);
+
+    // Эффект для открытия редактора при прямом переходе по URL /knowledge/{id}
+    useEffect(() => {
+        const match = pathname.match(/^\/knowledge\/([a-f0-9\-]+)$/);
+        if (match && match[1] && !editingId && unifiedItems.length > 0) {
+            const itemId = match[1];
+            const item = unifiedItems.find(i => i.id === itemId);
+            if (item) {
+                // Используем openEditor вместо handleEdit, чтобы не менять URL
+                openEditor(item);
+            }
+        }
+    }, [pathname, editingId, unifiedItems, openEditor]);
 
     return {
         // State

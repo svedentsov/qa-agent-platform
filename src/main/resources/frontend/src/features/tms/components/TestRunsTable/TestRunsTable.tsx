@@ -10,6 +10,7 @@ import {
   CHECKBOX_COLUMN_WIDTH,
   SortState,
 } from '../../../../components/table';
+import { naturalSortCompare } from '../../../../utils/formatters';
 import styles from '../../../../components/table/styles/Table.module.css';
 
 interface TestRunsTableProps {
@@ -130,9 +131,15 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
         valB = b.totalCases > 0 ? (b.passedCount / b.totalCases) * 100 : 0;
       }
 
+      // Handle string comparison with natural sort (English first, then Russian)
       if (typeof valA === 'string' && typeof valB === 'string') {
-        valA = valA.toLowerCase();
-        valB = valB.toLowerCase();
+        const result = naturalSortCompare(valA, valB);
+        return sortState.desc ? -result : result;
+      }
+
+      // Handle numeric comparison
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return sortState.desc ? valB - valA : valA - valB;
       }
 
       if (valA < valB) return sortState.desc ? 1 : -1;

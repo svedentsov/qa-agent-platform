@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   Search,
   AlertTriangle,
@@ -6,7 +7,10 @@ import {
   Trash2,
   Plus,
   ArrowLeft,
-  Copy
+  Copy,
+  Sparkles,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 import {
   RequirementDto,
@@ -20,16 +24,44 @@ import {
   approveRequirement,
   rejectRequirement,
   deleteRequirement,
-  deleteLink
+  deleteLink,
+  createRequirement
 } from '../../api/requirementsApi';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import { LinkEditor } from './LinkEditor';
 import { RequirementsTable } from './RequirementsTable';
 import { RequirementsGrid } from './RequirementsGrid';
 import { RequirementEditor } from './RequirementEditor';
+import { AiLinkSuggestionsModal } from './AiLinkSuggestionsModal';
 import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
 import styles from './styles/Traceability.module.css';
+
+// Функции для перевода типа и приоритета на русский
+const getRequirementTypeLabel = (type: string | undefined): string => {
+  switch (type) {
+    case 'FUNCTIONAL': return 'Функциональный';
+    case 'NON_FUNCTIONAL': return 'Нефункциональный';
+    case 'BUSINESS_RULE': return 'Бизнес-правило';
+    case 'CONSTRAINT': return 'Ограничение';
+    case 'SECURITY': return 'Безопасность';
+    case 'PERFORMANCE': return 'Производительность';
+    case 'USABILITY': return 'Юзабилити';
+    case 'AVAILABILITY': return 'Доступность';
+    default: return type || '—';
+  }
+};
+
+const getRequirementPriorityLabel = (priority: string | undefined): string => {
+  switch (priority) {
+    case 'CRITICAL': return 'Критический';
+    case 'HIGH': return 'Высокий';
+    case 'MEDIUM': return 'Средний';
+    case 'LOW': return 'Низкий';
+    case 'OPTIONAL': return 'Опциональный';
+    default: return priority || 'Средний';
+  }
+};
 
 type ViewMode = 'list' | 'grid';
 
@@ -42,6 +74,8 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   projectId,
   onShowGraph
 }) => {
+  const queryClient = useQueryClient();
+  
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     const saved = localStorage.getItem('requirementsViewMode');
     return (saved === 'grid' || saved === 'list') ? saved : 'list';
@@ -51,11 +85,6 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     localStorage.setItem('requirementsViewMode', viewMode);
   }, [viewMode]);
 
-  const [requirements, setRequirements] = useState<RequirementDto[]>([]);
-  const [matrix, setMatrix] = useState<TraceabilityMatrixDto | null>(null);
-  const [stats, setStats] = useState<CoverageStats | null>(null);
-  const [linksMap, setLinksMap] = useState<Record<string, RequirementLinkDto[]>>({});
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<{
     status: string | null;
@@ -72,47 +101,82 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   const [showRequirementEditor, setShowRequirementEditor] = useState(false);
   const [editingRequirement, setEditingRequirement] = useState<RequirementDto | null>(null);
   const [deletingRequirement, setDeletingRequirement] = useState<RequirementDto | null>(null);
+  const [showAiLinkModal, setShowAiLinkModal] = useState(false);
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [sortedRequirements, setSortedRequirements] = useState<RequirementDto[]>([]);
 
-  useEffect(() => {
-    loadData();
-  }, [projectId]);
+  // ==================== React Query Hooks ====================
+  
+  // Fetch requirements
+  const { 
+    data: requirements = [], 
+    isLoading: isRequirementsLoading,
+    refetch: refetchRequirements
+  } = useQuery({
+    queryKey: ['projectRequirements', projectId],
+    queryFn: () => getProjectRequirements(projectId),
+    enabled: !!projectId,
+  });
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [reqs, matrixData, statsData] = await Promise.all([
-        getProjectRequirements(projectId),
-        getTraceabilityMatrix(projectId),
-        getCoverageStats(projectId)
-      ]);
+  // Fetch traceability matrix
+  const { 
+    data: matrix, 
+    isLoading: isMatrixLoading,
+    refetch: refetchMatrix
+  } = useQuery<TraceabilityMatrixDto | null>({
+    queryKey: ['traceabilityMatrix', projectId],
+    queryFn: () => getTraceabilityMatrix(projectId),
+    enabled: !!projectId,
+  });
 
-      setRequirements(reqs || []);
-      setMatrix(matrixData);
-      setStats(statsData);
+  // Fetch coverage stats
+  const { 
+    data: stats, 
+    isLoading: isStatsLoading,
+    refetch: refetchStats
+  } = useQuery<CoverageStats | null>({
+    queryKey: ['coverageStats', projectId],
+    queryFn: () => getCoverageStats(projectId),
+    enabled: !!projectId,
+  });
 
-      // Load links for each requirement
-      if (reqs && reqs.length > 0) {
-        const linksPromises = reqs.map(req => 
-          getRequirementLinks(req.id).then(links => ({ id: req.id, links: links || [] }))
-        );
-        const linksResults = await Promise.all(linksPromises);
-        const newLinksMap: Record<string, RequirementLinkDto[]> = {};
-        linksResults.forEach(({ id, links }) => {
-          newLinksMap[id] = links;
-        });
-        setLinksMap(newLinksMap);
-      }
-    } catch (error) {
-      console.error('Failed to load traceability data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Fetch links for all requirements
+  const { 
+    data: linksMap = {}, 
+    isLoading: isLinksLoading,
+    refetch: refetchLinks
+  } = useQuery<Record<string, RequirementLinkDto[]>>({
+    queryKey: ['requirementLinks', projectId],
+    queryFn: async () => {
+      if (!requirements || requirements.length === 0) return {};
+      const linksPromises = requirements.map(req => 
+        getRequirementLinks(req.id).then(links => ({ id: req.id, links: links || [] }))
+      );
+      const linksResults = await Promise.all(linksPromises);
+      const map: Record<string, RequirementLinkDto[]> = {};
+      linksResults.forEach(({ id, links }) => {
+        map[id] = links;
+      });
+      return map;
+    },
+    enabled: !!projectId && requirements.length > 0,
+  });
+
+  const loading = isRequirementsLoading || isMatrixLoading || isStatsLoading || isLinksLoading;
+
+  // Refresh all data
+  const refreshData = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['projectRequirements', projectId] });
+    queryClient.invalidateQueries({ queryKey: ['traceabilityMatrix', projectId] });
+    queryClient.invalidateQueries({ queryKey: ['coverageStats', projectId] });
+    queryClient.invalidateQueries({ queryKey: ['requirementLinks', projectId] });
+  }, [queryClient, projectId]);
 
   const handleApprove = async (id: string) => {
     try {
       await approveRequirement(id);
-      loadData();
+      refreshData();
     } catch (error) {
       console.error('Failed to approve:', error);
     }
@@ -121,7 +185,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   const handleReject = async (id: string) => {
     try {
       await rejectRequirement(id);
-      loadData();
+      refreshData();
     } catch (error) {
       console.error('Failed to reject:', error);
     }
@@ -243,6 +307,68 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     setSelectedIds,
   } = useTableSelection(requirementIds);
 
+  // ID требований с открытой панелью деталей (для выделения синей рамкой)
+  const detailingIds = useMemo(() => {
+    if (selectedRequirement) {
+      return new Set([selectedRequirement.id]);
+    }
+    return new Set<string>();
+  }, [selectedRequirement]);
+
+  // Навигация между требованиями (использует отсортированный список из таблицы)
+  const navigationInfo = useMemo(() => {
+    // В режиме таблицы используем sortedRequirements, в режиме grid - filteredRequirements
+    const navList = viewMode === 'list' && sortedRequirements.length > 0 ? sortedRequirements : filteredRequirements;
+    
+    if (!selectedRequirement || navList.length === 0) {
+      return { currentIndex: -1, totalCount: 0, hasPrev: false, hasNext: false };
+    }
+    const currentIndex = navList.findIndex(r => r.id === selectedRequirement.id);
+    return {
+      currentIndex,
+      totalCount: navList.length,
+      hasPrev: currentIndex > 0,
+      hasNext: currentIndex < navList.length - 1,
+    };
+  }, [selectedRequirement, filteredRequirements, sortedRequirements, viewMode]);
+
+  const handlePrevRequirement = useCallback(() => {
+    const navList = viewMode === 'list' && sortedRequirements.length > 0 ? sortedRequirements : filteredRequirements;
+    if (navigationInfo.hasPrev) {
+      setSelectedRequirement(navList[navigationInfo.currentIndex - 1]);
+    }
+  }, [navigationInfo, filteredRequirements, sortedRequirements, viewMode]);
+
+  const handleNextRequirement = useCallback(() => {
+    const navList = viewMode === 'list' && sortedRequirements.length > 0 ? sortedRequirements : filteredRequirements;
+    if (navigationInfo.hasNext) {
+      setSelectedRequirement(navList[navigationInfo.currentIndex + 1]);
+    }
+  }, [navigationInfo, filteredRequirements, sortedRequirements, viewMode]);
+
+  // Обработка клавиатурной навигации (стрелки вверх/вниз)
+  useEffect(() => {
+    if (!selectedRequirement || viewMode !== 'list') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Игнорируем если фокус в поле ввода
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        handlePrevRequirement();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleNextRequirement();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedRequirement, viewMode, handlePrevRequirement, handleNextRequirement]);
+
   const handleEditRequirement = useCallback((req: RequirementDto) => {
     setSelectedRequirement(req);
   }, []);
@@ -265,22 +391,132 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     setEditingRequirement(null);
   }, []);
 
-  // Удалить требование
-  const handleDeleteRequirement = useCallback(async (req: RequirementDto) => {
-    try {
-      await deleteRequirement(req.id);
-      setSelectedRequirement(null);
-      loadData();
-    } catch (error) {
-      console.error('Failed to delete requirement:', error);
-    }
+  // Удалить требование (показать подтверждение)
+  const handleDeleteRequirement = useCallback((req: RequirementDto) => {
+    setDeletingRequirement(req);
   }, []);
 
+  // Подтвердить удаление требования
+  const confirmDeleteRequirement = useCallback(async () => {
+    if (!deletingRequirement) return;
+    
+    setIsProcessing(true);
+    try {
+      await deleteRequirement(deletingRequirement.id);
+      setSelectedRequirement(null);
+      setDeletingRequirement(null);
+      refreshData();
+    } catch (error) {
+      console.error('Failed to delete requirement:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [deletingRequirement, refreshData]);
+
+  // Клонировать одно требование
+  const handleCloneRequirement = useCallback(async (req: RequirementDto) => {
+    setIsProcessing(true);
+    try {
+      await createRequirement({
+        projectId: req.projectId,
+        title: `${req.title} (копия)`,
+        description: req.description,
+        type: req.type,
+        priority: req.priority,
+        status: 'NEW',
+        sourceType: 'MANUAL',
+        metadata: req.metadata,
+      });
+      
+      refreshData();
+    } catch (error) {
+      console.error('Failed to clone requirement:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [refreshData]);
+
+  // Клонировать выбранные требования
+  const handleCloneSelected = useCallback(async () => {
+    if (selectedIds.size === 0) return;
+    
+    setIsProcessing(true);
+    try {
+      const selectedReqs = requirements.filter(req => selectedIds.has(req.id));
+      
+      for (const req of selectedReqs) {
+        await createRequirement({
+          projectId: req.projectId,
+          title: `${req.title} (копия)`,
+          description: req.description,
+          type: req.type,
+          priority: req.priority,
+          status: 'NEW',
+          sourceType: 'MANUAL',
+          metadata: req.metadata,
+        });
+      }
+      
+      clearSelection();
+      refreshData();
+    } catch (error) {
+      console.error('Failed to clone requirements:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [selectedIds, requirements, clearSelection, refreshData]);
+
+  // Массовое удаление выбранных требований
+  const handleBulkDelete = useCallback(async () => {
+    if (selectedIds.size === 0) return;
+    
+    setIsProcessing(true);
+    try {
+      await Promise.all(
+        Array.from(selectedIds).map(id => deleteRequirement(id))
+      );
+      
+      clearSelection();
+      setShowBulkDeleteConfirm(false);
+      refreshData();
+    } catch (error) {
+      console.error('Failed to delete requirements:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  }, [selectedIds, clearSelection, refreshData]);
+
   const handleLinksUpdated = () => {
-    loadData();
+    refreshData();
     setShowLinkEditor(false);
     setLinkEditorRequirement(null);
   };
+
+  // Обработка Escape для закрытия модальных окон
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // Закрываем модальные окна в порядке приоритета
+        if (showBulkDeleteConfirm) {
+          setShowBulkDeleteConfirm(false);
+        } else if (deletingRequirement) {
+          setDeletingRequirement(null);
+        } else if (showAiLinkModal) {
+          setShowAiLinkModal(false);
+        } else if (showRequirementEditor) {
+          handleCloseRequirementEditor();
+        } else if (showLinkEditor) {
+          setShowLinkEditor(false);
+          setLinkEditorRequirement(null);
+        } else if (selectedRequirement) {
+          setSelectedRequirement(null);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showBulkDeleteConfirm, deletingRequirement, showAiLinkModal, showRequirementEditor, showLinkEditor, selectedRequirement, handleCloseRequirementEditor]);
 
   // ==================== Render Detail Panel ====================
   
@@ -300,6 +536,32 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
             <ArrowLeft size={14} />
             Назад
           </button>
+          
+          {navigationInfo.totalCount > 0 && (
+            <div className={styles.navigationControls}>
+              <span className={styles.navigationCounter}>
+                {navigationInfo.currentIndex + 1}/{navigationInfo.totalCount}
+              </span>
+              <div className={styles.navigationButtons}>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary} ${styles.buttonIcon}`}
+                  onClick={handlePrevRequirement}
+                  disabled={!navigationInfo.hasPrev}
+                  title={navigationInfo.hasPrev ? 'Предыдущее требование' : 'Нет предыдущего требования'}
+                >
+                  <ChevronUp size={16} />
+                </button>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary} ${styles.buttonIcon}`}
+                  onClick={handleNextRequirement}
+                  disabled={!navigationInfo.hasNext}
+                  title={navigationInfo.hasNext ? 'Следующее требование' : 'Нет следующего требования'}
+                >
+                  <ChevronDown size={16} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className={styles.detailHeader}>
@@ -307,9 +569,9 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           <div className={styles.detailMeta}>
             <RequirementStatusBadge status={selectedRequirement.status} />
             <span style={{ color: '#6b7280' }}>|</span>
-            <span>{selectedRequirement.type}</span>
+            <span>{getRequirementTypeLabel(selectedRequirement.type)}</span>
             <span style={{ color: '#6b7280' }}>|</span>
-            <span>{selectedRequirement.priority}</span>
+            <span>{getRequirementPriorityLabel(selectedRequirement.priority)}</span>
           </div>
         </div>
 
@@ -378,6 +640,14 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           <div style={{ marginTop: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button 
               className={`${styles.button} ${styles.buttonPrimary}`}
+              style={{ background: '#8b5cf6', borderColor: '#8b5cf6' }}
+              onClick={() => setShowAiLinkModal(true)}
+            >
+              <Sparkles size={14} />
+              AI: Найти тесты
+            </button>
+            <button 
+              className={`${styles.button} ${styles.buttonSecondary}`}
               onClick={() => handleOpenLinkEditor(selectedRequirement)}
             >
               <Plus size={14} />
@@ -400,32 +670,6 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           </div>
         </div>
 
-        {/* Delete Requirement Confirmation Modal */}
-        {deletingRequirement && (
-          <div className={styles.modalOverlay}>
-            <div className={styles.modal}>
-              <h3>Удалить требование?</h3>
-              <p style={{ color: '#6b7280', margin: '16px 0' }}>
-                Вы уверены, что хотите удалить требование "{deletingRequirement.title}"?
-                Это действие нельзя отменить.
-              </p>
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                <button 
-                  className={`${styles.button} ${styles.buttonSecondary}`}
-                  onClick={() => setDeletingRequirement(null)}
-                >
-                  Отмена
-                </button>
-                <button 
-                  className={`${styles.button} ${styles.buttonDanger}`}
-                  onClick={() => handleDeleteRequirement(deletingRequirement)}
-                >
-                  Удалить
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   };
@@ -454,25 +698,21 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
             <div className={styles.toolbar}>
               <div className={styles.toolbarLeft}>
                 <BulkActionButton
-                  icon={<Copy size={16} />}
-                  label="Клонировать"
-                  onClick={() => {
-                    // TODO: Implement clone logic
-                    console.log('Clone selected:', Array.from(selectedIds));
-                  }}
-                  disabled={selectedIds.size === 0}
-                  hasSelection={selectedIds.size > 0}
+                  icon={<Copy size={18} />}
+                  selectedCount={selectedIds.size}
+                  tooltipWithSelection="Клонировать {count} требований"
+                  tooltipWithoutSelection="Выберите требования для клонирования"
+                  onClick={handleCloneSelected}
+                  disabled={isProcessing}
                 />
                 <BulkActionButton
-                  icon={<Trash2 size={16} />}
-                  label="Удалить"
-                  onClick={() => {
-                    // TODO: Implement delete logic
-                    console.log('Delete selected:', Array.from(selectedIds));
-                  }}
-                  disabled={selectedIds.size === 0}
-                  hasSelection={selectedIds.size > 0}
+                  icon={<Trash2 size={18} />}
+                  selectedCount={selectedIds.size}
+                  tooltipWithSelection="Удалить {count} требований"
+                  tooltipWithoutSelection="Выберите требования для удаления"
                   variant="danger"
+                  onClick={() => setShowBulkDeleteConfirm(true)}
+                  disabled={isProcessing}
                 />
               </div>
               <div className={styles.toolbarRight}>
@@ -515,7 +755,16 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                 />
               </div>
             ) : (
-              <div className={styles.tableWrapper}>
+              <div 
+                className={styles.tableWrapper}
+                tabIndex={0}
+                ref={(el) => {
+                  // Автофокус при выборе требования
+                  if (selectedRequirement && el && viewMode === 'list') {
+                    el.focus();
+                  }
+                }}
+              >
                 <RequirementsTable
                   requirements={filteredRequirements}
                   linksMap={linksMap}
@@ -529,6 +778,12 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onEdit={handleEditRequirement}
                   onApprove={handleApprove}
                   onReject={handleReject}
+                  onClone={handleCloneRequirement}
+                  onDelete={handleDeleteRequirement}
+                  onBulkClone={handleCloneSelected}
+                  onBulkDelete={() => setShowBulkDeleteConfirm(true)}
+                  detailingIds={detailingIds}
+                  onSortedRequirementsChange={setSortedRequirements}
                 />
               </div>
             )
@@ -571,11 +826,84 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         onClose={handleCloseRequirementEditor}
         projectId={projectId}
         onRequirementCreated={() => {
-          loadData();
+          refreshData();
           handleCloseRequirementEditor();
         }}
         requirement={editingRequirement}
       />
+
+      {/* AI Link Suggestions Modal */}
+      {selectedRequirement && (
+        <AiLinkSuggestionsModal
+          isOpen={showAiLinkModal}
+          onClose={() => setShowAiLinkModal(false)}
+          requirementId={selectedRequirement.id}
+          requirementTitle={selectedRequirement.title}
+          projectId={projectId}
+          existingLinks={linksMap[selectedRequirement.id] || []}
+          onLinksUpdated={refreshData}
+        />
+      )}
+
+      {/* Bulk Delete Confirmation Modal */}
+      {showBulkDeleteConfirm && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal}>
+            <h3>Удалить выбранные требования?</h3>
+            <p style={{ color: '#6b7280', margin: '16px 0' }}>
+              Вы уверены, что хотите удалить {selectedIds.size} требований?
+              Это действие нельзя отменить.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button 
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => setShowBulkDeleteConfirm(false)}
+                disabled={isProcessing}
+              >
+                Отмена
+              </button>
+              <button 
+                className={`${styles.button} ${styles.buttonDanger}`}
+                onClick={handleBulkDelete}
+                disabled={isProcessing}
+                autoFocus
+              >
+                {isProcessing ? 'Удаление...' : 'Удалить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Delete Confirmation Modal */}
+      {deletingRequirement && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modal}>
+            <h3>Удалить требование?</h3>
+            <p style={{ color: '#6b7280', margin: '16px 0' }}>
+              Вы уверены, что хотите удалить требование "{deletingRequirement.title}"?
+              Это действие нельзя отменить.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button 
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => setDeletingRequirement(null)}
+                disabled={isProcessing}
+              >
+                Отмена
+              </button>
+              <button 
+                className={`${styles.button} ${styles.buttonDanger}`}
+                onClick={confirmDeleteRequirement}
+                disabled={isProcessing}
+                autoFocus
+              >
+                {isProcessing ? 'Удаление...' : 'Удалить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

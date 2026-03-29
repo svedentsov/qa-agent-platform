@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -94,6 +95,24 @@ public class RequirementService {
         return requirementRepository.findById(id)
                 .flatMap(requirement -> {
                     requirement.reject();
+                    return requirementRepository.save(requirement);
+                })
+                .map(this::toDTO);
+    }
+
+    /**
+     * Обновляет требование.
+     */
+    @Transactional
+    public Mono<RequirementDto> updateRequirement(UUID id, RequirementDto dto, String updatedBy) {
+        return requirementRepository.findById(id)
+                .flatMap(requirement -> {
+                    requirement.setTitle(dto.title());
+                    requirement.setDescription(dto.description());
+                    requirement.setType(Requirement.RequirementType.valueOf(dto.type()));
+                    requirement.setPriority(Requirement.RequirementPriority.valueOf(dto.priority()));
+                    requirement.setUpdatedBy(updatedBy);
+                    requirement.setUpdatedAt(OffsetDateTime.now());
                     return requirementRepository.save(requirement);
                 })
                 .map(this::toDTO);

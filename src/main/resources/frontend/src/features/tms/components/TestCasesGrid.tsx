@@ -318,6 +318,12 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                             }
                                             onEdit(tc);
                                         }}
+                                        onMouseDown={(e) => {
+                                            // Предотвращаем autoscroll при нажатии колесика
+                                            if (e.button === 1) {
+                                                e.preventDefault();
+                                            }
+                                        }}
                                         onAuxClick={(e) => {
                                             // Нажатие колесика мыши (button === 1) - открываем в новой вкладке
                                             if (e.button === 1) {

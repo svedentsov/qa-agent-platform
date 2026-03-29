@@ -13,13 +13,15 @@ interface RequirementImportModalProps {
   onClose: () => void;
   projectId: string;
   onImportComplete?: () => void;
+  onExtractStart?: () => void;
 }
 
 export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
   isOpen,
   onClose,
   projectId,
-  onImportComplete
+  onImportComplete,
+  onExtractStart
 }) => {
   const queryClient = useQueryClient();
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
@@ -64,8 +66,10 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
     onSuccess: () => {
       toast.success('Извлечение требований запущено');
       queryClient.invalidateQueries({ queryKey: ['projectRequirements', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['requirements', projectId] });
       queryClient.invalidateQueries({ queryKey: ['traceabilityMatrix', projectId] });
       queryClient.invalidateQueries({ queryKey: ['coverageStats', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['requirementLinks', projectId] });
       onImportComplete?.();
       onClose();
     },
@@ -81,52 +85,64 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
       return;
     }
 
-    setIsExtracting(true);
+    // Сохраняем выбранные элементы перед закрытием
+    const pagesToProcess = selectedPageIds.map(pageId => 
+      availablePages.find((p: any) => p.id === pageId)
+    ).filter(Boolean);
+    
+    const filesToProcess = selectedFileIds.map(fileId => 
+      availableFiles.find((f: any) => f.id === fileId)
+    ).filter(Boolean);
 
-    // Process each selected page
-    for (const pageId of selectedPageIds) {
-      const page = availablePages.find((p: any) => p.id === pageId);
-      if (page) {
-        const request: ExtractRequest = {
-          projectId,
-          documentTitle: page.title,
-          documentContent: page.content || '',
-          sourceType: 'KNOWLEDGE_BASE',
-          sourceId: pageId,
-          sourceReference: page.title
-        };
-        try {
-          await extractMutation.mutateAsync(request);
-        } catch (e) {
-          console.error('Failed to extract from page:', pageId, e);
-        }
-      }
-    }
-
-    // Process each selected file - need to fetch content first
-    for (const fileId of selectedFileIds) {
-      const file = availableFiles.find((f: any) => f.id === fileId);
-      if (file) {
-        const request: ExtractRequest = {
-          projectId,
-          documentTitle: file.fileName || file.title || 'Untitled',
-          documentContent: '', // File content will be processed on backend
-          sourceType: 'FILE',
-          sourceId: fileId,
-          sourceReference: file.fileName || file.title
-        };
-        try {
-          await extractMutation.mutateAsync(request);
-        } catch (e) {
-          console.error('Failed to extract from file:', fileId, e);
-        }
-      }
-    }
-
-    setIsExtracting(false);
-    toast.success('Извлечение требований завершено');
-    onImportComplete?.();
+    // Закрываем модальное окно и уведомляем о начале извлечения
+    onExtractStart?.();
     onClose();
+
+    // Запускаем извлечение в фоне
+    const processExtraction = async () => {
+      // Process each selected page
+      for (const page of pagesToProcess) {
+        if (page) {
+          const request: ExtractRequest = {
+            projectId,
+            documentTitle: page.title,
+            documentContent: page.content || '',
+            sourceType: 'KNOWLEDGE_BASE',
+            sourceId: page.id,
+            sourceReference: page.title
+          };
+          try {
+            await extractMutation.mutateAsync(request);
+          } catch (e) {
+            console.error('Failed to extract from page:', page.id, e);
+          }
+        }
+      }
+
+      // Process each selected file
+      for (const file of filesToProcess) {
+        if (file) {
+          const request: ExtractRequest = {
+            projectId,
+            documentTitle: file.fileName || file.title || 'Untitled',
+            documentContent: '', // File content will be processed on backend
+            sourceType: 'FILE',
+            sourceId: file.id,
+            sourceReference: file.fileName || file.title
+          };
+          try {
+            await extractMutation.mutateAsync(request);
+          } catch (e) {
+            console.error('Failed to extract from file:', file.id, e);
+          }
+        }
+      }
+
+      toast.success('Извлечение требований завершено');
+      onImportComplete?.();
+    };
+
+    processExtraction();
   };
 
   const handleClose = () => {

@@ -46,11 +46,9 @@ public class PipelineEventStreamController {
         log.info("Client subscribed to execution stream: {}", executionId);
 
         return eventService.getEventStream(executionId)
-                .doOnNext(event -> log.debug("SSE event sent: {} for execution {}",
-                        event.type(), executionId))
+                .doOnNext(event -> log.debug("SSE event sent: {} for execution {}", event.type(), executionId))
                 .doOnComplete(() -> log.info("Execution stream completed: {}", executionId))
-                .doOnError(e -> log.error("Execution stream error: {} - {}",
-                        executionId, e.getMessage()));
+                .doOnError(e -> log.error("Execution stream error: {} - {}", executionId, e.getMessage()));
     }
 
     /**
@@ -65,8 +63,7 @@ public class PipelineEventStreamController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "SSE поток всех событий пайплайнов",
-            description = "Возвращает все события пайплайнов пользователя в реальном времени. " +
-                    "EventSource не поддерживает заголовки, используйте query parameter ?userName=xxx")
+            description = "Возвращает все события пайплайнов пользователя в реальном времени. EventSource не поддерживает заголовки, используйте query parameter ?userName=xxx")
     public Flux<PipelineExecutionEvent> streamUserEvents(
             @Parameter(description = "Имя пользователя (можно передать через query parameter)")
             @RequestParam(value = "userName", required = false) String userNameParam,
@@ -74,17 +71,14 @@ public class PipelineEventStreamController {
             @RequestHeader(value = "X-User-Name", required = false) String userNameHeader) {
 
         // Приоритет: query parameter > header > default
-        String userName = userNameParam != null ? userNameParam :
-                userNameHeader != null ? userNameHeader : "system";
+        String userName = userNameParam != null ? userNameParam : userNameHeader != null ? userNameHeader : "system";
 
         log.info("User '{}' subscribed to all pipeline events stream", userName);
 
         return eventService.getUserEventStream(userName)
-                .doOnNext(event -> log.debug("SSE user event sent: {} to user {}",
-                        event.type(), userName))
+                .doOnNext(event -> log.debug("SSE user event sent: {} to user {}", event.type(), userName))
                 .doOnCancel(() -> log.info("User '{}' unsubscribed from events stream", userName))
-                .doOnError(e -> log.error("User event stream error for '{}': {}",
-                        userName, e.getMessage()));
+                .doOnError(e -> log.error("User event stream error for '{}': {}", userName, e.getMessage()));
     }
 
     /**

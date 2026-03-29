@@ -18,7 +18,7 @@ export const SidebarHeader: FC = () => {
                     <Bot className={styles.logoIcon} />
                 </div>
                 <div className={styles.infoBox}>
-                    <span className={styles.projectName}>AI Agent Platform</span>
+                    <span className={styles.projectName}>QA Agent Platform</span>
                     <span className={styles.projectPlan}>v1.1.2</span>
                 </div>
             </a>

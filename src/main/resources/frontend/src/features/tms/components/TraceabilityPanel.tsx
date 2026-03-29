@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   ExternalLink, 
@@ -9,11 +9,17 @@ import {
   Plus,
   Link2,
   BookOpen,
-  AlertTriangle
+  AlertTriangle,
+  Sparkles,
+  RefreshCw,
+  X,
+  BarChart3,
+  FileSearch,
+  MessageSquare
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
-import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel } from '../api/traceabilityApi';
+import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel, evaluateLinkConfidence, updateLinkConfidence, LinkConfidenceResult } from '../api/traceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
 import { SourceAttachModal } from './SourceAttachModal';
 import styles from './shared/SourceTraceability.module.css';
@@ -67,6 +73,82 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
       toast.error(`Ошибка удаления: ${error.message}`);
     }
   });
+
+  // Состояние для оценки уверенности
+  const [evaluatingLinkId, setEvaluatingLinkId] = useState<string | null>(null);
+  const [evaluationResults, setEvaluationResults] = useState<Map<string, LinkConfidenceResult>>(new Map());
+  const [showEvaluationModal, setShowEvaluationModal] = useState(false);
+  const [selectedEvaluation, setSelectedEvaluation] = useState<LinkConfidenceResult | null>(null);
+
+  // Восстановление результатов оценки из данных связи при загрузке
+  useEffect(() => {
+    if (links && links.length > 0) {
+      const results = new Map<string, LinkConfidenceResult>();
+      links.forEach(link => {
+        // Если у связи есть context (проведена оценка), восстанавливаем результат
+        // Проверяем наличие context, а не значение confidence (0% тоже валидная оценка)
+        if (link.context) {
+          results.set(link.id, {
+            linkId: link.id,
+            confidence: link.confidence ?? 0,
+            suggestedLinkType: link.context.suggestedLinkType || 'RELATED',
+            reason: link.context.reason || 'Оценка загружена из базы данных',
+            evidence: link.context.evidence || null
+          });
+        }
+      });
+      setEvaluationResults(results);
+    }
+  }, [links]);
+
+  // Оценка уверенности связи
+  const handleEvaluateConfidence = async (linkId: string) => {
+    setEvaluatingLinkId(linkId);
+    try {
+      const result = await evaluateLinkConfidence(linkId);
+      // Сохраняем результат в Map
+      setEvaluationResults(prev => new Map(prev).set(linkId, result));
+      // Показываем модальное окно с результатом
+      setSelectedEvaluation(result);
+      setShowEvaluationModal(true);
+      // Обновляем данные
+      queryClient.invalidateQueries({ queryKey: ['traceability', 'test-case', testCaseId] });
+    } catch (error) {
+      toast.error('Ошибка оценки уверенности');
+    } finally {
+      setEvaluatingLinkId(null);
+    }
+  };
+
+  // Открыть модальное окно с результатом оценки
+  const handleShowEvaluation = (linkId: string) => {
+    const result = evaluationResults.get(linkId);
+    if (result) {
+      setSelectedEvaluation(result);
+      setShowEvaluationModal(true);
+    }
+  };
+
+  // Получить цвет уверенности
+  const getConfidenceColor = (confidence: number) => {
+    if (confidence >= 0.7) return '#10b981'; // зелёный
+    if (confidence >= 0.4) return '#f59e0b'; // жёлтый
+    return '#ef4444'; // красный
+  };
+
+  // Получить метку типа связи на русском
+  const getLinkTypeLabelRu = (linkType: string) => {
+    const labels: Record<string, string> = {
+      'COVERS': 'Покрывает',
+      'VALIDATES': 'Проверяет',
+      'DERIVED_FROM': 'Создан на основе',
+      'REFERENCES': 'Ссылается на',
+      'RELATED_TO': 'Связан с',
+      'PARTIALLY_COVERS': 'Частично покрывает',
+      'NONE': 'Нет связи'
+    };
+    return labels[linkType] || linkType;
+  };
 
   // Обработчик удаления связи
   const handleDeleteLink = (link: TraceabilityLinkDto) => {
@@ -215,37 +297,92 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                     </div>
                   </div>
                   
-                  <div className={styles.actions}>
-                    {link.document?.sourceUrl && (
-                      <a
-                        href={link.document.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.actionBtn}
-                        title="Открыть оригинал"
-                      >
-                        <ExternalLink size={14} />
-                      </a>
+                  {/* Правая часть: уверенность + кнопки */}
+                  <div className={styles.cardActions}>
+                    {/* Отображение уверенности - показываем если есть context (проведена оценка) */}
+                    {link.context && link.confidence !== undefined && (
+                      <div className={styles.confidenceDisplay} title={`Уверенность: ${Math.round(link.confidence * 100)}%`}>
+                        <div 
+                          className={styles.confidenceMiniBar}
+                          style={{ 
+                            backgroundColor: link.confidence >= 0.7 ? '#10b981' : link.confidence >= 0.4 ? '#f59e0b' : '#ef4444'
+                          }}
+                        />
+                        <span className={styles.confidenceMiniValue}>{Math.round(link.confidence * 100)}%</span>
+                      </div>
                     )}
                     
-                    {link.document?.sourceSystem === 'KNOWLEDGE_BASE' && link.document.id && (
+                    <div className={styles.actions}>
+                      {/* Кнопка оценки уверенности / просмотра отчёта */}
+                      {evaluationResults.has(link.id) ? (
+                        <>
+                          <button
+                            className={styles.actionBtn}
+                            onClick={() => handleShowEvaluation(link.id)}
+                            title="Просмотреть отчёт об оценке"
+                            style={{ color: '#10b981', borderColor: '#10b98140' }}
+                                          >
+                            <BarChart3 size={14} />
+                          </button>
+                          <button
+                            className={styles.actionBtn}
+                            onClick={() => handleEvaluateConfidence(link.id)}
+                            disabled={evaluatingLinkId === link.id}
+                            title="Переоценить уверенность связи"
+                          >
+                            {evaluatingLinkId === link.id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <RefreshCw size={14} />
+                            )}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          className={styles.actionBtn}
+                          onClick={() => handleEvaluateConfidence(link.id)}
+                          disabled={evaluatingLinkId === link.id}
+                          title="Оценить уверенность связи"
+                        >
+                          {evaluatingLinkId === link.id ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <Sparkles size={14} />
+                          )}
+                        </button>
+                      )}
+                      
+                      {link.document?.sourceUrl && (
+                        <a
+                          href={link.document.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={styles.actionBtn}
+                          title="Открыть оригинал"
+                        >
+                          <ExternalLink size={14} />
+                        </a>
+                      )}
+                      
+                      {link.document?.sourceSystem === 'KNOWLEDGE_BASE' && link.document.id && (
+                        <button
+                          className={styles.actionBtn}
+                          onClick={() => navigate(`/knowledge/${link.document.id}`)}
+                          title="Открыть в Базе знаний"
+                        >
+                          <BookOpen size={14} />
+                        </button>
+                      )}
+                      
                       <button
-                        className={styles.actionBtn}
-                        onClick={() => navigate(`/knowledge/${link.targetEntityId}`)}
-                        title="Открыть в Базе знаний"
+                        className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
+                        onClick={() => handleDeleteLink(link)}
+                        disabled={deleteMutation.isPending}
+                        title="Удалить связь"
                       >
-                        <BookOpen size={14} />
+                        <Trash2 size={14} />
                       </button>
-                    )}
-                    
-                    <button
-                      className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                      onClick={() => handleDeleteLink(link)}
-                      disabled={deleteMutation.isPending}
-                      title="Удалить связь"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    </div>
                   </div>
                   
                   {/* Индикатор силы связи */}
@@ -284,6 +421,101 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         allowKnowledge
         allowFiles
       />
+
+      {/* Модальное окно отчёта об оценке связи */}
+      {showEvaluationModal && selectedEvaluation && (
+        <div className={styles.modalOverlay} onClick={() => setShowEvaluationModal(false)}>
+          <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <div className={styles.modalTitleRow}>
+                <BarChart3 size={20} />
+                <h3 className={styles.modalTitle}>Отчёт об оценке связи</h3>
+              </div>
+              <button 
+                className={styles.closeBtn}
+                onClick={() => setShowEvaluationModal(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            
+            <div className={styles.modalBody}>
+              {/* Уверенность */}
+              <div className={styles.evaluationSection}>
+                <div className={styles.evaluationLabel}>
+                  <BarChart3 size={16} />
+                  Уверенность связи
+                </div>
+                <div className={styles.confidenceRow}>
+                  <div className={styles.confidenceBarLarge}>
+                    <div 
+                      className={styles.confidenceFill}
+                      style={{ 
+                        width: `${selectedEvaluation.confidence * 100}%`,
+                        backgroundColor: getConfidenceColor(selectedEvaluation.confidence)
+                      }}
+                    />
+                  </div>
+                  <span 
+                    className={styles.confidenceValueLarge}
+                    style={{ color: getConfidenceColor(selectedEvaluation.confidence) }}
+                  >
+                    {Math.round(selectedEvaluation.confidence * 100)}%
+                  </span>
+                </div>
+              </div>
+
+              {/* Предложенный тип связи */}
+              <div className={styles.evaluationSection}>
+                <div className={styles.evaluationLabel}>
+                  <Link2 size={16} />
+                  Предложенный тип связи
+                </div>
+                <div className={styles.linkTypeBadge}>
+                  {getLinkTypeLabelRu(selectedEvaluation.suggestedLinkType)}
+                </div>
+              </div>
+
+              {/* Обоснование */}
+              {selectedEvaluation.reason && (
+                <div className={styles.evaluationSection}>
+                  <div className={styles.evaluationLabel}>
+                    <MessageSquare size={16} />
+                    Обоснование
+                  </div>
+                  <div className={styles.evaluationText}>
+                    {selectedEvaluation.reason}
+                  </div>
+                </div>
+              )}
+
+              {/* Релевантные фрагменты */}
+              {selectedEvaluation.evidence && (
+                <div className={styles.evaluationSection}>
+                  <div className={styles.evaluationLabel}>
+                    <FileSearch size={16} />
+                    Релевантные фрагменты
+                  </div>
+                  <div className={styles.evidenceBlock}>
+                    <blockquote className={styles.evidenceQuote}>
+                      "{selectedEvaluation.evidence}"
+                    </blockquote>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className={styles.modalFooter}>
+              <button 
+                className={styles.cancelBtn}
+                onClick={() => setShowEvaluationModal(false)}
+              >
+                Закрыть
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

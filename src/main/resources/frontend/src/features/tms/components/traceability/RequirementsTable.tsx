@@ -10,7 +10,34 @@ import {
   TitleCell,
 } from '../../../../components/table';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
+import { naturalSortCompare } from '../../../../utils/formatters';
 import styles from './styles/Traceability.module.css';
+
+// Функции для перевода типа и приоритета на русский
+const getRequirementTypeLabel = (type: string | undefined): string => {
+  switch (type) {
+    case 'FUNCTIONAL': return 'Функциональный';
+    case 'NON_FUNCTIONAL': return 'Нефункциональный';
+    case 'BUSINESS_RULE': return 'Бизнес-правило';
+    case 'CONSTRAINT': return 'Ограничение';
+    case 'SECURITY': return 'Безопасность';
+    case 'PERFORMANCE': return 'Производительность';
+    case 'USABILITY': return 'Юзабилити';
+    case 'AVAILABILITY': return 'Доступность';
+    default: return type || '—';
+  }
+};
+
+const getRequirementPriorityLabel = (priority: string | undefined): string => {
+  switch (priority) {
+    case 'CRITICAL': return 'Критический';
+    case 'HIGH': return 'Высокий';
+    case 'MEDIUM': return 'Средний';
+    case 'LOW': return 'Низкий';
+    case 'OPTIONAL': return 'Опциональный';
+    default: return priority || 'Средний';
+  }
+};
 
 interface RequirementsTableProps {
   requirements: RequirementDto[];
@@ -25,6 +52,14 @@ interface RequirementsTableProps {
   onEdit?: (requirement: RequirementDto) => void;
   onApprove?: (id: string) => void;
   onReject?: (id: string) => void;
+  onClone?: (requirement: RequirementDto) => void;
+  onDelete?: (requirement: RequirementDto) => void;
+  onBulkClone?: (requirements: RequirementDto[]) => void;
+  onBulkDelete?: (requirements: RequirementDto[]) => void;
+  /** ID требований, для которых открыта панель деталей (выделяются синей рамкой) */
+  detailingIds?: Set<string>;
+  /** Callback при изменении отсортированного списка */
+  onSortedRequirementsChange?: (sortedRequirements: RequirementDto[]) => void;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<RequirementDto>[] = [
@@ -52,6 +87,12 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   onEdit,
   onApprove,
   onReject,
+  onClone,
+  onDelete,
+  onBulkClone,
+  onBulkDelete,
+  detailingIds,
+  onSortedRequirementsChange,
 }) => {
   const requirementIds = requirements.map(r => r.id);
 
@@ -90,7 +131,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   const handleSort = useCallback((field: string) => {
     setSortState(prev => ({
       field,
-      desc: prev.field === field ? !prev.desc : true,
+      desc: prev.field === field ? !prev.desc : false,
     }));
   }, []);
 
@@ -118,9 +159,15 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
           valB = b[sortState.field as keyof RequirementDto];
       }
 
+      // Handle string comparison with natural sort (English first, then Russian)
       if (typeof valA === 'string' && typeof valB === 'string') {
-        valA = valA.toLowerCase();
-        valB = valB.toLowerCase();
+        const result = naturalSortCompare(valA, valB);
+        return sortState.desc ? -result : result;
+      }
+
+      // Handle numeric comparison
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return sortState.desc ? valB - valA : valA - valB;
       }
 
       if (valA < valB) return sortState.desc ? 1 : -1;
@@ -128,6 +175,11 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
       return 0;
     });
   }, [requirements, sortState, coverageScores, linksMap]);
+
+  // Уведомляем родительский компонент об изменении отсортированного списка
+  React.useEffect(() => {
+    onSortedRequirementsChange?.(sortedRequirements);
+  }, [sortedRequirements, onSortedRequirementsChange]);
 
   // Колонки с рендерерами
   const columnsWithRenderers = useMemo((): ColumnDef<RequirementDto>[] => {
@@ -150,14 +202,14 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
             case 'type':
               return (
                 <span className={styles.typeBadge}>
-                  {req.type || '—'}
+                  {getRequirementTypeLabel(req.type)}
                 </span>
               );
 
             case 'priority':
               return (
                 <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
-                  {req.priority || 'MEDIUM'}
+                  {getRequirementPriorityLabel(req.priority)}
                 </span>
               );
 
@@ -227,6 +279,12 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
       onSort={handleSort}
       columnSettings={columnSettings}
       emptyMessage="Требования не найдены"
+      onEdit={onEdit}
+      onClone={onClone}
+      onDelete={onDelete}
+      onBulkClone={onBulkClone}
+      onBulkDelete={onBulkDelete}
+      detailingIds={detailingIds}
     />
   );
 };

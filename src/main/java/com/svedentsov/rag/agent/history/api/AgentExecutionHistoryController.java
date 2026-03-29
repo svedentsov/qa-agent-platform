@@ -97,4 +97,17 @@ public class AgentExecutionHistoryController {
         return historyService.getExecutionsBetween(start, end, limit)
                 .map(AgentExecutionHistoryDto::fromEntity);
     }
+
+    @GetMapping("/test-case/{testCaseId}")
+    @Operation(summary = "Получить историю запусков для конкретного тест-кейса")
+    public Flux<AgentExecutionHistoryDto> getTestCaseHistory(
+            @Parameter(description = "ID тест-кейса")
+            @PathVariable UUID testCaseId,
+            @Parameter(description = "Номер страницы (начиная с 0)")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Размер страницы")
+            @RequestParam(defaultValue = "20") int size) {
+        return historyService.getTestCaseHistory(testCaseId)
+                .map(AgentExecutionHistoryDto::fromEntity);
+    }
 }

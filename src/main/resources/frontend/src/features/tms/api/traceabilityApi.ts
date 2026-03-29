@@ -41,6 +41,13 @@ export interface TraceabilityLinkDto {
   createdAt: string;
   createdBy: string;
   document?: DocumentInfo | null;
+  context?: EvaluationContext | null;
+}
+
+export interface EvaluationContext {
+  suggestedLinkType: string;
+  reason: string;
+  evidence: string | null;
 }
 
 export interface DocumentInfo {
@@ -260,4 +267,38 @@ export function getSourceSystemLabel(sourceSystem: string): string {
     EXTERNAL_API: 'Внешний API'
   };
   return labels[sourceSystem] || sourceSystem;
+}
+
+/**
+ * Результат оценки уверенности связи
+ */
+export interface LinkConfidenceResult {
+  linkId: string;
+  confidence: number;
+  suggestedLinkType: string;
+  reason: string;
+  evidence: string | null;
+}
+
+/**
+ * Оценить уверенность связи с помощью AI
+ */
+export async function evaluateLinkConfidence(linkId: string): Promise<LinkConfidenceResult> {
+  const response = await api.post(`${BASE_URL}/links/${linkId}/evaluate`);
+  return response.data;
+}
+
+/**
+ * Обновить уверенность связи
+ */
+export async function updateLinkConfidence(
+  linkId: string, 
+  confidence: number, 
+  reason?: string
+): Promise<TraceabilityLinkDto> {
+  const url = reason 
+    ? `${BASE_URL}/links/${linkId}/confidence?confidence=${confidence}&reason=${encodeURIComponent(reason)}`
+    : `${BASE_URL}/links/${linkId}/confidence?confidence=${confidence}`;
+  const response = await api.patch(url);
+  return response.data;
 }

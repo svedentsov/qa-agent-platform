@@ -3,6 +3,32 @@ import { RequirementDto, RequirementLinkDto } from '../../api/requirementsApi';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import styles from './styles/Traceability.module.css';
 
+// Функции для перевода типа и приоритета на русский
+const getRequirementTypeLabel = (type: string | undefined): string => {
+  switch (type) {
+    case 'FUNCTIONAL': return 'Функциональный';
+    case 'NON_FUNCTIONAL': return 'Нефункциональный';
+    case 'BUSINESS_RULE': return 'Бизнес-правило';
+    case 'CONSTRAINT': return 'Ограничение';
+    case 'SECURITY': return 'Безопасность';
+    case 'PERFORMANCE': return 'Производительность';
+    case 'USABILITY': return 'Юзабилити';
+    case 'AVAILABILITY': return 'Доступность';
+    default: return type || '—';
+  }
+};
+
+const getRequirementPriorityLabel = (priority: string | undefined): string => {
+  switch (priority) {
+    case 'CRITICAL': return 'Критический';
+    case 'HIGH': return 'Высокий';
+    case 'MEDIUM': return 'Средний';
+    case 'LOW': return 'Низкий';
+    case 'OPTIONAL': return 'Опциональный';
+    default: return priority || 'Средний';
+  }
+};
+
 interface RequirementsGridProps {
   requirements: RequirementDto[];
   linksMap: Record<string, RequirementLinkDto[]>;
@@ -78,12 +104,12 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
 
             <div className={styles.cardMeta}>
               <span className={styles.metaItem}>
-                <span className={styles.metaLabel}>Тип:</span> {req.type || '—'}
+                <span className={styles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
               </span>
               <span className={styles.metaItem}>
                 <span className={styles.metaLabel}>Приоритет:</span>{' '}
                 <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
-                  {req.priority || 'MEDIUM'}
+                  {getRequirementPriorityLabel(req.priority)}
                 </span>
               </span>
             </div>

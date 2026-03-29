@@ -49,6 +49,148 @@ export const formatChatDateSmart = (dateString: string | undefined): string => {
 
 export const formatStopwatchTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
 
+/**
+ * Определяет тип языка для строки: 'en' - английский, 'ru' - русский, 'other' - прочее
+ * Основывается на первой букве в строке
+ */
+const getStringLanguageType = (str: string): 'en' | 'ru' | 'other' => {
+  for (let i = 0; i < str.length; i++) {
+    const code = str.charCodeAt(i);
+    // Английские буквы (A-Z, a-z)
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+      return 'en';
+    }
+    // Русские буквы (А-Я, а-я, включая ё/Ё)
+    if ((code >= 1040 && code <= 1103) || code === 1025 || code === 1105) {
+      return 'ru';
+    }
+  }
+  return 'other';
+};
+
+/**
+ * Натуральная сортировка строк: сначала английские, затем русские символы
+ * Поддерживает правильную сортировку чисел в строках (Test 2 < Test 10)
+ * @param a - первая строка
+ * @param b - вторая строка
+ * @returns число для сортировки
+ */
+export const naturalSortCompare = (a: string, b: string): number => {
+  // Сначала определяем язык строки по первой букве
+  const langA = getStringLanguageType(a);
+  const langB = getStringLanguageType(b);
+
+  // Приоритет: en (0) < other (1) < ru (2)
+  const langPriority = { en: 0, other: 1, ru: 2 };
+  const priorityA = langPriority[langA];
+  const priorityB = langPriority[langB];
+
+  // Если языки разные - сортируем по приоритету
+  if (priorityA !== priorityB) {
+    return priorityA - priorityB;
+  }
+
+  // Функция для определения "веса" символа (англ. < рус.)
+  const getCharWeight = (char: string): number => {
+    const code = char.charCodeAt(0);
+    // Английские буквы (A-Z, a-z)
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+      return 0;
+    }
+    // Русские буквы (А-Я, а-я, включая ё/Ё)
+    if ((code >= 1040 && code <= 1103) || code === 1025 || code === 1105) {
+      return 1;
+    }
+    // Остальные символы (цифры, знаки)
+    return 0;
+  };
+
+  // Разбиваем строки на сегменты (числа и текст)
+  const segmentize = (str: string): Array<{ type: 'num' | 'str'; value: string | number }> => {
+    const segments: Array<{ type: 'num' | 'str'; value: string | number }> = [];
+    let current = '';
+    let isNumber = false;
+
+    for (let i = 0; i < str.length; i++) {
+      const char = str[i];
+      const charIsDigit = /\d/.test(char);
+
+      if (i === 0) {
+        current = char;
+        isNumber = charIsDigit;
+      } else if (charIsDigit === isNumber) {
+        current += char;
+      } else {
+        segments.push({
+          type: isNumber ? 'num' : 'str',
+          value: isNumber ? parseInt(current, 10) : current.toLowerCase(),
+        });
+        current = char;
+        isNumber = charIsDigit;
+      }
+    }
+    if (current) {
+      segments.push({
+        type: isNumber ? 'num' : 'str',
+        value: isNumber ? parseInt(current, 10) : current.toLowerCase(),
+      });
+    }
+    return segments;
+  };
+
+  const segmentsA = segmentize(a);
+  const segmentsB = segmentize(b);
+
+  const maxLen = Math.max(segmentsA.length, segmentsB.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const segA = segmentsA[i];
+    const segB = segmentsB[i];
+
+    // Если один из сегментов закончился
+    if (!segA) return -1;
+    if (!segB) return 1;
+
+    // Числа сравниваем численно
+    if (segA.type === 'num' && segB.type === 'num') {
+      if (segA.value < segB.value) return -1;
+      if (segA.value > segB.value) return 1;
+      continue;
+    }
+
+    // Если один числовой, а другой строковый - число идёт раньше
+    if (segA.type === 'num' && segB.type === 'str') return -1;
+    if (segA.type === 'str' && segB.type === 'num') return 1;
+
+    // Оба строковые - сравниваем посимвольно с учётом языка
+    const strA = segA.value as string;
+    const strB = segB.value as string;
+    const maxCharLen = Math.max(strA.length, strB.length);
+
+    for (let j = 0; j < maxCharLen; j++) {
+      const charA = strA[j] || '';
+      const charB = strB[j] || '';
+
+      if (!charA) return -1;
+      if (!charB) return 1;
+
+      const weightA = getCharWeight(charA);
+      const weightB = getCharWeight(charB);
+
+      // Сначала сравниваем по "весу" (англ. < рус.)
+      if (weightA !== weightB) {
+        return weightA - weightB;
+      }
+
+      // Внутри одной группы сравниваем обычным образом
+      if (charA < charB) return -1;
+      if (charA > charB) return 1;
+    }
+  }
+
+  return 0;
+};
+
 export const cleanLlmResponse = (text: string): string => {
   if (!text) return '';
   const trimmed = text.trim();

@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import React, { FC, useCallback } from 'react';
 import { ArrowLeft, Save, Loader2 } from 'lucide-react';
 import styles from '../KnowledgeBase.module.css';
 
@@ -23,10 +23,15 @@ export const ItemEditor: FC<ItemEditorProps> = ({
     onSave,
     onCancel
 }) => {
+    const handleBack = useCallback(() => {
+        // Используем history.back() для корректной работы с историей браузера
+        window.history.back();
+    }, []);
+
     return (
         <div className={styles.editorContainer}>
             <div className={styles.editorHeader}>
-                <button className={styles.iconBtn} onClick={onCancel} title="Назад"><ArrowLeft size={20}/></button>
+                <button className={styles.iconBtn} onClick={handleBack} title="Назад"><ArrowLeft size={20}/></button>
                 <input
                     className={styles.titleInput}
                     value={title}

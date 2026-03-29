@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback, useState, useRef } from 'react';
 import { Settings } from 'lucide-react';
 import { DataTableProps, SortState } from './types';
+import { naturalSortCompare } from '../../utils/formatters';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
@@ -76,7 +77,7 @@ export const DataTable = <T,>({
       }
 
       if (typeof valA === 'string' && typeof valB === 'string') {
-        const comparison = valA.toLowerCase().localeCompare(valB.toLowerCase());
+        const comparison = naturalSortCompare(valA, valB);
         return activeSortState.desc ? -comparison : comparison;
       }
 

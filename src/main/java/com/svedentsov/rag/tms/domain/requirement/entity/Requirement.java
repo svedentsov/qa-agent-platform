@@ -155,7 +155,8 @@ public class Requirement {
         CONSTRAINT,       // Ограничение
         SECURITY,         // Требование безопасности
         PERFORMANCE,      // Требование производительности
-        USABILITY         // Требование удобства использования
+        USABILITY,        // Требование удобства использования
+        AVAILABILITY      // Требование доступности
     }
 
     /**

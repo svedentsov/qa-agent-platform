@@ -204,4 +204,27 @@ public class TraceabilityController {
             @PathVariable UUID entityId) {
         return traceabilityService.countLinks(EntityType.valueOf(entityType), entityId);
     }
+
+    // === Оценка уверенности ===
+
+    /**
+     * Оценить уверенность связи с помощью AI
+     */
+    @PostMapping("/links/{linkId}/evaluate")
+    public Mono<TraceabilityService.LinkConfidenceResult> evaluateLinkConfidence(
+            @PathVariable UUID linkId) {
+        return traceabilityService.evaluateLinkConfidence(linkId);
+    }
+
+    /**
+     * Обновить уверенность связи
+     */
+    @PatchMapping("/links/{linkId}/confidence")
+    public Mono<TraceabilityLinkDto> updateLinkConfidence(
+            @PathVariable UUID linkId,
+            @RequestParam Float confidence,
+            @RequestParam(required = false) String reason) {
+        return traceabilityService.updateLinkConfidence(linkId, confidence, reason != null ? reason : "Ручное обновление")
+                .map(TraceabilityLinkDto::from);
+    }
 }

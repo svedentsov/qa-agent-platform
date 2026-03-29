@@ -1,9 +1,12 @@
 package com.svedentsov.rag.tms.api.dto;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.rag.tms.domain.integration.entity.DocumentRegistry;
 import com.svedentsov.rag.tms.domain.integration.entity.TraceabilityLink;
+import io.r2dbc.postgresql.codec.Json;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -22,8 +25,12 @@ public record TraceabilityLinkDto(
         OffsetDateTime createdAt,
         String createdBy,
         // Информация о связанном документе (если есть)
-        DocumentInfo document
+        DocumentInfo document,
+        // Контекст оценки связи (reason, evidence, suggestedLinkType)
+        EvaluationContext context
 ) {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
     /**
      * Создать DTO из entity
      */
@@ -40,7 +47,8 @@ public record TraceabilityLinkDto(
                 link.getIsManual(),
                 link.getCreatedAt(),
                 link.getCreatedBy(),
-                null
+                null,
+                parseContext(link.getContext())
         );
     }
 
@@ -67,8 +75,34 @@ public record TraceabilityLinkDto(
                 link.getIsManual(),
                 link.getCreatedAt(),
                 link.getCreatedBy(),
-                docInfo
+                docInfo,
+                parseContext(link.getContext())
         );
+    }
+
+    /**
+     * Парсит JSON context в EvaluationContext
+     */
+    private static EvaluationContext parseContext(Json context) {
+        if (context == null) {
+            return null;
+        }
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> map = MAPPER.readValue(context.asString(), Map.class);
+            String suggestedLinkType = (String) map.get("suggestedLinkType");
+            String reason = (String) map.get("reason");
+            String evidence = (String) map.get("evidence");
+            // Возвращаем только если есть хотя бы одно непустое поле
+            if ((suggestedLinkType != null && !suggestedLinkType.isBlank()) ||
+                (reason != null && !reason.isBlank()) ||
+                (evidence != null && !evidence.isBlank())) {
+                return new EvaluationContext(suggestedLinkType, reason, evidence);
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -80,6 +114,16 @@ public record TraceabilityLinkDto(
             String documentType,
             String sourceSystem,
             String sourceUrl
+    ) {
+    }
+
+    /**
+     * Контекст оценки связи
+     */
+    public record EvaluationContext(
+            String suggestedLinkType,
+            String reason,
+            String evidence
     ) {
     }
 }

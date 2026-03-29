@@ -12,3 +12,4 @@ export { RequirementEditor } from './RequirementEditor';
 export { RequirementImportModal } from './RequirementImportModal';
 export { RequirementsTable } from './RequirementsTable';
 export { RequirementsGrid } from './RequirementsGrid';
+export { AiLinkSuggestionsModal } from './AiLinkSuggestionsModal';

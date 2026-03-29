@@ -17,6 +17,7 @@ import {
   EnrichmentStatus,
 } from '../../../../components/table';
 import { useTestCasesStore, SortField } from '../../useTestCasesStore';
+import { naturalSortCompare } from '../../../../utils/formatters';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../../api/testCaseApi';
 import { InlineEditableField } from '../InlineEditableField';
 import styles from '../../../../components/table/styles/Table.module.css';
@@ -201,10 +202,15 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
         valB = b.progress ?? 0;
       }
 
-      // Handle string comparison (case insensitive)
+      // Handle string comparison with natural sort (English first, then Russian)
       if (typeof valA === 'string' && typeof valB === 'string') {
-        valA = valA.toLowerCase();
-        valB = valB.toLowerCase();
+        const result = naturalSortCompare(valA, valB);
+        return storeSortDesc ? -result : result;
+      }
+
+      // Handle numeric comparison
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return storeSortDesc ? valB - valA : valA - valB;
       }
 
       if (valA < valB) return storeSortDesc ? 1 : -1;

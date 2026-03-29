@@ -11,7 +11,7 @@ import { TestPlansTab } from './TestPlansTab';
 import { SourceAttachModal } from './SourceAttachModal';
 import { TraceabilityPage, RequirementEditor, RequirementImportModal, TraceabilityGraph } from './traceability';
 import { getProjectRequirements, getRequirementLinks, RequirementDto, RequirementLinkDto } from '../api/requirementsApi';
-import { GitBranch, Plus } from 'lucide-react';
+import { GitBranch, Plus, Loader2 } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
 import { Heading, SectionHeader, Button, ToggleGroup } from '../../../components';
 import { TestingPageSkeleton } from './shared';
@@ -51,6 +51,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     const [isRequirementEditorOpen, setIsRequirementEditorOpen] = useState(false);
     const [isRequirementImportModalOpen, setIsRequirementImportModalOpen] = useState(false);
     const [isTraceabilityGraphOpen, setIsTraceabilityGraphOpen] = useState(false);
+    const [isExtractingRequirements, setIsExtractingRequirements] = useState(false);
     
     // Get initial tab from URL - defaults to 'list'
     const getInitialTab = (): TabType => {
@@ -270,6 +271,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                     <Button
                         variant="secondary"
                         onClick={() => setIsRequirementImportModalOpen(true)}
+                        disabled={isExtractingRequirements}
+                        icon={isExtractingRequirements ? <Loader2 size={16} className="spin" /> : undefined}
                     >
                         Импорт
                     </Button>
@@ -346,7 +349,11 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 isOpen={isRequirementImportModalOpen}
                 onClose={() => setIsRequirementImportModalOpen(false)}
                 projectId={projectId}
-                onImportComplete={() => setIsRequirementImportModalOpen(false)}
+                onExtractStart={() => setIsExtractingRequirements(true)}
+                onImportComplete={() => {
+                    setIsExtractingRequirements(false);
+                    setIsRequirementImportModalOpen(false);
+                }}
             />
 
             {/* Traceability Graph Modal */}
