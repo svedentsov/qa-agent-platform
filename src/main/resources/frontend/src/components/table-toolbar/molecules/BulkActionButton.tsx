@@ -12,10 +12,14 @@ export interface BulkActionButtonProps extends Omit<React.ButtonHTMLAttributes<H
     tooltipWithoutSelection?: string;
     /** Вариант кнопки */
     variant?: TableToolbarButtonVariant;
+    /** Состояние загрузки (анимированный бордер для AI) */
+    loading?: boolean;
     /** Кастомный tooltip (переопределяет автоматический) */
     tooltip?: string;
     /** Дополнительный класс */
     className?: string;
+    /** Принудительно активное состояние (независимо от selectedCount) */
+    forceActive?: boolean;
 }
 
 /**
@@ -37,12 +41,16 @@ export const BulkActionButton: React.FC<BulkActionButtonProps> = ({
     tooltipWithSelection,
     tooltipWithoutSelection,
     variant = 'default',
+    loading = false,
     tooltip,
     className,
     disabled,
+    forceActive = false,
     ...props
 }) => {
     const hasSelection = selectedCount > 0;
+    // Активное состояние: либо forceActive, либо есть выбор
+    const isActive = forceActive || hasSelection;
     
     // Формируем tooltip
     const computedTooltip = tooltip ?? (
@@ -51,14 +59,15 @@ export const BulkActionButton: React.FC<BulkActionButtonProps> = ({
             : tooltipWithoutSelection
     );
     
-    // Кнопка отключена если нет выбора или передан disabled
-    const isDisabled = !hasSelection || disabled;
+    // Кнопка отключена если не forceActive и нет выбора, или передан disabled
+    const isDisabled = (!forceActive && !hasSelection) || disabled;
 
     return (
         <TableToolbarButton
             icon={icon}
             variant={variant}
-            active={hasSelection}
+            active={isActive}
+            loading={loading}
             tooltip={computedTooltip}
             className={className}
             disabled={isDisabled}

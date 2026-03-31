@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   Search,
@@ -25,7 +25,10 @@ import {
   rejectRequirement,
   deleteRequirement,
   deleteLink,
-  createRequirement
+  createRequirement,
+  matchRequirements,
+  cancelMatchTask,
+  getMatchTaskStatus
 } from '../../api/requirementsApi';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import { LinkEditor } from './LinkEditor';
@@ -105,6 +108,74 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [sortedRequirements, setSortedRequirements] = useState<RequirementDto[]>([]);
+  const [isAiMatching, setIsAiMatching] = useState(false);
+  const [aiMatchingIds, setAiMatchingIds] = useState<Set<string>>(new Set());
+  const [currentTaskId, setCurrentTaskId] = useState<string | null>(null);
+  const [isRestoringTask, setIsRestoringTask] = useState(true); // Состояние восстановления задачи при загрузке
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Ключ для хранения состояния задачи в sessionStorage
+  const taskStorageKey = `requirementMatchingTask_${projectId}`;
+
+  // Сохранение состояния задачи в sessionStorage
+  const saveTaskToStorage = useCallback((taskId: string, requirementIds: string[]) => {
+    try {
+      sessionStorage.setItem(taskStorageKey, JSON.stringify({ taskId, requirementIds }));
+    } catch (e) {
+      console.error('Failed to save task to sessionStorage:', e);
+    }
+  }, [taskStorageKey]);
+
+  // Загрузка состояния задачи из sessionStorage
+  const loadTaskFromStorage = useCallback((): { taskId: string; requirementIds: string[] } | null => {
+    try {
+      const stored = sessionStorage.getItem(taskStorageKey);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+    } catch (e) {
+      console.error('Failed to load task from sessionStorage:', e);
+    }
+    return null;
+  }, [taskStorageKey]);
+
+  // Очистка состояния задачи из sessionStorage
+  const clearTaskFromStorage = useCallback(() => {
+    try {
+      sessionStorage.removeItem(taskStorageKey);
+    } catch (e) {
+      console.error('Failed to clear task from sessionStorage:', e);
+    }
+  }, [taskStorageKey]);
+
+  // Восстановление состояния задачи при загрузке страницы
+  useEffect(() => {
+    const restoreTask = async () => {
+      const storedTask = loadTaskFromStorage();
+      if (storedTask) {
+        try {
+          const statusResult = await getMatchTaskStatus(storedTask.taskId);
+          if (statusResult.status === 'RUNNING') {
+            // Задача всё ещё выполняется - восстанавливаем состояние
+            setIsAiMatching(true);
+            setAiMatchingIds(new Set(storedTask.requirementIds));
+            setCurrentTaskId(storedTask.taskId);
+          } else {
+            // Задача уже завершена - очищаем хранилище
+            clearTaskFromStorage();
+          }
+        } catch (error) {
+          // Если не удалось получить статус, очищаем хранилище
+          console.error('Failed to check task status:', error);
+          clearTaskFromStorage();
+        }
+      }
+      // В любом случае завершаем восстановление
+      setIsRestoringTask(false);
+    };
+
+    restoreTask();
+  }, [loadTaskFromStorage, clearTaskFromStorage]);
 
   // ==================== React Query Hooks ====================
   
@@ -307,13 +378,19 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     setSelectedIds,
   } = useTableSelection(requirementIds);
 
-  // ID требований с открытой панелью деталей (для выделения синей рамкой)
+  // ID требований с открытой панелью деталей (для выделения)
   const detailingIds = useMemo(() => {
+    const ids = new Set<string>();
     if (selectedRequirement) {
-      return new Set([selectedRequirement.id]);
+      ids.add(selectedRequirement.id);
     }
-    return new Set<string>();
+    return ids;
   }, [selectedRequirement]);
+
+  // ID требований в процессе AI-поиска (для пульсации)
+  const processingIds = useMemo(() => {
+    return new Set(aiMatchingIds);
+  }, [aiMatchingIds]);
 
   // Навигация между требованиями (использует отсортированный список из таблицы)
   const navigationInfo = useMemo(() => {
@@ -485,6 +562,74 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       setIsProcessing(false);
     }
   }, [selectedIds, clearSelection, refreshData]);
+
+  // AI поиск тестов для выбранных требований
+  const handleAiFindTests = useCallback(async () => {
+    // Если уже выполняется - отменяем
+    if (isAiMatching) {
+      // Сначала вызываем API отмены на бэкенде
+      if (currentTaskId) {
+        try {
+          await cancelMatchTask(currentTaskId);
+          console.log('Task cancelled:', currentTaskId);
+        } catch (error) {
+          console.error('Failed to cancel task:', error);
+        }
+      }
+      // Затем прерываем HTTP-соединение
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      setIsAiMatching(false);
+      setAiMatchingIds(new Set());
+      setCurrentTaskId(null);
+      abortControllerRef.current = null;
+      // Очищаем состояние из sessionStorage
+      clearTaskFromStorage();
+      return;
+    }
+    
+    if (selectedIds.size === 0) return;
+    
+    // Создаём новый AbortController для возможности отмены
+    abortControllerRef.current = new AbortController();
+    
+    setIsAiMatching(true);
+    
+    // Добавляем выбранные ID в aiMatchingIds для подсветки
+    const selectedIdSet = new Set(selectedIds);
+    setAiMatchingIds(selectedIdSet);
+    
+    try {
+      const result = await matchRequirements({
+        projectId,
+        requirementIds: Array.from(selectedIds),
+      }, abortControllerRef.current.signal);
+      
+      // Сохраняем taskId из ответа для возможности отмены
+      if (result.details && typeof result.details === 'object' && 'taskId' in result.details) {
+        const taskId = result.details.taskId as string;
+        setCurrentTaskId(taskId);
+        // Сохраняем состояние в sessionStorage для восстановления после обновления страницы
+        saveTaskToStorage(taskId, Array.from(selectedIds));
+      }
+      
+      // Обновляем данные
+      refreshData();
+    } catch (error) {
+      // Игнорируем ошибки отмены
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
+      console.error('Failed to find tests:', error);
+    } finally {
+      setIsAiMatching(false);
+      setAiMatchingIds(new Set());
+      abortControllerRef.current = null;
+      // Очищаем состояние из sessionStorage при завершении
+      clearTaskFromStorage();
+    }
+  }, [selectedIds, projectId, refreshData, isAiMatching, currentTaskId, saveTaskToStorage, clearTaskFromStorage]);
 
   const handleLinksUpdated = () => {
     refreshData();
@@ -714,6 +859,17 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onClick={() => setShowBulkDeleteConfirm(true)}
                   disabled={isProcessing}
                 />
+                <BulkActionButton
+                  icon={<Sparkles size={18} />}
+                  selectedCount={isAiMatching ? aiMatchingIds.size || 1 : selectedIds.size}
+                  tooltipWithSelection={isAiMatching ? "Остановить поиск" : "AI: Найти тесты для {count} требований"}
+                  tooltipWithoutSelection="Выберите требования для поиска тестов"
+                  variant="ai"
+                  loading={isAiMatching || isRestoringTask}
+                  forceActive={isAiMatching}
+                  onClick={handleAiFindTests}
+                  disabled={isRestoringTask}
+                />
               </div>
               <div className={styles.toolbarRight}>
                 <SearchInput
@@ -783,6 +939,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onBulkClone={handleCloneSelected}
                   onBulkDelete={() => setShowBulkDeleteConfirm(true)}
                   detailingIds={detailingIds}
+                  processingIds={processingIds}
                   onSortedRequirementsChange={setSortedRequirements}
                 />
               </div>
@@ -904,6 +1061,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           </div>
         </div>
       )}
+
     </div>
   );
 };

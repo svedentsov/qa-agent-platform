@@ -5,6 +5,7 @@ import com.svedentsov.rag.tms.api.dto.RequirementDto;
 import com.svedentsov.rag.tms.api.dto.RequirementLinkDto;
 import com.svedentsov.rag.tms.api.dto.TraceabilityMatrixDto;
 import com.svedentsov.rag.tms.domain.requirement.entity.Requirement;
+import com.svedentsov.rag.tms.domain.requirement.service.RequirementMatchingTaskService;
 import com.svedentsov.rag.tms.domain.requirement.service.RequirementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +33,7 @@ import java.util.UUID;
 public class RequirementController {
 
     private final RequirementService requirementService;
+    private final RequirementMatchingTaskService taskService;
 
     // ==================== Requirements CRUD ====================
 
@@ -141,6 +143,36 @@ public class RequirementController {
                 request.confidenceThreshold(),
                 request.maxLinks()
         );
+    }
+
+    @DeleteMapping("/match/{taskId}")
+    @Operation(summary = "Отменить задачу сопоставления требований")
+    public Mono<ResponseEntity<CancelResponse>> cancelMatchTask(
+            @PathVariable UUID taskId) {
+        boolean cancelled = taskService.cancelTask(taskId);
+        if (cancelled) {
+            return Mono.just(ResponseEntity.ok(new CancelResponse(true, "Задача отменена")));
+        }
+        return Mono.just(ResponseEntity.notFound().<CancelResponse>build());
+    }
+
+    @GetMapping("/match/{taskId}/status")
+    @Operation(summary = "Проверить статус задачи сопоставления требований")
+    public Mono<ResponseEntity<TaskStatusResponse>> getMatchTaskStatus(
+            @PathVariable UUID taskId) {
+        boolean active = taskService.isActive(taskId);
+        boolean cancelled = taskService.isCancelled(taskId);
+        
+        String status;
+        if (cancelled) {
+            status = "CANCELLED";
+        } else if (active) {
+            status = "RUNNING";
+        } else {
+            status = "COMPLETED";
+        }
+        
+        return Mono.just(ResponseEntity.ok(new TaskStatusResponse(taskId.toString(), status)));
     }
 
     @PostMapping("/{requirementId}/match-tests")
@@ -270,6 +302,18 @@ public class RequirementController {
     public record EvaluateLinkRequest(
             UUID requirementId,
             UUID testCaseId
+    ) {
+    }
+
+    public record CancelResponse(
+            boolean cancelled,
+            String message
+    ) {
+    }
+
+    public record TaskStatusResponse(
+            String taskId,
+            String status
     ) {
     }
 }

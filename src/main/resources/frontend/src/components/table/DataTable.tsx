@@ -34,6 +34,7 @@ export const DataTable = <T,>({
   emptyMessage = 'Данные не найдены',
   className = '',
   detailingIds,
+  processingIds,
 }: DataTableProps<T>) => {
   const activeSortState = sortState ?? { field: '', desc: true };
 
@@ -268,6 +269,7 @@ export const DataTable = <T,>({
                 renderActions={renderActions}
                 getItemId={getItemId}
                 isDetailing={detailingIds?.has(itemId)}
+                isProcessing={processingIds?.has(itemId)}
                 isDragSelecting={isDragSelecting}
                 onMouseDown={handleRowMouseDown(itemId)}
                 onMouseEnter={handleRowMouseEnter(itemId)}

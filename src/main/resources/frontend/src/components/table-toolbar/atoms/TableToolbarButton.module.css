@@ -106,6 +106,72 @@
     /* сохраняем стандартный hover */
 }
 
+/* AI - кнопка */
+.ai {
+    /* базовые стили */
+}
+
+.ai.active {
+    /* Активная AI кнопка с фиолетовым бордером */
+    border-color: #8b5cf6;
+    color: #8b5cf6;
+}
+
+.ai.active:hover:not(:disabled) {
+    background-color: #8b5cf620;
+    border-color: #a78bfa;
+    color: #a78bfa;
+}
+
+.ai.loading {
+    position: relative;
+    border: 1px solid #8b5cf6;
+    background: hsl(var(--card));
+    background-clip: padding-box;
+}
+
+.ai.loading::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: calc(var(--radius) + 1px);
+    background: conic-gradient(from 0deg, #8b5cf6, #ec4899, #06b6d4, #8b5cf6);
+    z-index: -1;
+    animation: spin-gradient 2s linear infinite;
+}
+
+.ai.loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    background: hsl(var(--card));
+    z-index: -1;
+}
+
+.ai.loading svg {
+    animation: pulse 1s ease-in-out infinite;
+    color: #8b5cf6;
+}
+
+@keyframes spin-gradient {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
 /* Размеры */
 
 /* Только иконка */

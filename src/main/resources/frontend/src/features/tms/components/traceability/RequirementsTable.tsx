@@ -56,8 +56,10 @@ interface RequirementsTableProps {
   onDelete?: (requirement: RequirementDto) => void;
   onBulkClone?: (requirements: RequirementDto[]) => void;
   onBulkDelete?: (requirements: RequirementDto[]) => void;
-  /** ID требований, для которых открыта панель деталей (выделяются синей рамкой) */
+  /** ID требований, для которых открыта панель деталей (выделяются) */
   detailingIds?: Set<string>;
+  /** ID требований в процессе AI-поиска (для пульсации) */
+  processingIds?: Set<string>;
   /** Callback при изменении отсортированного списка */
   onSortedRequirementsChange?: (sortedRequirements: RequirementDto[]) => void;
 }
@@ -92,6 +94,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   onBulkClone,
   onBulkDelete,
   detailingIds,
+  processingIds,
   onSortedRequirementsChange,
 }) => {
   const requirementIds = requirements.map(r => r.id);
@@ -285,6 +288,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
       onBulkClone={onBulkClone}
       onBulkDelete={onBulkDelete}
       detailingIds={detailingIds}
+      processingIds={processingIds}
     />
   );
 };

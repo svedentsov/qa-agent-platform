@@ -10,9 +10,9 @@ import com.svedentsov.rag.tms.domain.requirement.entity.Requirement;
 import com.svedentsov.rag.tms.domain.requirement.entity.RequirementTestCaseLink;
 import com.svedentsov.rag.tms.domain.requirement.repository.RequirementRepository;
 import com.svedentsov.rag.tms.domain.requirement.repository.RequirementTestCaseLinkRepository;
+import com.svedentsov.rag.tms.domain.requirement.service.RequirementMatchingTaskService;
 import com.svedentsov.rag.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.rag.tms.domain.testcase.repository.TestCaseRepository;
-import io.r2dbc.postgresql.codec.Json;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -38,6 +38,7 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
     private final RequirementRepository requirementRepository;
     private final TestCaseRepository testCaseRepository;
     private final RequirementTestCaseLinkRepository linkRepository;
+    private final RequirementMatchingTaskService taskService;
 
     public RequirementMatchingSkill(
             UnifiedLlmClient llmClient,
@@ -45,11 +46,13 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
             JsonExtractorUtil jsonExtractorUtil,
             RequirementRepository requirementRepository,
             TestCaseRepository testCaseRepository,
-            RequirementTestCaseLinkRepository linkRepository) {
+            RequirementTestCaseLinkRepository linkRepository,
+            RequirementMatchingTaskService taskService) {
         super(llmClient, objectMapper, jsonExtractorUtil);
         this.requirementRepository = requirementRepository;
         this.testCaseRepository = testCaseRepository;
         this.linkRepository = linkRepository;
+        this.taskService = taskService;
     }
 
     @Override
@@ -66,10 +69,25 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
     public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         log.info("Сопоставление требований с тест-кейсами для проекта {}", context.projectId());
 
+        // Получаем Mono отмены задачи (если taskId задан)
+        Mono<Void> cancelMono = getCancelMono(context.taskId());
+
         // Загружаем требования и тест-кейсы проекта
         return loadRequirements(context)
                 .flatMap(requirements -> loadTestCases(context)
-                        .flatMap(testCases -> performMatching(requirements, testCases, context)));
+                        .flatMap(testCases -> performMatching(requirements, testCases, context)))
+                // Прерываем выполнение при отмене
+                .takeUntilOther(cancelMono.flatMap(v -> Mono.error(new TaskCancelledException("Задача отменена пользователем"))));
+    }
+
+    /**
+     * Возвращает Mono, который завершится при отмене задачи.
+     */
+    private Mono<Void> getCancelMono(UUID taskId) {
+        if (taskId == null) {
+            return Mono.never();
+        }
+        return taskService.getCancelMono(taskId);
     }
 
     private Mono<List<Requirement>> loadRequirements(Context context) {
@@ -106,6 +124,12 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
             return Mono.just(AgentSkillResult.failure(NAME, "Нет тест-кейсов для сопоставления"));
         }
 
+        // Проверяем, не отменена ли задача
+        if (isTaskCancelled(context.taskId())) {
+            log.info("Задача {} отменена перед началом сопоставления", context.taskId());
+            return Mono.just(AgentSkillResult.failure(NAME, "Задача отменена пользователем"));
+        }
+
         // Подготавливаем данные для шаблона (преобразуем в Map для FreeMarker)
         List<Map<String, Object>> requirementInfos = requirements.stream()
                 .map(this::toRequirementMap)
@@ -129,12 +153,28 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
                     log.info("LLM call completed: inputTokens={}, outputTokens={}, durationMs={}",
                             response.promptTokens(), response.completionTokens(), durationMs);
 
+                    // Проверяем отмену после LLM-вызова
+                    if (isTaskCancelled(context.taskId())) {
+                        log.info("Задача {} отменена после LLM-вызова", context.taskId());
+                        return Mono.just(AgentSkillResult.failure(NAME, "Задача отменена пользователем"));
+                    }
+
                     return parseAndProcessResponse(response.text(), requirements, testCases, context);
                 })
                 .onErrorResume(e -> {
                     log.error("Ошибка при сопоставлении: {}", e.getMessage(), e);
                     return Mono.just(AgentSkillResult.failure(NAME, "Ошибка сопоставления: " + e.getMessage()));
                 });
+    }
+
+    /**
+     * Проверяет, отменена ли задача.
+     */
+    private boolean isTaskCancelled(UUID taskId) {
+        if (taskId == null) {
+            return false;
+        }
+        return taskService.isCancelled(taskId);
     }
 
     private Mono<AgentSkillResult> parseAndProcessResponse(
@@ -325,10 +365,11 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
             List<UUID> requirementIds,
             List<UUID> testCaseIds,
             float confidenceThreshold,
-            int maxLinks
+            int maxLinks,
+            UUID taskId
     ) {
         public static Context forProject(UUID projectId) {
-            return new Context(projectId, null, null, AUTO_LINK_THRESHOLD, 5);
+            return new Context(projectId, null, null, AUTO_LINK_THRESHOLD, 5, null);
         }
 
         @SuppressWarnings("unchecked")
@@ -356,7 +397,17 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
 
             Integer maxLinks = (Integer) map.getOrDefault("maxLinks", 5);
 
-            return new Context(projectId, requirementIds, testCaseIds, confidenceThreshold, maxLinks);
+            UUID taskId = null;
+            if (map.containsKey("taskId")) {
+                Object taskIdObj = map.get("taskId");
+                if (taskIdObj instanceof UUID uuid) {
+                    taskId = uuid;
+                } else if (taskIdObj instanceof String str && !str.isBlank()) {
+                    taskId = UUID.fromString(str);
+                }
+            }
+
+            return new Context(projectId, requirementIds, testCaseIds, confidenceThreshold, maxLinks, taskId);
         }
     }
 
@@ -392,5 +443,14 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
             String description,
             List<String> steps
     ) {
+    }
+
+    /**
+     * Исключение, выбрасываемое при отмене задачи пользователем.
+     */
+    public static class TaskCancelledException extends RuntimeException {
+        public TaskCancelledException(String message) {
+            super(message);
+        }
     }
 }

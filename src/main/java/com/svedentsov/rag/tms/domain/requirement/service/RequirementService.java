@@ -35,6 +35,7 @@ public class RequirementService {
     private final RequirementTestCaseLinkRepository linkRepository;
     private final TestCaseRepository testCaseRepository;
     private final TmsRequirementExtractorAgent requirementExtractorAgent;
+    private final RequirementMatchingTaskService taskService;
 
     // ==================== Requirements CRUD ====================
 
@@ -169,6 +170,7 @@ public class RequirementService {
 
     /**
      * Сопоставляет требования с тест-кейсами с помощью AI.
+     * Поддерживает отмену через RequirementMatchingTaskService.
      */
     public Mono<AgentResult> matchRequirementsWithTestCases(
             UUID projectId,
@@ -177,9 +179,13 @@ public class RequirementService {
             Float confidenceThreshold,
             Integer maxLinks) {
 
+        // Генерируем taskId для возможности отмены
+        UUID taskId = UUID.randomUUID();
+
         Map<String, Object> payload = new HashMap<>();
         payload.put(TmsRequirementExtractorAgent.MODE_KEY, "MATCH");
         payload.put(TmsRequirementExtractorAgent.PROJECT_ID_KEY, projectId.toString());
+        payload.put(TmsRequirementExtractorAgent.TASK_ID_KEY, taskId.toString());
 
         if (requirementIds != null && !requirementIds.isEmpty()) {
             payload.put(TmsRequirementExtractorAgent.REQUIREMENT_IDS_KEY,
@@ -196,9 +202,35 @@ public class RequirementService {
             payload.put(TmsRequirementExtractorAgent.MAX_LINKS_KEY, maxLinks);
         }
 
-        AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
+        AgentContext context = new AgentContext(taskId, UUID.randomUUID().toString(), payload);
 
-        return requirementExtractorAgent.execute(context);
+        // Регистрируем задачу (не блокируя выполнение)
+        taskService.registerTask(taskId);
+
+        // Выполняем агента с возможностью отмены
+        return requirementExtractorAgent.execute(context)
+                .map(result -> {
+                    // Добавляем taskId в результат для возможности отмены
+                    if (result.details() != null) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> details = new HashMap<>((Map<String, Object>) result.details());
+                        details.put("taskId", taskId.toString());
+                        return new AgentResult(
+                                result.agentName(),
+                                result.status(),
+                                result.summary(),
+                                details
+                        );
+                    } else {
+                        return new AgentResult(
+                                result.agentName(),
+                                result.status(),
+                                result.summary(),
+                                Map.of("taskId", taskId.toString())
+                        );
+                    }
+                })
+                .doOnTerminate(() -> taskService.unregisterTask(taskId));
     }
 
     /**

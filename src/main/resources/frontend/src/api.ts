@@ -117,6 +117,10 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
         return await apiCall();
     } catch (error) {
         if (error instanceof ApiError) throw error;
+        // Пробрасываем AbortError без изменений
+        if (error instanceof DOMException && error.name === 'AbortError') {
+            throw error;
+        }
         throw new ApiError(503, {message: (error as Error).message}, 'Network or fetch error');
     }
 }
@@ -167,7 +171,7 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
 
 export const api = {
     // Generic HTTP methods for use by other modules
-    get: async <T>(endpoint: string, options?: { params?: Record<string, any> }): Promise<{ data: T }> => {
+    get: async <T>(endpoint: string, options?: { params?: Record<string, any>; signal?: AbortSignal }): Promise<{ data: T }> => {
         let url = endpoint;
         if (options?.params) {
             const queryParams = new URLSearchParams();
@@ -181,31 +185,37 @@ export const api = {
                 url = `${endpoint}?${queryString}`;
             }
         }
-        const response = await handleApi(() => apiClient<T>(url));
+        const response = await handleApi(() => apiClient<T>(url, { signal: options?.signal }));
         return { data: response };
     },
-    post: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+    post: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'POST',
-            body: data ? JSON.stringify(data) : undefined
+            body: data ? JSON.stringify(data) : undefined,
+            signal: options?.signal
         }));
         return { data: response };
     },
-    put: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+    put: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'PUT',
-            body: data ? JSON.stringify(data) : undefined
+            body: data ? JSON.stringify(data) : undefined,
+            signal: options?.signal
         }));
         return { data: response };
     },
-    delete: async <T>(endpoint: string): Promise<{ data: T }> => {
-        const response = await handleApi(() => apiClient<T>(endpoint, { method: 'DELETE' }));
+    delete: async <T>(endpoint: string, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+        const response = await handleApi(() => apiClient<T>(endpoint, { 
+            method: 'DELETE',
+            signal: options?.signal
+        }));
         return { data: response };
     },
-    patch: async <T>(endpoint: string, data?: any): Promise<{ data: T }> => {
+    patch: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'PATCH',
-            body: data ? JSON.stringify(data) : undefined
+            body: data ? JSON.stringify(data) : undefined,
+            signal: options?.signal
         }));
         return { data: response };
     },

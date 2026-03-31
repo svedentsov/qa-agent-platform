@@ -270,8 +270,24 @@ export async function extractRequirementsFromFile(
 /**
  * Сопоставить требования с тест-кейсами с помощью AI
  */
-export async function matchRequirements(request: MatchRequest): Promise<AgentResult> {
-  const response = await api.post(`${BASE_URL}/match`, request);
+export async function matchRequirements(request: MatchRequest, signal?: AbortSignal): Promise<AgentResult> {
+  const response = await api.post(`${BASE_URL}/match`, request, { signal });
+  return response.data;
+}
+
+/**
+ * Отменить задачу сопоставления требований
+ */
+export async function cancelMatchTask(taskId: string): Promise<{ cancelled: boolean; message: string }> {
+  const response = await api.delete(`${BASE_URL}/match/${taskId}`);
+  return response.data;
+}
+
+/**
+ * Проверить статус задачи сопоставления требований
+ */
+export async function getMatchTaskStatus(taskId: string): Promise<{ taskId: string; status: 'RUNNING' | 'COMPLETED' | 'CANCELLED' }> {
+  const response = await api.get(`${BASE_URL}/match/${taskId}/status`);
   return response.data;
 }
 

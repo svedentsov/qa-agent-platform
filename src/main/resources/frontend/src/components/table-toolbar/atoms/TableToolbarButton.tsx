@@ -2,7 +2,7 @@ import React, { forwardRef } from 'react';
 import { Tooltip } from '../../Tooltip';
 import styles from './TableToolbarButton.module.css';
 
-export type TableToolbarButtonVariant = 'default' | 'primary' | 'danger' | 'warning' | 'success';
+export type TableToolbarButtonVariant = 'default' | 'primary' | 'danger' | 'warning' | 'success' | 'ai';
 
 export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     /** Иконка кнопки */
@@ -15,6 +15,8 @@ export interface TableToolbarButtonProps extends React.ButtonHTMLAttributes<HTML
     variant?: TableToolbarButtonVariant;
     /** Активное состояние */
     active?: boolean;
+    /** Состояние загрузки (анимированный бордер для AI) */
+    loading?: boolean;
     /** Только иконка (без текста) */
     iconOnly?: boolean;
     /** Текст кнопки (показывается если не iconOnly) */
@@ -34,6 +36,7 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
     tooltipPosition = 'top',
     variant = 'default',
     active = false,
+    loading = false,
     iconOnly = true,
     children,
     disabled,
@@ -44,6 +47,7 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
         styles.button,
         styles[variant],
         active && styles.active,
+        loading && styles.loading,
         iconOnly ? styles.iconOnly : styles.withText,
         className
     ].filter(Boolean).join(' ');

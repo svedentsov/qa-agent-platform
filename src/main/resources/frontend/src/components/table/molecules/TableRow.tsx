@@ -27,6 +27,7 @@ export const TableRow = <T,>({
   renderActions,
   getItemId,
   isDetailing,
+  isProcessing,
   isDragSelecting,
   onMouseDown,
   onMouseEnter,
@@ -111,7 +112,7 @@ export const TableRow = <T,>({
       <div
         ref={rowRef}
         data-row-id={getItemId(item)}
-        className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.processing : ''}`}
+        className={`${styles.tableRow} ${isSelected ? styles.selected : ''} ${isDetailing ? styles.detailing : ''} ${isProcessing ? styles.processing : ''}`}
         onAuxClick={handleAuxClick}
       >
         {visibleColumns.map(col => {

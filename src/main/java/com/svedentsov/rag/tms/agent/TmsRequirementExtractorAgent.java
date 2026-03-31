@@ -56,6 +56,7 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
     public static final String TEST_CASE_ID_KEY = "testCaseId";
     public static final String CONFIDENCE_THRESHOLD_KEY = "confidenceThreshold";
     public static final String MAX_LINKS_KEY = "maxLinks";
+    public static final String TASK_ID_KEY = "taskId";
 
     public TmsRequirementExtractorAgent(
             AgentCollaborationEventService eventService,
@@ -112,6 +113,31 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
     }
 
     @Override
+    public AgentMode determineMode(AgentContext context) {
+        // Сначала проверяем бизнес-режим (EXTRACT, MATCH, etc.)
+        String businessMode = (String) context.getInput(MODE_KEY);
+        if (businessMode != null) {
+            // Мапим бизнес-режим в режим выполнения
+            return switch (businessMode.toUpperCase()) {
+                case "EXTRACT", "MATCH", "EVALUATE_LINK" -> AgentMode.SINGLE;
+                case "EXTRACT_AND_MATCH" -> AgentMode.SEQUENTIAL;
+                default -> AgentMode.ADAPTIVE;
+            };
+        }
+
+        // Если бизнес-режим не указан, используем логику по умолчанию
+        @SuppressWarnings("unchecked")
+        List<String> skillNames = (List<String>) context.getInput("skillNames");
+        if (skillNames != null && skillNames.size() > 1) {
+            return AgentMode.COMBINED;
+        }
+
+        return configuration.getDefaultMode() != null
+                ? configuration.getDefaultMode()
+                : AgentMode.ADAPTIVE;
+    }
+
+    @Override
     public Object createSkillContext(
             String skillName,
             AgentContext context,
@@ -119,7 +145,7 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
             UUID projectId) {
 
         Map<String, Object> payload = context.payload();
-        String mode = determineMode(payload);
+        String mode = determineBusinessMode(payload);
 
         log.info("Создание контекста для skill: {}, режим: {}, projectId: {}", skillName, mode, projectId);
 
@@ -144,9 +170,9 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
     }
 
     /**
-     * Определяет режим работы на основе payload.
+     * Определяет бизнес-режим работы на основе payload.
      */
-    private String determineMode(Map<String, Object> payload) {
+    private String determineBusinessMode(Map<String, Object> payload) {
         String explicitMode = (String) payload.get(MODE_KEY);
         if (explicitMode != null && !explicitMode.isBlank()) {
             return explicitMode.toUpperCase();
@@ -177,8 +203,11 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
         Float confidenceThreshold = extractFloat(payload, CONFIDENCE_THRESHOLD_KEY, 0.7f);
         Integer maxLinks = extractInteger(payload, MAX_LINKS_KEY, 5);
 
+        // Извлекаем taskId для поддержки отмены
+        UUID taskId = extractUuid(payload, TASK_ID_KEY);
+
         return new RequirementMatchingSkill.Context(
-                projectId, requirementIds, testCaseIds, confidenceThreshold, maxLinks
+                projectId, requirementIds, testCaseIds, confidenceThreshold, maxLinks, taskId
         );
     }
 

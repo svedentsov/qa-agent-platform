@@ -85,6 +85,7 @@ export interface TableRowProps<T = unknown> {
   renderActions?: (item: T) => React.ReactNode;
   getItemId: (item: T) => string;
   isDetailing?: boolean;
+  isProcessing?: boolean;
   // Drag selection props
   isDragSelecting?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
@@ -156,6 +157,7 @@ export interface DataTableProps<T = unknown> {
   emptyMessage?: string;
   className?: string;
   detailingIds?: Set<string>;
+  processingIds?: Set<string>;
 }
 
 // Ширина столбца с чекбоксом (18px чекбокс + 16px отступы с каждой стороны = 50px)
