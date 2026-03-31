@@ -226,8 +226,9 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
     private RequirementPersistenceService.RequirementItem createRequirementItem(Map<String, Object> data) {
         try {
             // Поддерживаем разные форматы ключей для title
-            // Приоритет: title > key > id > requirement > requirementText
-            String title = extractField(data, "title", "key", "id", "requirement", "requirementText");
+            // Приоритет: title > name > key > id > requirement > requirementText
+            // name добавлен как fallback, т.к. некоторые LLM возвращают его вместо title
+            String title = extractField(data, "title", "name", "key", "id", "requirement", "requirementText");
             if (title == null || title.isBlank()) {
                 log.warn("Требование без title пропущено: {}", data);
                 return null;

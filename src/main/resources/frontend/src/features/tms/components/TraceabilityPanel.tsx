@@ -122,11 +122,16 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     }
   };
 
-  // Открыть панель с результатом оценки
+  // Открыть панель с результатом оценки (или скрыть при повторном клике)
   const handleShowEvaluation = (linkId: string) => {
     const link = links.find(l => l.id === linkId);
     if (link) {
-      setSelectedSourceForPanel(link);
+      // Если уже выбрана эта связь - скрываем панель
+      if (selectedSourceForPanel?.id === linkId) {
+        setSelectedSourceForPanel(null);
+      } else {
+        setSelectedSourceForPanel(link);
+      }
     }
   };
 
@@ -220,10 +225,11 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   }
 
   return (
-    <div className={styles.panelWrapper}>
-      <div className={styles.panel}>
-      {/* Заголовок со статистикой */}
-      <div className={styles.header}>
+    <div className={styles.content}>
+      <div className={`${styles.contentArea} ${selectedSourceForPanel ? styles.withPanel : ''}`}>
+        <div className={styles.panel}>
+          {/* Заголовок со статистикой */}
+          <div className={styles.header}>
         <div className={styles.titleRow}>
           <GitBranch size={20} />
           <h3 className={styles.title}>Отслеживание</h3>
@@ -423,6 +429,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
         allowKnowledge
         allowFiles
       />
+        </div>
       </div>
 
       {/* Detail Panel для отчёта об оценке связи */}
@@ -436,6 +443,16 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                 <ArrowLeft size={14} />
                 Назад
               </button>
+              {evaluationResults.has(selectedSourceForPanel.id) && (
+                <button 
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
+                  disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                >
+                  <RefreshCw size={14} className={evaluatingLinkId === selectedSourceForPanel.id ? 'animate-spin' : ''} />
+                  Переоценить
+                </button>
+              )}
             </div>
 
             <div className={styles.detailHeader}>
@@ -485,9 +502,9 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                   {evaluation.reason && (
                     <div className={styles.detailSection}>
                       <h3 className={styles.sectionTitle}>Обоснование</h3>
-                      <div className={styles.evaluationText}>
+                      <p style={{ color: '#374151', lineHeight: 1.6 }}>
                         {evaluation.reason}
-                      </div>
+                      </p>
                     </div>
                   )}
 
@@ -550,32 +567,6 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                     Открыть оригинал
                   </a>
                 )}
-                {evaluationResults.has(selectedSourceForPanel.id) && (
-                  <button 
-                    className={`${styles.button} ${styles.buttonSecondary}`}
-                    onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
-                    disabled={evaluatingLinkId === selectedSourceForPanel.id}
-                  >
-                    {evaluatingLinkId === selectedSourceForPanel.id ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <RefreshCw size={14} />
-                    )}
-                    Переоценить
-                  </button>
-                )}
-                <button 
-                  className={`${styles.button} ${styles.buttonDanger}`}
-                  onClick={() => {
-                    handleDeleteLink(selectedSourceForPanel);
-                    setSelectedSourceForPanel(null);
-                  }}
-                  disabled={deleteMutation.isPending}
-                  style={{ background: '#ef4444', color: 'white', border: '1px solid #ef4444' }}
-                >
-                  <Trash2 size={14} />
-                  Удалить связь
-                </button>
               </div>
             </div>
           </div>
