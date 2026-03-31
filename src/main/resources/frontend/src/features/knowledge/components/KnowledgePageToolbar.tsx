@@ -27,7 +27,7 @@ export const KnowledgePageToolbar: FC<KnowledgePageToolbarProps> = ({ onCreatePa
             const rect = buttonRef.current.getBoundingClientRect();
             setMenuPosition({
                 top: rect.bottom + 4,
-                left: rect.right - 180 // Выравнивание по правому краю кнопки
+                left: rect.left // Выравнивание по левому краю кнопки
             });
         }
     };

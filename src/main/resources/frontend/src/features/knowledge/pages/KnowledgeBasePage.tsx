@@ -153,7 +153,7 @@ export const KnowledgeBasePage: FC = () => {
             const rect = createButtonRef.current.getBoundingClientRect();
             setMenuPosition({
                 top: rect.bottom + 4,
-                left: rect.right - 180
+                left: rect.left // Выравнивание по левому краю кнопки
             });
         }
     };

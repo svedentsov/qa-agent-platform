@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS requirements
     gen_random_uuid
 (
 ),
-    project_id UUID NOT NULL REFERENCES projects
+    project_id UUID NOT NULL REFERENCES test_case_projects
 (
     id
 ) ON DELETE CASCADE,

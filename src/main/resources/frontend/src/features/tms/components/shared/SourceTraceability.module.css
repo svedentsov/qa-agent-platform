@@ -13,6 +13,7 @@
   flex: 1;
   min-height: 100%;
   overflow: hidden;
+  margin: 1rem 1.5rem 2rem;
 }
 
 .panelWrapper > .panel {

@@ -468,7 +468,8 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
     // Эффект только для обработки кнопки "назад" в браузере
     useEffect(() => {
         // Если URL изменился на /knowledge при открытом редакторе - закрываем редактор
-        if (editingId && pathname === '/knowledge') {
+        // Но не закрываем при создании новой страницы (editingId === 'new')
+        if (editingId && editingId !== 'new' && pathname === '/knowledge') {
             setEditingId(null);
             setEditingType(null);
             setTitle('');
