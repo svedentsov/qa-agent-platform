@@ -14,10 +14,12 @@ export * as knowledgeApi from './api/knowledgeApi';
 export { useKnowledgeBase } from './hooks/useKnowledgeBase';
 export { useFileUpload } from './hooks/useFileUpload';
 export { useFileManagerStore } from './hooks/useFileManagerStore';
+export { useKnowledgeEditor } from './hooks/useKnowledgeEditor';
 
 // Components
-export { KnowledgePageToolbar } from './components/KnowledgePageToolbar';
 export { KnowledgeConfigPanel } from './components/KnowledgeConfigPanel';
+export { KnowledgeEditor, EditorToolbar, theme as editorTheme, MARKDOWN_TRANSFORMERS } from './components/editor';
 
 // Pages
 export { KnowledgeBasePage } from './pages/KnowledgeBasePage';
+export { default as KnowledgeEditorPage } from './pages/KnowledgeEditorPage';

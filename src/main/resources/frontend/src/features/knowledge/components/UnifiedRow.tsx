@@ -1,20 +1,19 @@
 import React, { FC, useState, useEffect, useRef } from 'react';
 import * as ReactDOM from 'react-dom';
-import { Pencil, Trash2, MoreVertical, Download, Loader2, Book, FileText, Play, FolderPlus, Link } from 'lucide-react';
+import { Trash2, MoreVertical, Download, Loader2, Book, FileText, Play, FolderPlus } from 'lucide-react';
 import { UnifiedItem } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { formatFileSize } from '../../../utils/formatters';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
 import toast from 'react-hot-toast';
-import styles from '../KnowledgeBase.module.css';
+import styles from './UnifiedRow.module.css';
 
 interface UnifiedRowProps {
     item: UnifiedItem;
     isSelected: boolean;
     onSelect: (e: React.MouseEvent) => void;
     onClick: () => void;
-    onEdit: () => void;
     onDelete: () => void;
     onView?: () => void;
     onGenerateTests?: () => void;
@@ -26,7 +25,6 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
     isSelected,
     onSelect,
     onClick,
-    onEdit,
     onDelete,
     onView,
     onGenerateTests,
@@ -128,9 +126,6 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
 
     const contextMenu = isMenuOpen ? (
         <div className={`${styles.actionMenuDropdown} action-menu-root`} style={{ top: menuPosition.top, left: menuPosition.left }}>
-            <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onEdit(); setIsMenuOpen(false); }}>
-                <Pencil size={14} /><span>Правка</span>
-            </button>
             {item.type === 'page' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }}>
                     <Play size={14} /><span>Сгенерировать тесты</span>
@@ -158,9 +153,6 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
 
     const dropdownMenu = isDropdownOpen ? (
         <div className={`${styles.actionMenuDropdown} dropdown-menu-root`} style={{ top: dropdownPosition.top, left: dropdownPosition.left }}>
-            <button className={styles.actionMenuItem} onClick={(e) => { e.stopPropagation(); onEdit(); setIsDropdownOpen(false); }}>
-                <Pencil size={14} /><span>Правка</span>
-            </button>
             {item.type === 'page' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }}>
                     <Play size={14} /><span>Сгенерировать тесты</span>
@@ -194,8 +186,8 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
 
     return (
         <>
-            <div role="row" className={styles.row} onClick={onClick} onContextMenu={handleContextMenu}>
-                <div role="gridcell" className={styles.checkboxCell} onClick={onSelect}>
+            <div role="row" className={`${styles.row} ${isSelected ? styles.rowSelected : ''}`} onClick={onClick} onContextMenu={handleContextMenu}>
+                <div role="gridcell" className={styles.cellCheckbox} onClick={onSelect}>
                     <input type="checkbox" className={styles.checkbox} checked={isSelected} onChange={() => {}} />
                 </div>
                 <div role="gridcell" className={styles.titleCell}>
@@ -209,11 +201,9 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
                 <div role="gridcell" className={styles.metaCell}>{formatShortDate(displayDate)}</div>
                 <div role="gridcell"><StatusBadge status={item.status} error={item.errorMessage} /></div>
                 <div role="gridcell" className={styles.actionsCell} onClick={(e) => e.stopPropagation()}>
-                    <div className={styles.actionMenu}>
-                        <button ref={dropdownButtonRef} className={styles.actionMenuBtn} onClick={handleDropdownToggle} title="Действия">
-                            <MoreVertical size={16} />
-                        </button>
-                    </div>
+                    <button ref={dropdownButtonRef} className={styles.actionMenuBtn} onClick={handleDropdownToggle} title="Действия">
+                        <MoreVertical size={16} />
+                    </button>
                 </div>
             </div>
             {contextMenu && ReactDOM.createPortal(contextMenu, document.body)}

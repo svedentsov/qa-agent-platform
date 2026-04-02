@@ -1,0 +1,283 @@
+/**
+ * Основной компонент WYSIWYG редактора для Базы знаний
+ * Использует Lexical 0.21.0 с классическим Plugin API
+ */
+import React, { FC, useCallback, useEffect, useState, useMemo } from 'react';
+import { LexicalComposer } from '@lexical/react/LexicalComposer';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { ContentEditable } from '@lexical/react/LexicalContentEditable';
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
+import { TabIndentationPlugin } from '@lexical/react/LexicalTabIndentationPlugin';
+import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
+import { ListPlugin } from '@lexical/react/LexicalListPlugin';
+import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin';
+import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin';
+import { AutoLinkPlugin } from '@lexical/react/LexicalAutoLinkPlugin';
+import {
+  $getRoot,
+  $getSelection,
+  $createRangeSelection,
+  EditorState,
+  $createParagraphNode,
+  $createTextNode,
+  Klass,
+  LexicalNode,
+  Spread,
+} from 'lexical';
+import { $convertFromMarkdownString, $convertToMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { TableNode, TableCellNode, TableRowNode } from '@lexical/table';
+import { CodeNode, CodeHighlightNode } from '@lexical/code';
+import { ListNode, ListItemNode } from '@lexical/list';
+import { HeadingNode, QuoteNode } from '@lexical/rich-text';
+import { LinkNode, AutoLinkNode } from '@lexical/link';
+
+import theme from './theme';
+// Импортируем глобальные стили для темы редактора
+import './editor-theme.css';
+import EditorToolbar from './EditorToolbar';
+import styles from './KnowledgeEditor.module.css';
+
+// Новые плагины
+import { CodeHighlightPlugin } from './plugins/CodeHighlightPlugin';
+import { MarkdownShortcutsPlugin } from './plugins/MarkdownShortcutsPlugin';
+import { FloatingTextFormatToolbarPlugin } from './plugins/FloatingTextFormatToolbarPlugin';
+import { ComponentPickerPlugin } from './plugins/ComponentPickerPlugin';
+import { DraggableBlockPlugin } from './plugins/DraggableBlockPlugin';
+import TableCellResizerPlugin from './plugins/TableCellResizerPlugin';
+import { useLayoutEffect } from 'react';
+
+// Markdown трансформеры
+import { TABLE } from './transformers/tableTransformer';
+
+// Расширенные трансформеры для Markdown (включая таблицы)
+const MARKDOWN_TRANSFORMERS = [...TRANSFORMERS, TABLE];
+
+interface KnowledgeEditorProps {
+  initialContent?: string;
+  onChange?: (markdown: string) => void;
+  onSave?: (markdown: string) => void;
+  editable?: boolean;
+  className?: string;
+}
+
+/**
+ * Плагин для синхронизации контента с родительским компонентом
+ */
+const SyncPlugin: FC<{
+  onChange?: (markdown: string) => void;
+}> = ({ onChange }) => {
+  const [editor] = useLexicalComposerContext();
+  // Сохраняем onChange в ref, чтобы не пересоздавать listener
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
+  // Храним предыдущий контент для сравнения
+  const prevContentRef = React.useRef<string>('');
+  // Флаг первого рендера
+  const isFirstRenderRef = React.useRef(true);
+  
+  // Отслеживание изменений - регистрируем только один раз
+  useEffect(() => {
+    const removeUpdateListener = editor.registerUpdateListener(
+      ({ editorState }) => {
+        editorState.read(() => {
+          const markdown = $convertToMarkdownString(MARKDOWN_TRANSFORMERS);
+          
+          // Игнорируем первый вызов (инициализация редактора)
+          if (isFirstRenderRef.current) {
+            isFirstRenderRef.current = false;
+            prevContentRef.current = markdown;
+            return;
+          }
+          
+          // Вызываем onChange только если контент изменился
+          if (markdown !== prevContentRef.current) {
+            prevContentRef.current = markdown;
+            onChangeRef.current?.(markdown);
+          }
+        });
+      }
+    );
+    
+    return () => {
+      removeUpdateListener();
+    };
+  }, [editor]);
+  
+  return null;
+};
+
+/**
+ * Плагин для обработки горячих клавиш
+ */
+const SavePlugin: FC<{
+  onSave?: (markdown: string) => void;
+}> = ({ onSave }) => {
+  const [editor] = useLexicalComposerContext();
+  
+  useEffect(() => {
+    const removeListener = editor.registerCommand(
+      'keydown' as any,
+      (event: KeyboardEvent) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 's') {
+          event.preventDefault();
+          if (onSave) {
+            editor.getEditorState().read(() => {
+              const markdown = $convertToMarkdownString(MARKDOWN_TRANSFORMERS);
+              onSave(markdown);
+            });
+          }
+          return true;
+        }
+        return false;
+      },
+      0
+    );
+    
+    return () => {
+      removeListener();
+    };
+  }, [editor, onSave]);
+  
+  return null;
+};
+
+/**
+ * Плагин для авто-ссылок
+ */
+const UrlMatcherPlugin: FC = () => {
+  const [editor] = useLexicalComposerContext();
+  
+  useEffect(() => {
+    if (!editor.hasNodes([AutoLinkNode])) {
+      console.warn('UrlMatcherPlugin: AutoLinkNode not registered on editor');
+      return;
+    }
+  }, [editor]);
+  
+  return (
+    <AutoLinkPlugin
+      matchers={[
+        (text: string) => {
+          const match = /((https?:\/\/|www\.)[^\s<]+[^\s<.,:;!?])/g.exec(text);
+          if (match === null) return null;
+          const start = match.index;
+          const end = start + match[0].length;
+          return {
+            index: start,
+            length: end - start,
+            text: match[0],
+            url: match[0].startsWith('http') ? match[0] : `https://${match[0]}`,
+          };
+        },
+      ]}
+    />
+  );
+};
+
+/**
+ * Конфигурация редактора
+ */
+const editorConfig = {
+  namespace: 'KnowledgeEditor',
+  theme,
+  onError: (error: Error) => {
+    console.error('Lexical error:', error);
+  },
+  nodes: [
+    HeadingNode,
+    QuoteNode,
+    ListNode,
+    ListItemNode,
+    LinkNode,
+    AutoLinkNode,
+    TableNode,
+    TableCellNode,
+    TableRowNode,
+    CodeNode,
+    CodeHighlightNode,
+  ] as Array<Klass<LexicalNode>>,
+};
+
+/**
+ * Основной компонент редактора
+ */
+const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
+  initialContent = '',
+  onChange,
+  onSave,
+  editable = true,
+  className,
+}) => {
+  const [isReady, setIsReady] = useState(false);
+  
+  // Сохраняем начальный контент только при первом рендере
+  const initialContentRef = React.useRef(initialContent);
+  
+  // Ref для anchor элемента (нужен для DraggableBlockPlugin)
+  const editorRef = React.useRef<HTMLDivElement | null>(null);
+  const [floatingAnchorElem, setFloatingAnchorElem] = useState<HTMLDivElement | null>(null);
+
+  // Конфигурация редактора - создаётся только один раз
+  const config = useMemo(() => ({
+    ...editorConfig,
+    editorState: initialContentRef.current 
+      ? () => {
+          $convertFromMarkdownString(initialContentRef.current, MARKDOWN_TRANSFORMERS);
+        }
+      : undefined,
+  }), []);
+  
+  // Установка anchor элемента после монтирования
+  const onRef = (el: HTMLDivElement | null) => {
+    if (el !== null) {
+      editorRef.current = el;
+      setFloatingAnchorElem(el);
+    }
+  };
+
+  return (
+    <LexicalComposer initialConfig={config}>
+      <div className={`${styles.editorWrapper} ${className || ''}`}>
+        <EditorToolbar />
+        <div className={styles.editorContainer}>
+          <div className={styles.editorInner} ref={onRef}>
+            <RichTextPlugin
+              contentEditable={
+                <ContentEditable
+                  className={styles.contentEditable}
+                />
+              }
+              ErrorBoundary={LexicalErrorBoundary}
+            />
+            <HistoryPlugin />
+            <ListPlugin />
+            <CheckListPlugin />
+            <LinkPlugin />
+            <UrlMatcherPlugin />
+            <TabIndentationPlugin maxIndent={7} />
+            <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} />
+            <TableCellResizerPlugin />
+            <SyncPlugin 
+              onChange={onChange}
+            />
+            {onSave && <SavePlugin onSave={onSave} />}
+            
+            {/* Новые плагины */}
+            <CodeHighlightPlugin />
+            <MarkdownShortcutsPlugin />
+            <FloatingTextFormatToolbarPlugin />
+            <ComponentPickerPlugin />
+            {floatingAnchorElem && (
+              <DraggableBlockPlugin anchorElem={floatingAnchorElem} />
+            )}
+            </div>
+        </div>
+      </div>
+    </LexicalComposer>
+  );
+};
+
+export default React.memo(KnowledgeEditor);
+export { MARKDOWN_TRANSFORMERS };

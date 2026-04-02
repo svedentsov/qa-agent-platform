@@ -1,8 +1,8 @@
 import React, { FC, useCallback } from 'react';
-import { Loader2, ChevronUp, ChevronDown, Play } from 'lucide-react';
+import { Loader2, ChevronUp, ChevronDown } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { UnifiedRow } from './UnifiedRow';
-import styles from '../KnowledgeBase.module.css';
+import styles from './DataGrid.module.css';
 
 interface DataGridProps {
     items: UnifiedItem[];
@@ -14,7 +14,6 @@ interface DataGridProps {
     onSort: (column: SortBy) => void;
     onSelectAll: () => void;
     onSelectRow: (id: string) => void;
-    onEdit: (item: UnifiedItem) => void;
     onView: (item: UnifiedItem) => void;
     onDelete: (item: UnifiedItem) => void;
     onGenerateTests?: (item: UnifiedItem) => void;
@@ -31,7 +30,6 @@ export const DataGrid: FC<DataGridProps> = ({
     onSort,
     onSelectAll,
     onSelectRow,
-    onEdit,
     onView,
     onDelete,
     onGenerateTests,
@@ -71,8 +69,7 @@ export const DataGrid: FC<DataGridProps> = ({
                             item={item}
                             isSelected={selectedIds.has(item.id)}
                             onSelect={(e) => { e.stopPropagation(); onSelectRow(item.id); }}
-                            onClick={() => item.type === 'page' ? onEdit(item) : onView(item)}
-                            onEdit={() => onEdit(item)}
+                            onClick={() => onView(item)}
                             onDelete={() => onDelete(item)}
                             onView={() => onView(item)}
                             onGenerateTests={onGenerateTests ? () => onGenerateTests(item) : undefined}

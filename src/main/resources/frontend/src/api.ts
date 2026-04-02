@@ -376,8 +376,13 @@ export const api = {
         handleApi(() => apiClientVoid(`/crawlers/confluence/spaces/${spaceKey}/index${integrationId ? `?integrationId=${integrationId}` : ''}`, {method: 'POST'})),
 
     getKnowledgePages: () => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base')),
+    getKnowledgePageById: (id: string) => handleApi(() => apiClient<KnowledgePage>(`/knowledge-base/${id}`)),
     saveKnowledgePage: (data: KnowledgePage) => handleApi(() => apiClient<KnowledgePage>('/knowledge-base', {
         method: 'POST',
+        body: JSON.stringify(data)
+    })),
+    updateKnowledgePage: (id: string, data: KnowledgePage) => handleApi(() => apiClient<KnowledgePage>(`/knowledge-base/${id}`, {
+        method: 'PUT',
         body: JSON.stringify(data)
     })),
     deleteKnowledgePage: (id: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}`, {method: 'DELETE'})),

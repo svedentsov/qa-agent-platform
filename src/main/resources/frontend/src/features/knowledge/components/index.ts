@@ -1,6 +1,5 @@
 export { StatusBadge } from './StatusBadge';
 export { UnifiedRow } from './UnifiedRow';
-export { ItemEditor } from './ItemEditor';
 export { FilterBar } from './FilterBar';
 export { CollectionListSidebar } from './CollectionListSidebar';
 export { CollectionListItem } from './CollectionListItem';
@@ -12,7 +11,6 @@ export { ContentPreviewCell } from './ContentPreviewCell';
 export { SizeCell } from './SizeCell';
 export { StatsFooter } from './StatsFooter';
 export { KnowledgeConfigPanel } from './KnowledgeConfigPanel';
-export { KnowledgePageToolbar } from './KnowledgePageToolbar';
 export { FileUploadProgress } from './FileUploadProgress';
 export { PaginationControls } from './PaginationControls';
 export { FileViewerModal } from './FileViewerModal';

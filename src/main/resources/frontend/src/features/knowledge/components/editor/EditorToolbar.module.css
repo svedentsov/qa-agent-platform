@@ -1,0 +1,255 @@
+/**
+ * Стили для тулбара редактора
+ * Унифицированный дизайн с группировкой и shortcuts
+ */
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border-subtle));
+    border-bottom: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius) var(--radius) 0 0;
+    flex-wrap: nowrap;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    margin: 1rem 1.5rem 0;
+}
+
+.toolbarButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    transition: all 0.15s ease;
+    position: relative;
+}
+
+.toolbarButton:hover {
+    background: hsl(var(--muted));
+}
+
+.toolbarButton:first-child {
+    margin-left: 12px;
+}
+
+.toolbarButton:active {
+    background: hsl(var(--muted) / 0.8);
+}
+
+.toolbarButton.active {
+    background: hsl(var(--primary) / 0.15);
+    color: hsl(var(--primary));
+}
+
+.toolbarButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.separator {
+    width: 1px;
+    height: 24px;
+    background: hsl(var(--border));
+    margin: 0 8px;
+}
+
+/* Выпадающий список */
+
+.dropdown {
+    position: relative;
+}
+
+.dropdownButton {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    height: 36px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    width: 160px;
+}
+
+.dropdownButton:hover {
+    background: hsl(var(--muted));
+    border-color: hsl(var(--border-hover, var(--border)));
+}
+
+.dropdownButtonText {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdownArrow {
+    font-size: 10px;
+    color: hsl(var(--muted-foreground));
+    margin-left: auto;
+}
+
+.dropdownMenu {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 100;
+    margin-top: 4px;
+    padding: 4px;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 220px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Группы в dropdown */
+
+.dropdownGroup {
+    padding: 4px 0;
+}
+
+.dropdownGroup:not(:last-child) {
+    border-bottom: 1px solid hsl(var(--border));
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+}
+
+.dropdownGroupLabel {
+    padding: 4px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* Пункт меню */
+
+.dropdownItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dropdownItem:hover {
+    background: hsl(var(--muted));
+}
+
+.dropdownItem.active {
+    background: hsl(var(--primary) / 0.15);
+    color: hsl(var(--primary));
+}
+
+.dropdownIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    color: hsl(var(--muted-foreground));
+    flex-shrink: 0;
+}
+
+.dropdownItem.active .dropdownIcon {
+    color: hsl(var(--primary));
+}
+
+.dropdownLabel {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dropdownShortcut {
+    font-size: 11px;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.5);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    flex-shrink: 0;
+}
+
+.dropdownItem.active .dropdownShortcut {
+    background: hsl(var(--primary) / 0.2);
+    color: hsl(var(--primary));
+}
+
+/* Focused state для keyboard navigation */
+
+.dropdownItem.focused {
+    background: hsl(var(--muted));
+}
+
+/* Disabled state */
+
+.toolbarButton.disabled,
+.dropdownButton.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Accessibility */
+
+.toolbar:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+.dropdownButton:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 2px;
+}
+
+.dropdownItem:focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: -2px;
+}
+
+/* Tooltip для кнопок */
+.toolbarButton[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: -28px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    font-size: 12px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 1001;
+    pointer-events: none;
+}

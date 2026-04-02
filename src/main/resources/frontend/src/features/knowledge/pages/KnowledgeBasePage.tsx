@@ -1,6 +1,5 @@
-import React, { FC, useEffect, useState, useCallback, useRef } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, Upload, Plus } from 'lucide-react';
-import * as ReactDOM from 'react-dom';
+import React, { FC, useState, useCallback, useEffect } from 'react';
+import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, FileText, Upload } from 'lucide-react';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
@@ -11,7 +10,6 @@ import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
 import { FileViewerModal } from '../components/FileViewerModal';
-import { ItemEditor } from '../components/ItemEditor';
 import { DataTableToolbar, BulkActionButton, TableToolbarButton } from '../../../components/table-toolbar';
 import { TypeFilter, DateFilter } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
@@ -23,6 +21,7 @@ import { CollectionPanel } from '../components/CollectionPanel';
 import { KnowledgeCoverageDashboard } from '../components/KnowledgeCoverageDashboard';
 import { BarChart3 } from 'lucide-react';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
+import { useRouter } from '../../../hooks/useRouter';
 import { UnifiedItem } from '../types';
 import { FileDto } from '../../../types';
 import { KnowledgeCollection } from '../types/collection.types';
@@ -30,6 +29,7 @@ import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
 
 export const KnowledgeBasePage: FC = () => {
+    const { navigate } = useRouter();
     const { searchTerm, setSearchTerm } = useFileManagerStore();
     const contentLayout = useThemeStore(s => s.contentLayout);
 
@@ -46,23 +46,15 @@ export const KnowledgeBasePage: FC = () => {
     const { uploads, uploadFilesAsync } = useFileUpload();
     const [isConfigOpen, setIsConfigOpen] = useState(false);
     const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
-    const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
-    const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
     const [editingCollection, setEditingCollection] = useState<KnowledgeCollection | null>(null);
     const [isGenerateTestsModalOpen, setIsGenerateTestsModalOpen] = useState(false);
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
     const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
     const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
     const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
-    const createButtonRef = useRef<HTMLButtonElement>(null);
-    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     const {
         // State
-        editingId,
-        editingType,
-        title,
-        content,
         selectedIds,
         typeFilter,
         dateFilter,
@@ -73,33 +65,25 @@ export const KnowledgeBasePage: FC = () => {
         filteredAndSortedItems,
         stats,
         hasSelectedFailed,
-        isEditing,
         isLoading,
-        isPending,
         fileInputRef,
         totalPages,
 
         // Setters
-        setTitle,
-        setContent,
         setTypeFilter,
         setDateFilter,
         setStatusFilter,
         setFilePagination,
-        setEditingId,
 
         // Handlers
         handleSort,
-        handleSave,
         handleBulkDelete,
         handleBulkDownload,
         handleBulkReindex,
         handleReindexFailed,
         handleSelectAll,
         handleSelectRow,
-        handleCreatePage,
         handleUploadFile,
-        handleEdit,
         handleDelete,
     } = useKnowledgeBase(searchTerm, selectedCollectionId);
 
@@ -122,12 +106,14 @@ export const KnowledgeBasePage: FC = () => {
         }
     }, [uploadFilesAsync]);
 
-    // View file handler
+    // View handler - открывает редактор для файлов и страниц
     const handleView = useCallback((item: UnifiedItem) => {
         if (item.type === 'file') {
-            setViewingFile(item.originalItem as FileDto);
+            navigate(`/knowledge/files/${item.id}/edit`);
+        } else if (item.type === 'page') {
+            navigate(`/knowledge/${item.id}/edit`);
         }
-    }, []);
+    }, [navigate]);
 
     // Bulk operations with current items
     const onBulkDelete = useCallback(() => {
@@ -146,40 +132,6 @@ export const KnowledgeBasePage: FC = () => {
     const onReindexFailed = useCallback(() => {
         handleReindexFailed(filteredAndSortedItems);
     }, [handleReindexFailed, filteredAndSortedItems]);
-
-    // Create menu handlers
-    const updateMenuPosition = () => {
-        if (createButtonRef.current) {
-            const rect = createButtonRef.current.getBoundingClientRect();
-            setMenuPosition({
-                top: rect.bottom + 4,
-                left: rect.left // Выравнивание по левому краю кнопки
-            });
-        }
-    };
-
-    const handleCreateMouseEnter = () => {
-        if (timeoutRef.current) {
-            clearTimeout(timeoutRef.current);
-            timeoutRef.current = null;
-        }
-        updateMenuPosition();
-        setIsCreateMenuOpen(true);
-    };
-
-    const handleCreateMouseLeave = () => {
-        timeoutRef.current = setTimeout(() => {
-            setIsCreateMenuOpen(false);
-        }, 150);
-    };
-
-    useEffect(() => {
-        return () => {
-            if (timeoutRef.current) {
-                clearTimeout(timeoutRef.current);
-            }
-        };
-    }, []);
 
     // Search handler
     const handleSearchChange = (value: string) => {
@@ -226,45 +178,16 @@ export const KnowledgeBasePage: FC = () => {
         setIsLinkToProjectModalOpen(true);
     }, []);
 
-    // Editor mode
-    if (isEditing) {
-        return (
-            <ItemEditor
-                title={title}
-                content={content}
-                isEditingFile={editingType === 'file'}
-                isPending={isPending}
-                onTitleChange={setTitle}
-                onContentChange={setContent}
-                onSave={handleSave}
-                onCancel={() => setEditingId(null)}
-            />
-        );
-    }
+    // Edit handler - открывает редактор для страниц и файлов
+    const handleEdit = useCallback((item: UnifiedItem) => {
+        if (item.type === 'page') {
+            navigate(`/knowledge/${item.id}/edit`);
+        } else if (item.type === 'file') {
+            navigate(`/knowledge/files/${item.id}/edit`);
+        }
+    }, [navigate]);
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
-
-    const createDropdownMenu = isCreateMenuOpen ? (
-        <div
-            className={styles.dropdownMenu}
-            style={{
-                position: 'fixed',
-                top: menuPosition.top,
-                left: menuPosition.left,
-                zIndex: 9999
-            }}
-            onMouseEnter={handleCreateMouseEnter}
-            onMouseLeave={handleCreateMouseLeave}
-        >
-            <button
-                className={styles.dropdownItem}
-                onClick={handleUploadFile}
-            >
-                <Upload size={16} />
-                <span>Загрузить файлы</span>
-            </button>
-        </div>
-    ) : null;
 
     return (
         <div className={containerClass}>
@@ -316,19 +239,22 @@ export const KnowledgeBasePage: FC = () => {
                                     placeholder="Поиск по базе знаний..."
                                     isAlwaysHighlighted={!!searchTerm}
                                 />
-                                {/* Кнопка Создать документ с меню при наведении */}
-                                <div style={{ position: 'relative', display: 'inline-flex' }}>
-                                    <Button
-                                        ref={createButtonRef}
-                                        variant="primary"
-                                        icon={<Plus size={16} />}
-                                        onClick={handleCreatePage}
-                                        onMouseEnter={handleCreateMouseEnter}
-                                        onMouseLeave={handleCreateMouseLeave}
-                                    >
-                                        Создать документ
-                                    </Button>
-                                </div>
+                                {/* Кнопка Создать страницу */}
+                                <Button
+                                    variant="secondary"
+                                    icon={<FileText size={16} />}
+                                    onClick={() => navigate('/knowledge/new')}
+                                >
+                                    Создать страницу
+                                </Button>
+                                {/* Кнопка Загрузить файлы */}
+                                <Button
+                                    variant="primary"
+                                    icon={<Upload size={16} />}
+                                    onClick={handleUploadFile}
+                                >
+                                    Загрузить файлы
+                                </Button>
                             </>
                         }
                     />
@@ -339,7 +265,7 @@ export const KnowledgeBasePage: FC = () => {
                             <KnowledgeCoverageDashboard />
                         ) : (
                         <>
-                        {/* Toolbar with bulk actions - like TestCasesPage */}
+                        {/* Toolbar with bulk actions */}
                         <DataTableToolbar
                             visible={!isLoading}
                             left={
@@ -428,9 +354,9 @@ export const KnowledgeBasePage: FC = () => {
                                 onSort={handleSort}
                                 onSelectAll={handleSelectAll}
                                 onSelectRow={handleSelectRow}
-                                onEdit={handleEdit}
                                 onView={handleView}
                                 onDelete={handleDelete}
+                                onEdit={handleEdit}
                                 onGenerateTests={handleGenerateTests}
                                 onLinkToProject={handleLinkToProject}
                             />
@@ -447,7 +373,6 @@ export const KnowledgeBasePage: FC = () => {
                             onClose={() => setIsLinkToProjectModalOpen(false)}
                             item={linkToProjectItem}
                             onLinked={() => {
-                                // Refresh the file list after linking
                                 setLinkToProjectItem(null);
                             }}
                         />
@@ -482,8 +407,6 @@ export const KnowledgeBasePage: FC = () => {
                     />
 
                     <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
-
-                    {createDropdownMenu && ReactDOM.createPortal(createDropdownMenu, document.body)}
 
                     {/* Collection Panel */}
                     <CollectionPanel

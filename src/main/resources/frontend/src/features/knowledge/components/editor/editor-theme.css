@@ -1,0 +1,413 @@
+/**
+ * Глобальные стили для темы Lexical редактора
+ * Эти классы применяются напрямую к элементам редактора через theme.ts
+ */
+
+/* Параграф */
+.editor-paragraph {
+    margin: 0 0 12px 0;
+}
+
+/* Заголовки */
+.editor-heading-h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 24px 0 16px 0;
+    line-height: 1.2;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h2 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 20px 0 12px 0;
+    line-height: 1.3;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 16px 0 10px 0;
+    line-height: 1.4;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h4 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 14px 0 8px 0;
+    line-height: 1.4;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h5 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 12px 0 6px 0;
+    line-height: 1.5;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h6 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 10px 0 4px 0;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Списки */
+.editor-list-ol {
+    margin: 0 0 12px 0;
+    padding-left: 24px;
+    list-style-type: decimal;
+}
+
+.editor-list-ul {
+    margin: 0 0 12px 0;
+    padding-left: 24px;
+    list-style-type: disc;
+}
+
+.editor-listitem {
+    margin: 4px 0;
+}
+
+.editor-nested-listitem {
+    list-style-type: none;
+}
+
+/* Чек-лист */
+.editor-listitem-checked,
+.editor-listitem-unchecked {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 4px 0;
+    cursor: pointer;
+    list-style-type: none;
+}
+
+.editor-listitem-checked::before {
+    content: '☑';
+    color: hsl(var(--primary));
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.editor-listitem-unchecked::before {
+    content: '☐';
+    color: hsl(var(--muted-foreground));
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+/* Ссылки */
+.editor-link {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.editor-link:hover {
+    text-decoration: none;
+}
+
+.editor-autolink {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+}
+
+/* Текстовое форматирование */
+.editor-text-bold {
+    font-weight: bold;
+}
+
+.editor-text-italic {
+    font-style: italic;
+}
+
+.editor-text-underline {
+    text-decoration: underline;
+}
+
+.editor-text-strikethrough {
+    text-decoration: line-through;
+}
+
+.editor-text-underline-strikethrough {
+    text-decoration: underline line-through;
+}
+
+.editor-text-code {
+    font-family: 'Fira Code', 'Consolas', 'JetBrains Mono', monospace;
+    background: hsl(var(--muted));
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+/* Цитаты */
+.editor-quote {
+    margin: 16px 0;
+    padding: 12px 16px;
+    border-left: 4px solid hsl(var(--primary));
+    background: hsl(var(--muted));
+    border-radius: 0 4px 4px 0;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Блок кода */
+.editor-code {
+    font-family: 'Fira Code', 'Consolas', 'JetBrains Mono', monospace;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+    display: block;
+    white-space: pre;
+}
+
+/* Таблицы */
+.editor-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    table-layout: fixed;
+}
+
+.editor-table-cell {
+    border: 1px solid hsl(var(--border));
+    padding: 8px 12px;
+    min-width: 75px;
+    vertical-align: top;
+}
+
+.editor-table-cell-header {
+    background: hsl(var(--muted));
+    font-weight: 600;
+    text-align: left;
+}
+
+.editor-table-row {
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.editor-table-selected {
+    background: hsl(var(--primary) / 0.1);
+}
+
+.editor-table-selection {
+    background: hsl(var(--primary) / 0.2);
+}
+
+.editor-table-cell-resizer {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    cursor: col-resize;
+    background: transparent;
+}
+
+.editor-table-cell-resizer:hover {
+    background: hsl(var(--primary) / 0.5);
+}
+
+.editor-table-add-columns,
+.editor-table-add-rows {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: hsl(var(--muted));
+    cursor: pointer;
+}
+
+.editor-table-cell-action-button-container {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: none;
+}
+
+.editor-table-cell-action-button {
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: 4px;
+    padding: 4px;
+    cursor: pointer;
+}
+
+/* Горизонтальная линия (разделитель) */
+.editor-horizontal-rule {
+    border: none;
+    border-top: 2px solid hsl(var(--border));
+    margin: 24px 0;
+    width: 100%;
+}
+
+/* Маркированный текст (mark/highlight) */
+.editor-mark {
+    background: hsl(var(--primary) / 0.2);
+    padding: 2px 4px;
+    border-radius: 2px;
+}
+
+/* Hashtag */
+.editor-hashtag {
+    color: hsl(var(--primary));
+    font-weight: 500;
+}
+
+/* Отступы */
+.editor-indent {
+    padding-left: 24px;
+}
+
+.editor-outdent {
+    padding-left: 0;
+}
+
+/* Подсветка синтаксиса для кода */
+.editor-tokenAttr { color: #9876AA; }
+.editor-tokenComment { color: #6A9955; font-style: italic; }
+.editor-tokenDecorator { color: #BBB529; }
+.editor-tokenDelimiter { color: #CC7832; }
+.editor-tokenKeyword { color: #CC7832; }
+.editor-tokenLineNumbers { color: #858585; }
+.editor-tokenNumber { color: #6897BB; }
+.editor-tokenOperator { color: #A9B7C6; }
+.editor-tokenProperty { color: #A9B7C6; }
+.editor-tokenPunctuation { color: #A9B7C6; }
+.editor-tokenString { color: #6A8759; }
+.editor-tokenTag { color: #CC7832; }
+.editor-tokenVariable { color: #A9B7C6; }
+
+/* Изображения */
+.editor-image {
+    max-width: 100%;
+    height: auto;
+    margin: 16px 0;
+    border-radius: 8px;
+}
+
+/* Дополнительные стили для редактора */
+
+/* Выделение текста в редакторе */
+::selection {
+    background: hsl(var(--primary) / 0.3);
+}
+
+/* Фокус на редакторе */
+.editor-content:focus {
+    outline: none;
+}
+
+/* Placeholder */
+.editor-placeholder {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+    font-size: 14px;
+    opacity: 0.6;
+}
+
+/* Курсор для кликабельных элементов */
+.editor-link,
+.editor-listitem-checked,
+.editor-listitem-unchecked {
+    cursor: pointer;
+}
+
+/* Убираем стандартные маркеры списков внутри редактора для чек-листов */
+.editor-listitem-checked,
+.editor-listitem-unchecked {
+    list-style-type: none;
+}
+
+/* Стили для вложенных списков */
+.editor-listitem .editor-listitem {
+    margin-left: 16px;
+}
+
+/* TableCellResizer - изменение размера ячеек */
+.TableCellResizer__resizer {
+    position: absolute;
+    touch-action: none;
+    z-index: 100;
+}
+
+@media (pointer: coarse) {
+    .TableCellResizer__resizer {
+        background-color: #adf;
+        mix-blend-mode: color;
+    }
+}
+
+/* Действия над ячейками таблицы */
+.table-cell-action-button-container {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: none;
+}
+
+.table-cell-action-button-container.table-cell-action-button-container--active {
+    pointer-events: auto;
+    display: block;
+}
+
+.table-cell-action-button-container.table-cell-action-button-container--inactive {
+    pointer-events: none;
+}
+
+.table-cell-action-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border));
+    border-radius: 4px;
+    padding: 4px;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+}
+
+.table-cell-action-button:hover {
+    background: hsl(var(--muted));
+}
+
+/* Редактируемое содержимое ячейки */
+.TableNode__contentEditable {
+    min-height: 20px;
+    outline: none;
+}
+
+/* Адаптивные стили */
+@media (max-width: 768px) {
+    .editor-heading-h1 {
+        font-size: 24px;
+    }
+    
+    .editor-heading-h2 {
+        font-size: 20px;
+    }
+    
+    .editor-heading-h3 {
+        font-size: 18px;
+    }
+    
+    .editor-table {
+        display: block;
+        overflow-x: auto;
+    }
+}

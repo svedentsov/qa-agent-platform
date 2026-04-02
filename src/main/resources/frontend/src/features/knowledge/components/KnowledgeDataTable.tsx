@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useState } from 'react';
-import { Pencil, Trash2, Download, Loader2, Play, FolderPlus } from 'lucide-react';
+import { Trash2, Download, Loader2, Play, FolderPlus, Edit } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
@@ -27,9 +27,9 @@ interface KnowledgeDataTableProps {
   onSort: (column: SortBy) => void;
   onSelectAll: () => void;
   onSelectRow: (id: string) => void;
-  onEdit: (item: UnifiedItem) => void;
   onView: (item: UnifiedItem) => void;
   onDelete: (item: UnifiedItem) => void;
+  onEdit?: (item: UnifiedItem) => void;
   onGenerateTests?: (item: UnifiedItem) => void;
   onLinkToProject?: (item: UnifiedItem) => void;
 }
@@ -53,9 +53,9 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   onSort,
   onSelectAll,
   onSelectRow,
-  onEdit,
   onView,
   onDelete,
+  onEdit,
   onGenerateTests,
   onLinkToProject,
 }) => {
@@ -137,7 +137,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
                 <KnowledgeTitleCell
                   title={item.title}
                   type={item.type}
-                  onClick={() => item.type === 'page' ? onEdit(item) : onView(item)}
+                  onClick={() => onView(item)}
                 />
               );
 
@@ -172,14 +172,22 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
         },
       };
     });
-  }, [columns, onEdit, onView]);
+  }, [columns, onView]);
 
   // Render actions menu for each row - использует атомный дизайн из components/menu
   const renderActions = useCallback((item: UnifiedItem) => {
     // Формируем пункты меню на основе типа элемента
-    const menuItems: RowActionItem[] = [
-      { key: 'edit', label: 'Правка', icon: <Pencil size={14} />, onClick: () => onEdit(item) },
-    ];
+    const menuItems: RowActionItem[] = [];
+
+    // Редактирование - для всех типов
+    if (onEdit) {
+      menuItems.push({
+        key: 'edit',
+        label: 'Редактировать',
+        icon: <Edit size={14} />,
+        onClick: () => onEdit(item),
+      });
+    }
 
     // Для страниц - генерация тестов
     if (item.type === 'page' && onGenerateTests) {
@@ -231,7 +239,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     });
 
     return <RowActionsMenu items={menuItems} />;
-  }, [onEdit, onDelete, handleDownload, onGenerateTests, onLinkToProject, downloadingIds]);
+  }, [onDelete, handleDownload, onEdit, onGenerateTests, onLinkToProject, downloadingIds]);
 
   // Selection handlers
   const isAllSelected = items.length > 0 && selectedIds.size === items.length;
@@ -265,6 +273,8 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       columnSettings={columnSettings}
       isLoading={isLoading}
       emptyMessage={searchTerm ? 'Ничего не найдено' : 'База знаний пуста'}
+      onEdit={onEdit}
+      onDelete={onDelete}
     />
   );
 };

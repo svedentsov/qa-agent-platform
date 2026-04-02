@@ -13,7 +13,7 @@ import { PromptEditorPage } from './features/prompts';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
-import { KnowledgeBasePage } from './features/knowledge';
+import { KnowledgeBasePage, KnowledgeEditorPage } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 
@@ -60,6 +60,24 @@ const PageRouter = () => {
 
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage />;
+    }
+
+    // Редактор страниц Базы знаний
+    // Создание новой страницы: /knowledge/new
+    if (pathname === '/knowledge/new') {
+        return <KnowledgeEditorPage key="new" />;
+    }
+
+    // Редактирование файла: /knowledge/files/{fileId}/edit
+    if (pathname.startsWith('/knowledge/files/') && pathname.endsWith('/edit')) {
+        const fileId = pathname.replace('/knowledge/files/', '').replace('/edit', '');
+        return <KnowledgeEditorPage key={`file-${fileId}`} fileId={fileId} itemType="file" />;
+    }
+
+    // Редактирование страницы: /knowledge/{id}/edit
+    if (pathname.startsWith('/knowledge/') && pathname.endsWith('/edit')) {
+        const pageId = pathname.replace('/knowledge/', '').replace('/edit', '');
+        return <KnowledgeEditorPage key={pageId} pageId={pageId} />;
     }
 
     // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage

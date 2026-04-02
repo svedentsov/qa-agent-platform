@@ -6,15 +6,9 @@ import * as collectionApi from '../api/collectionApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
-import { useRouter } from '../../../hooks/useRouter';
 
 export function useKnowledgeBase(searchTerm: string, selectedCollectionId: string | null = null) {
     const queryClient = useQueryClient();
-    const { pathname, navigate } = useRouter();
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [editingType, setEditingType] = useState<'page' | 'file' | null>(null);
-    const [title, setTitle] = useState('');
-    const [content, setContent] = useState('');
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
     const [dateFilter, setDateFilter] = useState<DateFilter>('ALL');
@@ -171,26 +165,6 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         }
     }, [sortBy, sortDirection]);
 
-    const saveMutation = useMutation({
-        mutationFn: (data: KnowledgePage) => knowledgeApi.saveKnowledgePage(data),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
-            setEditingId(null);
-            toast.success('Страница сохранена');
-        },
-        onError: (e: Error) => toast.error(`Ошибка: ${e.message}`)
-    });
-
-    const updateFileMutation = useMutation({
-        mutationFn: ({ fileId, content }: { fileId: string; content: string }) => knowledgeApi.updateFileContent(fileId, content),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['files'] });
-            setEditingId(null);
-            toast.success('Файл сохранен');
-        },
-        onError: (e: Error) => toast.error(`Ошибка: ${e.message}`)
-    });
-
     const reindexFileMutation = useMutation({
         mutationFn: (fileId: string) => knowledgeApi.reindexFile(fileId),
         onMutate: (fileId) => {
@@ -232,18 +206,6 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
             toast.success('Файл удален');
         }
     });
-
-    const handleSave = useCallback(() => {
-        if (!title.trim()) {
-            toast.error('Пожалуйста, введите заголовок');
-            return;
-        }
-        if (editingType === 'file' && editingId !== 'new') {
-            updateFileMutation.mutate({ fileId: editingId!, content });
-        } else {
-            saveMutation.mutate({ id: editingId === 'new' ? undefined : editingId!, title, content });
-        }
-    }, [title, content, editingType, editingId, saveMutation, updateFileMutation]);
 
     const handleBulkDelete = useCallback((selectedItems: UnifiedItem[]) => {
         if (selectedIds.size === 0) {
@@ -408,46 +370,9 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         setSelectedIds(newSelected);
     }, [selectedIds]);
 
-    const handleCreatePage = useCallback(() => {
-        setEditingId('new');
-        setEditingType('page');
-        setTitle('');
-        setContent('');
-    }, []);
-
     const handleUploadFile = useCallback(() => {
         fileInputRef.current?.click();
     }, []);
-
-    // Внутренняя функция для открытия редактора без изменения URL
-    const openEditor = useCallback(async (item: UnifiedItem) => {
-        if (item.type === 'page') {
-            const page = item.originalItem as KnowledgePage;
-            setEditingId(page.id!);
-            setEditingType('page');
-            setTitle(page.title);
-            setContent(page.content);
-        } else if (item.type === 'file') {
-            const file = item.originalItem as FileDto;
-            setEditingId(file.id);
-            setEditingType('file');
-            setTitle(file.fileName);
-            try {
-                const content = await knowledgeApi.getFileContent(file.id);
-                setContent(content);
-            } catch (error) {
-                toast.error('Ошибка при загрузке содержимого файла');
-                setContent('');
-            }
-        }
-    }, []);
-
-    // Публичная функция для открытия редактора с изменением URL (вызывается из UI)
-    const handleEdit = useCallback(async (item: UnifiedItem) => {
-        await openEditor(item);
-        // Обновляем URL при редактировании
-        navigate(`/knowledge/${item.id}`);
-    }, [openEditor, navigate]);
 
     const handleDelete = useCallback((item: UnifiedItem) => {
         if (item.type === 'page') {
@@ -461,41 +386,10 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         }
     }, [deletePageMutation, deleteFileMutation]);
 
-    const isEditing = editingId !== null;
     const isLoading = isLoadingPages || isLoadingFiles;
-    const isPending = saveMutation.isPending || updateFileMutation.isPending;
-
-    // Эффект только для обработки кнопки "назад" в браузере
-    useEffect(() => {
-        // Если URL изменился на /knowledge при открытом редакторе - закрываем редактор
-        // Но не закрываем при создании новой страницы (editingId === 'new')
-        if (editingId && editingId !== 'new' && pathname === '/knowledge') {
-            setEditingId(null);
-            setEditingType(null);
-            setTitle('');
-            setContent('');
-        }
-    }, [pathname, editingId]);
-
-    // Эффект для открытия редактора при прямом переходе по URL /knowledge/{id}
-    useEffect(() => {
-        const match = pathname.match(/^\/knowledge\/([a-f0-9\-]+)$/);
-        if (match && match[1] && !editingId && unifiedItems.length > 0) {
-            const itemId = match[1];
-            const item = unifiedItems.find(i => i.id === itemId);
-            if (item) {
-                // Используем openEditor вместо handleEdit, чтобы не менять URL
-                openEditor(item);
-            }
-        }
-    }, [pathname, editingId, unifiedItems, openEditor]);
 
     return {
         // State
-        editingId,
-        editingType,
-        title,
-        content,
         selectedIds,
         typeFilter,
         dateFilter,
@@ -506,33 +400,25 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         filteredAndSortedItems,
         stats,
         hasSelectedFailed,
-        isEditing,
         isLoading,
-        isPending,
         fileInputRef,
         totalPages: filesPage?.totalPages || 0,
 
         // Setters
-        setTitle,
-        setContent,
         setTypeFilter,
         setDateFilter,
         setStatusFilter,
         setFilePagination,
-        setEditingId,
 
         // Handlers
         handleSort,
-        handleSave,
         handleBulkDelete,
         handleBulkDownload,
         handleBulkReindex,
         handleReindexFailed,
         handleSelectAll,
         handleSelectRow,
-        handleCreatePage,
         handleUploadFile,
-        handleEdit,
         handleDelete,
     };
 }

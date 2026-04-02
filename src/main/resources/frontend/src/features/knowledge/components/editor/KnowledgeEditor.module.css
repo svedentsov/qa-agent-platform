@@ -1,0 +1,313 @@
+.editorWrapper {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.editorContainer {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: hsl(var(--background));
+    border: 1px solid hsl(var(--border-subtle));
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    min-height: 0;
+    overflow: hidden;
+    height: 100%;
+    margin: 0 1.5rem 1.5rem;
+}
+
+.editorInner {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: hsl(var(--background));
+    overflow: hidden;
+    min-height: 0;
+    height: 100%;
+}
+
+.contentEditable {
+    flex: 1;
+    padding: 16px;
+    padding-left: 32px;
+    min-height: 0;
+    outline: none;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.6;
+    color: hsl(var(--foreground));
+    background: transparent;
+    position: relative;
+}
+
+.contentEditable:focus {
+    outline: none;
+}
+
+.placeholder {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+    font-size: 14px;
+    opacity: 0.6;
+}
+
+/* Стили для контента редактора */
+
+.editorParagraph {
+    margin: 0 0 12px 0;
+}
+
+.editor-heading-h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 24px 0 16px 0;
+    line-height: 1.2;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h2 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 20px 0 12px 0;
+    line-height: 1.3;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 16px 0 10px 0;
+    line-height: 1.4;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h4 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 14px 0 8px 0;
+    line-height: 1.4;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h5 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 12px 0 6px 0;
+    line-height: 1.5;
+    color: hsl(var(--foreground));
+}
+
+.editor-heading-h6 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 10px 0 4px 0;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Списки */
+
+.editor-list-ol {
+    margin: 0 0 12px 0;
+    padding-left: 24px;
+    list-style-type: decimal;
+}
+
+.editor-list-ul {
+    margin: 0 0 12px 0;
+    padding-left: 24px;
+    list-style-type: disc;
+}
+
+.editor-listitem {
+    margin: 4px 0;
+}
+
+.editor-nested-listitem {
+    list-style-type: none;
+}
+
+.editor-listitem-checked,
+.editor-listitem-unchecked {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 4px 0;
+    cursor: pointer;
+}
+
+.editor-listitem-checked::before {
+    content: '☑';
+    color: hsl(var(--primary));
+}
+
+.editor-listitem-unchecked::before {
+    content: '☐';
+    color: hsl(var(--muted-foreground));
+}
+
+/* Ссылки */
+
+.editor-link {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.editor-link:hover {
+    text-decoration: none;
+}
+
+.editor-autolink {
+    color: hsl(var(--primary));
+    text-decoration: underline;
+}
+
+/* Текстовое форматирование */
+
+.editor-text-bold {
+    font-weight: bold;
+}
+
+.editor-text-italic {
+    font-style: italic;
+}
+
+.editor-text-underline {
+    text-decoration: underline;
+}
+
+.editor-text-strikethrough {
+    text-decoration: line-through;
+}
+
+.editor-text-underline-strikethrough {
+    text-decoration: underline line-through;
+}
+
+.editor-text-code {
+    font-family: 'Fira Code', 'Consolas', monospace;
+    background: hsl(var(--muted));
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+/* Цитаты */
+
+.editor-quote {
+    margin: 16px 0;
+    padding: 12px 16px;
+    border-left: 4px solid hsl(var(--primary));
+    background: hsl(var(--muted));
+    border-radius: 0 4px 4px 0;
+    color: hsl(var(--muted-foreground));
+}
+
+/* Код */
+
+.editor-code {
+    font-family: 'Fira Code', 'Consolas', monospace;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Таблицы */
+
+.editor-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+}
+
+.editor-table-cell {
+    border: 1px solid hsl(var(--border));
+    padding: 8px 12px;
+    min-width: 75px;
+}
+
+.editor-table-cell-header {
+    background: hsl(var(--muted));
+    font-weight: 600;
+    text-align: left;
+}
+
+.editor-table-row {
+    border-bottom: 1px solid hsl(var(--border));
+}
+
+.editor-table-selected {
+    background: hsl(var(--primary) / 0.1);
+}
+
+/* Изображения */
+
+.editor-image {
+    max-width: 100%;
+    height: auto;
+    margin: 16px 0;
+    border-radius: 8px;
+}
+
+/* Горизонтальная линия */
+
+.editor-horizontal-rule {
+    border: none;
+    border-top: 1px solid hsl(var(--border));
+    margin: 24px 0;
+}
+
+/* Маркированный текст */
+
+.editor-mark {
+    background: hsl(var(--primary) / 0.2);
+    padding: 2px 4px;
+    border-radius: 2px;
+}
+
+/* Hashtag */
+
+.editor-hashtag {
+    color: hsl(var(--primary));
+    font-weight: 500;
+}
+
+/* Отступы */
+
+.editor-indent {
+    padding-left: 24px;
+}
+
+.editor-outdent {
+    padding-left: 0;
+}
+
+/* Подсветка синтаксиса */
+
+.editor-tokenAttr { color: #9876AA; }
+.editor-tokenComment { color: #6A9955; font-style: italic; }
+.editor-tokenDecorator { color: #BBB529; }
+.editor-tokenDelimiter { color: #CC7832; }
+.editor-tokenKeyword { color: #CC7832; }
+.editor-tokenLineNumbers { color: #858585; }
+.editor-tokenNumber { color: #6897BB; }
+.editor-tokenOperator { color: #A9B7C6; }
+.editor-tokenProperty { color: #A9B7C6; }
+.editor-tokenPunctuation { color: #A9B7C6; }
+.editor-tokenString { color: #6A8759; }
+.editor-tokenTag { color: #CC7832; }
+.editor-tokenVariable { color: #A9B7C6; }

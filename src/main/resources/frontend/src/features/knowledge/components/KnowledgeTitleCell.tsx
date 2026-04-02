@@ -47,6 +47,7 @@ export const KnowledgeTitleCell: React.FC<KnowledgeTitleCellProps> = ({
           className={styles.titleLink}
           title={title}
           onClick={handleClick}
+          onContextMenu={(e) => e.preventDefault()}
           style={{
             overflow: 'hidden',
             textOverflow: 'ellipsis',

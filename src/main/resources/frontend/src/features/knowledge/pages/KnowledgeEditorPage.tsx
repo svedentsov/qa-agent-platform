@@ -1,0 +1,240 @@
+/**
+ * Страница редактора страницы/файла Базы знаний
+ */
+import React, { FC, useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Save, FileText, Loader2 } from 'lucide-react';
+import { useRouter } from '../../../hooks/useRouter';
+import { Button, Heading, SectionHeader } from '../../../components';
+import { KnowledgeEditor } from '../components/editor';
+import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
+import { CollectionListSidebar } from '../components/CollectionListSidebar';
+import { useKnowledgeStore } from '../store/useKnowledgeStore';
+import { KnowledgeCollection } from '../types/collection.types';
+import sharedStyles from '../styles/shared.module.css';
+import styles from './KnowledgeEditorPage.module.css';
+
+interface KnowledgeEditorPageProps {
+    pageId?: string;
+    fileId?: string;
+    itemType?: 'page' | 'file';
+    fileName?: string;
+}
+
+const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName }) => {
+    const { navigate } = useRouter();
+    const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
+    
+    // Collection store
+    const selectedCollectionId = useKnowledgeStore((state) => state.selectedCollectionId);
+    const setSelectedCollectionId = useKnowledgeStore((state) => state.setSelectedCollectionId);
+    const isCollectionPanelOpen = useKnowledgeStore((state) => state.isCollectionPanelOpen);
+    const setIsCollectionPanelOpen = useKnowledgeStore((state) => state.setIsCollectionPanelOpen);
+    const setCollectionPanelMode = useKnowledgeStore((state) => state.setCollectionPanelMode);
+    const setEditingCollectionId = useKnowledgeStore((state) => state.setEditingCollectionId);
+    
+    const {
+        page,
+        content,
+        title,
+        isLoading,
+        isSaving,
+        isDirty,
+        error,
+        itemType: currentItemType,
+        setTitle,
+        setContent,
+        save,
+        create,
+        reset,
+    } = useKnowledgeEditor({ pageId, fileId, itemType, fileName });
+    
+    // Обработчик сохранения
+    const handleSave = useCallback(async () => {
+        if (pageId || fileId) {
+            await save();
+            setShowSaveConfirmation(true);
+            setTimeout(() => setShowSaveConfirmation(false), 2000);
+        } else if (itemType === 'page') {
+            const newId = await create();
+            if (newId) {
+                navigate(`/knowledge/${newId}/edit`);
+            }
+        }
+    }, [pageId, fileId, itemType, save, create, navigate]);
+    
+    // Мемоизируем колбэки для предотвращения ре-рендера редактора
+    const handleContentChange = useCallback((newContent: string) => {
+        setContent(newContent);
+    }, [setContent]);
+    
+    const handleEditorSave = useCallback(() => {
+        handleSave();
+    }, [handleSave]);
+    
+    // Обработчик возврата к списку
+    const handleBack = useCallback(() => {
+        if (isDirty) {
+            const confirmLeave = window.confirm(
+                'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
+            );
+            if (!confirmLeave) return;
+        }
+        navigate('/knowledge');
+    }, [isDirty, navigate]);
+    
+    // Предупреждение при закрытии страницы с несохранёнными изменениями
+    useEffect(() => {
+        const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+            if (isDirty) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        };
+        
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [isDirty]);
+    
+    // Горячие клавиши
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            // Ctrl/Cmd + S
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                handleSave();
+            }
+            // Escape
+            if (e.key === 'Escape') {
+                handleBack();
+            }
+        };
+        
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [handleSave, handleBack]);
+    
+    // Collection handlers
+    const handleSelectCollection = useCallback((collectionId: string | null) => {
+        setSelectedCollectionId(collectionId);
+    }, [setSelectedCollectionId]);
+    
+    const handleCreateCollection = useCallback(() => {
+        setCollectionPanelMode('create');
+        setIsCollectionPanelOpen(true);
+    }, [setCollectionPanelMode, setIsCollectionPanelOpen]);
+    
+    const handleEditCollection = useCallback((collection: KnowledgeCollection) => {
+        setEditingCollectionId(collection.id);
+        setCollectionPanelMode('edit');
+        setIsCollectionPanelOpen(true);
+    }, [setEditingCollectionId, setCollectionPanelMode, setIsCollectionPanelOpen]);
+    
+    // Определяем, можно ли редактировать заголовок (только для страниц)
+    const canEditTitle = currentItemType === 'page' && !!pageId;
+    
+    if (isLoading) {
+        return (
+            <div className={sharedStyles.pageContainer}>
+                <div className={sharedStyles.loadingState}>
+                    <Loader2 className={sharedStyles.spinner} size={32} />
+                    <span>{itemType === 'file' ? 'Загрузка файла...' : 'Загрузка страницы...'}</span>
+                </div>
+            </div>
+        );
+    }
+    
+    return (
+        <div className={sharedStyles.pageContainer}>
+            <div className={sharedStyles.layout}>
+                {/* Left Sidebar - Collection List */}
+                <CollectionListSidebar
+                    currentCollectionId={selectedCollectionId}
+                    onSelectCollection={handleSelectCollection}
+                    onCreateCollection={handleCreateCollection}
+                    onEditCollection={handleEditCollection}
+                />
+                
+                {/* Right Content */}
+                <div className={sharedStyles.content}>
+                    <div className={styles.pageContainer}>
+                        <SectionHeader
+                            isPageHeader
+                            title={
+                                <div className={styles.headerTitle}>
+                                    <FileText size={24} />
+                                    {canEditTitle ? (
+                                        <input
+                                            type="text"
+                                            value={title}
+                                            onChange={(e) => setTitle(e.target.value)}
+                                            placeholder="Название страницы"
+                                            className={styles.titleInput}
+                                        />
+                                    ) : (
+                                        <span className={styles.titleStatic}>{title || (itemType === 'file' ? 'Файл' : 'Новая страница')}</span>
+                                    )}
+                                </div>
+                            }
+                            actions={
+                                <div className={styles.headerActions}>
+                                    {isDirty && (
+                                        <span className={styles.dirtyIndicator}>
+                                            Несохранённые изменения
+                                        </span>
+                                    )}
+                                    {showSaveConfirmation && (
+                                        <span className={styles.saveConfirmation}>
+                                            ✓ Сохранено
+                                        </span>
+                                    )}
+                                    <Button
+                                        variant="secondary"
+                                        icon={<ArrowLeft size={16} />}
+                                        onClick={handleBack}
+                                    >
+                                        Назад
+                                    </Button>
+                                    <Button
+                                        variant="primary"
+                                        icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
+                                        onClick={handleSave}
+                                        disabled={isSaving || (!isDirty && !!(pageId || fileId))}
+                                    >
+                                        {isSaving ? 'Сохранение...' : 'Сохранить'}
+                                    </Button>
+                                </div>
+                            }
+                        />
+                        
+                        {error && (
+                            <div className={styles.errorBanner}>
+                                {error}
+                            </div>
+                        )}
+                        
+                        <div className={styles.editorContainer}>
+                            <KnowledgeEditor
+                                initialContent={page?.content || content || ''}
+                                onChange={handleContentChange}
+                                onSave={handleEditorSave}
+                                className={styles.editor}
+                            />
+                        </div>
+                        
+                        <div className={styles.footer}>
+                            <div className={styles.footerInfo}>
+                                <span>Markdown-редактор</span>
+                                <span className={styles.separator}>•</span>
+                                <span>Ctrl+S для сохранения</span>
+                                <span className={styles.separator}>•</span>
+                                <span>Esc для возврата</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default KnowledgeEditorPage;

@@ -34,6 +34,12 @@ public class KnowledgeBaseController {
         return service.savePage(page);
     }
 
+    @PutMapping("/{id}")
+    public Mono<KnowledgePage> update(@PathVariable UUID id, @RequestBody KnowledgePage page) {
+        page.setId(id);
+        return service.savePage(page);
+    }
+
     @DeleteMapping("/{id}")
     public Mono<Void> delete(@PathVariable UUID id) {
         return service.deletePage(id);

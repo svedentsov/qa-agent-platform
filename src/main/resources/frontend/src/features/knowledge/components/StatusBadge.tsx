@@ -1,7 +1,7 @@
 import React, { FC } from 'react';
 import { Loader2, CheckCircle2, AlertCircle, Clock } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
-import styles from '../KnowledgeBase.module.css';
+import styles from './StatusBadge.module.css';
 
 interface StatusBadgeProps {
     status?: string;

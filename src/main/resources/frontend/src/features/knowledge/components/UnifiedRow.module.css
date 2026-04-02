@@ -1,0 +1,251 @@
+/* UnifiedRow styles */
+.row {
+    display: contents;
+    cursor: pointer;
+}
+
+.row > div {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: 0.875rem;
+    background-color: transparent;
+    transition: background-color 0.1s ease;
+    color: hsl(var(--foreground));
+    box-sizing: border-box;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.row:hover > div {
+    background-color: hsl(var(--accent) / 0.5);
+}
+
+.rowSelected > div {
+    background-color: hsl(var(--primary) / 0.05);
+}
+
+.rowSelected:hover > div {
+    background-color: hsl(var(--primary) / 0.1);
+}
+
+.cellCheckbox {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 1rem !important;
+    padding-right: 0.5rem !important;
+    width: 44px;
+}
+
+/* Cell styles */
+.titleCell {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 500;
+    overflow: hidden;
+}
+
+.cellTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.iconWrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius);
+    background-color: hsl(var(--muted) / 0.5);
+    color: hsl(var(--muted-foreground));
+    flex-shrink: 0;
+}
+
+.mainTitle,
+.titleText {
+    font-weight: 500;
+    color: hsl(var(--foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.previewCell,
+.cellContent {
+    color: hsl(var(--muted-foreground));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sizeCell,
+.cellSize {
+    font-family: var(--font-family-mono);
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.metaCell,
+.cellDate {
+    font-size: 0.8125rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.actionsCell,
+.cellActions {
+    display: flex;
+    gap: 0.25rem;
+    justify-content: flex-end;
+}
+
+/* Action Menu Button */
+.actionMenuBtn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: var(--radius);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.actionMenuBtn:hover {
+    background-color: hsl(var(--background));
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+}
+
+/* Action Menu Dropdown */
+.actionMenuDropdown {
+    position: fixed !important;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 140px;
+    overflow: hidden;
+}
+
+.actionMenuItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.actionMenuItem:hover {
+    background-color: hsl(var(--accent));
+}
+
+.actionMenuItemPrimary {
+    color: hsl(var(--primary));
+}
+
+.actionMenuItemPrimary:hover {
+    background-color: hsl(var(--primary) / 0.1);
+}
+
+.actionMenuItemDanger {
+    color: hsl(var(--destructive));
+}
+
+.actionMenuItemDanger:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+}
+
+.actionBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    opacity: 0;
+    transition: all 0.2s;
+}
+
+.row:hover .actionBtn {
+    opacity: 1;
+}
+
+.actionBtn:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+.actionBtn.delete:hover {
+    background-color: hsl(var(--destructive) / 0.1);
+    color: hsl(var(--destructive));
+}
+
+.errorMessage {
+    font-size: 0.75rem;
+    color: hsl(var(--destructive));
+    margin-top: 0.25rem;
+}
+
+/* Checkbox styles */
+.checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    border: 2px solid hsl(var(--border));
+    border-radius: 4px;
+    background-color: hsl(var(--background));
+    transition: all 0.15s ease;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.checkbox:hover {
+    border-color: hsl(var(--primary) / 0.5);
+}
+
+.checkbox:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+.checkbox:checked {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+}
+
+.checkbox:checked::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 9px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translate(-50%, -60%) rotate(45deg);
+}

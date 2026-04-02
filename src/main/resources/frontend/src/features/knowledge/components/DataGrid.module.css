@@ -1,0 +1,128 @@
+/* DataGrid styles */
+.listWrapper {
+    flex: 1;
+    overflow: auto;
+    background-color: hsl(var(--background));
+}
+
+.grid {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+}
+
+.headerRow {
+    display: contents;
+}
+
+.headerCell {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 0.75rem;
+    background-color: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+    height: 40px;
+    box-sizing: border-box;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.sortableHeader {
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    transition: color 0.2s;
+}
+
+.sortableHeader:hover {
+    color: hsl(var(--foreground));
+}
+
+.checkboxCell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 1rem !important;
+    padding-right: 0.5rem !important;
+    width: 44px;
+}
+
+.checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    border: 2px solid hsl(var(--border));
+    border-radius: 4px;
+    background-color: hsl(var(--background));
+    transition: all 0.15s ease;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.checkbox:hover {
+    border-color: hsl(var(--primary) / 0.5);
+}
+
+.checkbox:focus {
+    outline: none;
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+.checkbox:checked {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+}
+
+.checkbox:checked::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 9px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translate(-50%, -60%) rotate(45deg);
+}
+
+.checkbox:indeterminate {
+    background-color: hsl(var(--primary));
+    border-color: hsl(var(--primary));
+}
+
+.checkbox:indeterminate::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 7px;
+    width: 10px;
+    height: 2px;
+    background-color: white;
+    transform: none;
+}
+
+.checkbox:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.centered {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem;
+    color: hsl(var(--muted-foreground));
+    grid-column: 1 / -1;
+}
