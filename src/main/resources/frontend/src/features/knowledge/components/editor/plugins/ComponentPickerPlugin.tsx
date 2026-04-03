@@ -1,5 +1,6 @@
 /**
  * Component Picker Plugin - быстрый доступ к командам через "/"
+ * Рефакторинг в стиле lexical-playground
  */
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -7,16 +8,16 @@ import {
   MenuOption,
   useBasicTypeaheadTriggerMatch,
 } from '@lexical/react/LexicalTypeaheadMenuPlugin';
-import { useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { useCallback, useMemo, useState } from 'react';
 import {
   $getSelection,
   $isRangeSelection,
   $createParagraphNode,
   TextNode,
+  LexicalEditor,
 } from 'lexical';
-import { $createHeadingNode } from '@lexical/rich-text';
-import { $createQuoteNode } from '@lexical/rich-text';
+import { $createHeadingNode, $createQuoteNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import {
   INSERT_UNORDERED_LIST_COMMAND,
@@ -26,14 +27,12 @@ import {
 import { INSERT_TABLE_COMMAND } from '@lexical/table';
 import { TOGGLE_LINK_COMMAND } from '@lexical/link';
 import { INSERT_CODE_BLOCK_COMMAND } from './CodeHighlightPlugin';
-import styles from './ComponentPickerPlugin.module.css';
 
 // Импортируем константы
 import {
   BLOCK_TYPE_COMMANDS,
   LIST_COMMANDS,
   SPECIAL_BLOCK_COMMANDS,
-  type FormatCommand,
 } from '../constants';
 
 /**
@@ -60,56 +59,14 @@ export class ComponentPickerOption extends MenuOption {
     this.icon = options.icon;
     this.keywords = options.keywords || [];
     this.keyboardShortcut = options.keyboardShortcut;
-    this.onSelect = options.onSelect;
+    this.onSelect = options.onSelect.bind(this);
   }
-}
-
-/**
- * Пункт меню
- */
-function ComponentPickerMenuItem({
-  index,
-  isSelected,
-  onClick,
-  onMouseEnter,
-  option,
-}: {
-  index: number;
-  isSelected: boolean;
-  onClick: () => void;
-  onMouseEnter: () => void;
-  option: ComponentPickerOption;
-}) {
-  let className = styles.item;
-  if (isSelected) {
-    className += ` ${styles.selected}`;
-  }
-
-  return (
-    <li
-      key={option.key}
-      tabIndex={-1}
-      className={className}
-      ref={option.setRefElement}
-      role="option"
-      aria-selected={isSelected}
-      id={`typeahead-item-${index}`}
-      onMouseEnter={onMouseEnter}
-      onClick={onClick}
-    >
-      <span className={styles.icon}>{option.icon}</span>
-      <span className={styles.text}>{option.title}</span>
-      {option.keyboardShortcut && (
-        <span className={styles.shortcut}>{option.keyboardShortcut}</span>
-      )}
-    </li>
-  );
 }
 
 /**
  * Получить базовые опции для меню
  */
-function getBaseOptions(editor: ReturnType<typeof useLexicalComposerContext>[0]) {
+function getBaseOptions(editor: LexicalEditor): ComponentPickerOption[] {
   const options: ComponentPickerOption[] = [];
 
   // Добавляем блоки (заголовки, параграф)
@@ -217,8 +174,9 @@ function getBaseOptions(editor: ReturnType<typeof useLexicalComposerContext>[0])
 /**
  * Component Picker Plugin
  */
-export function ComponentPickerPlugin(): JSX.Element {
+export default function ComponentPickerPlugin(): JSX.Element {
   const [editor] = useLexicalComposerContext();
+  const [queryString, setQueryString] = useState<string | null>(null);
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
     allowWhitespace: true,
@@ -226,8 +184,20 @@ export function ComponentPickerPlugin(): JSX.Element {
   });
 
   const options = useMemo(() => {
-    return getBaseOptions(editor);
-  }, [editor]);
+    const baseOptions = getBaseOptions(editor);
+
+    if (!queryString) {
+      return baseOptions;
+    }
+
+    const regex = new RegExp(queryString, 'i');
+
+    return baseOptions.filter(
+      (option) =>
+        regex.test(option.title) ||
+        option.keywords.some((keyword) => regex.test(keyword)),
+    );
+  }, [editor, queryString]);
 
   const onSelectOption = useCallback(
     (
@@ -247,53 +217,42 @@ export function ComponentPickerPlugin(): JSX.Element {
 
   return (
     <LexicalTypeaheadMenuPlugin<ComponentPickerOption>
-      onQueryChange={() => {}}
+      onQueryChange={setQueryString}
       onSelectOption={onSelectOption}
       triggerFn={checkForTriggerMatch}
       options={options}
       menuRenderFn={(
         anchorElementRef,
-        {selectedIndex, selectOptionAndCleanUp, setHighlightedIndex},
-      ) => {
-        if (!anchorElementRef.current || !options.length) {
-          return null;
-        }
-        
-        // Получаем позицию якорного элемента для позиционирования меню
-        const anchorRect = anchorElementRef.current.getBoundingClientRect();
-        const menuStyle: React.CSSProperties = {
-          position: 'fixed',
-          left: anchorRect.left,
-          top: anchorRect.bottom + 4,
-          minWidth: 200,
-          maxWidth: 320,
-        };
-        
-        return createPortal(
-          <div className={styles.menu} style={menuStyle}>
-            <ul>
-              {options.map((option, i: number) => (
-                <ComponentPickerMenuItem
-                  index={i}
-                  isSelected={selectedIndex === i}
-                  onClick={() => {
-                    setHighlightedIndex(i);
-                    selectOptionAndCleanUp(option);
-                  }}
-                  onMouseEnter={() => {
-                    setHighlightedIndex(i);
-                  }}
-                  key={option.key}
-                  option={option}
-                />
-              ))}
-            </ul>
-          </div>,
-          document.body,
-        );
-      }}
+        { selectedIndex, selectOptionAndCleanUp, setHighlightedIndex },
+      ) =>
+        anchorElementRef.current && options.length
+          ? createPortal(
+              <div className="typeahead-popover">
+                <ul>
+                  {options.map((option, index) => (
+                    <li
+                      key={option.key}
+                      tabIndex={-1}
+                      className={selectedIndex === index ? 'item selected' : 'item'}
+                      ref={option.setRefElement}
+                      role="option"
+                      aria-selected={selectedIndex === index}
+                      id={'typeahead-item-' + index}
+                      onMouseEnter={() => setHighlightedIndex(index)}
+                      onClick={() => selectOptionAndCleanUp(option)}
+                    >
+                      <span className="icon">{option.icon}</span>
+                      <span className="text">{option.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>,
+              anchorElementRef.current,
+            )
+          : null
+      }
     />
   );
 }
 
-export default ComponentPickerPlugin;
+export { ComponentPickerPlugin };

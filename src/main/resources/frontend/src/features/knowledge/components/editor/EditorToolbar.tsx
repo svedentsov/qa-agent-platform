@@ -17,7 +17,10 @@ import {
     $createParagraphNode,
     FORMAT_ELEMENT_COMMAND,
     $isElementNode,
+    $getRoot,
+    $createTextNode,
 } from 'lexical';
+import { $convertFromMarkdownString, $convertToMarkdownString } from '@lexical/markdown';
 import { $createHeadingNode, $createQuoteNode, HeadingTagType, $isHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import {
@@ -43,12 +46,19 @@ import {
     HISTORY_COMMANDS,
     ALIGNMENT_COMMANDS,
     EXTENSIBLE_COMMANDS,
+    MARKDOWN_COMMANDS,
     DEFAULT_EDITOR_CONFIG,
     type FormatCommand,
     type EditorConfig,
 } from './constants';
 
 import styles from './EditorToolbar.module.css';
+
+// Импортируем трансформеры для Markdown напрямую
+import { TRANSFORMERS } from '@lexical/markdown';
+import { TABLE } from './transformers/tableTransformer';
+
+const MARKDOWN_TRANSFORMERS = [...TRANSFORMERS, TABLE];
 
 type BlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'bullet' | 'number' | 'check' | 'codeBlock';
 
@@ -151,7 +161,7 @@ const BlockTypeDropdown: FC<{
     const menuRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
-    // Группировка опций
+    // Группировка опций (только блоки и специальные блоки, без списков)
     const blockOptions: DropdownOption[] = [
         { type: 'paragraph', command: BLOCK_TYPE_COMMANDS.paragraph, group: 'blocks' },
         { type: 'h1', command: BLOCK_TYPE_COMMANDS.h1, group: 'blocks' },
@@ -159,18 +169,12 @@ const BlockTypeDropdown: FC<{
         { type: 'h3', command: BLOCK_TYPE_COMMANDS.h3, group: 'blocks' },
     ];
 
-    const listOptions: DropdownOption[] = [
-        { type: 'bullet', command: LIST_COMMANDS.bullet, group: 'lists' },
-        { type: 'number', command: LIST_COMMANDS.number, group: 'lists' },
-        { type: 'check', command: LIST_COMMANDS.check, group: 'lists' },
-    ];
-
     const specialOptions: DropdownOption[] = [
         { type: 'quote', command: SPECIAL_BLOCK_COMMANDS.quote, group: 'special' },
         { type: 'codeBlock', command: SPECIAL_BLOCK_COMMANDS.codeBlock, group: 'special' },
     ];
 
-    const allOptions = [...blockOptions, ...listOptions, ...specialOptions];
+    const allOptions = [...blockOptions, ...specialOptions];
 
     const currentOption = allOptions.find(o => o.type === currentBlock);
     const currentLabel = currentOption?.command.label || 'Обычный текст';
@@ -481,22 +485,33 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
         editor.dispatchCommand(REDO_COMMAND, undefined);
     }, [editor]);
 
+    // Конвертация Markdown
+    const handleMarkdownToggle = useCallback(() => {
+        editor.update(() => {
+            const root = $getRoot();
+            const firstChild = root.getFirstChild();
+            
+            // Если первый блок - это CodeNode с языком markdown, конвертируем в Rich Text
+            if ($isCodeNode(firstChild) && firstChild.getLanguage() === 'markdown') {
+                $convertFromMarkdownString(
+                    firstChild.getTextContent(),
+                    MARKDOWN_TRANSFORMERS,
+                );
+            } else {
+                // Иначе конвертируем всё в Markdown (CodeNode)
+                const markdown = $convertToMarkdownString(MARKDOWN_TRANSFORMERS);
+                const codeNode = $createCodeNode('markdown');
+                codeNode.append($createTextNode(markdown));
+                root.clear().append(codeNode);
+                if (markdown.length === 0) {
+                    codeNode.select();
+                }
+            }
+        });
+    }, [editor]);
+
     return (
         <div className={styles.toolbar} role="toolbar" aria-label="Панель форматирования">
-            {/* История */}
-            <ToolbarButton
-                onClick={handleUndo}
-                disabled={!canUndo}
-                command={HISTORY_COMMANDS.undo}
-            />
-            <ToolbarButton
-                onClick={handleRedo}
-                disabled={!canRedo}
-                command={HISTORY_COMMANDS.redo}
-            />
-
-            <ToolbarSeparator />
-
             {/* Выбор типа блока */}
             <BlockTypeDropdown 
                 onSelect={handleBlockSelect} 
@@ -540,6 +555,28 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
 
             <ToolbarSeparator />
 
+            {/* Списки */}
+            <ToolbarButton
+                onClick={() => handleBlockSelect('bullet')}
+                active={currentBlock === 'bullet'}
+                disabled={!hasSelection}
+                command={LIST_COMMANDS.bullet}
+            />
+            <ToolbarButton
+                onClick={() => handleBlockSelect('number')}
+                active={currentBlock === 'number'}
+                disabled={!hasSelection}
+                command={LIST_COMMANDS.number}
+            />
+            <ToolbarButton
+                onClick={() => handleBlockSelect('check')}
+                active={currentBlock === 'check'}
+                disabled={!hasSelection}
+                command={LIST_COMMANDS.check}
+            />
+
+            <ToolbarSeparator />
+
             {/* Вставка */}
             <ToolbarButton
                 onClick={insertLink}
@@ -577,6 +614,28 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
                 onClick={() => setAlignment('justify')}
                 disabled={!hasSelection}
                 command={ALIGNMENT_COMMANDS.justify}
+            />
+
+            <ToolbarSeparator />
+
+            {/* История (Undo/Redo) */}
+            <ToolbarButton
+                onClick={handleUndo}
+                disabled={!canUndo}
+                command={HISTORY_COMMANDS.undo}
+            />
+            <ToolbarButton
+                onClick={handleRedo}
+                disabled={!canRedo}
+                command={HISTORY_COMMANDS.redo}
+            />
+
+            <ToolbarSeparator />
+
+            {/* Markdown конвертация */}
+            <ToolbarButton
+                onClick={handleMarkdownToggle}
+                command={MARKDOWN_COMMANDS.convertFromMarkdown}
             />
         </div>
     );

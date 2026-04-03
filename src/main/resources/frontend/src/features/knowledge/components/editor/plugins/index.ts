@@ -41,9 +41,3 @@ export {
   default as ComponentPickerPluginDefault,
   ComponentPickerOption,
 } from './ComponentPickerPlugin';
-
-// Draggable Block
-export {
-  DraggableBlockPlugin,
-  default as DraggableBlockPluginDefault,
-} from './DraggableBlockPlugin';

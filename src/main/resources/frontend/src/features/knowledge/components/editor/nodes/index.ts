@@ -2,4 +2,18 @@
  * Экспорт всех кастомных нод редактора
  */
 
-// В данный момент кастомные ноды не используются
+// HorizontalRuleNode
+export {
+  HorizontalRuleNode,
+  $createHorizontalRuleNode,
+  $isHorizontalRuleNode,
+} from './HorizontalRuleNode';
+export type { SerializedHorizontalRuleNode } from './HorizontalRuleNode';
+
+// ImageNode
+export {
+  ImageNode,
+  $createImageNode,
+  $isImageNode,
+} from './ImageNode';
+export type { ImagePayload, SerializedImageNode } from './ImageNode';

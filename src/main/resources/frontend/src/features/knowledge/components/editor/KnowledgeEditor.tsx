@@ -26,12 +26,25 @@ import {
   LexicalNode,
   Spread,
 } from 'lexical';
-import { $convertFromMarkdownString, $convertToMarkdownString, TRANSFORMERS } from '@lexical/markdown';
+import { 
+  $convertFromMarkdownString, 
+  $convertToMarkdownString, 
+  TRANSFORMERS,
+  CHECK_LIST,
+  ELEMENT_TRANSFORMERS,
+  MULTILINE_ELEMENT_TRANSFORMERS,
+  TEXT_FORMAT_TRANSFORMERS,
+  TEXT_MATCH_TRANSFORMERS,
+  Transformer,
+} from '@lexical/markdown';
 import { TableNode, TableCellNode, TableRowNode } from '@lexical/table';
 import { CodeNode, CodeHighlightNode } from '@lexical/code';
 import { ListNode, ListItemNode } from '@lexical/list';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { LinkNode, AutoLinkNode } from '@lexical/link';
+
+// Кастомные ноды
+import { HorizontalRuleNode, ImageNode } from './nodes';
 
 import theme from './theme';
 // Импортируем глобальные стили для темы редактора
@@ -44,15 +57,25 @@ import { CodeHighlightPlugin } from './plugins/CodeHighlightPlugin';
 import { MarkdownShortcutsPlugin } from './plugins/MarkdownShortcutsPlugin';
 import { FloatingTextFormatToolbarPlugin } from './plugins/FloatingTextFormatToolbarPlugin';
 import { ComponentPickerPlugin } from './plugins/ComponentPickerPlugin';
-import { DraggableBlockPlugin } from './plugins/DraggableBlockPlugin';
 import TableCellResizerPlugin from './plugins/TableCellResizerPlugin';
 import { useLayoutEffect } from 'react';
 
 // Markdown трансформеры
 import { TABLE } from './transformers/tableTransformer';
+import { HR } from './transformers/hrTransformer';
+import { IMAGE } from './transformers/imageTransformer';
 
-// Расширенные трансформеры для Markdown (включая таблицы)
-const MARKDOWN_TRANSFORMERS = [...TRANSFORMERS, TABLE];
+// Расширенные трансформеры для Markdown (включая таблицы, HR, изображения)
+const MARKDOWN_TRANSFORMERS: Array<Transformer> = [
+  TABLE,
+  HR,
+  IMAGE,
+  CHECK_LIST,
+  ...ELEMENT_TRANSFORMERS,
+  ...MULTILINE_ELEMENT_TRANSFORMERS,
+  ...TEXT_FORMAT_TRANSFORMERS,
+  ...TEXT_MATCH_TRANSFORMERS,
+];
 
 interface KnowledgeEditorProps {
   initialContent?: string;
@@ -197,6 +220,9 @@ const editorConfig = {
     TableRowNode,
     CodeNode,
     CodeHighlightNode,
+    // Кастомные ноды
+    HorizontalRuleNode,
+    ImageNode,
   ] as Array<Klass<LexicalNode>>,
 };
 
@@ -215,9 +241,8 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   // Сохраняем начальный контент только при первом рендере
   const initialContentRef = React.useRef(initialContent);
   
-  // Ref для anchor элемента (нужен для DraggableBlockPlugin)
+  // Ref для anchor элемента
   const editorRef = React.useRef<HTMLDivElement | null>(null);
-  const [floatingAnchorElem, setFloatingAnchorElem] = useState<HTMLDivElement | null>(null);
 
   // Конфигурация редактора - создаётся только один раз
   const config = useMemo(() => ({
@@ -233,7 +258,6 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   const onRef = (el: HTMLDivElement | null) => {
     if (el !== null) {
       editorRef.current = el;
-      setFloatingAnchorElem(el);
     }
   };
 
@@ -269,9 +293,6 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <MarkdownShortcutsPlugin />
             <FloatingTextFormatToolbarPlugin />
             <ComponentPickerPlugin />
-            {floatingAnchorElem && (
-              <DraggableBlockPlugin anchorElem={floatingAnchorElem} />
-            )}
             </div>
         </div>
       </div>

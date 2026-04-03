@@ -1,6 +1,6 @@
 /**
  * Custom HorizontalRuleNode для Lexical 0.21.0
- * В этой версии @lexical/rich-text не содержит HorizontalRuleNode
+ * Использует DecoratorNode для корректной работы
  */
 import {
   $applyNodeReplacement,
@@ -11,8 +11,9 @@ import {
   NodeKey,
   SerializedLexicalNode,
   Spread,
+  DecoratorNode,
 } from 'lexical';
-import { ElementNode } from 'lexical';
+import type { JSX } from 'react';
 
 export type SerializedHorizontalRuleNode = Spread<
   {
@@ -22,7 +23,7 @@ export type SerializedHorizontalRuleNode = Spread<
   SerializedLexicalNode
 >;
 
-export class HorizontalRuleNode extends ElementNode {
+export class HorizontalRuleNode extends DecoratorNode<JSX.Element> {
   static getType(): string {
     return 'horizontalrule';
   }
@@ -36,9 +37,9 @@ export class HorizontalRuleNode extends ElementNode {
   }
 
   createDOM(config: EditorConfig): HTMLElement {
-    const hr = document.createElement('hr');
-    hr.className = 'editor-horizontal-rule';
-    return hr;
+    const div = document.createElement('div');
+    div.className = 'editor-horizontal-rule-container';
+    return div;
   }
 
   updateDOM(): boolean {
@@ -71,25 +72,8 @@ export class HorizontalRuleNode extends ElementNode {
     };
   }
 
-  getDOMSlot(): HTMLElement | null {
-    return null;
-  }
-
-  // Горизонтальная линия не может иметь детей
-  canBeEmpty(): boolean {
-    return true;
-  }
-
-  canInsertTextBefore(): boolean {
-    return false;
-  }
-
-  canInsertTextAfter(): boolean {
-    return false;
-  }
-
-  isInline(): boolean {
-    return false;
+  decorate(): JSX.Element {
+    return <hr className="editor-horizontal-rule" />;
   }
 }
 

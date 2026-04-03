@@ -158,19 +158,44 @@
     color: hsl(var(--muted-foreground));
 }
 
-/* Блок кода */
+/* Блок кода - светлый фон как в lexical-playground */
 .editor-code {
-    font-family: 'Fira Code', 'Consolas', 'JetBrains Mono', monospace;
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
-    border-radius: 8px;
-    padding: 16px;
-    margin: 16px 0;
-    overflow-x: auto;
-    font-size: 13px;
-    line-height: 1.5;
+    background-color: rgb(240, 242, 245);
+    font-family: Menlo, Consolas, Monaco, monospace;
     display: block;
+    line-height: 1.53;
+    font-size: 13px;
+    padding-top: 8px;
+    margin: 0;
+    margin-top: 8px;
+    margin-bottom: 8px;
+    overflow-x: auto;
+    position: relative;
+    tab-size: 2;
     white-space: pre;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: 4px;
+}
+
+/* Нумерация строк через data-gutter атрибут */
+.editor-code::before {
+    content: attr(data-gutter);
+    position: sticky;
+    background-color: #eee;
+    left: 0;
+    float: left;
+    top: 0;
+    z-index: 3;
+    min-height: 100%;
+    border-right: 1px solid #ccc;
+    padding: 8px;
+    color: #777;
+    white-space: pre-wrap;
+    text-align: right;
+    min-width: 25px;
+    margin-right: 10px;
+    margin-top: -8px;
 }
 
 /* Таблицы */
@@ -274,20 +299,18 @@
     padding-left: 0;
 }
 
-/* Подсветка синтаксиса для кода */
-.editor-tokenAttr { color: #9876AA; }
-.editor-tokenComment { color: #6A9955; font-style: italic; }
-.editor-tokenDecorator { color: #BBB529; }
-.editor-tokenDelimiter { color: #CC7832; }
-.editor-tokenKeyword { color: #CC7832; }
-.editor-tokenLineNumbers { color: #858585; }
-.editor-tokenNumber { color: #6897BB; }
-.editor-tokenOperator { color: #A9B7C6; }
-.editor-tokenProperty { color: #A9B7C6; }
-.editor-tokenPunctuation { color: #A9B7C6; }
+/* Подсветка синтаксиса для кода (как в lexical-playground) */
+.editor-tokenComment { color: slategray; font-style: italic; }
+.editor-tokenPunctuation { color: #999; }
+.editor-tokenProperty { color: #905; }
+.editor-tokenSelector { color: #690; }
+.editor-tokenOperator { color: #9a6e3a; }
+.editor-tokenAttr { color: #07a; }
+.editor-tokenVariable { color: #e90; }
+.editor-tokenFunction { color: #dd4a68; }
 .editor-tokenString { color: #6A8759; }
-.editor-tokenTag { color: #CC7832; }
-.editor-tokenVariable { color: #A9B7C6; }
+.editor-tokenKeyword { color: #07a; }
+.editor-tokenNumber { color: #905; }
 
 /* Изображения */
 .editor-image {
@@ -390,6 +413,67 @@
 .TableNode__contentEditable {
     min-height: 20px;
     outline: none;
+}
+
+/* Typeahead Menu (Component Picker, Mentions) - унифицированный стиль как ContextMenu */
+.typeahead-popover {
+    position: fixed;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 9999;
+    min-width: 160px;
+    max-width: 280px;
+    overflow: hidden;
+    padding: 0.25rem 0;
+}
+
+.typeahead-popover ul {
+    padding: 0;
+    list-style: none;
+    margin: 0;
+    max-height: 280px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.typeahead-popover li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: background-color 0.15s;
+    text-align: left;
+}
+
+.typeahead-popover li:hover,
+.typeahead-popover li.selected {
+    background-color: hsl(var(--accent));
+}
+
+.typeahead-popover li .text {
+    flex: 1;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.typeahead-popover li .icon {
+    display: flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
 }
 
 /* Адаптивные стили */

@@ -33,6 +33,7 @@ import {
   FileVideo,
   MessageSquare,
   Copy,
+  FileText,
   type LucideIcon,
 } from 'lucide-react';
 import type { HeadingTagType } from '@lexical/rich-text';
@@ -315,6 +316,19 @@ export interface EditorConfig {
  */
 export const DEFAULT_EDITOR_CONFIG: EditorConfig = {
   enabledExtensions: ['mention', 'hashtag'],
+};
+
+/**
+ * Команды для работы с Markdown
+ */
+export const MARKDOWN_COMMANDS: Record<string, FormatCommand> = {
+  convertFromMarkdown: {
+    key: 'convertFromMarkdown',
+    label: 'Конвертировать из Markdown',
+    labelEn: 'Convert From Markdown',
+    icon: FileText,
+    keywords: ['markdown', 'convert', 'import', 'маркдаун', 'конвертировать', 'импорт'],
+  },
 };
 
 /**
