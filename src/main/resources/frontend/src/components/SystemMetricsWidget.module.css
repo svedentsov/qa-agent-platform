@@ -168,8 +168,8 @@
 }
 
 /* Collapsed sidebar styles */
-html.sidebar-collapsed .widget,
-html.sidebar-collapsed .widgetCollapsed,
-html.sidebar-collapsed .collapseButtonContainer {
+:global(html.sidebar-collapsed) .widget,
+:global(html.sidebar-collapsed) .widgetCollapsed,
+:global(html.sidebar-collapsed) .collapseButtonContainer {
     display: none;
 }

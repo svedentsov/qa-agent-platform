@@ -58,11 +58,13 @@ export const UserMenu: FC = memo(() => {
                     user.initials
                 )}
             </div>
-            <div className={styles.userInfo}>
-                <span className={styles.userName}>{user.name}</span>
-                <span className={styles.userEmail}>{user.email}</span>
+            <div className={`${styles.userInfo} userInfo`}>
+                <div className={`${styles.userInfoContent} userInfoContent`}>
+                    <span className={styles.userName}>{user.name}</span>
+                    <span className={styles.userEmail}>{user.email}</span>
+                </div>
             </div>
-            <ChevronsUpDown className={styles.menuIcon} />
+            <ChevronsUpDown className={`${styles.menuIcon} menuIcon`} />
         </button>
     );
 
