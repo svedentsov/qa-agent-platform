@@ -77,9 +77,7 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
                         .categories(List.of("REQUIREMENTS", "TRACEABILITY", "ANALYSIS"))
                         .skills(List.of(
                                 RequirementExtractionSkill.NAME,
-                                RequirementMatchingSkill.NAME,
-                                LinkConfidenceEvaluationSkill.NAME
-                        ))
+                                RequirementMatchingSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
                         .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
                                 .adaptiveEnabled(true)

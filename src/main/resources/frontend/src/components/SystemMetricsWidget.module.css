@@ -7,6 +7,9 @@
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     font-size: 0.75rem;
+    max-height: 200px;
+    opacity: 1;
+    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
 }
 
 .widgetCollapsed {
@@ -15,6 +18,9 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    max-height: 40px;
+    opacity: 1;
+    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
 }
 
 .collapseButtonContainer {
@@ -23,6 +29,9 @@
     align-items: center;
     padding: 0.25rem;
     margin: 0 0.5rem;
+    max-height: 40px;
+    opacity: 1;
+    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
 }
 
 .collapseButton {
@@ -167,9 +176,22 @@
     color: hsl(var(--destructive));
 }
 
-/* Collapsed sidebar styles */
-:global(html.sidebar-collapsed) .widget,
+/* Collapsed sidebar styles - плавная анимация вместо display: none */
+:global(html.sidebar-collapsed) .widget {
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
+}
+
 :global(html.sidebar-collapsed) .widgetCollapsed,
 :global(html.sidebar-collapsed) .collapseButtonContainer {
-    display: none;
+    max-height: 0;
+    opacity: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
 }

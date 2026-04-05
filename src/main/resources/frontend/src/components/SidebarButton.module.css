@@ -53,5 +53,4 @@
 
 :global(html.sidebar-collapsed) .button {
     justify-content: flex-start !important;
-    padding: 0.5rem !important;
 }

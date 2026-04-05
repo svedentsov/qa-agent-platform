@@ -20,10 +20,6 @@
     transition: background-color 0.2s ease-in-out;
 }
 
-.headerButton:hover {
-    background-color: hsl(var(--accent));
-}
-
 .headerButton:focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
@@ -99,10 +95,6 @@
     flex-grow: 0;
     pointer-events: none;
     clip-path: inset(0 100% 0 0);
-}
-
-:global(html.sidebar-collapsed) .headerButton {
-    padding: 0.5rem;
 }
 
 :global(html.sidebar-collapsed) .logoBox {

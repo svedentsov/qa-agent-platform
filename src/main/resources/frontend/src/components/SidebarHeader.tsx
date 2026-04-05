@@ -26,7 +26,7 @@ export const SidebarHeader: FC = () => {
             return;
         }
         e.preventDefault();
-        navigate('/chat');
+        navigate('/welcome');
     };
 
     return (

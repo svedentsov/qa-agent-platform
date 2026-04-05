@@ -58,6 +58,11 @@ const PageRouter = () => {
         return null;
     }
 
+    // Приветственная страница
+    if (pathname === '/welcome') {
+        return <WelcomePage />;
+    }
+
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage />;
     }

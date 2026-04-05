@@ -1,7 +1,6 @@
 import React, { useRef } from 'react';
 import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, ClipboardCheck, History, GitBranch, Database } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
-import { useSessionStore } from '../state/sessionStore';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../features/tms/useTestCasesStore';
 import { SidebarButton } from './SidebarButton';
@@ -19,7 +18,6 @@ interface NavItemProps {
 
 const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
   const { navigate, pathname } = useRouter();
-  const lastActiveSessionId = useSessionStore(state => state.lastActiveSessionId);
   const isTestCaseFormDirty = useTestCasesStore(state => state.isTestCaseFormDirty);
 
   // Проверяем, находимся ли мы на странице создания/редактирования тест-кейса
@@ -27,9 +25,6 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
     (pathname.includes('/edit') || pathname.includes('/create') || pathname.includes('/new'));
 
   const getTargetUrl = (): string => {
-    if (href === '/chat' && lastActiveSessionId) {
-        return `/chat?sessionId=${lastActiveSessionId}`;
-    }
     return href;
   };
 

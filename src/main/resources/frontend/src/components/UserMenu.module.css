@@ -3,21 +3,18 @@
     align-items: center;
     gap: 0.75rem;
     width: 100%;
-    padding: 0.75rem 0.5rem;
+    height: 44px;
+    padding: 0 0.5rem;
     background: transparent;
     border: none;
     border-radius: var(--radius);
     cursor: pointer;
     text-align: left;
-    transition: background-color 0.2s, width 0.2s ease-in-out, padding 0.2s ease-in-out;
+    transition: background-color 0.2s, width 0.2s ease-in-out;
     color: hsl(var(--foreground));
     overflow: hidden;
     box-sizing: border-box;
     position: relative;
-}
-
-.userButton:hover, .userButton.active {
-    background-color: hsl(var(--accent));
 }
 
 .userAvatar {
@@ -115,17 +112,6 @@
     flex-direction: column;
 }
 
-.menuHeader {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    height: 45px;
-    padding: 0 0.75rem;
-    border-bottom: 1px solid hsl(var(--border));
-    margin-bottom: 0.25rem;
-    box-sizing: border-box;
-}
-
 .menuItem {
     display: flex;
     align-items: center;
@@ -168,10 +154,6 @@
 /* Свёрнутое состояние sidebar */
 :global(html.sidebar-collapsed) .userButton {
     justify-content: flex-start;
-    padding: 0.5rem !important;
-    width: 48px;
-    height: 40px;
-    margin: 0;
 }
 
 :global(html.sidebar-collapsed) .userInfo {

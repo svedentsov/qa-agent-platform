@@ -1,6 +1,5 @@
 import React, { FC, useState, useRef, memo } from 'react';
 import {
-    ChevronsUpDown,
     Sparkles,
     BadgeCheck,
     CreditCard,
@@ -64,21 +63,11 @@ export const UserMenu: FC = memo(() => {
                     <span className={styles.userEmail}>{user.email}</span>
                 </div>
             </div>
-            <ChevronsUpDown className={`${styles.menuIcon} menuIcon`} />
         </button>
     );
 
     const menuContent = (
         <div className={styles.menuContainer} role="menu">
-            <div className={styles.menuHeader}>
-                 <div className={`${styles.userAvatar} ${styles.userAvatarSmall}`}>
-                    {user.initials}
-                </div>
-                <div className={styles.userInfo}>
-                    <span className={`${styles.userName} ${styles.userNameSmall}`}>{user.name}</span>
-                    <span className={styles.userEmail}>{user.email}</span>
-                </div>
-            </div>
             <div role="group">
                 <MenuItem icon={Sparkles} label="Перейти на Pro" onClick={() => setIsOpen(false)} />
             </div>
