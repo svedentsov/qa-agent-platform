@@ -8,6 +8,7 @@ import {
   Plus,
   ArrowLeft,
   Copy,
+  Link,
   Sparkles,
   ChevronUp,
   ChevronDown
@@ -860,9 +861,9 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   disabled={isProcessing}
                 />
                 <BulkActionButton
-                  icon={<Sparkles size={18} />}
+                  icon={<Link size={18} />}
                   selectedCount={isAiMatching ? aiMatchingIds.size || 1 : selectedIds.size}
-                  tooltipWithSelection={isAiMatching ? "Остановить поиск" : "AI: Найти тесты для {count} требований"}
+                  tooltipWithSelection={isAiMatching ? "Остановить поиск" : "Найти тесты для {count} требований"}
                   tooltipWithoutSelection="Выберите требования для поиска тестов"
                   variant="ai"
                   loading={isAiMatching || isRestoringTask}

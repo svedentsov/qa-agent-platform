@@ -250,7 +250,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
 
             return RequirementPersistenceService.RequirementItem.full(
                     title, description, type, priority,
-                    confidence != null ? ((Number) confidence).floatValue() : 0.7f,
+                    parseConfidence(confidence),
                     sourceSnippet
             );
 
@@ -271,6 +271,52 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             }
         }
         return null;
+    }
+
+    /**
+     * Преобразует confidence в числовое значение.
+     * Поддерживает:
+     * - Number (Float, Double, Integer и т.д.)
+     * - String с числом ("0.85", "85")
+     * - String с уровнем ("High", "Medium", "Low")
+     */
+    private float parseConfidence(Object confidence) {
+        if (confidence == null) {
+            return 0.7f;
+        }
+
+        // Если это число
+        if (confidence instanceof Number num) {
+            return num.floatValue();
+        }
+
+        // Если это строка
+        if (confidence instanceof String str) {
+            String normalized = str.trim().toLowerCase();
+
+            // Проверяем текстовые уровни
+            return switch (normalized) {
+                case "high", "высокий", "высокая" -> 0.9f;
+                case "medium", "средний", "средняя" -> 0.7f;
+                case "low", "низкий", "низкая" -> 0.5f;
+                default -> {
+                    // Пробуем распарсить как число
+                    try {
+                        float value = Float.parseFloat(normalized);
+                        // Если значение > 1, считаем что это проценты (85 -> 0.85)
+                        if (value > 1.0f) {
+                            yield value / 100.0f;
+                        }
+                        yield value;
+                    } catch (NumberFormatException e) {
+                        log.debug("Не удалось распарсить confidence '{}', используем значение по умолчанию", str);
+                        yield 0.7f;
+                    }
+                }
+            };
+        }
+
+        return 0.7f;
     }
 
     // ==================== Context ====================

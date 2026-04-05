@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Copy, Trash2, Wand2, GitCompare, Merge, Link2 } from 'lucide-react';
+import { Plus, Copy, Trash2, Wand2, GitCompare, Merge, Link } from 'lucide-react';
 import * as api from '../api/testCaseApi';
 import toast from 'react-hot-toast';
 import { TestCase } from '../types';
@@ -126,9 +126,11 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     // Duplicate scan state
     const [showDuplicateScan, setShowDuplicateScan] = useState(false);
+    const [isDuplicateScanning, setIsDuplicateScanning] = useState(false);
     
     // Merge state
     const [showMergeModal, setShowMergeModal] = useState(false);
+    const [isMergeLoading, setIsMergeLoading] = useState(false);
 
     const activeSessionIdRef = useRef<string | null>(null);
     const [enrichmentStates, setEnrichmentStates] = useState<Map<string, TestCaseEnrichmentState>>(new Map());
@@ -562,6 +564,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 selectedCount={selectedCount}
                                 tooltipWithSelection="Детализировать {count} выбранных"
                                 tooltipWithoutSelection="Выберите тест-кейсы для детализации"
+                                variant="ai"
+                                loading={enrichMutation.isPending}
                                 onClick={handleEnrichSelected}
                                 disabled={enrichMutation.isPending}
                             />
@@ -570,22 +574,30 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 selectedCount={selectedCount}
                                 tooltipWithSelection="Найти похожие для {count} выбранных"
                                 tooltipWithoutSelection="Выберите тест-кейсы для поиска похожих"
+                                variant="ai"
+                                loading={isDuplicateScanning}
                                 onClick={() => setShowDuplicateScan(true)}
+                                disabled={isDuplicateScanning}
                             />
                             <BulkActionButton
                                 icon={<Merge size={18} />}
                                 selectedCount={selectedCount}
                                 tooltipWithSelection="Объединить {count} выбранных"
                                 tooltipWithoutSelection="Выберите минимум 2 тест-кейса для объединения"
+                                variant="ai"
+                                loading={isMergeLoading}
                                 onClick={() => setShowMergeModal(true)}
-                                disabled={selectedCount < 2}
+                                disabled={selectedCount < 2 || isMergeLoading}
                             />
                             <BulkActionButton
-                                icon={<Link2 size={18} />}
+                                icon={<Link size={18} />}
                                 selectedCount={selectedCount}
                                 tooltipWithSelection="Связать {count} с требованиями"
                                 tooltipWithoutSelection="Выберите тест-кейсы для связывания с требованиями"
+                                variant="ai"
+                                loading={traceabilityMutation.isPending}
                                 onClick={() => handleTraceabilityAnalysis()}
+                                disabled={traceabilityMutation.isPending}
                             />
                         </>
                     }
@@ -668,7 +680,10 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 <DuplicateScanPanel
                     projectId={projectId}
                     testCaseIds={Array.from(selectedIds)}
-                    onClose={() => setShowDuplicateScan(false)}
+                    onClose={() => {
+                        setShowDuplicateScan(false);
+                        setIsDuplicateScanning(false);
+                    }}
                     onActionApplied={() => {
                         queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
                         clearSelection();
@@ -677,6 +692,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         setShowDuplicateScan(false);
                         navigate(`/tms/${id}/edit`);
                     }}
+                    onScanningStateChange={setIsDuplicateScanning}
                 />
             )}
             
@@ -685,12 +701,16 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 <MergePreviewModal
                     projectId={projectId}
                     testCaseIds={Array.from(selectedIds)}
-                    onClose={() => setShowMergeModal(false)}
+                    onClose={() => {
+                        setShowMergeModal(false);
+                        setIsMergeLoading(false);
+                    }}
                     onMerged={() => {
                         queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
                         clearSelection();
                         setShowMergeModal(false);
                     }}
+                    onLoadingStateChange={setIsMergeLoading}
                 />
             )}
         </div>

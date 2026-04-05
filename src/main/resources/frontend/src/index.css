@@ -173,6 +173,72 @@ th,
     }
 }
 
+/* AI Button Animations - used in CSS modules */
+@keyframes ai-spin-gradient {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Global AI Button Styles */
+.ai-action-btn {
+    color: #348dfa !important;
+    border-color: rgba(52, 141, 250, 0.25) !important;
+    position: relative;
+    overflow: hidden;
+}
+
+.ai-action-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    padding: 1px;
+    background: conic-gradient(from var(--ai-angle, 0deg), #348dfa, #60a5fa, #348dfa);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    animation: ai-rotate-border 2s linear infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.ai-action-btn:hover:not(:disabled)::before {
+    opacity: 1;
+}
+
+.ai-action-btn:hover:not(:disabled) {
+    background: rgba(52, 141, 250, 0.1) !important;
+    border-color: transparent !important;
+    color: #348dfa !important;
+}
+
+.ai-action-btn > * {
+    position: relative;
+    z-index: 1;
+}
+
+@keyframes ai-rotate-border {
+    from {
+        --ai-angle: 0deg;
+    }
+    to {
+        --ai-angle: 360deg;
+    }
+}
+
+@property --ai-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
 /* Global styles for UserMenu collapse animation - using CSS module class selectors */
 html.sidebar-collapsed [class*="userInfo"] {
     width: 0 !important;

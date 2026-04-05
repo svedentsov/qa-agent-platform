@@ -19,6 +19,7 @@ interface Props {
   testCaseIds: string[];
   onClose: () => void;
   onMerged: () => void;
+  onLoadingStateChange?: (isLoading: boolean) => void;
 }
 
 type Step = MergedStep;
@@ -27,7 +28,8 @@ export const MergePreviewModal: React.FC<Props> = ({
   testCaseIds,
   projectId,
   onClose,
-  onMerged
+  onMerged,
+  onLoadingStateChange
 }) => {
   const [loading, setLoading] = useState(false);
   const [executing, setExecuting] = useState(false);
@@ -70,6 +72,7 @@ export const MergePreviewModal: React.FC<Props> = ({
 
   const loadPreview = async () => {
     setLoading(true);
+    onLoadingStateChange?.(true);
     setError(null);
     setPreview(null);
     
@@ -179,6 +182,7 @@ export const MergePreviewModal: React.FC<Props> = ({
       setError(e.message || 'Ошибка при загрузке предпросмотра');
     } finally {
       setLoading(false);
+      onLoadingStateChange?.(false);
     }
   };
 

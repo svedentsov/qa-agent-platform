@@ -47,7 +47,7 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
         styles.button,
         styles[variant],
         active && styles.active,
-        loading && styles.loading,
+        loading && variant === 'ai' ? styles.aiLoad : loading && styles.loading,
         iconOnly ? styles.iconOnly : styles.withText,
         className
     ].filter(Boolean).join(' ');

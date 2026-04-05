@@ -21,6 +21,7 @@ interface DuplicateScanPanelProps {
   onClose: () => void;
   onActionApplied?: () => void;
   onViewTestCase?: (id: string) => void;
+  onScanningStateChange?: (isScanning: boolean) => void;
 }
 
 type ViewState = 'config' | 'scanning' | 'results';
@@ -30,7 +31,8 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
   testCaseIds,
   onClose,
   onActionApplied,
-  onViewTestCase
+  onViewTestCase,
+  onScanningStateChange
 }) => {
   const [viewState, setViewState] = useState<ViewState>('config');
   const [similarityThreshold, setSimilarityThreshold] = useState(0.7);
@@ -56,6 +58,7 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
 
   const handleStartScan = useCallback(async () => {
     setIsScanning(true);
+    onScanningStateChange?.(true);
     setError(null);
     setViewState('scanning');
     setProgress(0);
@@ -108,8 +111,9 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
       setViewState('config');
     } finally {
       setIsScanning(false);
+      onScanningStateChange?.(false);
     }
-  }, [testCaseIds, projectId, similarityThreshold, includeActions]);
+  }, [testCaseIds, projectId, similarityThreshold, includeActions, onScanningStateChange]);
 
   const handleApplyAction = useCallback(async (action: DuplicateActionTypeType, reason?: string) => {
     if (!selectedPair || !scanResult) return;
