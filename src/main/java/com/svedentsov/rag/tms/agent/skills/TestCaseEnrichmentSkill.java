@@ -308,9 +308,9 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
                         enhancedParams.put("retryHint", """
                                 ВАЖНО: Предыдущий ответ был в неверном формате!
                                 - steps ДОЛЖЕН быть массивом ОБЪЕКТОВ, не строк!
-                                - Каждый элемент steps должен иметь поля "step" и "expectedResult"
+                                - Каждый элемент steps должен иметь поля "order", "action" и "expectedResult"
                                 - ПРИМЕР ВЕРНОГО ФОРМАТА:
-                                  "steps": [{"step": "Нажать кнопку Войти", "expectedResult": "Открылась главная страница"}]
+                                  "steps": [{"order": 1, "action": "Нажать кнопку Войти", "expectedResult": "Открылась главная страница"}]
                                 - НЕВЕРНЫЙ ФОРМАТ: "steps": ["Шаг 1", "Шаг 2"]
                                 """);
 
@@ -522,5 +522,4 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
             return new Context(testCaseIds, sessionId, projectId);
         }
     }
-
 }

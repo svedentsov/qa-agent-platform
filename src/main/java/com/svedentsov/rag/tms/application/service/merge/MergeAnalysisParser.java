@@ -54,8 +54,20 @@ public class MergeAnalysisParser {
 
             log.debug("Извлечённый JSON (первые 1000 символов): {}", cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
 
-            Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            Map<String, Object> result;
+            
+            // LLM может вернуть либо объект, либо массив шагов
+            if (cleanedJson.trim().startsWith("[")) {
+                // LLM вернул только массив шагов - оборачиваем в объект
+                List<?> stepsArray = objectMapper.readValue(cleanedJson, new TypeReference<List<?>>() {});
+                result = new HashMap<>();
+                result.put("mergedSteps", stepsArray);
+                result.put("proposedTitle", "Объединённый тест-кейс");
+                log.warn("LLM вернул только массив шагов, оборачиваем в объект");
+            } else {
+                result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
+                });
+            }
 
             // Логируем ключевые поля для диагностики
             log.info("Парсинг ответа LLM: proposedTitle={}, proposedDescription length={}, mergedSteps count={}",
@@ -107,19 +119,30 @@ public class MergeAnalysisParser {
         int order = 1;
 
         for (Object item : stepsList) {
-            if (item instanceof Map<?, ?> m) {
-                // Поддержка обоих форматов: "step" (новый) и "action" (старый)
-                String stepText = extractString(m, "step");
-                if (stepText == null) {
-                    stepText = extractString(m, "action");
+            Map<?, ?> m = null;
+            
+            if (item instanceof Map<?, ?> mapItem) {
+                m = mapItem;
+            } else if (item instanceof String strItem) {
+                // LLM иногда возвращает шаги как строки JSON - пытаемся распарсить
+                try {
+                    m = objectMapper.readValue(strItem, new TypeReference<Map<String, Object>>() {});
+                    log.debug("Распаршен строковый шаг: {}", strItem.substring(0, Math.min(100, strItem.length())));
+                } catch (Exception e) {
+                    log.warn("Не удалось распарсить строковый шаг: {}", e.getMessage());
+                    continue;
                 }
+            }
+            
+            if (m != null) {
+                String actionText = extractString(m, "action");
 
                 // Логируем каждый шаг для диагностики
-                log.debug("Парсинг шага {}: step={}, testData={}, expectedResult={}", order, stepText, extractString(m, "testData"), extractString(m, "expectedResult"));
+                log.debug("Парсинг шага {}: action={}, testData={}, expectedResult={}", order, actionText, extractString(m, "testData"), extractString(m, "expectedResult"));
 
                 steps.add(new MergedStepDto(
                         order++,
-                        stepText,
+                        actionText,
                         extractString(m, "testData"),
                         extractString(m, "expectedResult"),
                         parseStringList(m.get("sourceTestCases")),

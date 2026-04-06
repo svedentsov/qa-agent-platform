@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Loader2, AlertTriangle, CheckCircle, Info, ArrowRight, Link2, MessageSquare } from 'lucide-react';
 import {
   previewMerge,
@@ -51,26 +51,13 @@ export const MergePreviewModal: React.FC<Props> = ({
   
   // Состояние фокуса для выделения fieldRow
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  
+  // Ref для защиты от повторных вызовов (React StrictMode)
+  const loadedIdsRef = useRef<string>('');
+  const isMountedRef = useRef(true);
 
-  // Загрузка предпросмотра при открытии
-  useEffect(() => {
-    if (testCaseIds.length >= 2) {
-      loadPreview();
-    }
-  }, [testCaseIds]);
-
-  // Закрытие по нажатию Esc
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-
-  const loadPreview = async () => {
+  // Функция загрузки предпросмотра - определена через useCallback
+  const loadPreview = useCallback(async () => {
     setLoading(true);
     onLoadingStateChange?.(true);
     setError(null);
@@ -184,7 +171,38 @@ export const MergePreviewModal: React.FC<Props> = ({
       setLoading(false);
       onLoadingStateChange?.(false);
     }
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testCaseIds, projectId]);
+
+  // Загрузка предпросмотра при открытии
+  useEffect(() => {
+    isMountedRef.current = true;
+    
+    // Создаём уникальный ключ для текущего набора ID
+    const idsKey = [...testCaseIds].sort().join(',');
+    
+    // Проверяем, не загружали ли мы уже эти ID
+    if (testCaseIds.length >= 2 && loadedIdsRef.current !== idsKey) {
+      loadedIdsRef.current = idsKey;
+      loadPreview();
+    }
+    
+    return () => {
+      isMountedRef.current = false;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testCaseIds]);
+
+  // Закрытие по нажатию Esc - без зависимости от onClose
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []); // Пустой массив зависимостей - обработчик не пересоздаётся
 
   const handleExecute = async () => {
     if (!preview) return;

@@ -377,7 +377,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         {tc.steps.slice(0, 3).map((step, stepIndex) => (
                                             <div key={stepIndex} className={styles.stepItem}>
                                                 <span className={styles.stepNumber}>{stepIndex + 1}</span>
-                                                <span className={styles.stepText}>{step.step}</span>
+                                                <span className={styles.stepText}>{step.action}</span>
                                             </div>
                                         ))}
                                         {tc.steps.length > 3 && (

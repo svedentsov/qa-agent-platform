@@ -8,7 +8,7 @@
 - Предусловия: ${testCase.preconditions!"Не указаны"}
 - Шаги: 
 <#list testCase.steps as step>
-  ${step?index + 1}. ${step.step}<#if step.expectedResult??> → ${step.expectedResult}</#if>
+  ${step?index + 1}. ${step.action}<#if step.expectedResult??> → ${step.expectedResult}</#if>
 </#list>
 - Ожидаемый результат: ${testCase.expectedResult}
 
@@ -54,7 +54,8 @@
       "preconditions": "Предусловия",
       "steps": [
         {
-          "step": "Действие",
+          "order": 1,
+          "action": "Действие",
           "testData": "Тестовые данные",
           "expectedResult": "Ожидаемый результат шага"
         }
@@ -89,14 +90,3 @@
 5. Приоритизируй тесты на основе критичности функции
 
 Верни только JSON без дополнительного текста.
-</task_progress>
-- [x] Изучить текущую структуру проекта
-- [x] Проанализировать существующий раздел тестирования
-- [x] Определить AI-агенты для интеграции
-- [x] Спроектировать новую архитектуру
-- [x] Реализовать backend API для AI-агентов
-- [x] Реализовать frontend компоненты
-- [ ] Добавить новые промпты для агентов
-- [ ] Протестировать функциональность
-</task_progress>
-</write_to_file>

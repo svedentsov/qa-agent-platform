@@ -21,18 +21,18 @@ export const StepNavigation: React.FC<StepNavigationProps> = ({
   className,
 }) => {
   const getStepSummary = (step: TestCaseStep, index: number): string => {
-    if (step.step?.trim()) {
-      return step.step.trim().substring(0, 50) + (step.step.length > 50 ? '...' : '');
+    if (step.action?.trim()) {
+      return step.action.trim().substring(0, 50) + (step.action.length > 50 ? '...' : '');
     }
     return 'Описание шага...';
   };
 
   const isStepComplete = (step: TestCaseStep): boolean => {
-    return !!step.step?.trim() && !!step.expectedResult?.trim();
+    return !!step.action?.trim() && !!step.expectedResult?.trim();
   };
 
   const isStepPartial = (step: TestCaseStep): boolean => {
-    return !!step.step?.trim() || !!step.expectedResult?.trim();
+    return !!step.action?.trim() || !!step.expectedResult?.trim();
   };
 
   return (

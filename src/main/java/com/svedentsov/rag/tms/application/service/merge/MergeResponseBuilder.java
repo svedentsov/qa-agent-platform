@@ -315,8 +315,8 @@ public class MergeResponseBuilder {
                     .map(step -> {
                         Map<String, Object> map = new HashMap<>();
                         map.put("order", step.order());
-                        map.put("step", step.action());  // Используем "step" для совместимости с TestCaseStep
-                        map.put("testData", step.testData());  // Добавляем testData
+                        map.put("action", step.action());
+                        map.put("testData", step.testData());
                         map.put("expectedResult", step.expectedResult());
                         return map;
                     })
@@ -334,8 +334,8 @@ public class MergeResponseBuilder {
                     .map(step -> {
                         Map<String, Object> map = new HashMap<>();
                         map.put("order", step.order());
-                        map.put("step", step.action());  // Используем "step" для совместимости с TestCaseStep
-                        map.put("testData", step.testData());  // Добавляем testData
+                        map.put("action", step.action());
+                        map.put("testData", step.testData());
                         map.put("expectedResult", step.expectedResult());
                         return map;
                     })

@@ -376,6 +376,18 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     const selectedCount = selectedIds.size;
 
+    // Стабильные callback для MergePreviewModal (определены после clearSelection)
+    const handleMergeClose = useCallback(() => {
+        setShowMergeModal(false);
+        setIsMergeLoading(false);
+    }, []);
+
+    const handleMergeMerged = useCallback(() => {
+        queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+        clearSelection();
+        setShowMergeModal(false);
+    }, [projectId, clearSelection]);
+
     const enrichMutation = useMutation({
         mutationFn: (ids: string[]) => api.enrichTestCases(ids, projectId),
         onSuccess: (result, ids) => {
@@ -701,15 +713,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 <MergePreviewModal
                     projectId={projectId}
                     testCaseIds={Array.from(selectedIds)}
-                    onClose={() => {
-                        setShowMergeModal(false);
-                        setIsMergeLoading(false);
-                    }}
-                    onMerged={() => {
-                        queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-                        clearSelection();
-                        setShowMergeModal(false);
-                    }}
+                    onClose={handleMergeClose}
+                    onMerged={handleMergeMerged}
                     onLoadingStateChange={setIsMergeLoading}
                 />
             )}

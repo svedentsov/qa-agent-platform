@@ -29,7 +29,7 @@ ${retryHint}
 <#if existingSteps?has_content && existingSteps?size gt 0>
 **Существующие шаги:**
 <#list existingSteps as step>
-${step?index + 1}. ${step.step()}
+${step?index + 1}. ${step.action()}
 <#if step.expectedResult()?has_content>   → ${step.expectedResult()}</#if>
 </#list>
 </#if>
@@ -83,7 +83,8 @@ ${doc.content!""}
   ],
   "steps": [
     {
-      "step": "Описание действия",
+      "order": 1,
+      "action": "Описание действия",
       "testData": "Тестовые данные (опционально)",
       "expectedResult": "Ожидаемый результат шага"
     }
@@ -103,8 +104,8 @@ ${doc.content!""}
 **ПРАВИЛЬНЫЙ ФОРМАТ steps (массив объектов):**
 ```json
 "steps": [
-  {"step": "Открыть страницу входа", "expectedResult": "Страница загрузилась"},
-  {"step": "Ввести логин", "expectedResult": "Логин отображается в поле"}
+  {"order": 1, "action": "Открыть страницу входа", "expectedResult": "Страница загрузилась"},
+  {"order": 2, "action": "Ввести логин", "expectedResult": "Логин отображается в поле"}
 ]
 ```
 

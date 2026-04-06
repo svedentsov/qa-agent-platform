@@ -260,9 +260,7 @@ public class TestCaseMergeSkill implements AgentSkill<TestCaseMergeSkill.Context
                         Map<String, Object> step = new HashMap<>();
                         Map<?, ?> m = (Map<?, ?>) item;
                         step.put("order", m.get("order") != null ? m.get("order") : 0);
-                        // Поддерживаем оба формата: "step" (новый) и "action" (старый)
-                        Object actionValue = m.get("step") != null ? m.get("step") : m.get("action");
-                        step.put("action", actionValue != null ? actionValue.toString() : "");
+                        step.put("action", m.get("action") != null ? m.get("action").toString() : "");
                         step.put("expectedResult", m.get("expectedResult") != null ? m.get("expectedResult").toString() : "");
                         return step;
                     })

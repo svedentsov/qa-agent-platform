@@ -58,15 +58,17 @@ public record TestCaseReviewRequest(
 
     @Schema(description = "Данные шага тест-кейса")
     public record TestStepData(
-            String step,
+            Integer order,
+            String action,
             String testData,
             String expectedResult
     ) {
         public Map<String, Object> toMap() {
             return Map.of(
-                    "step", step != null ? step : "",
-                    "testData", testData,
-                    "expectedResult", expectedResult
+                    "order", order != null ? order : 0,
+                    "action", action != null ? action : "",
+                    "testData", testData != null ? testData : "",
+                    "expectedResult", expectedResult != null ? expectedResult : ""
             );
         }
     }

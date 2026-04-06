@@ -509,8 +509,8 @@ public class TraceabilityService {
                             String stepsJson = tc.getStepsJson().asString();
                             if (stepsJson != null && !stepsJson.isBlank()) {
                                 // Простое извлечение текста шагов без полного парсинга
-                                // Ищем поля "step" в JSON
-                                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"step\"\\s*:\\s*\"([^\"]+)\"");
+                                // Ищем поле "action" в JSON
+                                java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("\"action\"\\s*:\\s*\"([^\"]+)\"");
                                 java.util.regex.Matcher matcher = pattern.matcher(stepsJson);
                                 while (matcher.find()) {
                                     content.append(matcher.group(1)).append(" ");

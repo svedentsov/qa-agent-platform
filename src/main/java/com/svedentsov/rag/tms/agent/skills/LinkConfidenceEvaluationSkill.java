@@ -141,7 +141,7 @@ public class LinkConfidenceEvaluationSkill extends AbstractSkill<LinkConfidenceE
                         objectMapper.getTypeFactory().constructCollectionType(List.class, TestCaseStep.class)
                 );
                 steps = stepObjects.stream()
-                        .map(TestCaseStep::step)
+                        .map(TestCaseStep::action)
                         .filter(Objects::nonNull)
                         .toList();
             } catch (Exception e) {

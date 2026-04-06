@@ -142,7 +142,10 @@ export interface ChecklistDraft {
 }
 
 export interface TestCaseStep {
-  step: string;
+  /** Порядковый номер шага */
+  order?: number;
+  /** Описание действия/шага */
+  action: string;
   testData?: string;
   expectedResult?: string;
 }

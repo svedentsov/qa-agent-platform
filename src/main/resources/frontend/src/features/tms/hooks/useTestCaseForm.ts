@@ -19,7 +19,7 @@ export interface TestCaseFormData {
  * Создать пустой шаг
  */
 export const createEmptyStep = (): TestCaseStep => ({
-  step: '',
+  action: '',
   testData: '',
   expectedResult: '',
 });
@@ -118,7 +118,7 @@ export const useTestCaseForm = (
 
     if (validationRules.requireSteps) {
       const minSteps = validationRules.minSteps ?? 1;
-      const validSteps = formData.steps.filter(s => s.step.trim());
+      const validSteps = formData.steps.filter(s => s.action.trim());
       if (validSteps.length < minSteps) {
         newErrors.steps = minSteps === 1 
           ? 'Добавьте хотя бы один шаг' 
@@ -264,7 +264,7 @@ export const useTestCaseForm = (
     priority: formData.priority,
     status: formData.status,
     preconditions: formData.preconditions || undefined,
-    steps: formData.steps.filter(s => s.step.trim()),
+    steps: formData.steps.filter(s => s.action.trim()),
     expectedResult: formData.expectedResult,
   });
 
@@ -278,7 +278,7 @@ export const useTestCaseForm = (
     priority: formData.priority,
     status: formData.status,
     preconditions: formData.preconditions || undefined,
-    steps: formData.steps.filter(s => s.step.trim()),
+    steps: formData.steps.filter(s => s.action.trim()),
     expectedResult: formData.expectedResult,
   });
 

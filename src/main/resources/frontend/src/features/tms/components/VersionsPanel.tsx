@@ -240,7 +240,7 @@ export const VersionsPanel: React.FC<VersionsPanelProps> = ({ testCaseId }) => {
                         <ol className={styles.stepsList}>
                           {version.steps.map((step, i) => (
                             <li key={i}>
-                              <strong>{step.step}</strong>
+                              <strong>{step.action}</strong>
                               {step.expectedResult && (
                                 <span className={styles.stepResult}>
                                   → {step.expectedResult}

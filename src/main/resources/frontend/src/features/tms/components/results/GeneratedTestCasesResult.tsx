@@ -6,7 +6,7 @@ import {
 import styles from './GeneratedTestCasesResult.module.css';
 
 export interface GeneratedTestCaseStep {
-  step: string;
+  action: string;
   testData?: string;
   expectedResult?: string;
 }
@@ -276,7 +276,7 @@ export const GeneratedTestCasesResult: React.FC<GeneratedTestCasesResultProps> =
                           <li key={stepIndex} className={styles.stepItem}>
                             <div className={styles.stepContent}>
                               <span className={styles.stepNumber}>{stepIndex + 1}.</span>
-                              <span className={styles.stepText}>{step.step}</span>
+                              <span className={styles.stepText}>{step.action}</span>
                             </div>
                             {step.testData && (
                               <div className={styles.stepTestData}>

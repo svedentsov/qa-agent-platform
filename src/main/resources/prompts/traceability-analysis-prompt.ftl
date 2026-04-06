@@ -14,7 +14,7 @@
 - **Шаги:**
 <#if testCase.steps()?has_content>
 <#list testCase.steps() as step>
-  ${step_index + 1}. ${step.step()} → ${step.expectedResult()!"-"}
+  ${step?index + 1}. ${step.action()} → ${step.expectedResult()!"-"}
 </#list>
 <#else>
   Шаги не определены

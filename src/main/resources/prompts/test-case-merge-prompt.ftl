@@ -110,7 +110,7 @@ ${step.order}. ${step.action}<#if step.expectedResult??> → Ожидается:
   "mergedSteps": [
     {
       "order": 1,
-      "step": "Действие шага на русском",
+      "action": "Действие шага на русском",
       "testData": "Тестовые данные для шага (опционально)",
       "expectedResult": "Ожидаемый результат шага на русском",
       "sourceTestCases": ["Название ТК-1", "Название ТК-2"],

@@ -123,18 +123,16 @@ public final class TestCaseParsingUtil {
                     // Проверяем, что это реальный шаг, а не ключи объекта
                     // (защита от случая когда LLM вернул один объект вместо массива)
                     if (isValidStepMap(stepMap)) {
-                        // Поддерживаем оба формата: "step" (новый) и "action" (старый от LLM)
-                        String step = convertToString(stepMap.get("step") != null
-                                ? stepMap.get("step") : stepMap.get("action"));
+                        String action = convertToString(stepMap.get("action"));
                         String testData = convertToString(stepMap.get("testData"));
                         String expectedResult = convertToString(stepMap.get("expectedResult"));
                         Integer order = stepMap.get("order") != null
                                 ? ((Number) stepMap.get("order")).intValue() : null;
 
                         if (order != null) {
-                            steps.add(new TestCaseStep(order, step, testData, expectedResult));
+                            steps.add(new TestCaseStep(order, action, testData, expectedResult));
                         } else {
-                            steps.add(new TestCaseStep(step, testData, expectedResult));
+                            steps.add(new TestCaseStep(action, testData, expectedResult));
                         }
                     }
                 } else if (stepObj instanceof String str && !str.isBlank()) {
@@ -144,18 +142,16 @@ public final class TestCaseParsingUtil {
         } else if (stepsData instanceof Map<?, ?> map) {
             // Если LLM вернул один объект вместо массива - проверяем валидность
             if (isValidStepMap(map)) {
-                // Поддерживаем оба формата: "step" (новый) и "action" (старый от LLM)
-                String step = convertToString(map.get("step") != null
-                        ? map.get("step") : map.get("action"));
+                String action = convertToString(map.get("action"));
                 String testData = convertToString(map.get("testData"));
                 String expectedResult = convertToString(map.get("expectedResult"));
                 Integer order = map.get("order") != null
                         ? ((Number) map.get("order")).intValue() : null;
 
                 if (order != null) {
-                    steps.add(new TestCaseStep(order, step, testData, expectedResult));
+                    steps.add(new TestCaseStep(order, action, testData, expectedResult));
                 } else {
-                    steps.add(new TestCaseStep(step, testData, expectedResult));
+                    steps.add(new TestCaseStep(action, testData, expectedResult));
                 }
             }
             // Иначе игнорируем - это невалидный формат
@@ -167,30 +163,28 @@ public final class TestCaseParsingUtil {
     /**
      * Проверяет, что Map содержит валидные данные шага.
      * <p>
-     * Валидный шаг должен содержать ключ "step" или "action" с непустым значением,
-     * которое не является названием полей (step, action, testData, expectedResult).
+     * Валидный шаг должен содержать ключ "action" с непустым значением,
+     * которое не является названием полей (order, action, testData, expectedResult).
      *
      * @param map Map для проверки
      * @return true если это валидный шаг
      */
     private static boolean isValidStepMap(Map<?, ?> map) {
-        // Поддерживаем оба формата: "step" (новый) и "action" (старый от LLM)
-        Object stepValue = map.get("step") != null ? map.get("step") : map.get("action");
-        if (stepValue == null) {
+        Object actionValue = map.get("action");
+        if (actionValue == null) {
             return false;
         }
-        String stepStr = convertToString(stepValue);
+        String actionStr = convertToString(actionValue);
         // Защита от случая когда LLM вернул ключи как значения
-        // (step="step", testData="testData" и т.д.)
-        if (stepStr == null || stepStr.isBlank()) {
+        if (actionStr == null || actionStr.isBlank()) {
             return false;
         }
         // Проверяем, что значение не является названием поля
-        String lowerStep = stepStr.toLowerCase().trim();
-        return !"step".equals(lowerStep)
-                && !"action".equals(lowerStep)
-                && !"testdata".equals(lowerStep)
-                && !"expectedresult".equals(lowerStep);
+        String lowerAction = actionStr.toLowerCase().trim();
+        return !"order".equals(lowerAction)
+                && !"action".equals(lowerAction)
+                && !"testdata".equals(lowerAction)
+                && !"expectedresult".equals(lowerAction);
     }
 
     /**

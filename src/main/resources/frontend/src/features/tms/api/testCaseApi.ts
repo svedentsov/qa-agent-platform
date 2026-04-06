@@ -279,7 +279,7 @@ export const findSimilarTestCases = async (
       description: testCase.description,
       type: testCase.type,
       status: testCase.status,
-      steps: testCase.steps.map(s => s.step),
+      steps: testCase.steps.map(s => s.action),
       expectedResult: testCase.expectedResult
     },
     projectId,
@@ -317,7 +317,7 @@ export const analyzeTestCaseDependencies = async (
       title: testCase.title,
       description: testCase.description,
       preconditions: testCase.preconditions,
-      steps: testCase.steps.map(s => s.step),
+      steps: testCase.steps.map(s => s.action),
       expectedResult: testCase.expectedResult
     },
     relatedTestCases: relatedTestCases.map(tc => ({
@@ -325,7 +325,7 @@ export const analyzeTestCaseDependencies = async (
       title: tc.title,
       description: tc.description,
       preconditions: tc.preconditions,
-      steps: tc.steps.map(s => s.step),
+      steps: tc.steps.map(s => s.action),
       expectedResult: tc.expectedResult
     }))
   });
@@ -347,7 +347,7 @@ export const analyzeDuplicates = async (testCases: TestCase[]): Promise<Array<{
       type: tc.type,
       status: tc.status,
       priority: tc.priority,
-      steps: tc.steps.map(s => s.step)
+      steps: tc.steps.map(s => s.action)
     })),
     operationType: 'DUPLICATE_DETECTION',
     options: { threshold: 0.85 }

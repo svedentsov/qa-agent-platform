@@ -191,7 +191,7 @@ public class DocumentLinkConfidenceSkill extends AbstractSkill<DocumentLinkConfi
                         objectMapper.getTypeFactory().constructCollectionType(List.class, TestCaseStep.class)
                 );
                 steps = stepObjects.stream()
-                        .map(TestCaseStep::step)
+                        .map(TestCaseStep::action)
                         .filter(Objects::nonNull)
                         .toList();
             } catch (Exception e) {
@@ -232,11 +232,8 @@ public class DocumentLinkConfidenceSkill extends AbstractSkill<DocumentLinkConfi
     ) {
         @SuppressWarnings("unchecked")
         public static Context fromMap(Map<String, Object> map) {
-            UUID testCaseId = map.containsKey("testCaseId")
-                    ? UUID.fromString((String) map.get("testCaseId")) : null;
-            UUID documentId = map.containsKey("documentId")
-                    ? UUID.fromString((String) map.get("documentId")) : null;
-
+            UUID testCaseId = map.containsKey("testCaseId") ? UUID.fromString((String) map.get("testCaseId")) : null;
+            UUID documentId = map.containsKey("documentId") ? UUID.fromString((String) map.get("documentId")) : null;
             return new Context(testCaseId, documentId);
         }
     }
