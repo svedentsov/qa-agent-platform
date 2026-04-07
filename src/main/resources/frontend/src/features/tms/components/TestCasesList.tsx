@@ -23,6 +23,7 @@ import {
     FilterDropdown,
     FilterConfig
 } from '../../../components/table-toolbar';
+import { Content } from '../../../components/containers';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestCaseEnrichmentState {
@@ -549,7 +550,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
 
     return (
         <div className={styles.testCasesListContainer}>
-            <section className={styles.section}>
+            <Content>
                 <DataTableToolbar
                     visible={totalTestCases > 0}
                     left={
@@ -685,7 +686,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         />
                     </div>
                 )}
-            </section>
+            </Content>
 
             {/* Duplicate Scan Panel */}
             {showDuplicateScan && (

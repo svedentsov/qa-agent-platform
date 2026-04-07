@@ -1,0 +1,142 @@
+/**
+ * Стили для панели деталей промпта
+ */
+
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Navigation */
+.navigation {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.navButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.navButton:hover:not(:disabled) {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.navButton:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.navCounter {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    min-width: 48px;
+    text-align: center;
+}
+
+/* Content */
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 4px 0;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sectionTitle {
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: hsl(var(--muted-foreground));
+}
+
+.description {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: hsl(var(--foreground));
+}
+
+/* Variables */
+.variables {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.variable {
+    display: inline-flex;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+    border-radius: var(--radius-sm);
+}
+
+/* Content Body */
+.contentBody {
+    margin: 0;
+    padding: 12px;
+    font-size: 0.8125rem;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    line-height: 1.6;
+    background: hsl(var(--muted) / 0.3);
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 300px;
+    overflow: auto;
+}
+
+/* Meta */
+.meta {
+    display: flex;
+    gap: 24px;
+}
+
+.metaItem {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.metaLabel {
+    font-size: 0.75rem;
+    color: hsl(var(--muted-foreground));
+}
+
+.metaValue {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+}
+
+/* Actions */
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 12px;
+    border-top: 1px solid hsl(var(--border-subtle));
+    margin-top: auto;
+}

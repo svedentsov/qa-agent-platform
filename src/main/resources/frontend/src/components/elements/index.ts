@@ -18,4 +18,4 @@ export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
 
 export { Badge } from './Badge';
-export type { BadgeVariant, BadgeProps } from './Badge';
+export type { BadgeVariant, BadgeSize, BadgeProps } from './Badge';

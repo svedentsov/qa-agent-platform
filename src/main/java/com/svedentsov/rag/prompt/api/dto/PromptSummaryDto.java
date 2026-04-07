@@ -1,4 +1,4 @@
-package com.svedentsov.rag.documentation.dto;
+package com.svedentsov.rag.prompt.api.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

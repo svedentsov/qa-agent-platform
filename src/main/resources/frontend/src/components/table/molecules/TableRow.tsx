@@ -37,7 +37,8 @@ export const TableRow = <T,>({
 }: TableRowProps<T>) => {
   const rowRef = useRef<HTMLDivElement>(null);
 
-  const visibleColumns = columns.filter(col => col.visible).sort((a, b) => a.order - b.order);
+  const safeColumns = columns ?? [];
+  const visibleColumns = safeColumns.filter(col => col.visible).sort((a, b) => a.order - b.order);
   
   // Найти первую колонку с данными (после чекбокса)
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;

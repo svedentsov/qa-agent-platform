@@ -59,7 +59,8 @@ import java.util.Optional;
         "com.svedentsov.rag.knowledge.repository",
         "com.svedentsov.rag.knowledge.traceability",
         "com.svedentsov.rag.tms.domain",
-        "com.svedentsov.rag.tms.agent.domain.repository"})
+        "com.svedentsov.rag.tms.agent.domain.repository",
+        "com.svedentsov.rag.prompt.domain.repository"})
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor

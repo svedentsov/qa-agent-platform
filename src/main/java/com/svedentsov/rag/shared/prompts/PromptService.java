@@ -1,6 +1,6 @@
 package com.svedentsov.rag.shared.prompts;
 
-import com.svedentsov.rag.documentation.dto.PromptSummaryDto;
+import com.svedentsov.rag.prompt.api.dto.PromptSummaryDto;
 import com.svedentsov.rag.shared.prompts.domain.StoredPrompt;
 import com.svedentsov.rag.shared.prompts.domain.StoredPromptRepository;
 import freemarker.template.Template;

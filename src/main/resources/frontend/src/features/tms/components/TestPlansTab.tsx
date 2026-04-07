@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FolderOpen, Plus, Loader2, Trash2, Archive, Copy, Play, PlayCircle } from 'lucide-react';
+import { Plus, Loader2, Trash2, Copy } from 'lucide-react';
 import * as api from '../api/testPlanApi';
 import * as testCaseApi from '../api/testCaseApi';
 import * as runApi from '../api/testRunApi';
@@ -16,6 +16,7 @@ import { Heading } from '../../../components/elements';
 import { TestPlansTable } from './TestPlansTable';
 import { useTableSelection } from '../../../components/table';
 import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
+import { Content } from '../../../components/containers';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -228,7 +229,7 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
   return (
     <div className={styles.testCasesListContainer}>
       {/* Plans List Section */}
-      <section className={styles.section}>
+      <Content>
         {/* Header with actions - using atomic design DataTableToolbar */}
         <DataTableToolbar
           visible={plans.length > 0}
@@ -308,7 +309,7 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
             />
           </div>
         )}
-      </section>
+      </Content>
 
       {/* Create Modal */}
       {isCreateModalOpen && (

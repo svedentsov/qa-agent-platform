@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2, BarChart3, Sparkles, X, MessageSquare, FileSearch, ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
 import { TableToolbarButton } from '../../../components/table-toolbar/atoms/TableToolbarButton';
+import { SectionHeader } from '../../../components/containers';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as api from '../api/testCaseApi';
@@ -596,10 +597,12 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
 
           {/* Уверенность */}
           <div className={styles.detailSection}>
-            <h3 className={styles.sectionTitle}>
-              <BarChart3 size={16} style={{ display: 'inline', marginRight: '8px' }} />
-              Уверенность связи
-            </h3>
+            <SectionHeader 
+              title="Уверенность связи" 
+              icon={<BarChart3 size={16} />} 
+              variant="bordered" 
+              spacing="compact" 
+            />
             <div className={styles.confidenceRow}>
               <div className={styles.confidenceBarLarge}>
                 <div 
@@ -621,10 +624,12 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
 
           {/* Предложенный тип связи */}
           <div className={styles.detailSection}>
-            <h3 className={styles.sectionTitle}>
-              <Link2 size={16} style={{ display: 'inline', marginRight: '8px' }} />
-              Предложенный тип связи
-            </h3>
+            <SectionHeader 
+              title="Предложенный тип связи" 
+              icon={<Link2 size={16} />} 
+              variant="bordered" 
+              spacing="compact" 
+            />
             <div className={styles.linkTypeBadge}>
               {getLinkTypeLabelRu(selectedEvaluation.suggestedLinkType)}
             </div>
@@ -633,10 +638,12 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
           {/* Обоснование */}
           {selectedEvaluation.reason && (
             <div className={styles.detailSection}>
-              <h3 className={styles.sectionTitle}>
-                <MessageSquare size={16} style={{ display: 'inline', marginRight: '8px' }} />
-                Обоснование
-              </h3>
+              <SectionHeader 
+                title="Обоснование" 
+                icon={<MessageSquare size={16} />} 
+                variant="bordered" 
+                spacing="compact" 
+              />
               <div className={styles.evaluationText}>
                 {selectedEvaluation.reason}
               </div>
@@ -646,10 +653,12 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
           {/* Релевантные фрагменты */}
           {selectedEvaluation.evidence && (
             <div className={styles.detailSection}>
-              <h3 className={styles.sectionTitle}>
-                <FileSearch size={16} style={{ display: 'inline', marginRight: '8px' }} />
-                Релевантные фрагменты
-              </h3>
+              <SectionHeader 
+                title="Релевантные фрагменты" 
+                icon={<FileSearch size={16} />} 
+                variant="bordered" 
+                spacing="compact" 
+              />
               <div className={styles.evidenceBlock}>
                 <blockquote className={styles.evidenceQuote}>
                   "{selectedEvaluation.evidence}"

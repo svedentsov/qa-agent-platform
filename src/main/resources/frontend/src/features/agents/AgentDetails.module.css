@@ -67,6 +67,24 @@
     min-height: 0;
 }
 
+.codeTextarea {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--secondary) / 0.3);
+    color: hsl(var(--foreground));
+    font-family: var(--font-family-mono);
+    font-size: 0.875rem;
+    padding: 1rem;
+    outline: none;
+}
+
+.codeTextarea:focus {
+    border-color: hsl(var(--primary));
+}
+
 .actionsBar {
     display: flex;
     justify-content: flex-end;

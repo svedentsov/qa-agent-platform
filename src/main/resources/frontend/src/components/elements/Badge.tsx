@@ -1,12 +1,14 @@
 import React from 'react';
 import styles from './Badge.module.css';
 
-export type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
+export type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+
+export type BadgeSize = 'small' | 'sm' | 'md';
 
 export interface BadgeProps {
   children: React.ReactNode;
   variant?: BadgeVariant;
-  size?: 'sm' | 'md';
+  size?: BadgeSize;
   className?: string;
   /** Прямая передача цвета (приоритет над variant) */
   color?: string;
@@ -19,16 +21,17 @@ const variantColors: Record<BadgeVariant, string> = {
   warning: '#f59e0b',
   danger: '#ef4444',
   info: '#3b82f6',
+  neutral: 'var(--text-muted)',
 };
 
 export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'default',
-  size = 'sm',
+  size = 'small',
   className = '',
   color,
 }) => {
-  const sizeClass = size === 'md' ? styles.md : styles.sm;
+  const sizeClass = (size === 'md') ? styles.md : styles.sm;
   const backgroundColor = color || `hsl(${variantColors[variant]})`;
 
   return (

@@ -16,6 +16,7 @@ import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
 import { useTableSelection } from '../../../components/table';
 import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
+import { Content, SectionHeader } from '../../../components/containers';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -246,7 +247,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
       {/* Active runs section */}
       {activeRuns.length > 0 && (
         <div className={styles.activeRunsSection}>
-          <Heading level={3} className={styles.sectionTitle}>Активные прогоны</Heading>
+          <SectionHeader title="Активные прогоны" variant="bordered" />
           <div className={styles.activeRunsGrid}>
             {activeRuns.map((run) => (
               <div key={run.id} className={styles.activeRunCard}>
@@ -297,7 +298,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
       )}
 
       {/* Runs List Section */}
-      <section className={styles.section}>
+      <Content>
         {/* Header with actions - using atomic design DataTableToolbar */}
         <DataTableToolbar
           visible={runs.length > 0}
@@ -377,7 +378,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
             />
           </div>
         )}
-      </section>
+      </Content>
 
       {/* Create Run Modal */}
       {isCreateModalOpen && (

@@ -6,7 +6,6 @@ import { AgentDefinition, AgentResult, AgentExecutionHistoryDto, AgentExecutionS
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { AgentDetailsToolbar } from './components/AgentDetailsToolbar';
-import { CodeEditor } from '../prompts/components/CodeEditor';
 import styles from './AgentDetails.module.css';
 
 const PromptView: FC<{
@@ -75,10 +74,11 @@ const PromptView: FC<{
     return (
         <div className={styles.promptContainer}>
             <div className={styles.editorBox}>
-                <CodeEditor
-                    content={content}
-                    onChange={(val) => { setContent(val); setIsDirty(val !== initialContentRef.current); }}
-                    hideLineNumbers
+                <textarea
+                    className={styles.codeTextarea}
+                    value={content}
+                    onChange={(e) => { setContent(e.target.value); setIsDirty(e.target.value !== initialContentRef.current); }}
+                    spellCheck={false}
                 />
             </div>
         </div>

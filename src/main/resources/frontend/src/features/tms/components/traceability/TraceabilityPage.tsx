@@ -39,6 +39,7 @@ import { RequirementEditor } from './RequirementEditor';
 import { AiLinkSuggestionsModal } from './AiLinkSuggestionsModal';
 import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
+import { Content, SectionHeader } from '../../../../components/containers';
 import styles from './styles/Traceability.module.css';
 
 // Функции для перевода типа и приоритета на русский
@@ -723,7 +724,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
 
         {selectedRequirement.description && (
           <div className={styles.detailSection}>
-            <h3 className={styles.sectionTitle}>Описание</h3>
+            <SectionHeader title="Описание" variant="bordered" spacing="compact" />
             <p style={{ color: '#374151', lineHeight: 1.6 }}>
               {selectedRequirement.description}
             </p>
@@ -731,9 +732,11 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         )}
 
         <div className={styles.detailSection}>
-          <h3 className={styles.sectionTitle}>
-            Покрытие: {coverageScore.toFixed(0)}%
-          </h3>
+          <SectionHeader 
+            title={`Покрытие: ${coverageScore.toFixed(0)}%`} 
+            variant="bordered" 
+            spacing="compact" 
+          />
           <div className={styles.coverageBar} style={{ height: '12px' }}>
             <div
               className={`${styles.coverageFill} ${coverageScore >= 90 ? styles.full : coverageScore >= 50 ? styles.partial : styles.low}`}
@@ -743,9 +746,11 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         </div>
 
         <div className={styles.detailSection}>
-          <h3 className={styles.sectionTitle}>
-            Связанные тест-кейсы ({links.length})
-          </h3>
+          <SectionHeader 
+            title={`Связанные тест-кейсы (${links.length})`} 
+            variant="bordered" 
+            spacing="compact" 
+          />
           
           {links.map(link => (
             <div key={link.id} className={styles.linkedTestCard}>
@@ -838,7 +843,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   return (
     <div className={styles.traceabilityPage}>
       <div className={styles.mainContent}>
-        <div className={styles.contentArea}>
+        <Content>
           {/* Toolbar - скрываем при отсутствии требований */}
           {hasRequirements && (
             <div className={styles.toolbar}>
@@ -956,7 +961,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
               </div>
             </div>
           )}
-        </div>
+        </Content>
 
         {/* Detail Panel */}
         {selectedRequirement && renderDetailPanel()}

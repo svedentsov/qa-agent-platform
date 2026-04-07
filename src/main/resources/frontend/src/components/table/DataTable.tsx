@@ -177,7 +177,8 @@ export const DataTable = <T,>({
   }, [onAuxClick]);
 
   const gridTemplateColumns = useMemo(() => {
-    const visibleColumns = columns.filter(col => col.visible);
+    const safeColumns = columns ?? [];
+    const visibleColumns = safeColumns.filter(col => col.visible);
     return visibleColumns.map(col => col.width).join(' ');
   }, [columns]);
 

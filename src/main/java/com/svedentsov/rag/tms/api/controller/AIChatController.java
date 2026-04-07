@@ -5,6 +5,8 @@ import com.svedentsov.rag.agent.AgentResult;
 import com.svedentsov.rag.tms.agent.api.controller.AbstractAgentController;
 import com.svedentsov.rag.tms.agent.service.AgentContextBuilder;
 import com.svedentsov.rag.tms.agent.service.AgentExecutionService;
+import com.svedentsov.rag.prompt.application.dto.UserPromptResponse;
+import com.svedentsov.rag.prompt.application.service.UserPromptService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +14,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -32,9 +35,14 @@ import java.util.UUID;
 public class AIChatController extends AbstractAgentController {
 
     private static final String CHAT_AGENT = "tms-chat";
+    private final UserPromptService userPromptService;
 
-    public AIChatController(AgentExecutionService agentExecutionService, AgentContextBuilder contextBuilder) {
+    public AIChatController(
+            AgentExecutionService agentExecutionService,
+            AgentContextBuilder contextBuilder,
+            UserPromptService userPromptService) {
         super(agentExecutionService, contextBuilder);
+        this.userPromptService = userPromptService;
     }
 
     // ==================== Chat with Tests ====================
@@ -177,6 +185,50 @@ public class AIChatController extends AbstractAgentController {
         return executeWithContext(CHAT_AGENT, context);
     }
 
+    // ==================== User Prompts Integration ====================
+
+    @GetMapping("/prompts")
+    @Operation(summary = "Получить сохранённые промпты пользователя",
+            description = "Возвращает список всех сохранённых промптов пользователя")
+    public Flux<UserPromptResponse> getUserPrompts(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return userPromptService.getAllPrompts(userName);
+    }
+
+    @GetMapping("/prompts/popular")
+    @Operation(summary = "Получить популярные промпты пользователя")
+    public Flux<UserPromptResponse> getPopularPrompts(
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return userPromptService.getPopularPrompts(userName);
+    }
+
+    @PostMapping("/chat/prompt/{promptId}")
+    @Operation(summary = "Чат с использованием сохранённого промпта",
+            description = "Выполняет чат с предварительно сохранённым промптом, подставляя переменные")
+    public Mono<ResponseEntity<AgentResult>> chatWithPrompt(
+            @PathVariable UUID promptId,
+            @Valid @RequestBody PromptChatRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+
+        log.info("Chat with prompt {} from user {}", promptId, userName);
+
+        return userPromptService.renderPrompt(promptId, userName, request.variables())
+                .flatMap(renderedMessage -> {
+                    AgentContext context = contextBuilder.forChat(
+                            AgentContextBuilder.ChatParams.builder()
+                                    .message(renderedMessage)
+                                    .projectId(request.projectId())
+                                    .conversationId(request.conversationId())
+                                    .history(request.history())
+                                    .userName(userName)
+                                    .language(request.language())
+                                    .build()
+                    );
+                    return executeWithContext(CHAT_AGENT, context);
+                })
+                .doOnSuccess(result -> userPromptService.incrementUsage(promptId, userName).subscribe());
+    }
+
     // ==================== DTO Records ====================
 
     public record ChatRequest(
@@ -191,6 +243,15 @@ public class AIChatController extends AbstractAgentController {
     public record AssistantRequest(
             String question,
             UUID projectId,
+            String language
+    ) {
+    }
+
+    public record PromptChatRequest(
+            Map<String, Object> variables,
+            UUID projectId,
+            String conversationId,
+            List<Map<String, String>> history,
             String language
     ) {
     }

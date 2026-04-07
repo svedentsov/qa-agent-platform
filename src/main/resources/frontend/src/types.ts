@@ -520,3 +520,4 @@ export interface GpuInfo {
     totalMb: number;
     temperature: number;
 }
+

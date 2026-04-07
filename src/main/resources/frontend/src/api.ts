@@ -326,13 +326,14 @@ export const api = {
         body: JSON.stringify({hypotheticalGoal})
     })),
 
-    getPromptsList: () => handleApi(() => apiClient<PromptSummary[]>('/prompts')),
-    getPromptContent: (name: string) => handleApi(() => apiClientText(`/prompts/${name}`)),
-    savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, {
+    // System Prompts API (шаблоны из .ftl файлов)
+    getPromptsList: () => handleApi(() => apiClient<PromptSummary[]>('/system-prompts')),
+    getPromptContent: (name: string) => handleApi(() => apiClientText(`/system-prompts/${name}`)),
+    savePrompt: (name: string, content: string) => handleApi(() => apiClientVoid(`/system-prompts/${name}`, {
         method: 'PUT',
         body: JSON.stringify({content})
     })),
-    resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/prompts/${name}`, {method: 'DELETE'})),
+    resetPrompt: (name: string) => handleApi(() => apiClientVoid(`/system-prompts/${name}`, {method: 'DELETE'})),
 
     getModels: () => handleApi(() => apiClient<OllamaModel[]>('/models')),
     getModelDetails: (name: string) => handleApi(() => apiClient<OllamaModelDetails>(`/models/${name}`)),

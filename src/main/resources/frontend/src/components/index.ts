@@ -7,7 +7,8 @@ export {
   Input, 
   Select, 
   Textarea, 
-  Checkbox 
+  Checkbox,
+  Badge
 } from './elements';
 export type { 
   HeadingLevel, HeadingVariant, HeadingSize, HeadingProps,
@@ -15,7 +16,8 @@ export type {
   InputSize, InputProps,
   SelectSize, SelectOption, SelectProps,
   TextareaSize, TextareaProps,
-  CheckboxProps
+  CheckboxProps,
+  BadgeVariant, BadgeSize, BadgeProps
 } from './elements';
 
 // Контейнеры - составные компоненты из элементов

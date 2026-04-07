@@ -10,6 +10,7 @@ import { TestCaseProject } from '../types';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useRouter } from '../../../hooks/useRouter';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { Content } from '../../../components/containers';
 import styles from './TestCasesPage.module.css';
 
 export const TestCasesPage: React.FC = () => {
@@ -186,7 +187,7 @@ export const TestCasesPage: React.FC = () => {
                 />
 
                 {/* Right Content - Test Cases List */}
-                <div className={styles.content}>
+                <Content>
                     {projects.length === 0 ? (
                         renderNoProjectsEmptyState()
                     ) : selectedProjectId ? (
@@ -198,7 +199,7 @@ export const TestCasesPage: React.FC = () => {
                     ) : (
                         renderNoProjectSelected()
                     )}
-                </div>
+                </Content>
             </div>
 
             {/* Project Panel */}

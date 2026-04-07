@@ -1,0 +1,84 @@
+/**
+ * Стили для страницы промптов
+ */
+
+.page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    padding: 0;
+    background-color: #fcfdff;
+}
+
+.mainContent {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    gap: 0;
+}
+
+/* ==================== Table Wrapper ==================== */
+
+.tableWrapper {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    margin: 1rem 1.5rem 1.5rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    outline: none;
+}
+
+.loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    color: hsl(var(--muted-foreground));
+    gap: 12px;
+}
+
+.spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid hsl(var(--border));
+    border-top-color: hsl(var(--primary));
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px;
+    color: hsl(var(--muted-foreground));
+    gap: 12px;
+}
+
+.emptyIcon {
+    opacity: 0.4;
+}
+
+.emptyTitle {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: hsl(var(--foreground));
+}
+
+.emptyText {
+    margin: 0;
+    font-size: 0.875rem;
+}

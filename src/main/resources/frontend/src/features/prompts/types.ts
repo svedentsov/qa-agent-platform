@@ -1,35 +1,84 @@
 /**
- * Типы для Prompt Editor feature
+ * Типы для модуля Prompts
  */
 
-/**
- * Интерфейс вкладки редактора шаблонов
- */
-export interface Tab {
+// Тип переменной промпта
+export interface PromptVariable {
+    name: string;
+    description?: string;
+    type: 'STRING' | 'NUMBER' | 'BOOLEAN' | 'LIST' | 'JSON';
+    required?: boolean;
+    defaultValue?: string;
+    example?: string;
+}
+
+// Промпт пользователя
+export interface UserPrompt {
     id: string;
+    userId: string;
+    name: string;
+    description?: string;
+    categoryId?: string;
+    categoryName?: string;
+    categoryIcon?: string;
+    categoryColor?: string;
     content: string;
-    originalContent: string;
-    isDirty: boolean;
-    isPreview: boolean;
+    variables?: PromptVariable[];
+    usageCount: number;
+    createdAt: string;
+    updatedAt: string;
 }
 
-/**
- * Состояние Prompt редактора
- */
-export interface PromptState {
-    tabs: Tab[];
-    activeTabId: string | null;
-    searchTerm: string;
+// Категория промпта
+export interface PromptCategory {
+    id: string;
+    userId: string;
+    name: string;
+    description?: string;
+    icon?: string;
+    color?: string;
+    sortOrder?: number;
+    createdAt: string;
 }
 
-/**
- * Действия Prompt редактора
- */
-export interface PromptActions {
-    setSearchTerm: (term: string) => void;
-    openTab: (id: string, content: string) => void;
-    closeTab: (id: string) => void;
-    setActiveTab: (id: string) => void;
-    updateActiveTabContent: (content: string) => void;
-    markActiveTabSaved: () => void;
+// Запрос на создание промпта
+export interface UserPromptCreateRequest {
+    name: string;
+    description?: string;
+    categoryId?: string;
+    content: string;
+    variables?: PromptVariable[];
+}
+
+// Запрос на обновление промпта
+export interface UserPromptUpdateRequest {
+    name?: string;
+    description?: string;
+    categoryId?: string;
+    content?: string;
+    variables?: PromptVariable[];
+}
+
+// Запрос на создание категории
+export interface PromptCategoryRequest {
+    name: string;
+    description?: string;
+    icon?: string;
+    color?: string;
+}
+
+// Сортировка
+export type SortBy = 'name' | 'usageCount' | 'updatedAt' | 'category';
+export type SortDirection = 'asc' | 'desc';
+
+// Пагинация
+export interface Pagination {
+    page: number;
+    size: number;
+}
+
+// Фильтры
+export interface PromptFilters {
+    categoryId?: string | null;
+    searchTerm?: string;
 }

@@ -1,0 +1,43 @@
+/* Content Container Styles */
+
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: transparent;
+  transition: all 0.3s ease;
+}
+
+/* Padding Variants */
+.contentPaddingCompact {
+  padding: 0;
+}
+
+.contentPaddingDefault {
+  padding: 0;
+}
+
+.contentPaddingSpacious {
+  padding: 0;
+}
+
+/* Full Height */
+.contentFullHeight {
+  height: 100%;
+}
+
+/* Variant: Section */
+.contentSection {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 12px;
+  padding: 20px;
+}
+
+/* Variant: Card */
+.contentCard {
+  background: hsl(var(--card));
+  border-radius: 12px;
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}

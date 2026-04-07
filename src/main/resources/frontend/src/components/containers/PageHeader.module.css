@@ -1,0 +1,71 @@
+/* PageHeader Styles */
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 1.5rem;
+  height: 48px;
+  min-height: 48px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  background: hsl(var(--background));
+  flex-shrink: 0;
+}
+
+.pageHeaderSticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.headerContent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.headerIcon {
+  display: flex;
+  align-items: center;
+  color: hsl(var(--muted-foreground));
+}
+
+.headerTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  white-space: nowrap;
+}
+
+.headerBadges {
+  display: flex;
+  gap: 8px;
+}
+
+.headerSubtitle {
+  font-size: 14px;
+  color: hsl(var(--muted-foreground));
+  margin-left: 8px;
+}
+
+.headerNavigation {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.5rem;
+}
+
+.headerTabs {
+  flex: 0 0 auto;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}

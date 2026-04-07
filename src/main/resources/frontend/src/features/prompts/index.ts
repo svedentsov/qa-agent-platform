@@ -1,15 +1,7 @@
 /**
- * Prompt Editor feature - единая точка входа
+ * Экспорты модуля Prompts
  */
 
-// Types
+export { PromptsPage } from './pages/PromptsPage';
 export * from './types';
-
-// API
-export * as promptApi from './api/promptApi';
-
-// Store
-export { usePromptStore } from './usePromptStore';
-
-// Pages
-export { PromptEditorPage } from './pages/PromptEditorPage';
+export * from './components';

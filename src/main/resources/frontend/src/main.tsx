@@ -9,13 +9,13 @@ import { AgentsPage } from './features/agents/AgentsPage';
 import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
-import { PromptEditorPage } from './features/prompts';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
 import { KnowledgeBasePage, KnowledgeEditorPage } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
+import { PromptsPage } from './features/prompts';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -39,12 +39,12 @@ const routes = [
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: null },
     { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
     { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },
-    { path: '/prompts', PageComponent: PromptEditorPage, ToolbarComponent: null },
     { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
     { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: null },
     { path: '/models', PageComponent: ModelsPage, ToolbarComponent: null },
     { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
     { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
+    { path: '/prompts', PageComponent: PromptsPage, ToolbarComponent: null },
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
 ];
