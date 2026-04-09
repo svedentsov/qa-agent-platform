@@ -38,7 +38,6 @@ public class AgentSkillRegistry {
             log.warn("Skill '{}' already registered, replacing", name);
         }
         skills.put(name, skill);
-        log.debug("Registered skill: {}", name);
         return this;
     }
 

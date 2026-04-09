@@ -1,0 +1,184 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Folder, Loader2, Plus } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Content } from '../../../components/containers';
+import { useRouter } from '../../../hooks/useRouter';
+import * as testCaseApi from '../../tms/api/testCaseApi';
+import { ProjectListSidebar } from '../../tms/components/ProjectListSidebar';
+import { ProjectPanel } from '../../tms/components/ProjectPanel';
+import { TestCaseProject } from '../../tms/types';
+import { IssuesListContent } from '../components/IssuesListContent';
+import { IssueFormModal } from '../components/IssueFormModal';
+import styles from './IssuesPage.module.css';
+
+export const IssuesPage: React.FC = () => {
+    const queryClient = useQueryClient();
+    const { navigate, pathname } = useRouter();
+
+    const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+    const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+    const [editIssueId, setEditIssueId] = useState<string | undefined>(undefined);
+    const [isProjectPanelOpen, setIsProjectPanelOpen] = useState(false);
+    const [projectPanelMode, setProjectPanelMode] = useState<'create' | 'edit'>('create');
+    const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
+
+    const { data: projects = [], isLoading } = useQuery({
+        queryKey: ['testCaseProjects'],
+        queryFn: testCaseApi.getProjects,
+    });
+
+    const getProjectIdFromUrl = useCallback((): string | null => {
+        const match = pathname.match(/\/issues\/projects\/([a-f0-9-]+)/i);
+        return match ? match[1] : null;
+    }, [pathname]);
+
+    const archiveProjectMutation = useMutation({
+        mutationFn: testCaseApi.archiveProject,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+            toast.success('Project archived');
+        },
+        onError: (error: Error) => {
+            toast.error(`Failed to archive project: ${error.message}`);
+        }
+    });
+
+    const unarchiveProjectMutation = useMutation({
+        mutationFn: testCaseApi.unarchiveProject,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+            toast.success('Project restored');
+        },
+        onError: (error: Error) => {
+            toast.error(`Failed to restore project: ${error.message}`);
+        }
+    });
+
+    useEffect(() => {
+        const urlProjectId = getProjectIdFromUrl();
+
+        if (urlProjectId && projects.some(project => project.id === urlProjectId)) {
+            if (selectedProjectId !== urlProjectId) {
+                setSelectedProjectId(urlProjectId);
+            }
+            return;
+        }
+
+        if (projects.length > 0 && !selectedProjectId) {
+            const activeProject = projects.find(project => project.status === 'ACTIVE');
+            setSelectedProjectId(activeProject?.id || projects[0].id);
+        }
+    }, [getProjectIdFromUrl, projects, selectedProjectId]);
+
+    useEffect(() => {
+        if (selectedProjectId && !pathname.includes('/issues/projects/')) {
+            navigate(`/issues/projects/${selectedProjectId}`);
+        }
+    }, [navigate, pathname, selectedProjectId]);
+
+    const handleCreateIssue = useCallback(() => {
+        setEditIssueId(undefined);
+        setIsIssueModalOpen(true);
+    }, []);
+
+    const handleEditIssue = useCallback((issueId: string) => {
+        navigate(`/issues/${issueId}`);
+    }, [navigate]);
+
+    const handleSelectProject = useCallback((projectId: string) => {
+        setSelectedProjectId(projectId);
+        navigate(`/issues/projects/${projectId}`);
+    }, [navigate]);
+
+    const handleCreateProject = useCallback(() => {
+        setProjectPanelMode('create');
+        setEditingProject(null);
+        setIsProjectPanelOpen(true);
+    }, []);
+
+    const handleEditProject = useCallback((project: TestCaseProject) => {
+        setProjectPanelMode('edit');
+        setEditingProject(project);
+        setIsProjectPanelOpen(true);
+    }, []);
+
+    const renderNoProjectSelected = () => (
+        <div className={styles.noSelection}>
+            <Folder size={48} className={styles.noSelectionIcon} />
+            <p>Select a project from the sidebar.</p>
+        </div>
+    );
+
+    const renderNoProjectsState = () => (
+        <div className={styles.noProjectsContent}>
+            <Folder size={64} className={styles.noProjectsIcon} />
+            <h3>No projects</h3>
+            <p>Create a project first, then manage issues inside it.</p>
+            <button
+                className={styles.primaryButton}
+                onClick={handleCreateProject}
+            >
+                <Plus size={16} />
+                Create project
+            </button>
+        </div>
+    );
+
+    if (isLoading) {
+        return (
+            <div className={styles.pageWrapper}>
+                <div className={styles.loadingState}>
+                    <Loader2 className={styles.spinner} size={32} />
+                    <span>Loading projects...</span>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles.pageWrapper}>
+            <div className={styles.layout}>
+                <ProjectListSidebar
+                    currentProjectId={selectedProjectId}
+                    projectHrefBase="/issues/projects"
+                    onSelectProject={handleSelectProject}
+                    onEditProject={handleEditProject}
+                    onArchiveProject={(projectId) => archiveProjectMutation.mutate(projectId)}
+                    onUnarchiveProject={(projectId) => unarchiveProjectMutation.mutate(projectId)}
+                />
+
+                <Content>
+                    {projects.length === 0 ? (
+                        renderNoProjectsState()
+                    ) : selectedProjectId ? (
+                        <IssuesListContent
+                            projectId={selectedProjectId}
+                            onCreateIssue={handleCreateIssue}
+                            onEditIssue={handleEditIssue}
+                        />
+                    ) : (
+                        renderNoProjectSelected()
+                    )}
+                </Content>
+            </div>
+
+            <IssueFormModal
+                isOpen={isIssueModalOpen}
+                onClose={() => setIsIssueModalOpen(false)}
+                projectId={selectedProjectId}
+                editIssueId={editIssueId}
+            />
+
+            <ProjectPanel
+                isOpen={isProjectPanelOpen}
+                onClose={() => {
+                    setIsProjectPanelOpen(false);
+                    setEditingProject(null);
+                }}
+                mode={projectPanelMode}
+                project={editingProject}
+            />
+        </div>
+    );
+};

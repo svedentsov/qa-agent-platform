@@ -1,0 +1,63 @@
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    font-weight: 500;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.sm {
+    padding: 2px 6px;
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.md {
+    padding: 3px 8px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.lg {
+    padding: 4px 10px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.open {
+    background-color: rgba(59, 130, 246, 0.15);
+    color: #3b82f6;
+}
+
+.inProgress {
+    background-color: rgba(251, 191, 36, 0.15);
+    color: #fbbf24;
+}
+
+.inReview {
+    background-color: rgba(139, 92, 246, 0.15);
+    color: #8b5cf6;
+}
+
+.resolved {
+    background-color: rgba(34, 197, 94, 0.15);
+    color: #22c55e;
+}
+
+.closed {
+    background-color: rgba(107, 114, 128, 0.15);
+    color: #6b7280;
+}
+
+.rejected {
+    background-color: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.blocked {
+    background-color: rgba(249, 115, 22, 0.15);
+    color: #f97316;
+}

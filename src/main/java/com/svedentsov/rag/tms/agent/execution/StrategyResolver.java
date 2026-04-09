@@ -29,7 +29,6 @@ public class StrategyResolver {
         this.strategies = new EnumMap<>(ExecutionMode.class);
         for (ExecutionStrategy strategy : strategyList) {
             strategies.put(strategy.getMode(), strategy);
-            log.debug("Registered strategy for mode: {}", strategy.getMode());
         }
         log.info("StrategyResolver initialized with {} strategies", strategies.size());
     }

@@ -9,6 +9,8 @@ server:
 spring:
   application:
     name: rag-ollama-service
+  main:
+    allow-bean-definition-overriding: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
   reactor:

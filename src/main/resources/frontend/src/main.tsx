@@ -16,6 +16,7 @@ import { KnowledgeBasePage, KnowledgeEditorPage } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
+import { IssuesPage, IssueDetailPage } from './features/issues';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -47,6 +48,7 @@ const routes = [
     { path: '/prompts', PageComponent: PromptsPage, ToolbarComponent: null },
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
+    { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {
@@ -116,6 +118,16 @@ const PageRouter = () => {
     if (pathname.startsWith('/tms/') && !pathname.startsWith('/tms/projects/') && !pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
         navigate(`${pathname}/edit`);
         return null;
+    }
+
+    // Детали проекта задач
+    if (pathname.startsWith('/issues/projects/')) {
+        return <IssuesPage />;
+    }
+
+    // Детальная страница задачи
+    if (pathname.startsWith('/issues/') && pathname.length > 8) {
+        return <IssueDetailPage />;
     }
 
     const route = routes.find(r => pathname.startsWith(r.path));

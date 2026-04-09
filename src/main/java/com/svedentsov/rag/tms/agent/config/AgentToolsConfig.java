@@ -90,9 +90,6 @@ public class AgentToolsConfig {
                 log.error("Failed to register tool: {}", entry.getKey(), e);
             }
         }
-
-        log.info("Tool registration complete. Registered {} tools: {}",
-                registered, toolRegistry.getToolNames());
     }
 
     /**
@@ -112,14 +109,10 @@ public class AgentToolsConfig {
                 AgentSkill<?> skill = entry.getValue();
                 skillRegistry.register(skill);
                 registered++;
-                log.debug("Registered skill: {} -> {}", entry.getKey(), skill.getName());
             } catch (Exception e) {
                 log.error("Failed to register skill: {}", entry.getKey(), e);
             }
         }
-
-        log.info("Skill registration complete. Registered {} skills: {}",
-                registered, skillRegistry.getSkillNames());
     }
 
     /**

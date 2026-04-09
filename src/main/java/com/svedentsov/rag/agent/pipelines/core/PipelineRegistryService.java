@@ -33,7 +33,6 @@ public class PipelineRegistryService {
         }
 
         pipelineMap.put(name, pipeline);
-        log.info("Registered pipeline: {} with {} stages", name, pipeline.getStages().size());
     }
 
     /**

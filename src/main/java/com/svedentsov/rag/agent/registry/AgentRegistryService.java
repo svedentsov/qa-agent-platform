@@ -26,14 +26,8 @@ public class AgentRegistryService {
         Objects.requireNonNull(agent, "Agent bean must not be null");
         AgentDefinition definition = createDefinition(agent);
         String name = definition.name();
-
-        if (agentMap.containsKey(name)) {
-            log.warn("Overwriting existing agent registration: {}", name);
-        }
-
         agentMap.put(name, agent);
         definitionMap.put(name, definition);
-        log.info("Registered agent: {} [{}] category={}", name, definition.level(), definition.category());
     }
 
     public Optional<QaAgent> getAgent(String agentName) {

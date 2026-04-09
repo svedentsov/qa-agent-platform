@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, ClipboardCheck, History, GitBranch, Database } from 'lucide-react';
+import { MessageSquare, Shapes, Terminal, Brain, Settings, Plug, BookOpen, ClipboardCheck, History, GitBranch, Database, ListTodo } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../features/tms/useTestCasesStore';
@@ -76,6 +76,7 @@ export const RootSidebar: React.FC = () => {
         { href: "/chat", label: "Чаты", icon: <MessageSquare size={20} /> },
         { href: "/knowledge", label: "База знаний", icon: <BookOpen size={20} /> },
         { href: "/tms", label: "Тестирование", icon: <ClipboardCheck size={20} /> },
+        { href: "/issues", label: "Задачи", icon: <ListTodo size={20} /> },
         { href: "/data-tools", label: "Инструменты данных", icon: <Database size={20} /> },
         { href: "/models", label: "Модели", icon: <Brain size={20} /> },
         { href: "/integrations", label: "Интеграции", icon: <Plug size={20} /> },

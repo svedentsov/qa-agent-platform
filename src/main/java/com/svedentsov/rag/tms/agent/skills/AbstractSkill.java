@@ -76,8 +76,6 @@ public abstract class AbstractSkill<TContext> implements AgentSkill<TContext> {
                             name, event.getThrowable().getMessage()))
                     .onSuccess(event -> log.debug("Circuit Breaker '{}': успешный вызов за {} мс",
                             name, event.getElapsedDuration().toMillis()));
-
-            log.info("Создан Circuit Breaker для skill: {}", name);
             return cb;
         });
     }

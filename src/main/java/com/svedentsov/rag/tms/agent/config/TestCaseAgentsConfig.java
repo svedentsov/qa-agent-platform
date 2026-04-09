@@ -57,13 +57,11 @@ public class TestCaseAgentsConfig {
                     // Skills will be populated by AgentToolsConfig before this runs
                     orchestrator.registerAgent(agent);
                     registered++;
-                    log.debug("Registered SkillBasedAgent: {} -> {}", entry.getKey(), agent.getName());
                 } else {
                     // Fallback: регистрируем legacy QaAgent как есть
                     // Они не будут иметь доступа к Skills/Tools, но сохранят функциональность
                     orchestrator.registerAgent(agent);
                     registered++;
-                    log.info("Registered legacy agent (no Skills): {} -> {}", entry.getKey(), agent.getName());
                 }
             } catch (Exception e) {
                 log.error("Failed to register agent: {}", entry.getKey(), e);

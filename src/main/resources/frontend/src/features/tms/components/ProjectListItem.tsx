@@ -10,6 +10,7 @@ import styles from './ProjectListItem.module.css';
 interface ProjectListItemProps {
     project: TestCaseProject;
     isActive: boolean;
+    projectHrefBase?: string;
     onNavigate: (projectId: string) => void;
     onEdit: () => void;
     onArchive: () => void;
@@ -17,21 +18,19 @@ interface ProjectListItemProps {
     onDelete: () => void;
 }
 
-/**
- * Хук для отслеживания наведения на элемент
- */
 const useHover = () => {
     const [isHovered, setIsHovered] = useState(false);
-    
+
     const onMouseEnter = useCallback(() => setIsHovered(true), []);
     const onMouseLeave = useCallback(() => setIsHovered(false), []);
-    
+
     return { isHovered, onMouseEnter, onMouseLeave };
 };
 
 export const ProjectListItem: React.FC<ProjectListItemProps> = memo(({
     project,
     isActive,
+    projectHrefBase = '/tms/projects',
     onNavigate,
     onEdit,
     onArchive,
@@ -46,7 +45,6 @@ export const ProjectListItem: React.FC<ProjectListItemProps> = memo(({
     const handleUnarchive = useCallback(() => onUnarchive(), [onUnarchive]);
     const handleDelete = useCallback(() => onDelete(), [onDelete]);
 
-    // Пункты меню (общие для контекстного и dropdown меню)
     const menuItems: (ContextMenuItem | DropdownItem)[] = useMemo(() => [
         {
             key: 'edit',
@@ -87,10 +85,12 @@ export const ProjectListItem: React.FC<ProjectListItemProps> = memo(({
         isArchived ? styles.archived : ''
     ].filter(Boolean).join(' ');
 
+    const projectUrl = `${projectHrefBase}/${project.id}`;
+
     const handleClick = (e: React.MouseEvent) => {
         if (e.ctrlKey || e.metaKey || e.button === 1) {
             e.preventDefault();
-            window.open(`/tms/projects/${project.id}`, '_blank');
+            window.open(projectUrl, '_blank');
             return;
         }
         onNavigate(project.id);
@@ -99,7 +99,7 @@ export const ProjectListItem: React.FC<ProjectListItemProps> = memo(({
     const handleAuxClick = (e: React.MouseEvent) => {
         if (e.button === 1) {
             e.preventDefault();
-            window.open(`/tms/projects/${project.id}`, '_blank');
+            window.open(projectUrl, '_blank');
         }
     };
 

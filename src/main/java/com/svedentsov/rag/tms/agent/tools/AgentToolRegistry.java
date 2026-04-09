@@ -36,7 +36,6 @@ public class AgentToolRegistry {
             log.warn("Tool '{}' already registered, replacing", name);
         }
         tools.put(name, tool);
-        log.debug("Registered tool: {}", name);
         return this;
     }
 
