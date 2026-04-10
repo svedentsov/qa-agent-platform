@@ -1,0 +1,45 @@
+package com.svedentsov.qa.web.api.controller;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import reactor.core.publisher.Mono;
+
+import java.util.Arrays;
+
+@Controller
+public class WebUIController {
+
+    @Value("${spring.profiles.active:}")
+    private String[] activeProfiles;
+
+    private boolean isDevelopmentMode() {
+        if (activeProfiles == null) {
+            return false;
+        }
+        return Arrays.stream(activeProfiles)
+                .anyMatch(prof -> prof.equalsIgnoreCase("dev") || prof.equalsIgnoreCase("development"));
+    }
+
+    @GetMapping({
+            "/",
+            "/chat/**",
+            "/files/**",
+            "/agents/**",
+            "/agent-history/**",
+            "/models/**",
+            "/prompts/**",
+            "/docs/**",
+            "/settings/**",
+            "/integrations/**",
+            "/knowledge/**",
+            "/tms/**",
+            "/pipelines/**",
+            "/data-tools/**",
+            "/issues/**"})
+    public Mono<String> serveSpaShell(Model model) {
+        model.addAttribute("isDevelopmentMode", isDevelopmentMode());
+        return Mono.just("index_spa");
+    }
+}

@@ -23,7 +23,7 @@ export const LoggingPanel = () => {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {renderLevelSelect('Root Level', 'logging.level.root')}
-            {renderLevelSelect('App Level (com.example)', 'logging.level.com.svedentsov.rag')}
+            {renderLevelSelect('App Level (com.example)', 'logging.level.com.svedentsov.qa')}
             {renderLevelSelect('Spring Web', 'logging.level.org.springframework.web')}
             {renderLevelSelect('R2DBC', 'logging.level.org.springframework.r2dbc')}
 

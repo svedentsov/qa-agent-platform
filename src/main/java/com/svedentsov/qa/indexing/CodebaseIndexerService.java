@@ -1,0 +1,49 @@
+package com.svedentsov.qa.indexing;
+
+import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.stream.BaseStream;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "app.introspection.enabled", havingValue = "true")
+public class CodebaseIndexerService {
+
+    private final CodebaseProcessingWorker processingWorker;
+    private final FileManagerProperties fileManagerProperties;
+    private static final int INTROSPECTION_CONCURRENCY = 4;
+
+    public Mono<Long> indexCodebaseAsync() {
+        String projectRootDir = fileManagerProperties.getProjectRootDir();
+        Path startPath = Paths.get(projectRootDir, "src", "main", "java").toAbsolutePath().normalize();
+
+        log.info("Начало реактивной интроспекции: сканирование кодовой базы из '{}'", startPath);
+
+        if (!Files.exists(startPath)) {
+            log.error("Директория для интроспекции не найдена: {}", startPath);
+            return Mono.just(0L);
+        }
+
+        return Flux.using(
+                        () -> Files.walk(startPath),
+                        Flux::fromStream,
+                        BaseStream::close
+                )
+                .filter(Files::isRegularFile)
+                .filter(path -> path.toString().endsWith(".java"))
+                .flatMap(processingWorker::processFile, INTROSPECTION_CONCURRENCY)
+                .count()
+                .doOnSuccess(count -> log.info("Интроспекция завершена. Проиндексировано {} файлов кодовой базы.", count))
+                .doOnError(e -> log.error("Критическая ошибка в процессе интроспекции.", e));
+    }
+}

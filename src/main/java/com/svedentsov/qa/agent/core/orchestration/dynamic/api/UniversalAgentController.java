@@ -1,0 +1,33 @@
+package com.svedentsov.qa.agent.core.orchestration.dynamic.api;
+
+import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.core.orchestration.dynamic.api.dto.DynamicTaskRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/agents")
+@RequiredArgsConstructor
+@Tag(name = "Dynamic Agent Orchestrator", description = "API для выполнения сложных задач с помощью динамических конвейеров")
+public class UniversalAgentController {
+
+    private final AgentOrchestratorService orchestratorService;
+
+    @PostMapping("/execute-task")
+    @Operation(summary = "Выполнить сложную задачу с помощью AI-планировщика",
+            description = "Принимает задачу на естественном языке. LLM-планировщик создает план из доступных " +
+                    "агентов-инструментов, который затем выполняется.")
+    public Mono<List<AgentResult>> executeDynamicTask(@Valid @RequestBody DynamicTaskRequest request) {
+        return orchestratorService.invokeWorkflow(request.taskDescription(), request.toAgentContext());
+    }
+}

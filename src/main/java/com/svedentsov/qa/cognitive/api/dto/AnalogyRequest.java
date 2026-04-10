@@ -1,0 +1,20 @@
+package com.svedentsov.qa.cognitive.api.dto;
+
+import com.svedentsov.qa.agent.AgentContext;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.util.Map;
+
+@Schema(description = "Запрос на поиск решения по аналогии")
+public record AnalogyRequest(
+        @Schema(description = "Описание проблемы или вопроса на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED, example = "Как мне улучшить отказоустойчивость моего веб-сервиса?")
+        @NotBlank
+        @Size(min = 10, max = 1000)
+        String problemDescription
+) {
+    public AgentContext toAgentContext() {
+        return new AgentContext(Map.of("problem_description", this.problemDescription));
+    }
+}

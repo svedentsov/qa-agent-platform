@@ -7,7 +7,7 @@
     <springProperty scope="context" name="appName" source="spring.application.name"/>
 
     <!-- Регистрируем наш кастомный конвертер для маскирования данных -->
-    <conversionRule conversionWord="masked" converterClass="com.svedentsov.rag.shared.util.LogMaskingConverter"/>
+    <conversionRule conversionWord="masked" converterClass="com.svedentsov.qa.shared.util.LogMaskingConverter"/>
 
     <!-- Аппендер для вывода логов в консоль -->
     <appender name="Console" class="ch.qos.logback.core.ConsoleAppender">
@@ -48,7 +48,7 @@
     </root>
 
     <!-- Логгер для нашего приложения. Устанавливаем уровень DEBUG для более подробных логов -->
-    <logger name="com.svedentsov.rag" level="debug" additivity="false">
+    <logger name="com.svedentsov.qa" level="debug" additivity="false">
         <appender-ref ref="Console"/>
         <appender-ref ref="RollingFile"/>
     </logger>

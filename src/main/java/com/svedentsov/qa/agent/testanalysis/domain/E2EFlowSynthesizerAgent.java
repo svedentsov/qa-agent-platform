@@ -1,0 +1,71 @@
+package com.svedentsov.qa.agent.testanalysis.domain;
+
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.ToolAgent;
+import com.svedentsov.qa.rag.domain.TestCaseService;
+import com.svedentsov.qa.shared.llm.LlmClient;
+import com.svedentsov.qa.shared.llm.ModelCapability;
+import com.svedentsov.qa.shared.prompts.PromptService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.document.Document;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class E2EFlowSynthesizerAgent implements ToolAgent {
+
+    private final TestCaseService testCaseService;
+    private final LlmClient llmClient;
+    private final PromptService promptService;
+
+    @Override
+    public String getName() {
+        return "e2e-flow-synthesizer";
+    }
+
+    @Override
+    public String getDescription() {
+        return "Синтезирует Java/Playwright/RestAssured E2E-тест из описания пользовательского сценария.";
+    }
+
+    @Override
+    public boolean canHandle(AgentContext context) {
+        return context.payload().containsKey("userStory");
+    }
+
+    @Override
+    public Mono<AgentResult> execute(AgentContext context) {
+        String userStory = (String) context.payload().get("userStory");
+        log.info("E2EFlowSynthesizerAgent: запуск синтеза для сценария: '{}'", userStory);
+
+        return findRelevantContext(userStory)
+                .flatMap(contextDocs -> {
+                    String contextAsString = contextDocs.stream()
+                            .map(Document::getText)
+                            .collect(Collectors.joining("\n---\n"));
+                    return promptService.renderAsync("e2eFlowSynthesizerPrompt", Map.of(
+                            "user_story", userStory,
+                            "context", contextAsString.isBlank() ? "Контекст не найден." : contextAsString
+                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED));
+                })
+                .map(tuple -> new AgentResult(
+                        getName(),
+                        AgentResult.Status.SUCCESS,
+                        "E2E-тест успешно синтезирован.",
+                        Map.of("generatedE2ETest", tuple.getT1())
+                ));
+    }
+
+    private Mono<List<Document>> findRelevantContext(String userStory) {
+        return testCaseService.findRelevantTestCases(userStory);
+    }
+}
