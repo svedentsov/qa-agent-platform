@@ -3,6 +3,8 @@ package com.svedentsov.rag.issues.api.dto;
 import com.svedentsov.rag.issues.domain.model.*;
 
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -10,8 +12,10 @@ import java.util.UUID;
  */
 public record IssueResponse(
         UUID id,
+        String key,
         UUID projectId,
         String title,
+        String summary,
         String description,
         IssueType type,
         IssuePriority priority,
@@ -20,6 +24,7 @@ public record IssueResponse(
         IssueResolution resolution,
         AssigneeType assigneeType,
         UUID assigneeId,
+        String assigneeName,
         UUID reporterId,
         OffsetDateTime dueDate,
         Integer estimatedHours,
@@ -29,6 +34,8 @@ public record IssueResponse(
         OffsetDateTime createdAt,
         String updatedBy,
         OffsetDateTime updatedAt,
-        OffsetDateTime resolvedAt
+        OffsetDateTime resolvedAt,
+        Integer commentCount,
+        List<Map<String, Object>> labels
 ) {
 }

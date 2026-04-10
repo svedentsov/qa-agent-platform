@@ -23,4 +23,13 @@ public class IssueSearchRequest {
     private UUID assigneeId;
     private UUID reporterId;
     private String searchText;
+
+    @Builder.Default
+    private int page = 0;
+    @Builder.Default
+    private int size = 20;
+    @Builder.Default
+    private String sort = "createdAt";
+    @Builder.Default
+    private String sortDir = "DESC";
 }

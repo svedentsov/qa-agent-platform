@@ -34,6 +34,10 @@ interface IssuesState {
   createIssue: (request: any) => Promise<IssueResponse>;
   updateIssue: (id: string, request: any) => Promise<IssueResponse>;
   deleteIssue: (id: string) => Promise<void>;
+  cloneIssue: (id: string) => Promise<IssueResponse>;
+  bulkDeleteIssues: (ids: string[]) => Promise<void>;
+  bulkUpdateStatus: (ids: string[], status: string) => Promise<void>;
+  bulkUpdateAssignee: (ids: string[], assigneeId: string | null) => Promise<void>;
   fetchAnalytics: () => Promise<void>;
   fetchComments: (issueId: string) => Promise<void>;
   addComment: (issueId: string, content: string) => Promise<void>;
@@ -60,7 +64,7 @@ export const useIssuesStore = create<IssuesState>()(
         page: 0,
         size: 20,
         sort: 'createdAt',
-        direction: 'DESC'
+        sortDir: 'DESC'
       },
 
       fetchIssueById: async (id: string) => {
@@ -148,6 +152,70 @@ export const useIssuesStore = create<IssuesState>()(
             currentIssue: state.currentIssue?.id === id ? null : state.currentIssue,
             loading: false
           }));
+        } catch (err: any) {
+          set({ error: err.message, loading: false });
+        }
+      },
+
+      cloneIssue: async (id: string) => {
+        set({ loading: true, error: null });
+        try {
+          const clonedIssue = await issuesApi.cloneIssue(id);
+          set(state => ({
+            issues: [...state.issues, clonedIssue],
+            loading: false
+          }));
+          return clonedIssue;
+        } catch (err: any) {
+          set({ error: err.message, loading: false });
+          throw err;
+        }
+      },
+
+      bulkDeleteIssues: async (ids: string[]) => {
+        set({ loading: true, error: null });
+        try {
+          await issuesApi.bulkDeleteIssues(ids);
+          set(state => ({
+            issues: state.issues.filter(i => !ids.includes(i.id)),
+            loading: false
+          }));
+        } catch (err: any) {
+          set({ error: err.message, loading: false });
+        }
+      },
+
+      bulkUpdateStatus: async (ids: string[], status: string) => {
+        set({ loading: true, error: null });
+        try {
+          await issuesApi.bulkUpdateStatus(ids, status);
+          set(state => ({
+            issues: state.issues.map(i => ids.includes(i.id) ? { ...i, status } : i),
+            loading: false
+          }));
+        } catch (err: any) {
+          set({ error: err.message, loading: false });
+        }
+      },
+
+      bulkUpdateAssignee: async (ids: string[], assigneeId: string | null) => {
+        set({ loading: true, error: null });
+        try {
+          await issuesApi.bulkUpdateAssignee(ids, assigneeId);
+          set(state => ({
+            issues: state.issues.map(i => ids.includes(i.id) ? { ...i, assigneeId } : i),
+            loading: false
+          }));
+        } catch (err: any) {
+          set({ error: err.message, loading: false });
+        }
+      },
+
+      bulkCloneIssues: async (ids: string[]) => {
+        set({ loading: true, error: null });
+        try {
+          await issuesApi.bulkCloneIssues(ids);
+          set({ loading: false });
         } catch (err: any) {
           set({ error: err.message, loading: false });
         }

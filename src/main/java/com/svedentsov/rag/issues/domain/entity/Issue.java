@@ -334,6 +334,9 @@ public class Issue implements Persistable<UUID> {
     }
 
     private boolean isValidTransition(IssueStatus from, IssueStatus to) {
+        if (to == ARCHIVED) {
+            return from != CLOSED && from != CANCELLED && from != ARCHIVED;
+        }
         return switch (from) {
             case OPEN -> Set.of(IN_PROGRESS, DEFERRED, CANCELLED).contains(to);
             case IN_PROGRESS -> Set.of(IN_REVIEW, RESOLVED, DEFERRED, CANCELLED, OPEN).contains(to);

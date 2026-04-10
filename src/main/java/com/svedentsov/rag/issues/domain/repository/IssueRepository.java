@@ -245,4 +245,15 @@ public interface IssueRepository extends R2dbcRepository<Issue, UUID> {
     Flux<Issue> findAllByWorkflowStateIdOrderByPriorityAscCreatedAtDesc(UUID workflowStateId);
 
     Mono<Long> countByWorkflowStateId(UUID workflowStateId);
+
+    // ==================== Bulk Operations ====================
+
+    @Query("UPDATE issues SET status = 'ARCHIVED', updated_at = NOW(), updated_by = :updatedBy WHERE id = ANY(:ids)")
+    Mono<Long> bulkArchive(@Param("ids") UUID[] ids, @Param("updatedBy") String updatedBy);
+
+    @Query("UPDATE issues SET status = :status, updated_at = NOW(), updated_by = :updatedBy WHERE id = ANY(:ids)")
+    Mono<Long> bulkUpdateStatus(@Param("ids") UUID[] ids, @Param("status") String status, @Param("updatedBy") String updatedBy);
+
+    @Query("UPDATE issues SET assignee_id = :assigneeId, updated_at = NOW(), updated_by = :updatedBy WHERE id = ANY(:ids)")
+    Mono<Long> bulkUpdateAssignee(@Param("ids") UUID[] ids, @Param("assigneeId") UUID assigneeId, @Param("updatedBy") String updatedBy);
 }

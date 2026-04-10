@@ -208,3 +208,66 @@ export async function createIssueLink(sourceIssueId: string, targetIssueId: stri
 
   return response.json();
 }
+
+// ==================== МАССОВЫЕ ОПЕРАЦИИ ====================
+
+export async function cloneIssue(id: string): Promise<IssueResponse> {
+  const response = await fetch(`${API_BASE}/${id}/clone`, {
+    method: 'POST',
+    headers: buildHeaders(false)
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось клонировать задачу: ${response.statusText}`);
+  }
+
+  return response.json();
+}
+
+export async function bulkDeleteIssues(ids: string[]): Promise<void> {
+  const response = await fetch(`${API_BASE}/bulk/delete`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(ids)
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось удалить задачи: ${response.statusText}`);
+  }
+}
+
+export async function bulkUpdateStatus(ids: string[], status: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/bulk/status`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify({ ids, status })
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось обновить статус задач: ${response.statusText}`);
+  }
+}
+
+export async function bulkUpdateAssignee(ids: string[], assigneeId: string | null): Promise<void> {
+  const response = await fetch(`${API_BASE}/bulk/assignee`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify({ ids, assigneeId: assigneeId || '' })
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось назначить исполнителя: ${response.statusText}`);
+  }
+}
+
+export async function bulkCloneIssues(ids: string[]): Promise<void> {
+  const response = await fetch(`${API_BASE}/bulk/clone`, {
+    method: 'POST',
+    headers: buildHeaders(),
+    body: JSON.stringify(ids)
+  });
+
+  if (!response.ok) {
+    return parseError(response, `Не удалось клонировать задачи: ${response.statusText}`);
+  }
+}

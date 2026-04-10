@@ -20,9 +20,23 @@
 }
 
 .content {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: hsl(var(--muted) / 0.3);
+}
+
+.tableWrapper {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    margin: 1rem 1.5rem 1.5rem;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
 }
 
 .emptyState {

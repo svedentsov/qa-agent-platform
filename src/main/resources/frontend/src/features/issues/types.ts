@@ -144,11 +144,11 @@ export interface IssueSearchRequest {
   type?: IssueType[];
   assigneeId?: string;
   reporterId?: string;
-  query?: string;
+  searchText?: string;
   page: number;
   size: number;
   sort?: string;
-  direction?: 'ASC' | 'DESC';
+  sortDir?: 'ASC' | 'DESC';
 }
 
 export interface IssueCommentDto {

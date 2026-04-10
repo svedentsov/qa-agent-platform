@@ -42,6 +42,7 @@ public class TestCaseMapper {
                 project.getName(),
                 project.getDescription(),
                 project.getConfluenceUrl(),
+                project.getJiraProjectKey(),
                 project.getStatus(),
                 project.getSortOrder() != null ? project.getSortOrder() : 0,
                 project.getCreatedBy(),
@@ -126,6 +127,7 @@ public class TestCaseMapper {
                 .name(request.name())
                 .description(request.description())
                 .confluenceUrl(request.confluenceUrl())
+                .jiraProjectKey(request.jiraProjectKey())
                 .status(TestCaseProject.ProjectStatus.ACTIVE)
                 .createdBy(createdBy)
                 .createdAt(OffsetDateTime.now())

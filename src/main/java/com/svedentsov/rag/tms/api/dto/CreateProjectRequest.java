@@ -7,9 +7,8 @@ public record CreateProjectRequest(
         @NotBlank(message = "Название проекта обязательно")
         @Size(max = 255, message = "Название не должно превышать 255 символов")
         String name,
-
         String description,
-
-        String confluenceUrl
+        String confluenceUrl,
+        String jiraProjectKey
 ) {
 }

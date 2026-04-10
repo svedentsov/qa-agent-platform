@@ -109,14 +109,52 @@ public class IssueCrudService {
 
     @Transactional
     public Mono<Void> deleteIssue(UUID id, String deletedBy) {
+        return IssueRepository.bulkArchive(new UUID[]{id}, deletedBy)
+                .doOnSuccess(count -> log.info("Задача архивирована: {} (by {})", id, deletedBy))
+                .then();
+    }
+
+    @Transactional
+    public Mono<Void> bulkDeleteIssues(java.util.List<UUID> ids, String deletedBy) {
+        return IssueRepository.bulkArchive(ids.toArray(new UUID[0]), deletedBy)
+                .doOnSuccess(count -> log.info("Массово архивированы задачи: {} (by {})", count, deletedBy))
+                .then();
+    }
+
+    @Transactional
+    public Mono<IssueResponse> cloneIssue(UUID id, String createdBy) {
         return IssueRepository.findById(id)
                 .switchIfEmpty(Mono.error(new NotFoundException("Задача не найдена: " + id)))
-                .flatMap(Issue -> {
-                    Issue.setStatus(IssueStatus.ARCHIVED);
-                    Issue.updateBy(deletedBy);
-                    return IssueRepository.save(Issue);
+                .flatMap(original -> {
+                    Issue clone = mapper.cloneIssue(original, createdBy);
+                    return IssueRepository.save(clone);
                 })
-                .doOnSuccess(Issue -> log.info("Задача архивирована: {} (by {})", id, deletedBy))
+                .map(clone -> {
+                    log.info("Создана копия задачи: {} -> {}", id, clone.getId());
+                    return mapper.toIssueResponse(clone);
+                });
+    }
+
+    @Transactional
+    public Mono<Void> bulkUpdateStatus(java.util.List<UUID> ids, IssueStatus status, String changedBy) {
+        return IssueRepository.bulkUpdateStatus(ids.toArray(new UUID[0]), status.name(), changedBy)
+                .doOnSuccess(count -> log.info("Массово обновлен статус для задач: {} (by {})", count, changedBy))
                 .then();
+    }
+
+    @Transactional
+    public Mono<Void> bulkUpdateAssignee(java.util.List<UUID> ids, String assigneeId, String changedBy) {
+        UUID uuid = assigneeId != null && !assigneeId.isEmpty() ? UUID.fromString(assigneeId) : null;
+        return IssueRepository.bulkUpdateAssignee(ids.toArray(new UUID[0]), uuid, changedBy)
+                .doOnSuccess(count -> log.info("Массово назначен исполнитель для задач: {} (by {})", count, changedBy))
+                .then();
+    }
+
+    @Transactional
+    public Mono<Void> bulkCloneIssues(java.util.List<UUID> ids, String createdBy) {
+        return Flux.fromIterable(ids)
+                .flatMap(id -> cloneIssue(id, createdBy).then())
+                .then()
+                .doOnSuccess(v -> log.info("Массово склонированы задачи: {} (by {})", ids.size(), createdBy));
     }
 }

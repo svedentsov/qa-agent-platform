@@ -8,10 +8,37 @@ import { IssueRelationsList } from '../components/IssueRelationsList';
 import { IssueActivityLog } from '../components/IssueActivityLog';
 import { formatDate, formatDateTime, formatRelativeTime } from '../utils/formatters';
 import { useRouter } from '../../../hooks/useRouter';
+import { IssueType, IssuePriority, IssueSeverity } from '../types';
 import styles from './IssueDetailPage.module.css';
 
+const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
+    [IssueType.BUG]: 'Ошибка',
+    [IssueType.FEATURE]: 'Фича',
+    [IssueType.ISSUE]: 'Задача',
+    [IssueType.IMPROVEMENT]: 'Улучшение',
+    [IssueType.EPIC]: 'Эпик',
+    [IssueType.AGENT_ISSUE]: 'Задача агента',
+    [IssueType.SUB_TASK]: 'Подзадача',
+};
+
+const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
+    [IssuePriority.LOW]: 'Низкий',
+    [IssuePriority.MEDIUM]: 'Средний',
+    [IssuePriority.HIGH]: 'Высокий',
+    [IssuePriority.CRITICAL]: 'Критический',
+    [IssuePriority.BLOCKER]: 'Блокер',
+};
+
+const ISSUE_SEVERITY_LABELS: Record<IssueSeverity, string> = {
+    [IssueSeverity.TRIVIAL]: 'Тривиальный',
+    [IssueSeverity.MINOR]: 'Незначительный',
+    [IssueSeverity.MAJOR]: 'Важный',
+    [IssueSeverity.CRITICAL]: 'Критический',
+    [IssueSeverity.BLOCKER]: 'Блокирующий',
+};
+
 /**
- * Р”РµС‚Р°Р»СЊРЅР°СЏ СЃС‚СЂР°РЅРёС†Р° Р·Р°РґР°С‡Рё
+ * Детальная страница задачи
  */
 export const IssueDetailPage: React.FC = () => {
     const { issueId } = useIssueParams();
@@ -21,6 +48,7 @@ export const IssueDetailPage: React.FC = () => {
     const loading = useIssuesStore(state => state.loading);
     const fetchIssueById = useIssuesStore(state => state.fetchIssueById);
     const setCurrentIssue = useIssuesStore(state => state.setCurrentIssue);
+    const deleteIssue = useIssuesStore(state => state.deleteIssue);
 
     useEffect(() => {
         if (issueId) {
@@ -40,15 +68,27 @@ export const IssueDetailPage: React.FC = () => {
         console.log('Edit issue', issueId);
     };
 
-    const handleDelete = () => {
-        console.log('Delete issue', issueId);
+    const handleDelete = async () => {
+        console.log('handleDelete called, issueId:', issueId);
+        if (window.confirm('Вы действительно хотите удалить эту задачу?')) {
+            console.log('User confirmed deletion');
+            // Сначала очищаем текущую задачу чтобы предотвратить гонку состояний
+            setCurrentIssue(null);
+            await deleteIssue(issueId);
+            console.log('deleteIssue called');
+            // Дополнительно дожидаемся следующего тика перед навигацией
+            setTimeout(() => {
+                navigate('/issues');
+                console.log('navigate called');
+            }, 0);
+        }
     };
 
     if (loading) {
         return (
             <div className={styles.loadingContainer}>
                 <div className={styles.spinner} />
-                <span>Р—Р°РіСЂСѓР·РєР° Р·Р°РґР°С‡Рё...</span>
+                <span>Загрузка задачи...</span>
             </div>
         );
     }
@@ -56,8 +96,8 @@ export const IssueDetailPage: React.FC = () => {
     if (!issueId) {
         return (
             <div className={styles.errorContainer}>
-                <h3>РќРµРєРѕСЂСЂРµРєС‚РЅС‹Р№ URL Р·Р°РґР°С‡Рё</h3>
-                <button onClick={handleBack}>Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє СЃРїРёСЃРєСѓ</button>
+                <h3>Некорректный URL задачи</h3>
+                <button onClick={handleBack}>Вернуться к списку</button>
             </div>
         );
     }
@@ -65,8 +105,8 @@ export const IssueDetailPage: React.FC = () => {
     if (!currentIssue) {
         return (
             <div className={styles.errorContainer}>
-                <h3>Р—Р°РґР°С‡Р° РЅРµ РЅР°Р№РґРµРЅР°</h3>
-                <button onClick={handleBack}>Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє СЃРїРёСЃРєСѓ</button>
+                <h3>Задача не найдена</h3>
+                <button onClick={handleBack}>Вернуться к списку</button>
             </div>
         );
     }
@@ -76,20 +116,21 @@ export const IssueDetailPage: React.FC = () => {
             <div className={styles.header}>
                 <button className={styles.backButton} onClick={handleBack}>
                     <ArrowLeft size={16} />
-                    <span>Рљ СЃРїРёСЃРєСѓ Р·Р°РґР°С‡</span>
+                    <span>К списку задач</span>
                 </button>
 
                 <div className={styles.actions}>
                     <button className={styles.actionButton} onClick={handleEdit}>
                         <Edit2 size={16} />
-                        <span>Р РµРґР°РєС‚РёСЂРѕРІР°С‚СЊ</span>
+                        <span>Редактировать</span>
                     </button>
                     <button
                         className={`${styles.actionButton} ${styles.danger}`}
                         onClick={handleDelete}
+                        data-testid="delete-button"
                     >
                         <Trash2 size={16} />
-                        <span>РЈРґР°Р»РёС‚СЊ</span>
+                        <span>Удалить</span>
                     </button>
                 </div>
             </div>
@@ -101,49 +142,43 @@ export const IssueDetailPage: React.FC = () => {
                             <span className={styles.issueKey}>{currentIssue.key}</span>
                             <StatusBadge status={currentIssue.status} />
                         </div>
-                        <h1 className={styles.title}>{currentIssue.summary}</h1>
+                         <h1 className={styles.title}>{currentIssue.title}</h1>
                         <p className={styles.description}>
-                            {currentIssue.description || 'РћРїРёСЃР°РЅРёРµ РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚'}
+                            {currentIssue.description || 'Описание отсутствует'}
                         </p>
                     </section>
 
                     <section className={styles.metaGrid}>
+                         <div className={styles.metaItem}>
+                             <span className={styles.metaLabel}>Тип</span>
+                             <span className={styles.metaValue}>{ISSUE_TYPE_LABELS[currentIssue.type as IssueType] || currentIssue.type}</span>
+                         </div>
+                         <div className={styles.metaItem}>
+                             <span className={styles.metaLabel}>Приоритет</span>
+                             <span className={styles.metaValue}>{ISSUE_PRIORITY_LABELS[currentIssue.priority as IssuePriority] || currentIssue.priority}</span>
+                         </div>
+                         <div className={styles.metaItem}>
+                             <span className={styles.metaLabel}>Серьезность</span>
+                             <span className={styles.metaValue}>{ISSUE_SEVERITY_LABELS[currentIssue.severity as IssueSeverity] || currentIssue.severity}</span>
+                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РўРёРї</span>
-                            <span className={styles.metaValue}>{currentIssue.type}</span>
-                        </div>
-                        <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РџСЂРёРѕСЂРёС‚РµС‚</span>
-                            <span className={styles.metaValue}>{currentIssue.priority}</span>
-                        </div>
-                        <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>Severity</span>
-                            <span className={styles.metaValue}>{currentIssue.severity}</span>
-                        </div>
-                        <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РСЃРїРѕР»РЅРёС‚РµР»СЊ</span>
-                            <span className={styles.metaValue}>
-                                {currentIssue.assignee?.displayName || 'РќРµ РЅР°Р·РЅР°С‡РµРЅ'}
-                            </span>
-                        </div>
-                        <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РЎРѕР·РґР°РЅР°</span>
+                            <span className={styles.metaLabel}>Создана</span>
                             <span className={styles.metaValue}>{formatDateTime(currentIssue.createdAt)}</span>
                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РћР±РЅРѕРІР»РµРЅР°</span>
+                            <span className={styles.metaLabel}>Обновлена</span>
                             <span className={styles.metaValue}>{formatRelativeTime(currentIssue.updatedAt)}</span>
                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>Due date</span>
+                            <span className={styles.metaLabel}>Срок выполнения</span>
                             <span className={styles.metaValue}>
-                                {currentIssue.dueDate ? formatDate(currentIssue.dueDate) : 'РќРµ СѓРєР°Р·Р°РЅ'}
+                                {currentIssue.dueDate ? formatDate(currentIssue.dueDate) : 'Не указан'}
                             </span>
                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>РћС†РµРЅРєР°</span>
+                            <span className={styles.metaLabel}>Оценка</span>
                             <span className={styles.metaValue}>
-                                {currentIssue.estimatedHours != null ? `${currentIssue.estimatedHours}h` : 'РќРµС‚'}
+                                {currentIssue.estimatedHours != null ? `${currentIssue.estimatedHours}ч` : 'Нет'}
                             </span>
                         </div>
                     </section>
@@ -157,15 +192,15 @@ export const IssueDetailPage: React.FC = () => {
                     <div className={styles.tabs}>
                         <div className={`${styles.tab} ${styles.active}`}>
                             <MessageSquare size={16} />
-                            <span>РљРѕРјРјРµРЅС‚Р°СЂРёРё</span>
+                            <span>Комментарии</span>
                         </div>
                         <div className={styles.tab}>
                             <Link2 size={16} />
-                            <span>РЎРІСЏР·Рё</span>
+                            <span>Связи</span>
                         </div>
                         <div className={styles.tab}>
                             <BarChart3 size={16} />
-                            <span>РСЃС‚РѕСЂРёСЏ</span>
+                            <span>История</span>
                         </div>
                     </div>
 

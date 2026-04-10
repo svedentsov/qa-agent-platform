@@ -29,10 +29,17 @@ public class IssueMapper {
     private final ObjectMapper objectMapper;
 
     public IssueResponse toIssueResponse(Issue Issue) {
+        String key = "ISS-" + Issue.getId().toString().substring(0, 8).toUpperCase();
+        String summary = Issue.getTitle() != null && Issue.getTitle().length() > 50 
+                ? Issue.getTitle().substring(0, 50) + "..." 
+                : Issue.getTitle();
+        
         return new IssueResponse(
                 Issue.getId(),
+                key,
                 Issue.getProjectId(),
                 Issue.getTitle(),
+                summary,
                 Issue.getDescription(),
                 Issue.getType(),
                 Issue.getPriority(),
@@ -41,6 +48,7 @@ public class IssueMapper {
                 Issue.getResolution(),
                 Issue.getAssigneeType(),
                 Issue.getAssigneeId(),
+                null,
                 Issue.getReporterId(),
                 Issue.getDueDate(),
                 Issue.getEstimatedHours(),
@@ -50,7 +58,9 @@ public class IssueMapper {
                 Issue.getCreatedAt(),
                 Issue.getUpdatedBy(),
                 Issue.getUpdatedAt(),
-                Issue.getResolvedAt()
+                Issue.getResolvedAt(),
+                0,
+                null
         );
     }
 
@@ -123,6 +133,27 @@ public class IssueMapper {
         if (request.labels() != null) {
             issue.setLabelsJson(toJsonString(request.labels()));
         }
+    }
+
+    public Issue cloneIssue(Issue original, String createdBy) {
+        return Issue.builder()
+                .id(UUID.randomUUID())
+                .projectId(original.getProjectId())
+                .title("Копия: " + original.getTitle())
+                .description(original.getDescription())
+                .type(original.getType())
+                .priority(original.getPriority())
+                .severity(original.getSeverity())
+                .status(IssueStatus.OPEN)
+                .assigneeType(original.getAssigneeType())
+                .assigneeId(original.getAssigneeId())
+                .dueDate(null)
+                .estimatedHours(original.getEstimatedHours())
+                .labelsJson(original.getLabelsJson())
+                .createdBy(createdBy)
+                .createdAt(OffsetDateTime.now())
+                .updatedAt(OffsetDateTime.now())
+                .build();
     }
 
     private String toJsonString(Object value) {

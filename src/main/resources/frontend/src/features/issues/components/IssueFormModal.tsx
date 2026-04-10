@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useIssuesStore } from '../store/useIssuesStore';
-import { CreateIssueRequest, IssueType, IssuePriority, IssueSeverity, IssueStatus } from '../types';
+import { CreateIssueRequest, IssueType, IssuePriority, IssueSeverity, IssueStatus, AssigneeType } from '../types';
 import toast from 'react-hot-toast';
 import styles from './IssueFormModal.module.css';
 
@@ -14,12 +14,48 @@ interface IssueFormModalProps {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
+    [IssueType.BUG]: 'Ошибка',
+    [IssueType.FEATURE]: 'Фича',
+    [IssueType.ISSUE]: 'Задача',
+    [IssueType.IMPROVEMENT]: 'Улучшение',
+    [IssueType.EPIC]: 'Эпик',
+    [IssueType.AGENT_ISSUE]: 'Задача агента',
+    [IssueType.SUB_TASK]: 'Подзадача',
+};
+
+const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
+    [IssuePriority.CRITICAL]: 'Критический',
+    [IssuePriority.HIGH]: 'Высокий',
+    [IssuePriority.MEDIUM]: 'Средний',
+    [IssuePriority.LOW]: 'Низкий',
+};
+
+const ISSUE_SEVERITY_LABELS: Record<IssueSeverity, string> = {
+    [IssueSeverity.BLOCKER]: 'Блокирующий',
+    [IssueSeverity.CRITICAL]: 'Критический',
+    [IssueSeverity.MAJOR]: 'Важный',
+    [IssueSeverity.MINOR]: 'Незначительный',
+    [IssueSeverity.TRIVIAL]: 'Тривиальный',
+};
+
+const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+    [IssueStatus.OPEN]: 'Открыт',
+    [IssueStatus.IN_PROGRESS]: 'В работе',
+    [IssueStatus.IN_REVIEW]: 'На проверке',
+    [IssueStatus.RESOLVED]: 'Решен',
+    [IssueStatus.CLOSED]: 'Закрыт',
+    [IssueStatus.REJECTED]: 'Отклонен',
+    [IssueStatus.BLOCKED]: 'Заблокирован',
+};
+
 export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose, projectId, editIssueId }) => {
     const [formData, setFormData] = useState<Partial<CreateIssueRequest>>({
         type: IssueType.ISSUE,
         priority: IssuePriority.MEDIUM,
         severity: IssueSeverity.MINOR,
         status: IssueStatus.OPEN,
+        assigneeType: AssigneeType.UNASSIGNED,
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -59,6 +95,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
                 priority: IssuePriority.MEDIUM,
                 severity: IssueSeverity.MINOR,
                 status: IssueStatus.OPEN,
+                assigneeType: AssigneeType.UNASSIGNED,
             });
         }
     }, [isOpen]);
@@ -71,7 +108,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
         const effectiveProjectId = editIssueId ? formData.projectId : (projectId || formData.projectId);
 
         if (!editIssueId && (!effectiveProjectId || !UUID_RE.test(effectiveProjectId))) {
-            toast.error('A valid project UUID is required');
+            toast.error('Требуется валидный UUID проекта');
             return null;
         }
 
@@ -97,7 +134,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
         e.preventDefault();
 
         if (!formData.title?.trim()) {
-            toast.error('Enter issue title');
+            toast.error('Введите название задачи');
             return;
         }
 
@@ -111,14 +148,14 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
 
             if (editIssueId) {
                 await updateIssue(editIssueId, payload as any);
-                toast.success('Issue updated');
+                toast.success('Задача обновлена');
             } else {
                 await createIssue(payload as CreateIssueRequest);
-                toast.success('Issue created');
+                toast.success('Задача создана');
             }
             onClose();
         } catch (err: any) {
-            toast.error(err.message || 'Failed to save issue');
+            toast.error(err.message || 'Ошибка при сохранении задачи');
         } finally {
             setIsSubmitting(false);
         }
@@ -131,7 +168,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
             <div className={styles.modal} onClick={e => e.stopPropagation()}>
                 <div className={styles.header}>
                     <h2 className={styles.title}>
-                        {editIssueId ? 'Edit issue' : 'New issue'}
+                        {editIssueId ? 'Редактирование задачи' : 'Новая задача'}
                     </h2>
                     <button className={styles.closeButton} onClick={onClose}>
                         <X size={20} />
@@ -141,91 +178,90 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
                 <form onSubmit={handleSubmit} className={styles.form}>
                     <div className={styles.fields}>
                         <div className={styles.field}>
-                            <label className={styles.label}>Title *</label>
+                            <label className={styles.label}>Название *</label>
                             <input
                                 type="text"
                                 className={styles.input}
                                 value={formData.title || ''}
                                 onChange={e => handleChange('title', e.target.value)}
-                                placeholder="Short issue summary"
+                                placeholder="Краткое описание задачи"
                                 autoFocus
                             />
                         </div>
 
-                        {!editIssueId && (
+                        {!editIssueId && projectId == null && (
                             <div className={styles.field}>
-                                <label className={styles.label}>Project ID *</label>
+                                <label className={styles.label}>ID проекта *</label>
                                 <input
                                     type="text"
                                     className={styles.input}
-                                    value={projectId || formData.projectId || ''}
+                                    value={formData.projectId || ''}
                                     onChange={e => handleChange('projectId', e.target.value)}
                                     placeholder="UUID проекта"
-                                    disabled={Boolean(projectId)}
                                 />
                             </div>
                         )}
 
                         <div className={styles.field}>
-                            <label className={styles.label}>Description</label>
+                            <label className={styles.label}>Описание</label>
                             <textarea
                                 className={styles.textarea}
                                 value={formData.description || ''}
                                 onChange={e => handleChange('description', e.target.value)}
-                                placeholder="Detailed issue description"
+                                placeholder="Подробное описание задачи"
                                 rows={5}
                             />
                         </div>
 
                         <div className={styles.fieldsGrid}>
                             <div className={styles.field}>
-                                <label className={styles.label}>Type</label>
+                                <label className={styles.label}>Тип</label>
                                 <select
                                     className={styles.select}
                                     value={formData.type}
                                     onChange={e => handleChange('type', e.target.value)}
                                 >
                                     {Object.values(IssueType).map(type => (
-                                        <option key={type} value={type}>{type}</option>
+                                        <option key={type} value={type}>{ISSUE_TYPE_LABELS[type]}</option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className={styles.field}>
-                                <label className={styles.label}>Priority</label>
+                                <label className={styles.label}>Приоритет</label>
                                 <select
                                     className={styles.select}
                                     value={formData.priority}
                                     onChange={e => handleChange('priority', e.target.value)}
                                 >
                                     {Object.values(IssuePriority).map(priority => (
-                                        <option key={priority} value={priority}>{priority}</option>
+                                        <option key={priority} value={priority}>{ISSUE_PRIORITY_LABELS[priority]}</option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className={styles.field}>
-                                <label className={styles.label}>Severity</label>
+                                <label className={styles.label}>Серьезность</label>
                                 <select
                                     className={styles.select}
                                     value={formData.severity}
                                     onChange={e => handleChange('severity', e.target.value)}
                                 >
                                     {Object.values(IssueSeverity).map(severity => (
-                                        <option key={severity} value={severity}>{severity}</option>
+                                        <option key={severity} value={severity}>{ISSUE_SEVERITY_LABELS[severity]}</option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className={styles.field}>
-                                <label className={styles.label}>Status</label>
+                                <label className={styles.label}>Статус</label>
                                 <select
                                     className={styles.select}
                                     value={formData.status}
                                     onChange={e => handleChange('status', e.target.value)}
                                 >
                                     {Object.values(IssueStatus).map(status => (
-                                        <option key={status} value={status}>{status}</option>
+                                        <option key={status} value={status}>{ISSUE_STATUS_LABELS[status]}</option>
                                     ))}
                                 </select>
                             </div>
@@ -233,7 +269,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
 
                         <div className={styles.fieldsGrid}>
                             <div className={styles.field}>
-                                <label className={styles.label}>Due date</label>
+                                <label className={styles.label}>Срок выполнения</label>
                                 <input
                                     type="date"
                                     className={styles.input}
@@ -243,7 +279,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
                             </div>
 
                             <div className={styles.field}>
-                                <label className={styles.label}>Estimate (hours)</label>
+                                <label className={styles.label}>Оценка (часы)</label>
                                 <input
                                     type="number"
                                     className={styles.input}
@@ -263,14 +299,14 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
                             onClick={onClose}
                             disabled={isSubmitting}
                         >
-                            Cancel
+                            Отмена
                         </button>
                         <button
                             type="submit"
                             className={`${styles.button} ${styles.primary}`}
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? 'Saving...' : (editIssueId ? 'Save' : 'Create')}
+                            {isSubmitting ? 'Сохранение...' : (editIssueId ? 'Сохранить' : 'Создать')}
                         </button>
                     </div>
                 </form>

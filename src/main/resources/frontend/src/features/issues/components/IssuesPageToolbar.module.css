@@ -4,7 +4,7 @@
   justify-content: space-between;
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-surface);
+  background: transparent;
   flex-shrink: 0;
 }
 
@@ -74,7 +74,7 @@
   align-items: center;
   justify-content: center;
   padding: 8px;
-  background: var(--bg-surface);
+  background: transparent;
   border: none;
   color: var(--text-secondary);
   cursor: pointer;

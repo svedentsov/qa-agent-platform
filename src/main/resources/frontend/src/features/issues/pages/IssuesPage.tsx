@@ -37,10 +37,10 @@ export const IssuesPage: React.FC = () => {
         mutationFn: testCaseApi.archiveProject,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-            toast.success('Project archived');
+            toast.success('Проект архивирован');
         },
         onError: (error: Error) => {
-            toast.error(`Failed to archive project: ${error.message}`);
+            toast.error(`Ошибка при архивировании проекта: ${error.message}`);
         }
     });
 
@@ -48,10 +48,10 @@ export const IssuesPage: React.FC = () => {
         mutationFn: testCaseApi.unarchiveProject,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-            toast.success('Project restored');
+            toast.success('Проект восстановлен');
         },
         onError: (error: Error) => {
-            toast.error(`Failed to restore project: ${error.message}`);
+            toast.error(`Ошибка при восстановлении проекта: ${error.message}`);
         }
     });
 
@@ -106,21 +106,21 @@ export const IssuesPage: React.FC = () => {
     const renderNoProjectSelected = () => (
         <div className={styles.noSelection}>
             <Folder size={48} className={styles.noSelectionIcon} />
-            <p>Select a project from the sidebar.</p>
+            <p>Выберите проект из бокового меню.</p>
         </div>
     );
 
     const renderNoProjectsState = () => (
         <div className={styles.noProjectsContent}>
             <Folder size={64} className={styles.noProjectsIcon} />
-            <h3>No projects</h3>
-            <p>Create a project first, then manage issues inside it.</p>
+            <h3>Нет проектов</h3>
+            <p>Создайте проект сначала, затем управляйте задачами внутри него.</p>
             <button
                 className={styles.primaryButton}
                 onClick={handleCreateProject}
             >
                 <Plus size={16} />
-                Create project
+                Создать проект
             </button>
         </div>
     );
@@ -130,7 +130,7 @@ export const IssuesPage: React.FC = () => {
             <div className={styles.pageWrapper}>
                 <div className={styles.loadingState}>
                     <Loader2 className={styles.spinner} size={32} />
-                    <span>Loading projects...</span>
+                    <span>Загрузка проектов...</span>
                 </div>
             </div>
         );

@@ -32,6 +32,9 @@ public class TestCaseProject {
     @Column("confluence_url")
     private String confluenceUrl;
 
+    @Column("jira_project_key")
+    private String jiraProjectKey;
+
     @Builder.Default
     @Column("status")
     private ProjectStatus status = ProjectStatus.ACTIVE;

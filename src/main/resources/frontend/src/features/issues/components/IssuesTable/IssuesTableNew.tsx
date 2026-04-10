@@ -1,0 +1,246 @@
+import React, { useMemo, useCallback } from 'react';
+import { IssueResponse, IssueType, IssuePriority } from '../../types';
+import {
+  DataTable,
+  ColumnDef,
+  useTableSettings,
+  useTableSelection,
+  CHECKBOX_COLUMN_WIDTH,
+  SortState,
+  TitleCell,
+  DateCell,
+  AuthorCell,
+} from '../../../../components/table';
+import { StatusBadge } from '../StatusBadge';
+import styles from '../../../../components/table/styles/Table.module.css';
+
+const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
+  [IssueType.BUG]: 'Ошибка',
+  [IssueType.FEATURE]: 'Фича',
+  [IssueType.ISSUE]: 'Задача',
+  [IssueType.TASK]: 'Задача',
+  [IssueType.IMPROVEMENT]: 'Улучшение',
+  [IssueType.EPIC]: 'Эпик',
+};
+
+const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
+  [IssuePriority.LOW]: 'Низкий',
+  [IssuePriority.MEDIUM]: 'Средний',
+  [IssuePriority.HIGH]: 'Высокий',
+  [IssuePriority.CRITICAL]: 'Критический',
+  [IssuePriority.BLOCKER]: 'Блокер',
+};
+
+interface IssuesTableNewProps {
+  issues: IssueResponse[];
+  onEdit: (issue: IssueResponse) => void;
+  onClone?: (issue: IssueResponse) => void;
+  onDelete: (issue: IssueResponse) => void;
+  onBulkClone?: (issues: IssueResponse[]) => void;
+  onBulkDelete?: (issues: IssueResponse[]) => void;
+  selectedIds?: Set<string>;
+  onSelectRow?: (id: string) => void;
+  onSelectAll?: () => void;
+  onSelectIds?: (ids: Set<string>) => void;
+  isAllSelected?: boolean;
+  isIndeterminate?: boolean;
+}
+
+const DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
+  { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
+  { key: 'key', label: 'Номер', width: '90px', sortable: true, visible: true, order: 1 },
+  { key: 'title', label: 'Название', width: 'minmax(200px, 3fr)', sortable: true, visible: true, order: 2 },
+  { key: 'type', label: 'Тип', width: '110px', sortable: true, visible: true, order: 3 },
+  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
+  { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 5 },
+  { key: 'assignee', label: 'Исполнитель', width: '130px', sortable: true, visible: true, order: 6 },
+  { key: 'comments', label: 'Комментарии', width: '100px', sortable: true, visible: false, order: 7 },
+  { key: 'createdAt', label: 'Создан', width: '120px', sortable: true, visible: false, order: 8 },
+  { key: 'updatedAt', label: 'Обновлен', width: '120px', sortable: true, visible: true, order: 9 },
+  { key: 'author', label: 'Автор', width: '110px', sortable: true, visible: false, order: 10 },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 11 },
+];
+
+export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
+  issues,
+  onEdit,
+  onClone,
+  onDelete,
+  onBulkClone,
+  onBulkDelete,
+  selectedIds: externalSelectedIds,
+  onSelectRow,
+  onSelectAll,
+  onSelectIds,
+  isAllSelected: externalIsAllSelected,
+  isIndeterminate: externalIsIndeterminate,
+}) => {
+  const issueIds = issues.map(issue => issue.id);
+
+  const {
+    columns,
+    isLoaded,
+    toggleColumnVisibility,
+    moveColumn,
+    resetSettings,
+  } = useTableSettings<IssueResponse>('issues-table', DEFAULT_COLUMNS);
+
+  const {
+    selectedIds: internalSelectedIds,
+    isAllSelected: internalIsAllSelected,
+    isIndeterminate: internalIsIndeterminate,
+    selectAll: internalSelectAll,
+    selectRow: internalSelectRow,
+  } = useTableSelection(issueIds);
+
+  const activeSelectedIds = externalSelectedIds ?? internalSelectedIds;
+  const activeIsAllSelected = externalIsAllSelected ?? internalIsAllSelected;
+  const activeIsIndeterminate = externalIsIndeterminate ?? internalIsIndeterminate;
+  const activeSelectAll = onSelectAll ?? internalSelectAll;
+  const activeSelectRow = onSelectRow ?? internalSelectRow;
+
+  // TODO: Перенести сортировку в глобальный стор useIssuesStore
+  const [sortState, setSortState] = React.useState<SortState>({ field: 'updatedAt', desc: true });
+
+  const handleSort = useCallback((field: string) => {
+    setSortState(prev => ({
+      field,
+      desc: prev.field === field ? !prev.desc : true
+    }));
+  }, []);
+
+  const sortedIssues = useMemo(() => {
+    return [...issues].sort((a, b) => {
+      const valA = a[sortState.field as keyof IssueResponse];
+      const valB = b[sortState.field as keyof IssueResponse];
+
+      if (sortState.field === 'createdAt' || sortState.field === 'updatedAt') {
+        const dateA = new Date(valA as string).getTime();
+        const dateB = new Date(valB as string).getTime();
+        return sortState.desc ? dateB - dateA : dateA - dateB;
+      }
+
+      if (sortState.field === 'comments') {
+        const countA = a.commentCount ?? 0;
+        const countB = b.commentCount ?? 0;
+        return sortState.desc ? countB - countA : countA - countB;
+      }
+
+      if (typeof valA === 'string' && typeof valB === 'string') {
+        return sortState.desc ? valB.localeCompare(valA, 'ru') : valA.localeCompare(valB, 'ru');
+      }
+
+      return 0;
+    });
+  }, [issues, sortState]);
+
+  const columnsWithRenderers = useMemo((): ColumnDef<IssueResponse>[] => {
+    return columns.map(col => {
+      if (col.key === 'checkbox') return col;
+
+      return {
+        ...col,
+        render: (issue: IssueResponse) => {
+          switch (col.key) {
+            case 'key':
+              return <span className="text-sm font-mono text-muted-foreground">{issue.key}</span>;
+
+            case 'title':
+              return (
+                <TitleCell
+                  title={issue.title}
+                  href={`/issues/${issue.id}`}
+                  tags={issue.labels?.map(l => l.name)}
+                  onClick={() => onEdit(issue)}
+                  onMiddleClick={() => window.open(`/issues/${issue.id}`, '_blank')}
+                />
+              );
+
+            case 'type':
+              return <span className="text-sm">{ISSUE_TYPE_LABELS[issue.type as IssueType] || issue.type}</span>;
+
+            case 'priority':
+              return (
+                <span className={`text-sm font-medium text-${issue.priority.toLowerCase()}`}>
+                  {ISSUE_PRIORITY_LABELS[issue.priority as IssuePriority] || issue.priority}
+                </span>
+              );
+
+            case 'status':
+              return <StatusBadge status={issue.status} size="sm" />;
+
+            case 'assignee':
+              return issue.assignee ? (
+                <AuthorCell author={issue.assignee.displayName} />
+              ) : (
+                <span className="text-sm text-muted-foreground">—</span>
+              );
+
+            case 'comments':
+              return <span className="text-sm">{issue.commentCount || 0}</span>;
+
+            case 'createdAt':
+              return <DateCell date={issue.createdAt} />;
+
+            case 'updatedAt':
+              return <DateCell date={issue.updatedAt} />;
+
+            case 'author':
+              return <AuthorCell author={issue.createdBy} />;
+
+            default:
+              return null;
+          }
+        },
+      };
+    });
+  }, [columns, onEdit]);
+
+  const handleEdit = useCallback((issue: IssueResponse) => {
+    onEdit(issue);
+  }, [onEdit]);
+
+  const handleClone = useCallback((issue: IssueResponse) => {
+    onClone?.(issue);
+  }, [onClone]);
+
+  const handleDelete = useCallback((issue: IssueResponse) => {
+    onDelete(issue);
+  }, [onDelete]);
+
+  const columnSettings = {
+    allColumns: columns,
+    onToggleVisibility: toggleColumnVisibility,
+    onMoveColumn: moveColumn,
+    onReset: resetSettings,
+  };
+
+  if (!isLoaded) {
+    return <div className={styles.loading}>Загрузка...</div>;
+  }
+
+  return (
+    <DataTable<IssueResponse>
+      data={sortedIssues}
+      columns={columnsWithRenderers}
+      getItemId={(issue) => issue.id}
+      onEdit={handleEdit}
+      onClone={handleClone}
+      onDelete={handleDelete}
+      onBulkClone={onBulkClone}
+      onBulkDelete={onBulkDelete}
+      selectedIds={activeSelectedIds}
+      onSelectRow={activeSelectRow}
+      onSelectAll={activeSelectAll}
+      onSelectIds={onSelectIds}
+      isAllSelected={activeIsAllSelected}
+      isIndeterminate={activeIsIndeterminate}
+      sortState={sortState}
+      onSort={handleSort}
+      columnSettings={columnSettings}
+      emptyMessage="Задачи не найдены"
+    />
+  );
+};
+
+export default IssuesTableNew;

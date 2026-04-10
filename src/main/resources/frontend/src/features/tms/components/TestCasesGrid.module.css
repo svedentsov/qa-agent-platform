@@ -5,6 +5,10 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
 }
 
 /* Grid Container - одна карточка на строку */
@@ -67,12 +71,12 @@
 }
 
 .itemCard.selected {
-    border-left-color: hsl(var(--primary));
-    box-shadow: inset 3px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary));
+    border-color: hsl(var(--primary));
+    box-shadow: inset 1px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary));
 }
 
 .itemCard.selected:hover {
-    box-shadow: inset 3px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary)), 0 2px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: inset 1px 0 0 hsl(var(--primary)), inset 0 1px 0 hsl(var(--primary)), inset -1px 0 0 hsl(var(--primary)), inset 0 -1px 0 hsl(var(--primary)), 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 /* Статусы обогащения для карточек */
