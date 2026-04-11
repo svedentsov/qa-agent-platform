@@ -230,60 +230,57 @@ export const DataTable = <T,>({
   }
 
   return (
-    <div className={`${styles.tableContainer} ${className}`}>
+    <div className={`${styles.tableContainer} ${className}`} onMouseMove={handleMouseMove}>
+      <TableHeader
+        columns={columns}
+        gridTemplateColumns={gridTemplateColumns}
+        isAllSelected={isAllSelected}
+        isIndeterminate={isIndeterminate}
+        onSelectAll={onSelectAll}
+        onSort={handleSort}
+        sortState={activeSortState}
+        renderColumnSettings={renderColumnSettingsTrigger}
+      />
+
+      {/* Generation Row */}
+      {generationRow?.isVisible && generationRow.content}
+
       <div 
         ref={tableContainerRef}
-        className={styles.tableWrapper}
-        onMouseMove={handleMouseMove}
+        className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
+        style={{ gridTemplateColumns }}
       >
-        <TableHeader
-          columns={columns}
-          gridTemplateColumns={gridTemplateColumns}
-          isAllSelected={isAllSelected}
-          isIndeterminate={isIndeterminate}
-          onSelectAll={onSelectAll}
-          onSort={handleSort}
-          sortState={activeSortState}
-          renderColumnSettings={renderColumnSettingsTrigger}
-        />
-
-        {/* Generation Row */}
-        {generationRow?.isVisible && generationRow.content}
-
-        <div className={`${styles.grid} ${isDragSelecting ? styles.dragSelecting : ''}`} style={{ gridTemplateColumns }}>
-          {sortedData.map((item) => {
-            const itemId = getItemId(item);
-            return (
-              <TableRow
-                key={itemId}
-                item={item}
-                columns={columns}
-                gridTemplateColumns={gridTemplateColumns}
-                isSelected={selectedIds?.has(itemId)}
-                onSelect={onSelectRow ? (e) => onSelectRow(itemId) : undefined}
-                onEdit={onEdit}
-                onClone={onClone}
-                onDelete={onDelete}
-                onBulkClone={onBulkClone}
-                onBulkDelete={onBulkDelete}
-                onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
-                renderActions={renderActions}
-                getItemId={getItemId}
-                isDetailing={detailingIds?.has(itemId)}
-                isProcessing={processingIds?.has(itemId)}
-                isDragSelecting={isDragSelecting}
-                onMouseDown={handleRowMouseDown(itemId)}
-                onMouseEnter={handleRowMouseEnter(itemId)}
-                selectedIds={selectedIds}
-                selectedItems={selectedItems}
-              />
-            );
-          })}
-        </div>
-
+        {sortedData.map((item) => {
+          const itemId = getItemId(item);
+          return (
+            <TableRow
+              key={itemId}
+              item={item}
+              columns={columns}
+              gridTemplateColumns={gridTemplateColumns}
+              isSelected={selectedIds?.has(itemId)}
+              onSelect={onSelectRow ? (e) => onSelectRow(itemId) : undefined}
+              onEdit={onEdit}
+              onClone={onClone}
+              onDelete={onDelete}
+              onBulkClone={onBulkClone}
+              onBulkDelete={onBulkDelete}
+              onAuxClick={onAuxClick ? handleRowAuxClick(item) : undefined}
+              renderActions={renderActions}
+              getItemId={getItemId}
+              isDetailing={detailingIds?.has(itemId)}
+              isProcessing={processingIds?.has(itemId)}
+              isDragSelecting={isDragSelecting}
+              onMouseDown={handleRowMouseDown(itemId)}
+              onMouseEnter={handleRowMouseEnter(itemId)}
+              selectedIds={selectedIds}
+              selectedItems={selectedItems}
+            />
+          );
+        })}
       </div>
 
-      {/* Selection Rectangle - рамка выделения (вне tableWrapper для корректного fixed позиционирования) */}
+      {/* Selection Rectangle */}
       {isDragSelecting && hasDragged && selectionRect && (
         <div
           className={styles.selectionRect}

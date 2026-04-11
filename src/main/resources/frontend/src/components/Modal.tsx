@@ -9,9 +9,18 @@ interface ModalProps {
   children: ReactNode;
   maxWidth?: string;
   noPadding?: boolean;
+  footer?: ReactNode;
 }
 
-export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidth, noPadding = false }) => {
+export const Modal: FC<ModalProps> = ({ 
+  isOpen, 
+  onClose, 
+  title, 
+  children, 
+  maxWidth, 
+  noPadding = false,
+  footer 
+}) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -34,7 +43,6 @@ export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, maxWid
     return null;
   }
 
-  const bodyClasses = `${styles.modalBody} ${noPadding ? styles.noPadding : ''}`;
   return (
     <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div
@@ -48,9 +56,14 @@ export const Modal: FC<ModalProps> = ({ isOpen, onClose, title, children, maxWid
             <X size={20} />
           </button>
         </div>
-        <div className={bodyClasses}>
+        <div className={`${styles.modalBody} ${noPadding ? styles.noPadding : ''}`}>
           {children}
         </div>
+        {footer && (
+          <div className={styles.modalFooter}>
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

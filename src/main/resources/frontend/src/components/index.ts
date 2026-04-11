@@ -30,6 +30,8 @@ export type {
 
 // Модальные окна
 export { Modal } from './Modal';
+export type { ModalProps } from './Modal';
+export { FormField, FormFieldsGrid } from './FormFields';
 export { ModalOverlay } from './ModalOverlay';
 
 // Inputs

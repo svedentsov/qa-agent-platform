@@ -23,7 +23,8 @@ public class GraphQueryService {
     }
 
     public Flux<Map<String, Object>> executeQuery(String cypherQuery, Map<String, Object> params) {
-        log.debug("Выполнение Cypher-запроса: {}", cypherQuery);
+        String singleLineQuery = cypherQuery.replace("\n", " ").replaceAll("\\s+", " ");
+        log.debug("Выполнение Cypher-запроса: {} | params: {}", singleLineQuery, params);
         return Flux.usingWhen(
                 Mono.fromCallable(() -> driver.asyncSession()),
                 session -> Mono.fromCompletionStage(session.runAsync(cypherQuery, params))

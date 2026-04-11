@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/testCaseApi';
 import * as testRunApi from '../api/testRunApi';
@@ -43,6 +43,10 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     
     // Get project select timestamp to detect when same project is re-selected
     const projectSelectTimestamp = useTestCasesStore((state) => state.projectSelectTimestamp);
+    
+    // Refs for loading state tracking
+    const hasLoadedOnceRef = useRef(false);
+    const prevProjectIdRef = useRef<string | null>(null);
     
     // State for modals - управляем локально, без колбэков от дочерних компонентов
     const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
@@ -135,6 +139,19 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     });
 
     const isLoading = isProjectLoading || isTestCasesLoading;
+    const hasData = testCases.length > 0 || project;
+
+    // Track loading state and project changes
+    useEffect(() => {
+        if (!projectId) return;
+        
+        const isProjectChange = prevProjectIdRef.current !== projectId;
+        prevProjectIdRef.current = projectId;
+        
+        if (isProjectChange) {
+            hasLoadedOnceRef.current = false;
+        }
+    }, [projectId]);
 
     // Fetch requirements for traceability graph
     const { data: requirements = [] } = useQuery<RequirementDto[]>({
@@ -200,8 +217,10 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
         prefetchData();
     }, [projectId, queryClient]);
 
-    // Показываем скелетон вместо полноэкранного лоадера
-    if (isLoading) {
+    // Показываем скелетон только при первой загрузке (когда нет данных)
+    const showSkeleton = isLoading && !hasLoadedOnceRef.current && !hasData;
+
+    if (showSkeleton) {
         return <TestingPageSkeleton />;
     }
 

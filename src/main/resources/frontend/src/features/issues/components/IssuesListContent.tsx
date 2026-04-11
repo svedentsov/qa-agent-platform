@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useIssuesStore } from '../store/useIssuesStore';
 import { IssuesTableNew } from './IssuesTable';
 import { IssueFilterPanel } from './IssueFilterPanel';
@@ -49,14 +49,15 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   const selectedCount = selectedIds.size;
 
 
+  // Ref для отслеживания загрузки и предыдущего projectId
+  const hasLoadedOnceRef = useRef(false);
+  const prevProjectIdRef = useRef<string | null>(null);
+
   // Массовые операции
   const bulkCloneIssues = useIssuesStore(state => state.bulkCloneIssues);
 
   const handleCloneSelected = useCallback(async () => {
     if (selectedCount === 0) return;
-    if (!confirm(`Клонировать ${selectedCount} выбранных задач?`)) {
-      return;
-    }
     try {
       await bulkCloneIssues(Array.from(selectedIds));
       clearSelection();
@@ -147,23 +148,33 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   }, [bulkDeleteIssues]);
 
   useEffect(() => {
-    if (projectId) {
-      fetchIssuesByProject(projectId);
+    if (!projectId) {
+      return;
     }
-  }, [projectId, fetchIssuesByProject]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (projectId) {
-        searchIssues({
+    const isProjectChange = prevProjectIdRef.current !== projectId;
+    prevProjectIdRef.current = projectId;
+
+    if (isProjectChange) {
+      hasLoadedOnceRef.current = false;
+    }
+
+    const doFetch = async () => {
+      try {
+        await searchIssues({
           ...searchFilters,
           projectId,
           searchText: searchQuery || undefined
         });
+        hasLoadedOnceRef.current = true;
+      } catch (err) {
+        console.error('Ошибка загрузки задач:', err);
       }
-    }, 300);
+    };
+
+    const timer = setTimeout(doFetch, searchQuery ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [searchQuery, projectId]);
+  }, [projectId, searchQuery, searchFilters]);
 
   const handleSearch = (query: string) => {
     if (!projectId) {
@@ -177,16 +188,10 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     });
   };
 
-  if (loading && (issues?.length ?? 0) === 0) {
-    return (
-      <div className={styles.loadingContainer}>
-        <Loader2 className={styles.spinner} size={32} />
-        <span>Загрузка задач...</span>
-      </div>
-    );
-  }
-
   const totalIssues = issues?.length ?? 0;
+  const hasData = totalIssues > 0;
+  const showLoader = loading && !hasLoadedOnceRef.current && !hasData;
+  const showEmptyState = !showLoader && !hasData;
 
   return (
     <div className={styles.container}>
@@ -205,7 +210,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
         }
       />
 
-      {/* DataTable Toolbar */}
+      {/* DataTable Toolbar - всегда рендерим, скрываем при пустоте */}
       <DataTableToolbar
         visible={totalIssues > 0}
         left={
@@ -287,12 +292,17 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       )}
 
         <div className={styles.content}>
-          {!projectId ? (
+          {showLoader ? (
+            <div className={styles.loadingContainer}>
+              <Loader2 className={styles.spinner} size={32} />
+              <span>Загрузка задач...</span>
+            </div>
+          ) : !projectId ? (
             <div className={styles.emptyState}>
               <h3>Проект не выбран</h3>
-              <p>Откройте `/issues/projects/{projectId}` или передайте `projectId` в параметрах запроса перед загрузкой или созданием задач.</p>
+              <p>Выберите проект из бокового меню.</p>
             </div>
-          ) : (issues?.length ?? 0) === 0 ? (
+          ) : showEmptyState ? (
             <div className={styles.emptyState}>
               <h3>В этом проекте нет задач</h3>
               <p>Создайте первую задачу, чтобы начать работу.</p>

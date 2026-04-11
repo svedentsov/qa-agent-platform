@@ -160,12 +160,25 @@ export const useIssuesStore = create<IssuesState>()(
       cloneIssue: async (id: string) => {
         set({ loading: true, error: null });
         try {
-          const clonedIssue = await issuesApi.cloneIssue(id);
-          set(state => ({
-            issues: [...state.issues, clonedIssue],
-            loading: false
-          }));
-          return clonedIssue;
+          const newIssue = await issuesApi.cloneIssue(id);
+          const state = get();
+          if (state.searchFilters.projectId) {
+            const result = await issuesApi.searchIssues({
+              ...state.searchFilters,
+              page: 0
+            });
+            set({
+              issues: result.content,
+              totalElements: result.totalElements,
+              loading: false
+            });
+          } else {
+            set({
+              issues: [newIssue, ...state.issues],
+              totalElements: state.totalElements + 1,
+              loading: false
+            });
+          }
         } catch (err: any) {
           set({ error: err.message, loading: false });
           throw err;
@@ -214,8 +227,25 @@ export const useIssuesStore = create<IssuesState>()(
       bulkCloneIssues: async (ids: string[]) => {
         set({ loading: true, error: null });
         try {
-          await issuesApi.bulkCloneIssues(ids);
-          set({ loading: false });
+          const newIssues = await issuesApi.bulkCloneIssues(ids);
+          const state = get();
+          if (state.searchFilters.projectId) {
+            const result = await issuesApi.searchIssues({
+              ...state.searchFilters,
+              page: 0
+            });
+            set({
+              issues: result.content,
+              totalElements: result.totalElements,
+              loading: false
+            });
+          } else {
+            set({
+              issues: [...newIssues, ...state.issues],
+              totalElements: state.totalElements + newIssues.length,
+              loading: false
+            });
+          }
         } catch (err: any) {
           set({ error: err.message, loading: false });
         }

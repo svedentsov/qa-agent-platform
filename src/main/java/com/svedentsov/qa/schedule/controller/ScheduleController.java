@@ -1,0 +1,128 @@
+package com.svedentsov.qa.schedule.controller;
+
+import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
+import com.svedentsov.qa.schedule.dto.JobExecutionResponse;
+import com.svedentsov.qa.schedule.dto.JobStatsResponse;
+import com.svedentsov.qa.schedule.dto.ScheduledJobResponse;
+import com.svedentsov.qa.schedule.entity.JobExecution;
+import com.svedentsov.qa.schedule.entity.ScheduledJob;
+import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
+import com.svedentsov.qa.schedule.service.ScheduleService;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+@RestController
+@RequestMapping("/api/v1/schedule")
+public class ScheduleController {
+
+    private final ScheduleService scheduleService;
+    private final JobExecutor jobExecutor;
+
+    public ScheduleController(ScheduleService scheduleService, JobExecutor jobExecutor) {
+        this.scheduleService = scheduleService;
+        this.jobExecutor = jobExecutor;
+    }
+
+    @PostMapping
+    public Mono<ScheduledJobResponse> createJob(@Valid @RequestBody CreateScheduledJobRequest request) {
+        return scheduleService.createJob(request)
+                .map(this::mapToResponse);
+    }
+
+    @GetMapping
+    public Flux<ScheduledJobResponse> getAllJobs(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return scheduleService.findAllJobs(pageable)
+                .map(this::mapToResponse);
+    }
+
+    @GetMapping("/{id}")
+    public Mono<ScheduledJobResponse> getJobById(@PathVariable Long id) {
+        return scheduleService.findJobById(id)
+                .map(this::mapToResponse);
+    }
+
+    @DeleteMapping("/{id}")
+    public Mono<Void> deleteJob(@PathVariable Long id) {
+        return scheduleService.deleteJob(id);
+    }
+
+    @PatchMapping("/{id}/enable")
+    public Mono<ScheduledJobResponse> enableJob(@PathVariable Long id) {
+        return scheduleService.enableJob(id)
+                .map(this::mapToResponse);
+    }
+
+    @PatchMapping("/{id}/disable")
+    public Mono<ScheduledJobResponse> disableJob(@PathVariable Long id) {
+        return scheduleService.disableJob(id)
+                .map(this::mapToResponse);
+    }
+
+    @PostMapping("/{id}/execute")
+    public Mono<JobExecutionResponse> executeJob(@PathVariable Long id) {
+        return scheduleService.triggerJob(id)
+                .map(this::mapToExecutionResponse);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Mono<Void> cancelJob(@PathVariable Long id) {
+        return Mono.fromRunnable(() -> jobExecutor.cancelJob(id));
+    }
+
+    @GetMapping("/{id}/executions")
+    public Flux<JobExecutionResponse> getJobExecutions(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return scheduleService.findJobExecutions(id, pageable)
+                .map(this::mapToExecutionResponse);
+    }
+
+    @GetMapping("/stats")
+    public Mono<JobStatsResponse> getStats() {
+        return scheduleService.getStats();
+    }
+
+    private ScheduledJobResponse mapToResponse(ScheduledJob job) {
+        return new ScheduledJobResponse(
+                job.getId(),
+                job.getName(),
+                job.getDescription(),
+                job.getTriggerType(),
+                job.getCronExpression(),
+                job.getIntervalMs(),
+                job.getExecuteAt(),
+                job.getHandlerClass(),
+                job.getParameters(),
+                job.getStatus(),
+                job.getCreatedAt(),
+                job.getUpdatedAt(),
+                job.getLastExecutionAt(),
+                job.getRetryCount(),
+                job.getMaxRetries(),
+                job.getTimeoutMs(),
+                job.isEnabled()
+        );
+    }
+
+    private JobExecutionResponse mapToExecutionResponse(JobExecution execution) {
+        return new JobExecutionResponse(
+                execution.getId(),
+                execution.getScheduledJobId(),
+                execution.getStatus(),
+                execution.getStartedAt(),
+                execution.getFinishedAt(),
+                execution.getDurationMs(),
+                execution.getErrorMessage(),
+                execution.getResultData()
+        );
+    }
+}

@@ -24,6 +24,7 @@ public class WebUIController {
 
     @GetMapping({
             "/",
+            "/welcome",
             "/chat/**",
             "/files/**",
             "/agents/**",
@@ -37,7 +38,8 @@ public class WebUIController {
             "/tms/**",
             "/pipelines/**",
             "/data-tools/**",
-            "/issues/**"})
+            "/issues/**",
+            "/schedule/**"})
     public Mono<String> serveSpaShell(Model model) {
         model.addAttribute("isDevelopmentMode", isDevelopmentMode());
         return Mono.just("index_spa");

@@ -17,6 +17,7 @@ import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } 
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
 import { IssuesPage, IssueDetailPage } from './features/issues';
+import { SchedulePage } from './features/schedule';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -37,6 +38,7 @@ const queryClient = new QueryClient({
 });
 
 const routes = [
+    { path: '/schedule', PageComponent: SchedulePage, ToolbarComponent: null },
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: null },
     { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
     { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },

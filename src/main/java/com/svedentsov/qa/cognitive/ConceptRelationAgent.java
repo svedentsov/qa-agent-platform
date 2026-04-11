@@ -43,8 +43,14 @@ public class ConceptRelationAgent {
         graphQueryService.executeQuery(cypher, Map.of())
                 .next()
                 .flatMap(row -> {
-                    String conceptA = row.get("name1").toString();
-                    String conceptB = row.get("name2").toString();
+                    Object name1 = row.get("name1");
+                    Object name2 = row.get("name2");
+                    if (name1 == null || name2 == null) {
+                        log.debug("Пар концептов без связей не найдено");
+                        return reactor.core.publisher.Mono.empty();
+                    }
+                    String conceptA = name1.toString();
+                    String conceptB = name2.toString();
                     return promptService.renderAsync("conceptRelationPrompt", Map.of("conceptA", conceptA, "conceptB", conceptB))
                             .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST))
                             .filter(tuple -> "true".equalsIgnoreCase(tuple.getT1().trim()))

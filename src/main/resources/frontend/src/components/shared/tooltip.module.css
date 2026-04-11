@@ -1,0 +1,67 @@
+.tooltipPortal {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  
+  width: max-content;
+  max-width: 350px;
+  
+  transition: opacity 0.15s ease-out, transform 0.15s ease-out;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.tooltipPortal.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+
+.tooltipPortal:not(.visible) {
+  transform: translateX(-8px);
+}
+
+.tooltipBody {
+  padding: 0.25rem 0.5rem;
+  background: hsl(var(--foreground));
+  border-radius: var(--radius);
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  
+  color: hsl(var(--background));
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.tooltipSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tooltipTitle {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  opacity: 0.9;
+}
+
+.tooltipDivider {
+  height: 1px;
+  background: hsl(var(--background) / 0.2);
+  margin: 0.5rem 0;
+}
+
+.tooltipRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tooltipLabel {
+  opacity: 0.8;
+}
+
+.tooltipValue {
+  font-variant-numeric: tabular-nums;
+}

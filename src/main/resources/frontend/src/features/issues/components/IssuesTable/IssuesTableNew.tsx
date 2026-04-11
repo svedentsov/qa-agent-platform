@@ -11,6 +11,7 @@ import {
   DateCell,
   AuthorCell,
 } from '../../../../components/table';
+
 import { StatusBadge } from '../StatusBadge';
 import styles from '../../../../components/table/styles/Table.module.css';
 
@@ -207,6 +208,14 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
   const handleDelete = useCallback((issue: IssueResponse) => {
     onDelete(issue);
   }, [onDelete]);
+
+  const renderActions = useCallback((issue: IssueResponse) => (
+    <RowActionsMenu
+      onEdit={() => handleEdit(issue)}
+      onClone={() => handleClone(issue)}
+      onDelete={() => handleDelete(issue)}
+    />
+  ), [handleEdit, handleClone, handleDelete]);
 
   const columnSettings = {
     allColumns: columns,

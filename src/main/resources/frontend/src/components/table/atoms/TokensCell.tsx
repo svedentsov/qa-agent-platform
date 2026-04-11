@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
-import styles from '../styles/Table.module.css';
+import tooltipStyles from '../../shared/tooltip.module.css';
+import tableStyles from '../styles/Table.module.css';
 
 export interface TokensCellProps {
   /** Общее количество токенов */
@@ -88,8 +89,8 @@ export const TokensCell: React.FC<TokensCellProps> = ({
 
   if (totalTokens === 0) {
     return (
-      <div className={`${styles.tokensCellWrapper} ${className}`}>
-        <span className={`${styles.tokensCell} ${styles.tokensCellEmpty}`}>
+      <div className={`${tableStyles.tokensCellWrapper} ${className}`}>
+        <span className={`${tableStyles.tokensCell} ${tableStyles.tokensCellEmpty}`}>
           —
         </span>
       </div>
@@ -98,36 +99,36 @@ export const TokensCell: React.FC<TokensCellProps> = ({
 
   // Контент тултипа
   const tooltipContent = (
-    <div className={styles.tokensTooltipContent}>
-      <div className={styles.tokensTooltipSection}>
-        <span className={styles.tokensTooltipTitle}>Использование токенов</span>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Входные:</span>
-          <span className={styles.tokensTooltipValue}>{formatNumber(inputTokens)}</span>
+    <div className={tooltipStyles.tooltipBody}>
+      <div className={tooltipStyles.tooltipSection}>
+        <span className={tooltipStyles.tooltipTitle}>Использование токенов</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Входные:</span>
+          <span className={tooltipStyles.tooltipValue}>{formatNumber(inputTokens)}</span>
         </div>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Выходные:</span>
-          <span className={styles.tokensTooltipValue}>{formatNumber(outputTokens)}</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Выходные:</span>
+          <span className={tooltipStyles.tooltipValue}>{formatNumber(outputTokens)}</span>
         </div>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Всего:</span>
-          <span className={styles.tokensTooltipValue}>{formatNumber(totalTokens)}</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Всего:</span>
+          <span className={tooltipStyles.tooltipValue}>{formatNumber(totalTokens)}</span>
         </div>
       </div>
-      <div className={styles.tokensTooltipDivider} />
-      <div className={styles.tokensTooltipSection}>
-        <span className={styles.tokensTooltipTitle}>Оценка стоимости</span>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Входные:</span>
-          <span className={styles.tokensTooltipValue}>${inputCost.toFixed(4)}</span>
+      <div className={tooltipStyles.tooltipDivider} />
+      <div className={tooltipStyles.tooltipSection}>
+        <span className={tooltipStyles.tooltipTitle}>Оценка стоимости</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Входные:</span>
+          <span className={tooltipStyles.tooltipValue}>${inputCost.toFixed(4)}</span>
         </div>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Выходные:</span>
-          <span className={styles.tokensTooltipValue}>${outputCost.toFixed(4)}</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Выходные:</span>
+          <span className={tooltipStyles.tooltipValue}>${outputCost.toFixed(4)}</span>
         </div>
-        <div className={styles.tokensTooltipRow}>
-          <span className={styles.tokensTooltipLabel}>Общая:</span>
-          <span className={styles.tokensTooltipValue}>${totalCostUsd.toFixed(4)}</span>
+        <div className={tooltipStyles.tooltipRow}>
+          <span className={tooltipStyles.tooltipLabel}>Общая:</span>
+          <span className={tooltipStyles.tooltipValue}>${totalCostUsd.toFixed(4)}</span>
         </div>
       </div>
     </div>
@@ -137,11 +138,11 @@ export const TokensCell: React.FC<TokensCellProps> = ({
     <>
       <div 
         ref={containerRef}
-        className={`${styles.tokensCellWrapper} ${className}`}
+        className={`${tableStyles.tokensCellWrapper} ${className}`}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
       >
-        <span className={styles.tokensCell}>
+        <span className={tableStyles.tokensCell}>
           {formatNumber(totalTokens)}
         </span>
       </div>
@@ -149,7 +150,7 @@ export const TokensCell: React.FC<TokensCellProps> = ({
       {tooltipRoot && createPortal(
         <div
           ref={tooltipRef}
-          className={`${styles.tokensTooltipPortal} ${showTooltip ? styles.visible : ''}`}
+          className={`${tooltipStyles.tooltipPortal} ${showTooltip ? tooltipStyles.visible : ''}`}
           style={{ top: tooltipPos.top, left: tooltipPos.left }}
           role="tooltip"
         >

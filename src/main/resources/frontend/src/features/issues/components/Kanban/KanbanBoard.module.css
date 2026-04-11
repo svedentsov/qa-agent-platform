@@ -1,0 +1,11 @@
+.board {
+  display: flex;
+  gap: 16px;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 1;
+  align-items: flex-start;
+  min-height: 0;
+  height: 100%;
+}

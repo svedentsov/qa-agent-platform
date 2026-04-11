@@ -12,48 +12,24 @@
   height: 100%;
   width: 100%;
   background-color: hsl(var(--background));
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   min-height: 200px;
   margin-bottom: 1rem;
+  min-width: 0;
+  scrollbar-gutter: stable;
 }
 
 /* ============================================
-   TABLE WRAPPER (Scrollable area)
+   TABLE CONTENT (Grid area for rows)
    ============================================ */
-.tableWrapper {
-  position: relative;
-  flex-grow: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background-color: hsl(var(--background));
-  max-width: 100%;
-  contain: layout;
-  overscroll-behavior: contain;
-  scrollbar-gutter: auto;
-  scrollbar-width: thin;
-}
-
-.tableWrapper::-webkit-scrollbar {
-  width: 8px;
-}
-
-.tableWrapper::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tableWrapper::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
-  border-radius: 4px;
-}
-
-.tableWrapper::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
-}
-
-@supports (overflow: overlay) {
-  .tableWrapper {
-    overflow-y: overlay;
-  }
+.tableContent {
+  display: grid;
+  min-width: fit-content;
+  align-items: center;
+  table-layout: fixed;
+  opacity: 1;
+  transition: opacity 0.15s ease-in;
 }
 
 /* ============================================
@@ -61,9 +37,7 @@
    ============================================ */
 .grid {
   display: grid;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  min-width: fit-content;
   align-items: center;
   table-layout: fixed;
   opacity: 1;
@@ -76,9 +50,7 @@
 
 .headerGrid {
   display: grid;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
+  min-width: fit-content;
   align-items: center;
   table-layout: fixed;
   position: sticky;

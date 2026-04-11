@@ -22,7 +22,6 @@ const NAV_ITEMS: NavItemDef[] = [
         label: 'Интерфейс',
         icon: Palette,
         category: 'Внешний вид',
-        description: 'Настройка темы оформления, цветовой схемы, скругления углов и макета приложения.'
     },
     { id: 'llm', label: 'Подключение к LLM', icon: Cpu, category: 'Система & AI' },
     { id: 'agents', label: 'Конфиг Агентов', icon: Bot, category: 'Система & AI' },
@@ -63,8 +62,8 @@ export const SettingsPage: FC = () => {
             navItems={NAV_ITEMS}
             activeTabId={activeTab}
             onTabChange={setActiveTab}
-            pageTitle={activeItem?.label || 'Настройки'}
-            pageDescription={activeItem?.description || 'Управление конфигурацией системы.'}
+            pageTitle=""
+            pageDescription=""
         >
             {renderContent()}
             <SettingsActions />

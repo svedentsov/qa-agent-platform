@@ -39,6 +39,8 @@ public class IssueSearchService {
         }
         if (request.getStatus() != null && !request.getStatus().isEmpty()) {
             criteria = criteria.and("status").in(request.getStatus());
+        } else {
+            criteria = criteria.and("status").notIn("ARCHIVED");
         }
         if (request.getPriority() != null && !request.getPriority().isEmpty()) {
             criteria = criteria.and("priority").in(request.getPriority());
@@ -74,6 +76,8 @@ public class IssueSearchService {
         }
         if (request.getStatus() != null && !request.getStatus().isEmpty()) {
             criteria = criteria.and("status").in(request.getStatus());
+        } else {
+            criteria = criteria.and("status").notIn("ARCHIVED");
         }
         if (request.getPriority() != null && !request.getPriority().isEmpty()) {
             criteria = criteria.and("priority").in(request.getPriority());

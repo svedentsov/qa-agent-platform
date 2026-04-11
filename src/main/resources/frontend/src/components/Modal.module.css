@@ -72,6 +72,15 @@
     overflow-y: hidden;
 }
 
+.modalFooter {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    padding: 1rem 1.5rem;
+    border-top: 1px solid hsl(var(--border));
+    flex-shrink: 0;
+}
+
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }

@@ -1,0 +1,70 @@
+package com.svedentsov.qa.schedule.entity;
+
+import com.svedentsov.qa.schedule.model.JobStatus;
+import com.svedentsov.qa.schedule.model.JobTriggerType;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Table;
+
+import java.time.Instant;
+
+@Table("scheduled_jobs")
+public class ScheduledJob {
+
+    @Id
+    private Long id;
+    private String name;
+    private String description;
+    private JobTriggerType triggerType;
+    private String cronExpression;
+    private Long intervalMs;
+    private Instant executeAt;
+    private String handlerClass;
+    private String parameters;
+    private JobStatus status;
+    private Instant createdAt;
+    private Instant updatedAt;
+    private Instant lastExecutionAt;
+    private Long retryCount;
+    private Long maxRetries;
+    private Long timeoutMs;
+    private boolean enabled;
+
+    public ScheduledJob() {
+    }
+
+    // Getters and Setters
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public JobTriggerType getTriggerType() { return triggerType; }
+    public void setTriggerType(JobTriggerType triggerType) { this.triggerType = triggerType; }
+    public String getCronExpression() { return cronExpression; }
+    public void setCronExpression(String cronExpression) { this.cronExpression = cronExpression; }
+    public Long getIntervalMs() { return intervalMs; }
+    public void setIntervalMs(Long intervalMs) { this.intervalMs = intervalMs; }
+    public Instant getExecuteAt() { return executeAt; }
+    public void setExecuteAt(Instant executeAt) { this.executeAt = executeAt; }
+    public String getHandlerClass() { return handlerClass; }
+    public void setHandlerClass(String handlerClass) { this.handlerClass = handlerClass; }
+    public String getParameters() { return parameters; }
+    public void setParameters(String parameters) { this.parameters = parameters; }
+    public JobStatus getStatus() { return status; }
+    public void setStatus(JobStatus status) { this.status = status; }
+    public Instant getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+    public Instant getLastExecutionAt() { return lastExecutionAt; }
+    public void setLastExecutionAt(Instant lastExecutionAt) { this.lastExecutionAt = lastExecutionAt; }
+    public Long getRetryCount() { return retryCount; }
+    public void setRetryCount(Long retryCount) { this.retryCount = retryCount; }
+    public Long getMaxRetries() { return maxRetries; }
+    public void setMaxRetries(Long maxRetries) { this.maxRetries = maxRetries; }
+    public Long getTimeoutMs() { return timeoutMs; }
+    public void setTimeoutMs(Long timeoutMs) { this.timeoutMs = timeoutMs; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+}
