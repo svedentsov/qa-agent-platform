@@ -1,9 +1,9 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { RequirementDto, RequirementLinkDto } from '../../api/requirementsApi';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import styles from './styles/Traceability.module.css';
+import cardStyles from '../../../../components/table/styles/CardView.module.css';
 
-// Функции для перевода типа и приоритета на русский
 const getRequirementTypeLabel = (type: string | undefined): string => {
   switch (type) {
     case 'FUNCTIONAL': return 'Функциональный';
@@ -47,8 +47,6 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
   selectedIds,
   onSelectRow,
   onEdit,
-  onApprove,
-  onReject,
 }) => {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -59,24 +57,15 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
   };
 
   return (
-    <div className={styles.requirementsGrid}>
+    <div className={`${styles.requirementsGrid} ${cardStyles.grid}`}>
       {requirements.map((req) => {
         const links = linksMap[req.id] || [];
         const coverage = coverageScores[req.id] ?? 0;
         const isSelected = selectedIds?.has(req.id);
-        
-        // Определяем класс карточки по покрытию
-        let cardClass = styles.requirementCard;
-        if (links.length === 0) {
-          cardClass += ` ${styles.uncovered}`;
-        } else if (links.length < 2) {
-          cardClass += ` ${styles.partial}`;
-        } else {
-          cardClass += ` ${styles.covered}`;
-        }
-        
+
+        let cardClass = `${styles.requirementCard} ${cardStyles.itemCard}`;
         if (isSelected) {
-          cardClass += ` ${styles.selectedCard}`;
+          cardClass += ` ${cardStyles.selected}`;
         }
 
         return (
@@ -84,84 +73,52 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
             key={req.id}
             className={cardClass}
             onClick={(e) => {
-              // Ctrl+ЛКМ - выбор множественный
               if (e.ctrlKey || e.metaKey) {
                 onSelectRow?.(req.id);
                 return;
               }
-              // Обычный клик - редактирование
               onEdit?.(req);
             }}
           >
-            <div className={styles.cardHeader}>
-              <h4 className={styles.cardTitle} title={req.title}>
-                {req.title}
-              </h4>
-              <div className={styles.cardBadges}>
-                <RequirementStatusBadge status={req.status} size="small" />
+            <div className={cardStyles.itemContent}>
+              <div className={styles.cardRow}>
+                <h4 className={`${styles.cardTitle} ${cardStyles.itemTitle}`} title={req.title}>
+                  {req.title}
+                </h4>
               </div>
-            </div>
 
-            <div className={styles.cardMeta}>
-              <span className={styles.metaItem}>
-                <span className={styles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
-              </span>
-              <span className={styles.metaItem}>
-                <span className={styles.metaLabel}>Приоритет:</span>{' '}
-                <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
-                  {getRequirementPriorityLabel(req.priority)}
+              <div className={styles.cardRow}>
+                <p className={`${styles.cardDescription} ${cardStyles.itemDescription}`}>
+                  {req.description
+                    ? (req.description.length > 140 ? `${req.description.substring(0, 140)}...` : req.description)
+                    : 'Без описания'}
+                </p>
+              </div>
+
+              <div className={`${styles.cardRow} ${styles.cardFooter} ${cardStyles.itemFooter}`}>
+                <span className={styles.footerItem}>
+                  <span className={styles.metaLabel}>Статус:</span>{' '}
+                  <RequirementStatusBadge status={req.status} size="small" />
                 </span>
-              </span>
-            </div>
-
-            {req.description && (
-              <p className={styles.cardDescription}>
-                {req.description.length > 100 
-                  ? `${req.description.substring(0, 100)}...` 
-                  : req.description}
-              </p>
-            )}
-
-            <div className={styles.coverageSection}>
-              <div className={styles.coverageHeader}>
-                <span className={styles.coverageLabel}>Покрытие</span>
-                <span className={styles.coverageValue}>{coverage.toFixed(0)}%</span>
+                <span className={styles.footerItem}>
+                  <span className={styles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
+                </span>
+                <span className={styles.footerItem}>
+                  <span className={styles.metaLabel}>Приоритет:</span>{' '}
+                  <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
+                    {getRequirementPriorityLabel(req.priority)}
+                  </span>
+                </span>
+                <span className={styles.footerItem}>
+                  <span className={styles.metaLabel}>Покрытие:</span> {coverage.toFixed(0)}%
+                </span>
+                <span className={styles.footerItem}>
+                  <span className={styles.metaLabel}>Связанные тест-кейсы:</span> {links.length}
+                </span>
+                <span className={`${styles.footerItem} ${styles.footerDate} ${cardStyles.metaInfo}`}>
+                  Создан: {formatDate(req.createdAt)}
+                </span>
               </div>
-              <div className={styles.coverageBar}>
-                <div
-                  className={`${styles.coverageFill} ${
-                    coverage >= 90 ? styles.full : coverage >= 50 ? styles.partial : styles.low
-                  }`}
-                  style={{ width: `${coverage}%` }}
-                />
-              </div>
-            </div>
-
-            <div className={styles.linkedTests}>
-              <span className={styles.linksLabel}>
-                Связанные тест-кейсы: {links.length}
-              </span>
-              {links.length > 0 && (
-                <div className={styles.linksList}>
-                  {links.slice(0, 3).map((link) => (
-                    <div key={link.id} className={styles.linkedTestItem}>
-                      <span className={styles.linkIcon}>🔗</span>
-                      <span className={styles.linkTitle}>
-                        {link.testCase?.title || `TC-${link.testCaseId?.slice(0, 8)}`}
-                      </span>
-                    </div>
-                  ))}
-                  {links.length > 3 && (
-                    <span className={styles.moreLinks}>+{links.length - 3} ещё</span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className={styles.cardFooter}>
-              <span className={styles.footerDate}>
-                Создан: {formatDate(req.createdAt)}
-              </span>
             </div>
           </div>
         );

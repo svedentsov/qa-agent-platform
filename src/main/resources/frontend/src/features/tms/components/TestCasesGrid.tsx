@@ -7,7 +7,7 @@ import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseA
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import { SelectionRect, useSelectionHandlers } from '../../../components/table';
-import styles from './TestCasesGrid.module.css';
+import styles from '../../../components/table/styles/CardView.module.css';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 
 interface TestCaseEnrichmentState {
