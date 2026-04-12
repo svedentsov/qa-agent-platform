@@ -8,6 +8,21 @@ import { TableColumnSettings } from './molecules/TableColumnSettings';
 import { useDragSelection } from './hooks/useDragSelection';
 import styles from './styles/Table.module.css';
 
+const extractMinTrackWidth = (width: string): number => {
+  const minMaxMatch = width.match(/minmax\(\s*(\d+(?:\.\d+)?)px\s*,/i);
+  if (minMaxMatch) {
+    return Number(minMaxMatch[1]);
+  }
+
+  const pxMatch = width.match(/^\s*(\d+(?:\.\d+)?)px\s*$/i);
+  if (pxMatch) {
+    return Number(pxMatch[1]);
+  }
+
+  // Fallback for flexible tracks (fr/auto/etc): keep a practical minimum.
+  return 120;
+};
+
 export const DataTable = <T,>({
   data,
   columns,
@@ -178,9 +193,22 @@ export const DataTable = <T,>({
 
   const gridTemplateColumns = useMemo(() => {
     const safeColumns = columns ?? [];
-    const visibleColumns = safeColumns.filter(col => col.visible);
+    const visibleColumns = safeColumns
+      .filter(col => col.visible)
+      .sort((a, b) => a.order - b.order);
     return visibleColumns.map(col => col.width).join(' ');
   }, [columns]);
+
+  const minTableWidth = useMemo(() => {
+    const safeColumns = columns ?? [];
+    const visibleColumns = safeColumns
+      .filter(col => col.visible)
+      .sort((a, b) => a.order - b.order);
+    const total = visibleColumns.reduce((sum, col) => sum + extractMinTrackWidth(col.width), 0);
+    return total > 0 ? `${Math.ceil(total)}px` : '100%';
+  }, [columns]);
+
+  const tableWidth = useMemo(() => `max(100%, ${minTableWidth})`, [minTableWidth]);
 
   const renderColumnSettingsTrigger = () => {
     if (columnSettings) {
@@ -234,6 +262,7 @@ export const DataTable = <T,>({
       <TableHeader
         columns={columns}
         gridTemplateColumns={gridTemplateColumns}
+        minTableWidth={tableWidth}
         isAllSelected={isAllSelected}
         isIndeterminate={isIndeterminate}
         onSelectAll={onSelectAll}
@@ -248,7 +277,7 @@ export const DataTable = <T,>({
       <div 
         ref={tableContainerRef}
         className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
-        style={{ gridTemplateColumns }}
+        style={{ gridTemplateColumns, width: tableWidth }}
       >
         {sortedData.map((item) => {
           const itemId = getItemId(item);

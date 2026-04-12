@@ -45,6 +45,7 @@ interface TestCaseEnrichmentState {
 
 interface TestCasesTableProps {
   testCases: TestCase[];
+  className?: string;
   onEdit: (testCase: TestCase) => void;
   onClone?: (testCase: TestCase) => void;
   onDelete: (testCase: TestCase) => void;
@@ -91,6 +92,7 @@ const DEFAULT_COLUMNS: ColumnDef<TestCase>[] = [
 
 export const TestCasesTable: React.FC<TestCasesTableProps> = ({
   testCases,
+  className,
   onEdit,
   onClone,
   onDelete,
@@ -464,6 +466,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
       columnSettings={columnSettings}
       emptyMessage="Тест-кейсы не найдены"
       detailingIds={detailingIds}
+      className={className}
     />
   );
 };

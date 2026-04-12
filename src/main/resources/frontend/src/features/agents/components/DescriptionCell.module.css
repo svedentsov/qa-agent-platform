@@ -1,0 +1,15 @@
+.container {
+  width: 100%;
+  min-width: 0;
+}
+
+.text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}

@@ -315,22 +315,21 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               </button>
             </div>
           ) : (
-            <div className={styles.tableWrapper}>
-              <IssuesTableNew
-                issues={issues || []}
-                onEdit={handleEditIssue}
-                onClone={handleCloneIssue}
-                onDelete={handleDeleteIssue}
-                onBulkClone={handleBulkClone}
-                onBulkDelete={handleBulkDelete}
-                selectedIds={selectedIds}
-                onSelectRow={selectRow}
-                onSelectAll={selectAll}
-                onSelectIds={setSelectedIds}
-                isAllSelected={isAllSelected}
-                isIndeterminate={isIndeterminate}
-              />
-            </div>
+            <IssuesTableNew
+              className={styles.tableWrapper}
+              issues={issues || []}
+              onEdit={handleEditIssue}
+              onClone={handleCloneIssue}
+              onDelete={handleDeleteIssue}
+              onBulkClone={handleBulkClone}
+              onBulkDelete={handleBulkDelete}
+              selectedIds={selectedIds}
+              onSelectRow={selectRow}
+              onSelectAll={selectAll}
+              onSelectIds={setSelectedIds}
+              isAllSelected={isAllSelected}
+              isIndeterminate={isIndeterminate}
+            />
           )}
 
         {projectId && totalElements > 0 && (

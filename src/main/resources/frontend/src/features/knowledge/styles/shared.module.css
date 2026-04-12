@@ -162,7 +162,7 @@
     height: 100%;
     overflow: hidden;
     padding: 0;
-    background-color: hsl(var(--muted) / 0.3);
+    background-color: #EFF4F8;
 }
 
 .pageHeader {
@@ -266,4 +266,3 @@
     background-color: hsl(var(--primary) / 0.2);
     color: hsl(var(--primary));
 }
-

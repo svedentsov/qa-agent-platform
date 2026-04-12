@@ -155,7 +155,6 @@ export const TableRow = <T,>({
               key={col.key}
               data-row-id={getItemId(item)}
               className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
-              style={{ width: col.width }}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleMouseEnter}
             >

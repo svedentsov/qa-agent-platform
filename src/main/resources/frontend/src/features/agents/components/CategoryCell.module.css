@@ -1,0 +1,13 @@
+.container {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.empty {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+

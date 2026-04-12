@@ -7,6 +7,7 @@ import styles from '../styles/Table.module.css';
 export const TableHeader = <T,>({
   columns,
   gridTemplateColumns,
+  minTableWidth,
   isAllSelected,
   isIndeterminate,
   onSelectAll,
@@ -21,7 +22,7 @@ export const TableHeader = <T,>({
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
 
   return (
-    <div className={styles.headerGrid} style={{ gridTemplateColumns }}>
+    <div className={styles.headerGrid} style={{ gridTemplateColumns, width: minTableWidth }}>
       {visibleColumns.map((col, index) => {
         if (col.key === 'checkbox') {
           return (

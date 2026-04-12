@@ -1,7 +1,7 @@
 // Глобальные UI компоненты
 
 // Элементы - базовые строительные блоки
-export { 
+export {
   Heading, 
   Button, 
   Input, 
@@ -19,6 +19,10 @@ export type {
   CheckboxProps,
   BadgeVariant, BadgeSize, BadgeProps
 } from './elements';
+
+// Shared organisms
+export { FilterSidebar } from './shared/organisms';
+export type { FilterSidebarItem, FilterSidebarProps } from './shared/organisms';
 
 // Контейнеры - составные компоненты из элементов
 export { SectionHeader, FormGroup, CollapsibleSection } from './containers';

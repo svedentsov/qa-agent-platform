@@ -26,6 +26,7 @@ interface CategoryBadgeProps {
     categoryInfo?: CategoryInfo;
     size?: 'sm' | 'md' | 'lg';
     showIcon?: boolean;
+    showNativeTitle?: boolean;
     onClick?: () => void;
 }
 
@@ -34,6 +35,7 @@ export const CategoryBadge: FC<CategoryBadgeProps> = ({
     categoryInfo,
     size = 'md',
     showIcon = true,
+    showNativeTitle = true,
     onClick 
 }) => {
     if (!category) {
@@ -59,7 +61,7 @@ export const CategoryBadge: FC<CategoryBadgeProps> = ({
             className={`${styles.badge} ${styles[size]} ${onClick ? styles.clickable : ''}`}
             style={badgeStyle}
             onClick={onClick}
-            title={categoryInfo?.description || displayName}
+            title={showNativeTitle ? (categoryInfo?.description || displayName) : undefined}
         >
             {showIcon && <IconComponent size={size === 'sm' ? 12 : size === 'lg' ? 18 : 14} className={styles.icon} />}
             <span className={styles.label}>{displayName}</span>

@@ -13,11 +13,11 @@
   width: 100%;
   background-color: hsl(var(--background));
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
   min-height: 200px;
   margin-bottom: 1rem;
   min-width: 0;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: auto;
 }
 
 /* ============================================
@@ -25,7 +25,8 @@
    ============================================ */
 .tableContent {
   display: grid;
-  min-width: fit-content;
+  width: max-content;
+  min-width: 100%;
   align-items: center;
   table-layout: fixed;
   opacity: 1;
@@ -37,7 +38,8 @@
    ============================================ */
 .grid {
   display: grid;
-  min-width: fit-content;
+  width: max-content;
+  min-width: 100%;
   align-items: center;
   table-layout: fixed;
   opacity: 1;
@@ -50,7 +52,8 @@
 
 .headerGrid {
   display: grid;
-  min-width: fit-content;
+  width: max-content;
+  min-width: 100%;
   align-items: center;
   table-layout: fixed;
   position: sticky;

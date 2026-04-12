@@ -19,6 +19,7 @@ import styles from '../../../components/table/styles/Table.module.css';
 
 interface KnowledgeDataTableProps {
   items: UnifiedItem[];
+  className?: string;
   selectedIds: Set<string>;
   sortBy: SortBy;
   sortDirection: SortDirection;
@@ -45,6 +46,7 @@ const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
 
 export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   items,
+  className,
   selectedIds,
   sortBy,
   sortDirection,
@@ -275,6 +277,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       emptyMessage={searchTerm ? 'Ничего не найдено' : 'База знаний пуста'}
       onEdit={onEdit}
       onDelete={onDelete}
+      className={className}
     />
   );
 };

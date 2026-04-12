@@ -1,99 +1,62 @@
-import React, { FC, useEffect, useState, useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plug, Github, Trello, Server, MessageSquare, CheckCircle2, Share2, Trash2, Pencil, Code2, Box, Play } from 'lucide-react';
+import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    CheckCircle2,
+    Layers,
+    Play,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useThemeStore } from '../../state/useThemeStore';
-import { useIntegrationsStore } from './useIntegrationsStore';
 import { api, IntegrationDto } from '../../api';
-import { IntegrationTypeModal } from './components/IntegrationTypeModal';
-import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
-import { IntegrationTypeId } from './IntegrationsConfig';
+import { Button, FilterSidebar, Heading, SearchInput, SectionHeader } from '../../components';
+import {
+    CHECKBOX_COLUMN_WIDTH,
+    ColumnDef,
+    DataTable,
+    RowActionItem,
+    RowActionsMenu,
+    SortState,
+    useTableSelection,
+    useTableSettings
+} from '../../components/table';
 import { useRouter } from '../../hooks/useRouter';
-import { SectionHeader, SearchInput, Button, Heading } from '../../components';
-import sharedStyles from '../knowledge/styles/shared.module.css';
-import styles from './IntegrationsPage.module.css';
+import { useThemeStore } from '../../state/useThemeStore';
 import { formatDateTimeFull } from '../../utils/formatters';
+import { IntegrationTypeId } from './IntegrationsConfig';
+import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
+import { IntegrationTypeModal } from './components/IntegrationTypeModal';
+import styles from './IntegrationsPage.module.css';
+import { useIntegrationsStore } from './useIntegrationsStore';
+import sharedStyles from '../knowledge/styles/shared.module.css';
 
-const ICONS: Record<string, any> = {
-    JIRA: Trello, GITHUB: Github, CONFLUENCE: MessageSquare, JENKINS: Server,
-    ACCESSIBILITY: Plug, NEO4J: Share2, SONARQUBE: Code2, CUSTOM: Box
-};
-
-interface IntegrationRowProps {
-    integration: IntegrationDto;
-    onEdit: () => void;
-    onDelete: () => void;
-}
-
-const IntegrationRow: FC<IntegrationRowProps> = ({ integration, onEdit, onDelete }) => {
-    const typeKey = integration.type?.toUpperCase() || 'CUSTOM';
-    const Icon = ICONS[typeKey] || Box;
-    const mockLastSync = formatDateTimeFull(integration.syncStartDate || new Date().toISOString());
-
-    const handleSync = (e: React.MouseEvent) => {
-        e.stopPropagation();
-        if (integration.type === 'CONFLUENCE') {
-            let spaceKey = '';
-            try {
-                const params = JSON.parse(integration.customParams || '{}');
-                spaceKey = params.spaceKey || params.spaces || '';
-            } catch(e) {}
-            if (spaceKey.includes(',')) spaceKey = spaceKey.split(',')[0].trim();
-            if (!spaceKey) spaceKey = prompt("Введите Space Key:", "DS") || '';
-            if (spaceKey) {
-                toast.promise(api.triggerConfluenceSync(spaceKey, integration.id), {
-                    loading: `Запуск индексации ${spaceKey}...`,
-                    success: `Индексация ${spaceKey} запущена`,
-                    error: (err) => `Ошибка: ${err.message}`
-                });
-            }
-        } else {
-            toast('Синхронизация недоступна для этого типа', { icon: 'ℹ️' });
-        }
-    };
-
-    return (
-        <div role="row" className={styles.row} onClick={onEdit}>
-            <div role="gridcell">
-                <div className={styles.integrationCell}>
-                    <div className={`${styles.iconWrapper} ${styles.activeIcon}`}><Icon size={18} /></div>
-                    <span className={styles.title}>{integration.name}</span>
-                </div>
-            </div>
-            <div role="gridcell">
-                <span className={styles.desc}>{integration.description || integration.baseUrl}</span>
-            </div>
-            <div role="gridcell" className={styles.metricCell}>{integration.type}</div>
-            <div role="gridcell" className={styles.metricCell}>{mockLastSync}</div>
-            <div role="gridcell">
-                <div className={`${styles.statusBadge} ${styles.activeStatus}`}>
-                    <CheckCircle2 size={12}/> Активно
-                </div>
-            </div>
-            <div role="gridcell" className={styles.metricCell}>—</div>
-            <div role="gridcell" className={styles.metricCell}>0</div>
-            <div role="gridcell" className={styles.cellActions}>
-                 <button className={`${styles.actionBtn} ${styles.primaryAction}`} onClick={handleSync} title="Запустить">
-                    <Play size={16} />
-                 </button>
-                 <button className={styles.actionBtn} onClick={(e) => { e.stopPropagation(); onEdit(); }} title="Правка">
-                    <Pencil size={16} />
-                 </button>
-                 <button className={`${styles.actionBtn} ${styles.deleteBtn}`} onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Удалить">
-                    <Trash2 size={16} />
-                 </button>
-            </div>
-        </div>
-    );
-};
+const COLUMNS: ColumnDef<IntegrationDto>[] = [
+    { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
+    { key: 'name', label: 'Название', width: 'minmax(220px, 1fr)', sortable: true, visible: true, order: 1 },
+    { key: 'description', label: 'Описание', width: 'minmax(280px, 2fr)', sortable: true, visible: true, order: 2 },
+    { key: 'type', label: 'Тип', width: '110px', sortable: true, visible: true, order: 3 },
+    { key: 'lastSync', label: 'Посл. синх.', width: '170px', sortable: true, visible: true, order: 4 },
+    { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 5 },
+    { key: 'artifacts', label: 'Артефакты', width: '110px', sortable: false, visible: true, order: 6, align: 'right' },
+    { key: 'errors', label: 'Ошибки', width: '90px', sortable: false, visible: true, order: 7, align: 'right' },
+    { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8 }
+];
 
 export const IntegrationsPage: FC = () => {
     const { pathname, navigate } = useRouter();
     const { searchTerm, setSearchTerm } = useIntegrationsStore();
+    const [typeFilter, setTypeFilter] = useState('ALL');
+    const [sortState, setSortState] = useState<SortState>({ field: 'name', desc: false });
     const [isTypeModalOpen, setIsTypeModalOpen] = useState(false);
-    const [panelState, setPanelState] = useState<{ isOpen: boolean; integrationId?: string | null; initialType?: IntegrationTypeId | null; }>({ isOpen: false });
+    const [panelState, setPanelState] = useState<{
+        isOpen: boolean;
+        integrationId?: string | null;
+        initialType?: IntegrationTypeId | null;
+    }>({ isOpen: false });
 
-    useEffect(() => { if (pathname === '/integrations/add') setIsTypeModalOpen(true); }, [pathname]);
+    useEffect(() => {
+        if (pathname === '/integrations/add') {
+            setIsTypeModalOpen(true);
+        }
+    }, [pathname]);
 
     const { data: integrations = [], isLoading, refetch } = useQuery({
         queryKey: ['integrations'],
@@ -101,17 +64,41 @@ export const IntegrationsPage: FC = () => {
     });
 
     const queryClient = useQueryClient();
-    const contentLayout = useThemeStore(state => state.contentLayout);
+    const contentLayout = useThemeStore((state) => state.contentLayout);
 
-    const filteredIntegrations = useMemo(() => {
-        if (!searchTerm.trim()) return integrations;
-        const lowTerm = searchTerm.toLowerCase();
-        return integrations.filter(item =>
-            item.name.toLowerCase().includes(lowTerm) ||
-            item.type.toLowerCase().includes(lowTerm) ||
-            (item.description && item.description.toLowerCase().includes(lowTerm))
-        );
-    }, [integrations, searchTerm]);
+    const integrationTypes = useMemo(() => {
+        const unique = Array.from(new Set(integrations.map((i) => i.type).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ru'));
+        return ['ALL', ...unique];
+    }, [integrations]);
+
+    const typeCounts = useMemo(() => {
+        const counts = new Map<string, number>();
+        integrations.forEach((integration) => {
+            if (!integration.type) {
+                return;
+            }
+            counts.set(integration.type, (counts.get(integration.type) ?? 0) + 1);
+        });
+        return counts;
+    }, [integrations]);
+    const sidebarItems = useMemo(
+        () => [
+            {
+                id: 'ALL',
+                label: 'Все типы',
+                icon: <Layers size={16} />,
+                count: integrations.length
+            },
+            ...integrationTypes
+                .filter((type) => type !== 'ALL')
+                .map((type) => ({
+                    id: type,
+                    label: type,
+                    count: typeCounts.get(type) ?? 0
+                }))
+        ],
+        [integrationTypes, integrations.length, typeCounts]
+    );
 
     const deleteMutation = useMutation({
         mutationFn: api.deleteIntegration,
@@ -121,75 +108,299 @@ export const IntegrationsPage: FC = () => {
         }
     });
 
-    const handleEdit = (id: string) => setPanelState({ isOpen: true, integrationId: id });
+    const filteredIntegrations = useMemo(() => {
+        const lowTerm = searchTerm.toLowerCase().trim();
+
+        let result = integrations;
+        if (typeFilter !== 'ALL') {
+            result = result.filter((item) => item.type === typeFilter);
+        }
+
+        if (!lowTerm) {
+            return result;
+        }
+
+        return result.filter((item) =>
+            item.name.toLowerCase().includes(lowTerm) ||
+            item.type.toLowerCase().includes(lowTerm) ||
+            (item.description && item.description.toLowerCase().includes(lowTerm))
+        );
+    }, [integrations, searchTerm, typeFilter]);
+
+    const sortedIntegrations = useMemo(() => {
+        const sorted = [...filteredIntegrations];
+        sorted.sort((a, b) => {
+            if (sortState.field === 'lastSync') {
+                const aDate = new Date(a.syncStartDate || '').getTime() || 0;
+                const bDate = new Date(b.syncStartDate || '').getTime() || 0;
+                return sortState.desc ? bDate - aDate : aDate - bDate;
+            }
+
+            if (sortState.field === 'status') {
+                const aStatus = a.isActive !== false ? 'Активно' : 'Выключено';
+                const bStatus = b.isActive !== false ? 'Активно' : 'Выключено';
+                const cmp = aStatus.localeCompare(bStatus, 'ru');
+                return sortState.desc ? -cmp : cmp;
+            }
+
+            const aVal = String((a as Record<string, unknown>)[sortState.field] ?? '');
+            const bVal = String((b as Record<string, unknown>)[sortState.field] ?? '');
+            const cmp = aVal.localeCompare(bVal, 'ru');
+            return sortState.desc ? -cmp : cmp;
+        });
+        return sorted;
+    }, [filteredIntegrations, sortState]);
+
+    const {
+        columns: configuredColumns,
+        isLoaded: isColumnsLoaded,
+        toggleColumnVisibility,
+        moveColumn,
+        resetSettings
+    } = useTableSettings<IntegrationDto>('integrations-table', COLUMNS);
+
+    const columns = useMemo(
+        (): ColumnDef<IntegrationDto>[] =>
+            configuredColumns.map((col) => {
+                if (col.key === 'checkbox' || col.key === 'actions') {
+                    return col;
+                }
+
+                return {
+                    ...col,
+                    render: (integration) => {
+                        switch (col.key) {
+                            case 'name':
+                                return (
+                                    <span className={styles.title} title={integration.name}>
+                                        {integration.name}
+                                    </span>
+                                );
+                            case 'description':
+                                return (
+                                    <span className={styles.desc} title={integration.description || integration.baseUrl}>
+                                        {integration.description || integration.baseUrl || '—'}
+                                    </span>
+                                );
+                            case 'type':
+                                return <span className={styles.metricText}>{integration.type || '—'}</span>;
+                            case 'lastSync':
+                                return (
+                                    <span className={styles.metricText}>
+                                        {integration.syncStartDate
+                                            ? formatDateTimeFull(integration.syncStartDate)
+                                            : '—'}
+                                    </span>
+                                );
+                            case 'status':
+                                return (
+                                    <span className={`${styles.statusBadge} ${integration.isActive !== false ? styles.statusActive : styles.statusInactive}`}>
+                                        <CheckCircle2 size={12} />
+                                        {integration.isActive !== false ? 'Активно' : 'Выключено'}
+                                    </span>
+                                );
+                            case 'artifacts':
+                                return <span className={styles.metricText}>—</span>;
+                            case 'errors':
+                                return <span className={styles.metricText}>0</span>;
+                            default:
+                                return null;
+                        }
+                    }
+                };
+            }),
+        [configuredColumns]
+    );
+
+    const integrationIds = useMemo(
+        () => sortedIntegrations.map((integration) => integration.id || integration.name),
+        [sortedIntegrations]
+    );
+    const {
+        selectedIds,
+        isAllSelected,
+        isIndeterminate,
+        selectAll,
+        selectRow,
+        setSelectedIds
+    } = useTableSelection(integrationIds);
+
+    const handleSort = useCallback((field: string) => {
+        setSortState((prev) => ({
+            field,
+            desc: prev.field === field ? !prev.desc : false
+        }));
+    }, []);
+
+    const handleEdit = useCallback((integration: IntegrationDto) => {
+        if (!integration.id) {
+            return;
+        }
+        setPanelState({ isOpen: true, integrationId: integration.id });
+    }, []);
+
+    const handleDelete = useCallback((integration: IntegrationDto) => {
+        if (!integration.id) {
+            return;
+        }
+        if (confirm('Удалить интеграцию?')) {
+            deleteMutation.mutate(integration.id);
+        }
+    }, [deleteMutation]);
+
+    const handleSync = useCallback(async (integration: IntegrationDto) => {
+        if (integration.type !== 'CONFLUENCE') {
+            toast('Синхронизация доступна только для Confluence', { icon: 'ℹ️' });
+            return;
+        }
+
+        let spaceKey = '';
+        try {
+            const params = JSON.parse(integration.customParams || '{}');
+            spaceKey = params.spaceKey || params.spaces || '';
+        } catch (e) {
+            // noop
+        }
+
+        if (spaceKey.includes(',')) {
+            spaceKey = spaceKey.split(',')[0].trim();
+        }
+        if (!spaceKey) {
+            spaceKey = prompt('Введите Space Key:', 'DS') || '';
+        }
+
+        if (!spaceKey || !integration.id) {
+            return;
+        }
+
+        toast.promise(api.triggerConfluenceSync(spaceKey, integration.id), {
+            loading: `Запуск индексации ${spaceKey}...`,
+            success: `Индексация ${spaceKey} запущена`,
+            error: (err) => `Ошибка: ${err.message}`
+        });
+    }, []);
+
+    const renderActions = useCallback(
+        (integration: IntegrationDto) => (
+            <RowActionsMenu
+                items={[
+                    {
+                        label: 'Запустить синхронизацию',
+                        icon: <Play size={14} />,
+                        onClick: () => handleSync(integration),
+                        disabled: integration.type !== 'CONFLUENCE'
+                    } as RowActionItem,
+                    {
+                        label: 'Редактировать',
+                        onClick: () => handleEdit(integration),
+                        disabled: !integration.id
+                    } as RowActionItem,
+                    {
+                        label: 'Удалить',
+                        onClick: () => handleDelete(integration),
+                        variant: 'danger',
+                        disabled: !integration.id
+                    } as RowActionItem
+                ]}
+            />
+        ),
+        [handleDelete, handleEdit, handleSync]
+    );
+
+    const columnSettings = useMemo(
+        () => ({
+            allColumns: configuredColumns,
+            onToggleVisibility: toggleColumnVisibility,
+            onMoveColumn: moveColumn,
+            onReset: resetSettings
+        }),
+        [configuredColumns, moveColumn, resetSettings, toggleColumnVisibility]
+    );
+
     const handleClosePanel = () => {
         setPanelState({ isOpen: false, integrationId: null, initialType: null });
-        if (pathname === '/integrations/add') navigate('/integrations');
+        if (pathname === '/integrations/add') {
+            navigate('/integrations');
+        }
     };
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
     return (
         <div className={containerClass}>
-            <SectionHeader
-                isPageHeader
-                title={<Heading level={2}>Интеграции</Heading>}
-                actions={
-                    <>
-                        <SearchInput
-                            value={searchTerm}
-                            onChange={setSearchTerm}
-                            placeholder="Найти интеграцию..."
-                            isAlwaysHighlighted={!!searchTerm}
-                        />
-                        <Button
-                            variant="primary"
-                            icon={<Play size={16} />}
-                            onClick={() => navigate('/integrations/add')}
-                        >
-                            Добавить интеграцию
-                        </Button>
-                    </>
-                }
-            />
             <div className={sharedStyles.layout}>
+                <FilterSidebar
+                    title="Тип интеграции"
+                    items={sidebarItems}
+                    activeId={typeFilter}
+                    onSelect={setTypeFilter}
+                />
                 <div className={sharedStyles.content}>
-                    <div className={sharedStyles.contentInner}>
-                        <div role="grid" className={styles.grid}>
-                            <div role="row" className={styles.headerRow}>
-                                <div role="columnheader" className={styles.headerCell}>Название</div>
-                                <div role="columnheader" className={styles.headerCell}>Описание</div>
-                                <div role="columnheader" className={styles.headerCell}>Тип</div>
-                                <div role="columnheader" className={styles.headerCell}>Посл. синх.</div>
-                                <div role="columnheader" className={styles.headerCell}>Статус</div>
-                                <div role="columnheader" className={styles.headerCell}>Артефакты</div>
-                                <div role="columnheader" className={styles.headerCell}>Ошибки</div>
-                                <div role="columnheader" className={`${styles.headerCell} ${styles.actionsHeader}`}>Действия</div>
-                            </div>
+                    <SectionHeader
+                        isPageHeader
+                        title={<Heading level={2}>Интеграции</Heading>}
+                        actions={
+                            <>
+                                <SearchInput
+                                    value={searchTerm}
+                                    onChange={setSearchTerm}
+                                    placeholder="Найти интеграцию..."
+                                    isAlwaysHighlighted={!!searchTerm}
+                                />
+                                <Button
+                                    variant="primary"
+                                    icon={<Play size={16} />}
+                                    onClick={() => navigate('/integrations/add')}
+                                >
+                                    Добавить интеграцию
+                                </Button>
+                            </>
+                        }
+                    />
 
-                            {isLoading ? (
-                                <div className={styles.loading}>Загрузка...</div>
-                            ) : filteredIntegrations.length > 0 ? (
-                                filteredIntegrations.map(item => (
-                                    <IntegrationRow
-                                        key={item.id}
-                                        integration={item}
-                                        onEdit={() => handleEdit(item.id!)}
-                                        onDelete={() => { if(confirm('Удалить?')) deleteMutation.mutate(item.id!); }}
-                                    />
-                                ))
-                            ) : (
-                                <div className={styles.empty}>
-                                    {searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
-                                </div>
-                            )}
-                        </div>
+                    <div className={sharedStyles.contentInner}>
+                        <DataTable<IntegrationDto>
+                            className={styles.tableWrapper}
+                            data={sortedIntegrations}
+                            columns={columns}
+                            getItemId={(integration) => integration.id || integration.name}
+                            selectedIds={selectedIds}
+                            onSelectRow={selectRow}
+                            onSelectAll={selectAll}
+                            onSelectIds={setSelectedIds}
+                            isAllSelected={isAllSelected}
+                            isIndeterminate={isIndeterminate}
+                            sortState={sortState}
+                            onSort={handleSort}
+                            onEdit={handleEdit}
+                            onDelete={handleDelete}
+                            renderActions={renderActions}
+                            columnSettings={columnSettings}
+                            isLoading={isLoading || !isColumnsLoaded}
+                            emptyMessage={searchTerm ? 'Интеграции не найдены' : 'Нет активных интеграций'}
+                        />
                     </div>
                 </div>
             </div>
 
-            <IntegrationTypeModal isOpen={isTypeModalOpen} onClose={() => { setIsTypeModalOpen(false); navigate('/integrations'); }} onSelect={(typeId) => { setIsTypeModalOpen(false); setPanelState({ isOpen: true, initialType: typeId as IntegrationTypeId }); }} />
-            <IntegrationConfigPanel isOpen={panelState.isOpen} onClose={handleClosePanel} integrationId={panelState.integrationId} initialType={panelState.initialType} onSuccess={refetch} />
+            <IntegrationTypeModal
+                isOpen={isTypeModalOpen}
+                onClose={() => {
+                    setIsTypeModalOpen(false);
+                    navigate('/integrations');
+                }}
+                onSelect={(typeId) => {
+                    setIsTypeModalOpen(false);
+                    setPanelState({ isOpen: true, initialType: typeId as IntegrationTypeId });
+                }}
+            />
+            <IntegrationConfigPanel
+                isOpen={panelState.isOpen}
+                onClose={handleClosePanel}
+                integrationId={panelState.integrationId}
+                initialType={panelState.initialType}
+                onSuccess={refetch}
+            />
         </div>
     );
 };

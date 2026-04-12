@@ -14,6 +14,10 @@
     overflow: hidden;
 }
 
+.layout > :last-child {
+    min-width: 0;
+}
+
 .loadingState {
     display: flex;
     flex-direction: column;

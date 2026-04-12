@@ -1,0 +1,11 @@
+.container {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.count {
+  font-size: 0.875rem;
+  color: hsl(var(--foreground));
+  cursor: default;
+}

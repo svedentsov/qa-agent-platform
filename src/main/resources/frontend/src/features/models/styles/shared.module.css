@@ -49,5 +49,5 @@
 .tableWrapper {
     flex-grow: 1;
     overflow: auto;
-    background-color: hsl(var(--background));
+    background-color: #EFF4F8;
 }

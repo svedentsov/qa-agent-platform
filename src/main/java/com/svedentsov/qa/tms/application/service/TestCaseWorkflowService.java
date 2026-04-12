@@ -121,7 +121,8 @@ public class TestCaseWorkflowService {
 
                         return orchestratorService.invokeSingle("test-draft", context)
                                 .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
-                                        .filter(throwable -> !(throwable instanceof IllegalStateException))
+                                        .filter(throwable -> !(throwable instanceof IllegalStateException
+                                                || throwable instanceof WorkflowException))
                                         .doBeforeRetry(retrySignal ->
                                                 log.warn("Повторная попытка генерации черновика (попытка {} из {})", retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
                                 .map(List::of)

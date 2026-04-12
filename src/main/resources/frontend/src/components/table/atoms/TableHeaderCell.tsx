@@ -5,7 +5,6 @@ import styles from '../styles/Table.module.css';
 
 export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   children,
-  width,
   align = 'left',
   sortable = false,
   sorted = false,
@@ -26,7 +25,6 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   return (
     <div
       className={`${styles.headerCell} ${sortable ? styles.sortable : ''} ${alignClass} ${firstClass} ${className}`}
-      style={width ? { width } : undefined}
       onClick={handleClick}
     >
       {sortable ? (

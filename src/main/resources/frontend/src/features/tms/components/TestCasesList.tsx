@@ -666,25 +666,24 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         />
                     </div>
                 ) : (
-                    <div className={styles.tableWrapper}>
-                        <TestCasesTableNew
-                            testCases={filteredAndSortedTestCases}
-                            onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
-                            onClone={handleClone}
-                            onDelete={handleDelete}
-                            onBulkClone={handleBulkClone}
-                            onBulkDelete={handleBulkDelete}
-                            selectedIds={selectedIds}
-                            onSelectRow={selectRow}
-                            onSelectAll={selectAll}
-                            onSelectIds={setSelectedIds}
-                            isAllSelected={isAllSelected}
-                            isIndeterminate={isIndeterminate}
-                            detailingIds={detailingIds}
-                            enrichmentStates={enrichmentStates}
-                            onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
-                        />
-                    </div>
+                    <TestCasesTableNew
+                        className={styles.tableWrapper}
+                        testCases={filteredAndSortedTestCases}
+                        onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
+                        onClone={handleClone}
+                        onDelete={handleDelete}
+                        onBulkClone={handleBulkClone}
+                        onBulkDelete={handleBulkDelete}
+                        selectedIds={selectedIds}
+                        onSelectRow={selectRow}
+                        onSelectAll={selectAll}
+                        onSelectIds={setSelectedIds}
+                        isAllSelected={isAllSelected}
+                        isIndeterminate={isIndeterminate}
+                        detailingIds={detailingIds}
+                        enrichmentStates={enrichmentStates}
+                        onFieldUpdateSuccess={() => queryClient.invalidateQueries({ queryKey: ['testCases', projectId] })}
+                    />
                 )}
             </Content>
 

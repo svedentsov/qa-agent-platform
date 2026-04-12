@@ -343,24 +343,23 @@ export const KnowledgeBasePage: FC = () => {
                             }
                         />
 
-                        <div className={styles.tableWrapper}>
-                            <KnowledgeDataTable
-                                items={filteredAndSortedItems}
-                                selectedIds={selectedIds}
-                                sortBy={sortBy}
-                                sortDirection={sortDirection}
-                                isLoading={isLoading}
-                                searchTerm={searchTerm}
-                                onSort={handleSort}
-                                onSelectAll={handleSelectAll}
-                                onSelectRow={handleSelectRow}
-                                onView={handleView}
-                                onDelete={handleDelete}
-                                onEdit={handleEdit}
-                                onGenerateTests={handleGenerateTests}
-                                onLinkToProject={handleLinkToProject}
-                            />
-                        </div>
+                        <KnowledgeDataTable
+                            className={styles.tableWrapper}
+                            items={filteredAndSortedItems}
+                            selectedIds={selectedIds}
+                            sortBy={sortBy}
+                            sortDirection={sortDirection}
+                            isLoading={isLoading}
+                            searchTerm={searchTerm}
+                            onSort={handleSort}
+                            onSelectAll={handleSelectAll}
+                            onSelectRow={handleSelectRow}
+                            onView={handleView}
+                            onDelete={handleDelete}
+                            onEdit={handleEdit}
+                            onGenerateTests={handleGenerateTests}
+                            onLinkToProject={handleLinkToProject}
+                        />
 
                         <GenerateTestsModal
                             isOpen={isGenerateTestsModalOpen}

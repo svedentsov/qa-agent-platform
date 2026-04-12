@@ -60,6 +60,7 @@ export interface TableHeaderCellProps {
 export interface TableHeaderProps<T = unknown> {
   columns: ColumnDef<T>[];
   gridTemplateColumns: string;
+  minTableWidth?: string;
   isAllSelected?: boolean;
   isIndeterminate?: boolean;
   onSelectAll?: () => void;

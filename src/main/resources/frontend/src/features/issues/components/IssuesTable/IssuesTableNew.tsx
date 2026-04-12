@@ -34,6 +34,7 @@ const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
 
 interface IssuesTableNewProps {
   issues: IssueResponse[];
+  className?: string;
   onEdit: (issue: IssueResponse) => void;
   onClone?: (issue: IssueResponse) => void;
   onDelete: (issue: IssueResponse) => void;
@@ -50,7 +51,7 @@ interface IssuesTableNewProps {
 const DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'key', label: 'Номер', width: '90px', sortable: true, visible: true, order: 1 },
-  { key: 'title', label: 'Название', width: 'minmax(200px, 3fr)', sortable: true, visible: true, order: 2 },
+  { key: 'title', label: 'Название', width: 'minmax(320px, 3fr)', sortable: true, visible: true, order: 2 },
   { key: 'type', label: 'Тип', width: '110px', sortable: true, visible: true, order: 3 },
   { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 4 },
   { key: 'status', label: 'Статус', width: '120px', sortable: true, visible: true, order: 5 },
@@ -64,6 +65,7 @@ const DEFAULT_COLUMNS: ColumnDef<IssueResponse>[] = [
 
 export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
   issues,
+  className,
   onEdit,
   onClone,
   onDelete,
@@ -247,6 +249,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
       sortState={sortState}
       onSort={handleSort}
       columnSettings={columnSettings}
+      className={className}
       emptyMessage="Задачи не найдены"
     />
   );
