@@ -14,6 +14,8 @@ interface KanbanColumnProps {
   color: string;
   issues: IssueResponse[];
   onEditIssue: (issueId: string) => void;
+  onCloneIssue?: (issueId: string) => void;
+  onDeleteIssue?: (issueId: string) => void;
 }
 
 export const KanbanColumn: React.FC<KanbanColumnProps> = ({
@@ -21,7 +23,9 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
   title,
   color,
   issues,
-  onEditIssue
+  onEditIssue,
+  onCloneIssue,
+  onDeleteIssue
 }) => {
   const { setNodeRef, isOver } = useDroppable({
     id
@@ -50,6 +54,8 @@ export const KanbanColumn: React.FC<KanbanColumnProps> = ({
               key={issue.id}
               issue={issue}
               onEditIssue={onEditIssue}
+              onCloneIssue={onCloneIssue}
+              onDeleteIssue={onDeleteIssue}
             />
           ))}
         </SortableContext>

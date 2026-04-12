@@ -153,6 +153,7 @@ export const AgentsPage: FC = () => {
                 category={agent.category}
                 categoryInfo={agent.category ? categoriesMap.get(agent.category) : undefined}
                 onClick={agent.category ? () => setCategoryFilter(agent.category) : undefined}
+                size="lg"
               />
             );
           case 'tags':

@@ -115,6 +115,9 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         if (ex instanceof OptimisticLockingFailureException e) {
             return createProblemDetail(HttpStatus.CONFLICT, "Concurrent Modification", "Не удалось выполнить операцию из-за одновременного изменения данных. Пожалуйста, повторите попытку.");
         }
+        if (ex instanceof IllegalStateException e) {
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Invalid State Transition", e.getMessage());
+        }
         if (ex instanceof GitOperationException e) {
             return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Git Repository Unreachable", "Не удалось выполнить операцию с Git-репозиторием. Проверьте URL и учетные данные.");
         }

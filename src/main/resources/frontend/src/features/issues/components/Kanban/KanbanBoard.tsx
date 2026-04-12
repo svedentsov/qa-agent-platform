@@ -16,6 +16,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy
 } from '@dnd-kit/sortable';
+import toast from 'react-hot-toast';
 import { useIssuesStore } from '../../store/useIssuesStore';
 import { IssueResponse, IssueStatus } from '../../types';
 import { KanbanColumn } from './KanbanColumn';
@@ -54,11 +55,20 @@ const COLUMN_COLORS: Record<IssueStatus, string> = {
 
 interface KanbanBoardProps {
   onEditIssue: (issueId: string) => void;
+  onCloneIssue?: (issueId: string) => void;
+  onDeleteIssue?: (issueId: string) => void;
+  className?: string;
 }
 
-export const KanbanBoard: React.FC<KanbanBoardProps> = ({ onEditIssue }) => {
+export const KanbanBoard: React.FC<KanbanBoardProps> = ({
+  onEditIssue,
+  onCloneIssue,
+  onDeleteIssue,
+  className = ''
+}) => {
   const issues = useIssuesStore(state => state.issues);
   const updateIssue = useIssuesStore(state => state.updateIssue);
+  const [statusOverrides, setStatusOverrides] = React.useState<Record<string, IssueStatus>>({});
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -85,13 +95,14 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ onEditIssue }) => {
     };
 
     issues?.forEach(issue => {
-      if (grouped[issue.status]) {
-        grouped[issue.status].push(issue);
+      const effectiveStatus = statusOverrides[issue.id] ?? issue.status;
+      if (grouped[effectiveStatus]) {
+        grouped[effectiveStatus].push(issue);
       }
     });
 
     return grouped;
-  }, [issues]);
+  }, [issues, statusOverrides]);
 
   const activeIssue = useMemo(() => {
     if (!activeId) return null;
@@ -127,11 +138,25 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ onEditIssue }) => {
     if (newStatus) {
       const currentIssue = issues?.find(i => i.id === activeIssueId);
       if (currentIssue && currentIssue.status !== newStatus) {
+        setStatusOverrides(prev => ({ ...prev, [activeIssueId]: newStatus as IssueStatus }));
+        setActiveId(null);
         try {
           await updateIssue(activeIssueId, { status: newStatus });
+          setStatusOverrides(prev => {
+            const next = { ...prev };
+            delete next[activeIssueId];
+            return next;
+          });
         } catch (err) {
+          setStatusOverrides(prev => {
+            const next = { ...prev };
+            delete next[activeIssueId];
+            return next;
+          });
+          toast.error('Не удалось изменить статус задачи');
           console.error('Failed to update issue status:', err);
         }
+        return;
       }
     }
 
@@ -142,6 +167,8 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ onEditIssue }) => {
     
   };
 
+  const containerClassName = `${styles.boardContainer} ${className}`.trim();
+
   return (
     <DndContext
       sensors={sensors}
@@ -150,17 +177,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ onEditIssue }) => {
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
     >
-      <div className={styles.board}>
-        {KANBAN_COLUMNS.map(status => (
-          <KanbanColumn
-            key={status}
-            id={status}
-            title={COLUMN_LABELS[status]}
-            color={COLUMN_COLORS[status]}
-            issues={issuesByStatus[status]}
-            onEditIssue={onEditIssue}
-          />
-        ))}
+      <div className={containerClassName}>
+        <div className={styles.board}>
+          {KANBAN_COLUMNS.map(status => (
+            <KanbanColumn
+              key={status}
+              id={status}
+              title={COLUMN_LABELS[status]}
+              color={COLUMN_COLORS[status]}
+              issues={issuesByStatus[status]}
+              onEditIssue={onEditIssue}
+              onCloneIssue={onCloneIssue}
+              onDeleteIssue={onDeleteIssue}
+            />
+          ))}
+        </div>
       </div>
 
       <DragOverlay>

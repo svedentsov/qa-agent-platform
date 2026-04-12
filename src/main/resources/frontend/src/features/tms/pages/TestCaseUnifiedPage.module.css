@@ -7,7 +7,7 @@
   width: 100%;
   overflow: hidden;
   position: relative;
-  background-color: hsl(var(--background));
+  background-color: #edf3f7;
 }
 
 .layout {
@@ -23,17 +23,17 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: hsl(var(--background));
+  background-color: #edf3f7;
 }
 
 /* Scrollable container for content below header */
 .scrollableContent {
   flex: 1;
   overflow: auto;
-  padding: 1.5rem;
+  padding: 16px 1.5rem 1.5rem;
   width: 100%;
   box-sizing: border-box;
-  background-color: hsl(var(--muted) / 0.3);
+  background-color: #edf3f7;
 }
 
 /* Overlay scrollbar - не занимает место, появляется поверх контента */

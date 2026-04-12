@@ -24,6 +24,7 @@ import {
   getRequirementLinks,
   approveRequirement,
   rejectRequirement,
+  updateRequirement,
   deleteRequirement,
   deleteLink,
   createRequirement,
@@ -263,6 +264,20 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       console.error('Failed to reject:', error);
     }
   };
+
+  const handleUpdateRequirementField = useCallback(async (
+    requirementId: string,
+    field: 'type' | 'priority' | 'status',
+    value: string
+  ) => {
+    try {
+      await updateRequirement(requirementId, { [field]: value });
+      refreshData();
+    } catch (error) {
+      console.error('Failed to update requirement field:', error);
+      throw error;
+    }
+  }, [refreshData]);
 
   // Filter configs
   const filterConfigs: FilterConfig[] = useMemo(() => [
@@ -944,6 +959,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onDelete={handleDeleteRequirement}
                   onBulkClone={handleCloneSelected}
                   onBulkDelete={() => setShowBulkDeleteConfirm(true)}
+                  onUpdateField={handleUpdateRequirementField}
                   detailingIds={detailingIds}
                   processingIds={processingIds}
                   onSortedRequirementsChange={setSortedRequirements}

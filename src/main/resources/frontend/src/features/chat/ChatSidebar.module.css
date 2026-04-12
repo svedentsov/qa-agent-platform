@@ -38,18 +38,27 @@
 }
 
 .addChatButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 32px;
     height: 32px;
     border-radius: var(--radius);
+    border: none;
+    background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+    padding: 0;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .addChatButton:hover {
-    filter: brightness(0.95);
+    background-color: hsl(var(--primary) / 0.9);
 }
 
 .addChatButton:active {
-    filter: brightness(0.9);
+    background-color: hsl(var(--primary) / 0.8);
     box-shadow: none;
 }
 

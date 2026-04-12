@@ -9,9 +9,10 @@ interface CategoryCellProps {
   category?: AgentCategory;
   categoryInfo?: CategoryInfo;
   onClick?: () => void;
+  size?: 'sm' | 'md' | 'lg';
 }
 
-export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryInfo, onClick }) => {
+export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryInfo, onClick, size = 'sm' }) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryIn
           <CategoryBadge
             category={category}
             categoryInfo={categoryInfo}
-            size="sm"
+            size={size}
             onClick={onClick}
             showNativeTitle={false}
           />
@@ -86,4 +87,3 @@ export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryIn
 };
 
 export default CategoryCell;
-

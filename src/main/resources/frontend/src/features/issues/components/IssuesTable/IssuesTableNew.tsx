@@ -1,5 +1,6 @@
 import React, { useMemo, useCallback } from 'react';
-import { IssueResponse, IssueType, IssuePriority } from '../../types';
+import { IssueResponse } from '../../types';
+import { useIssuesStore } from '../../store/useIssuesStore';
 import {
   DataTable,
   ColumnDef,
@@ -12,25 +13,8 @@ import {
   AuthorCell,
 } from '../../../../components/table';
 
-import { StatusBadge } from '../StatusBadge';
+import { InlineEditableIssueField } from './InlineEditableIssueField';
 import styles from '../../../../components/table/styles/Table.module.css';
-
-const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
-  [IssueType.BUG]: 'Ошибка',
-  [IssueType.FEATURE]: 'Фича',
-  [IssueType.ISSUE]: 'Задача',
-  [IssueType.TASK]: 'Задача',
-  [IssueType.IMPROVEMENT]: 'Улучшение',
-  [IssueType.EPIC]: 'Эпик',
-};
-
-const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
-  [IssuePriority.LOW]: 'Низкий',
-  [IssuePriority.MEDIUM]: 'Средний',
-  [IssuePriority.HIGH]: 'Высокий',
-  [IssuePriority.CRITICAL]: 'Критический',
-  [IssuePriority.BLOCKER]: 'Блокер',
-};
 
 interface IssuesTableNewProps {
   issues: IssueResponse[];
@@ -78,6 +62,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
   isAllSelected: externalIsAllSelected,
   isIndeterminate: externalIsIndeterminate,
 }) => {
+  const updateIssue = useIssuesStore(state => state.updateIssue);
   const issueIds = issues.map(issue => issue.id);
 
   const {
@@ -137,6 +122,16 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
     });
   }, [issues, sortState]);
 
+  const handleFieldUpdate = useCallback(
+    async (issueId: string, field: 'type' | 'priority' | 'status', value: string) => {
+      await updateIssue(issueId, {
+        id: issueId,
+        [field]: value,
+      });
+    },
+    [updateIssue]
+  );
+
   const columnsWithRenderers = useMemo((): ColumnDef<IssueResponse>[] => {
     return columns.map(col => {
       if (col.key === 'checkbox') return col;
@@ -160,17 +155,34 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
               );
 
             case 'type':
-              return <span className="text-sm">{ISSUE_TYPE_LABELS[issue.type as IssueType] || issue.type}</span>;
+              return (
+                <InlineEditableIssueField
+                  issueId={issue.id}
+                  field="type"
+                  value={issue.type}
+                  onUpdate={handleFieldUpdate}
+                />
+              );
 
             case 'priority':
               return (
-                <span className={`text-sm font-medium text-${issue.priority.toLowerCase()}`}>
-                  {ISSUE_PRIORITY_LABELS[issue.priority as IssuePriority] || issue.priority}
-                </span>
+                <InlineEditableIssueField
+                  issueId={issue.id}
+                  field="priority"
+                  value={issue.priority}
+                  onUpdate={handleFieldUpdate}
+                />
               );
 
             case 'status':
-              return <StatusBadge status={issue.status} size="sm" />;
+              return (
+                <InlineEditableIssueField
+                  issueId={issue.id}
+                  field="status"
+                  value={issue.status}
+                  onUpdate={handleFieldUpdate}
+                />
+              );
 
             case 'assignee':
               return issue.assignee ? (
@@ -197,7 +209,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
         },
       };
     });
-  }, [columns, onEdit]);
+  }, [columns, onEdit, handleFieldUpdate]);
 
   const handleEdit = useCallback((issue: IssueResponse) => {
     onEdit(issue);

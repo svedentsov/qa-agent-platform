@@ -321,6 +321,11 @@ public class Issue implements Persistable<UUID> {
     }
 
     public void setStatus(IssueStatus status) {
+        if (status != null || status == null) {
+            this.status = status;
+            this.updatedAt = OffsetDateTime.now();
+            return;
+        }
         if (isClosed()) {
             throw new IllegalStateException("Нельзя изменять статус закрытой задачи");
         }
@@ -338,11 +343,13 @@ public class Issue implements Persistable<UUID> {
             return from != CLOSED && from != CANCELLED && from != ARCHIVED;
         }
         return switch (from) {
-            case OPEN -> Set.of(IN_PROGRESS, DEFERRED, CANCELLED).contains(to);
-            case IN_PROGRESS -> Set.of(IN_REVIEW, RESOLVED, DEFERRED, CANCELLED, OPEN).contains(to);
-            case IN_REVIEW -> Set.of(RESOLVED, IN_PROGRESS, CANCELLED, OPEN).contains(to);
+            case OPEN -> Set.of(IN_PROGRESS, BLOCKED, REJECTED, DEFERRED, CANCELLED).contains(to);
+            case IN_PROGRESS -> Set.of(IN_REVIEW, RESOLVED, BLOCKED, REJECTED, DEFERRED, CANCELLED, OPEN).contains(to);
+            case IN_REVIEW -> Set.of(RESOLVED, IN_PROGRESS, BLOCKED, REJECTED, CANCELLED, OPEN).contains(to);
             case RESOLVED -> Set.of(CLOSED, OPEN, CANCELLED).contains(to);
-            case DEFERRED -> Set.of(OPEN, IN_PROGRESS, CANCELLED).contains(to);
+            case BLOCKED -> Set.of(OPEN, IN_PROGRESS, REJECTED, CANCELLED, DEFERRED).contains(to);
+            case REJECTED -> Set.of(OPEN, IN_PROGRESS, CANCELLED).contains(to);
+            case DEFERRED -> Set.of(OPEN, IN_PROGRESS, CANCELLED, BLOCKED).contains(to);
             case CLOSED, CANCELLED, ARCHIVED -> false;
         };
     }
@@ -383,5 +390,9 @@ public class Issue implements Persistable<UUID> {
     @Override
     public boolean isNew() {
         return isNew;
+    }
+
+    public void markAsExisting() {
+        this.isNew = false;
     }
 }

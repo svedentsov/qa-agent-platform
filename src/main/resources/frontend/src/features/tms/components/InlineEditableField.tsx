@@ -12,7 +12,7 @@ import {
   PriorityLabels,
   TestCaseStatusLabels,
 } from '../types';
-import styles from './InlineEditableField.module.css';
+import styles from '../../../components/table/styles/InlineEditableSelect.module.css';
 
 // Цвета для статуса (из StatusBadge)
 const STATUS_COLORS: Record<TestCaseStatusType, string> = {

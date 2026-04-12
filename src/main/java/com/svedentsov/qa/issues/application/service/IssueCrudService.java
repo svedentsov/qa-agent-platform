@@ -75,6 +75,7 @@ public class IssueCrudService {
                     // Применяем изменения
                     mapper.updateIssueFromRequest(Issue, request);
                     Issue.updateBy(updatedBy);
+                    Issue.markAsExisting();
                     return IssueRepository.save(Issue);
                 })
                 .map(Issue -> {
@@ -95,6 +96,7 @@ public class IssueCrudService {
 
                     Issue.setStatus(newStatus);
                     Issue.updateBy(changedBy);
+                    Issue.markAsExisting();
                     return IssueRepository.save(Issue)
                             .doOnNext(saved -> log.info("Изменен статус задачи {}: {} → {}", id, oldStatus, newStatus));
                 })

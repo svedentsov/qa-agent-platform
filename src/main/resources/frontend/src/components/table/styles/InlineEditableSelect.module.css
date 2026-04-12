@@ -27,7 +27,6 @@
   opacity: 0.7;
 }
 
-/* Унифицированный стиль dropdown как в ContextMenu (Table.module.css) */
 .dropdown {
   position: fixed !important;
   background: hsl(var(--card));
@@ -39,7 +38,6 @@
   overflow: hidden;
 }
 
-/* Унифицированный стиль option как menuItem в ContextMenu */
 .option {
   display: flex;
   align-items: center;
@@ -69,7 +67,6 @@
   white-space: nowrap;
 }
 
-/* Цветной индикатор для статуса */
 .colorIndicator {
   width: 10px;
   height: 10px;
@@ -77,14 +74,12 @@
   flex-shrink: 0;
 }
 
-/* Текст для типа и приоритета */
 .optionText {
   font-size: 0.875rem;
   color: hsl(var(--foreground));
   white-space: nowrap;
 }
 
-/* Галочка для выбранного значения */
 .checkmark {
   width: 14px;
   height: 14px;

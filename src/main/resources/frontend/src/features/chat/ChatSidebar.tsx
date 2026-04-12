@@ -7,7 +7,6 @@ import { useStreamingStore } from '../../state/streamingStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatList } from './components/organisms';
 import { SearchInput } from '../../components/SearchInput';
-import { Button } from '../../components/elements';
 import { Tooltip } from '../../components/Tooltip';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
@@ -86,15 +85,14 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         <div className={styles.sectionHeader}>
             <h3 className={styles.sectionTitle}>История чатов</h3>
             <Tooltip content="Новый чат" position="bottom">
-                <Button
+                <button
                     onClick={handleCreateChat}
-                    variant="primary"
-                    icon={<Plus size={20} strokeWidth={2.5} />}
-                    iconOnly
-                    size="medium"
                     aria-label="Создать новый чат"
                     className={styles.addChatButton}
-                />
+                    type="button"
+                >
+                    <Plus size={20} strokeWidth={2.5} />
+                </button>
             </Tooltip>
         </div>
 

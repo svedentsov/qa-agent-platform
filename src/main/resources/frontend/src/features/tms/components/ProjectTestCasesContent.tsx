@@ -31,8 +31,8 @@ const TEST_TABS = [
     { id: 'runs', label: 'Тестовые прогоны' },
     { id: 'plans', label: 'Планы тестирования' },
     { id: 'sources', label: 'Отслеживание' },
-    { id: 'reports', label: 'Отчёты' },
     { id: 'traceability', label: 'Трассировка' },
+    { id: 'reports', label: 'Отчёты' },
 ];
 
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({

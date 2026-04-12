@@ -10,6 +10,7 @@ import {
   TitleCell,
 } from '../../../../components/table';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
+import { InlineEditableRequirementField } from './InlineEditableRequirementField';
 import { naturalSortCompare } from '../../../../utils/formatters';
 import styles from './styles/Traceability.module.css';
 
@@ -62,6 +63,7 @@ interface RequirementsTableProps {
   processingIds?: Set<string>;
   /** Callback при изменении отсортированного списка */
   onSortedRequirementsChange?: (sortedRequirements: RequirementDto[]) => void;
+  onUpdateField?: (requirementId: string, field: 'type' | 'priority' | 'status', value: string) => Promise<void>;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<RequirementDto>[] = [
@@ -96,6 +98,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   detailingIds,
   processingIds,
   onSortedRequirementsChange,
+  onUpdateField,
 }) => {
   const requirementIds = requirements.map(r => r.id);
 
@@ -203,33 +206,48 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
               );
 
             case 'type':
-              return (
+              return onUpdateField ? (
+                <InlineEditableRequirementField
+                  requirementId={req.id}
+                  field="type"
+                  value={req.type}
+                  onUpdate={onUpdateField}
+                />
+              ) : (
                 <span className={styles.typeBadge}>
                   {getRequirementTypeLabel(req.type)}
                 </span>
               );
 
             case 'priority':
-              return (
+              return onUpdateField ? (
+                <InlineEditableRequirementField
+                  requirementId={req.id}
+                  field="priority"
+                  value={req.priority}
+                  onUpdate={onUpdateField}
+                />
+              ) : (
                 <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
                   {getRequirementPriorityLabel(req.priority)}
                 </span>
               );
 
             case 'status':
-              return <RequirementStatusBadge status={req.status} size="small" />;
+              return onUpdateField ? (
+                <InlineEditableRequirementField
+                  requirementId={req.id}
+                  field="status"
+                  value={req.status}
+                  onUpdate={onUpdateField}
+                />
+              ) : (
+                <RequirementStatusBadge status={req.status} size="small" />
+              );
 
             case 'coverage': {
               const coverage = coverageScores[req.id] ?? 0;
-              const fillClass = coverage >= 90 ? styles.full : coverage >= 50 ? styles.partial : styles.low;
-              return (
-                <div className={styles.coverageBar} style={{ width: '60px' }}>
-                  <div
-                    className={`${styles.coverageFill} ${fillClass}`}
-                    style={{ width: `${coverage}%` }}
-                  />
-                </div>
-              );
+              return <span className={styles.coverageValue}>{Math.round(coverage)}%</span>;
             }
 
             case 'links': {
@@ -254,7 +272,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
         },
       };
     });
-  }, [columns, onEdit, coverageScores, linksMap]);
+  }, [columns, onEdit, coverageScores, linksMap, onUpdateField]);
 
   const columnSettings = {
     allColumns: columns,

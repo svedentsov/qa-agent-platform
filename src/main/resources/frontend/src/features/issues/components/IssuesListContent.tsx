@@ -3,17 +3,16 @@ import { useIssuesStore } from '../store/useIssuesStore';
 import { IssuesTableNew } from './IssuesTable';
 import { IssueFilterPanel } from './IssueFilterPanel';
 import { Pagination } from './Pagination';
-import { Loader2, Plus, Copy, Trash2, GitBranch, User } from 'lucide-react';
-import { Heading, SectionHeader, Button } from '../../../components';
+import { Loader2, Plus, Copy, Trash2, GitBranch, User, Table, LayoutGrid } from 'lucide-react';
+import { Heading, SectionHeader, Button, ToggleGroup, ToggleOption } from '../../../components';
 import {
   BulkActionButton,
   DataTableToolbar,
   SearchInput,
-  FilterButton,
-  FilterDropdown,
-  FilterConfig
+  FilterButton
 } from '../../../components/table-toolbar';
 import { useTableSelection } from '../../../components/table';
+import { KanbanBoard } from './Kanban';
 import styles from './IssuesListContent.module.css';
 
 interface IssuesListContentProps {
@@ -27,6 +26,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   onCreateIssue,
   onEditIssue
 }) => {
+  const VIEW_MODE_STORAGE_KEY = 'issues:view-mode';
   const issues = useIssuesStore(state => state.issues);
   const loading = useIssuesStore(state => state.loading);
   const searchFilters = useIssuesStore(state => state.searchFilters);
@@ -38,6 +38,24 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>(() => {
+    if (typeof window === 'undefined') {
+      return 'table';
+    }
+    const savedValue = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+    return savedValue === 'kanban' ? 'kanban' : 'table';
+  });
+
+  const viewModeOptions = useMemo<ToggleOption[]>(() => ([
+    { id: 'table', label: 'Таблица', icon: <Table size={16} />, iconOnly: true },
+    { id: 'kanban', label: 'Kanban', icon: <LayoutGrid size={16} />, iconOnly: true }
+  ]), []);
+
+  const handleViewModeChange = useCallback((mode: string) => {
+    if (mode === 'table' || mode === 'kanban') {
+      setViewMode(mode);
+    }
+  }, []);
 
   // Множественный выбор
   const issueIds = issues?.map(issue => issue.id) || [];
@@ -248,15 +266,23 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
         }
         right={
           <>
+            <FilterButton
+              tooltip="Фильтры"
+              active={showFilters}
+              onClick={() => setShowFilters(!showFilters)}
+            />
             <SearchInput
               placeholder="Поиск задач..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <FilterButton
-              tooltip="Фильтры"
-              active={showFilters}
-              onClick={() => setShowFilters(!showFilters)}
+            <ToggleGroup
+              options={viewModeOptions}
+              activeOption={viewMode}
+              onChange={handleViewModeChange}
+              persistenceKey={VIEW_MODE_STORAGE_KEY}
+              toggleOnActiveClick
+              size="md"
             />
           </>
         }
@@ -314,6 +340,23 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
                 Создать задачу
               </button>
             </div>
+          ) : viewMode === 'kanban' ? (
+            <KanbanBoard
+              onEditIssue={onEditIssue}
+              onCloneIssue={(issueId) => {
+                const issue = (issues || []).find(i => i.id === issueId);
+                if (issue) {
+                  handleCloneIssue(issue);
+                }
+              }}
+              onDeleteIssue={(issueId) => {
+                const issue = (issues || []).find(i => i.id === issueId);
+                if (issue) {
+                  handleDeleteIssue(issue);
+                }
+              }}
+              className={styles.kanbanContainer}
+            />
           ) : (
             <IssuesTableNew
               className={styles.tableWrapper}

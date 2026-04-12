@@ -28,6 +28,8 @@ public enum IssueStatus {
      * Задача закрыта.
      */
     CLOSED,
+    BLOCKED,
+    REJECTED,
 
     /**
      * Задача отложена.

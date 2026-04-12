@@ -108,10 +108,21 @@ public class RequirementService {
     public Mono<RequirementDto> updateRequirement(UUID id, RequirementDto dto, String updatedBy) {
         return requirementRepository.findById(id)
                 .flatMap(requirement -> {
-                    requirement.setTitle(dto.title());
-                    requirement.setDescription(dto.description());
-                    requirement.setType(Requirement.RequirementType.valueOf(dto.type()));
-                    requirement.setPriority(Requirement.RequirementPriority.valueOf(dto.priority()));
+                    if (dto.title() != null) {
+                        requirement.setTitle(dto.title());
+                    }
+                    if (dto.description() != null) {
+                        requirement.setDescription(dto.description());
+                    }
+                    if (dto.type() != null) {
+                        requirement.setType(Requirement.RequirementType.valueOf(dto.type()));
+                    }
+                    if (dto.priority() != null) {
+                        requirement.setPriority(Requirement.RequirementPriority.valueOf(dto.priority()));
+                    }
+                    if (dto.status() != null) {
+                        requirement.setStatus(Requirement.RequirementStatus.valueOf(dto.status()));
+                    }
                     requirement.setUpdatedBy(updatedBy);
                     requirement.setUpdatedAt(OffsetDateTime.now());
                     return requirementRepository.save(requirement);

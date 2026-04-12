@@ -29,6 +29,12 @@ export interface ToggleGroupProps {
     variant?: 'default' | 'pills' | 'underline';
     /** Отключить hover эффект (белый фон) */
     noHover?: boolean;
+    /** Сохранять выбранную опцию в localStorage */
+    persistState?: boolean;
+    /** Ключ для localStorage (если не задан, генерируется автоматически) */
+    persistenceKey?: string;
+    /** Для двух опций: клик по активной кнопке переключает на вторую */
+    toggleOnActiveClick?: boolean;
 }
 
 /**
@@ -58,9 +64,24 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
     size = 'md',
     variant = 'default',
     noHover = false,
+    persistState = true,
+    persistenceKey,
+    toggleOnActiveClick = false,
 }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [highlightKey, setHighlightKey] = useState(0);
+    const hasRestoredRef = useRef(false);
+
+    const storageKey = React.useMemo(() => {
+        if (!persistState) return null;
+        const optionIds = options.map((option) => option.id).join('|');
+        const path = typeof window !== 'undefined' ? window.location.pathname : 'global';
+        return persistenceKey || `toggle-group:${path}:${optionIds}`;
+    }, [persistState, persistenceKey, options]);
+
+    useEffect(() => {
+        hasRestoredRef.current = false;
+    }, [storageKey]);
 
     // Используем хук для подсветки
     const highlightStyle = useSlidingHighlight(
@@ -74,6 +95,90 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
     useEffect(() => {
         setHighlightKey(prev => prev + 1);
     }, [activeOption]);
+
+    // Восстанавливаем состояние из localStorage один раз при маунте/смене ключа
+    useEffect(() => {
+        if (!persistState || !storageKey || typeof window === 'undefined') {
+            return;
+        }
+        if (hasRestoredRef.current) {
+            return;
+        }
+        hasRestoredRef.current = true;
+
+        try {
+            const savedOption = window.localStorage.getItem(storageKey);
+            if (!savedOption) return;
+            const isValidOption = options.some((option) => option.id === savedOption);
+            if (isValidOption && savedOption !== activeOption) {
+                onChange(savedOption);
+            }
+        } catch (error) {
+            console.warn('Failed to restore ToggleGroup state:', error);
+        }
+    }, [persistState, storageKey, options, activeOption, onChange]);
+
+    // Сохраняем текущее состояние в localStorage
+    useEffect(() => {
+        if (!persistState || !storageKey || typeof window === 'undefined') {
+            return;
+        }
+        try {
+            window.localStorage.setItem(storageKey, activeOption);
+        } catch (error) {
+            console.warn('Failed to persist ToggleGroup state:', error);
+        }
+    }, [persistState, storageKey, activeOption]);
+
+    // Поддержка клика по любой области ToggleGroup:
+    // выбираем ближайшую кнопку к месту клика
+    const handleContainerClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        const clickedButton = (event.target as HTMLElement).closest('button[data-highlight-id]');
+        const clickedOptionId = clickedButton?.getAttribute('data-highlight-id');
+
+        if (toggleOnActiveClick && clickedOptionId && clickedOptionId === activeOption && options.length === 2) {
+            const nextOption = options.find((option) => option.id !== activeOption);
+            if (nextOption) {
+                onChange(nextOption.id);
+            }
+            return;
+        }
+
+        if (clickedButton) {
+            return;
+        }
+
+        const container = containerRef.current;
+        if (!container) {
+            return;
+        }
+
+        const buttons = Array.from(
+            container.querySelectorAll<HTMLButtonElement>('button[data-highlight-id]')
+        );
+        if (buttons.length === 0) {
+            return;
+        }
+
+        const clickX = event.clientX;
+        let nearestButton: HTMLButtonElement | null = null;
+        let nearestDistance = Number.POSITIVE_INFINITY;
+
+        buttons.forEach((button) => {
+            const rect = button.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const distance = Math.abs(clickX - centerX);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestButton = button;
+            }
+        });
+
+        const optionId = nearestButton?.dataset.highlightId;
+        if (optionId && optionId !== activeOption) {
+            onChange(optionId);
+        }
+    };
 
     // Определяем классы для варианта и размера
     const variantClass = {
@@ -96,6 +201,7 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
             ref={containerRef}
             className={`${styles.toggleGroup} ${variantClass} ${sizeClass} ${hoverClass} ${className || ''}`}
             role="radiogroup"
+            onClick={handleContainerClick}
         >
             <ToggleHighlight style={highlightStyle} />
             {options.map((option) => (
