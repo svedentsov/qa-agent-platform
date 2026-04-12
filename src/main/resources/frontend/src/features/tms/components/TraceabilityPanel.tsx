@@ -12,16 +12,14 @@ import {
   AlertTriangle,
   Sparkles,
   RefreshCw,
-  X,
   BarChart3,
-  FileSearch,
-  MessageSquare,
   ArrowLeft
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
-import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel, evaluateLinkConfidence, updateLinkConfidence, LinkConfidenceResult } from '../api/traceabilityApi';
+import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel, evaluateLinkConfidence, LinkConfidenceResult } from '../api/traceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
+import { DetailPanel } from '../../../components/containers';
 import { SourceAttachModal } from './SourceAttachModal';
 import styles from './shared/SourceTraceability.module.css';
 
@@ -165,7 +163,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   };
 
   // Группировка связей по типу
-  const groupedLinks = React.useMemo(() => {
+  const groupedLinks = useMemo(() => {
     const groups: Record<string, TraceabilityLinkDto[]> = {};
     links.forEach(link => {
       const type = link.linkType;
@@ -434,7 +432,31 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 
       {/* Detail Panel для отчёта об оценке связи */}
       {selectedSourceForPanel && (
-        <div className={styles.detailPanel}>
+        <DetailPanel
+          className={styles.traceabilityDetailPanel}
+          onClose={() => setSelectedSourceForPanel(null)}
+          actions={
+            <>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => setSelectedSourceForPanel(null)}
+              >
+                <ArrowLeft size={14} />
+                РќР°Р·Р°Рґ
+              </button>
+              {evaluationResults.has(selectedSourceForPanel.id) && (
+                <button 
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
+                  disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                >
+                  <RefreshCw size={14} className={evaluatingLinkId === selectedSourceForPanel.id ? 'animate-spin' : ''} />
+                  РџРµСЂРµРѕС†РµРЅРёС‚СЊ
+                </button>
+              )}
+            </>
+          }
+        >
             <div className={styles.detailPanelHeader}>
               <button
                 className={`${styles.button} ${styles.buttonSecondary}`}
@@ -465,7 +487,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                     ? getSourceSystemLabel(selectedSourceForPanel.document.sourceSystem)
                     : 'Документ'}
                 </span>
-                <span style={{ color: '#6b7280' }}>|</span>
+                <span className={styles.detailMetaSeparator}>|</span>
                 <span>{getLinkTypeLabelRu(selectedSourceForPanel.linkType)}</span>
               </div>
             </div>
@@ -476,16 +498,13 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
               return (
                 <>
                   <div className={styles.detailSection}>
-                    <h3 className={styles.sectionTitle}>
+                    <h3 className={`${styles.sectionTitle} ${styles.detailConfidenceTitle}`}>
                       Уверенность связи: {Math.round(evaluation.confidence * 100)}%
                     </h3>
-                    <div className={styles.confidenceBar} style={{ height: '12px' }}>
+                    <div className={`${styles.confidenceBar} ${styles.detailConfidenceBar}`}>
                       <div
                         className={`${styles.confidenceFill} ${evaluation.confidence >= 0.7 ? styles.confidenceHigh : evaluation.confidence >= 0.4 ? styles.confidenceMedium : styles.confidenceLow}`}
-                        style={{ 
-                          width: `${evaluation.confidence * 100}%`,
-                          backgroundColor: getConfidenceColor(evaluation.confidence)
-                        }}
+                        style={{ width: `${evaluation.confidence * 100}%` }}
                       />
                     </div>
                   </div>
@@ -502,7 +521,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                   {evaluation.reason && (
                     <div className={styles.detailSection}>
                       <h3 className={styles.sectionTitle}>Обоснование</h3>
-                      <p style={{ color: '#374151', lineHeight: 1.6 }}>
+                      <p className={styles.detailReasonText}>
                         {evaluation.reason}
                       </p>
                     </div>
@@ -526,21 +545,15 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
             {/* Если оценка ещё не проведена */}
             {!evaluationResults.has(selectedSourceForPanel.id) && (
               <div className={styles.detailSection}>
-                <div style={{ 
-                  padding: '24px', 
-                  textAlign: 'center', 
-                  background: 'hsl(var(--muted) / 0.3)', 
-                  borderRadius: '8px',
-                }}>
-                  <BarChart3 size={24} style={{ marginBottom: '8px', opacity: 0.5 }} />
-                  <div style={{ color: 'hsl(var(--muted-foreground))', marginBottom: '12px' }}>
+                <div className={styles.detailEmptyState}>
+                  <BarChart3 size={24} className={styles.detailEmptyIcon} />
+                  <div className={styles.detailEmptyText}>
                     Оценка уверенности не проведена
                   </div>
                   <button 
-                    className={`${styles.button} ${styles.buttonPrimary}`}
+                    className={`${styles.button} ${styles.buttonPrimary} ${styles.detailPrimaryAction}`}
                     onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
                     disabled={evaluatingLinkId === selectedSourceForPanel.id}
-                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
                   >
                     {evaluatingLinkId === selectedSourceForPanel.id ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -555,7 +568,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
 
             {/* Действия */}
             <div className={styles.detailSection}>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div className={styles.detailActions}>
                 {selectedSourceForPanel.document?.sourceUrl && (
                   <a
                     href={selectedSourceForPanel.document.sourceUrl}
@@ -569,7 +582,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                 )}
               </div>
             </div>
-          </div>
+          </DetailPanel>
       )}
     </div>
   );

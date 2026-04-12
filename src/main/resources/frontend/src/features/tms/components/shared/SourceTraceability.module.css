@@ -5,6 +5,7 @@
   flex: 1;
   min-height: 100%;
   overflow: hidden;
+  gap: 16px;
 }
 
 .contentArea {
@@ -18,7 +19,7 @@
 }
 
 .contentArea.withPanel {
-  border-right: 1px solid hsl(var(--border-subtle));
+  padding-right: 0;
 }
 
 .panel {
@@ -918,28 +919,10 @@
 }
 
 /* Detail Panel Styles */
-.detailPanel {
-  width: 420px;
-  min-width: 320px;
-  max-width: 50vw;
-  background: hsl(var(--card));
-  border-left: 1px solid hsl(var(--border-subtle));
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: 0 1.5rem 1.5rem;
-  animation: slideIn 0.3s ease;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.traceabilityDetailPanel {
+  min-width: 340px;
+  max-width: 520px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.06);
 }
 
 .detailPanelHeader {
@@ -947,14 +930,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin-bottom: 1rem;
-  padding-top: 1rem;
+  margin-bottom: 1.25rem;
+  padding-top: 1.25rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
-  padding-bottom: 1rem;
+  padding-bottom: 0.9rem;
+}
+
+.traceabilityDetailPanel .detailPanelHeader {
+  display: none;
 }
 
 .detailHeader {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .detailTitle {
@@ -966,8 +953,16 @@
 
 .detailMeta {
   display: flex;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
+  align-items: center;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+}
+
+.detailMetaSeparator {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.7;
 }
 
 .detailSection {
@@ -1024,6 +1019,49 @@
 
 .buttonDanger:hover {
   background: #dc2626;
+}
+
+.detailConfidenceTitle {
+  margin-bottom: 10px;
+}
+
+.detailConfidenceBar {
+  height: 10px;
+  border-radius: 999px;
+}
+
+.detailReasonText {
+  margin: 0;
+  color: hsl(var(--foreground));
+  line-height: 1.6;
+}
+
+.detailEmptyState {
+  padding: 24px;
+  text-align: center;
+  background: hsl(var(--muted) / 0.3);
+  border-radius: 10px;
+}
+
+.detailEmptyIcon {
+  margin-bottom: 8px;
+  opacity: 0.5;
+}
+
+.detailEmptyText {
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 12px;
+}
+
+.detailPrimaryAction {
+  width: 100%;
+  justify-content: center;
+}
+
+.detailActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 /* Confidence bar variants */
@@ -1085,4 +1123,18 @@
 
 .evidenceQuote::after {
   content: none;
+}
+
+@media (max-width: 1200px) {
+  .content {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .traceabilityDetailPanel {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+  }
 }

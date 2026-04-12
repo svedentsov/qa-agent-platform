@@ -141,7 +141,15 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
         render: (issue: IssueResponse) => {
           switch (col.key) {
             case 'key':
-              return <span className="text-sm font-mono text-muted-foreground">{issue.key}</span>;
+              return (
+                <a
+                  href={`/issues/${issue.id}`}
+                  className={styles.linkButton}
+                  title={issue.key}
+                >
+                  {issue.key}
+                </a>
+              );
 
             case 'title':
               return (
@@ -149,7 +157,6 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
                   title={issue.title}
                   href={`/issues/${issue.id}`}
                   tags={issue.labels?.map(l => l.name)}
-                  onClick={() => onEdit(issue)}
                   onMiddleClick={() => window.open(`/issues/${issue.id}`, '_blank')}
                 />
               );
@@ -209,7 +216,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
         },
       };
     });
-  }, [columns, onEdit, handleFieldUpdate]);
+  }, [columns, handleFieldUpdate]);
 
   const handleEdit = useCallback((issue: IssueResponse) => {
     onEdit(issue);

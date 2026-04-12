@@ -700,6 +700,25 @@
   text-decoration: underline;
 }
 
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-family: var(--font-family-mono);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.linkButton:hover {
+  color: hsl(var(--primary));
+}
+
 .titleLink.detailing {
   color: hsl(var(--muted-foreground));
 }

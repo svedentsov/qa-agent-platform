@@ -1,18 +1,19 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useIssuesStore } from '../store/useIssuesStore';
-import { IssuesTableNew } from './IssuesTable';
-import { IssueFilterPanel } from './IssueFilterPanel';
-import { Pagination } from './Pagination';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Plus, Copy, Trash2, GitBranch, User, Table, LayoutGrid } from 'lucide-react';
 import { Heading, SectionHeader, Button, ToggleGroup, ToggleOption } from '../../../components';
+import { useTableSelection } from '../../../components/table';
 import {
   BulkActionButton,
   DataTableToolbar,
   SearchInput,
   FilterButton
 } from '../../../components/table-toolbar';
-import { useTableSelection } from '../../../components/table';
+import { IssueFilterPanel } from './IssueFilterPanel';
+import { IssuesTableNew } from './IssuesTable';
+import { Pagination } from './Pagination';
 import { KanbanBoard } from './Kanban';
+import { IssueResponse } from '../types';
+import { useIssuesStore } from '../store/useIssuesStore';
 import styles from './IssuesListContent.module.css';
 
 interface IssuesListContentProps {
@@ -32,9 +33,12 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   const searchFilters = useIssuesStore(state => state.searchFilters);
   const totalElements = useIssuesStore(state => state.totalElements);
   const searchIssues = useIssuesStore(state => state.searchIssues);
-  const fetchIssuesByProject = useIssuesStore(state => state.fetchIssuesByProject);
   const deleteIssue = useIssuesStore(state => state.deleteIssue);
   const cloneIssue = useIssuesStore(state => state.cloneIssue);
+  const bulkCloneIssues = useIssuesStore(state => state.bulkCloneIssues);
+  const bulkDeleteIssues = useIssuesStore(state => state.bulkDeleteIssues);
+  const bulkUpdateStatus = useIssuesStore(state => state.bulkUpdateStatus);
+  const bulkUpdateAssignee = useIssuesStore(state => state.bulkUpdateAssignee);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -57,22 +61,20 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     }
   }, []);
 
-  // Множественный выбор
   const issueIds = issues?.map(issue => issue.id) || [];
   const {
-    selectedIds, clearSelection, isAllSelected, isIndeterminate,
-    selectAll, selectRow, setSelectedIds,
+    selectedIds,
+    clearSelection,
+    isAllSelected,
+    isIndeterminate,
+    selectAll,
+    selectRow,
+    setSelectedIds,
   } = useTableSelection(issueIds);
-
   const selectedCount = selectedIds.size;
 
-
-  // Ref для отслеживания загрузки и предыдущего projectId
   const hasLoadedOnceRef = useRef(false);
   const prevProjectIdRef = useRef<string | null>(null);
-
-  // Массовые операции
-  const bulkCloneIssues = useIssuesStore(state => state.bulkCloneIssues);
 
   const handleCloneSelected = useCallback(async () => {
     if (selectedCount === 0) return;
@@ -80,24 +82,18 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkCloneIssues(Array.from(selectedIds));
       clearSelection();
     } catch (err) {
-      console.error('Ошибка массового клонирования:', err);
+      console.error('Error cloning selected issues:', err);
     }
   }, [selectedCount, selectedIds, bulkCloneIssues, clearSelection]);
 
-  const bulkDeleteIssues = useIssuesStore(state => state.bulkDeleteIssues);
-  const bulkUpdateStatus = useIssuesStore(state => state.bulkUpdateStatus);
-  const bulkUpdateAssignee = useIssuesStore(state => state.bulkUpdateAssignee);
-
   const handleDeleteSelected = useCallback(async () => {
     if (selectedCount === 0) return;
-    if (!confirm(`Удалить ${selectedCount} выбранных задач?`)) {
-      return;
-    }
+    if (!confirm(`Удалить ${selectedCount} выбранных задач?`)) return;
     try {
       await bulkDeleteIssues(Array.from(selectedIds));
       clearSelection();
     } catch (err) {
-      console.error('Ошибка массового удаления:', err);
+      console.error('Error deleting selected issues:', err);
     }
   }, [selectedCount, selectedIds, bulkDeleteIssues, clearSelection]);
 
@@ -109,7 +105,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkUpdateStatus(Array.from(selectedIds), newStatus);
       clearSelection();
     } catch (err) {
-      console.error('Ошибка изменения статуса:', err);
+      console.error('Error updating status:', err);
     }
   }, [selectedCount, selectedIds, bulkUpdateStatus, clearSelection]);
 
@@ -121,58 +117,50 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkUpdateAssignee(Array.from(selectedIds), assigneeId || null);
       clearSelection();
     } catch (err) {
-      console.error('Ошибка назначения исполнителя:', err);
+      console.error('Error updating assignee:', err);
     }
   }, [selectedCount, selectedIds, bulkUpdateAssignee, clearSelection]);
 
-  // Обработчики для таблицы
-  const handleEditIssue = useCallback((issue: any) => {
+  const handleEditIssue = useCallback((issue: IssueResponse) => {
     onEditIssue(issue.id);
   }, [onEditIssue]);
 
-  const handleCloneIssue = useCallback(async (issue: any) => {
+  const handleCloneIssue = useCallback(async (issue: IssueResponse) => {
     try {
       await cloneIssue(issue.id);
     } catch (err) {
-      console.error('Ошибка клонирования:', err);
+      console.error('Error cloning issue:', err);
     }
   }, [cloneIssue]);
 
-  const handleDeleteIssue = useCallback(async (issue: any) => {
-    if (!confirm(`Удалить задачу "${issue.title}"?`)) {
-      return;
-    }
+  const handleDeleteIssue = useCallback(async (issue: IssueResponse) => {
+    if (!confirm(`Удалить задачу "${issue.title}"?`)) return;
     try {
       await deleteIssue(issue.id);
     } catch (err) {
-      console.error('Ошибка удаления:', err);
+      console.error('Error deleting issue:', err);
     }
   }, [deleteIssue]);
 
-  const handleBulkClone = useCallback((issues: any[]) => {
-    // TODO: Реализовать массовое клонирование из контекстного меню
+  const handleBulkClone = useCallback((_issues: IssueResponse[]) => {
+    // TODO: bulk clone from context menu
   }, []);
 
-  const handleBulkDelete = useCallback(async (issues: any[]) => {
-    if ((issues?.length ?? 0) === 0) return;
-    if (!confirm(`Удалить ${issues?.length ?? 0} выбранных задач?`)) {
-      return;
-    }
+  const handleBulkDelete = useCallback(async (bulkIssues: IssueResponse[]) => {
+    if ((bulkIssues?.length ?? 0) === 0) return;
+    if (!confirm(`Удалить ${bulkIssues.length} выбранных задач?`)) return;
     try {
-      await bulkDeleteIssues(issues?.map(i => i.id) || []);
+      await bulkDeleteIssues(bulkIssues.map(i => i.id));
     } catch (err) {
-      console.error('Ошибка массового удаления:', err);
+      console.error('Error bulk deleting issues:', err);
     }
   }, [bulkDeleteIssues]);
 
   useEffect(() => {
-    if (!projectId) {
-      return;
-    }
+    if (!projectId) return;
 
     const isProjectChange = prevProjectIdRef.current !== projectId;
     prevProjectIdRef.current = projectId;
-
     if (isProjectChange) {
       hasLoadedOnceRef.current = false;
     }
@@ -186,25 +174,13 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
         });
         hasLoadedOnceRef.current = true;
       } catch (err) {
-        console.error('Ошибка загрузки задач:', err);
+        console.error('Error loading issues:', err);
       }
     };
 
     const timer = setTimeout(doFetch, searchQuery ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [projectId, searchQuery, searchFilters]);
-
-  const handleSearch = (query: string) => {
-    if (!projectId) {
-      return;
-    }
-
-    searchIssues({
-      ...searchFilters,
-      projectId,
-      searchText: query
-    });
-  };
+  }, [projectId, searchQuery, searchFilters, searchIssues]);
 
   const totalIssues = issues?.length ?? 0;
   const hasData = totalIssues > 0;
@@ -213,111 +189,100 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   return (
     <div className={styles.container}>
-      {/* Page Header */}
       <SectionHeader
         isPageHeader
         title={<><Heading level={2} className={styles.pageTitle}>Задачи</Heading></>}
-        actions={
-          <Button
-            variant="primary"
-            icon={<Plus size={16} />}
-            onClick={onCreateIssue}
-          >
+        actions={(
+          <Button variant="primary" icon={<Plus size={16} />} onClick={onCreateIssue}>
             Создать задачу
           </Button>
-        }
+        )}
       />
 
-      {/* DataTable Toolbar - всегда рендерим, скрываем при пустоте */}
-      <DataTableToolbar
-        visible={totalIssues > 0}
-        left={
-          <>
-            <BulkActionButton
-              icon={<Copy size={18} />}
-              selectedCount={selectedCount}
-              tooltipWithSelection="Клонировать {count} выбранных"
-              tooltipWithoutSelection="Выберите задачи для клонирования"
-              onClick={handleCloneSelected}
-            />
-            <BulkActionButton
-              icon={<Trash2 size={18} />}
-              variant="danger"
-              selectedCount={selectedCount}
-              tooltipWithSelection="Удалить {count} выбранных"
-              tooltipWithoutSelection="Выберите задачи для удаления"
-              onClick={handleDeleteSelected}
-            />
-            <BulkActionButton
-              icon={<GitBranch size={18} />}
-              selectedCount={selectedCount}
-              tooltipWithSelection="Изменить статус для {count} выбранных"
-              tooltipWithoutSelection="Выберите задачи для изменения статуса"
-              onClick={handleChangeStatusSelected}
-            />
-            <BulkActionButton
-              icon={<User size={18} />}
-              selectedCount={selectedCount}
-              tooltipWithSelection="Назначить исполнителя для {count} выбранных"
-              tooltipWithoutSelection="Выберите задачи для назначения исполнителя"
-              onClick={handleChangeAssigneeSelected}
-            />
-          </>
-        }
-        right={
-          <>
-            <FilterButton
-              tooltip="Фильтры"
-              active={showFilters}
-              onClick={() => setShowFilters(!showFilters)}
-            />
-            <SearchInput
-              placeholder="Поиск задач..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <ToggleGroup
-              options={viewModeOptions}
-              activeOption={viewMode}
-              onChange={handleViewModeChange}
-              persistenceKey={VIEW_MODE_STORAGE_KEY}
-              toggleOnActiveClick
-              size="md"
-            />
-          </>
-        }
-      />
-
-      {showFilters && (
-        <IssueFilterPanel
-          filters={searchFilters}
-          onFiltersChange={(newFilters) => {
-            if (!projectId) {
-              return;
-            }
-
-            searchIssues({
-              ...searchFilters,
-              ...newFilters,
-              projectId,
-              page: 0
-            });
-          }}
-          onClear={() => {
-            if (!projectId) {
-              return;
-            }
-
-            searchIssues({
-              projectId,
-              page: 0,
-              size: searchFilters.size
-            });
-          }}
-        />
-      )}
-
+      <div className={styles.contentLayout}>
         <div className={styles.content}>
+          <DataTableToolbar
+            visible={totalIssues > 0}
+            left={(
+              <>
+                <BulkActionButton
+                  icon={<Copy size={18} />}
+                  selectedCount={selectedCount}
+                  tooltipWithSelection="Клонировать {count} выбранных"
+                  tooltipWithoutSelection="Выберите задачи для клонирования"
+                  onClick={handleCloneSelected}
+                />
+                <BulkActionButton
+                  icon={<Trash2 size={18} />}
+                  variant="danger"
+                  selectedCount={selectedCount}
+                  tooltipWithSelection="Удалить {count} выбранных"
+                  tooltipWithoutSelection="Выберите задачи для удаления"
+                  onClick={handleDeleteSelected}
+                />
+                <BulkActionButton
+                  icon={<GitBranch size={18} />}
+                  selectedCount={selectedCount}
+                  tooltipWithSelection="Изменить статус для {count} выбранных"
+                  tooltipWithoutSelection="Выберите задачи для изменения статуса"
+                  onClick={handleChangeStatusSelected}
+                />
+                <BulkActionButton
+                  icon={<User size={18} />}
+                  selectedCount={selectedCount}
+                  tooltipWithSelection="Назначить исполнителя для {count} выбранных"
+                  tooltipWithoutSelection="Выберите задачи для назначения исполнителя"
+                  onClick={handleChangeAssigneeSelected}
+                />
+              </>
+            )}
+            right={(
+              <>
+                <FilterButton
+                  tooltip="Фильтры"
+                  active={showFilters}
+                  onClick={() => setShowFilters(!showFilters)}
+                />
+                <SearchInput
+                  placeholder="Поиск задач..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <ToggleGroup
+                  options={viewModeOptions}
+                  activeOption={viewMode}
+                  onChange={handleViewModeChange}
+                  persistenceKey={VIEW_MODE_STORAGE_KEY}
+                  toggleOnActiveClick
+                  size="md"
+                />
+              </>
+            )}
+          />
+
+          {showFilters && (
+            <IssueFilterPanel
+              filters={searchFilters}
+              onFiltersChange={(newFilters) => {
+                if (!projectId) return;
+                searchIssues({
+                  ...searchFilters,
+                  ...newFilters,
+                  projectId,
+                  page: 0
+                });
+              }}
+              onClear={() => {
+                if (!projectId) return;
+                searchIssues({
+                  projectId,
+                  page: 0,
+                  size: searchFilters.size
+                });
+              }}
+            />
+          )}
+
           {showLoader ? (
             <div className={styles.loadingContainer}>
               <Loader2 className={styles.spinner} size={32} />
@@ -332,10 +297,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
             <div className={styles.emptyState}>
               <h3>В этом проекте нет задач</h3>
               <p>Создайте первую задачу, чтобы начать работу.</p>
-              <button
-                className={styles.createButton}
-                onClick={onCreateIssue}
-              >
+              <button className={styles.createButton} onClick={onCreateIssue}>
                 <Plus size={16} />
                 Создать задачу
               </button>
@@ -345,15 +307,11 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               onEditIssue={onEditIssue}
               onCloneIssue={(issueId) => {
                 const issue = (issues || []).find(i => i.id === issueId);
-                if (issue) {
-                  handleCloneIssue(issue);
-                }
+                if (issue) handleCloneIssue(issue);
               }}
               onDeleteIssue={(issueId) => {
                 const issue = (issues || []).find(i => i.id === issueId);
-                if (issue) {
-                  handleDeleteIssue(issue);
-                }
+                if (issue) handleDeleteIssue(issue);
               }}
               className={styles.kanbanContainer}
             />
@@ -375,19 +333,21 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
             />
           )}
 
-        {projectId && totalElements > 0 && (
-          <Pagination
-            currentPage={searchFilters.page || 0}
-            totalPages={Math.ceil(totalElements / (searchFilters.size || 20))}
-            totalElements={totalElements}
-            pageSize={searchFilters.size || 20}
-            onPageChange={(page) => searchIssues({
-              ...searchFilters,
-              projectId,
-              page
-            })}
-          />
-        )}
+          {projectId && totalElements > 0 && (
+            <Pagination
+              currentPage={searchFilters.page || 0}
+              totalPages={Math.ceil(totalElements / (searchFilters.size || 20))}
+              totalElements={totalElements}
+              pageSize={searchFilters.size || 20}
+              onPageChange={(page) => searchIssues({
+                ...searchFilters,
+                projectId,
+                page
+              })}
+            />
+          )}
+        </div>
+
       </div>
     </div>
   );
