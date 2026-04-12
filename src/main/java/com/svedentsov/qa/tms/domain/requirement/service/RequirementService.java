@@ -150,7 +150,12 @@ public class RequirementService {
             String documentContent,
             Requirement.SourceType sourceType,
             UUID sourceId,
-            String sourceReference) {
+            String sourceReference,
+            Float confidenceThreshold,
+            String extractionMode,
+            List<String> types,
+            String priority,
+            Integer maxRequirements) {
 
         log.info("[EXTRACT_REQUIREMENTS] Начало извлечения требований: projectId={}, documentTitle={}, sourceType={}, contentLength={} символов",
                 projectId, documentTitle, sourceType, documentContent != null ? documentContent.length() : 0);
@@ -165,6 +170,20 @@ public class RequirementService {
             payload.put(TmsRequirementExtractorAgent.SOURCE_ID_KEY, sourceId.toString());
         }
         payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
+        if (confidenceThreshold != null) {
+            payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
+        }
+        payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
+                extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
+        if (types != null && !types.isEmpty()) {
+            payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
+        }
+        if (priority != null && !priority.isBlank()) {
+            payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
+        }
+        if (maxRequirements != null && maxRequirements > 0) {
+            payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
+        }
 
         AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
 
@@ -277,7 +296,13 @@ public class RequirementService {
             Requirement.SourceType sourceType,
             UUID sourceId,
             String sourceReference,
-            Float confidenceThreshold) {
+            Float confidenceThreshold,
+            String extractionMode,
+            List<String> types,
+            String priority,
+            Integer maxRequirements) {
+        log.info("[EXTRACT_AND_MATCH] Начало: projectId={}, documentTitle={}, sourceType={}, extractionMode={}, confidenceThreshold={}, priority={}, maxRequirements={}, types={}",
+                projectId, documentTitle, sourceType, extractionMode, confidenceThreshold, priority, maxRequirements, types);
 
         Map<String, Object> payload = new HashMap<>();
         payload.put(TmsRequirementExtractorAgent.MODE_KEY, "EXTRACT_AND_MATCH");
@@ -291,6 +316,17 @@ public class RequirementService {
         payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
         if (confidenceThreshold != null) {
             payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
+        }
+        payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
+                extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
+        if (types != null && !types.isEmpty()) {
+            payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
+        }
+        if (priority != null && !priority.isBlank()) {
+            payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
+        }
+        if (maxRequirements != null && maxRequirements > 0) {
+            payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
         }
 
         AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);

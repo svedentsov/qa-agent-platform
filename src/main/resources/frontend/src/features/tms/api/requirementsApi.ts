@@ -150,6 +150,10 @@ export interface ExtractRequest {
   sourceId?: string;
   sourceReference?: string;
   confidenceThreshold?: number;
+  extractionMode?: 'STRICT' | 'BALANCED' | 'MAX_COVERAGE';
+  types?: RequirementType[];
+  priority?: RequirementPriority;
+  maxRequirements?: number;
 }
 
 export interface MatchRequest {

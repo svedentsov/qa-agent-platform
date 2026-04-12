@@ -59,6 +59,11 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         Map<String, Object> templateParams = new HashMap<>();
         templateParams.put("documentTitle", context.documentTitle());
         templateParams.put("documentContent", context.documentContent());
+        templateParams.put("extractionMode", context.extractionMode());
+        templateParams.put("modeInstructions", buildModeInstructions(context.extractionMode()));
+        templateParams.put("requestedTypes", context.types() == null ? List.of() : context.types());
+        templateParams.put("requestedPriority", context.priority());
+        templateParams.put("requestedMaxRequirements", context.maxRequirements());
 
         long startTime = System.currentTimeMillis();
 
@@ -133,10 +138,19 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                 )));
             }
 
-            // Преобразуем в RequirementItem с валидацией
+            Set<String> allowedTypes = normalizeTypes(context.types());
+            String forcedPriority = normalizePriority(context.priority());
+            int maxRequirements = context.maxRequirements() != null && context.maxRequirements() > 0
+                    ? context.maxRequirements()
+                    : Integer.MAX_VALUE;
+
+            // Преобразуем в RequirementItem с валидацией и применяем пользовательские параметры
             List<RequirementPersistenceService.RequirementItem> items = requirementsData.stream()
                     .map(this::createRequirementItem)
                     .filter(Objects::nonNull)
+                    .filter(item -> allowedTypes.isEmpty() || allowedTypes.contains(normalizeType(item.type())))
+                    .map(item -> applyPriority(item, forcedPriority))
+                    .limit(maxRequirements)
                     .toList();
 
             log.info("Создано {} валидных требований для сохранения", items.size());
@@ -319,6 +333,64 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         return 0.7f;
     }
 
+    private String buildModeInstructions(String extractionMode) {
+        String mode = extractionMode != null ? extractionMode.toUpperCase(Locale.ROOT) : "BALANCED";
+        return switch (mode) {
+            case "STRICT" ->
+                    "РЕЖИМ STRICT: извлекай только явно сформулированные требования. " +
+                    "Не выводи подразумеваемые требования. " +
+                    "Объединяй похожие формулировки в одно атомарное требование. " +
+                    "Используй confidence преимущественно 0.85-1.0.";
+            case "MAX_COVERAGE" ->
+                    "РЕЖИМ MAX_COVERAGE: извлекай как явные, так и обоснованно подразумеваемые требования. " +
+                    "Сохраняй полноту покрытия, но не создавай явные дубликаты. " +
+                    "Для менее явных требований используй confidence 0.55-0.8 и отмечай sourceSnippet.";
+            default ->
+                    "РЕЖИМ BALANCED: соблюдай баланс полноты и точности. " +
+                    "Извлекай явные требования и только ключевые подразумеваемые, если они хорошо обоснованы. " +
+                    "Избегай шумовых и дублирующих формулировок.";
+        };
+    }
+
+    private Set<String> normalizeTypes(List<String> types) {
+        if (types == null || types.isEmpty()) {
+            return Set.of();
+        }
+        return types.stream()
+                .filter(Objects::nonNull)
+                .map(this::normalizeType)
+                .filter(s -> !s.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private String normalizeType(String type) {
+        return type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizePriority(String priority) {
+        if (priority == null || priority.isBlank()) {
+            return null;
+        }
+        String value = priority.trim().toUpperCase(Locale.ROOT);
+        return "AUTO".equals(value) ? null : value;
+    }
+
+    private RequirementPersistenceService.RequirementItem applyPriority(
+            RequirementPersistenceService.RequirementItem item,
+            String forcedPriority) {
+        if (forcedPriority == null) {
+            return item;
+        }
+        return RequirementPersistenceService.RequirementItem.full(
+                item.title(),
+                item.description(),
+                item.type(),
+                forcedPriority,
+                parseConfidence(item.confidence()),
+                item.sourceSnippet()
+        );
+    }
+
     // ==================== Context ====================
 
     public record Context(
@@ -327,7 +399,11 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             String documentContent,
             Requirement.SourceType sourceType,
             UUID sourceId,
-            String sourceReference
+            String sourceReference,
+            String extractionMode,
+            List<String> types,
+            String priority,
+            Integer maxRequirements
     ) {
         @SuppressWarnings("unchecked")
         public static Context fromMap(Map<String, Object> map) {
@@ -342,7 +418,43 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                     ? UUID.fromString((String) map.get("sourceId"))
                     : null;
             String sourceReference = (String) map.get("sourceReference");
-            return new Context(projectId, documentTitle, documentContent, sourceType, sourceId, sourceReference);
+            String extractionMode = (String) map.getOrDefault("extractionMode", "BALANCED");
+
+            List<String> types = List.of();
+            Object typesRaw = map.get("types");
+            if (typesRaw instanceof List<?> list) {
+                types = list.stream()
+                        .filter(Objects::nonNull)
+                        .map(Object::toString)
+                        .toList();
+            }
+
+            String priority = (String) map.get("priority");
+
+            Integer maxRequirements = null;
+            Object maxRaw = map.get("maxRequirements");
+            if (maxRaw instanceof Number number) {
+                maxRequirements = number.intValue();
+            } else if (maxRaw instanceof String str && !str.isBlank()) {
+                try {
+                    maxRequirements = Integer.parseInt(str.trim());
+                } catch (NumberFormatException ignored) {
+                    maxRequirements = null;
+                }
+            }
+
+            return new Context(
+                    projectId,
+                    documentTitle,
+                    documentContent,
+                    sourceType,
+                    sourceId,
+                    sourceReference,
+                    extractionMode,
+                    types,
+                    priority,
+                    maxRequirements
+            );
         }
     }
 }

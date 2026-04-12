@@ -179,3 +179,117 @@
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
 }
+
+.settingsGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  background: hsl(var(--background));
+}
+
+.settingTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  margin-bottom: 8px;
+}
+
+.modeOptions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.modeOption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.modeOption:hover {
+  border-color: hsl(var(--primary) / 0.55);
+  background: hsl(var(--accent));
+}
+
+.modeOptionActive {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.08);
+}
+
+.modeLabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modeDesc {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.countSlider {
+  width: 100%;
+  margin: 4px 0 0;
+}
+
+.countLabels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.switchRow {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.switchContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.switchTitle {
+  font-size: 13px;
+  color: hsl(var(--foreground));
+}
+
+.switchHint {
+  font-size: 12px;
+  color: hsl(var(--muted-foreground));
+}
+
+.typeOptionsInline {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.typeCheckItem {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 8px;
+  font-size: 13px;
+}

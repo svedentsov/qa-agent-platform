@@ -97,13 +97,25 @@ public class RequirementController {
     @Operation(summary = "Извлечь требования из текста документа с помощью AI")
     public Mono<AgentResult> extractRequirements(
             @RequestBody ExtractRequest request) {
+        log.info("[REQUIREMENTS_IMPORT] strategy=EXTRACT_ONLY projectId={} sourceType={} extractionMode={} priority={} maxRequirements={} types={}",
+                request.projectId(),
+                request.sourceType() != null ? request.sourceType() : Requirement.SourceType.MANUAL,
+                request.extractionMode(),
+                request.priority(),
+                request.maxRequirements(),
+                request.types());
         return requirementService.extractRequirements(
                 request.projectId(),
                 request.documentTitle(),
                 request.documentContent(),
                 request.sourceType() != null ? request.sourceType() : Requirement.SourceType.MANUAL,
                 request.sourceId(),
-                request.sourceReference()
+                request.sourceReference(),
+                request.confidenceThreshold(),
+                request.extractionMode(),
+                request.types(),
+                request.priority(),
+                request.maxRequirements()
         );
     }
 
@@ -127,7 +139,12 @@ public class RequirementController {
                             content,
                             Requirement.SourceType.FILE,
                             sourceId != null ? UUID.fromString(sourceId) : null,
-                            filename
+                            filename,
+                            null,
+                            "BALANCED",
+                            null,
+                            null,
+                            null
                     ));
         });
     }
@@ -186,6 +203,14 @@ public class RequirementController {
     @Operation(summary = "Полный цикл: извлечь требования и сопоставить с тест-кейсами")
     public Mono<AgentResult> extractAndMatch(
             @RequestBody ExtractRequest request) {
+        log.info("[REQUIREMENTS_IMPORT] strategy=EXTRACT_AND_MATCH projectId={} sourceType={} extractionMode={} confidenceThreshold={} priority={} maxRequirements={} types={}",
+                request.projectId(),
+                request.sourceType() != null ? request.sourceType() : Requirement.SourceType.MANUAL,
+                request.extractionMode(),
+                request.confidenceThreshold(),
+                request.priority(),
+                request.maxRequirements(),
+                request.types());
         return requirementService.extractAndMatch(
                 request.projectId(),
                 request.documentTitle(),
@@ -193,7 +218,11 @@ public class RequirementController {
                 request.sourceType() != null ? request.sourceType() : Requirement.SourceType.MANUAL,
                 request.sourceId(),
                 request.sourceReference(),
-                request.confidenceThreshold()
+                request.confidenceThreshold(),
+                request.extractionMode(),
+                request.types(),
+                request.priority(),
+                request.maxRequirements()
         );
     }
 
@@ -277,7 +306,11 @@ public class RequirementController {
             Requirement.SourceType sourceType,
             UUID sourceId,
             String sourceReference,
-            Float confidenceThreshold
+            Float confidenceThreshold,
+            String extractionMode,
+            List<String> types,
+            String priority,
+            Integer maxRequirements
     ) {
     }
 

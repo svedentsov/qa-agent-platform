@@ -16,6 +16,8 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
     Flux<TestCase> findAllByProjectIdOrderByCreatedAtDesc(UUID projectId);
 
+    Flux<TestCase> findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(UUID projectId, TestCaseStatus status);
+
     Flux<TestCase> findAllByChecklistDraftIdOrderByCreatedAtAsc(UUID draftId);
 
     Mono<Long> countByProjectIdAndStatus(UUID projectId, TestCaseStatus status);

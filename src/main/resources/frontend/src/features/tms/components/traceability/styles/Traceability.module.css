@@ -520,3 +520,419 @@
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
 }
+
+/* ==================== Link Editor Modal ==================== */
+
+.linkEditorModal {
+  background: var(--color-white, #ffffff);
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.modalHeader h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-gray-900, #111827);
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--color-gray-500, #6b7280);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.closeButton:hover {
+  background: var(--color-gray-100, #f3f4f6);
+  color: var(--color-gray-700, #374151);
+}
+
+.modalBody {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modalContent {
+  padding: 16px 20px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid hsl(var(--border-subtle));
+}
+
+/* ==================== Form Styles ==================== */
+
+.formGroup {
+  margin-bottom: 16px;
+}
+
+.formLabel {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-gray-700, #374151);
+  margin-bottom: 6px;
+}
+
+.required {
+  color: var(--color-danger, #ef4444);
+}
+
+.formInput {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: 6px;
+  background: var(--color-white, #ffffff);
+  color: var(--color-gray-900, #111827);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.formInput:focus {
+  outline: none;
+  border-color: var(--color-primary, #3b82f6);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.formInput::placeholder {
+  color: var(--color-gray-400, #9ca3af);
+}
+
+.formTextarea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: 6px;
+  background: var(--color-white, #ffffff);
+  color: var(--color-gray-900, #111827);
+  resize: vertical;
+  min-height: 100px;
+  font-family: inherit;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.formTextarea:focus {
+  outline: none;
+  border-color: var(--color-primary, #3b82f6);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.formTextarea::placeholder {
+  color: var(--color-gray-400, #9ca3af);
+}
+
+.inputError {
+  border-color: var(--color-danger, #ef4444) !important;
+}
+
+.inputError:focus {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+}
+
+.errorMessage {
+  display: block;
+  font-size: 12px;
+  color: var(--color-danger, #ef4444);
+  margin-top: 4px;
+}
+
+.charCount {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  color: var(--color-gray-400, #9ca3af);
+  margin-top: 4px;
+}
+
+.submitError {
+  padding: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: var(--color-danger, #ef4444);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.formRow {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.selectField {
+  flex: 1;
+}
+
+.selectField label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-gray-700, #374151);
+  margin-bottom: 6px;
+}
+
+.selectField select {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: 6px;
+  background: var(--color-white, #ffffff);
+  color: var(--color-gray-900, #111827);
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.selectField select:focus {
+  outline: none;
+  border-color: var(--color-primary, #3b82f6);
+}
+
+/* ==================== Link Editor Specific ==================== */
+
+.requirementInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--color-gray-50, #f9fafb);
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.requirementLabel {
+  font-size: 13px;
+  color: var(--color-gray-500, #6b7280);
+}
+
+.requirementTitle {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-gray-900, #111827);
+}
+
+.section {
+  margin-bottom: 24px;
+}
+
+.section h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-gray-900, #111827);
+  margin: 0 0 12px 0;
+}
+
+.linksList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linkItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--color-gray-50, #f9fafb);
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 6px;
+}
+
+.linkInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.linkIcon {
+  color: var(--color-primary, #3b82f6);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.linkDetails {
+  flex: 1;
+  min-width: 0;
+}
+
+.testCaseTitle {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-gray-900, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.linkType {
+  font-size: 12px;
+  color: var(--color-gray-600, #4b5563);
+  background: var(--color-gray-100, #f3f4f6);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.confidence {
+  font-size: 12px;
+  color: var(--color-gray-500, #6b7280);
+}
+
+.aiBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7c3aed;
+  background: #ede9fe;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.deleteButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--color-gray-400, #9ca3af);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.deleteButton:hover {
+  background: #fee2e2;
+  color: var(--color-danger, #ef4444);
+}
+
+.deleteButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.searchField {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-gray-400, #9ca3af);
+}
+
+.searchField input {
+  width: 100%;
+  padding: 10px 12px 10px 38px;
+  font-size: 14px;
+  border: 1px solid var(--color-gray-300, #d1d5db);
+  border-radius: 6px;
+  background: var(--color-white, #ffffff);
+  color: var(--color-gray-900, #111827);
+  box-sizing: border-box;
+}
+
+.searchField input:focus {
+  outline: none;
+  border-color: var(--color-primary, #3b82f6);
+}
+
+.searchField input::placeholder {
+  color: var(--color-gray-400, #9ca3af);
+}
+
+.createButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-white, #ffffff);
+  background: var(--color-primary, #3b82f6);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.createButton:hover:not(:disabled) {
+  background: var(--color-primary-dark, #2563eb);
+}
+
+.createButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.loadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--color-gray-500, #6b7280);
+}
+
+.spinIcon {
+  animation: spin 1s linear infinite;
+}
+
+/* ==================== Suggestion Card ==================== */
+
+.suggestionCard {
+  transition: all 0.2s ease;
+}
+
+.suggestionCard:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}

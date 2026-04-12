@@ -605,8 +605,8 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             <BulkActionButton
                                 icon={<Link size={18} />}
                                 selectedCount={selectedCount}
-                                tooltipWithSelection="Связать {count} с требованиями"
-                                tooltipWithoutSelection="Выберите тест-кейсы для связывания с требованиями"
+                                tooltipWithSelection="Связать {count} с документами"
+                                tooltipWithoutSelection="Выберите тест-кейсы для связывания с документами"
                                 variant="ai"
                                 loading={traceabilityMutation.isPending}
                                 onClick={() => handleTraceabilityAnalysis()}

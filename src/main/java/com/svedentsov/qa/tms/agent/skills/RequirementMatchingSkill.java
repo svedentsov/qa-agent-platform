@@ -12,6 +12,7 @@ import com.svedentsov.qa.tms.domain.requirement.repository.RequirementRepository
 import com.svedentsov.qa.tms.domain.requirement.repository.RequirementTestCaseLinkRepository;
 import com.svedentsov.qa.tms.domain.requirement.service.RequirementMatchingTaskService;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
+import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -107,7 +108,7 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
                     .flatMap(testCaseRepository::findById)
                     .collectList();
         }
-        return testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(context.projectId())
+        return testCaseRepository.findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(context.projectId(), TestCaseStatus.ARCHIVED)
                 .collectList();
     }
 
@@ -248,30 +249,31 @@ public class RequirementMatchingSkill extends AbstractSkill<RequirementMatchingS
                             return Mono.empty();
                         }
 
-                        // Создаём связь с обработкой дубликата
-                        RequirementTestCaseLink link = RequirementTestCaseLink.builder()
-                                .requirementId(requirementId)
-                                .testCaseId(testCaseId)
-                                .linkType(RequirementTestCaseLink.LinkType.valueOf(linkType))
-                                .confidence(confidence.floatValue())
-                                .linkedBy(RequirementTestCaseLink.LinkSource.AI)
-                                .reason(reason)
-                                .evidence(evidence)
-                                .isActive(true)
-                                .createdBy("requirement-matching-agent")
-                                .build();
-
-                        return linkRepository.save(link)
-                                .map(savedLink -> new LinkInfo(
-                                        requirementId, testCaseId, linkType,
-                                        confidence.floatValue(), reason, evidence
-                                ))
-                                .onErrorResume(e -> {
-                                    if (e.getMessage() != null && e.getMessage().contains("duplicate key")) {
+                        // Проверяем, существует ли уже связь
+                        return linkRepository.existsByRequirementIdAndTestCaseIdAndIsActiveTrue(requirementId, testCaseId)
+                                .flatMap(exists -> {
+                                    if (exists) {
                                         log.debug("Связь {} -> {} уже существует, пропускаем", requirementId, testCaseId);
                                         return Mono.empty();
                                     }
-                                    return Mono.error(e);
+                                    // Создаём связь
+                                    RequirementTestCaseLink link = RequirementTestCaseLink.builder()
+                                            .requirementId(requirementId)
+                                            .testCaseId(testCaseId)
+                                            .linkType(RequirementTestCaseLink.LinkType.valueOf(linkType))
+                                            .confidence(confidence.floatValue())
+                                            .linkedBy(RequirementTestCaseLink.LinkSource.AI)
+                                            .reason(reason)
+                                            .evidence(evidence)
+                                            .isActive(true)
+                                            .createdBy("requirement-matching-agent")
+                                            .build();
+
+                                    return linkRepository.save(link)
+                                            .map(savedLink -> new LinkInfo(
+                                                    requirementId, testCaseId, linkType,
+                                                    confidence.floatValue(), reason, evidence
+                                            ));
                                 });
 
                     } catch (Exception e) {

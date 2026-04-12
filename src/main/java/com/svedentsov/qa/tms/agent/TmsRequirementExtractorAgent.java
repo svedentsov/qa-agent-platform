@@ -50,6 +50,10 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
     public static final String SOURCE_TYPE_KEY = "sourceType";
     public static final String SOURCE_ID_KEY = "sourceId";
     public static final String SOURCE_REFERENCE_KEY = "sourceReference";
+    public static final String EXTRACTION_MODE_KEY = "extractionMode";
+    public static final String REQUIREMENT_TYPES_KEY = "types";
+    public static final String TARGET_PRIORITY_KEY = "priority";
+    public static final String MAX_REQUIREMENTS_KEY = "maxRequirements";
     public static final String REQUIREMENT_IDS_KEY = "requirementIds";
     public static final String TEST_CASE_IDS_KEY = "testCaseIds";
     public static final String REQUIREMENT_ID_KEY = "requirementId";

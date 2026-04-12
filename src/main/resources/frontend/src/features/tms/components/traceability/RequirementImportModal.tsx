@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, FileText, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { BookOpen, FileText, Loader2, Settings2, Sparkles } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as knowledgeApi from '../../../knowledge/api/knowledgeApi';
 import { api as fileApi } from '../../../../api';
-import { extractAndMatch, ExtractRequest } from '../../api/requirementsApi';
+import {
+  extractAndMatch,
+  extractRequirements,
+  ExtractRequest,
+  RequirementPriority,
+  RequirementType,
+} from '../../api/requirementsApi';
 import { ModalOverlay, Button } from '../../../../components';
 import styles from '../ImportSourceModal.module.css';
 
@@ -16,35 +22,82 @@ interface RequirementImportModalProps {
   onExtractStart?: () => void;
 }
 
+type ExtractionMode = 'STRICT' | 'BALANCED' | 'MAX_COVERAGE';
+type ImportPriority = 'AUTO' | RequirementPriority;
+
+const TYPE_OPTIONS: { value: RequirementType; label: string }[] = [
+  { value: 'FUNCTIONAL', label: 'Функциональные' },
+  { value: 'NON_FUNCTIONAL', label: 'Нефункциональные' },
+  { value: 'BUSINESS_RULE', label: 'Бизнес-правила' },
+  { value: 'CONSTRAINT', label: 'Ограничения' },
+  { value: 'SECURITY', label: 'Безопасность' },
+  { value: 'PERFORMANCE', label: 'Производительность' },
+  { value: 'USABILITY', label: 'Юзабилити' },
+];
+
+const PRIORITY_OPTIONS: { value: ImportPriority; label: string }[] = [
+  { value: 'AUTO', label: 'Авто' },
+  { value: 'CRITICAL', label: 'Критический' },
+  { value: 'HIGH', label: 'Высокий' },
+  { value: 'MEDIUM', label: 'Средний' },
+  { value: 'LOW', label: 'Низкий' },
+  { value: 'OPTIONAL', label: 'Опциональный' },
+];
+
+const MODE_THRESHOLDS: Record<ExtractionMode, number> = {
+  STRICT: 0.8,
+  BALANCED: 0.65,
+  MAX_COVERAGE: 0.45,
+};
+
 export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
   isOpen,
   onClose,
   projectId,
   onImportComplete,
-  onExtractStart
+  onExtractStart,
 }) => {
   const queryClient = useQueryClient();
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [isExtracting, setIsExtracting] = useState(false);
+  const [autoMatch, setAutoMatch] = useState(true);
+  const [extractionMode, setExtractionMode] = useState<ExtractionMode>('BALANCED');
+  const [confidenceThreshold, setConfidenceThreshold] = useState(MODE_THRESHOLDS.BALANCED);
+  const [selectedTypes, setSelectedTypes] = useState<RequirementType[]>(TYPE_OPTIONS.map((o) => o.value));
+  const [priority, setPriority] = useState<ImportPriority>('AUTO');
+  const [maxRequirements, setMaxRequirements] = useState(12);
 
-  // Reset state on open
   useEffect(() => {
-    if (isOpen) {
-      setSelectedPageIds([]);
-      setSelectedFileIds([]);
-      setIsExtracting(false);
+    if (!isOpen) {
+      return;
     }
+    setSelectedPageIds([]);
+    setSelectedFileIds([]);
+    setIsExtracting(false);
+    setAutoMatch(true);
+    setExtractionMode('BALANCED');
+    setConfidenceThreshold(MODE_THRESHOLDS.BALANCED);
+    setSelectedTypes(TYPE_OPTIONS.map((o) => o.value));
+    setPriority('AUTO');
+    setMaxRequirements(12);
   }, [isOpen]);
 
-  // Fetch knowledge pages
+  const toggleType = (type: RequirementType) => {
+    setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  };
+
+  const handleModeChange = (mode: ExtractionMode) => {
+    setExtractionMode(mode);
+    setConfidenceThreshold(MODE_THRESHOLDS[mode]);
+  };
+
   const knowledgeQuery = useQuery({
     queryKey: ['knowledge-pages-for-requirements'],
     queryFn: () => knowledgeApi.getKnowledgePages(),
-    enabled: isOpen
+    enabled: isOpen,
   });
 
-  // Fetch files
   const filesQuery = useQuery({
     queryKey: ['files-for-requirements'],
     queryFn: async () => {
@@ -52,97 +105,113 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
       const page = (response as any)?.data ?? response;
       return page?.content ?? [];
     },
-    enabled: isOpen
+    enabled: isOpen,
   });
 
   const availablePages = useMemo(() => knowledgeQuery.data || [], [knowledgeQuery.data]);
   const availableFiles = useMemo(() => filesQuery.data || [], [filesQuery.data]);
 
-  // Extract requirements mutation
   const extractMutation = useMutation({
-    mutationFn: async (request: ExtractRequest) => {
-      return extractAndMatch(request);
-    },
-    onSuccess: () => {
-      toast.success('Извлечение требований запущено');
+    mutationFn: async (request: ExtractRequest) => (autoMatch ? extractAndMatch(request) : extractRequirements(request)),
+  });
+
+  const handleExtract = () => {
+    if (selectedPageIds.length === 0 && selectedFileIds.length === 0) {
+      toast.error('Выберите страницы или файлы для извлечения требований');
+      return;
+    }
+    if (selectedTypes.length === 0) {
+      toast.error('Выберите хотя бы один тип требований');
+      return;
+    }
+
+    const pagesToProcess = selectedPageIds
+      .map((pageId) => availablePages.find((p: any) => p.id === pageId))
+      .filter(Boolean);
+
+    const filesToProcess = selectedFileIds
+      .map((fileId) => availableFiles.find((f: any) => f.id === fileId))
+      .filter(Boolean);
+
+    onExtractStart?.();
+    onClose();
+
+    const processExtraction = async () => {
+      setIsExtracting(true);
+      let successCount = 0;
+      let failureCount = 0;
+
+      for (const page of pagesToProcess) {
+        if (!page) continue;
+        const request: ExtractRequest = {
+          projectId,
+          documentTitle: page.title,
+          documentContent: page.content || '',
+          sourceType: 'KNOWLEDGE_BASE',
+          sourceId: page.id,
+          sourceReference: page.title,
+          confidenceThreshold,
+          extractionMode,
+          types: selectedTypes,
+          priority: priority === 'AUTO' ? undefined : priority,
+          maxRequirements,
+        };
+        try {
+          await extractMutation.mutateAsync(request);
+          successCount += 1;
+        } catch (error) {
+          failureCount += 1;
+          console.error('Failed to extract from page:', page.id, error);
+        }
+      }
+
+      for (const file of filesToProcess) {
+        if (!file) continue;
+        const request: ExtractRequest = {
+          projectId,
+          documentTitle: file.fileName || file.title || 'Untitled',
+          documentContent: '',
+          sourceType: 'FILE',
+          sourceId: file.id,
+          sourceReference: file.fileName || file.title,
+          confidenceThreshold,
+          extractionMode,
+          types: selectedTypes,
+          priority: priority === 'AUTO' ? undefined : priority,
+          maxRequirements,
+        };
+        try {
+          await extractMutation.mutateAsync(request);
+          successCount += 1;
+        } catch (error) {
+          failureCount += 1;
+          console.error('Failed to extract from file:', file.id, error);
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: ['projectRequirements', projectId] });
       queryClient.invalidateQueries({ queryKey: ['requirements', projectId] });
       queryClient.invalidateQueries({ queryKey: ['traceabilityMatrix', projectId] });
       queryClient.invalidateQueries({ queryKey: ['coverageStats', projectId] });
       queryClient.invalidateQueries({ queryKey: ['requirementLinks', projectId] });
-      onImportComplete?.();
-      onClose();
-    },
-    onError: (error: Error) => {
-      toast.error(`Ошибка извлечения: ${error.message}`);
+
+      if (failureCount === 0) {
+        const modeText = autoMatch ? 'Импорт и сопоставление завершены' : 'Извлечение требований завершено';
+        toast.success(`${modeText}: ${successCount} источников`);
+      } else {
+        toast(`Готово: успешно ${successCount}, с ошибками ${failureCount}`, { icon: '⚠️' });
+      }
+
       setIsExtracting(false);
-    }
-  });
-
-  const handleExtract = async () => {
-    if (selectedPageIds.length === 0 && selectedFileIds.length === 0) {
-      toast.error('Выберите страницы или файлы для извлечения требований');
-      return;
-    }
-
-    // Сохраняем выбранные элементы перед закрытием
-    const pagesToProcess = selectedPageIds.map(pageId => 
-      availablePages.find((p: any) => p.id === pageId)
-    ).filter(Boolean);
-    
-    const filesToProcess = selectedFileIds.map(fileId => 
-      availableFiles.find((f: any) => f.id === fileId)
-    ).filter(Boolean);
-
-    // Закрываем модальное окно и уведомляем о начале извлечения
-    onExtractStart?.();
-    onClose();
-
-    // Запускаем извлечение в фоне
-    const processExtraction = async () => {
-      // Process each selected page
-      for (const page of pagesToProcess) {
-        if (page) {
-          const request: ExtractRequest = {
-            projectId,
-            documentTitle: page.title,
-            documentContent: page.content || '',
-            sourceType: 'KNOWLEDGE_BASE',
-            sourceId: page.id,
-            sourceReference: page.title
-          };
-          try {
-            await extractMutation.mutateAsync(request);
-          } catch (e) {
-            console.error('Failed to extract from page:', page.id, e);
-          }
-        }
-      }
-
-      // Process each selected file
-      for (const file of filesToProcess) {
-        if (file) {
-          const request: ExtractRequest = {
-            projectId,
-            documentTitle: file.fileName || file.title || 'Untitled',
-            documentContent: '', // File content will be processed on backend
-            sourceType: 'FILE',
-            sourceId: file.id,
-            sourceReference: file.fileName || file.title
-          };
-          try {
-            await extractMutation.mutateAsync(request);
-          } catch (e) {
-            console.error('Failed to extract from file:', file.id, e);
-          }
-        }
-      }
-
-      toast.success('Извлечение требований завершено');
       onImportComplete?.();
     };
 
-    processExtraction();
+    processExtraction().catch((error) => {
+      console.error('Requirement extraction failed:', error);
+      setIsExtracting(false);
+      onImportComplete?.();
+      toast.error('Не удалось завершить извлечение требований');
+    });
   };
 
   const handleClose = () => {
@@ -154,19 +223,137 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
   const totalSelected = selectedPageIds.length + selectedFileIds.length;
 
   return (
-    <ModalOverlay
-      isOpen={isOpen}
-      onClose={handleClose}
-      title="Импорт требований"
-      hideClose
-    >
+    <ModalOverlay isOpen={isOpen} onClose={handleClose} title="Импорт требований" hideClose>
       <div style={{ marginBottom: '16px' }}>
         <p style={{ color: '#6b7280', fontSize: '14px' }}>
-          Выберите источники для извлечения требований. AI-агент проанализирует содержимое и создаст требования с привязкой к тест-кейсам.
+          Выберите источники и параметры извлечения. AI-агент проанализирует документы и создаст требования.
         </p>
       </div>
 
-      {/* Knowledge Pages */}
+      <div className={styles.field}>
+        <label className={styles.label}>
+          <Settings2 size={16} style={{ marginRight: '6px' }} />
+          Параметры извлечения
+        </label>
+
+        <div className={styles.settingsGrid}>
+          <div>
+            <div className={styles.settingTitle}>Типы требований</div>
+            <div className={styles.typeOptionsInline}>
+              {TYPE_OPTIONS.map((option) => (
+                <label key={option.value} className={styles.typeCheckItem}>
+                  <input
+                    type="checkbox"
+                    checked={selectedTypes.includes(option.value)}
+                    onChange={() => toggleType(option.value)}
+                    disabled={isLoading}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className={styles.settingTitle}>Приоритет</div>
+            <div className={styles.modeOptions}>
+              {PRIORITY_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`${styles.modeOption} ${priority === option.value ? styles.modeOptionActive : ''}`}
+                  onClick={() => setPriority(option.value)}
+                  disabled={isLoading}
+                >
+                  <span className={styles.modeLabel}>{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className={styles.settingTitle}>
+              Максимум требований: <strong>{maxRequirements}</strong>
+            </div>
+            <input
+              type="range"
+              min="3"
+              max="40"
+              value={maxRequirements}
+              onChange={(e) => setMaxRequirements(Number(e.target.value))}
+              className={styles.countSlider}
+              disabled={isLoading}
+            />
+            <div className={styles.countLabels}>
+              <span>3</span>
+              <span>40</span>
+            </div>
+          </div>
+
+          <div>
+            <div className={styles.settingTitle}>Режим извлечения</div>
+            <div className={styles.modeOptions}>
+              <button
+                type="button"
+                className={`${styles.modeOption} ${extractionMode === 'STRICT' ? styles.modeOptionActive : ''}`}
+                onClick={() => handleModeChange('STRICT')}
+                disabled={isLoading}
+              >
+                <span className={styles.modeLabel}>Строгий</span>
+                <span className={styles.modeDesc}>Минимум шума</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.modeOption} ${extractionMode === 'BALANCED' ? styles.modeOptionActive : ''}`}
+                onClick={() => handleModeChange('BALANCED')}
+                disabled={isLoading}
+              >
+                <span className={styles.modeLabel}>Баланс</span>
+                <span className={styles.modeDesc}>По умолчанию</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.modeOption} ${extractionMode === 'MAX_COVERAGE' ? styles.modeOptionActive : ''}`}
+                onClick={() => handleModeChange('MAX_COVERAGE')}
+                disabled={isLoading}
+              >
+                <span className={styles.modeLabel}>Полный</span>
+                <span className={styles.modeDesc}>Макс. покрытие</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className={styles.settingTitle}>
+              Порог уверенности: <strong>{Math.round(confidenceThreshold * 100)}%</strong>
+            </div>
+            <input
+              type="range"
+              min="30"
+              max="95"
+              value={Math.round(confidenceThreshold * 100)}
+              onChange={(e) => setConfidenceThreshold(Number(e.target.value) / 100)}
+              className={styles.countSlider}
+              disabled={isLoading}
+            />
+            <div className={styles.countLabels}>
+              <span>30%</span>
+              <span>95%</span>
+            </div>
+          </div>
+
+          <label className={styles.switchRow}>
+            <input type="checkbox" checked={autoMatch} onChange={(e) => setAutoMatch(e.target.checked)} disabled={isLoading} />
+            <div className={styles.switchContent}>
+              <span className={styles.switchTitle}>Автоматически сопоставлять с тест-кейсами</span>
+              <span className={styles.switchHint}>
+                {autoMatch ? 'Извлечение + построение связей' : 'Только извлечение требований'}
+              </span>
+            </div>
+          </label>
+        </div>
+      </div>
+
       <div className={styles.field}>
         <label className={styles.label}>
           <BookOpen size={16} style={{ marginRight: '6px' }} />
@@ -200,18 +387,13 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
                     checked={isChecked}
                     onChange={(e) => {
                       const next = new Set(selectedPageIds);
-                      if (e.target.checked) {
-                        next.add(page.id);
-                      } else {
-                        next.delete(page.id);
-                      }
+                      if (e.target.checked) next.add(page.id);
+                      else next.delete(page.id);
                       setSelectedPageIds(Array.from(next));
                     }}
                   />
                   <span className={styles.fileName}>{page.title}</span>
-                  {page.status && (
-                    <span className={styles.fileMeta}>{page.status}</span>
-                  )}
+                  {page.status && <span className={styles.fileMeta}>{page.status}</span>}
                 </label>
               );
             })}
@@ -219,7 +401,6 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
         )}
       </div>
 
-      {/* Files */}
       <div className={styles.field}>
         <label className={styles.label}>
           <FileText size={16} style={{ marginRight: '6px' }} />
@@ -253,20 +434,13 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
                     checked={isChecked}
                     onChange={(e) => {
                       const next = new Set(selectedFileIds);
-                      if (e.target.checked) {
-                        next.add(file.id);
-                      } else {
-                        next.delete(file.id);
-                      }
+                      if (e.target.checked) next.add(file.id);
+                      else next.delete(file.id);
                       setSelectedFileIds(Array.from(next));
                     }}
                   />
                   <span className={styles.fileName}>{file.fileName || file.title}</span>
-                  {file.fileSize && (
-                    <span className={styles.fileMeta}>
-                      {(file.fileSize / 1024).toFixed(1)} KB
-                    </span>
-                  )}
+                  {file.fileSize && <span className={styles.fileMeta}>{(file.fileSize / 1024).toFixed(1)} KB</span>}
                 </label>
               );
             })}
@@ -274,11 +448,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
         )}
       </div>
 
-      {totalSelected > 0 && (
-        <div className={styles.hint}>
-          Выбрано источников: {totalSelected}
-        </div>
-      )}
+      {totalSelected > 0 && <div className={styles.hint}>Выбрано источников: {totalSelected}</div>}
 
       <div className={styles.footer}>
         <Button variant="secondary" onClick={handleClose} disabled={isLoading}>
@@ -287,10 +457,10 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
         <Button
           variant="primary"
           onClick={handleExtract}
-          disabled={isLoading || totalSelected === 0}
+          disabled={isLoading || totalSelected === 0 || selectedTypes.length === 0}
           icon={isLoading ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />}
         >
-          {isLoading ? 'Извлечение...' : 'Извлечь требования'}
+          {isLoading ? 'Извлечение...' : autoMatch ? 'Импортировать и связать' : 'Извлечь требования'}
         </Button>
       </div>
     </ModalOverlay>
