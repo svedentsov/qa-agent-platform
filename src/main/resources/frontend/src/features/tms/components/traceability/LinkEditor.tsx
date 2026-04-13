@@ -119,6 +119,11 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
         !existingLinks.some(link => link.testCaseId === tc.id)
     );
 
+    const formatConfidence = (value: number): string => {
+        const percent = value <= 1 ? value * 100 : value;
+        return `${Math.round(percent)}%`;
+    };
+
     if (!isOpen) return null;
 
     return (
@@ -161,7 +166,8 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
                                                     <span className={styles.linkType}>
                                                         {LINK_TYPES.find(t => t.value === link.linkType)?.label}
                                                     </span>
-                                                    <span className={styles.confidence}>
+                                                    <span className={styles.confidence} style={{ fontSize: 0 }}>
+                                                        <span style={{ fontSize: '12px' }}>{formatConfidence(link.confidence)} уверенности</span>
                                                         {link.confidence}% уверенности
                                                     </span>
                                                     {link.source === 'AI_SUGGESTED' && (

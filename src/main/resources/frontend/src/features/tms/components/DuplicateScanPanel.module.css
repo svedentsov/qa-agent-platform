@@ -1,15 +1,24 @@
-.panel {
+.overlay {
   position: fixed;
-  top: 0;
-  right: 0;
-  width: 480px;
-  height: 100vh;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.panel {
+  position: relative;
+  width: min(980px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
   background: hsl(var(--card));
-  border-left: 1px solid hsl(var(--border));
-  box-shadow: -4px 0 20px rgba(0, 0, 0, 0.1);
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
-  z-index: 100;
+  overflow: hidden;
 }
 
 .header {
@@ -24,8 +33,13 @@
 .title {
   font-size: 1.125rem;
   font-weight: 600;
-  color: hsl(var(--foreground));
+  color: transparent;
   margin: 0;
+}
+
+.title::before {
+  content: "Поиск";
+  color: hsl(var(--foreground));
 }
 
 .closeButton {

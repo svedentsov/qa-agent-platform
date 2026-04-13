@@ -100,6 +100,11 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
   onSortedRequirementsChange,
   onUpdateField,
 }) => {
+  const normalizePercent = (value: number | undefined): number => {
+    if (value == null) return 0;
+    return value <= 1 ? value * 100 : value;
+  };
+
   const requirementIds = requirements.map(r => r.id);
 
   const {
@@ -149,8 +154,8 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
 
       switch (sortState.field) {
         case 'coverage':
-          valA = coverageScores[a.id] ?? 0;
-          valB = coverageScores[b.id] ?? 0;
+          valA = normalizePercent(coverageScores[a.id]);
+          valB = normalizePercent(coverageScores[b.id]);
           break;
         case 'links':
           valA = (linksMap[a.id]?.length ?? 0);
@@ -246,7 +251,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
               );
 
             case 'coverage': {
-              const coverage = coverageScores[req.id] ?? 0;
+              const coverage = normalizePercent(coverageScores[req.id]);
               return <span className={styles.coverageValue}>{Math.round(coverage)}%</span>;
             }
 

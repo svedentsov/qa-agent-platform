@@ -1,6 +1,7 @@
 package com.svedentsov.qa.tms.agent.support;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.tms.api.dto.TestCaseStep;
 import com.svedentsov.qa.tms.domain.testcase.model.Priority;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 public final class TestCaseParsingUtil {
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private TestCaseParsingUtil() {
         // Utility class
@@ -129,6 +131,14 @@ public final class TestCaseParsingUtil {
                         Integer order = stepMap.get("order") != null
                                 ? ((Number) stepMap.get("order")).intValue() : null;
 
+                        ParsedEmbeddedStep embedded = parseEmbeddedStep(action);
+                        if (embedded != null) {
+                            action = firstNonBlank(embedded.action(), action);
+                            testData = firstNonBlank(testData, embedded.testData());
+                            expectedResult = firstNonBlank(expectedResult, embedded.expectedResult());
+                            order = order != null ? order : embedded.order();
+                        }
+
                         if (order != null) {
                             steps.add(new TestCaseStep(order, action, testData, expectedResult));
                         } else {
@@ -136,7 +146,25 @@ public final class TestCaseParsingUtil {
                         }
                     }
                 } else if (stepObj instanceof String str && !str.isBlank()) {
-                    steps.add(new TestCaseStep(str));
+                    ParsedEmbeddedStep embedded = parseEmbeddedStep(str);
+                    if (embedded != null) {
+                        if (embedded.order() != null) {
+                            steps.add(new TestCaseStep(
+                                    embedded.order(),
+                                    embedded.action(),
+                                    embedded.testData(),
+                                    embedded.expectedResult()
+                            ));
+                        } else {
+                            steps.add(new TestCaseStep(
+                                    embedded.action(),
+                                    embedded.testData(),
+                                    embedded.expectedResult()
+                            ));
+                        }
+                    } else {
+                        steps.add(new TestCaseStep(str));
+                    }
                 }
             }
         } else if (stepsData instanceof Map<?, ?> map) {
@@ -147,6 +175,14 @@ public final class TestCaseParsingUtil {
                 String expectedResult = convertToString(map.get("expectedResult"));
                 Integer order = map.get("order") != null
                         ? ((Number) map.get("order")).intValue() : null;
+
+                ParsedEmbeddedStep embedded = parseEmbeddedStep(action);
+                if (embedded != null) {
+                    action = firstNonBlank(embedded.action(), action);
+                    testData = firstNonBlank(testData, embedded.testData());
+                    expectedResult = firstNonBlank(expectedResult, embedded.expectedResult());
+                    order = order != null ? order : embedded.order();
+                }
 
                 if (order != null) {
                     steps.add(new TestCaseStep(order, action, testData, expectedResult));
@@ -194,6 +230,69 @@ public final class TestCaseParsingUtil {
      * @param objectMapper ObjectMapper для парсинга
      * @return список TestCaseStep
      */
+    private static ParsedEmbeddedStep parseEmbeddedStep(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (!(trimmed.startsWith("{") && trimmed.endsWith("}"))) {
+            return null;
+        }
+
+        try {
+            Map<String, Object> parsed = OBJECT_MAPPER.readValue(trimmed, new TypeReference<>() {
+            });
+            String action = firstNonBlank(
+                    convertToString(parsed.get("action")),
+                    convertToString(parsed.get("step"))
+            );
+            if (action == null || action.isBlank()) {
+                return null;
+            }
+
+            Integer order = null;
+            Object orderObj = parsed.get("order");
+            if (orderObj instanceof Number number) {
+                order = number.intValue();
+            } else if (orderObj != null) {
+                try {
+                    order = Integer.parseInt(orderObj.toString());
+                } catch (NumberFormatException ignored) {
+                    // leave null
+                }
+            }
+
+            return new ParsedEmbeddedStep(
+                    order,
+                    action,
+                    convertToString(parsed.get("testData")),
+                    convertToString(parsed.get("expectedResult"))
+            );
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private record ParsedEmbeddedStep(
+            Integer order,
+            String action,
+            String testData,
+            String expectedResult
+    ) {
+    }
+
     public static List<TestCaseStep> parseStepsFromJson(String stepsJson, ObjectMapper objectMapper) {
         if (stepsJson == null || stepsJson.isBlank()) {
             return List.of();

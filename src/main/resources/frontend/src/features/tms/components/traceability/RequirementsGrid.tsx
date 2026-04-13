@@ -95,29 +95,33 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
                 </p>
               </div>
 
-              <div className={`${styles.cardRow} ${styles.cardFooter} ${cardStyles.itemFooter}`}>
-                <span className={styles.footerItem}>
-                  <span className={styles.metaLabel}>Статус:</span>{' '}
-                  <RequirementStatusBadge status={req.status} size="small" />
-                </span>
-                <span className={styles.footerItem}>
-                  <span className={styles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
-                </span>
-                <span className={styles.footerItem}>
-                  <span className={styles.metaLabel}>Приоритет:</span>{' '}
-                  <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
-                    {getRequirementPriorityLabel(req.priority)}
+              <div className={`${styles.cardRow} ${styles.cardFooter}`}>
+                <div className={cardStyles.footerLeft}>
+                  <span className={cardStyles.metaInfo}>
+                    <span className={cardStyles.metaLabel}>Статус:</span>{' '}
+                    <span className={styles.footerValue}>
+                      <RequirementStatusBadge status={req.status} size="small" />
+                    </span>
                   </span>
-                </span>
-                <span className={styles.footerItem}>
-                  <span className={styles.metaLabel}>Покрытие:</span> {coverage.toFixed(0)}%
-                </span>
-                <span className={styles.footerItem}>
-                  <span className={styles.metaLabel}>Связанные тест-кейсы:</span> {links.length}
-                </span>
-                <span className={`${styles.footerItem} ${styles.footerDate} ${cardStyles.metaInfo}`}>
-                  Создан: {formatDate(req.createdAt)}
-                </span>
+                  <span className={cardStyles.metaInfo}>
+                    <span className={cardStyles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
+                  </span>
+                  <span className={cardStyles.metaInfo}>
+                    <span className={cardStyles.metaLabel}>Приоритет:</span>{' '}
+                    <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
+                      {getRequirementPriorityLabel(req.priority)}
+                    </span>
+                  </span>
+                  <span className={cardStyles.metaInfo}>
+                    <span className={cardStyles.metaLabel}>Покрытие:</span> {coverage.toFixed(0)}%
+                  </span>
+                  <span className={cardStyles.metaInfo}>
+                    <span className={cardStyles.metaLabel}>Связанные тест-кейсы:</span> {links.length}
+                  </span>
+                  <span className={`${cardStyles.metaInfo} ${styles.footerDate}`}>
+                    <span className={cardStyles.metaLabel}>Создан:</span> {formatDate(req.createdAt)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

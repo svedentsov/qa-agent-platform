@@ -556,8 +556,10 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
               <button
                 className={`${styles.button} ${styles.buttonSecondary}`}
                 onClick={() => setSelectedSourceForPanel(null)}
+                style={{ fontSize: 0 }}
               >
                 <ArrowLeft size={14} />
+                <span style={{ fontSize: '14px' }}>Назад</span>
                 РќР°Р·Р°Рґ
               </button>
               {evaluationResults.has(selectedSourceForPanel.id) && (
@@ -565,8 +567,10 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                   className={`${styles.button} ${styles.buttonSecondary}`}
                   onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
                   disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                  style={{ fontSize: 0 }}
                 >
                   <RefreshCw size={14} className={evaluatingLinkId === selectedSourceForPanel.id ? 'animate-spin' : ''} />
+                  <span style={{ fontSize: '14px' }}>Переоценить</span>
                   РџРµСЂРµРѕС†РµРЅРёС‚СЊ
                 </button>
               )}
@@ -577,8 +581,10 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
               <button
                 className={`${styles.button} ${styles.buttonSecondary}`}
                 onClick={() => setSelectedSourceForPanel(null)}
+                style={{ fontSize: 0 }}
               >
                 <ArrowLeft size={14} />
+                <span style={{ fontSize: '14px' }}>Назад</span>
                 Назад
               </button>
               {evaluationResults.has(selectedSourceForPanel.id) && (
@@ -586,8 +592,10 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                   className={`${styles.button} ${styles.buttonSecondary}`}
                   onClick={() => handleEvaluateConfidence(selectedSourceForPanel.id)}
                   disabled={evaluatingLinkId === selectedSourceForPanel.id}
+                  style={{ fontSize: 0 }}
                 >
                   <RefreshCw size={14} className={evaluatingLinkId === selectedSourceForPanel.id ? 'animate-spin' : ''} />
+                  <span style={{ fontSize: '14px' }}>Переоценить</span>
                   Переоценить
                 </button>
               )}

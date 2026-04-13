@@ -163,7 +163,8 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
   };
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.overlay} onClick={onClose}>
+      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
       <div className={styles.header}>
         <h2 className={styles.title}>Поиск дубликатов</h2>
         <button className={styles.closeButton} onClick={onClose}>
@@ -338,17 +339,18 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
         )}
       </div>
 
-      {selectedPair && (
-        <DuplicateActionModal
-          pair={selectedPair}
-          isOpen={isModalOpen}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSelectedPair(null);
-          }}
-          onConfirm={handleApplyAction}
-        />
-      )}
+        {selectedPair && (
+          <DuplicateActionModal
+            pair={selectedPair}
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false);
+              setSelectedPair(null);
+            }}
+            onConfirm={handleApplyAction}
+          />
+        )}
+      </div>
     </div>
   );
 };

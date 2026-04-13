@@ -26,6 +26,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class SourceService {
+    private static final String REQUIREMENTS_DRAFT_SOURCE_PREFIX = "Requirements draft generation (";
 
     private final TestCaseProjectRepository projectRepository;
     private final TestCaseSourceRepository sourceRepository;
@@ -109,7 +110,13 @@ public class SourceService {
 
     public Flux<SourceResponse> getSourcesByProject(UUID projectId) {
         return sourceRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
+                .filter(source -> !isInternalSyntheticSource(source))
                 .map(mapper::toSourceResponse);
+    }
+
+    private boolean isInternalSyntheticSource(TestCaseSource source) {
+        String title = source.getTitle();
+        return title != null && title.startsWith(REQUIREMENTS_DRAFT_SOURCE_PREFIX);
     }
 
     public Mono<TestCaseSource> getSourceEntity(UUID id) {

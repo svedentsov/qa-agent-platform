@@ -64,7 +64,9 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         log.info("Генерация черновиков тест-кейсов: projectId={}, sourceId={}", context.projectId(), context.sourceId());
         log.info("Requirements length: {}", context.requirements() != null ? context.requirements().length() : "null");
         log.debug("Requirements content: {}", context.requirements());
-        log.info("Test types: {}, count: {}, priority: {}", context.testTypes(), context.count(), context.priority());
+        int maxCount = context.count() > 0 ? context.count() : 10;
+        int adaptiveTargetCount = calculateAdaptiveTargetCount(context.requirements(), maxCount);
+        log.info("Test types: {}, maxCount: {}, adaptiveTargetCount: {}, priority: {}", context.testTypes(), maxCount, adaptiveTargetCount, context.priority());
 
         Map<String, Object> templateParams = new HashMap<>();
         templateParams.put("requirements", context.requirements());
@@ -76,9 +78,7 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         if (context.testTypes() != null && !context.testTypes().isEmpty()) {
             templateParams.put("testTypes", context.testTypes());
         }
-        if (context.count() > 0) {
-            templateParams.put("count", context.count());
-        }
+        templateParams.put("count", adaptiveTargetCount);
         if (context.priority() != null && !context.priority().isBlank()) {
             templateParams.put("priority", context.priority());
         }
@@ -115,6 +115,76 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
     /**
      * Парсит ответ LLM.
      */
+    private int calculateAdaptiveTargetCount(String requirements, int maxCount) {
+        int normalizedMax = Math.max(1, maxCount);
+        if (requirements == null || requirements.isBlank()) {
+            return Math.min(5, normalizedMax);
+        }
+
+        int textLength = requirements.length();
+        int sentenceCount = (int) Arrays.stream(requirements.split("[.!?\\n]+"))
+                .map(String::trim)
+                .filter(part -> !part.isEmpty())
+                .count();
+
+        int structuredItemsCount = (int) requirements.lines()
+                .map(String::trim)
+                .filter(line -> line.startsWith("- ")
+                        || line.startsWith("* ")
+                        || line.matches("^\\d+[\\.)].*"))
+                .count();
+
+        String normalizedText = requirements.toLowerCase(Locale.ROOT);
+        int conditionSignals = countKeywordSignals(normalizedText);
+
+        double complexityScore = sentenceCount
+                + structuredItemsCount * 1.5
+                + conditionSignals * 0.7
+                + Math.min(8.0, textLength / 350.0);
+
+        int adaptive = (int) Math.ceil(complexityScore / 2.0) + 1;
+        adaptive = Math.max(1, adaptive);
+
+        int softCap = textLength < 300
+                ? 4
+                : textLength < 700
+                ? 7
+                : textLength < 1500
+                ? 10
+                : normalizedMax;
+
+        adaptive = Math.min(adaptive, softCap);
+        return Math.min(adaptive, normalizedMax);
+    }
+
+    private int countKeywordSignals(String text) {
+        List<String> markers = List.of(
+                " if ",
+                " when ",
+                " and ",
+                " or ",
+                " unless ",
+                " если ",
+                " когда ",
+                " и ",
+                " или ",
+                " validation",
+                " error",
+                " boundary",
+                " валидац",
+                " ошиб",
+                " гранич"
+        );
+
+        int signals = 0;
+        for (String marker : markers) {
+            if (text.contains(marker)) {
+                signals++;
+            }
+        }
+        return signals;
+    }
+
     @SuppressWarnings("unchecked")
     private List<TestCasePersistenceService.DraftItem> parseDraftResponse(String jsonResponse) {
         try {

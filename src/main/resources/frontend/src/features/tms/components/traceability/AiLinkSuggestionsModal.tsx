@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, X, Check, AlertCircle, Loader2, Trash2 } from 'lucide-react';
-import { matchSingleRequirement, createLink, deleteLink, RequirementLinkDto } from '../../api/requirementsApi';
+import { matchSingleRequirement, createLink, deleteLink, getRequirementLinks, RequirementLinkDto } from '../../api/requirementsApi';
 import styles from './styles/Traceability.module.css';
 
 interface LinkSuggestion {
@@ -49,6 +49,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
     setSuggestions([]);
 
     try {
+      const existingTestCaseIds = new Set(existingLinks.map(link => link.testCaseId));
       const result = await matchSingleRequirement(requirementId);
       
       if (result.status === 'SUCCESS' && result.details) {
@@ -65,12 +66,8 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
         };
 
         // Преобразуем результаты в предложения
-        const newSuggestions: LinkSuggestion[] = (details.createdLinks || []).map(link => {
+        let newSuggestions: LinkSuggestion[] = (details.createdLinks || []).map(link => {
           // Проверяем, есть ли уже такая связь
-          const existingLink = existingLinks.find(
-            el => el.testCaseId === link.testCaseId
-          );
-
           return {
             testCaseId: link.testCaseId,
             testCaseTitle: link.testCaseTitle || `TC-${link.testCaseId.slice(0, 8)}`,
@@ -78,11 +75,26 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
             confidence: link.confidence,
             reason: link.reason,
             evidence: link.evidence,
-            status: existingLink ? 'existing' : 'created',
+            status: existingTestCaseIds.has(link.testCaseId) ? 'existing' : 'created',
           };
         });
 
+        if (newSuggestions.length === 0) {
+          const latestLinks = await getRequirementLinks(requirementId);
+          const createdAfterMatch = latestLinks.filter(link => !existingTestCaseIds.has(link.testCaseId));
+          newSuggestions = createdAfterMatch.map(link => ({
+            testCaseId: link.testCaseId,
+            testCaseTitle: link.testCaseTitle || link.testCase?.title || `TC-${link.testCaseId.slice(0, 8)}`,
+            linkType: link.linkType,
+            confidence: link.confidence,
+            reason: link.reason,
+            evidence: link.evidence,
+            status: 'created',
+          }));
+        }
+
         setSuggestions(newSuggestions);
+        onLinksUpdated();
       } else {
         setError(result.summary || 'Не удалось найти связи');
       }

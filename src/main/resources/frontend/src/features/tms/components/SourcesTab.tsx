@@ -578,12 +578,15 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
           <div className={styles.detailPanelHeader}>
             <button
               className={`${styles.button} ${styles.buttonSecondary}`}
+              aria-label="Назад"
+              style={{ fontSize: 0 }}
               onClick={() => {
                 setSelectedEvaluation(null);
                 setSelectedSourceForPanel(null);
               }}
             >
               <ArrowLeft size={14} />
+              <span style={{ fontSize: '14px' }}>Назад</span>
               Назад
             </button>
           </div>

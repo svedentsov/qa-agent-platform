@@ -72,6 +72,18 @@ const getRequirementPriorityLabel = (priority: string | undefined): string => {
   }
 };
 
+const getLinkTypeLabel = (linkType: string | undefined): string => {
+  switch (linkType) {
+    case 'COVERS': return 'Покрывает';
+    case 'PARTIALLY_COVERS': return 'Частично покрывает';
+    case 'VALIDATES': return 'Проверяет';
+    case 'REFERENCES': return 'Связан';
+    case 'IMPLEMENTS': return 'Реализует';
+    case 'RELATED_TO': return 'Связан';
+    default: return linkType || '—';
+  }
+};
+
 type ViewMode = 'list' | 'grid';
 
 interface TraceabilityPageProps {
@@ -235,7 +247,16 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       const linksResults = await Promise.all(linksPromises);
       const map: Record<string, RequirementLinkDto[]> = {};
       linksResults.forEach(({ id, links }) => {
-        map[id] = links;
+        map[id] = links.map(link => {
+          const normalizedTitle = link.testCaseTitle || link.testCase?.title;
+          return {
+            ...link,
+            testCaseTitle: normalizedTitle,
+            testCase: link.testCase
+              ? { ...link.testCase, title: normalizedTitle || link.testCase.title }
+              : undefined,
+          };
+        });
       });
       return map;
     },
@@ -385,14 +406,24 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     return row?.coverageScore || 0;
   };
 
+  const normalizePercent = (value?: number): number => {
+    if (value == null) return 0;
+    return value <= 1 ? value * 100 : value;
+  };
+
   // Coverage scores map
   const coverageScores = useMemo(() => {
     const scores: Record<string, number> = {};
     requirements.forEach(req => {
-      scores[req.id] = getCoverageForRequirement(req.id);
+      const links = linksMap[req.id] || [];
+      const linkCoverage = links.length > 0
+        ? links.reduce((sum, link) => sum + normalizePercent(link.confidence), 0) / links.length
+        : null;
+      const matrixCoverage = normalizePercent(getCoverageForRequirement(req.id));
+      scores[req.id] = linkCoverage ?? matrixCoverage;
     });
     return scores;
-  }, [requirements, matrix]);
+  }, [requirements, matrix, linksMap]);
 
   // Selection
   const requirementIds = requirements.map(r => r.id);
@@ -613,13 +644,15 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       });
       clearSelection();
       refreshData();
+      queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
       console.error('Failed to generate drafts from requirements:', error);
     } finally {
       setIsGeneratingDrafts(false);
       setShowGenerationSettingsModal(false);
     }
-  }, [selectedIds, isGeneratingDrafts, projectId, clearSelection, refreshData]);
+  }, [selectedIds, isGeneratingDrafts, projectId, clearSelection, refreshData, queryClient]);
 
   // AI поиск тестов для выбранных требований
   const handleAiFindTests = useCallback(async () => {
@@ -729,7 +762,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     if (!selectedRequirement) return null;
 
     const links = linksMap[selectedRequirement.id] || [];
-    const coverageScore = coverageScores[selectedRequirement.id] || 0;
+    const coveragePercent = coverageScores[selectedRequirement.id] || 0;
 
     return (
       <div className={styles.detailPanel}>
@@ -767,6 +800,22 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
               </div>
             </div>
           )}
+          <div className={styles.detailPanelHeaderRight}>
+            <button
+              className={`${styles.button} ${styles.buttonSecondary} ${styles.buttonIcon}`}
+              onClick={() => setShowAiLinkModal(true)}
+              title="Найти тест-кейсы"
+            >
+              <Sparkles size={14} />
+            </button>
+            <button
+              className={`${styles.button} ${styles.buttonDanger} ${styles.buttonIcon}`}
+              onClick={() => setDeletingRequirement(selectedRequirement)}
+              title="Удалить требование"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         </div>
 
         <div className={styles.detailHeader}>
@@ -777,12 +826,27 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
             <span>{getRequirementTypeLabel(selectedRequirement.type)}</span>
             <span style={{ color: '#6b7280' }}>|</span>
             <span>{getRequirementPriorityLabel(selectedRequirement.priority)}</span>
+            <span style={{ color: '#6b7280' }}>|</span>
+            <span className={styles.detailMetaCoverage}>{Math.round(coveragePercent)}%</span>
           </div>
         </div>
 
         {selectedRequirement.description && (
           <div className={styles.detailSection}>
-            <SectionHeader title="Описание" variant="bordered" spacing="compact" />
+            <SectionHeader
+              title="Описание"
+              variant="default"
+              spacing="compact"
+              actions={(
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  onClick={() => handleOpenRequirementEditor(selectedRequirement)}
+                >
+                  <Pencil size={14} />
+                  Редактировать
+                </button>
+              )}
+            />
             <p style={{ color: '#374151', lineHeight: 1.6 }}>
               {selectedRequirement.description}
             </p>
@@ -791,31 +855,29 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
 
         <div className={styles.detailSection}>
           <SectionHeader 
-            title={`Покрытие: ${coverageScore.toFixed(0)}%`} 
-            variant="bordered" 
-            spacing="compact" 
-          />
-          <div className={styles.coverageBar} style={{ height: '12px' }}>
-            <div
-              className={`${styles.coverageFill} ${coverageScore >= 90 ? styles.full : coverageScore >= 50 ? styles.partial : styles.low}`}
-              style={{ width: `${coverageScore}%` }}
-            />
-          </div>
-        </div>
-
-        <div className={styles.detailSection}>
-          <SectionHeader 
             title={`Связанные тест-кейсы (${links.length})`} 
-            variant="bordered" 
-            spacing="compact" 
+            variant="default" 
+            spacing="compact"
+            actions={(
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                onClick={() => handleOpenLinkEditor(selectedRequirement)}
+              >
+                <Plus size={14} />
+                Добавить связь
+              </button>
+            )}
           />
-          
           {links.map(link => (
             <div key={link.id} className={styles.linkedTestCard}>
               <div className={styles.linkedTestHeader}>
-                <span className={styles.linkedTestTitle}>
-                  {link.testCase?.title || `TC-${link.testCaseId?.slice(0, 8) || 'unknown'}`}
-                </span>
+                <a
+                  className={styles.linkedTestTitleLink}
+                  href={`/tms/${link.testCaseId}/edit?tab=details`}
+                  title={link.testCaseTitle || link.testCase?.title || 'Без названия тест-кейса'}
+                >
+                  {link.testCaseTitle || link.testCase?.title || 'Без названия тест-кейса'}
+                </a>
                 <span style={{ 
                   fontSize: '11px', 
                   padding: '2px 6px', 
@@ -825,10 +887,25 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                 }}>
                   {link.linkedBy === 'AI' ? 'AI' : 'Ручная'}
                 </span>
+                <button
+                  className={`${styles.button} ${styles.buttonDanger} ${styles.buttonIcon}`}
+                  title="Удалить связь"
+                  aria-label="Удалить связь"
+                  onClick={async () => {
+                    try {
+                      await deleteLink(link.id);
+                      refreshData();
+                    } catch (error) {
+                      console.error('Failed to delete link:', error);
+                    }
+                  }}
+                >
+                  <Trash2 size={12} />
+                </button>
               </div>
               <div className={styles.linkedTestMeta}>
-                <span>Тип: {link.linkType}</span>
-                <span>Уверенность: {(link.confidence * 100).toFixed(0)}%</span>
+                <span>Тип: {getLinkTypeLabel(link.linkType)}</span>
+                <span>Уверенность: {Math.round(normalizePercent(link.confidence))}%</span>
               </div>
             </div>
           ))}
@@ -846,43 +923,12 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
             </div>
           )}
 
-          <div style={{ marginTop: '16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button 
-              className={`${styles.button} ${styles.buttonPrimary}`}
-              style={{ background: '#8b5cf6', borderColor: '#8b5cf6' }}
-              onClick={() => setShowAiLinkModal(true)}
-            >
-              <Sparkles size={14} />
-              AI: Найти тесты
-            </button>
-            <button 
-              className={`${styles.button} ${styles.buttonSecondary}`}
-              onClick={() => handleOpenLinkEditor(selectedRequirement)}
-            >
-              <Plus size={14} />
-              Добавить связь
-            </button>
-            <button 
-              className={`${styles.button} ${styles.buttonSecondary}`}
-              onClick={() => handleOpenRequirementEditor(selectedRequirement)}
-            >
-              <Pencil size={14} />
-              Редактировать
-            </button>
-            <button 
-              className={`${styles.button} ${styles.buttonDanger}`}
-              onClick={() => setDeletingRequirement(selectedRequirement)}
-            >
-              <Trash2 size={14} />
-              Удалить
-            </button>
-          </div>
         </div>
 
         <div className={styles.detailSection}>
           <SectionHeader
             title={`Связанные документы (${requirementDocumentLinks.length})`}
-            variant="bordered"
+            variant="default"
             spacing="compact"
           />
           {requirementDocumentLinks.length === 0 && (
