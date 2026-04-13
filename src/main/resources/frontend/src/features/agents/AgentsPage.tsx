@@ -70,10 +70,9 @@ export const AgentsPage: FC = () => {
     fetchAgents();
     fetchCategories();
     return () => {
-      resetFilters();
       setTitle(null);
     };
-  }, [fetchAgents, fetchCategories, resetFilters, setTitle]);
+  }, []);
 
   useEffect(() => {
     if (selectedAgent) {
@@ -81,7 +80,7 @@ export const AgentsPage: FC = () => {
     } else {
       setTitle(null);
     }
-  }, [setTitle, selectedAgent]);
+  }, [selectedAgent]);
 
   const categoriesMap = useMemo(() => new Map(categories.map((c) => [c.name, c])), [categories]);
   const sortedCategories = useMemo(

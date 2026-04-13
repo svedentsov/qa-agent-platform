@@ -27,12 +27,15 @@ import { ThemeApplier } from './components/ThemeApplier';
 import { SettingsProvider } from './features/settings/SettingsContext';
 
 import { RouterProvider, useRouter } from './hooks/useRouter';
+import { usePrefetchPages } from './hooks/usePrefetchPages';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 5,
       refetchOnWindowFocus: false,
+      placeholderData: (previousData) => previousData,
+      gcTime: 1000 * 60 * 30,
     },
   },
 });
@@ -142,6 +145,7 @@ const PageRouter = () => {
 };
 
 const AppLayout = () => {
+    usePrefetchPages();
     return (
         <div id="root-layout">
             <RootSidebar />

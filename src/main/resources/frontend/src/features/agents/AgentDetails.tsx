@@ -282,7 +282,7 @@ export const AgentDetails: FC<{ agent: AgentDefinition; onBack: () => void }> = 
             />
         );
         return () => setToolbar(null);
-    }, [agent, onBack, viewMode, activeTab, promptState, setToolbar, setTitle]);
+    }, [agent, onBack, viewMode, activeTab, promptState]);
 
     return (
         <div className={styles.container}>

@@ -26,7 +26,7 @@ export const AgentsPageToolbar: FC = () => {
 
     useEffect(() => {
         fetchCategories();
-    }, [fetchCategories]);
+    }, []);
 
     return (
       <div className={styles.toolbar} role="toolbar" aria-label="Фильтрация и поиск агентов">

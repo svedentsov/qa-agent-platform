@@ -51,6 +51,7 @@ export const IssueDetailPage: React.FC = () => {
     const deleteIssue = useIssuesStore(state => state.deleteIssue);
 
     useEffect(() => {
+        // Если есть issueId в URL, загружаем данные
         if (issueId) {
             fetchIssueById(issueId);
         }
@@ -58,7 +59,7 @@ export const IssueDetailPage: React.FC = () => {
         return () => {
             setCurrentIssue(null);
         };
-    }, [issueId, fetchIssueById, setCurrentIssue]);
+    }, [issueId]);
 
     const handleBack = () => {
         navigate('/issues');

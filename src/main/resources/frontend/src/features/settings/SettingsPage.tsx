@@ -39,7 +39,7 @@ export const SettingsPage: FC = () => {
     useEffect(() => {
         setTitle(null);
         return () => setTitle(null);
-    }, [setTitle]);
+    }, []);
 
     const activeItem = NAV_ITEMS.find(i => i.id === activeTab);
 

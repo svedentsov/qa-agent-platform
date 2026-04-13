@@ -27,7 +27,7 @@ export const DataToolsPage: React.FC = () => {
   React.useEffect(() => {
     setTitle(TAB_TITLES[activeTab] || 'Инструменты данных');
     return () => setTitle(null);
-  }, [activeTab, setTitle]);
+  }, [activeTab]);
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId as ToolTab);

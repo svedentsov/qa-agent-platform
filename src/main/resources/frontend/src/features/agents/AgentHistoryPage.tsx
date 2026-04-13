@@ -172,7 +172,7 @@ export const AgentHistoryPage: FC = () => {
         return () => {
             reset();
         };
-    }, [fetchExecutions, fetchExecutionsByTestCase, reset, testCaseIdParam]);
+    }, [testCaseIdParam]);
 
     useEffect(() => {
         if (debouncedSearch !== searchTerm) {
@@ -187,7 +187,7 @@ export const AgentHistoryPage: FC = () => {
                 }
             }
         }
-    }, [debouncedSearch, searchTerm, searchExecutions, fetchExecutions, fetchExecutionsByTestCase, testCaseIdParam]);
+    }, [debouncedSearch, searchTerm, testCaseIdParam]);
 
     const handleLoadMore = () => {
         if (!isLoading && hasMore) {

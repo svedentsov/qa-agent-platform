@@ -69,7 +69,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
         if (editIssueId && isOpen) {
             fetchIssueById(editIssueId);
         }
-    }, [editIssueId, isOpen, fetchIssueById]);
+    }, [editIssueId, isOpen]);
 
     useEffect(() => {
         if (editIssueId && currentIssue?.id === editIssueId) {

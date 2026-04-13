@@ -241,11 +241,11 @@ export const PipelinesPage: FC = () => {
             reset();
             setTitle(null);
         };
-    }, [fetchPipelines, reset, setTitle]);
+    }, []);
 
     useEffect(() => {
         setTitle(null);
-    }, [setTitle]);
+    }, []);
 
     const renderContent = () => {
         if (isLoading && pipelines.length === 0) {
