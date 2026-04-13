@@ -3,15 +3,22 @@ package com.svedentsov.qa.tms.domain.requirement.service;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.agent.TmsRequirementExtractorAgent;
+import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
+import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
 import com.svedentsov.qa.tms.api.dto.RequirementDto;
 import com.svedentsov.qa.tms.api.dto.RequirementLinkDto;
 import com.svedentsov.qa.tms.api.dto.TraceabilityMatrixDto;
+import com.svedentsov.qa.tms.application.service.TestCaseWorkflowService;
+import com.svedentsov.qa.tms.application.service.TraceabilityService;
+import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink;
 import com.svedentsov.qa.tms.domain.requirement.entity.Requirement;
 import com.svedentsov.qa.tms.domain.requirement.entity.RequirementTestCaseLink;
 import com.svedentsov.qa.tms.domain.requirement.repository.RequirementRepository;
 import com.svedentsov.qa.tms.domain.requirement.repository.RequirementTestCaseLinkRepository;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
+import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
+import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseSourceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,6 +41,9 @@ public class RequirementService {
     private final RequirementRepository requirementRepository;
     private final RequirementTestCaseLinkRepository linkRepository;
     private final TestCaseRepository testCaseRepository;
+    private final TestCaseSourceRepository sourceRepository;
+    private final TestCaseWorkflowService testCaseWorkflowService;
+    private final TraceabilityService traceabilityService;
     private final TmsRequirementExtractorAgent requirementExtractorAgent;
     private final RequirementMatchingTaskService taskService;
 
@@ -334,6 +344,52 @@ public class RequirementService {
         return requirementExtractorAgent.execute(context);
     }
 
+    /**
+     * Генерирует черновики тест-кейсов из требований проекта и автоматически связывает их с требованиями.
+     */
+    @Transactional
+    public Mono<ChecklistDraftResponse> generateDraftsFromRequirements(
+            UUID projectId,
+            List<UUID> requirementIds,
+            GenerateDraftRequest request,
+            String initiatedBy) {
+        Mono<List<Requirement>> requirementsMono = requirementIds != null && !requirementIds.isEmpty()
+                ? requirementRepository.findAllById(requirementIds).collectList()
+                : requirementRepository.findByProjectIdOrderByCreatedAtDesc(projectId).collectList();
+
+        return requirementsMono
+                .filter(requirements -> !requirements.isEmpty())
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Требования для генерации не найдены")))
+                .flatMap(requirements -> {
+                    boolean hasForeignProjectRequirements = requirements.stream()
+                            .anyMatch(requirement -> !projectId.equals(requirement.getProjectId()));
+                    if (hasForeignProjectRequirements) {
+                        return Mono.error(new IllegalArgumentException("Список содержит требования из другого проекта"));
+                    }
+
+                    String sourceContent = buildGenerationContent(requirements);
+                    OffsetDateTime now = OffsetDateTime.now();
+                    TestCaseSource source = TestCaseSource.builder()
+                            .projectId(projectId)
+                            .sourceType(TestCaseSource.SourceType.MANUAL)
+                            .title("Requirements draft generation (" + requirements.size() + ")")
+                            .content(sourceContent)
+                            .contentHash(Integer.toString(sourceContent.hashCode()))
+                            .createdBy(initiatedBy)
+                            .createdAt(now)
+                            .extractedAt(now)
+                            .build();
+
+                    return sourceRepository.save(source)
+                            .flatMap(savedSource -> testCaseWorkflowService.startDraftGeneration(
+                                            savedSource.getId(),
+                                            request,
+                                            initiatedBy
+                                    )
+                                    .flatMap(response -> linkGeneratedTestCases(requirements, response, initiatedBy)));
+                });
+    }
+
     // ==================== Links Management ====================
 
     /**
@@ -383,6 +439,8 @@ public class RequirementService {
 
                     return linkRepository.save(link);
                 })
+                .flatMap(savedLink -> attachRequirementDocumentToTestCase(savedLink.getRequirementId(), savedLink.getTestCaseId(), createdBy)
+                        .thenReturn(savedLink))
                 .flatMap(this::enrichLink);
     }
 
@@ -639,6 +697,89 @@ public class RequirementService {
                 .sum();
 
         return Math.min(score, 1.0);
+    }
+
+    private String buildGenerationContent(List<Requirement> requirements) {
+        StringBuilder content = new StringBuilder();
+        content.append("Project requirements for test case draft generation.\n\n");
+        for (int i = 0; i < requirements.size(); i++) {
+            Requirement requirement = requirements.get(i);
+            content.append(i + 1).append(". ").append(requirement.getTitle()).append('\n');
+            if (requirement.getDescription() != null && !requirement.getDescription().isBlank()) {
+                content.append("Description: ").append(requirement.getDescription()).append('\n');
+            }
+            content.append("Type: ").append(requirement.getType()).append('\n');
+            content.append("Priority: ").append(requirement.getPriority()).append("\n\n");
+        }
+        return content.toString();
+    }
+
+    private Mono<ChecklistDraftResponse> linkGeneratedTestCases(
+            List<Requirement> requirements,
+            ChecklistDraftResponse response,
+            String initiatedBy) {
+        List<UUID> generatedTestCaseIds = response.testCaseIds() != null ? response.testCaseIds() : List.of();
+        if (generatedTestCaseIds.isEmpty()) {
+            return Mono.just(response);
+        }
+
+        return Flux.fromIterable(requirements)
+                .flatMap(requirement -> Flux.fromIterable(generatedTestCaseIds)
+                        .flatMap(testCaseId -> linkRepository.existsByRequirementIdAndTestCaseIdAndIsActiveTrue(
+                                        requirement.getId(),
+                                        testCaseId
+                                )
+                                .flatMap(exists -> {
+                                    if (exists) {
+                                        return Mono.empty();
+                                    }
+                                    RequirementTestCaseLink link = RequirementTestCaseLink.builder()
+                                            .requirementId(requirement.getId())
+                                            .testCaseId(testCaseId)
+                                            .linkType(RequirementTestCaseLink.LinkType.COVERS)
+                                            .confidence(0.9f)
+                                            .linkedBy(RequirementTestCaseLink.LinkSource.AI)
+                                            .reason("Generated from selected requirement set")
+                                            .isActive(true)
+                                            .createdBy(initiatedBy)
+                                            .build();
+                                    return linkRepository.save(link)
+                                            .flatMap(savedLink -> attachRequirementDocumentToTestCase(
+                                                    savedLink.getRequirementId(),
+                                                    savedLink.getTestCaseId(),
+                                                    initiatedBy
+                                            ))
+                                            .then();
+                                })))
+                .then(Mono.just(response));
+    }
+
+    private Mono<Void> attachRequirementDocumentToTestCase(UUID requirementId, UUID testCaseId, String createdBy) {
+        return requirementRepository.findById(requirementId)
+                .flatMap(requirement -> {
+                    if (requirement.getSourceType() == null || requirement.getSourceId() == null) {
+                        return Mono.empty();
+                    }
+                    return traceabilityService
+                            .ensureDocumentForRequirementSource(
+                                    requirement.getSourceType(),
+                                    requirement.getSourceId(),
+                                    requirement.getSourceReference(),
+                                    createdBy
+                            )
+                            .flatMap(document -> traceabilityService.linkTestCaseToDocument(
+                                    testCaseId,
+                                    document.getId(),
+                                    TraceabilityLink.LinkType.DERIVED_FROM,
+                                    createdBy
+                            ))
+                            .then();
+                })
+                .onErrorResume(error -> {
+                    log.warn("Не удалось прикрепить документ требования {} к тест-кейсу {}: {}",
+                            requirementId, testCaseId, error.getMessage());
+                    return Mono.empty();
+                });
     }
 
     // ==================== Inner Classes ====================

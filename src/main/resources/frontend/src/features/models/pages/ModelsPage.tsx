@@ -22,12 +22,13 @@ import sharedStyles from '../../knowledge/styles/shared.module.css';
 
 const COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
-    { key: 'name', label: 'Модель', width: 'minmax(240px, 1fr)', sortable: true, visible: true, order: 1 },
-    { key: 'params', label: 'Параметры', width: '120px', sortable: true, visible: true, order: 2 },
-    { key: 'quantization', label: 'Квантование', width: '130px', sortable: true, visible: true, order: 3 },
-    { key: 'size', label: 'Размер', width: '120px', sortable: true, visible: true, order: 4, align: 'right' },
-    { key: 'modified_at', label: 'Дата обновления', width: '170px', sortable: true, visible: true, order: 5 },
-    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 6 }
+    { key: 'name', label: 'Модель', width: 'minmax(200px, 1fr)', sortable: true, visible: true, order: 1 },
+    { key: 'roles', label: 'Роли', width: '360px', sortable: true, visible: true, order: 2 },
+    { key: 'params', label: 'Параметры', width: '120px', sortable: true, visible: true, order: 3 },
+    { key: 'quantization', label: 'Квантование', width: '130px', sortable: true, visible: true, order: 4 },
+    { key: 'size', label: 'Размер', width: '120px', sortable: true, visible: true, order: 5, align: 'right' },
+    { key: 'modified_at', label: 'Дата обновления', width: '170px', sortable: true, visible: true, order: 6 },
+    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 7 }
 ];
 
 const getModelRoles = (modelName: string, settings: Record<string, any> | undefined): string[] => {
@@ -139,6 +140,11 @@ export const ModelsPage: FC = () => {
                 const cmp = aVal.localeCompare(bVal, 'ru');
                 return sortState.desc ? -cmp : cmp;
             }
+            if (sortState.field === 'roles') {
+                const aVal = a.activeRoles.length;
+                const bVal = b.activeRoles.length;
+                return sortState.desc ? bVal - aVal : aVal - bVal;
+            }
 
             const aName = a.name || '';
             const bName = b.name || '';
@@ -178,18 +184,19 @@ export const ModelsPage: FC = () => {
                                             <span className={styles.modelName} title={model.name}>
                                                 {shortName}
                                             </span>
-                                            {model.activeRoles.length > 0 && (
-                                                <div className={styles.roles}>
-                                                    {model.activeRoles.map((role) => (
-                                                        <span key={role} className={styles.roleBadge}>
-                                                            {role}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
                                         </div>
                                     </div>
                                 );
+                            case 'roles':
+                                return model.activeRoles.length > 0 ? (
+                                    <div className={styles.roles}>
+                                        {model.activeRoles.map((role) => (
+                                            <span key={role} className={styles.roleBadge}>
+                                                {role}
+                                            </span>
+                                        ))}
+                                    </div>
+                                ) : null;
                             case 'params':
                                 return (
                                     <span className={styles.metricPill}>

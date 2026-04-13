@@ -159,6 +159,15 @@ public class TraceabilityController {
     }
 
     /**
+     * Получить связи для требования с информацией о документах.
+     */
+    @GetMapping("/links/requirement/{requirementId}")
+    public Flux<TraceabilityLinkDto> getRequirementLinks(@PathVariable UUID requirementId) {
+        return traceabilityService.getRequirementLinksWithDocuments(requirementId)
+                .map(tuple -> TraceabilityLinkDto.from(tuple.link(), tuple.document()));
+    }
+
+    /**
      * Получить входящие связи для документа (какие тест-кейсы ссылаются)
      */
     @GetMapping("/links/document/{documentId}/incoming")

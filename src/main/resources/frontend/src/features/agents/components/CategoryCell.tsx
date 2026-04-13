@@ -2,7 +2,6 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from '
 import { createPortal } from 'react-dom';
 import { AgentCategory, CategoryInfo } from '../../../types';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
-import { CategoryBadge } from './CategoryBadge';
 import styles from './CategoryCell.module.css';
 
 interface CategoryCellProps {
@@ -15,7 +14,7 @@ interface CategoryCellProps {
 export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryInfo, onClick, size = 'sm' }) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
-  const triggerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLSpanElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const tooltipRoot = document.getElementById('tooltip-root');
 
@@ -49,26 +48,19 @@ export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryIn
     return categoryInfo?.description || categoryInfo?.displayName || category;
   }, [category, categoryInfo]);
 
+  const displayName = category ? (categoryInfo?.displayName || category) : null;
+
   return (
     <>
-      <div
+      <span
         ref={triggerRef}
-        className={styles.container}
+        className={`${styles.container} ${onClick ? styles.clickable : ''}`}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
+        onClick={onClick}
       >
-        {category ? (
-          <CategoryBadge
-            category={category}
-            categoryInfo={categoryInfo}
-            size={size}
-            onClick={onClick}
-            showNativeTitle={false}
-          />
-        ) : (
-          <span className={styles.empty}>—</span>
-        )}
-      </div>
+        {displayName || <span className={styles.empty}>—</span>}
+      </span>
 
       {tooltipRoot &&
         createPortal(

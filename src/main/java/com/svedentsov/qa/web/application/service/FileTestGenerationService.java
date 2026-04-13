@@ -114,8 +114,7 @@ public class FileTestGenerationService {
                 "requirementsText", content,
                 "testTypes", request.testTypes(),
                 "count", request.count(),
-                "additionalContext", request.additionalContext() != null
-                        ? request.additionalContext() : ""
+                "additionalContext", request.additionalContext() != null ? request.additionalContext() : ""
         ));
 
         return testCaseGeneratorAgent.execute(context)

@@ -86,7 +86,8 @@ public class TestCaseMapper {
                 draft.getReviewedAt(),
                 draft.getReviewComments(),
                 draft.getCreatedAt(),
-                draft.getUpdatedAt()
+                draft.getUpdatedAt(),
+                null
         );
     }
 

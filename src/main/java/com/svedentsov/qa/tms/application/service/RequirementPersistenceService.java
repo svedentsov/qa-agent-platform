@@ -29,6 +29,7 @@ import java.util.UUID;
 public class RequirementPersistenceService {
 
     private final RequirementRepository requirementRepository;
+    private final TraceabilityService traceabilityService;
 
     /**
      * Сохраняет требования по одному с логированием.
@@ -231,11 +232,32 @@ public class RequirementPersistenceService {
                 .build();
 
         return requirementRepository.save(requirement)
+                .flatMap(saved -> linkRequirementToSourceDocument(saved, sourceType, sourceId, sourceReference, createdBy)
+                        .thenReturn(saved))
                 .doOnNext(saved ->
                         log.info("✓ Сохранено требование: '{}' [{}] (tokens: {}/{}, duration: {}ms)",
                                 saved.getTitle(), saved.getType(), inputTokens, outputTokens, generationDurationMs))
                 .doOnError(e ->
                         log.error("✗ Ошибка сохранения требования '{}': {}", item.title(), e.getMessage()));
+    }
+
+    private Mono<Void> linkRequirementToSourceDocument(
+            Requirement requirement,
+            Requirement.SourceType sourceType,
+            UUID sourceId,
+            String sourceReference,
+            String createdBy) {
+        if (sourceType == null || sourceId == null) {
+            return Mono.empty();
+        }
+        return traceabilityService.ensureDocumentForRequirementSource(sourceType, sourceId, sourceReference, createdBy)
+                .flatMap(document -> traceabilityService.linkRequirementToDocument(requirement.getId(), document.getId(), createdBy))
+                .then()
+                .onErrorResume(e -> {
+                    log.warn("Не удалось создать связь requirement->document для requirement {}: {}",
+                            requirement.getId(), e.getMessage());
+                    return Mono.empty();
+                });
     }
 
     // ==================== DTO ====================

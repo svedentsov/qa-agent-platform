@@ -1,6 +1,8 @@
 package com.svedentsov.qa.tms.api.controller;
 
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
+import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
 import com.svedentsov.qa.tms.api.dto.RequirementDto;
 import com.svedentsov.qa.tms.api.dto.RequirementLinkDto;
 import com.svedentsov.qa.tms.api.dto.TraceabilityMatrixDto;
@@ -226,6 +228,27 @@ public class RequirementController {
         );
     }
 
+    @PostMapping("/generate-drafts")
+    @Operation(summary = "Сгенерировать черновики тест-кейсов из выбранных требований")
+    public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraftsFromRequirements(
+            @RequestBody GenerateDraftsFromRequirementsRequest request,
+            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        GenerateDraftRequest generateDraftRequest = new GenerateDraftRequest(
+                null,
+                request.assignedTo(),
+                request.testTypes(),
+                request.count(),
+                request.priority()
+        );
+        return requirementService.generateDraftsFromRequirements(
+                        request.projectId(),
+                        request.requirementIds(),
+                        generateDraftRequest,
+                        userName
+                )
+                .map(ResponseEntity::ok);
+    }
+
     // ==================== Links Management ====================
 
     @GetMapping("/{requirementId}/links")
@@ -320,6 +343,16 @@ public class RequirementController {
             List<UUID> testCaseIds,
             Float confidenceThreshold,
             Integer maxLinks
+    ) {
+    }
+
+    public record GenerateDraftsFromRequirementsRequest(
+            UUID projectId,
+            List<UUID> requirementIds,
+            String assignedTo,
+            List<String> testTypes,
+            Integer count,
+            String priority
     ) {
     }
 

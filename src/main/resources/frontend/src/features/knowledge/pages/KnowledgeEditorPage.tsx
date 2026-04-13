@@ -220,16 +220,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                 className={styles.editor}
                             />
                         </div>
-                        
-                        <div className={styles.footer}>
-                            <div className={styles.footerInfo}>
-                                <span>Markdown-редактор</span>
-                                <span className={styles.separator}>•</span>
-                                <span>Ctrl+S для сохранения</span>
-                                <span className={styles.separator}>•</span>
-                                <span>Esc для возврата</span>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>

@@ -12,6 +12,7 @@ import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink.LinkType
 import com.svedentsov.qa.tms.domain.integration.repository.DocumentRegistryRepository;
 import com.svedentsov.qa.tms.domain.integration.repository.TraceabilityHistoryRepository;
 import com.svedentsov.qa.tms.domain.integration.repository.TraceabilityLinkRepository;
+import com.svedentsov.qa.tms.domain.requirement.entity.Requirement;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -123,6 +124,54 @@ public class TraceabilityService {
     }
 
     /**
+     * Найти или создать документ в реестре по source requirement'а.
+     */
+    public Mono<DocumentRegistry> ensureDocumentForRequirementSource(
+            Requirement.SourceType sourceType,
+            UUID sourceId,
+            String sourceReference,
+            String createdBy) {
+        if (sourceType == null || sourceId == null) {
+            return Mono.empty();
+        }
+        return switch (sourceType) {
+            case FILE -> documentRepository.findByExternalIdAndSourceSystem(
+                            sourceId.toString(),
+                            DocumentRegistry.SourceSystem.FILE
+                    )
+                    .switchIfEmpty(createDocumentFromFile(sourceId, createdBy));
+            case KNOWLEDGE_BASE -> documentRepository.findByExternalIdAndSourceSystem(
+                            sourceId.toString(),
+                            DocumentRegistry.SourceSystem.KNOWLEDGE_BASE
+                    )
+                    .switchIfEmpty(createDocumentFromKnowledgePage(sourceId, createdBy));
+            case MANUAL -> documentRepository.findByExternalIdAndSourceSystem(
+                            sourceId.toString(),
+                            DocumentRegistry.SourceSystem.MANUAL
+                    )
+                    .switchIfEmpty(createManualDocument(sourceId, sourceReference, createdBy));
+        };
+    }
+
+    /**
+     * Создать связь requirement -> document.
+     */
+    @Transactional
+    public Mono<TraceabilityLink> linkRequirementToDocument(UUID requirementId, UUID documentId, String createdBy) {
+        TraceabilityLink link = TraceabilityLink.builder()
+                .sourceEntityType(EntityType.REQUIREMENT)
+                .sourceEntityId(requirementId)
+                .targetEntityType(EntityType.DOCUMENT)
+                .targetEntityId(documentId)
+                .linkType(LinkType.DERIVED_FROM)
+                .isManual(false)
+                .createdBy(createdBy)
+                .validFrom(OffsetDateTime.now())
+                .build();
+        return createLink(link);
+    }
+
+    /**
      * Массовое создание связей
      */
     @Transactional
@@ -166,6 +215,21 @@ public class TraceabilityService {
                                 .defaultIfEmpty(new TraceabilityLinkWithDocument(link, null));
                     }
                     return Mono.just(new TraceabilityLinkWithDocument(link, null));
+                });
+    }
+
+    /**
+     * Получить связи requirement -> document с информацией о документах.
+     */
+    public Flux<TraceabilityLinkWithDocument> getRequirementLinksWithDocuments(UUID requirementId) {
+        return linkRepository.findOutgoingLinks(EntityType.REQUIREMENT, requirementId)
+                .flatMap(link -> {
+                    if (link.getTargetEntityType() == EntityType.DOCUMENT) {
+                        return documentRepository.findById(link.getTargetEntityId())
+                                .map(doc -> new TraceabilityLinkWithDocument(link, doc))
+                                .defaultIfEmpty(new TraceabilityLinkWithDocument(link, null));
+                    }
+                    return Mono.empty();
                 });
     }
 
@@ -297,8 +361,21 @@ public class TraceabilityService {
                         .title(file.getFileName())
                         .sourceSystem(DocumentRegistry.SourceSystem.FILE)
                         .createdBy(createdBy)
-                        .build())
+                .build())
                 .flatMap(documentRepository::save);
+    }
+
+    private Mono<DocumentRegistry> createManualDocument(UUID sourceId, String sourceReference, String createdBy) {
+        String title = sourceReference != null && !sourceReference.isBlank()
+                ? sourceReference
+                : "Manual source: " + sourceId;
+        return documentRepository.save(DocumentRegistry.builder()
+                .externalId(sourceId.toString())
+                .documentType(DocumentRegistry.DocumentType.REQUIREMENT)
+                .title(title)
+                .sourceSystem(DocumentRegistry.SourceSystem.MANUAL)
+                .createdBy(createdBy)
+                .build());
     }
 
     /**

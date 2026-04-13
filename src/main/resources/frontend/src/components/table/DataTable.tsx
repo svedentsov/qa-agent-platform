@@ -241,7 +241,7 @@ export const DataTable = <T,>({
 
   if (isLoading) {
     return (
-      <div className={`${styles.tableContainer} ${className}`}>
+      <div className={`${styles.tableContainer} ${styles.loadingContainer} ${className}`}>
         <div className={styles.loading}>Загрузка...</div>
       </div>
     );
@@ -249,7 +249,7 @@ export const DataTable = <T,>({
 
   if (data.length === 0) {
     return (
-      <div className={`${styles.tableContainer} ${className}`}>
+      <div className={`${styles.tableContainer} ${styles.emptyContainer} ${className}`}>
         <div className={styles.emptyState}>
           <p>{emptyMessage}</p>
         </div>

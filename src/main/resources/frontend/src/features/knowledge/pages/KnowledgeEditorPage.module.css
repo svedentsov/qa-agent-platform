@@ -91,24 +91,6 @@
     height: 100%;
 }
 
-.footer {
-    padding: 8px 1.5rem;
-    background: hsl(var(--background));
-    border-top: 1px solid hsl(var(--border-subtle));
-}
-
-.footerInfo {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: hsl(var(--muted-foreground));
-}
-
-.separator {
-    opacity: 0.5;
-}
-
 .spinner {
     animation: spin 1s linear infinite;
 }

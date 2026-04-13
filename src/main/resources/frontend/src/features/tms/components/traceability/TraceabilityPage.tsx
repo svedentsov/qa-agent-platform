@@ -30,7 +30,8 @@ import {
   createRequirement,
   matchRequirements,
   cancelMatchTask,
-  getMatchTaskStatus
+  getMatchTaskStatus,
+  generateDraftsFromRequirements
 } from '../../api/requirementsApi';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import { LinkEditor } from './LinkEditor';
@@ -38,6 +39,8 @@ import { RequirementsTable } from './RequirementsTable';
 import { RequirementsGrid } from './RequirementsGrid';
 import { RequirementEditor } from './RequirementEditor';
 import { AiLinkSuggestionsModal } from './AiLinkSuggestionsModal';
+import { getRequirementLinks as getRequirementDocumentLinks } from '../../api/traceabilityApi';
+import { GenerationSettingsModal, GenerationSettings } from '../GenerationSettingsModal';
 import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
 import { Content, SectionHeader } from '../../../../components/containers';
@@ -110,6 +113,8 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   const [showAiLinkModal, setShowAiLinkModal] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showGenerationSettingsModal, setShowGenerationSettingsModal] = useState(false);
+  const [isGeneratingDrafts, setIsGeneratingDrafts] = useState(false);
   const [sortedRequirements, setSortedRequirements] = useState<RequirementDto[]>([]);
   const [isAiMatching, setIsAiMatching] = useState(false);
   const [aiMatchingIds, setAiMatchingIds] = useState<Set<string>>(new Set());
@@ -235,6 +240,12 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       return map;
     },
     enabled: !!projectId && requirements.length > 0,
+  });
+
+  const { data: requirementDocumentLinks = [] } = useQuery({
+    queryKey: ['requirementDocumentLinks', selectedRequirement?.id],
+    queryFn: () => getRequirementDocumentLinks(selectedRequirement!.id),
+    enabled: !!selectedRequirement?.id,
   });
 
   const loading = isRequirementsLoading || isMatrixLoading || isStatsLoading || isLinksLoading;
@@ -580,6 +591,36 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     }
   }, [selectedIds, clearSelection, refreshData]);
 
+  const handleOpenGenerationSettings = useCallback(() => {
+    if (selectedIds.size === 0 || isGeneratingDrafts) {
+      return;
+    }
+    setShowGenerationSettingsModal(true);
+  }, [selectedIds.size, isGeneratingDrafts]);
+
+  const handleGenerateDraftsFromRequirements = useCallback(async (settings: GenerationSettings) => {
+    if (selectedIds.size === 0 || isGeneratingDrafts) {
+      return;
+    }
+    setIsGeneratingDrafts(true);
+    try {
+      await generateDraftsFromRequirements({
+        projectId,
+        requirementIds: Array.from(selectedIds),
+        testTypes: settings.testTypes,
+        count: settings.count,
+        priority: settings.priority,
+      });
+      clearSelection();
+      refreshData();
+    } catch (error) {
+      console.error('Failed to generate drafts from requirements:', error);
+    } finally {
+      setIsGeneratingDrafts(false);
+      setShowGenerationSettingsModal(false);
+    }
+  }, [selectedIds, isGeneratingDrafts, projectId, clearSelection, refreshData]);
+
   // AI поиск тестов для выбранных требований
   const handleAiFindTests = useCallback(async () => {
     // Если уже выполняется - отменяем
@@ -659,7 +700,9 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         // Закрываем модальные окна в порядке приоритета
-        if (showBulkDeleteConfirm) {
+        if (showGenerationSettingsModal) {
+          setShowGenerationSettingsModal(false);
+        } else if (showBulkDeleteConfirm) {
           setShowBulkDeleteConfirm(false);
         } else if (deletingRequirement) {
           setDeletingRequirement(null);
@@ -678,7 +721,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showBulkDeleteConfirm, deletingRequirement, showAiLinkModal, showRequirementEditor, showLinkEditor, selectedRequirement, handleCloseRequirementEditor]);
+  }, [showGenerationSettingsModal, showBulkDeleteConfirm, deletingRequirement, showAiLinkModal, showRequirementEditor, showLinkEditor, selectedRequirement, handleCloseRequirementEditor]);
 
   // ==================== Render Detail Panel ====================
   
@@ -836,6 +879,32 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           </div>
         </div>
 
+        <div className={styles.detailSection}>
+          <SectionHeader
+            title={`Связанные документы (${requirementDocumentLinks.length})`}
+            variant="bordered"
+            spacing="compact"
+          />
+          {requirementDocumentLinks.length === 0 && (
+            <div style={{ color: '#6b7280', fontSize: '14px' }}>
+              Документы не привязаны
+            </div>
+          )}
+          {requirementDocumentLinks.map(link => (
+            <div key={link.id} className={styles.linkedTestCard}>
+              <div className={styles.linkedTestHeader}>
+                <span className={styles.linkedTestTitle}>
+                  {link.document?.title || `DOC-${link.targetEntityId.slice(0, 8)}`}
+                </span>
+              </div>
+              <div className={styles.linkedTestMeta}>
+                <span>Тип: {link.linkType}</span>
+                <span>Источник: {link.document?.sourceSystem || 'N/A'}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
       </div>
     );
   };
@@ -890,6 +959,16 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   forceActive={isAiMatching}
                   onClick={handleAiFindTests}
                   disabled={isRestoringTask}
+                />
+                <BulkActionButton
+                  icon={<Sparkles size={18} />}
+                  selectedCount={selectedIds.size}
+                  tooltipWithSelection="Сгенерировать черновики для {count} требований"
+                  tooltipWithoutSelection="Выберите требования для генерации черновиков"
+                  variant="ai"
+                  loading={isGeneratingDrafts}
+                  onClick={handleOpenGenerationSettings}
+                  disabled={isGeneratingDrafts}
                 />
               </div>
               <div className={styles.toolbarRight}>
@@ -1083,6 +1162,14 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           </div>
         </div>
       )}
+
+      <GenerationSettingsModal
+        isOpen={showGenerationSettingsModal}
+        onClose={() => setShowGenerationSettingsModal(false)}
+        onGenerate={handleGenerateDraftsFromRequirements}
+        sourceTitle={`Выбрано требований: ${selectedIds.size}`}
+        isGenerating={isGeneratingDrafts}
+      />
 
     </div>
   );

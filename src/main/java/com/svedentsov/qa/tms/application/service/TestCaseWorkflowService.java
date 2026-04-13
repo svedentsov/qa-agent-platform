@@ -10,6 +10,9 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.tms.agent.TmsDetailAgent;
 import com.svedentsov.qa.tms.agent.TmsDraftAgent;
 import com.svedentsov.qa.tms.api.dto.*;
+import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
+import com.svedentsov.qa.tms.domain.requirement.entity.Requirement;
+import com.svedentsov.qa.tms.domain.requirement.repository.RequirementRepository;
 import com.svedentsov.qa.tms.domain.testcase.entity.ChecklistDraft;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
@@ -24,8 +27,10 @@ import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -40,10 +45,14 @@ public class TestCaseWorkflowService {
     private final TestCaseManagementService managementService;
     private final AgentOrchestratorService orchestratorService;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final RequirementRepository requirementRepository;
+    private final TraceabilityService traceabilityService;
     private final ObjectMapper objectMapper;
 
     private static final int MAX_RETRY_ATTEMPTS = 3;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
+    private static final int MAX_DOCUMENTS_PER_REQUIREMENT = 3;
+    private static final int MAX_TEXT_LENGTH = 600;
 
     // ==================== ЭТАП 1: Генерация Черновика ====================
 
@@ -212,6 +221,9 @@ public class TestCaseWorkflowService {
         String sourceId = (String) result.details().get("sourceId");
         String projectId = (String) result.details().get("projectId");
         Integer itemCount = (Integer) result.details().getOrDefault("itemCount", testCaseIds.size());
+        List<UUID> generatedTestCaseIds = testCaseIds.stream()
+                .map(UUID::fromString)
+                .toList();
 
         return managementService.completeWorkflow(workflowId)
                 .then(Mono.just(new ChecklistDraftResponse(
@@ -226,7 +238,8 @@ public class TestCaseWorkflowService {
                         null,
                         null,
                         null,
-                        null
+                        null,
+                        generatedTestCaseIds
                 )))
                 .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}",
                         itemCount, sourceId));
@@ -293,22 +306,184 @@ public class TestCaseWorkflowService {
                             }
                         }
                     }
+                    final List<Map<String, Object>> finalDraftItems = draftItems;
 
-                    AgentContext context = AgentContext.builder()
-                            .sessionId(workflowId)
-                            .payload(Map.of(
-                                    TmsDetailAgent.DRAFT_ITEMS_KEY, draftItems,
-                                    TmsDetailAgent.SOURCE_CONTENT_KEY, source.getContent(),
-                                    TmsDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
-                                    TmsDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
-                                    TmsDetailAgent.DRAFT_ID_KEY, draftId.toString()
-                            ))
-                            .build();
+                    return buildDetailingSourceContent(source)
+                            .flatMap(detailingSourceContent -> {
+                                AgentContext context = AgentContext.builder()
+                                        .sessionId(workflowId)
+                                        .payload(Map.of(
+                                                TmsDetailAgent.DRAFT_ITEMS_KEY, finalDraftItems,
+                                                TmsDetailAgent.SOURCE_CONTENT_KEY, detailingSourceContent,
+                                                TmsDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
+                                                TmsDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
+                                                TmsDetailAgent.DRAFT_ID_KEY, draftId.toString()
+                                        ))
+                                        .build();
 
-                    return orchestratorService.invokeSingle("test-detail", context)
-                            .map(List::of)
-                            .flatMap(results -> processTestCaseGenerationResult(results, workflowId, draftId, request, initiatedBy));
+                                return orchestratorService.invokeSingle("test-detail", context)
+                                        .map(List::of)
+                                        .flatMap(results -> processTestCaseGenerationResult(results, workflowId, draftId, request, initiatedBy));
+                            });
                 });
+    }
+
+    private Mono<String> buildDetailingSourceContent(TestCaseSource source) {
+        String baseContent = source.getContent() != null ? source.getContent() : "";
+        return loadRelatedRequirements(source)
+                .flatMap(requirements -> {
+                    if (requirements.isEmpty()) {
+                        return Mono.just(baseContent);
+                    }
+                    return Flux.fromIterable(requirements)
+                            .flatMap(requirement -> traceabilityService.getRequirementLinksWithDocuments(requirement.getId())
+                                    .map(TraceabilityService.TraceabilityLinkWithDocument::document)
+                                    .filter(Objects::nonNull)
+                                    .collectList()
+                                    .map(documents -> new RequirementContext(requirement, deduplicateDocuments(documents))))
+                            .collectList()
+                            .map(related -> appendRelatedContext(baseContent, related));
+                })
+                .onErrorResume(e -> {
+                    log.warn("Не удалось обогатить контент детализации для source {}: {}", source.getId(), e.getMessage());
+                    return Mono.just(baseContent);
+                });
+    }
+
+    private Mono<List<Requirement>> loadRelatedRequirements(TestCaseSource source) {
+        Requirement.SourceType requirementSourceType = mapToRequirementSourceType(source.getSourceType());
+        if (requirementSourceType == null) {
+            return Mono.just(List.of());
+        }
+
+        Mono<List<Requirement>> bySourceId = requirementRepository
+                .findBySourceIdAndSourceType(source.getId(), requirementSourceType.name())
+                .collectList();
+
+        if (source.getSourceType() != TestCaseSource.SourceType.KNOWLEDGE_PAGE
+                || source.getKnowledgePageId() == null
+                || source.getKnowledgePageId().isBlank()) {
+            return bySourceId;
+        }
+
+        UUID knowledgePageId;
+        try {
+            knowledgePageId = UUID.fromString(source.getKnowledgePageId());
+        } catch (IllegalArgumentException e) {
+            return bySourceId;
+        }
+
+        Mono<List<Requirement>> byKnowledgePage = requirementRepository
+                .findBySourceIdAndSourceType(knowledgePageId, Requirement.SourceType.KNOWLEDGE_BASE.name())
+                .collectList();
+
+        return Mono.zip(bySourceId, byKnowledgePage)
+                .map(tuple -> {
+                    Map<UUID, Requirement> merged = new LinkedHashMap<>();
+                    tuple.getT1().forEach(requirement -> merged.put(requirement.getId(), requirement));
+                    tuple.getT2().forEach(requirement -> merged.put(requirement.getId(), requirement));
+                    return List.copyOf(merged.values());
+                });
+    }
+
+    private Requirement.SourceType mapToRequirementSourceType(TestCaseSource.SourceType sourceType) {
+        if (sourceType == null) {
+            return null;
+        }
+        return switch (sourceType) {
+            case MANUAL -> Requirement.SourceType.MANUAL;
+            case FILE -> Requirement.SourceType.FILE;
+            case KNOWLEDGE_PAGE -> Requirement.SourceType.KNOWLEDGE_BASE;
+        };
+    }
+
+    private List<DocumentRegistry> deduplicateDocuments(List<DocumentRegistry> documents) {
+        if (documents == null || documents.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, DocumentRegistry> unique = new LinkedHashMap<>();
+        documents.forEach(document -> unique.put(document.getId(), document));
+        return List.copyOf(unique.values());
+    }
+
+    private String appendRelatedContext(String baseContent, List<RequirementContext> relatedRequirements) {
+        if (relatedRequirements == null || relatedRequirements.isEmpty()) {
+            return baseContent;
+        }
+
+        StringBuilder enriched = new StringBuilder();
+        if (baseContent != null && !baseContent.isBlank()) {
+            enriched.append(baseContent.trim()).append("\n\n");
+        }
+        enriched.append("=== Related Requirements and Documents ===\n");
+
+        int index = 1;
+        for (RequirementContext context : relatedRequirements) {
+            Requirement requirement = context.requirement();
+            enriched.append(index++).append(". Requirement: ")
+                    .append(normalize(requirement.getTitle()))
+                    .append('\n');
+            if (requirement.getDescription() != null && !requirement.getDescription().isBlank()) {
+                enriched.append("Description: ")
+                        .append(limit(normalize(requirement.getDescription()), MAX_TEXT_LENGTH))
+                        .append('\n');
+            }
+            enriched.append("Type: ").append(requirement.getType())
+                    .append("; Priority: ").append(requirement.getPriority())
+                    .append("; Status: ").append(requirement.getStatus())
+                    .append('\n');
+
+            List<DocumentRegistry> documents = context.documents();
+            if (documents == null || documents.isEmpty()) {
+                enriched.append("Linked documents: none\n\n");
+                continue;
+            }
+
+            enriched.append("Linked documents:\n");
+            int documentsCount = 0;
+            for (DocumentRegistry document : documents) {
+                if (documentsCount++ >= MAX_DOCUMENTS_PER_REQUIREMENT) {
+                    break;
+                }
+                enriched.append("- ")
+                        .append(normalize(document.getTitle()))
+                        .append(" [")
+                        .append(document.getSourceSystem())
+                        .append(']');
+                if (document.getSourceUrl() != null && !document.getSourceUrl().isBlank()) {
+                    enriched.append(" ").append(document.getSourceUrl());
+                }
+                enriched.append('\n');
+                if (document.getContent() != null && !document.getContent().isBlank()) {
+                    enriched.append("  Context: ")
+                            .append(limit(normalize(document.getContent()), MAX_TEXT_LENGTH))
+                            .append('\n');
+                }
+            }
+            enriched.append('\n');
+        }
+
+        return enriched.toString().trim();
+    }
+
+    private String normalize(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return value.replace('\n', ' ').replace('\r', ' ').trim();
+    }
+
+    private String limit(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        if (value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength) + "...";
+    }
+
+    private record RequirementContext(Requirement requirement, List<DocumentRegistry> documents) {
     }
 
     private Mono<List<TestCaseResponse>> processTestCaseGenerationResult(

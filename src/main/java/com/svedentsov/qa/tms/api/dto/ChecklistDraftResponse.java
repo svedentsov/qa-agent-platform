@@ -18,6 +18,7 @@ public record ChecklistDraftResponse(
         OffsetDateTime reviewedAt,
         String reviewComments,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        List<UUID> testCaseIds
 ) {
 }

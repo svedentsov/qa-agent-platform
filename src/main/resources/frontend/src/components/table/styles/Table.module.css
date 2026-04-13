@@ -15,9 +15,15 @@
   overflow-x: auto;
   overflow-y: auto;
   min-height: 200px;
-  margin-bottom: 1rem;
+  margin-bottom: 24px;
   min-width: 0;
-  scrollbar-gutter: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: none;
+}
+
+.loadingContainer,
+.emptyContainer {
+  overflow-x: hidden;
 }
 
 /* ============================================

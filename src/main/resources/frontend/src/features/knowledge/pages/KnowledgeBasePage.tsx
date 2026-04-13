@@ -15,7 +15,7 @@ import { TypeFilter, DateFilter } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
-import { StatsFooter } from '../components/StatsFooter';
+
 import { CollectionListSidebar } from '../components/CollectionListSidebar';
 import { CollectionPanel } from '../components/CollectionPanel';
 import { KnowledgeCoverageDashboard } from '../components/KnowledgeCoverageDashboard';
@@ -384,13 +384,7 @@ export const KnowledgeBasePage: FC = () => {
                             />
                         )}
 
-                        <StatsFooter
-                            totalSize={stats.totalSize}
-                            totalPages={stats.totalPages}
-                            totalFiles={stats.totalFiles}
-                            indexedCount={stats.indexedCount}
-                            errorCount={stats.errorCount}
-                        />
+                        
                         </>
                         )}
                     </div>

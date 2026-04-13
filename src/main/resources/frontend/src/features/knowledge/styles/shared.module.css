@@ -24,11 +24,15 @@
 
 .content {
     flex-grow: 1;
+    flex-shrink: 1;
     height: 100%;
     overflow: hidden;
     background-color: transparent;
     max-width: 100%;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .loadingState {
@@ -159,6 +163,8 @@
 .contentInner {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
     height: 100%;
     overflow: hidden;
     padding: 0;

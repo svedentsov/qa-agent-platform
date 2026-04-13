@@ -18,6 +18,13 @@ import {
 import toast from 'react-hot-toast';
 import * as api from '../api/traceabilityApi';
 import { TraceabilityLinkDto, getLinkTypeLabel, getSourceSystemLabel, evaluateLinkConfidence, LinkConfidenceResult } from '../api/traceabilityApi';
+import {
+  getTestCaseRequirementLinks,
+  RequirementLinkDto,
+  getProjectRequirements,
+  RequirementDto,
+  createLink as createRequirementLink
+} from '../api/requirementsApi';
 import { useRouter } from '../../../hooks/useRouter';
 import { DetailPanel } from '../../../components/containers';
 import { SourceAttachModal } from './SourceAttachModal';
@@ -40,6 +47,7 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
   
   // Состояние модального окна прикрепления источника
   const [showAttachModal, setShowAttachModal] = useState(false);
+  const [selectedRequirementId, setSelectedRequirementId] = useState<string>('');
 
   // Загрузка связей тест-кейса
   const { 
@@ -60,6 +68,18 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     enabled: !!testCaseId
   });
 
+  const { data: requirementLinks = [] } = useQuery<RequirementLinkDto[]>({
+    queryKey: ['requirements', 'test-case-links', testCaseId],
+    queryFn: () => getTestCaseRequirementLinks(testCaseId),
+    enabled: !!testCaseId
+  });
+
+  const { data: projectRequirements = [] } = useQuery<RequirementDto[]>({
+    queryKey: ['requirements', 'project', projectId],
+    queryFn: () => getProjectRequirements(projectId!),
+    enabled: !!projectId
+  });
+
   // Мутация для удаления связи
   const deleteMutation = useMutation({
     mutationFn: (linkId: string) => api.deactivateLink(linkId, 'Удалено пользователем'),
@@ -70,6 +90,27 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     },
     onError: (error: Error) => {
       toast.error(`Ошибка удаления: ${error.message}`);
+    }
+  });
+
+  const createRequirementLinkMutation = useMutation({
+    mutationFn: (requirementId: string) =>
+      createRequirementLink({
+        requirementId,
+        testCaseId,
+        linkType: 'COVERS',
+        reason: 'Manual link from traceability panel',
+        confidence: 1.0
+      }),
+    onSuccess: () => {
+      toast.success('Требование привязано');
+      setSelectedRequirementId('');
+      queryClient.invalidateQueries({ queryKey: ['requirements', 'test-case-links', testCaseId] });
+      queryClient.invalidateQueries({ queryKey: ['traceability', 'test-case', testCaseId] });
+      queryClient.invalidateQueries({ queryKey: ['traceability', 'count', 'TEST_CASE', testCaseId] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Ошибка привязки: ${error.message}`);
     }
   });
 
@@ -174,6 +215,18 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
     });
     return groups;
   }, [links]);
+
+  const availableRequirements = useMemo(() => {
+    const linkedIds = new Set(requirementLinks.map(link => link.requirementId));
+    return projectRequirements.filter(req => !linkedIds.has(req.id));
+  }, [projectRequirements, requirementLinks]);
+
+  const handleAttachRequirement = () => {
+    if (!selectedRequirementId || createRequirementLinkMutation.isPending) {
+      return;
+    }
+    createRequirementLinkMutation.mutate(selectedRequirementId);
+  };
 
   // Форматирование даты
   const formatDate = (dateStr: string) => {
@@ -408,6 +461,69 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
       )}
 
       {/* Кнопка добавления источника - показываем только если есть связи */}
+      <div className={styles.group}>
+        <div className={styles.groupHeader}>
+          <span className={styles.groupLabel}>Связанные требования</span>
+          <span className={styles.groupCount}>{requirementLinks.length}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+          <select
+            value={selectedRequirementId}
+            onChange={(e) => setSelectedRequirementId(e.target.value)}
+            disabled={!projectId || availableRequirements.length === 0 || createRequirementLinkMutation.isPending}
+            style={{
+              flex: 1,
+              minHeight: 36,
+              border: '1px solid hsl(var(--border))',
+              borderRadius: 6,
+              background: 'hsl(var(--background))',
+              color: 'hsl(var(--foreground))',
+              padding: '0 10px'
+            }}
+          >
+            <option value="">Выберите требование для привязки</option>
+            {availableRequirements.map((requirement) => (
+              <option key={requirement.id} value={requirement.id}>
+                {requirement.title}
+              </option>
+            ))}
+          </select>
+          <button
+            className={styles.addBtn}
+            style={{ width: 'auto', marginTop: 0, padding: '8px 12px' }}
+            onClick={handleAttachRequirement}
+            disabled={!selectedRequirementId || createRequirementLinkMutation.isPending}
+          >
+            {createRequirementLinkMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+            Привязать
+          </button>
+        </div>
+        {requirementLinks.length === 0 ? (
+          <div className={styles.stateBlock}>
+            <span className={styles.stateHint}>Для тест-кейса пока нет связей с требованиями</span>
+          </div>
+        ) : (
+          requirementLinks.map((link) => (
+            <div key={link.id} className={styles.card}>
+              <div className={styles.cardMain}>
+                <div className={styles.cardIcon}>
+                  <BookOpen size={18} />
+                </div>
+                <div className={styles.cardContent}>
+                  <div className={styles.cardTitle}>
+                    {link.requirement?.title || link.requirementTitle || `REQ-${link.requirementId.slice(0, 8)}`}
+                  </div>
+                  <div className={styles.cardMeta}>
+                    <span className={`${styles.badge} ${styles.badgeInfo}`}>{link.linkType}</span>
+                    <span className={styles.metaText}>Уверенность: {Math.round((link.confidence || 0) * 100)}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
       {links.length > 0 && (
         <button 
           className={styles.addBtn}

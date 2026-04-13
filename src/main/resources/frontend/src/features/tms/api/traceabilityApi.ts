@@ -182,6 +182,14 @@ export async function getTestCaseLinks(testCaseId: string): Promise<Traceability
 }
 
 /**
+ * Получить document-связи для требования
+ */
+export async function getRequirementLinks(requirementId: string): Promise<TraceabilityLinkDto[]> {
+  const response = await api.get(`${BASE_URL}/links/requirement/${requirementId}`);
+  return response.data;
+}
+
+/**
  * Получить входящие связи для документа
  */
 export async function getDocumentIncomingLinks(documentId: string): Promise<TraceabilityLinkDto[]> {
