@@ -7,7 +7,7 @@ import { FileText, Trash2, Edit, Copy } from 'lucide-react';
 import { UserPrompt, SortBy, SortDirection } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { PromptTitleCell } from './PromptTitleCell';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryCell } from '../../agents/components/CategoryCell';
 import { VariablesCell } from './VariablesCell';
 
 // Импорт компонентов атомного дизайна
@@ -22,22 +22,27 @@ import { RowActionsMenu, RowActionItem } from '../../../components/menu';
 interface PromptDataTableProps {
     onEdit: (prompt: UserPrompt) => void;
     onRowClick?: (prompt: UserPrompt) => void;
+    prompts?: UserPrompt[];
+    onCategoryClick?: (categoryId: string) => void;
 }
 
+// Столбец "Переменные" скрыт по умолчанию (visible: false)
 const DEFAULT_COLUMNS: ColumnDef<UserPrompt>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
     { key: 'name', label: 'Название', width: '200px', sortable: true, visible: true, order: 1 },
     { key: 'description', label: 'Описание', width: '1fr', sortable: false, visible: true, order: 2 },
     { key: 'category', label: 'Категория', width: '150px', sortable: true, visible: true, order: 3 },
-    { key: 'variables', label: 'Переменные', width: '200px', sortable: false, visible: true, order: 4 },
+    { key: 'variables', label: 'Переменные', width: '200px', sortable: false, visible: false, order: 4 },
     { key: 'usageCount', label: 'Исп.', width: '80px', sortable: true, visible: true, order: 5, align: 'right' },
     { key: 'updatedAt', label: 'Изменен', width: '140px', sortable: true, visible: true, order: 6, align: 'right' },
     { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 7 },
 ];
 
-export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowClick }) => {
+export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowClick, prompts: externalPrompts, onCategoryClick }) => {
+    const storePrompts = usePromptStore((state) => state.prompts);
+    const prompts = externalPrompts ?? storePrompts;
+
     const {
-        prompts = [],
         selectedIds = new Set(),
         sortBy = 'name',
         sortDirection = 'asc',
@@ -95,18 +100,14 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                             );
 
                         case 'description':
-                            return (
-                                <span className="text-sm text-[var(--text-secondary)] truncate">
-                                    {prompt.description || '—'}
-                                </span>
-                            );
+                            return prompt.description || '—';
 
                         case 'category':
                             return (
-                                <CategoryBadge 
-                                    name={prompt.categoryName}
-                                    icon={prompt.categoryIcon}
-                                    color={prompt.categoryColor}
+                                <CategoryCell 
+                                    category={prompt.categoryName}
+                                    onClick={prompt.categoryId ? () => onCategoryClick?.(prompt.categoryId!) : undefined}
+                                    size="lg"
                                 />
                             );
 
@@ -114,18 +115,10 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                             return <VariablesCell variables={prompt.variables} />;
 
                         case 'usageCount':
-                            return (
-                                <span className="text-sm text-[var(--text-secondary)]">
-                                    {prompt.usageCount}
-                                </span>
-                            );
+                            return prompt.usageCount;
 
                         case 'updatedAt':
-                            return (
-                                <span className="text-sm text-[var(--text-tertiary)]">
-                                    {formatDate(prompt.updatedAt)}
-                                </span>
-                            );
+                            return formatDate(prompt.updatedAt);
 
                         default:
                             return null;

@@ -6,11 +6,10 @@ import React from 'react';
 
 interface CategoryBadgeProps {
     name?: string;
-    icon?: string;
     color?: string;
 }
 
-export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name, icon, color }) => {
+export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name, color }) => {
     if (!name) {
         return (
             <span className="text-[var(--text-tertiary)] text-sm">
@@ -31,7 +30,6 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name, icon, color 
                 color: 'var(--text-secondary)',
             }}
         >
-            {icon && <span className="mr-1">{icon}</span>}
             {name}
         </span>
     );

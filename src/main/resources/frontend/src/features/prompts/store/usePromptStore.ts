@@ -79,17 +79,8 @@ export const usePromptStore = create<PromptState>((set, get) => ({
     fetchPrompts: async () => {
         set({ isLoading: true, error: null });
         try {
-            const { filters } = get();
-            let prompts: UserPrompt[];
-            
-            if (filters.searchTerm) {
-                prompts = await promptApi.searchPrompts(filters.searchTerm);
-            } else if (filters.categoryId) {
-                prompts = await promptApi.getAllPrompts(filters.categoryId);
-            } else {
-                prompts = await promptApi.getAllPrompts();
-            }
-            
+            // Всегда получаем ВСЕ промпты для правильного подсчёта в sidebar
+            const prompts = await promptApi.getAllPrompts();
             set({ prompts, isLoading: false });
         } catch (error) {
             set({ error: (error as Error).message, isLoading: false });
@@ -174,7 +165,6 @@ export const usePromptStore = create<PromptState>((set, get) => ({
             filters: { ...state.filters, ...filter },
             selectedIds: new Set<string>(),
         }));
-        get().fetchPrompts();
     },
     
     setSort: (sortBy, direction) => {

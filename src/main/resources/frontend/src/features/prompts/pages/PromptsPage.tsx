@@ -3,12 +3,12 @@
  */
 
 import React, { useEffect, useCallback, useMemo } from 'react';
-import { Plus, FileText } from 'lucide-react';
+import { Plus, FileText, Layers } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
 import { PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../components';
 import { Button, Heading } from '../../../components/elements';
 import { SectionHeader, Content } from '../../../components/containers';
-import { SearchInput } from '../../../components/table-toolbar';
+import { SearchInput, FilterSidebar } from '../../../components';
 import styles from './PromptsPage.module.css';
 
 export const PromptsPage: React.FC = () => {
@@ -27,7 +27,45 @@ export const PromptsPage: React.FC = () => {
         setFilter,
         setDetailedPrompt,
         setSortedPrompts,
+        categories,
     } = usePromptStore();
+
+    // Filter state
+    const filters = usePromptStore((state) => state.filters);
+    const searchTerm = filters?.searchTerm ?? '';
+    const categoryFilter = filters?.categoryId ?? 'ALL';
+
+    // Фильтруем промпты для отображения в таблице
+    const filteredPrompts = useMemo(() => {
+        if (categoryFilter === 'ALL') return prompts;
+        return prompts.filter(p => p.categoryId === categoryFilter);
+    }, [prompts, categoryFilter]);
+
+    // Build sidebar items - используем ВСЕ промпты для подсчёта (не фильтрованные)
+    const sidebarItems = useMemo(() => {
+        const items = [
+            { id: 'ALL', label: 'Все промпты', icon: <Layers size={16} />, count: prompts.length },
+            ...categories.map((cat) => ({
+                id: cat.id,
+                label: cat.name,
+                count: prompts.filter(p => p.categoryId === cat.id).length,
+            })),
+        ];
+        return items;
+    }, [categories, prompts]);
+
+    // Handlers
+    const handleCategorySelect = useCallback((id: string) => {
+        setFilter({ categoryId: id === 'ALL' ? 'ALL' : id });
+    }, [setFilter]);
+
+    const handleCategoryClick = useCallback((categoryId: string) => {
+        setFilter({ categoryId });
+    }, [setFilter]);
+
+    const handleSearch = useCallback((value: string) => {
+        setFilter({ searchTerm: value || undefined });
+    }, [setFilter]);
 
     // Загрузка данных при монтировании
     useEffect(() => {
@@ -55,36 +93,36 @@ export const PromptsPage: React.FC = () => {
         openModal('create');
     }, [openModal]);
 
-    // Обработчик поиска
-    const handleSearch = useCallback((value: string) => {
-        setFilter({ searchTerm: value || undefined });
-    }, [setFilter]);
-
     // Проверяем, есть ли промпты вообще (до фильтрации)
-    const showEmptyState = !isLoading && prompts.length === 0;
+    const showEmptyState = !isLoading && filteredPrompts.length === 0;
 
     return (
         <div className={styles.page}>
-            {/* Заголовок страницы - сверху на всю ширину */}
-            <SectionHeader
-                isPageHeader
-                title={<Heading level={2}>Промпты</Heading>}
-                actions={
-                    <>
-                        <SearchInput
-                            placeholder="Поиск промптов..."
-                            onChange={handleSearch}
-                        />
-                        <Button variant="primary" onClick={handleCreate}>
-                            <Plus size={16} />
-                            Новый промпт
-                        </Button>
-                    </>
-                }
-            />
-
             <div className={styles.mainContent}>
+                {/* Sidebar */}
+                <FilterSidebar
+                    title="Категории"
+                    items={sidebarItems}
+                    activeId={categoryFilter}
+                    onSelect={handleCategorySelect}
+                />
+
                 <Content>
+                    {/* Header внутри контента */}
+                    <SectionHeader
+                        isPageHeader
+                        title={<Heading level={2}>Промпты</Heading>}
+                        actions={
+                            <>
+                                <SearchInput value={searchTerm} onChange={handleSearch} placeholder="Поиск промптов..." />
+                                <Button variant="primary" onClick={handleCreate}>
+                                    <Plus size={16} />
+                                    Новый промпт
+                                </Button>
+                            </>
+                        }
+                    />
+
                     {/* Таблица */}
                     {!showEmptyState && (
                         isLoading ? (
@@ -97,6 +135,8 @@ export const PromptsPage: React.FC = () => {
                                 <PromptDataTable 
                                     onEdit={handleEdit}
                                     onRowClick={handleRowClick}
+                                    prompts={filteredPrompts}
+                                    onCategoryClick={handleCategoryClick}
                                 />
                             </div>
                         )
