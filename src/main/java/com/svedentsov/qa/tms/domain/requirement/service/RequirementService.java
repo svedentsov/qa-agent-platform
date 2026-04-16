@@ -724,8 +724,8 @@ public class RequirementService {
         }
 
         return Flux.fromIterable(requirements)
-                .flatMap(requirement -> Flux.fromIterable(generatedTestCaseIds)
-                        .flatMap(testCaseId -> linkRepository.existsByRequirementIdAndTestCaseIdAndIsActiveTrue(
+                .concatMap(requirement -> Flux.fromIterable(generatedTestCaseIds)
+                        .concatMap(testCaseId -> linkRepository.existsByRequirementIdAndTestCaseIdAndIsActiveTrue(
                                         requirement.getId(),
                                         testCaseId
                                 )

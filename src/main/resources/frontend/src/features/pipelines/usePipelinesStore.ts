@@ -2,20 +2,26 @@ import { create } from 'zustand';
 import { PipelineDefinition, AgentResult } from '../../types';
 import { api } from '../../api';
 
+type PipelineStatus = 'ALL' | 'COMPLETED' | 'FAILED' | 'RUNNING' | 'PENDING';
+
 interface PipelinesState {
     pipelines: PipelineDefinition[];
     selectedPipeline: PipelineDefinition | null;
+    detailPanelPipeline: PipelineDefinition | null;
     pipelineStructure: string[][] | null;
     isLoading: boolean;
     error: Error | null;
     searchTerm: string;
+    statusFilter: PipelineStatus;
     runResult: AgentResult | null;
     isRunning: boolean;
 
     fetchPipelines: () => Promise<void>;
     fetchPipelineStructure: (name: string) => Promise<void>;
     selectPipeline: (pipeline: PipelineDefinition | null) => void;
+    openDetailPanel: (pipeline: PipelineDefinition | null) => void;
     setSearchTerm: (term: string) => void;
+    setStatusFilter: (status: PipelineStatus) => void;
     runPipeline: (name: string, args: Record<string, any>) => Promise<void>;
     reset: () => void;
 }
@@ -23,10 +29,12 @@ interface PipelinesState {
 export const usePipelinesStore = create<PipelinesState>((set, get) => ({
     pipelines: [],
     selectedPipeline: null,
+    detailPanelPipeline: null,
     pipelineStructure: null,
     isLoading: false,
     error: null,
     searchTerm: '',
+    statusFilter: 'ALL',
     runResult: null,
     isRunning: false,
 
@@ -55,7 +63,14 @@ export const usePipelinesStore = create<PipelinesState>((set, get) => ({
         runResult: null 
     }),
 
+    openDetailPanel: (pipeline) => set({ 
+        detailPanelPipeline: pipeline,
+        runResult: null 
+    }),
+
     setSearchTerm: (term) => set({ searchTerm: term }),
+
+    setStatusFilter: (status) => set({ statusFilter: status }),
 
     runPipeline: async (name: string, args: Record<string, any>) => {
         set({ isRunning: true, runResult: null, error: null });
@@ -70,11 +85,36 @@ export const usePipelinesStore = create<PipelinesState>((set, get) => ({
     reset: () => set({
         pipelines: [],
         selectedPipeline: null,
+        detailPanelPipeline: null,
         pipelineStructure: null,
         isLoading: false,
         error: null,
         searchTerm: '',
+        statusFilter: 'ALL',
         runResult: null,
         isRunning: false
     })
 }));
+
+export const useFilteredPipelines = () => {
+    const pipelines = usePipelinesStore((state) => state.pipelines);
+    const searchTerm = usePipelinesStore((state) => state.searchTerm);
+    const isLoading = usePipelinesStore((state) => state.isLoading);
+    const error = usePipelinesStore((state) => state.error);
+
+    const filtered = pipelines.filter((pipeline) => {
+        const matchesSearch = searchTerm
+            ? pipeline.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+              (pipeline.description?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false)
+            : true;
+
+        return matchesSearch;
+    });
+
+    return {
+        filteredPipelines: filtered,
+        isLoading,
+        error,
+        isAnyFilterActive: searchTerm !== ''
+    };
+};
