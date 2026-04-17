@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AgentExecutionHistoryDto, AgentExecutionStats } from '../../types';
 import { api } from '../../api';
+import { SortState } from '../../components/table/types';
 
 interface AgentHistoryState {
     executions: AgentExecutionHistoryDto[];
@@ -9,10 +10,12 @@ interface AgentHistoryState {
     isLoading: boolean;
     error: Error | null;
     page: number;
+    pageSize: number;
     hasMore: boolean;
     searchTerm: string;
     selectedAgentName: string | null;
     testCaseId: string | null;
+    sortState: SortState;
 
     fetchExecutions: (page?: number, size?: number) => Promise<void>;
     fetchExecutionsByTestCase: (testCaseId: string, page?: number, size?: number) => Promise<void>;
@@ -22,6 +25,9 @@ interface AgentHistoryState {
     setSearchTerm: (term: string) => void;
     setSelectedAgentName: (name: string | null) => void;
     setTestCaseId: (testCaseId: string | null) => void;
+    setSortState: (sort: SortState) => void;
+    applySort: (executions: AgentExecutionHistoryDto[], sortState: SortState) => AgentExecutionHistoryDto[];
+    sortExecutions: (executions: AgentExecutionHistoryDto[]) => AgentExecutionHistoryDto[];
     searchExecutions: (query: string) => Promise<void>;
     reset: () => void;
 }
@@ -33,18 +39,20 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
     isLoading: false,
     error: null,
     page: 0,
+    pageSize: 20,
     hasMore: true,
     searchTerm: '',
     selectedAgentName: null,
     testCaseId: null,
+    sortState: { field: 'startedAt', desc: true },
 
     fetchExecutions: async (page = 0, size = 20) => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, page, pageSize: size });
         try {
             const executions = await api.getAgentExecutions({ page, size });
+            const sorted = get().sortExecutions(executions);
             set({
-                executions: page === 0 ? executions : [...get().executions, ...executions],
-                page,
+                executions: sorted,
                 hasMore: executions.length === size,
                 isLoading: false
             });
@@ -80,13 +88,51 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
 
     setTestCaseId: (testCaseId) => set({ testCaseId }),
 
+    setSortState: (sort: SortState) => {
+        const sorted = get().applySort(get().executions, sort);
+        set({ sortState: sort, executions: sorted });
+    },
+
+    applySort: (executions: AgentExecutionHistoryDto[], sortState: SortState): AgentExecutionHistoryDto[] => {
+        const sorted = [...executions];
+        sorted.sort((a, b) => {
+            const field = sortState.field as keyof AgentExecutionHistoryDto;
+            let av = a[field as keyof AgentExecutionHistoryDto];
+            let bv = b[field as keyof AgentExecutionHistoryDto];
+
+            if (field === 'durationMs') {
+                av = av ?? 0;
+                bv = bv ?? 0;
+                return sortState.desc ? (bv as number) - (av as number) : (av as number) - (bv as number);
+            }
+
+            if (field === 'startedAt' || field === 'completedAt') {
+                const dateA = av ? new Date(av as string).getTime() : 0;
+                const dateB = bv ? new Date(bv as string).getTime() : 0;
+                return sortState.desc ? dateB - dateA : dateA - dateB;
+            }
+
+            if (typeof av === 'string' && typeof bv === 'string') {
+                const cmp = av.localeCompare(bv, 'ru');
+                return sortState.desc ? -cmp : cmp;
+            }
+
+            return 0;
+        });
+        return sorted;
+    },
+
+    sortExecutions: (executions: AgentExecutionHistoryDto[]): AgentExecutionHistoryDto[] => {
+        return get().applySort(executions, get().sortState);
+    },
+
     fetchExecutionsByTestCase: async (testCaseId: string, page = 0, size = 20) => {
-        set({ isLoading: true, error: null, testCaseId });
+        set({ isLoading: true, error: null, testCaseId, page, pageSize: size });
         try {
             const executions = await api.getAgentExecutionsByTestCase(testCaseId, { page, size });
+            const sorted = get().sortExecutions(executions);
             set({
-                executions: page === 0 ? executions : [...get().executions, ...executions],
-                page,
+                executions: sorted,
                 hasMore: executions.length === size,
                 isLoading: false
             });
@@ -116,8 +162,11 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
         isLoading: false,
         error: null,
         page: 0,
+        pageSize: 20,
         hasMore: true,
         searchTerm: '',
-        selectedAgentName: null
+        selectedAgentName: null,
+        testCaseId: null,
+        sortState: { field: 'startedAt', desc: true }
     })
 }));
