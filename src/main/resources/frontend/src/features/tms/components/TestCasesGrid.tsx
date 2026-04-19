@@ -7,6 +7,7 @@ import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseA
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
 import { SelectionRect, useSelectionHandlers } from '../../../components/table';
+import { ScrollOverlay } from '../../../components/scroll/organisms/ScrollOverlay';
 import styles from '../../../components/table/styles/CardView.module.css';
 import tableStyles from '../../../components/table/styles/Table.module.css';
 
@@ -253,6 +254,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
             className={`${styles.gridContainer} ${isDragSelecting ? tableStyles.dragSelecting : ''}`}
             onMouseMove={handleMouseMove}
         >
+            <ScrollOverlay className={styles.gridScroll}>
             <div className={styles.grid}>
                 {sortedTestCases.map((tc) => {
                     const enrichmentState = enrichmentStates?.get(tc.id);
@@ -492,6 +494,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                     );
                 })}
             </div>
+            </ScrollOverlay>
             
             {/* Прямоугольник выделения */}
             <SelectionRect

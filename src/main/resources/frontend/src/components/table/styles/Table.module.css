@@ -1,12 +1,8 @@
 /* ============================================
-   TABLE COMPONENTS - ATOMIC DESIGN
-   Переиспользуемые стили для таблиц
-   ============================================ */
-
-/* ============================================
    TABLE CONTAINER (Organism)
    ============================================ */
 .tableContainer {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -19,6 +15,12 @@
   min-width: 0;
   scrollbar-gutter: auto;
   overscroll-behavior: none;
+}
+
+.tableContainer::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .loadingContainer,
@@ -37,6 +39,7 @@
   table-layout: fixed;
   opacity: 1;
   transition: opacity 0.15s ease-in;
+  overflow: visible;
 }
 
 /* ============================================

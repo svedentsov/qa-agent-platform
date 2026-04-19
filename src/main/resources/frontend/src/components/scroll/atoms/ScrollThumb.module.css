@@ -1,0 +1,23 @@
+.thumb {
+  position: absolute;
+  background: rgba(120, 120, 130, 0.4);
+  border-radius: 6px;
+  cursor: default;
+  transition: background 0.15s ease;
+}
+
+.thumb:hover {
+  background: rgba(120, 120, 130, 0.8);
+}
+
+.thumbVertical {
+  left: 2px;
+  right: 2px;
+  min-height: 20px;
+}
+
+.thumbHorizontal {
+  top: 2px;
+  bottom: 2px;
+  min-width: 20px;
+}

@@ -1,0 +1,39 @@
+.container {
+  position: relative;
+  overflow: auto;
+  overflow-x: auto;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.container::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.overlay {
+  position: fixed;
+  pointer-events: auto;
+  z-index: 9999;
+  opacity: 0.3;
+  transition: opacity 0.15s ease;
+  background: transparent;
+}
+
+.overlayVertical {
+  width: 14px;
+}
+
+.overlayHorizontal {
+  height: 14px;
+}
+
+.overlayIdle {
+  opacity: 0.15;
+}
+
+.overlayVisible {
+  opacity: 1;
+}

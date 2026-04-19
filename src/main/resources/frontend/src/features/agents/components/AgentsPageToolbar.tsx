@@ -3,6 +3,7 @@ import { AgentLevel, AgentCategory } from '../../../types';
 import { useAgentsPageStore, useFilteredAgents } from '../useAgentsPageStore';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { SearchInput } from '../../../components/SearchInput';
+import { ScrollOverlay } from '../../../components/scroll/organisms/ScrollOverlay';
 import { ChevronDown } from 'lucide-react';
 import styles from './AgentsPageToolbar.module.css';
 
@@ -35,7 +36,8 @@ export const AgentsPageToolbar: FC = () => {
                   Каталог агентов{isAnyFilterActive ? ` (${filteredCount}/${totalCount})` : ` (${totalCount})`}
               </h1>
           </div>
-          <div className={styles.filtersRow}>
+          <ScrollOverlay className={styles.filtersScroll}>
+            <div className={styles.filtersRow}>
               {/* Search Input */}
               <div className={styles.searchWrapper}>
                   <SearchInput
@@ -80,7 +82,8 @@ export const AgentsPageToolbar: FC = () => {
                   </select>
                   <ChevronDown size={16} className={styles.selectIcon} />
               </div>
-          </div>
+            </div>
+          </ScrollOverlay>
       </div>
   );
 };

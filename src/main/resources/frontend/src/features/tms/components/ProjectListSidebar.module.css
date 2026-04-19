@@ -6,6 +6,32 @@
     border-right: 1px solid hsl(var(--border-subtle));
     width: 247px;
     flex-shrink: 0;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.2);
+    border-radius: 3px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.sidebar:hover::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.4);
+}
+
+.sidebar::-webkit-scrollbar-corner {
+    background: transparent;
 }
 
 .sidebar.isScrollable .sidebarTop {

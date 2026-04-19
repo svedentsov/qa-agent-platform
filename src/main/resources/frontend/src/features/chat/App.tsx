@@ -6,6 +6,7 @@ import { useThemeStore } from '../../state/useThemeStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
+import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import styles from './App.module.css';
 
 interface AppProps {
@@ -39,7 +40,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           </div>
       )}
 
-      <div className={`${styles.chatMessageContainer} customScrollbar`} ref={refs.containerRef}>
+      <ScrollOverlay className={styles.chatMessageContainer} ref={refs.containerRef}>
         <div className={messagesWrapperClass}>
           {state.isLoading && (
              <div className={styles.centered}>
@@ -100,7 +101,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           )}
           <div ref={refs.messagesEndRef} />
         </div>
-      </div>
+      </ScrollOverlay>
 
       <ChatInput
         key={sessionId}

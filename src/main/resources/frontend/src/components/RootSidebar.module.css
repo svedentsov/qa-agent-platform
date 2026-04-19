@@ -18,27 +18,15 @@
     flex-direction: column;
     padding: 0 0.5rem 0 1rem;
     flex-grow: 1;
+    min-height: 0;
+    position: relative;
+}
+
+.navScroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    scrollbar-gutter: auto;
-    scrollbar-width: thin;
-}
-
-.nav::-webkit-scrollbar {
-    width: 6px;
-}
-
-.nav::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.nav::-webkit-scrollbar-thumb {
-    background: transparent;
-    border-radius: 3px;
-    transition: background 0.2s;
-}
-
-.nav:hover::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
+    overflow-x: hidden;
 }
 
 .navList {
@@ -92,4 +80,3 @@
 :global(html.sidebar-collapsed) .navItem {
     width: 100%;
 }
-

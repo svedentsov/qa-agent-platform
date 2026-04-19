@@ -8,6 +8,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { ChatList } from './components/organisms';
 import { SearchInput } from '../../components/SearchInput';
 import { Tooltip } from '../../components/Tooltip';
+import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import { Plus } from 'lucide-react';
 import styles from './ChatSidebar.module.css';
 
@@ -106,7 +107,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         />
       </div>
 
-      <div ref={contentRef} className={`${styles.sidebarContent} customScrollbar`}>
+      <ScrollOverlay ref={contentRef} className={styles.sidebarContent}>
         <ChatList
           sessions={sessions}
           isLoading={isLoading}
@@ -120,7 +121,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
           onReorder={handleReorder}
           onClearNotification={clearNotification}
         />
-      </div>
+      </ScrollOverlay>
     </nav>
   );
 }

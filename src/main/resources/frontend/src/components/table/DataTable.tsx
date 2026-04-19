@@ -6,6 +6,7 @@ import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
 import { useDragSelection } from './hooks/useDragSelection';
+import { ScrollOverlay } from '../scroll/organisms/ScrollOverlay';
 import styles from './styles/Table.module.css';
 
 const extractMinTrackWidth = (width: string): number => {
@@ -258,7 +259,10 @@ export const DataTable = <T,>({
   }
 
   return (
-    <div className={`${styles.tableContainer} ${className}`} onMouseMove={handleMouseMove}>
+    <div
+      className={`${styles.tableContainer} ${className}`}
+      onMouseMove={handleMouseMove}
+    >
       <TableHeader
         columns={columns}
         gridTemplateColumns={gridTemplateColumns}
@@ -274,7 +278,7 @@ export const DataTable = <T,>({
       {/* Generation Row */}
       {generationRow?.isVisible && generationRow.content}
 
-      <div 
+      <ScrollOverlay
         ref={tableContainerRef}
         className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
         style={{ gridTemplateColumns, width: tableWidth }}
@@ -307,7 +311,7 @@ export const DataTable = <T,>({
             />
           );
         })}
-      </div>
+      </ScrollOverlay>
 
       {/* Selection Rectangle */}
       {isDragSelecting && hasDragged && selectionRect && (

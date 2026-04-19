@@ -43,6 +43,7 @@ import { getRequirementLinks as getRequirementDocumentLinks } from '../../api/tr
 import { GenerationSettingsModal, GenerationSettings } from '../GenerationSettingsModal';
 import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
+import { ScrollOverlay } from '../../../../components/scroll/organisms/ScrollOverlay';
 import { Content, SectionHeader } from '../../../../components/containers';
 import styles from './styles/Traceability.module.css';
 
@@ -1044,7 +1045,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           {/* Content - скрываем при отсутствии требований */}
           {!showEmptyState && (
             viewMode === 'grid' ? (
-              <div className={styles.gridWrapper}>
+              <ScrollOverlay className={styles.gridWrapper}>
                 <RequirementsGrid
                   requirements={filteredRequirements}
                   linksMap={linksMap}
@@ -1055,7 +1056,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onApprove={handleApprove}
                   onReject={handleReject}
                 />
-              </div>
+              </ScrollOverlay>
             ) : (
               <div 
                 className={styles.tableWrapper}

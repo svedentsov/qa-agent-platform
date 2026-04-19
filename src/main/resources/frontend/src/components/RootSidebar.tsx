@@ -7,6 +7,7 @@ import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
 import { SystemMetricsWidget } from './SystemMetricsWidget';
+import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
 import styles from './RootSidebar.module.css';
 
 interface NavItemProps {
@@ -98,18 +99,20 @@ export const RootSidebar: React.FC = () => {
         <aside className={styles.rootSidebar}>
             <SidebarHeader />
             <nav className={styles.nav}>
-                <ul ref={navRef} className={styles.navList}>
-                    <div className={styles.highlight} style={highlightStyle} />
-                    {navItems.map(item => (
-                       <NavItem
-                           key={item.href}
-                           href={item.href}
-                           label={item.label}
-                           icon={item.icon}
-                           isActive={activeNavId === item.href}
-                       />
-                    ))}
-                </ul>
+                <ScrollOverlay className={styles.navScroll}>
+                    <ul ref={navRef} className={styles.navList}>
+                        <div className={styles.highlight} style={highlightStyle} />
+                        {navItems.map(item => (
+                           <NavItem
+                               key={item.href}
+                               href={item.href}
+                               label={item.label}
+                               icon={item.icon}
+                               isActive={activeNavId === item.href}
+                           />
+                        ))}
+                    </ul>
+                </ScrollOverlay>
             </nav>
             <div className={styles.sidebarFooter}>
                 <SystemMetricsWidget />

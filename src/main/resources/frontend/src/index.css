@@ -137,15 +137,213 @@ main.page-content {
     scrollbar-color: hsl(var(--border)) transparent;
     scrollbar-width: thin;
 }
-.customScrollbar::-webkit-scrollbar { width: 8px; }
+.customScrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
 .customScrollbar::-webkit-scrollbar-track { background: transparent; }
 .customScrollbar::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--border));
-    border-radius: 10px;
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 4px;
     border: 2px solid transparent;
-    background-clip: content-box;
+    background-clip: padding-box;
 }
-.customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground)); }
+.customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground) / 0.5); }
+
+/* Global custom scrollbar - hide default, show custom transparent */
+* {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+/* Custom scrollbar for sidebars */
+.nav,
+.sidebar,
+.sidebarContent,
+.sidebarTop,
+.sidebarScrollable {
+    scrollbar-width: thin;
+    -ms-overflow-style: none;
+}
+
+.nav::-webkit-scrollbar,
+.sidebar::-webkit-scrollbar,
+.sidebarContent::-webkit-scrollbar,
+.sidebarTop::-webkit-scrollbar,
+.sidebarScrollable::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+    height: 6px;
+}
+
+.nav::-webkit-scrollbar-track,
+.sidebar::-webkit-scrollbar-track,
+.sidebarContent::-webkit-scrollbar-track,
+.sidebarTop::-webkit-scrollbar-track,
+.sidebarScrollable::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.nav::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb,
+.sidebarContent::-webkit-scrollbar-thumb,
+.sidebarTop::-webkit-scrollbar-thumb,
+.sidebarScrollable::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.2);
+    border-radius: 3px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.nav::-webkit-scrollbar-thumb:hover,
+.sidebar::-webkit-scrollbar-thumb:hover,
+.sidebarContent::-webkit-scrollbar-thumb:hover,
+.sidebarTop::-webkit-scrollbar-thumb:hover,
+.sidebarScrollable::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Common content scrollable areas */
+.main-content-area,
+.page-content,
+.scrollableContent,
+.content,
+.sidebarContent,
+.list,
+.grid,
+.chatArea,
+.messagesContainer,
+.previewTable,
+.activeFiltersCarousel,
+.tableWrapper,
+.popoverInner,
+.scrollContainer {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.main-content-area::-webkit-scrollbar,
+.page-content::-webkit-scrollbar,
+.scrollableContent::-webkit-scrollbar,
+.content::-webkit-scrollbar,
+.sidebarContent::-webkit-scrollbar,
+.list::-webkit-scrollbar,
+.grid::-webkit-scrollbar,
+.chatArea::-webkit-scrollbar,
+.messagesContainer::-webkit-scrollbar,
+.previewTable::-webkit-scrollbar,
+.activeFiltersCarousel::-webkit-scrollbar,
+.tableWrapper::-webkit-scrollbar,
+.popoverInner::-webkit-scrollbar,
+.scrollableContent::-webkit-scrollbar,
+.scrollContainer::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.main-content-area::-webkit-scrollbar-track,
+.page-content::-webkit-scrollbar-track,
+.scrollableContent::-webkit-scrollbar-track,
+.content::-webkit-scrollbar-track,
+.sidebarContent::-webkit-scrollbar-track,
+.list::-webkit-scrollbar-track,
+.grid::-webkit-scrollbar-track,
+.chatArea::-webkit-scrollbar-track,
+.messagesContainer::-webkit-scrollbar-track,
+.previewTable::-webkit-scrollbar-track,
+.activeFiltersCarousel::-webkit-scrollbar-track,
+.tableWrapper::-webkit-scrollbar-track,
+.popoverInner::-webkit-scrollbar-track,
+.scrollableContent::-webkit-scrollbar-track,
+.scrollContainer::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.main-content-area::-webkit-scrollbar-thumb,
+.page-content::-webkit-scrollbar-thumb,
+.scrollableContent::-webkit-scrollbar-thumb,
+.content::-webkit-scrollbar-thumb,
+.sidebarContent::-webkit-scrollbar-thumb,
+.list::-webkit-scrollbar-thumb,
+.grid::-webkit-scrollbar-thumb,
+.chatArea::-webkit-scrollbar-thumb,
+.messagesContainer::-webkit-scrollbar-thumb,
+.previewTable::-webkit-scrollbar-thumb,
+.activeFiltersCarousel::-webkit-scrollbar-thumb,
+.tableWrapper::-webkit-scrollbar-thumb,
+.popoverInner::-webkit-scrollbar-thumb,
+.scrollableContent::-webkit-scrollbar-thumb,
+.scrollContainer::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.2);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.main-content-area::-webkit-scrollbar-thumb:hover,
+.page-content::-webkit-scrollbar-thumb:hover,
+.scrollableContent::-webkit-scrollbar-thumb:hover,
+.content::-webkit-scrollbar-thumb:hover,
+.sidebarContent::-webkit-scrollbar-thumb:hover,
+.list::-webkit-scrollbar-thumb:hover,
+.grid::-webkit-scrollbar-thumb:hover,
+.chatArea::-webkit-scrollbar-thumb:hover,
+.messagesContainer::-webkit-scrollbar-thumb:hover,
+.previewTable::-webkit-scrollbar-thumb:hover,
+.activeFiltersCarousel::-webkit-scrollbar-thumb:hover,
+.tableWrapper::-webkit-scrollbar-thumb:hover,
+.popoverInner::-webkit-scrollbar-thumb:hover,
+.scrollableContent::-webkit-scrollbar-thumb:hover,
+.scrollContainer::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Modal and overlay scrollbars */
+.modalContent,
+.overlayContent,
+.detailPanel,
+.dialogContent {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+}
+
+.modalContent::-webkit-scrollbar,
+.overlayContent::-webkit-scrollbar,
+.detailPanel::-webkit-scrollbar,
+.dialogContent::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.modalContent::-webkit-scrollbar-track,
+.overlayContent::-webkit-scrollbar-track,
+.detailPanel::-webkit-scrollbar-track,
+.dialogContent::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.modalContent::-webkit-scrollbar-thumb,
+.overlayContent::-webkit-scrollbar-thumb,
+.detailPanel::-webkit-scrollbar-thumb,
+.dialogContent::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.2);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.modalContent::-webkit-scrollbar-thumb:hover,
+.overlayContent::-webkit-scrollbar-thumb:hover,
+.detailPanel::-webkit-scrollbar-thumb:hover,
+.dialogContent::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.4);
+}
+
+
 
 /* Remove bold font from all tables */
 table th,
