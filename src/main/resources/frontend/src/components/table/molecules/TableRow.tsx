@@ -17,6 +17,7 @@ export const TableRow = <T,>({
   columns,
   gridTemplateColumns,
   isSelected,
+  onRowClick,
   onSelect,
   onContextMenu,
   onEdit,
@@ -108,6 +109,23 @@ export const TableRow = <T,>({
     onAuxClick?.(e);
   }, [onAuxClick]);
 
+  const handleRowClick = useCallback((e: React.MouseEvent) => {
+    if (isDragSelecting) {
+      return;
+    }
+    const target = e.target as HTMLElement;
+    if (
+      target.closest('button') ||
+      target.closest('a') ||
+      target.closest('input') ||
+      target.closest('textarea') ||
+      target.closest('[role="button"]')
+    ) {
+      return;
+    }
+    onRowClick?.(item);
+  }, [isDragSelecting, item, onRowClick]);
+
   return (
     <ContextMenu items={contextMenuItems}>
       <div
@@ -155,6 +173,7 @@ export const TableRow = <T,>({
               key={col.key}
               data-row-id={getItemId(item)}
               className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
+              onClick={handleRowClick}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleMouseEnter}
             >

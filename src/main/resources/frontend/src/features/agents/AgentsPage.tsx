@@ -4,11 +4,11 @@ import { AgentCategory, AgentDefinition, AgentLevel } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
-import { AgentDetails } from './AgentDetails';
 import { AgentLevelIndicator } from './components/AgentLevelIndicator';
 import { CategoryCell } from './components/CategoryCell';
 import { DescriptionCell } from './components/DescriptionCell';
 import { TagsCountCell } from './components/TagsCountCell';
+import { AgentDetailsDrawer, DrawerTab } from './components/AgentDetailsDrawer';
 import { FilterSidebar, Heading, SearchInput, SectionHeader, ToggleGroup, ToggleOption } from '../../components';
 import {
   CHECKBOX_COLUMN_WIDTH,
@@ -46,7 +46,6 @@ const COLUMNS: ColumnDef<AgentDefinition>[] = [
 
 export const AgentsPage: FC = () => {
   const fetchAgents = useAgentsPageStore((state) => state.fetchAgents);
-  const resetFilters = useAgentsPageStore((state) => state.resetFilters);
   const selectedAgent = useAgentsPageStore((state) => state.selectedAgent);
   const selectAgent = useAgentsPageStore((state) => state.selectAgent);
 
@@ -63,6 +62,8 @@ export const AgentsPage: FC = () => {
 
   const { filteredAgents, isLoading, error, isAnyFilterActive } = useFilteredAgents();
   const [sortState, setSortState] = useState<SortState>({ field: 'name', desc: false });
+  const [activeDrawerTab, setActiveDrawerTab] = useState<DrawerTab>('prompt');
+  const [drawerWidth, setDrawerWidth] = useState(440);
   const setTitle = usePageTitleStore((state) => state.setTitle);
   const contentLayout = useThemeStore((state) => state.contentLayout);
 
@@ -72,7 +73,7 @@ export const AgentsPage: FC = () => {
     return () => {
       setTitle(null);
     };
-  }, []);
+  }, [fetchAgents, fetchCategories, setTitle]);
 
   useEffect(() => {
     if (selectedAgent) {
@@ -80,7 +81,7 @@ export const AgentsPage: FC = () => {
     } else {
       setTitle(null);
     }
-  }, [selectedAgent]);
+  }, [selectedAgent, setTitle]);
 
   const categoriesMap = useMemo(() => new Map(categories.map((c) => [c.name, c])), [categories]);
   const sortedCategories = useMemo(
@@ -158,11 +159,11 @@ export const AgentsPage: FC = () => {
           case 'tags':
             return <TagsCountCell tags={agent.tags ?? []} />;
           case 'lastRunAt':
-            return <span className={styles.dateText}>{agent.lastRunAt ? formatDate(agent.lastRunAt) : '—'}</span>;
+            return <span className={styles.dateText}>{agent.lastRunAt ? formatDate(agent.lastRunAt) : '-'}</span>;
           case 'updatedAt':
-            return <span className={styles.dateText}>{agent.updatedAt ? formatDate(agent.updatedAt) : '—'}</span>;
+            return <span className={styles.dateText}>{agent.updatedAt ? formatDate(agent.updatedAt) : '-'}</span>;
           case 'createdAt':
-            return <span className={styles.dateText}>{agent.createdAt ? formatDate(agent.createdAt) : '—'}</span>;
+            return <span className={styles.dateText}>{agent.createdAt ? formatDate(agent.createdAt) : '-'}</span>;
           case 'level':
             return <AgentLevelIndicator level={agent.level} />;
           default:
@@ -203,6 +204,10 @@ export const AgentsPage: FC = () => {
 
   const agentIds = useMemo(() => sortedAgents.map((agent) => agent.name), [sortedAgents]);
   const { selectedIds, isAllSelected, isIndeterminate, selectAll, selectRow, setSelectedIds } = useTableSelection(agentIds);
+  const detailingIds = useMemo(
+    () => (selectedAgent ? new Set([selectedAgent.name]) : new Set<string>()),
+    [selectedAgent]
+  );
 
   const handleSort = useCallback((field: string) => {
     setSortState((prev) => ({
@@ -221,11 +226,67 @@ export const AgentsPage: FC = () => {
     [configuredColumns, toggleColumnVisibility, moveColumn, resetSettings]
   );
 
-  if (selectedAgent) {
-    return <AgentDetails agent={selectedAgent} onBack={() => selectAgent(null)} />;
-  }
-
   const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+        return;
+      }
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (sortedAgents.length === 0) {
+        return;
+      }
+
+      event.preventDefault();
+
+      const currentIndex = selectedAgent
+        ? sortedAgents.findIndex((agent) => agent.name === selectedAgent.name)
+        : -1;
+
+      if (event.key === 'ArrowDown') {
+        const nextIndex = currentIndex < sortedAgents.length - 1 ? currentIndex + 1 : 0;
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        selectAgent(sortedAgents[nextIndex]);
+        return;
+      }
+
+      const previousIndex = currentIndex > 0 ? currentIndex - 1 : sortedAgents.length - 1;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      selectAgent(sortedAgents[previousIndex]);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectAgent, selectedAgent, sortedAgents]);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !selectedAgent) {
+        return;
+      }
+      event.preventDefault();
+      selectAgent(null);
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [selectedAgent, selectAgent]);
 
   return (
     <div className={containerClass}>
@@ -253,31 +314,56 @@ export const AgentsPage: FC = () => {
             }
           />
 
-          <div className={sharedStyles.contentInner}>
-            {error ? (
-              <div className={styles.centered}>
-                <div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div>
-              </div>
-            ) : (
-              <DataTable<AgentDefinition>
-                className={styles.tableWrapper}
-                data={sortedAgents}
-                columns={columns}
-                getItemId={(agent) => agent.name}
-                selectedIds={selectedIds}
-                onSelectRow={selectRow}
-                onSelectAll={selectAll}
-                onSelectIds={setSelectedIds}
-                isAllSelected={isAllSelected}
-                isIndeterminate={isIndeterminate}
-                isLoading={isLoading || !isColumnsLoaded}
-                sortState={sortState}
-                onSort={handleSort}
-                renderActions={() => null}
-                columnSettings={columnSettings}
-                emptyMessage={isAnyFilterActive ? 'Агенты не найдены по заданным фильтрам.' : 'Нет зарегистрированных агентов.'}
-              />
-            )}
+          <div className={`${sharedStyles.contentInner} ${styles.contentBody}`}>
+            <div className={styles.tableSection}>
+              {error ? (
+                <div className={styles.centered}>
+                  <div className={styles.errorAlert}>Не удалось загрузить список агентов: {error.message}</div>
+                </div>
+              ) : (
+                <DataTable<AgentDefinition>
+                  className={styles.tableWrapper}
+                  data={sortedAgents}
+                  columns={columns}
+                  getItemId={(agent) => agent.name}
+                  detailingIds={detailingIds}
+                  selectedIds={selectedIds}
+                  onSelectRow={selectRow}
+                  onSelectAll={selectAll}
+                  onSelectIds={setSelectedIds}
+                  isAllSelected={isAllSelected}
+                  isIndeterminate={isIndeterminate}
+                  isLoading={isLoading || !isColumnsLoaded}
+                  sortState={sortState}
+                  onSort={handleSort}
+                  renderActions={() => null}
+                  columnSettings={columnSettings}
+                  onRowClick={(agent) => {
+                    selectAgent(agent);
+                    setActiveDrawerTab((prev) => (selectedAgent?.name === agent.name ? prev : 'prompt'));
+                  }}
+                  emptyMessage={
+                    isAnyFilterActive
+                      ? 'Агенты не найдены по заданным фильтрам.'
+                      : 'Нет зарегистрированных агентов.'
+                  }
+                />
+              )}
+            </div>
+
+            <AgentDetailsDrawer
+              agent={selectedAgent}
+              isOpen={Boolean(selectedAgent)}
+              activeTab={activeDrawerTab}
+              width={drawerWidth}
+              categoryLabel={selectedAgent?.category ? categoriesMap.get(selectedAgent.category)?.displayName : undefined}
+              onClose={() => {
+                selectAgent(null);
+                setActiveDrawerTab('prompt');
+              }}
+              onTabChange={setActiveDrawerTab}
+              onResize={setDrawerWidth}
+            />
           </div>
         </div>
       </div>

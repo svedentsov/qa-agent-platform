@@ -35,6 +35,7 @@ export const DataTable = <T,>({
   onBulkClone,
   onBulkDelete,
   onAuxClick,
+  onRowClick,
   selectedIds: externalSelectedIds,
   onSelectRow,
   onSelectAll,
@@ -292,6 +293,7 @@ export const DataTable = <T,>({
               columns={columns}
               gridTemplateColumns={gridTemplateColumns}
               isSelected={selectedIds?.has(itemId)}
+              onRowClick={onRowClick}
               onSelect={onSelectRow ? (e) => onSelectRow(itemId) : undefined}
               onEdit={onEdit}
               onClone={onClone}

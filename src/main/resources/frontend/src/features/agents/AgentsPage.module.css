@@ -1,12 +1,28 @@
 .tableWrapper {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
-  margin: 1rem 1.5rem 1.5rem;
+  margin: 1rem 1.5rem 1.5rem 1.5rem;
   width: calc(100% - 3rem);
   max-width: calc(100% - 3rem);
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
+}
+
+.contentBody {
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tableSection {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .centered {
@@ -59,6 +75,16 @@
   text-decoration: underline;
 }
 
+.agentNameBtn:focus {
+  outline: none;
+}
+
+.agentNameBtn:focus-visible {
+  outline: 2px solid hsl(var(--primary) / 0.35);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
 .descriptionCell {
   display: flex;
   flex-direction: column;
@@ -84,4 +110,12 @@
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
   font-family: var(--font-family-mono);
+}
+
+@media (max-width: 1180px) {
+  .tableWrapper {
+    margin-right: 1.5rem;
+    width: calc(100% - 3rem);
+    max-width: calc(100% - 3rem);
+  }
 }

@@ -74,6 +74,7 @@ export interface TableRowProps<T = unknown> {
   columns: ColumnDef<T>[];
   gridTemplateColumns: string;
   isSelected?: boolean;
+  onRowClick?: (item: T) => void;
   onSelect?: (e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent) => void;
   onEdit?: (item: T) => void;
@@ -138,6 +139,7 @@ export interface DataTableProps<T = unknown> {
   /** Обработчик клика средней кнопкой мыши (открытие в новой вкладке) */
   onAuxClick?: (item: T) => void;
   selectedIds?: Set<string>;
+  onRowClick?: (item: T) => void;
   onSelectRow?: (id: string) => void;
   onSelectAll?: () => void;
   /** Массовое обновление выделения (для drag selection) */

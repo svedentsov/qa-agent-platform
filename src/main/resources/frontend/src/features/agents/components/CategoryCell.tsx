@@ -57,7 +57,10 @@ export const CategoryCell: React.FC<CategoryCellProps> = ({ category, categoryIn
         className={`${styles.container} ${onClick ? styles.clickable : ''}`}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        onClick={onClick}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick?.();
+        }}
       >
         {displayName || <span className={styles.empty}>—</span>}
       </span>
