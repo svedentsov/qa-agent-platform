@@ -36,6 +36,12 @@ public @interface AgentMetadata {
     String[] tags() default {};
 
     /**
+     * Имя шаблона системного промпта, которое использует агент в PromptService.
+     * Если не задано, UI использует имя агента.
+     */
+    String promptTemplateName() default "";
+
+    /**
      * Категории, к которым относится агент.
      */
     String[] categories() default {};

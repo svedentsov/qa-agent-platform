@@ -18,7 +18,12 @@ import java.util.UUID;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.TESTING, tags = {"test-metrics", "junit", "xml-parsing", "metrics"})
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.TESTING,
+        tags = {"test-metrics", "junit", "xml-parsing", "metrics"},
+        promptTemplateName = "test-metrics-analyzer"
+)
 @RequiredArgsConstructor
 public class TestMetricsCollectorAgent implements ToolAgent {
 

@@ -52,6 +52,7 @@ public class TmsChatAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.CHAT)
                         .name("tms-chat")
+                        .promptTemplateName("chat-with-tests")
                         .description("Агент для чата с тест-кейсами и AI-помощника")
                         .skills(List.of("ChatIntentSkill", "ChatContextSkill", "ChatResponseSkill", "ChatActionSkill"))
                         .defaultMode(AgentMode.ADAPTIVE)

@@ -58,6 +58,7 @@ public class TmsBulkOperationsAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
                         .name("bulk-operations")
+                        .promptTemplateName("test-case-bulk-operations")
                         .description("Агент для массовых операций над тест-кейсами: теги, статусы, приоритеты")
                         .skills(List.of("TagMergingSkill", "BulkStatusChangeSkill", "BulkPriorityChangeSkill"))
                         .defaultMode(AgentMode.SINGLE)

@@ -138,6 +138,7 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
                 configuration.getName() != null ? configuration.getName() : generateName(),
                 configuration.getDescription() != null ? configuration.getDescription() : "Unified TMS Agent",
                 configuration.getLevel() != null ? configuration.getLevel() : AgentLevel.L3,
+                configuration.getPromptTemplateName() != null ? configuration.getPromptTemplateName() : "",
                 configuration.getCategories() != null
                         ? configuration.getCategories().toArray(new String[0])
                         : new String[]{"TESTING"}
@@ -156,6 +157,7 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
             String name,
             String description,
             AgentLevel level,
+            String promptTemplateName,
             String[] categories
     ) implements AgentMetadata {
 
@@ -167,6 +169,11 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         @Override
         public String[] tags() {
             return new String[0];
+        }
+
+        @Override
+        public String promptTemplateName() {
+            return promptTemplateName;
         }
 
         @Override

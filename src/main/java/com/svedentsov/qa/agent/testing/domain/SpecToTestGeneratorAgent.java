@@ -15,7 +15,12 @@ import java.util.Map;
 @Slf4j
 @Component
 @Toolbox(name = "SpecTestTools", description = "Инструменты для генерации тестов из спецификаций.")
-@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.TESTING, tags = {"openapi", "test-generation", "restassured", "api-test"})
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.TESTING,
+        tags = {"openapi", "test-generation", "restassured", "api-test"},
+        promptTemplateName = "spec-to-test"
+)
 @RequiredArgsConstructor
 public class SpecToTestGeneratorAgent implements ToolAgent {
 

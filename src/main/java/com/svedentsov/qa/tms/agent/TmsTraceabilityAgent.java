@@ -60,6 +60,7 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
                         .name("traceability")
+                        .promptTemplateName("traceability-analysis")
                         .description("Анализирует тест-кейсы и связывает их с требованиями (Knowledge Pages, Documents). " +
                                 "Поддерживает режимы: SINGLE (один тест-кейс), BATCH (массовый анализ), COVERAGE (покрытие требований).")
                         .level(AgentLevel.L3)

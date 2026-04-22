@@ -242,6 +242,7 @@ export interface AgentDefinition {
   level: AgentLevel;
   category?: AgentCategory;
   tags?: string[];
+  promptTemplateName?: string;
   requiresApproval?: boolean;
   lastRunAt?: string;
   createdAt?: string;
@@ -520,4 +521,3 @@ export interface GpuInfo {
     totalMb: number;
     temperature: number;
 }
-

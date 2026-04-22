@@ -2,7 +2,10 @@ package com.svedentsov.qa.agent.knowledgegraph.domain;
 
 import com.github.javaparser.JavaParser;
 import com.github.javaparser.ParserConfiguration;
+import com.svedentsov.qa.agent.AgentCategory;
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.git.tools.GitApiClient;
@@ -17,6 +20,12 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.KNOWLEDGE,
+        tags = {"traceability", "test-linking", "knowledge-graph"},
+        promptTemplateName = "traceability-analysis"
+)
 @RequiredArgsConstructor
 public class TestLinkerAgent implements ToolAgent {
 

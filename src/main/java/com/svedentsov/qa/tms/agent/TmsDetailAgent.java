@@ -60,6 +60,7 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
                         .name("test-detail")
+                        .promptTemplateName("test-case-detail")
                         .description("Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "GENERATION"))

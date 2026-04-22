@@ -1,6 +1,9 @@
 package com.svedentsov.qa.agent.testanalysis.domain;
 
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentCategory;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.rag.domain.TestCaseService;
@@ -14,6 +17,12 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@AgentMetadata(
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
+        tags = {"prioritization", "ci-cd", "test-selection"},
+        promptTemplateName = "test-case-prioritizer"
+)
 @RequiredArgsConstructor
 public class TestPrioritizerAgent implements ToolAgent {
 

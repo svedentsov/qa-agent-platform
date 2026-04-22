@@ -32,6 +32,7 @@ public class TmsAgentConfiguration {
 
     private final String name;
     private final String description;
+    private final String promptTemplateName;
     private final AgentDomain domain;
     private final AgentLevel level;
     private final List<String> categories;

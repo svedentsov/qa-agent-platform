@@ -43,7 +43,8 @@ public class SystemPromptController {
     @GetMapping(value = "/{name}", produces = MediaType.TEXT_PLAIN_VALUE)
     @Operation(summary = "Получить исходный код системного промпта")
     public Mono<String> getPromptContent(@PathVariable String name) {
-        return promptService.getPromptSource(name);
+        return promptService.getPromptSource(name)
+                .onErrorResume(IllegalArgumentException.class, e -> Mono.just(""));
     }
 
     /**

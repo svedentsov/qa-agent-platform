@@ -61,10 +61,60 @@ public class PromptService {
                     }
                     if (baseName.equals("test-case-detail")) {
                         defaultPromptContentCache.put("testCaseDetailPrompt", content);
+                        defaultPromptContentCache.put("test-detail", content);
                     }
                     if (baseName.equals("test-case-draft")) {
                         defaultPromptContentCache.put("test-case-draft-generator", content);
                         defaultPromptContentCache.put("test-draft", content);
+                    }
+                    if (baseName.equals("test-case-prioritizer")) {
+                        defaultPromptContentCache.put("test-case-analyzer", content);
+                        defaultPromptContentCache.put("test-prioritizer", content);
+                    }
+                    if (baseName.equals("test-metrics-analyzer")) {
+                        defaultPromptContentCache.put("project-statistics", content);
+                        defaultPromptContentCache.put("test-metrics-collector", content);
+                    }
+                    if (baseName.equals("test-case-bulk-operations")) {
+                        defaultPromptContentCache.put("bulk-operations", content);
+                    }
+                    if (baseName.equals("chat-with-tests")) {
+                        defaultPromptContentCache.put("tms-chat", content);
+                    }
+                    if (baseName.equals("duplicate-detection")) {
+                        defaultPromptContentCache.put("similarity", content);
+                    }
+                    if (baseName.equals("agent-cicd-integration")) {
+                        defaultPromptContentCache.put("integration", content);
+                    }
+                    if (baseName.equals("test-coverage-analyzer")) {
+                        defaultPromptContentCache.put("project-analytics", content);
+                        defaultPromptContentCache.put("test-gap-analyzer", content);
+                    }
+                    if (baseName.equals("requirement-extraction")) {
+                        defaultPromptContentCache.put("requirement-extractor", content);
+                    }
+                    if (baseName.equals("traceability-analysis")) {
+                        defaultPromptContentCache.put("traceability", content);
+                        defaultPromptContentCache.put("test-linker", content);
+                    }
+                    if (baseName.equals("spec-to-test")) {
+                        defaultPromptContentCache.put("spec-to-test-generator", content);
+                    }
+                    if (baseName.equals("test-scenario")) {
+                        defaultPromptContentCache.put("test-scenario-generator", content);
+                    }
+                    if (baseName.equals("test-scenario-extraction")) {
+                        defaultPromptContentCache.put("test-scenario-extractor-agent", content);
+                    }
+                    if (baseName.equals("architectural-review-synthesizer")) {
+                        defaultPromptContentCache.put("architecture-review-synthesizer", content);
+                    }
+                    if (baseName.equals("autonomous-triage")) {
+                        defaultPromptContentCache.put("autonomous-maintenance", content);
+                    }
+                    if (baseName.equals("bug-analysis")) {
+                        defaultPromptContentCache.put("bug-duplicate-detector", content);
                     }
                 }
             }

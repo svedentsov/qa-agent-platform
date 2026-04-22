@@ -82,6 +82,10 @@ public class AgentRegistryService {
         AgentLevel level = (metadata != null) ? metadata.level() : AgentLevel.L2;
         AgentCategory category = (metadata != null) ? metadata.category() : AgentCategory.ANALYTICS;
         List<String> tags = (metadata != null) ? Arrays.asList(metadata.tags()) : List.of();
+        String promptTemplateName = (metadata != null && metadata.promptTemplateName() != null
+                && !metadata.promptTemplateName().isBlank())
+                ? metadata.promptTemplateName()
+                : null;
 
         return new AgentDefinition(
                 agent.getName(),
@@ -90,6 +94,7 @@ public class AgentRegistryService {
                 level,
                 category,
                 tags,
+                promptTemplateName,
                 null,  // lastRunAt - will be populated from history
                 null,  // createdAt
                 null   // updatedAt

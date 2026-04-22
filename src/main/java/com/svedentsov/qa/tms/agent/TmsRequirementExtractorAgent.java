@@ -74,6 +74,7 @@ public class TmsRequirementExtractorAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
                         .name("requirement-extractor")
+                        .promptTemplateName("requirement-extraction")
                         .description("Извлекает требования из документов и строит матрицу трассировки. " +
                                 "Поддерживает режимы: EXTRACT (извлечение), MATCH (сопоставление), " +
                                 "EXTRACT_AND_MATCH (полный цикл), EVALUATE_LINK (оценка связи).")

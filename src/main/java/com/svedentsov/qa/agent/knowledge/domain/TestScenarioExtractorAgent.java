@@ -26,7 +26,12 @@ import java.util.Map;
  */
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L3, category = AgentCategory.TESTING, tags = {"scenarios", "gherkin", "user-stories", "test-extraction"})
+@AgentMetadata(
+        level = AgentLevel.L3,
+        category = AgentCategory.TESTING,
+        tags = {"scenarios", "gherkin", "user-stories", "test-extraction"},
+        promptTemplateName = "testScenarioExtractionPrompt"
+)
 @RequiredArgsConstructor
 public class TestScenarioExtractorAgent implements ToolAgent {
 

@@ -42,6 +42,7 @@ public class TmsIntegrationAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.INTEGRATION)
                         .name("integration")
+                        .promptTemplateName("agent-cicd-integration")
                         .description("Универсальный агент для интеграций")
                         .level(AgentLevel.L3)
                         .categories(List.of("INTEGRATION", "TESTING"))

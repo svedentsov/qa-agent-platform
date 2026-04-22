@@ -66,62 +66,48 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   const queryClient = useQueryClient();
   const [value, setValue] = useState('');
   const [initialValue, setInitialValue] = useState('');
-  const [hasPromptOnServer, setHasPromptOnServer] = useState(false);
-
-  const promptsListQuery = useQuery({
-    queryKey: ['agent-drawer-prompts-list'],
-    queryFn: () => api.getPromptsList(),
-    retry: false,
-  });
-
-  useEffect(() => {
-    if (!promptsListQuery.data) return;
-    const exists = promptsListQuery.data.some((prompt) => prompt.name === agent.name);
-    setHasPromptOnServer(exists);
-    if (!exists) {
-      setValue('');
-      setInitialValue('');
-    }
-  }, [agent.name, promptsListQuery.data]);
+  const promptKey = agent.promptTemplateName?.trim() || agent.name;
 
   const contentQuery = useQuery({
-    queryKey: ['agent-drawer-prompt-full', agent.name],
-    queryFn: () => api.getPromptContent(agent.name),
-    enabled: hasPromptOnServer,
+    queryKey: ['agent-drawer-prompt-full', promptKey],
+    queryFn: () => api.getPromptContent(promptKey),
     retry: false,
   });
 
   useEffect(() => {
-    if (contentQuery.data !== undefined) {
+    if (contentQuery.data !== undefined && !contentQuery.isError) {
       setValue(contentQuery.data);
       setInitialValue(contentQuery.data);
     }
-  }, [contentQuery.data]);
+  }, [contentQuery.data, contentQuery.isError]);
+
+  useEffect(() => {
+    if (contentQuery.isError) {
+      setValue('');
+      setInitialValue('');
+    }
+  }, [contentQuery.isError]);
 
   const saveMutation = useMutation({
-    mutationFn: () => api.savePrompt(agent.name, value),
+    mutationFn: () => api.savePrompt(promptKey, value),
     onSuccess: () => {
-      setHasPromptOnServer(true);
       setInitialValue(value);
-      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompts-list'] });
-      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompt-full', agent.name] });
+      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompt-full', promptKey] });
     },
   });
 
   const resetMutation = useMutation({
-    mutationFn: () => api.resetPrompt(agent.name),
+    mutationFn: () => api.resetPrompt(promptKey),
     onSuccess: () => {
-      setHasPromptOnServer(false);
       setValue('');
       setInitialValue('');
-      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompts-list'] });
-      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompt-full', agent.name] });
+      queryClient.invalidateQueries({ queryKey: ['agent-drawer-prompt-full', promptKey] });
     },
   });
 
   const isDirty = value !== initialValue;
 
-  if (promptsListQuery.isLoading || (hasPromptOnServer && contentQuery.isLoading)) {
+  if (contentQuery.isLoading) {
     return (
       <div className={styles.tabLoading}>
         <Loader2 size={18} className={styles.spinner} />
@@ -130,7 +116,7 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
     );
   }
 
-  if (promptsListQuery.isError || contentQuery.isError) {
+  if (contentQuery.isError) {
     return (
       <SectionCard title="Prompt">
         <div className={styles.tabError}>
@@ -141,10 +127,7 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
           type="button"
           className={styles.retryButton}
           onClick={() => {
-            promptsListQuery.refetch();
-            if (hasPromptOnServer) {
-              contentQuery.refetch();
-            }
+            contentQuery.refetch();
           }}
         >
           Retry
@@ -167,7 +150,7 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
           type="button"
           className={styles.secondaryButton}
           onClick={() => resetMutation.mutate()}
-          disabled={resetMutation.isPending || !hasPromptOnServer}
+          disabled={resetMutation.isPending || contentQuery.isError}
         >
           Сбросить
         </button>
@@ -458,4 +441,3 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
     </aside>
   );
 };
-

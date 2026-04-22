@@ -42,6 +42,7 @@ public class TmsAnalyticsAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYTICS)
                         .name("project-statistics")
+                        .promptTemplateName("test-metrics-analyzer")
                         .description("Агент для статистики проекта: статистика тестов, покрытие, тренды")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "ANALYTICS", "COVERAGE", "STATISTICS"))

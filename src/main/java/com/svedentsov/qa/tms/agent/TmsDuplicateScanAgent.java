@@ -71,6 +71,7 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.SIMILARITY)
                         .name("similarity")
+                        .promptTemplateName("duplicate-detection")
                         .description("Находит дублирующиеся тест-кейсы и предлагает действия по их устранению")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "SIMILARITY", "DEDUPLICATION"))

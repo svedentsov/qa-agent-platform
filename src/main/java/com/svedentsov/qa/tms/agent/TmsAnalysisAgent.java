@@ -43,6 +43,7 @@ public class TmsAnalysisAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYSIS)
                         .name("test-case-analyzer")
+                        .promptTemplateName("test-case-prioritizer")
                         .description("Универсальный агент для анализа тест-кейсов: приоритет, ревью, тегирование")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "ANALYSIS", "REVIEW", "PRIORITY", "TAGGING"))

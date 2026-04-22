@@ -59,6 +59,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
                         .name("test-draft")
+                        .promptTemplateName("test-case-draft")
                         .description("Генерирует тест-кейсы (черновики) на основе требований. Создаёт тест-кейсы со статусом DRAFT.")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "GENERATION"))

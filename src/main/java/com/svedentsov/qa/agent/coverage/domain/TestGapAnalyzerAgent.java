@@ -1,6 +1,9 @@
 package com.svedentsov.qa.agent.coverage.domain;
 
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentCategory;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.shared.util.code.CodebaseMappingService;
@@ -16,6 +19,12 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Component
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.TESTING,
+        tags = {"coverage", "gap-analysis", "test-impact"},
+        promptTemplateName = "test-coverage-analyzer"
+)
 @RequiredArgsConstructor
 public class TestGapAnalyzerAgent implements ToolAgent {
 

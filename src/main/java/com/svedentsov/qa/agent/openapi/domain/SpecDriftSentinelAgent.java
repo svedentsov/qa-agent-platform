@@ -1,6 +1,9 @@
 package com.svedentsov.qa.agent.openapi.domain;
 
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentCategory;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.openapi.model.EndpointInfo;
@@ -17,6 +20,12 @@ import java.util.*;
 
 @Slf4j
 @Component
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.TESTING,
+        tags = {"openapi", "spec-drift", "contract-validation"},
+        promptTemplateName = "spec-drift-sentinel"
+)
 @RequiredArgsConstructor
 public class SpecDriftSentinelAgent implements ToolAgent {
 

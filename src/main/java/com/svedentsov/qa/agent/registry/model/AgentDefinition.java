@@ -32,6 +32,9 @@ public record AgentDefinition(
         @Schema(description = "Теги для дополнительной классификации")
         List<String> tags,
 
+        @Schema(description = "Имя шаблона промпта в PromptService, используемое для редактирования промпта агента")
+        String promptTemplateName,
+
         @Schema(description = "Время последнего запуска")
         String lastRunAt,
 
@@ -45,6 +48,6 @@ public record AgentDefinition(
      * Конструктор для обратной совместимости без категории и тегов.
      */
     public AgentDefinition(String name, String description, String implementationClass, AgentLevel level) {
-        this(name, description, implementationClass, level, AgentCategory.ANALYTICS, List.of(), null, null, null);
+        this(name, description, implementationClass, level, AgentCategory.ANALYTICS, List.of(), null, null, null, null);
     }
 }

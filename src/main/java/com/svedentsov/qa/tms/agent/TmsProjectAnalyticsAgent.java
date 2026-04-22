@@ -67,6 +67,7 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.ANALYTICS)
                         .name("project-analytics")
+                        .promptTemplateName("test-coverage-analyzer")
                         .description("Универсальный агент для аналитики проекта: покрытие, техдолг, влияние, кластеризация")
                         .skills(List.of("ProjectCoverageAnalysisSkill", "TestDebtAnalysisSkill", "TrendAnalysisSkill", "ImpactAnalysisSkill", "TestClusteringSkill"))
                         .defaultMode(AgentMode.ADAPTIVE)
