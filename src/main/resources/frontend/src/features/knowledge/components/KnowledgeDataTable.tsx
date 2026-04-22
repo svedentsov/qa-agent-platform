@@ -148,22 +148,14 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
 
             case 'date':
               return (
-                <div 
-                  className={styles.dateCell}
-                  style={{
-                    fontSize: '0.8125rem',
-                    color: 'hsl(var(--muted-foreground))',
-                    justifyContent: 'flex-end',
-                    textAlign: 'right',
-                  }}
-                >
+                <div className={`${styles.dateCell} ${styles.tableTextMuted}`}>
                   {formatShortDate(item.updatedAt || item.createdAt)}
                 </div>
               );
 
             case 'status':
               return (
-                <div style={{ justifyContent: 'flex-end', display: 'flex', width: '100%' }}>
+                <div className={styles.cellFillEnd}>
                   <StatusBadge status={item.status} error={item.errorMessage} />
                 </div>
               );

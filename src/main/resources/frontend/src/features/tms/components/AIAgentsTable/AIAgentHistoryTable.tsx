@@ -133,7 +133,7 @@ export const AIAgentHistoryTable: React.FC<AIAgentHistoryTableProps> = ({
           switch (col.key) {
             case 'agentName':
               return (
-                <span className={styles.agentNameText} title={execution.agentName}>
+                <span className={`${styles.agentNameText} ${styles.tableText}`} title={execution.agentName}>
                   {execution.agentName}
                 </span>
               );
@@ -150,7 +150,7 @@ export const AIAgentHistoryTable: React.FC<AIAgentHistoryTableProps> = ({
 
             case 'startedAt':
               return (
-                <span className={styles.timeText}>
+                <span className={`${styles.timeText} ${styles.tableText}`}>
                   {new Date(execution.startedAt).toLocaleTimeString('ru-RU')}
                 </span>
               );
@@ -161,13 +161,6 @@ export const AIAgentHistoryTable: React.FC<AIAgentHistoryTableProps> = ({
                   className={styles.viewButton}
                   onClick={() => onViewResult(execution)}
                   title="Просмотр"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    color: 'hsl(var(--muted-foreground))',
-                  }}
                 >
                   <FiMoreVertical size={16} />
                 </button>

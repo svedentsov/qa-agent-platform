@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { IssuePriority, IssueStatus, IssueType } from '../../types';
 import { StatusBadge } from '../StatusBadge';
 import styles from '../../../../components/table/styles/InlineEditableSelect.module.css';
+import tableStyles from '../../../../components/table/styles/Table.module.css';
 
 const CheckIcon = () => (
   <svg
@@ -180,10 +181,10 @@ export const InlineEditableIssueField: React.FC<InlineEditableIssueFieldProps> =
     }
 
     if (field === 'type') {
-      return <span className="text-sm">{TYPE_LABELS[currentValue] || currentValue}</span>;
+      return <span className={tableStyles.tableText}>{TYPE_LABELS[currentValue] || currentValue}</span>;
     }
 
-    return <span className="text-sm">{PRIORITY_LABELS[currentValue] || currentValue}</span>;
+    return <span className={tableStyles.tableText}>{PRIORITY_LABELS[currentValue] || currentValue}</span>;
   };
 
   return (

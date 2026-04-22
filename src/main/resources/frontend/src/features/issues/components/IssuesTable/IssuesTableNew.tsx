@@ -144,7 +144,7 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
               return (
                 <a
                   href={`/issues/${issue.id}`}
-                  className={styles.linkButton}
+                  className={styles.titleLink}
                   title={issue.key}
                 >
                   {issue.key}
@@ -195,11 +195,11 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
               return issue.assignee ? (
                 <AuthorCell author={issue.assignee.displayName} />
               ) : (
-                <span className="text-sm text-muted-foreground">—</span>
+                <span className={styles.tableTextMuted}>—</span>
               );
 
             case 'comments':
-              return <span className="text-sm">{issue.commentCount || 0}</span>;
+              return <span className={`${styles.tableText} ${styles.tableNumeric}`}>{issue.commentCount || 0}</span>;
 
             case 'createdAt':
               return <DateCell date={issue.createdAt} />;

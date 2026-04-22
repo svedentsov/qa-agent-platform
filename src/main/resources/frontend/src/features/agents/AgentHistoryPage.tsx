@@ -15,6 +15,7 @@ import {
 } from '../../components/table';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentHistoryPage.module.css';
+import tableStyles from '../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
@@ -274,19 +275,19 @@ export const AgentHistoryPage: FC = () => {
               return (
                 <div className={styles.agentNameCell}>
                   <Bot size={16} />
-                  {execution.agentName}
+                  <span className={tableStyles.tableText}>{execution.agentName}</span>
                 </div>
               );
             case 'pipelineName':
-              return <span className={styles.pipelineCell}>{execution.pipelineName || '-'}</span>;
+              return <span className={tableStyles.tableTextMuted}>{execution.pipelineName || '-'}</span>;
             case 'status':
               return <StatusBadge status={execution.status} />;
             case 'durationMs':
-              return <span className={styles.durationCell}>{formatDuration(execution.durationMs)}</span>;
+              return <span className={`${tableStyles.tableTextMuted} ${tableStyles.tableNumeric}`}>{formatDuration(execution.durationMs)}</span>;
             case 'startedAt':
-              return <span className={styles.dateCell}>{formatDateTime(execution.startedAt)}</span>;
+              return <span className={tableStyles.tableTextMuted}>{formatDateTime(execution.startedAt)}</span>;
             case 'completedAt':
-              return <span className={styles.dateCell}>{formatDateTime(execution.completedAt)}</span>;
+              return <span className={tableStyles.tableTextMuted}>{formatDateTime(execution.completedAt)}</span>;
             default:
               return null;
           }

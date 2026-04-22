@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { PromptVariable } from '../types';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 
 interface VariablesCellProps {
     variables?: PromptVariable[];
@@ -12,7 +13,7 @@ interface VariablesCellProps {
 export const VariablesCell: React.FC<VariablesCellProps> = ({ variables }) => {
     if (!variables || variables.length === 0) {
         return (
-            <span className="text-[var(--text-tertiary)] text-sm">
+            <span className={tableStyles.tableTextMuted}>
                 —
             </span>
         );

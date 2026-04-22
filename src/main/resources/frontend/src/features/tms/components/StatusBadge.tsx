@@ -1,5 +1,6 @@
 import React from 'react';
 import { Badge } from '../../../components/elements/Badge';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 import {
   TestCaseStatusLabels,
   TestCaseStatus,
@@ -94,7 +95,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, type = 'status
   // Если plain=true или цвет не найден, отображаем простой текст
   if (plain || !color) {
     return (
-      <span className="text-sm text-foreground">
+      <span className={tableStyles.tableText}>
         {getLabel(status, type)}
       </span>
     );

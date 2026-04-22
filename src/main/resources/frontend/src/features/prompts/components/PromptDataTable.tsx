@@ -18,6 +18,7 @@ import {
     useTableSettings,
 } from '../../../components/table';
 import { RowActionsMenu, RowActionItem } from '../../../components/menu';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 
 interface PromptDataTableProps {
     onEdit: (prompt: UserPrompt) => void;
@@ -100,7 +101,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                             );
 
                         case 'description':
-                            return prompt.description || '—';
+                            return <span className={tableStyles.tableTextMuted}>{prompt.description || '—'}</span>;
 
                         case 'category':
                             return (
@@ -115,10 +116,10 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                             return <VariablesCell variables={prompt.variables} />;
 
                         case 'usageCount':
-                            return prompt.usageCount;
+                            return <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>{prompt.usageCount}</span>;
 
                         case 'updatedAt':
-                            return formatDate(prompt.updatedAt);
+                            return <span className={tableStyles.tableTextMuted}>{formatDate(prompt.updatedAt)}</span>;
 
                         default:
                             return null;

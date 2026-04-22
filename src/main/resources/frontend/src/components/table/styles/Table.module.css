@@ -156,7 +156,7 @@
   display: flex;
   align-items: center;
   white-space: nowrap;
-  height: 40px;
+  height: 36px;
   box-sizing: border-box;
   cursor: default;
   user-select: none;
@@ -237,7 +237,10 @@
   background-color: transparent;
   transition: background-color 0.1s ease;
   color: hsl(var(--foreground));
+  font-family: var(--font-family-sans, inherit);
   font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
   box-sizing: border-box;
   min-width: 0;
   white-space: nowrap;
@@ -279,7 +282,10 @@
   background-color: transparent;
   transition: background-color 0.1s ease;
   color: hsl(var(--foreground));
+  font-family: var(--font-family-sans, inherit);
   font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
   box-sizing: border-box;
   min-width: 0;
   white-space: nowrap;
@@ -696,6 +702,9 @@
 
 .titleLink {
   color: hsl(var(--foreground));
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -768,7 +777,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 0.875rem;
+  font-weight: 400;
   color: hsl(var(--muted-foreground));
   background: hsl(var(--muted) / 0.3);
   padding: 2px 8px;
@@ -811,6 +821,103 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tableText {
+  font-family: var(--font-family-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: hsl(var(--foreground));
+}
+
+.tableTextMuted {
+  font-family: var(--font-family-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: hsl(var(--muted-foreground));
+}
+
+.tableTextStrong {
+  font-family: var(--font-family-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: hsl(var(--foreground));
+}
+
+.tableNumeric {
+  font-variant-numeric: tabular-nums;
+}
+
+.cellFillEnd {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.iconInline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  padding: 4px;
+}
+
+.iconButton:hover {
+  color: hsl(var(--foreground));
+}
+
+.descriptionText {
+  font-family: var(--font-family-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: hsl(var(--muted-foreground));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agentNameText,
+.timeText {
+  font-family: var(--font-family-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: hsl(var(--foreground));
+}
+
+.runButton,
+.viewButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  padding: 4px;
+}
+
+.runButton:hover,
+.viewButton:hover {
+  color: hsl(var(--foreground));
+}
+
+.runButton {
+  color: hsl(var(--primary));
 }
 
 /* ============================================

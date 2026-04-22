@@ -154,7 +154,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
 
             case 'type':
               return (
-                <span className="text-sm text-foreground">
+                <span className={styles.tableText}>
                   {PlanTypeLabels[plan.type]}
                 </span>
               );

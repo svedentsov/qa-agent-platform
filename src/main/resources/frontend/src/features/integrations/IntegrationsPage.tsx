@@ -27,6 +27,7 @@ import { IntegrationTypeModal } from './components/IntegrationTypeModal';
 import styles from './IntegrationsPage.module.css';
 import { useIntegrationsStore } from './useIntegrationsStore';
 import sharedStyles from '../knowledge/styles/shared.module.css';
+import tableStyles from '../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<IntegrationDto>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
@@ -172,21 +173,21 @@ export const IntegrationsPage: FC = () => {
                         switch (col.key) {
                             case 'name':
                                 return (
-                                    <span className={styles.title} title={integration.name}>
+                                    <span className={tableStyles.tableText} title={integration.name}>
                                         {integration.name}
                                     </span>
                                 );
                             case 'description':
                                 return (
-                                    <span className={styles.desc} title={integration.description || integration.baseUrl}>
+                                    <span className={tableStyles.tableTextMuted} title={integration.description || integration.baseUrl}>
                                         {integration.description || integration.baseUrl || '—'}
                                     </span>
                                 );
                             case 'type':
-                                return <span className={styles.metricText}>{integration.type || '—'}</span>;
+                                return <span className={tableStyles.tableText}>{integration.type || '—'}</span>;
                             case 'lastSync':
                                 return (
-                                    <span className={styles.metricText}>
+                                    <span className={tableStyles.tableTextMuted}>
                                         {integration.syncStartDate
                                             ? formatDateTimeFull(integration.syncStartDate)
                                             : '—'}
@@ -200,9 +201,9 @@ export const IntegrationsPage: FC = () => {
                                     </span>
                                 );
                             case 'artifacts':
-                                return <span className={styles.metricText}>—</span>;
+                                return <span className={tableStyles.tableTextMuted}>—</span>;
                             case 'errors':
-                                return <span className={styles.metricText}>0</span>;
+                                return <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>0</span>;
                             default:
                                 return null;
                         }

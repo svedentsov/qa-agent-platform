@@ -19,6 +19,7 @@ import {
 } from '../../components/table';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './PipelinesPage.module.css';
+import tableStyles from '../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<PipelineDefinition>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
@@ -254,18 +255,18 @@ export const PipelinesPage: FC = () => {
             case 'description':
               return (
                 <div className={styles.descriptionCell}>
-                  <span className={styles.pipelineDescription}>{pipeline.description || 'No description'}</span>
+                  <span className={tableStyles.tableTextMuted}>{pipeline.description || 'No description'}</span>
                 </div>
               );
             case 'stagesCount':
               return (
                 <div className={styles.stagesCell}>
                   <GitBranch size={14} style={{ marginRight: '0.25rem', opacity: 0.5 }} />
-                  {pipeline.stages?.length || 0}
+                  <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>{pipeline.stages?.length || 0}</span>
                 </div>
               );
             case 'lastRun':
-              return <span className={styles.dateText}>-</span>;
+              return <span className={tableStyles.tableTextMuted}>-</span>;
             default:
               return null;
           }

@@ -21,6 +21,7 @@ import {
 import { formatDate } from '../../utils/formatters';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentsPage.module.css';
+import tableStyles from '../../components/table/styles/Table.module.css';
 
 const LEVEL_OPTIONS: ToggleOption[] = [
   { id: 'ALL', label: 'Все уровни' },
@@ -159,11 +160,11 @@ export const AgentsPage: FC = () => {
           case 'tags':
             return <TagsCountCell tags={agent.tags ?? []} />;
           case 'lastRunAt':
-            return <span className={styles.dateText}>{agent.lastRunAt ? formatDate(agent.lastRunAt) : '-'}</span>;
+            return <span className={tableStyles.tableTextMuted}>{agent.lastRunAt ? formatDate(agent.lastRunAt) : '-'}</span>;
           case 'updatedAt':
-            return <span className={styles.dateText}>{agent.updatedAt ? formatDate(agent.updatedAt) : '-'}</span>;
+            return <span className={tableStyles.tableTextMuted}>{agent.updatedAt ? formatDate(agent.updatedAt) : '-'}</span>;
           case 'createdAt':
-            return <span className={styles.dateText}>{agent.createdAt ? formatDate(agent.createdAt) : '-'}</span>;
+            return <span className={tableStyles.tableTextMuted}>{agent.createdAt ? formatDate(agent.createdAt) : '-'}</span>;
           case 'level':
             return <AgentLevelIndicator level={agent.level} />;
           default:

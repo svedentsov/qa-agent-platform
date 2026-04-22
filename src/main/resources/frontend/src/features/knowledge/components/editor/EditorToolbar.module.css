@@ -17,7 +17,7 @@
     flex-wrap: nowrap;
     box-sizing: border-box;
     flex-shrink: 0;
-    margin: 1rem 1.5rem 0;
+    margin: 1rem 16px 0;
 }
 
 .toolbarButton {

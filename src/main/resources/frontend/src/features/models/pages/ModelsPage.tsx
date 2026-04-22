@@ -19,6 +19,7 @@ import { ModelsPageToolbar } from '../components/ModelsPageToolbar';
 import { useModelsStore } from '../useModelsStore';
 import styles from './ModelsPage.module.css';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
@@ -181,44 +182,40 @@ export const ModelsPage: FC = () => {
                                             <Cpu size={16} />
                                         </div>
                                         <div className={styles.nameContent}>
-                                            <span className={styles.modelName} title={model.name}>
+                                            <span className={tableStyles.tableText} title={model.name}>
                                                 {shortName}
                                             </span>
                                         </div>
                                     </div>
                                 );
                             case 'roles':
-                                return model.activeRoles.length > 0 ? (
-                                    <div className={styles.roles}>
-                                        {model.activeRoles.map((role) => (
-                                            <span key={role} className={styles.roleBadge}>
-                                                {role}
-                                            </span>
-                                        ))}
-                                    </div>
-                                ) : null;
+                                return (
+                                    <span className={tableStyles.tableText}>
+                                        {model.activeRoles.length > 0 ? model.activeRoles.join(', ') : '—'}
+                                    </span>
+                                );
                             case 'params':
                                 return (
-                                    <span className={styles.metricPill}>
+                                    <span className={tableStyles.tableText}>
                                         {model.details?.parameter_size || '—'}
                                     </span>
                                 );
                             case 'quantization':
                                 return (
-                                    <span className={styles.metricText}>
+                                    <span className={tableStyles.tableText}>
                                         <Layers size={12} className={styles.metricIcon} />
                                         {model.details?.quantization_level || '—'}
                                     </span>
                                 );
                             case 'size':
                                 return (
-                                    <span className={styles.metricText}>
+                                    <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>
                                         <HardDrive size={12} className={styles.metricIcon} />
                                         {formatFileSize(model.size || 0)}
                                     </span>
                                 );
                             case 'modified_at':
-                                return <span className={styles.metricText}>{formatModelDate(model.modified_at)}</span>;
+                                return <span className={tableStyles.tableTextMuted}>{formatModelDate(model.modified_at)}</span>;
                             default:
                                 return null;
                         }

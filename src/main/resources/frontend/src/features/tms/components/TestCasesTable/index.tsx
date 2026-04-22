@@ -329,7 +329,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
             case 'generationDuration': {
               const durationMs = testCase.generationDurationMs ?? 0;
               if (durationMs === 0) {
-                return <span className="text-sm text-muted-foreground">—</span>;
+                return <span className={styles.tableTextMuted}>—</span>;
               }
               
               // Форматирование времени
@@ -345,7 +345,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
               }
               
               return (
-                <span className="text-sm text-foreground" title={`${durationMs} мс`}>
+                <span className={`${styles.tableText} ${styles.tableNumeric}`} title={`${durationMs} мс`}>
                   {durationText}
                 </span>
               );

@@ -117,10 +117,10 @@ export const AIAgentsTable: React.FC<AIAgentsTableProps> = ({
             case 'name':
               return (
                 <div className={styles.titleCell}>
-                  <span className={styles.agentIcon} style={{ marginRight: '8px', display: 'inline-flex', verticalAlign: 'middle' }}>
+                  <span className={styles.iconInline} style={{ marginRight: '8px' }}>
                     {agent.icon}
                   </span>
-                  <span className={styles.titleLink} style={{ cursor: 'default' }}>
+                  <span className={`${styles.titleLink} ${styles.tableText}`} style={{ cursor: 'default' }}>
                     {agent.name}
                   </span>
                 </div>
@@ -135,14 +135,14 @@ export const AIAgentsTable: React.FC<AIAgentsTableProps> = ({
 
             case 'category':
               return (
-                <span className="text-sm text-foreground">
+                <span className={styles.tableText}>
                   {agent.category}
                 </span>
               );
 
             case 'level':
               return (
-                <span className="text-sm text-foreground font-medium">
+                <span className={styles.tableTextStrong}>
                   {agent.level}
                 </span>
               );
@@ -153,13 +153,6 @@ export const AIAgentsTable: React.FC<AIAgentsTableProps> = ({
                   className={styles.runButton}
                   onClick={() => onRunAgent(agent)}
                   title="Запустить"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    color: 'hsl(var(--primary))',
-                  }}
                 >
                   <FiPlay size={16} />
                 </button>
