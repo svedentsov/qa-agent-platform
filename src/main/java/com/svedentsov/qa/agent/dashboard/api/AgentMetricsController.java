@@ -6,14 +6,26 @@ import com.svedentsov.qa.agent.dashboard.domain.AnomalyDetectionService;
 import com.svedentsov.qa.agent.dashboard.model.AgentExecutionEvent;
 import com.svedentsov.qa.agent.dashboard.model.AgentMetricsSummary;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto;
-import com.svedentsov.qa.agent.dashboard.model.AlertDto.*;
-import com.svedentsov.qa.agent.dashboard.model.CostMetricsDto;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertListResponse;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRequest;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleDto;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleRequest;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertStatus;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto.Severity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.codec.ServerSentEvent;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -22,50 +34,24 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/**
- * REST контроллер для мониторинга метрик агентов.
- */
 @RestController
 @RequestMapping("/api/v1/agents")
 @RequiredArgsConstructor
-@Tag(name = "Agent Monitoring", description = "API для мониторинга и аналитики агентов")
+@Tag(name = "Agent Monitoring", description = "API for agent monitoring and analytics")
 public class AgentMetricsController {
 
     private final AgentMetricsService metricsService;
     private final AnomalyDetectionService anomalyDetectionService;
     private final AlertService alertService;
 
-    // ==================== Metrics API ====================
-
-    @GetMapping("/metrics/summary")
-    @Operation(summary = "Получить сводку метрик агентов",
-            description = "Возвращает агрегированные метрики всех агентов за указанный период")
-    public Mono<AgentMetricsSummary> getMetricsSummary(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
-            @RequestParam(defaultValue = "daily") String granularity) {
-        return metricsService.getMetricsSummary(start, end, granularity);
-    }
-
-    @GetMapping("/metrics/costs")
-    @Operation(summary = "Получить метрики стоимости",
-            description = "Возвращает метрики стоимости использования агентов")
-    public Mono<CostMetricsDto> getCostMetrics(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end) {
-        return metricsService.getCostMetrics(start, end);
-    }
-
     @GetMapping("/active")
-    @Operation(summary = "Получить активные выполнения",
-            description = "Возвращает список активных выполнений агентов")
+    @Operation(summary = "Get active executions")
     public List<AgentExecutionEvent> getActiveExecutions() {
         return metricsService.getActiveExecutions();
     }
 
     @GetMapping("/metrics/{agentId}/history")
-    @Operation(summary = "Получить историю метрик агента",
-            description = "Возвращает историю метрик для конкретного агента")
+    @Operation(summary = "Get agent metrics history")
     public Mono<AgentMetricsSummary.AgentMetricItem> getAgentMetricsHistory(
             @PathVariable String agentId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
@@ -78,11 +64,8 @@ public class AgentMetricsController {
                         .orElse(null));
     }
 
-    // ==================== SSE / Real-time ====================
-
     @GetMapping(value = "/events/stream", produces = "text/event-stream")
-    @Operation(summary = "SSE поток событий агентов",
-            description = "Server-Sent Events поток для real-time обновлений статуса агентов")
+    @Operation(summary = "SSE stream for agent events")
     public Flux<ServerSentEvent<AgentExecutionEvent>> streamAgentEvents(
             @RequestParam(defaultValue = "60") int seconds) {
 
@@ -93,11 +76,8 @@ public class AgentMetricsController {
                         .build());
     }
 
-    // ==================== Alerts API ====================
-
     @GetMapping("/alerts")
-    @Operation(summary = "Получить список алертов",
-            description = "Возвращает список алертов с возможностью фильтрации")
+    @Operation(summary = "Get alerts")
     public Mono<AlertListResponse> getAlerts(
             @RequestParam(required = false) AlertStatus status,
             @RequestParam(required = false) Severity severity,
@@ -107,15 +87,13 @@ public class AgentMetricsController {
     }
 
     @PostMapping("/alerts")
-    @Operation(summary = "Создать алерт",
-            description = "Создает новый алерт для агента")
+    @Operation(summary = "Create alert")
     public Mono<AlertDto> createAlert(@RequestBody AlertRequest request) {
         return alertService.createAlert(request);
     }
 
     @PostMapping("/alerts/{alertId}/acknowledge")
-    @Operation(summary = "Подтвердить алерт",
-            description = "Подтверждает получение алерта")
+    @Operation(summary = "Acknowledge alert")
     public Mono<AlertDto> acknowledgeAlert(
             @PathVariable String alertId,
             @RequestParam(defaultValue = "system") String acknowledgedBy) {
@@ -123,36 +101,32 @@ public class AgentMetricsController {
     }
 
     @PostMapping("/alerts/{alertId}/resolve")
-    @Operation(summary = "Разрешить алерт",
-            description = "Отмечает алерт как разрешенный")
+    @Operation(summary = "Resolve alert")
     public Mono<AlertDto> resolveAlert(@PathVariable String alertId) {
         return alertService.resolveAlert(alertId);
     }
 
     @GetMapping("/alerts/stats")
-    @Operation(summary = "Получить статистику алертов",
-            description = "Возвращает статистику по алертам")
+    @Operation(summary = "Get alert stats")
     public Mono<Map<String, Object>> getAlertStats() {
         return alertService.getAlertStats();
     }
 
-    // ==================== Alert Rules API ====================
-
     @GetMapping("/alerts/rules")
-    @Operation(summary = "Получить список правил алертов")
+    @Operation(summary = "Get alert rules")
     public Mono<List<AlertRuleDto>> getAlertRules(
             @RequestParam(required = false) String agentId) {
         return alertService.getAlertRules(agentId);
     }
 
     @PostMapping("/alerts/rules")
-    @Operation(summary = "Создать правило алерта")
+    @Operation(summary = "Create alert rule")
     public Mono<AlertRuleDto> createAlertRule(@RequestBody AlertRuleRequest request) {
         return alertService.createAlertRule(request);
     }
 
     @PutMapping("/alerts/rules/{ruleId}")
-    @Operation(summary = "Обновить правило алерта")
+    @Operation(summary = "Update alert rule")
     public Mono<AlertRuleDto> updateAlertRule(
             @PathVariable String ruleId,
             @RequestBody AlertRuleRequest request) {
@@ -160,30 +134,13 @@ public class AgentMetricsController {
     }
 
     @DeleteMapping("/alerts/rules/{ruleId}")
-    @Operation(summary = "Удалить правило алерта")
+    @Operation(summary = "Delete alert rule")
     public Mono<Void> deleteAlertRule(@PathVariable String ruleId) {
         return alertService.deleteAlertRule(ruleId);
     }
 
-    // ==================== Anomaly Detection API ====================
-
-    @GetMapping("/anomalies")
-    @Operation(summary = "Получить обнаруженные аномалии",
-            description = "Возвращает список обнаруженных аномалий")
-    public Mono<List<AnomalyDetectionService.AnomalyResult>> getAnomalies(
-            @RequestParam(required = false) String agentId) {
-
-        List<AgentExecutionEvent> events = metricsService.getActiveExecutions();
-        return anomalyDetectionService.checkAllAgentsForAnomalies(events)
-                .map(results -> agentId == null ? results :
-                        results.stream()
-                                .filter(a -> agentId.equals(a.getAgentId()))
-                                .toList());
-    }
-
     @PostMapping("/anomalies/check")
-    @Operation(summary = "Проверить метрику на аномалию",
-            description = "Проверяет конкретную метрику на аномалию")
+    @Operation(summary = "Check anomaly for metric value")
     public Mono<AnomalyDetectionService.AnomalyResult> checkAnomaly(
             @RequestParam String agentId,
             @RequestParam String metricName,
@@ -192,8 +149,7 @@ public class AgentMetricsController {
     }
 
     @PostMapping("/anomalies/{agentId}/reset-baseline")
-    @Operation(summary = "Сбросить baseline для агента",
-            description = "Сбрасывает статистику baseline для указанного агента")
+    @Operation(summary = "Reset anomaly baseline")
     public Mono<Void> resetBaseline(@PathVariable String agentId) {
         anomalyDetectionService.resetBaseline(agentId);
         return Mono.empty();

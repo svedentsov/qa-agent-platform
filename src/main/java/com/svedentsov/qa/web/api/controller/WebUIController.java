@@ -38,6 +38,7 @@ public class WebUIController {
             "/tms/**",
             "/pipelines/**",
             "/data-tools/**",
+            "/agentops/**",
             "/issues/**",
             "/schedule/**"})
     public Mono<String> serveSpaShell(Model model) {

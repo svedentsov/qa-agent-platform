@@ -100,6 +100,8 @@ public class AgentMetricsSummary {
     public static class ModelMetrics {
         private String modelName;
         private long executionCount;
+        private long successfulExecutions;
+        private double successRate;
         private double avgDurationMs;
         private long totalTokens;
         private double totalCostUsd;

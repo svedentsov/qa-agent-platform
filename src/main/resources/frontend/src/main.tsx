@@ -18,6 +18,7 @@ import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
 import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
+import { ObservabilityCostPerformancePage } from './features/agentops/observability';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -54,6 +55,7 @@ const routes = [
     { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
     { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
+    { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {

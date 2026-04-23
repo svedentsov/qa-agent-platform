@@ -1,0 +1,166 @@
+package com.svedentsov.qa.agentops.e2e;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agent.dashboard.domain.AgentMetricsService;
+import com.svedentsov.qa.agent.dashboard.domain.AlertService;
+import com.svedentsov.qa.agent.dashboard.domain.AnomalyDetectionService;
+import com.svedentsov.qa.agent.dashboard.model.AgentMetricsSummary;
+import com.svedentsov.qa.agent.dashboard.model.AlertDto;
+import com.svedentsov.qa.agent.dashboard.model.CostMetricsDto;
+import com.svedentsov.qa.agent.history.AgentExecutionHistoryService;
+import com.svedentsov.qa.agent.registry.AgentRegistryService;
+import com.svedentsov.qa.agentops.api.controller.ObservabilityController;
+import com.svedentsov.qa.agentops.application.mapper.ObservabilityResponseMapper;
+import com.svedentsov.qa.agentops.application.query.CostPerformanceQueryValidator;
+import com.svedentsov.qa.agentops.application.service.ObservabilityDashboardService;
+import com.svedentsov.qa.agentops.application.service.ObservabilitySnapshotService;
+import com.svedentsov.qa.agentops.domain.budget.service.BudgetComplianceService;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsDashboardSnapshotRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
+import com.svedentsov.qa.agentops.domain.metrics.service.SlaMetricsCalculator;
+import com.svedentsov.qa.agentops.domain.recommendation.service.EfficiencyRecommendationService;
+import com.svedentsov.qa.shared.metrics.MetricService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.when;
+
+@DataR2dbcTest
+@Import({ObservabilitySnapshotService.class})
+@Testcontainers(disabledWithoutDocker = true)
+class ObservabilityEndpointDbSmokeTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("qa_agent_platform")
+            .withUsername("qa")
+            .withPassword("qa");
+
+    @DynamicPropertySource
+    static void configure(DynamicPropertyRegistry registry) {
+        registry.add("spring.r2dbc.url", () ->
+                "r2dbc:postgresql://%s:%d/%s".formatted(
+                        postgres.getHost(), postgres.getFirstMappedPort(), postgres.getDatabaseName()));
+        registry.add("spring.r2dbc.username", postgres::getUsername);
+        registry.add("spring.r2dbc.password", postgres::getPassword);
+    }
+
+    @Autowired
+    private AgentOpsDashboardSnapshotRepository snapshotRepository;
+
+    @Autowired
+    private ObservabilitySnapshotService snapshotService;
+
+    @Autowired
+    private DatabaseClient databaseClient;
+
+    private WebTestClient webTestClient;
+
+    @BeforeEach
+    void setUp() {
+        databaseClient.sql("""
+                CREATE TABLE IF NOT EXISTS agentops_dashboard_snapshots
+                (
+                    id UUID PRIMARY KEY,
+                    dashboard_type VARCHAR(100) NOT NULL,
+                    period_start TIMESTAMP WITH TIME ZONE NOT NULL,
+                    period_end TIMESTAMP WITH TIME ZONE NOT NULL,
+                    project_id UUID,
+                    granularity VARCHAR(20) NOT NULL,
+                    payload_json JSONB NOT NULL,
+                    generated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+                    expires_at TIMESTAMP WITH TIME ZONE
+                )
+                """).then().block();
+        databaseClient.sql("DELETE FROM agentops_dashboard_snapshots").then().block();
+
+        AgentMetricsService agentMetricsService = Mockito.mock(AgentMetricsService.class);
+        AlertService alertService = Mockito.mock(AlertService.class);
+        AnomalyDetectionService anomalyDetectionService = Mockito.mock(AnomalyDetectionService.class);
+        AgentExecutionHistoryService historyService = Mockito.mock(AgentExecutionHistoryService.class);
+        AgentOpsRunReadModelRepository runReadModelRepository = Mockito.mock(AgentOpsRunReadModelRepository.class);
+        AgentRegistryService agentRegistryService = Mockito.mock(AgentRegistryService.class);
+
+        AgentMetricsSummary summary = AgentMetricsSummary.builder()
+                .avgDurationMs(1200)
+                .successRate(92)
+                .failedExecutions(3)
+                .modelMetrics(java.util.Map.of())
+                .build();
+        CostMetricsDto cost = CostMetricsDto.builder()
+                .totalCostUsd(100)
+                .avgCostPerExecution(0.1)
+                .totalTokens(200000)
+                .inputTokens(100000)
+                .outputTokens(100000)
+                .dailyCosts(List.of())
+                .costByAgent(List.of())
+                .build();
+
+        when(agentMetricsService.getMetricsSummary(any(), any(), any())).thenReturn(Mono.just(summary));
+        when(agentMetricsService.getCostMetrics(any(), any())).thenReturn(Mono.just(cost));
+        when(agentMetricsService.getActiveExecutions()).thenReturn(List.of());
+        when(anomalyDetectionService.checkAllAgentsForAnomalies(any())).thenReturn(Mono.just(List.of()));
+        when(alertService.getAlerts(any(), any(), any(), any()))
+                .thenReturn(Mono.just(new AlertDto.AlertListResponse(List.of(), 0, 0, 0, 0)));
+        when(historyService.getExecutionsBetween(any(), any(), any())).thenReturn(Flux.empty());
+        when(historyService.getProjectHistory(any(), any(), any())).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(any(), any(), any(), anyInt())).thenReturn(Flux.empty());
+        when(agentRegistryService.getDefinitionMap()).thenReturn(java.util.Map.of());
+
+        MetricService metricService = new MetricService(new SimpleMeterRegistry());
+        ObservabilityDashboardService dashboardService = new ObservabilityDashboardService(
+                agentMetricsService,
+                alertService,
+                anomalyDetectionService,
+                historyService,
+                new ObservabilityResponseMapper(),
+                new CostPerformanceQueryValidator(),
+                new BudgetComplianceService(),
+                new EfficiencyRecommendationService(),
+                new SlaMetricsCalculator(),
+                snapshotService,
+                metricService,
+                runReadModelRepository,
+                agentRegistryService,
+                null
+        );
+
+        ObservabilityController controller = new ObservabilityController(dashboardService, metricService);
+        this.webTestClient = WebTestClient.bindToController(controller).build();
+    }
+
+    @Test
+    void shouldServeEndpointAndPersistSnapshot() {
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/observability/cost-performance")
+                        .queryParam("start", "2026-04-01T00:00:00Z")
+                        .queryParam("end", "2026-04-08T00:00:00Z")
+                        .build())
+                .exchange()
+                .expectStatus().isOk();
+
+        assertNotNull(snapshotRepository.findAll().blockFirst());
+    }
+}

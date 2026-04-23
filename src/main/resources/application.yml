@@ -516,6 +516,11 @@ app:
         # Output: ~$0.003 за 1K токенов
         input: 0.001
         output: 0.003
+    observability:
+      budget:
+        min-monthly-usd: 5000
+        min-monthly-tokens: 1000000
+        autoscale-multiplier: 1.5
 
 jira:
   enabled: true

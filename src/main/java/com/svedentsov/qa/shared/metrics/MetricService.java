@@ -76,6 +76,14 @@ public class MetricService {
         Counter.builder("api.errors.total").tag("status", String.valueOf(status)).register(meterRegistry).increment();
     }
 
+    public void incrementAgentOpsError(String endpoint, int status) {
+        Counter.builder("agentops.api.errors.total")
+                .tag("endpoint", endpoint)
+                .tag("status", String.valueOf(status))
+                .register(meterRegistry)
+                .increment();
+    }
+
     public void recordRetrievedDocumentsCount(int count) {
         if (count == 0) emptyRetrievalCounter.increment();
         else successfulRetrievalCounter.increment();

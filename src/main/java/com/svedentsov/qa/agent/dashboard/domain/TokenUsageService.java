@@ -19,10 +19,10 @@ import java.util.stream.Collectors;
 @Service
 public class TokenUsageService {
 
-    @Value("${app.finops.costs.input:0.0005}")
+    @Value("${app.finops.quotas.costs.input:0.001}")
     private double inputCostPer1k;
 
-    @Value("${app.finops.costs.output:0.0015}")
+    @Value("${app.finops.quotas.costs.output:0.003}")
     private double outputCostPer1k;
 
     // Хранилище использования токенов

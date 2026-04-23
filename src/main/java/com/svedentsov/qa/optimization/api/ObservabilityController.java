@@ -15,7 +15,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 
-@RestController
+@RestController("optimizationObservabilityController")
 @RequestMapping("/api/v1/observability")
 @RequiredArgsConstructor
 @Tag(name = "Observability Director", description = "API для AI-управляемого анализа производительности")

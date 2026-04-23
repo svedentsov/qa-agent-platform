@@ -24,10 +24,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AgentMetricsService {
 
-    @Value("${app.finops.costs.input:0.0005}")
+    @Value("${app.finops.quotas.costs.input:0.001}")
     private double inputCostPer1k;
 
-    @Value("${app.finops.costs.output:0.0015}")
+    @Value("${app.finops.quotas.costs.output:0.003}")
     private double outputCostPer1k;
 
     // In-memory хранилище активных выполнений (для real-time мониторинга)
@@ -383,6 +383,12 @@ public class AgentMetricsService {
         return AgentMetricsSummary.ModelMetrics.builder()
                 .modelName(modelName)
                 .executionCount(events.size())
+                .successfulExecutions(events.stream()
+                        .filter(e -> e.getStatus() == AgentExecutionEvent.ExecutionStatus.COMPLETED)
+                        .count())
+                .successRate(events.isEmpty() ? 0 : (double) events.stream()
+                        .filter(e -> e.getStatus() == AgentExecutionEvent.ExecutionStatus.COMPLETED)
+                        .count() / events.size() * 100)
                 .avgDurationMs(events.stream()
                         .mapToLong(e -> e.getDurationMs() != null ? e.getDurationMs() : 0)
                         .average()
