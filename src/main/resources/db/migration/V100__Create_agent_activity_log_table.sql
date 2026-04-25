@@ -6,26 +6,41 @@
 -- -----------------------------------------------------
 -- Таблица активности агентов
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS agent_activity_log
-(
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    agent_name VARCHAR(255) NOT NULL,
-    project_id UUID REFERENCES test_case_projects(id) ON DELETE CASCADE,
-    test_case_id UUID REFERENCES test_cases(id) ON DELETE CASCADE,
-    activity_type VARCHAR(50) NOT NULL,
-    -- EDITING, VIEWING, COMMENTING, DELEGATING, APPROVING, TESTING, REVIEWING
-    details JSONB,
-    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
-    -- ACTIVE, IDLE, DISCONNECTED
-    started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    last_heartbeat TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
-);
+DO $$
+BEGIN
+    IF to_regclass('public.agent_activity_log') IS NULL THEN
+        CREATE TABLE agent_activity_log
+        (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            agent_name VARCHAR(255) NOT NULL,
+            project_id UUID REFERENCES test_case_projects(id) ON DELETE CASCADE,
+            test_case_id UUID REFERENCES test_cases(id) ON DELETE CASCADE,
+            activity_type VARCHAR(50) NOT NULL,
+            -- EDITING, VIEWING, COMMENTING, DELEGATING, APPROVING, TESTING, REVIEWING
+            details JSONB,
+            status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+            -- ACTIVE, IDLE, DISCONNECTED
+            started_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+            last_heartbeat TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+        );
+    END IF;
+END $$;
 
 -- Индексы для быстрого поиска
-CREATE INDEX IF NOT EXISTS idx_agent_activity_agent ON agent_activity_log (agent_name);
+DO $$
+BEGIN
+    IF to_regclass('public.idx_agent_activity_agent') IS NULL THEN
+        CREATE INDEX idx_agent_activity_agent ON agent_activity_log (agent_name);
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_agent_activity_case ON agent_activity_log (test_case_id);
 CREATE INDEX IF NOT EXISTS idx_agent_activity_project ON agent_activity_log (project_id);
-CREATE INDEX IF NOT EXISTS idx_agent_activity_status ON agent_activity_log (status);
+DO $$
+BEGIN
+    IF to_regclass('public.idx_agent_activity_status') IS NULL THEN
+        CREATE INDEX idx_agent_activity_status ON agent_activity_log (status);
+    END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_agent_activity_type ON agent_activity_log (activity_type);
 CREATE INDEX IF NOT EXISTS idx_agent_activity_heartbeat ON agent_activity_log (last_heartbeat);
 

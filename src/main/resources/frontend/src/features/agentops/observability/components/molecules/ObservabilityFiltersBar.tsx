@@ -1,7 +1,7 @@
 import React from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { ObservabilityGranularity } from '../../types';
-import { buildRangeByPreset, CompareMode, PeriodPreset } from '../../hooks/useObservabilityFilters';
+import { buildRangeByPreset, CompareMode, isValidProjectId, PeriodPreset } from '../../hooks/useObservabilityFilters';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface ObservabilityFiltersBarProps {
@@ -44,6 +44,7 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
   onModelChange,
 }) => {
   const [showAdvanced, setShowAdvanced] = React.useState(false);
+  const isProjectIdValid = isValidProjectId(projectId);
 
   const formatRange = React.useCallback((start: Date, end: Date): string => {
     const startLabel = start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -134,13 +135,15 @@ export const ObservabilityFiltersBar: React.FC<ObservabilityFiltersBarProps> = (
       {showAdvanced ? (
         <div className={styles.filtersBar}>
           <label className={styles.filterControl}>
-            Project ID
+            UUID проекта
             <input
-              className={styles.inlineInput}
+              className={`${styles.inlineInput} ${isProjectIdValid ? '' : styles.inputInvalid}`}
               value={projectId}
               onChange={(event) => onProjectIdChange(event.target.value)}
               placeholder="UUID проекта"
+              aria-invalid={!isProjectIdValid}
             />
+            {!isProjectIdValid ? <span className={styles.fieldHintError}>Введите корректный UUID проекта</span> : null}
           </label>
           <label className={styles.filterControl}>
             Группа агента

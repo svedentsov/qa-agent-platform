@@ -86,7 +86,7 @@ class ObservabilityEndpointDbSmokeTest {
                     period_start TIMESTAMP WITH TIME ZONE NOT NULL,
                     period_end TIMESTAMP WITH TIME ZONE NOT NULL,
                     project_id UUID,
-                    granularity VARCHAR(20) NOT NULL,
+                    granularity VARCHAR(512) NOT NULL,
                     payload_json JSONB NOT NULL,
                     generated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
                     expires_at TIMESTAMP WITH TIME ZONE

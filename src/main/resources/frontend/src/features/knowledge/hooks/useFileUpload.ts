@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { api } from '@/api';
 import { FileDto, UploadProgress } from '@/types';
+import * as collectionApi from '../api/collectionApi';
 
 const CONCURRENT_UPLOADS = 3;
 const FILES_QUERY_KEY = 'files';
@@ -30,7 +31,7 @@ export function useFileUpload() {
         },
     });
 
-    const uploadFilesAsync = async (filesToUpload: File[]): Promise<UploadResult> => {
+    const uploadFilesAsync = async (filesToUpload: File[], collectionId?: string | null): Promise<UploadResult> => {
         const newUploads: UploadProgress[] = filesToUpload.map(file => ({
             id: uuidv4(), file, status: 'pending', progress: 0,
         }));
@@ -57,6 +58,23 @@ export function useFileUpload() {
 
         const workers = Array.from({ length: CONCURRENT_UPLOADS }, () => worker());
         await Promise.all(workers);
+
+        if (successful.length > 0 && collectionId) {
+            try {
+                await Promise.all(successful.map(file =>
+                    collectionApi.addItemToCollection(collectionId, {
+                        itemId: file.id,
+                        itemType: 'FILE',
+                    })
+                ));
+                await queryClient.invalidateQueries({ queryKey: ['knowledgeCollections'] });
+                await queryClient.invalidateQueries({ queryKey: ['collection-files', collectionId] });
+                toast.success(`Закреплено в коллекции: ${successful.length}`);
+            } catch (error) {
+                console.error('Failed to attach uploaded files to collection:', error);
+                toast.error('Файлы загружены, но не удалось закрепить их в коллекции');
+            }
+        }
 
         if (successful.length > 0) {
             await queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] });

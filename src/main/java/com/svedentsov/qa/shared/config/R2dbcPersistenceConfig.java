@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
+import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.r2dbc.postgresql.codec.Json;
@@ -96,6 +97,8 @@ public class R2dbcPersistenceConfig {
                 new JsonToListComputableGraphNodeConverter(objectMapper),
                 new ListAttachmentsToJsonConverter(objectMapper),
                 new JsonToListAttachmentsConverter(objectMapper),
+                new ListPromptUsageToJsonConverter(objectMapper),
+                new JsonToListPromptUsageConverter(objectMapper),
                 // Конвертеры для String[] <-> text[] (PostgreSQL array)
                 new StringArrayWritingConverter(),
                 new StringArrayReadingConverter()
@@ -163,6 +166,43 @@ public class R2dbcPersistenceConfig {
                 String jsonString = source.asString();
                 if (jsonString == null || jsonString.isBlank() || "[]".equals(jsonString))
                     return Collections.emptyList();
+                return objectMapper.readValue(jsonString, new TypeReference<>() {
+                });
+            } catch (IOException e) {
+                return Collections.emptyList();
+            }
+        }
+    }
+
+    @WritingConverter
+    @RequiredArgsConstructor
+    private static class ListPromptUsageToJsonConverter implements Converter<List<PromptUsageDto>, Json> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public Json convert(@NonNull List<PromptUsageDto> source) {
+            try {
+                return Json.of(objectMapper.writeValueAsBytes(source));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Serialization error", e);
+            }
+        }
+    }
+
+    @ReadingConverter
+    @RequiredArgsConstructor
+    private static class JsonToListPromptUsageConverter implements Converter<Json, List<PromptUsageDto>> {
+        private final ObjectMapper objectMapper;
+
+        @Override
+        public List<PromptUsageDto> convert(@NonNull Json source) {
+            try {
+                String jsonString = source.asString();
+                if (jsonString == null || jsonString.isBlank()
+                        || "null".equalsIgnoreCase(jsonString.trim())
+                        || "[]".equals(jsonString)) {
+                    return Collections.emptyList();
+                }
                 return objectMapper.readValue(jsonString, new TypeReference<>() {
                 });
             } catch (IOException e) {

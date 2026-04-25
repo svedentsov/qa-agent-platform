@@ -95,6 +95,7 @@ export interface IssueResponse {
   resolution: IssueResolution;
   assigneeType: AssigneeType;
   assigneeId: string | null;
+  assigneeName?: string | null;
   assignee?: {
     id: string;
     displayName: string;
@@ -153,10 +154,13 @@ export interface IssueSearchRequest {
 
 export interface IssueCommentDto {
   id: string;
-  issueId: string;
-  authorId: string;
+  issueId?: string;
+  IssueId?: string;
+  authorId?: string | null;
+  createdBy?: string | null;
   content: string;
   createdAt: string;
+  updatedBy?: string | null;
   updatedAt: string;
 }
 

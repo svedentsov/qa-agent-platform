@@ -16,7 +16,7 @@ services:
       - SPRING_R2DBC_URL=r2dbc:pool:postgresql://postgres:5432/ragdb
       - SPRING_R2DBC_USERNAME=user
       - SPRING_R2DBC_PASSWORD=password
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/ragdb
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/ragdb?sslmode=disable
       - SPRING_DATASOURCE_USERNAME=user
       - SPRING_DATASOURCE_PASSWORD=password
       - SPRING_AI_OLLAMA_BASE_URL=http://ollama:11434
@@ -59,12 +59,16 @@ services:
 
   # Сервис Ollama для запуска локальных LLM с поддержкой GPU
   ollama:
-    image: ollama/ollama
+    image: ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
     container_name: rag-ollama
     ports:
       - "11434:11434" # Проброс порта для подключения из IDE/локального запуска
     volumes:
       - ollama-data:/root/.ollama
+    environment:
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_FLASH_ATTENTION=true
     # Настройка ресурсов для GPU (требуется NVIDIA Container Toolkit на хосте)
     deploy:
       resources:
@@ -75,7 +79,7 @@ services:
               capabilities: [gpu]
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD-SHELL", "curl -f http://localhost:11434/api/tags || exit 1" ]
+      test: [ "CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1" ]
       interval: 10s
       timeout: 15s
       retries: 5

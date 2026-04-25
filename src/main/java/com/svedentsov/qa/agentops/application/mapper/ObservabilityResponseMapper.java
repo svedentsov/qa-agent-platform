@@ -33,23 +33,33 @@ public class ObservabilityResponseMapper {
         double avgLatencySec = summary.getAvgDurationMs() / 1000.0;
         double successRate = summary.getSuccessRate();
         long failedExecutions = summary.getFailedExecutions();
+        long executions = Math.max(summary.getTotalExecutions(), costMetrics.getExecutionCount());
+        long successfulExecutions = summary.getSuccessfulExecutions();
 
         return List.of(
                 kpi("total_cost", "Общая стоимость", totalCost, formatUsd(totalCost), "USD",
+                        formatCount(executions, "запусков"),
                         deltaPercent(totalCost, compareCostMetrics.getTotalCostUsd())),
                 kpi("avg_cost", "Стоимость за запуск", avgCostPerExecution, formatUsd(avgCostPerExecution), "USD",
+                        formatCompact(totalTokens) + " токенов",
                         deltaPercent(avgCostPerExecution, compareCostMetrics.getAvgCostPerExecution())),
                 kpi("total_tokens", "Всего токенов", totalTokens, formatCompact(totalTokens), "tokens",
+                        formatCompact(costMetrics.getInputTokens()) + " вход / " + formatCompact(costMetrics.getOutputTokens()) + " выход",
                         deltaPercent(totalTokens, compareCostMetrics.getTotalTokens())),
                 kpi("input_tokens", "Входные токены", costMetrics.getInputTokens(), formatCompact(costMetrics.getInputTokens()), "tokens",
+                        formatUsd(costMetrics.getInputCostPer1k()) + " за 1K",
                         deltaPercent(costMetrics.getInputTokens(), compareCostMetrics.getInputTokens())),
                 kpi("output_tokens", "Выходные токены", costMetrics.getOutputTokens(), formatCompact(costMetrics.getOutputTokens()), "tokens",
+                        formatUsd(costMetrics.getOutputCostPer1k()) + " за 1K",
                         deltaPercent(costMetrics.getOutputTokens(), compareCostMetrics.getOutputTokens())),
                 kpi("avg_latency", "Средняя задержка", avgLatencySec, String.format(Locale.US, "%.2fs", avgLatencySec), "seconds",
+                        formatCount(executions, "запусков"),
                         deltaPercent(avgLatencySec, compareSummary.getAvgDurationMs() / 1000.0)),
                 kpi("success_rate", "Успех", successRate, String.format(Locale.US, "%.1f%%", successRate), "percent",
+                        formatCount(successfulExecutions, "успешных") + " из " + formatCompact(executions),
                         deltaPercent(successRate, compareSummary.getSuccessRate())),
                 kpi("failed_exec", "Нарушения SLA", failedExecutions, String.valueOf(failedExecutions), "count",
+                        formatCount(failedExecutions, "ошибок"),
                         deltaPercent(failedExecutions, compareSummary.getFailedExecutions()))
         );
     }
@@ -452,6 +462,7 @@ public class ObservabilityResponseMapper {
             double value,
             String formattedValue,
             String unit,
+            String secondaryValue,
             Double deltaPercent
     ) {
         String direction = deltaPercent == null ? "stable" : deltaPercent > 0 ? "up" : deltaPercent < 0 ? "down" : "stable";
@@ -461,6 +472,8 @@ public class ObservabilityResponseMapper {
                 .value(value)
                 .formattedValue(formattedValue)
                 .unit(unit)
+                .secondaryValue(secondaryValue)
+                .secondaryLabel(null)
                 .deltaPercent(deltaPercent)
                 .deltaDirection(direction)
                 .build();
@@ -488,6 +501,10 @@ public class ObservabilityResponseMapper {
             return String.format(Locale.US, "%.1fK", value / 1_000.0);
         }
         return String.format(Locale.US, "%.0f", value);
+    }
+
+    private String formatCount(long value, String unit) {
+        return formatCompact(value) + " " + unit;
     }
 
     private long percentile95(List<Long> values) {

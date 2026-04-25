@@ -3,7 +3,7 @@
  */
 import { api as coreApi } from '../../../api';
 import { OllamaModel } from '../../../types';
-import { TaskEvent } from '../../../api';
+import { UniversalStreamResponse } from '../../../types';
 
 /**
  * Получить список моделей
@@ -43,6 +43,6 @@ export const cancelPullTask = (taskId: string): Promise<void> => {
 /**
  * Подписаться на прогресс задачи
  */
-export function trackTaskStream(taskId: string): AsyncGenerator<TaskEvent> {
+export function trackTaskStream(taskId: string): AsyncGenerator<UniversalStreamResponse> {
     return coreApi.trackTaskStream(taskId);
 }

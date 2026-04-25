@@ -14,6 +14,14 @@ export interface Attachment {
     type: 'FILE' | 'KNOWLEDGE';
 }
 
+export interface PromptUsage {
+  promptId: string;
+  promptName?: string;
+  variables?: Record<string, unknown>;
+  renderedContentHash?: string;
+  insertMode?: 'insert' | 'replace' | 'send';
+}
+
 export interface AiEmotionState {
     personalityId: string;
     confidence: number;
@@ -128,6 +136,7 @@ export interface ServerMessageDto {
   validationReport?: ValidationReport;
   generationStats?: GenerationStats;
   attachments?: Attachment[];
+  promptUsages?: PromptUsage[];
 }
 
 export interface Message {
@@ -145,6 +154,7 @@ export interface Message {
   validationReport?: ValidationReport;
   generationStats?: GenerationStats;
   attachments?: Attachment[];
+  promptUsages?: PromptUsage[];
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];

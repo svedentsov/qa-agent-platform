@@ -136,53 +136,6 @@
   text-decoration: underline;
 }
 
-.layoutEditor {
-  border: 1px solid #dbe3f5;
-  border-radius: 12px;
-  background: #ffffff;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.layoutEditorHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.layoutEditorTitle {
-  margin: 0;
-  font-size: 14px;
-  color: #0f172a;
-}
-
-.layoutEditorList {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.layoutEditorItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: #0f172a;
-}
-
-.layoutEditorActions {
-  display: inline-flex;
-  gap: 6px;
-}
-
 .iconButton {
   width: 28px;
   height: 28px;
@@ -251,6 +204,17 @@
   min-width: 210px;
 }
 
+.inputInvalid {
+  border-color: #ef4444;
+  background: #fff7f7;
+}
+
+.fieldHintError {
+  color: #dc2626;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
 .filtersActionWrap {
   display: inline-flex;
   align-items: end;
@@ -310,24 +274,21 @@
 }
 
 .kpiGrid {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
   width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
 }
 
 .kpiCard {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  padding: 12px 14px;
   min-width: 0;
-  width: 100%;
-  flex: 1 1 0;
+  min-height: 98px;
+  display: flex;
+  flex-direction: column;
 }
 
 .kpiTitle {
@@ -335,21 +296,34 @@
   font-size: 12px;
   color: #64748b;
   font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.25;
 }
 
 .kpiValue {
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 24px;
   line-height: 1.1;
   font-weight: 700;
   color: #0f172a;
 }
 
+.kpiSecondary {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.25;
+  color: #475569;
+}
+
+.kpiSecondaryLabel {
+  color: #64748b;
+}
+
 .kpiDelta {
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -986,6 +960,10 @@
 }
 
 @media (max-width: 1100px) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .trendsGrid,
   .modelsGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -1007,12 +985,163 @@
 }
 
 @media (max-width: 520px) {
+  .kpiGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .kpiCard {
-    min-width: 100px;
-    flex-basis: 100px;
+    min-height: 0;
   }
 
   .kpiValue {
     font-size: 20px;
   }
+}
+
+:global(html[data-color-mode="dark"]) .page {
+  background: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(220 20% 13%) 100%);
+}
+
+:global(html[data-color-mode="dark"]) .pageTitle,
+:global(html[data-color-mode="dark"]) .panelTitle,
+:global(html[data-color-mode="dark"]) .kpiValue,
+:global(html[data-color-mode="dark"]) .metricRow,
+:global(html[data-color-mode="dark"]) .insightTitle,
+:global(html[data-color-mode="dark"]) .insightValueRow,
+:global(html[data-color-mode="dark"]) .scoreRingText,
+:global(html[data-color-mode="dark"]) .efficiencyScore {
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .titleHint,
+:global(html[data-color-mode="dark"]) .filterChip,
+:global(html[data-color-mode="dark"]) .sidebarToggle,
+:global(html[data-color-mode="dark"]) .filterControl,
+:global(html[data-color-mode="dark"]) .panelSubtitle,
+:global(html[data-color-mode="dark"]) .kpiTitle,
+:global(html[data-color-mode="dark"]) .kpiSecondary,
+:global(html[data-color-mode="dark"]) .kpiSecondaryLabel,
+:global(html[data-color-mode="dark"]) .deltaContext,
+:global(html[data-color-mode="dark"]) .legendLabel,
+:global(html[data-color-mode="dark"]) .groupsLegendItem,
+:global(html[data-color-mode="dark"]) .metricLabel,
+:global(html[data-color-mode="dark"]) .metricHint,
+:global(html[data-color-mode="dark"]) .insightMeta,
+:global(html[data-color-mode="dark"]) .scoreRingText span,
+:global(html[data-color-mode="dark"]) .metricScaleRow,
+:global(html[data-color-mode="dark"]) .stateBox,
+:global(html[data-color-mode="dark"]) .emptyHint,
+:global(html[data-color-mode="dark"]) .emptyState,
+:global(html[data-color-mode="dark"]) .loadingState,
+:global(html[data-color-mode="dark"]) .filterBanner,
+:global(html[data-color-mode="dark"]) .filterHintChip {
+  color: hsl(var(--muted-foreground));
+}
+
+:global(html[data-color-mode="dark"]) .panel,
+:global(html[data-color-mode="dark"]) .kpiCard {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: var(--shadow-sm);
+}
+
+:global(html[data-color-mode="dark"]) .filterChip,
+:global(html[data-color-mode="dark"]) .secondaryButton,
+:global(html[data-color-mode="dark"]) .iconButton,
+:global(html[data-color-mode="dark"]) .legendToggle,
+:global(html[data-color-mode="dark"]) .severityChip,
+:global(html[data-color-mode="dark"]) .recommendationType,
+:global(html[data-color-mode="dark"]) .filterHintChip {
+  background: hsl(var(--secondary));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .inlineSelect,
+:global(html[data-color-mode="dark"]) .filterControl select,
+:global(html[data-color-mode="dark"]) .inlineInput {
+  background: hsl(var(--input));
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .primaryButton {
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+
+:global(html[data-color-mode="dark"]) .linkButton {
+  color: hsl(var(--primary));
+}
+
+:global(html[data-color-mode="dark"]) .freshnessChip {
+  color: hsl(var(--success));
+  background: hsl(var(--success) / 0.14);
+  border-color: hsl(var(--success) / 0.3);
+}
+
+:global(html[data-color-mode="dark"]) .dataTable th,
+:global(html[data-color-mode="dark"]) .dataTable td {
+  border-color: hsl(var(--border));
+}
+
+:global(html[data-color-mode="dark"]) .dataTable th {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--card));
+}
+
+:global(html[data-color-mode="dark"]) .dataTable tbody tr:hover,
+:global(html[data-color-mode="dark"]) .clickableInsight:hover,
+:global(html[data-color-mode="dark"]) .insightButton:hover,
+:global(html[data-color-mode="dark"]) .filterBanner {
+  background: hsl(var(--secondary));
+}
+
+:global(html[data-color-mode="dark"]) .progressTrack,
+:global(html[data-color-mode="dark"]) .scoreRingBg,
+:global(html[data-color-mode="dark"]) .statusNeutral {
+  background: hsl(var(--muted));
+  stroke: hsl(var(--muted));
+}
+
+:global(html[data-color-mode="dark"]) .scoreRingValue {
+  stroke: hsl(var(--success));
+}
+
+:global(html[data-color-mode="dark"]) .verdictGood,
+:global(html[data-color-mode="dark"]) .statusSuccess {
+  color: hsl(var(--success));
+  background: hsl(var(--success) / 0.14);
+}
+
+:global(html[data-color-mode="dark"]) .verdictWarning,
+:global(html[data-color-mode="dark"]) .statusWarning {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 0.14);
+}
+
+:global(html[data-color-mode="dark"]) .verdictDanger,
+:global(html[data-color-mode="dark"]) .statusDanger,
+:global(html[data-color-mode="dark"]) .errorState {
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.12);
+}
+
+:global(html[data-color-mode="dark"]) .inputInvalid {
+  background: hsl(var(--destructive) / 0.12);
+  border-color: hsl(var(--destructive) / 0.35);
+}
+
+:global(html[data-color-mode="dark"]) .fieldHintError,
+:global(html[data-color-mode="dark"]) .deltaUp {
+  color: hsl(var(--destructive));
+}
+
+:global(html[data-color-mode="dark"]) .deltaDown,
+:global(html[data-color-mode="dark"]) .iconGood {
+  color: hsl(var(--success));
+}
+
+:global(html[data-color-mode="dark"]) .iconWarning {
+  color: hsl(var(--warning));
 }

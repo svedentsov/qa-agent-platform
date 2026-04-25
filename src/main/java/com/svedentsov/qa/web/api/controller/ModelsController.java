@@ -59,7 +59,7 @@ public class ModelsController {
         UniversalRequest universalRequest = new UniversalRequest(
                 request.name(),
                 UUID.randomUUID(),
-                null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null
         );
 
         return taskOrchestrator.executeAsync(universalRequest, pullModelHandler)

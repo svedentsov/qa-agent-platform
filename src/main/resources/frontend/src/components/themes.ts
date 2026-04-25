@@ -1,4 +1,4 @@
-import { Theme } from '../../../state/useThemeStore';
+import type { Theme } from '../state/useThemeStore';
 
 type Palette = Record<string, string>;
 
@@ -19,15 +19,15 @@ const defaultLight: Palette = {
     '--destructive-foreground': '210 40% 98%', '--border': '214.3 31.8% 91.4%', '--input': '214.3 31.8% 91.4%', '--ring': '222.2 84% 4.9%',
 };
 const defaultDark: Palette = {
-    '--background': '222.2 84% 4.9%', '--foreground': '210 40% 98%', '--card': '222.2 84% 4.9%',
-    '--card-foreground': '210 40% 98%', '--popover': '222.2 84% 4.9%', '--popover-foreground': '210 40% 98%',
-    '--primary': '210 40% 98%', '--primary-foreground': '222.2 47.4% 11.2%', '--secondary': '217.2 32.6% 17.5%',
-    '--secondary-foreground': '210 40% 98%', '--muted': '217.2 32.6% 17.5%', '--muted-foreground': '215 20.2% 65.1%',
-    '--accent': '217.2 32.6% 17.5%', '--accent-foreground': '210 40% 98%', '--destructive': '0 62.8% 30.6%',
-    '--destructive-foreground': '210 40% 98%', '--border': '217.2 32.6% 17.5%', '--input': '217.2 32.6% 17.5%', '--ring': '212.7 26.8% 83.9%',
+    '--background': '220 22% 11%', '--foreground': '214 26% 88%', '--card': '220 20% 15%',
+    '--card-foreground': '214 24% 86%', '--popover': '220 18% 17%', '--popover-foreground': '214 24% 88%',
+    '--primary': '214 72% 68%', '--primary-foreground': '222 24% 10%', '--secondary': '218 17% 20%',
+    '--secondary-foreground': '214 22% 84%', '--muted': '218 16% 19%', '--muted-foreground': '215 13% 64%',
+    '--accent': '216 18% 23%', '--accent-foreground': '214 24% 88%', '--destructive': '0 61% 58%',
+    '--destructive-foreground': '0 0% 98%', '--border': '218 15% 27%', '--input': '218 15% 24%', '--ring': '214 72% 68%',
 };
 
-export const themes: Record<Theme, Omit<ThemeDefinition, 'key'>> = {
+export const themes: Partial<Record<Theme, Omit<ThemeDefinition, 'key'>>> = {
     default: {
         name: 'По умолчанию', previewColor: 'hsl(222.2, 47.4%, 11.2%)',
         light: defaultLight, dark: defaultDark,
@@ -35,21 +35,21 @@ export const themes: Record<Theme, Omit<ThemeDefinition, 'key'>> = {
     sunrise: {
         name: 'Восход', previewColor: 'hsl(45, 100%, 51%)',
         light: { '--primary': '45 100% 51%', '--primary-foreground': '240 10% 3.9%', '--ring': '45 100% 51%' },
-        dark: { '--primary': '45 100% 51%', '--primary-foreground': '240 10% 3.9%', '--ring': '45 100% 51%' },
+        dark: { '--primary': '43 88% 65%', '--primary-foreground': '220 24% 10%', '--ring': '43 88% 65%' },
     },
     emerald: {
         name: 'Изумруд', previewColor: 'hsl(142.1, 70.6%, 45.3%)',
         light: { '--primary': '142.1 76.2% 36.3%', '--primary-foreground': '0 0% 100%', '--ring': '142.1 76.2% 36.3%' },
-        dark: { '--primary': '142.1 70.6% 45.3%', '--primary-foreground': '0 0% 100%', '--ring': '142.1 70.6% 45.3%' },
+        dark: { '--primary': '151 55% 54%', '--primary-foreground': '220 24% 10%', '--ring': '151 55% 54%' },
     },
     impulse: {
         name: 'Импульс', previewColor: 'hsl(0, 100%, 50%)',
         light: { '--primary': '0 100% 50%', '--primary-foreground': '0 0% 100%', '--ring': '0 100% 50%' },
-        dark: { '--primary': '0 100% 50%', '--primary-foreground': '0 0% 100%', '--ring': '0 100% 50%' },
+        dark: { '--primary': '0 72% 66%', '--primary-foreground': '220 24% 10%', '--ring': '0 72% 66%' },
     },
     cobalt: {
         name: 'Кобальт', previewColor: 'hsl(206, 100%, 40%)',
         light: { '--primary': '206 100% 40%', '--primary-foreground': '0 0% 100%', '--ring': '206 100% 40%' },
-        dark: { '--primary': '206 100% 50%', '--primary-foreground': '0 0% 100%', '--ring': '206 100% 50%' },
+        dark: { '--primary': '208 76% 64%', '--primary-foreground': '220 24% 10%', '--ring': '208 76% 64%' },
     },
 };

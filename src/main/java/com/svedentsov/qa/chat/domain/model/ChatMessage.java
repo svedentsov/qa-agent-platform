@@ -2,6 +2,7 @@ package com.svedentsov.qa.chat.domain.model;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -57,6 +58,9 @@ public class ChatMessage {
 
     @Column("attachments")
     private List<Map<String, String>> attachments;
+
+    @Column("prompt_usages")
+    private List<PromptUsageDto> promptUsages;
 
     @NotNull
     @CreatedDate

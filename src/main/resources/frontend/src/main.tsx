@@ -19,6 +19,14 @@ import { PromptsPage } from './features/prompts';
 import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
+import {
+    AgentEvaluationPage,
+    EvaluationModelsPage,
+    MetricCatalogPage,
+    MetricLibraryPage,
+    MetricsHubPage,
+    SourceHealthPage,
+} from './features/agentops/governance';
 
 import { ChatPage } from './features/chat/ChatPage';
 
@@ -56,6 +64,12 @@ const routes = [
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
     { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
     { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
+    { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
+    { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
+    { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
+    { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
+    { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
+    { path: '/agentops/source-health', PageComponent: SourceHealthPage, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {
@@ -74,6 +88,11 @@ const PageRouter = () => {
 
     if (pathname.startsWith('/chat') || pathname === '/') {
         return <ChatPage />;
+    }
+
+    if (pathname === '/agentops') {
+        navigate('/agentops/observability');
+        return null;
     }
 
     // Редактор страниц Базы знаний
@@ -133,6 +152,10 @@ const PageRouter = () => {
     }
 
     // Детальная страница задачи
+    if (pathname.startsWith('/issues/') && pathname.endsWith('/edit')) {
+        return <IssuesPage />;
+    }
+
     if (pathname.startsWith('/issues/') && pathname.length > 8) {
         return <IssueDetailPage />;
     }

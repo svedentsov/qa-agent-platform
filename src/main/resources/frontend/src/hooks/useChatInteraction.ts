@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { Message, ChatSession } from '../types';
+import { Message, ChatSession, PromptUsage } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
@@ -33,13 +33,14 @@ const useFileAttachment = (sessionId: string) => {
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
-    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[]) => {
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => {
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
             text: inputText,
             createdAt: new Date().toISOString(),
-            fileIds
+            fileIds,
+            promptUsages
         };
 
         const assistantMessage: Message = {
@@ -74,7 +75,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds);
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -124,7 +125,7 @@ const useMessageSender = (sessionId: string) => {
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

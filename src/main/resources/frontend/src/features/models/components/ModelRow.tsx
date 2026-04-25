@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { HardDrive, Cpu, Layers, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { OllamaModel } from '../../../types';
 import { formatFileSize } from '../../../utils/formatters';
 import styles from './ModelRow.module.css';
@@ -11,7 +11,7 @@ interface ModelRowProps {
 }
 
 export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
-    const [name] = (model.name || 'Unknown').split(':');
+    const name = model.name || 'Unknown';
 
     const quantization = model.details?.quantization_level || '-';
     const paramSize = model.details?.parameter_size || '-';
@@ -41,9 +41,6 @@ export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
     return (
         <div role="row" className={styles.row}>
             <div role="gridcell" className={styles.cellName}>
-                <div className={styles.iconWrapper}>
-                    <Cpu size={18} />
-                </div>
                 <div className={styles.nameContent}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                         <span className={styles.modelName} title={model.name}>{name}</span>
@@ -73,12 +70,10 @@ export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
             </div>
 
             <div role="gridcell" className={styles.cellInfo}>
-                <Layers size={14} className={styles.cellIcon} />
                 <span title={quantization}>{quantization}</span>
             </div>
 
             <div role="gridcell" className={styles.cellInfo}>
-                <HardDrive size={14} className={styles.cellIcon} />
                 <span>{formatFileSize(model.size || 0)}</span>
             </div>
 

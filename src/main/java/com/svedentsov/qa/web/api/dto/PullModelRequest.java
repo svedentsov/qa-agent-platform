@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 
 @Schema(description = "Запрос на скачивание LLM модели")
 public record PullModelRequest(
-        @Schema(description = "Имя модели (tag)", requiredMode = Schema.RequiredMode.REQUIRED, example = "llama3")
+        @Schema(description = "Имя модели (tag)", requiredMode = Schema.RequiredMode.REQUIRED, example = "gpt-oss:20b")
         @NotBlank(message = "Имя модели не может быть пустым")
         @Pattern(regexp = "^[a-zA-Z0-9_.-]+(:[a-zA-Z0-9_.-]+)?$", message = "Некорректный формат имени модели")
         String name

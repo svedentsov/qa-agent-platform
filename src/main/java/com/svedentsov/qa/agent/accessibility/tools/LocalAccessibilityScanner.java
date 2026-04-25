@@ -19,7 +19,7 @@ public class LocalAccessibilityScanner implements AccessibilityScanner {
 
     public LocalAccessibilityScanner(AccessibilityScannerService mockScannerService) {
         this.mockScannerService = mockScannerService;
-        log.warn("ВНИМАНИЕ: Активирован mock-адаптер LocalAccessibilityScanner. Внешние вызовы к сканеру выполняться не будут.");
+        log.info("Mock LocalAccessibilityScanner adapter is active. External scanner calls are disabled.");
     }
 
     @Override

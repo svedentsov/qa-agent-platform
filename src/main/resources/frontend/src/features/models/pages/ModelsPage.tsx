@@ -1,6 +1,6 @@
-import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Cpu, HardDrive, Layers, Trash2 } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Heading, SearchInput, SectionHeader } from '../../../components';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../../components/table';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { formatFileSize } from '../../../utils/formatters';
-import { ModelWithRoles } from '../types';
+import { ModelWithRoles, PullProgress } from '../types';
 import * as modelsApi from '../api/modelsApi';
 import { ModelsPageToolbar } from '../components/ModelsPageToolbar';
 import { useModelsStore } from '../useModelsStore';
@@ -23,13 +23,14 @@ import tableStyles from '../../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
-    { key: 'name', label: 'Модель', width: 'minmax(200px, 1fr)', sortable: true, visible: true, order: 1 },
-    { key: 'roles', label: 'Роли', width: '360px', sortable: true, visible: true, order: 2 },
-    { key: 'params', label: 'Параметры', width: '120px', sortable: true, visible: true, order: 3 },
-    { key: 'quantization', label: 'Квантование', width: '130px', sortable: true, visible: true, order: 4 },
-    { key: 'size', label: 'Размер', width: '120px', sortable: true, visible: true, order: 5, align: 'right' },
-    { key: 'modified_at', label: 'Дата обновления', width: '170px', sortable: true, visible: true, order: 6 },
-    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 7 }
+    { key: 'name', label: 'Модель', width: 'minmax(200px, 1fr)', sortable: true, visible: true, order: 1, hideSortIcon: true },
+    { key: 'roles', label: 'Роли', width: '300px', sortable: true, visible: true, order: 2, hideSortIcon: true },
+    { key: 'status', label: 'Статус', width: '240px', sortable: false, visible: true, order: 3 },
+    { key: 'params', label: 'Параметры', width: '120px', sortable: true, visible: true, order: 4, hideSortIcon: true },
+    { key: 'quantization', label: 'Квантование', width: '130px', sortable: true, visible: true, order: 5, hideSortIcon: true },
+    { key: 'size', label: 'Размер', width: '120px', sortable: true, visible: true, order: 6, align: 'right', hideSortIcon: true },
+    { key: 'modified_at', label: 'Дата обновления', width: '170px', sortable: true, visible: true, order: 7, hideSortIcon: true },
+    { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 8 }
 ];
 
 const getModelRoles = (modelName: string, settings: Record<string, any> | undefined): string[] => {
@@ -77,8 +78,59 @@ const formatModelDate = (value: string | number): string => {
     }
 };
 
+const isPullProgress = (value: unknown): value is PullProgress =>
+    typeof value === 'object' && value !== null && 'modelName' in value;
+
+const formatSizeInUnit = (bytes: number, unitIndex: number): string => {
+    const value = bytes / Math.pow(1024, unitIndex);
+    return parseFloat(value.toFixed(2)).toString();
+};
+
+const formatPullSize = (progress?: PullProgress): string => {
+    if (progress?.downloadedBytes === null || progress?.downloadedBytes === undefined) {
+        return '—';
+    }
+    if (progress.totalBytes === null || progress.totalBytes === undefined) {
+        return formatFileSize(progress.downloadedBytes);
+    }
+
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const total = progress.totalBytes;
+    const unitIndex = total > 0 ? Math.min(Math.floor(Math.log(total) / Math.log(1024)), units.length - 1) : 0;
+    return `${formatSizeInUnit(progress.downloadedBytes, unitIndex)}/${formatSizeInUnit(total, unitIndex)} ${units[unitIndex]}`;
+};
+
+const createPullingRow = (progress: PullProgress, taskId: string | null): ModelWithRoles => ({
+    name: progress.modelName,
+    model: progress.modelName,
+    modified_at: progress.updatedAt,
+    size: 0,
+    digest: `pulling-${taskId || progress.modelName}`,
+    details: {
+        parent_model: '',
+        format: '',
+        family: '',
+        families: [],
+        parameter_size: '—',
+        quantization_level: '—'
+    },
+    activeRoles: [],
+    isPulling: true,
+    pullProgress: progress
+});
+
 export const ModelsPage: FC = () => {
-    const { models, setModels, searchTerm, setSearchTerm } = useModelsStore();
+    const {
+        models,
+        setModels,
+        searchTerm,
+        setSearchTerm,
+        isPulling,
+        pullProgress,
+        activePullTaskId,
+        setPullState,
+        setActivePullTaskId
+    } = useModelsStore();
     const { contentLayout } = useThemeStore();
     const [sortState, setSortState] = useState<SortState>({ field: 'modified_at', desc: true });
 
@@ -106,6 +158,11 @@ export const ModelsPage: FC = () => {
         },
         onError: (e: Error) => toast.error(e.message)
     });
+
+    const normalizedPullProgress = useMemo(
+        () => (isPullProgress(pullProgress) ? pullProgress : null),
+        [pullProgress]
+    );
 
     const processedModels = useMemo(
         () =>
@@ -155,6 +212,40 @@ export const ModelsPage: FC = () => {
         return sorted;
     }, [processedModels, sortState]);
 
+    const displayedModels = useMemo(() => {
+        if (!isPulling || !normalizedPullProgress) {
+            return sortedModels;
+        }
+
+        const pullingRow = createPullingRow(normalizedPullProgress, activePullTaskId);
+        return [
+            pullingRow,
+            ...sortedModels.filter((model) => model.name !== normalizedPullProgress.modelName)
+        ];
+    }, [activePullTaskId, isPulling, normalizedPullProgress, sortedModels]);
+
+    const finishPull = useCallback(() => {
+        setPullState(false, null);
+        setActivePullTaskId(null);
+        refetch();
+    }, [refetch, setActivePullTaskId, setPullState]);
+
+    const handleCancelPull = useCallback(async () => {
+        if (!activePullTaskId) {
+            return;
+        }
+        if (!confirm('Прервать загрузку модели?')) {
+            return;
+        }
+
+        try {
+            await modelsApi.cancelPullTask(activePullTaskId);
+            toast.success('Загрузка отменена');
+        } finally {
+            finishPull();
+        }
+    }, [activePullTaskId, finishPull]);
+
     const {
         columns: configuredColumns,
         isLoaded: isColumnsLoaded,
@@ -173,17 +264,14 @@ export const ModelsPage: FC = () => {
                 return {
                     ...col,
                     render: (model) => {
-                        const [shortName] = (model.name || 'Unknown').split(':');
+                        const displayName = model.name || 'Unknown';
                         switch (col.key) {
                             case 'name':
                                 return (
                                     <div className={styles.mainInfo}>
-                                        <div className={styles.iconWrapper}>
-                                            <Cpu size={16} />
-                                        </div>
                                         <div className={styles.nameContent}>
                                             <span className={tableStyles.tableText} title={model.name}>
-                                                {shortName}
+                                                {displayName}
                                             </span>
                                         </div>
                                     </div>
@@ -191,9 +279,33 @@ export const ModelsPage: FC = () => {
                             case 'roles':
                                 return (
                                     <span className={tableStyles.tableText}>
-                                        {model.activeRoles.length > 0 ? model.activeRoles.join(', ') : '—'}
+                                        {model.isPulling ? 'Загрузка' : model.activeRoles.length > 0 ? model.activeRoles.join(', ') : '—'}
                                     </span>
                                 );
+                            case 'status': {
+                                if (!model.isPulling) {
+                                    return <span className={tableStyles.tableTextMuted}>Готово</span>;
+                                }
+
+                                const progress = model.pullProgress;
+                                const percent = progress?.percent;
+                                const statusText = progress?.statusText || 'Загрузка...';
+                                const speedText = progress?.speed;
+                                const title = [progress?.rawText, speedText].filter(Boolean).join(' | ');
+                                return (
+                                    <div className={styles.downloadStatus} title={title}>
+                                        <div className={styles.progressTrack}>
+                                            <div
+                                                className={`${styles.progressFill} ${percent === null ? styles.progressIndeterminate : ''}`}
+                                                style={{ width: `${percent ?? 100}%` }}
+                                            />
+                                        </div>
+                                        <span className={styles.progressText}>
+                                            {speedText ? `${statusText} · ${speedText}` : statusText}
+                                        </span>
+                                    </div>
+                                );
+                            }
                             case 'params':
                                 return (
                                     <span className={tableStyles.tableText}>
@@ -203,19 +315,21 @@ export const ModelsPage: FC = () => {
                             case 'quantization':
                                 return (
                                     <span className={tableStyles.tableText}>
-                                        <Layers size={12} className={styles.metricIcon} />
                                         {model.details?.quantization_level || '—'}
                                     </span>
                                 );
                             case 'size':
                                 return (
                                     <span className={`${tableStyles.tableText} ${tableStyles.tableNumeric}`}>
-                                        <HardDrive size={12} className={styles.metricIcon} />
-                                        {formatFileSize(model.size || 0)}
+                                        {model.isPulling ? formatPullSize(model.pullProgress) : formatFileSize(model.size || 0)}
                                     </span>
                                 );
                             case 'modified_at':
-                                return <span className={tableStyles.tableTextMuted}>{formatModelDate(model.modified_at)}</span>;
+                                return (
+                                    <span className={tableStyles.tableTextMuted}>
+                                        {model.isPulling ? '—' : formatModelDate(model.modified_at)}
+                                    </span>
+                                );
                             default:
                                 return null;
                         }
@@ -225,7 +339,7 @@ export const ModelsPage: FC = () => {
         [configuredColumns]
     );
 
-    const modelIds = useMemo(() => sortedModels.map((m) => m.digest || m.name), [sortedModels]);
+    const modelIds = useMemo(() => displayedModels.map((m) => m.digest || m.name), [displayedModels]);
     const {
         selectedIds,
         isAllSelected,
@@ -244,10 +358,11 @@ export const ModelsPage: FC = () => {
 
     const handleDelete = useCallback(
         (model: ModelWithRoles) => {
+            if (model.isPulling) {
+                return;
+            }
             if (model.activeRoles.length > 0) {
-                alert(
-                    `Невозможно удалить модель "${model.name}", так как она используется в ролях: ${model.activeRoles.join(', ')}.`
-                );
+                alert(`Невозможно удалить модель "${model.name}", так как она используется в ролях: ${model.activeRoles.join(', ')}.`);
                 return;
             }
             if (confirm(`Удалить ${model.name}?`)) {
@@ -259,6 +374,21 @@ export const ModelsPage: FC = () => {
 
     const renderActions = useCallback(
         (model: ModelWithRoles) => {
+            if (model.isPulling) {
+                return (
+                    <button
+                        className={`${styles.actionBtn} ${styles.deleteBtn}`}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleCancelPull();
+                        }}
+                        title="Отменить загрузку"
+                    >
+                        <X size={14} />
+                    </button>
+                );
+            }
+
             const isLocked = model.activeRoles.length > 0;
             return (
                 <button
@@ -274,7 +404,7 @@ export const ModelsPage: FC = () => {
                 </button>
             );
         },
-        [handleDelete]
+        [handleCancelPull, handleDelete]
     );
 
     const columnSettings = useMemo(
@@ -312,7 +442,7 @@ export const ModelsPage: FC = () => {
                     <div className={sharedStyles.contentInner}>
                         <DataTable<ModelWithRoles>
                             className={styles.tableWrapper}
-                            data={sortedModels}
+                            data={displayedModels}
                             columns={columns}
                             getItemId={(model) => model.digest || model.name}
                             selectedIds={selectedIds}

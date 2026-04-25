@@ -36,7 +36,7 @@
 }
 .popoverInner::-webkit-scrollbar-thumb {
     background-color: hsl(var(--border));
-    border-radius: 10px;
+    border-radius: 0;
 }
 
 @keyframes fadeIn {

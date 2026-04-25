@@ -1,5 +1,6 @@
 package com.svedentsov.qa.rag.api.dto;
 
+import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -31,7 +32,10 @@ public record RagQueryRequest(
         List<UUID> fileIds,
 
         @Schema(description = "Опциональный список ID страниц базы знаний для контекста")
-        List<UUID> knowledgePageIds
+        List<UUID> knowledgePageIds,
+
+        @Schema(description = "Prompts applied to the user message")
+        List<PromptUsageDto> promptUsages
 ) {
     public RagQueryRequest {
         if (topK == null) topK = 4;
@@ -40,6 +44,6 @@ public record RagQueryRequest(
 
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds);
+        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages);
     }
 }

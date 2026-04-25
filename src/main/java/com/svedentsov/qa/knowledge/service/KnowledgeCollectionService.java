@@ -139,22 +139,26 @@ public class KnowledgeCollectionService {
     @Transactional
     public Mono<Void> addItemToCollection(UUID collectionId, AddItemToCollectionRequest request) {
         return switch (request.getItemType()) {
-            case PAGE -> {
-                KnowledgePageCollection link = KnowledgePageCollection.builder()
-                        .id(UUID.randomUUID())
-                        .pageId(request.getItemId())
-                        .collectionId(collectionId)
-                        .build();
-                yield pageCollectionRepository.save(link).then();
-            }
-            case FILE -> {
-                KnowledgeFileCollection link = KnowledgeFileCollection.builder()
-                        .id(UUID.randomUUID())
-                        .fileId(request.getItemId())
-                        .collectionId(collectionId)
-                        .build();
-                yield fileCollectionRepository.save(link).then();
-            }
+            case PAGE -> pageCollectionRepository.findByPageIdAndCollectionId(request.getItemId(), collectionId)
+                    .switchIfEmpty(Mono.defer(() -> {
+                        KnowledgePageCollection link = KnowledgePageCollection.builder()
+                                .id(UUID.randomUUID())
+                                .pageId(request.getItemId())
+                                .collectionId(collectionId)
+                                .build();
+                        return pageCollectionRepository.save(link);
+                    }))
+                    .then();
+            case FILE -> fileCollectionRepository.findByFileIdAndCollectionId(request.getItemId(), collectionId)
+                    .switchIfEmpty(Mono.defer(() -> {
+                        KnowledgeFileCollection link = KnowledgeFileCollection.builder()
+                                .id(UUID.randomUUID())
+                                .fileId(request.getItemId())
+                                .collectionId(collectionId)
+                                .build();
+                        return fileCollectionRepository.save(link);
+                    }))
+                    .then();
             case INTEGRATION_SOURCE -> {
                 KnowledgeIntegrationCollection link = KnowledgeIntegrationCollection.builder()
                         .id(UUID.randomUUID())

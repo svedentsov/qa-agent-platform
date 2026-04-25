@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, ThinkingStep, ChatSession } from '../types';
+import { Message, ThinkingStep, ChatSession, PromptUsage } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
@@ -20,7 +20,8 @@ export function useStreamManager() {
     historyForContext: Message[],
     fileIds?: string[],
     knowledgePageIds?: string[],
-    parentMessageId?: string
+    parentMessageId?: string,
+    promptUsages?: PromptUsage[]
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
     let collectedThinkingSteps: ThinkingStep[] = [];
@@ -34,7 +35,7 @@ export function useStreamManager() {
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;

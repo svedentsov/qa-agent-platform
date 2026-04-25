@@ -1,0 +1,278 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChatInput } from './ChatInput';
+
+vi.mock('@/api', () => ({
+    api: {
+        getAgents: vi.fn().mockResolvedValue([]),
+        getKnowledgePages: vi.fn().mockResolvedValue([]),
+        getSystemSettings: vi.fn().mockResolvedValue({
+            'spring.ai.ollama.chat.options.num-ctx': '4096',
+            'app.context.max-tokens': '4000',
+        }),
+    },
+}));
+
+vi.mock('@/features/prompts/api/promptApi', () => ({
+    getAllPrompts: vi.fn().mockResolvedValue([]),
+}));
+
+const renderInput = (
+    props: Partial<React.ComponentProps<typeof ChatInput>> = {},
+    files: Array<{ id: string; fileName: string }> = []
+) => {
+    const queryClient = new QueryClient({
+        defaultOptions: {
+            queries: {
+                retry: false,
+            },
+        },
+    });
+    queryClient.setQueryData(['files', 0, 20, { id: 'createdAt', desc: true }, ''], { content: files });
+
+    return render(
+        <QueryClientProvider client={queryClient}>
+            <ChatInput
+                onSendMessage={vi.fn()}
+                onStopGenerating={vi.fn()}
+                onUpload={vi.fn()}
+                isLoading={false}
+                isUploading={false}
+                showScrollButton={false}
+                onScrollToBottom={vi.fn()}
+                selectedFileIds={new Set()}
+                onClearSelection={vi.fn()}
+                layoutMode="full"
+                {...props}
+            />
+        </QueryClientProvider>
+    );
+};
+
+const setEditorText = (editor: HTMLElement, text: string) => {
+    Object.defineProperty(editor, 'innerText', {
+        configurable: true,
+        get: () => text,
+    });
+    fireEvent.input(editor);
+};
+
+const pasteIntoEditor = (
+    editor: HTMLElement,
+    options: {
+        text?: string;
+        html?: string;
+        files?: File[];
+    }
+) => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', {
+        value: {
+            files: options.files ?? [],
+            getData: (type: string) => {
+                if (type === 'text/plain') return options.text ?? '';
+                if (type === 'text/html') return options.html ?? '';
+                return '';
+            },
+        },
+    });
+    fireEvent(editor, event);
+    return event;
+};
+
+describe('ChatInput', () => {
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('exposes accessible toolbar actions for prompt workflows', () => {
+        renderInput();
+
+        expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Упомянуть источник знаний' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Вставить промпт' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy();
+    });
+    it('keeps the composer container free from conditional elevation classes', () => {
+        const { container } = renderInput();
+
+        expect(container.firstElementChild?.className).toContain('chatInputContainer');
+        expect(container.firstElementChild?.className).not.toContain('inputElevated');
+    });
+
+    it('shows the character counter near the limit and disables over-limit send', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const sendButton = screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement;
+
+        setEditorText(editor, 'a'.repeat(3277));
+        expect(screen.getByText('3277/4096')).toBeTruthy();
+        expect(sendButton.disabled).toBe(false);
+
+        setEditorText(editor, 'a'.repeat(4097));
+        expect(screen.getByText('4097/4096')).toBeTruthy();
+        expect(sendButton.disabled).toBe(true);
+    });
+
+    it('shows a context window meter in the composer', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const contextMeter = screen.getByRole('meter', { name: /Контекстное окно/ });
+
+        expect(contextMeter.getAttribute('aria-valuenow')).toBe('0');
+
+        setEditorText(editor, 'a'.repeat(2048));
+
+        expect(contextMeter.getAttribute('aria-valuenow')).toBe('13');
+        expect(contextMeter.textContent).toBe('13%');
+    });
+
+    it('uploads files pasted into the composer', () => {
+        const onUpload = vi.fn();
+        renderInput({ onUpload });
+
+        const editor = screen.getByRole('textbox');
+        const file = new File(['content'], 'evidence.txt', { type: 'text/plain' });
+        const event = pasteIntoEditor(editor, { files: [file] });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(onUpload).toHaveBeenCalledWith(file);
+    });
+
+    it('sanitizes rich pasted content to plain text', () => {
+        const onUpload = vi.fn();
+        renderInput({ onUpload });
+
+        const editor = screen.getByRole('textbox');
+        const event = pasteIntoEditor(editor, {
+            text: 'Plain pasted text',
+            html: '<strong>Plain pasted text</strong>',
+        });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(editor.textContent).toContain('Plain pasted text');
+        expect(editor.querySelector('strong')).toBeNull();
+        expect(onUpload).not.toHaveBeenCalled();
+    });
+
+    it('shows compact context chips for selected files and mentions', () => {
+        renderInput(
+            { selectedFileIds: new Set(['file-1']) },
+            [{ id: 'file-1', fileName: 'requirements.md' }]
+        );
+
+        const editor = screen.getByRole('textbox');
+        const agentMention = document.createElement('span');
+        agentMention.className = 'agent-lozenge';
+        agentMention.textContent = '/test-designer';
+        const knowledgeMention = document.createElement('span');
+        knowledgeMention.className = 'knowledge-lozenge';
+        knowledgeMention.textContent = '@Release policy';
+
+        editor.append(agentMention, knowledgeMention);
+        fireEvent.input(editor);
+
+        expect(screen.getByText('requirements.md')).toBeTruthy();
+        expect(screen.getByText('1 agent')).toBeTruthy();
+        expect(screen.getByText('1 knowledge')).toBeTruthy();
+    });
+
+    it('shows distinct disabled states for uploading, streaming, and over-limit input', () => {
+        const onStopGenerating = vi.fn();
+        const { rerender } = renderInput({ isUploading: true, onStopGenerating });
+
+        expect(screen.getByText('Файл загружается')).toBeTruthy();
+        expect((screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement).disabled).toBe(true);
+
+        const queryClient = new QueryClient({
+            defaultOptions: {
+                queries: {
+                    retry: false,
+                },
+            },
+        });
+
+        rerender(
+            <QueryClientProvider client={queryClient}>
+                <ChatInput
+                    onSendMessage={vi.fn()}
+                    onStopGenerating={onStopGenerating}
+                    onUpload={vi.fn()}
+                    isLoading={true}
+                    isUploading={false}
+                    showScrollButton={false}
+                    onScrollToBottom={vi.fn()}
+                    selectedFileIds={new Set()}
+                    onClearSelection={vi.fn()}
+                    layoutMode="full"
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('Идет генерация')).toBeTruthy();
+        const stopButton = screen.getByRole('button', { name: 'Остановить генерацию' }) as HTMLButtonElement;
+        expect(stopButton.disabled).toBe(false);
+        fireEvent.click(stopButton);
+        expect(onStopGenerating).toHaveBeenCalled();
+    });
+
+    it('keeps pasted multiline plain text and updates the character counter', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const multiline = ['Первая строка', 'Вторая строка', 'Третья строка'].join('\n');
+        const event = pasteIntoEditor(editor, { text: multiline });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(editor.textContent).toContain('Первая строка');
+        expect(editor.textContent).toContain('Вторая строка');
+        expect(editor.textContent).toContain('Третья строка');
+    });
+
+    it('cycles through sent message history with arrow keys from an empty composer', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+
+        editor.textContent = 'first prompt';
+        fireEvent.input(editor);
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        editor.textContent = 'second prompt';
+        fireEvent.input(editor);
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledTimes(2);
+        expect(editor.textContent).toBe('');
+
+        fireEvent.keyDown(editor, { key: 'ArrowUp' });
+        expect(editor.textContent).toBe('second prompt');
+
+        fireEvent.keyDown(editor, { key: 'ArrowUp' });
+        expect(editor.textContent).toBe('first prompt');
+
+        fireEvent.keyDown(editor, { key: 'ArrowDown' });
+        expect(editor.textContent).toBe('second prompt');
+
+        fireEvent.keyDown(editor, { key: 'ArrowDown' });
+        expect(editor.textContent).toBe('');
+    });
+
+    it('shows the limit state after a long plain-text paste', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const longText = 'a'.repeat(4097);
+        const event = pasteIntoEditor(editor, { text: longText });
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(screen.getByText('4097/4096')).toBeTruthy();
+        expect(screen.getByText('Сократите запрос')).toBeTruthy();
+        expect((screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement).disabled).toBe(true);
+    });
+});

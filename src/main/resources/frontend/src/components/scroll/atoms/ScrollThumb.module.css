@@ -1,7 +1,7 @@
 .thumb {
   position: absolute;
   background: rgba(120, 120, 130, 0.4);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: default;
   transition: background 0.15s ease;
 }
@@ -11,13 +11,13 @@
 }
 
 .thumbVertical {
-  left: 2px;
-  right: 2px;
+  left: 0;
+  right: 0;
   min-height: 20px;
 }
 
 .thumbHorizontal {
-  top: 2px;
-  bottom: 2px;
+  top: 0;
+  bottom: 0;
   min-width: 20px;
 }

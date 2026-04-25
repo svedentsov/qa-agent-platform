@@ -42,7 +42,7 @@ export const usePrefetchPages = () => {
                     queryClient.prefetchQuery({
                         queryKey: ['knowledgePages'],
                         queryFn: async () => {
-                            const res = await fetch('/api/v1/knowledge/pages');
+                            const res = await fetch('/api/v1/knowledge-base');
                             if (!res.ok) throw new Error('Failed to fetch knowledge pages');
                             return res.json();
                         },

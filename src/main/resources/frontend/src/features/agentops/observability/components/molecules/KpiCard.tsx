@@ -66,16 +66,26 @@ const resolveValue = (kpi: KpiCardDto): string => {
 export const KpiCard: React.FC<KpiCardProps> = ({ kpi, deltaContextLabel }) => {
   const title = resolveTitle(kpi);
   const value = resolveValue(kpi);
+  const secondaryValue = kpi.secondaryValue?.trim();
+  const secondaryLabel = kpi.secondaryLabel?.trim();
   const hasDelta = kpi.deltaPercent !== undefined && kpi.deltaPercent !== null;
 
   return (
     <article className={styles.kpiCard}>
       <h4 className={styles.kpiTitle}>{title}</h4>
       <div className={styles.kpiValue}>{value}</div>
-      <div className={styles.kpiDelta}>
-        <DeltaBadge value={kpi.deltaPercent} direction={kpi.deltaDirection} />
-        {hasDelta && deltaContextLabel ? <span className={styles.deltaContext}>{deltaContextLabel}</span> : null}
-      </div>
+      {secondaryValue ? (
+        <div className={styles.kpiSecondary}>
+          {secondaryLabel ? <span className={styles.kpiSecondaryLabel}>{secondaryLabel}</span> : null}
+          <span>{secondaryValue}</span>
+        </div>
+      ) : null}
+      {hasDelta ? (
+        <div className={styles.kpiDelta}>
+          <DeltaBadge value={kpi.deltaPercent} direction={kpi.deltaDirection} />
+          {deltaContextLabel ? <span className={styles.deltaContext}>{deltaContextLabel}</span> : null}
+        </div>
+      ) : null}
     </article>
   );
 };

@@ -115,6 +115,7 @@ export function useAutocompleteMenu<T>({
 
     return {
         isOpen: isOpen && filteredItems.length > 0,
+        isActive: isOpen,
         items: filteredItems,
         activeIndex,
         handleInput,

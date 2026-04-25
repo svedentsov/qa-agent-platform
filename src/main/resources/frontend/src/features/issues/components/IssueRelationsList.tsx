@@ -1,95 +1,186 @@
-import React, { useState, useEffect } from 'react';
-import { Issue, IssueRelation, IssueRelationType } from '../types';
-import { Link2, Plus, X, ExternalLink, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, Link2, Plus, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { createIssueLink, deleteIssueLink, getIssueById, getIssueLinks, searchIssues } from '../api/issuesApi';
+import { IssueLinkDto, IssueResponse } from '../types';
 import styles from './IssueRelationsList.module.css';
 
 interface IssueRelationsListProps {
     issueId: string;
 }
 
-/**
- * Список связей между задачами
- */
+const RELATION_LABELS: Record<string, string> = {
+    RELATED: 'Связана с',
+    RELATES_TO: 'Связана с',
+    BLOCKS: 'Блокирует',
+    BLOCKED_BY: 'Блокируется',
+    DUPLICATE: 'Дубликат',
+    DEPENDS_ON: 'Зависит от',
+    PARENT: 'Родительская',
+    CHILD: 'Дочерняя',
+    CAUSES: 'Вызывает',
+    CAUSED_BY: 'Вызвана'
+};
+
+const RELATION_OPTIONS = ['RELATED', 'BLOCKS', 'BLOCKED_BY', 'DUPLICATE', 'PARENT', 'CHILD'];
+
+const getIssueLabel = (issue: IssueResponse): string => {
+    return issue.title || issue.summary || issue.key;
+};
+
 export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId }) => {
-    const [relations, setRelations] = useState<IssueRelation[]>([]);
+    const [relations, setRelations] = useState<IssueLinkDto[]>([]);
+    const [issueDetails, setIssueDetails] = useState<Record<string, IssueResponse>>({});
+    const [issueOptions, setIssueOptions] = useState<IssueResponse[]>([]);
+    const [selectedIssue, setSelectedIssue] = useState<IssueResponse | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
     const [isAdding, setIsAdding] = useState(false);
-    const [linkedIssueKey, setLinkedIssueKey] = useState('');
-    const [relationType, setRelationType] = useState<IssueRelationType>(IssueRelationType.RELATES_TO);
+    const [relationType, setRelationType] = useState('RELATED');
+    const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        loadRelations();
-    }, [issueId]);
-
-    const loadRelations = async () => {
+    const loadRelations = useCallback(async () => {
         setIsLoading(true);
+        setError(null);
         try {
-            await new Promise(resolve => setTimeout(resolve, 400));
-            setRelations([
-                {
-                    id: '1',
-                    type: IssueRelationType.BLOCKS,
-                    sourceIssue: { id: '1', key: 'ISS-123', summary: 'Исправить авторизацию пользователей', status: 'IN_PROGRESS' },
-                    targetIssue: { id: issueId, key: '', summary: '', status: '' },
-                    direction: 'inbound'
-                },
-                {
-                    id: '2',
-                    type: IssueRelationType.RELATES_TO,
-                    sourceIssue: { id: issueId, key: '', summary: '', status: '' },
-                    targetIssue: { id: '2', key: 'ISS-98', summary: 'Обновить документацию API', status: 'RESOLVED' },
-                    direction: 'outbound'
-                },
-                {
-                    id: '3',
-                    type: IssueRelationType.DUPLICATE,
-                    sourceIssue: { id: issueId, key: '', summary: '', status: '' },
-                    targetIssue: { id: '3', key: 'ISS-145', summary: 'Ошибка при экспорте отчета', status: 'OPEN' },
-                    direction: 'outbound'
-                }
-            ]);
-        } catch (err) {
-            toast.error('Ошибка при загрузке связей');
+            const data = await getIssueLinks(issueId);
+            setRelations(data);
+        } catch (err: any) {
+            setRelations([]);
+            setError(err.message || 'Не удалось загрузить связи');
         } finally {
             setIsLoading(false);
         }
+    }, [issueId]);
+
+    useEffect(() => {
+        loadRelations();
+    }, [loadRelations]);
+
+    useEffect(() => {
+        if (!isAdding) {
+            return;
+        }
+
+        const query = searchQuery.trim();
+        if (query.length < 2 || selectedIssue) {
+            setIssueOptions([]);
+            return;
+        }
+
+        const timer = window.setTimeout(async () => {
+            setIsSearching(true);
+            try {
+                const result = await searchIssues({
+                    searchText: query,
+                    page: 0,
+                    size: 8,
+                    sort: 'updatedAt',
+                    sortDir: 'DESC'
+                });
+                setIssueOptions(result.content.filter(issue => issue.id !== issueId));
+            } catch {
+                setIssueOptions([]);
+            } finally {
+                setIsSearching(false);
+            }
+        }, 250);
+
+        return () => window.clearTimeout(timer);
+    }, [isAdding, issueId, searchQuery, selectedIssue]);
+
+    const normalizedRelations = useMemo(() => {
+        return relations.map(relation => {
+            const isOutbound = relation.sourceIssueId === issueId;
+            return {
+                ...relation,
+                relatedIssueId: isOutbound ? relation.targetIssueId : relation.sourceIssueId,
+                direction: isOutbound ? 'outbound' : 'inbound'
+            };
+        });
+    }, [issueId, relations]);
+
+    useEffect(() => {
+        const missingIds = normalizedRelations
+            .map(relation => relation.relatedIssueId)
+            .filter(id => id && !issueDetails[id]);
+
+        if (missingIds.length === 0) {
+            return;
+        }
+
+        let isCancelled = false;
+        Promise.all(
+            Array.from(new Set(missingIds)).map(id => getIssueById(id).catch(() => null))
+        ).then(issues => {
+            if (isCancelled) {
+                return;
+            }
+
+            const loaded = issues.filter((issue): issue is IssueResponse => Boolean(issue));
+            if (loaded.length === 0) {
+                return;
+            }
+
+            setIssueDetails(prev => {
+                const next = { ...prev };
+                loaded.forEach(issue => {
+                    next[issue.id] = issue;
+                });
+                return next;
+            });
+        });
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [issueDetails, normalizedRelations]);
+
+    const resetAddForm = () => {
+        setSearchQuery('');
+        setSelectedIssue(null);
+        setIssueOptions([]);
+        setIsAdding(false);
+    };
+
+    const handleSelectIssue = (issue: IssueResponse) => {
+        setSelectedIssue(issue);
+        setSearchQuery(`${issue.key} ${getIssueLabel(issue)}`);
+        setIssueOptions([]);
+    };
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value);
+        setSelectedIssue(null);
     };
 
     const handleAddRelation = async () => {
-        if (!linkedIssueKey.trim()) return;
+        if (!selectedIssue || selectedIssue.id === issueId) {
+            toast.error('Выберите задачу из списка');
+            return;
+        }
 
         try {
-            await new Promise(resolve => setTimeout(resolve, 300));
+            const relation = await createIssueLink(issueId, selectedIssue.id, relationType);
+            setRelations(prev => [relation, ...prev]);
+            setIssueDetails(prev => ({ ...prev, [selectedIssue.id]: selectedIssue }));
+            resetAddForm();
+            setError(null);
             toast.success('Связь добавлена');
-            setLinkedIssueKey('');
-            setIsAdding(false);
-            loadRelations();
-        } catch (err) {
-            toast.error('Ошибка при добавлении связи');
+        } catch (err: any) {
+            toast.error(err.message || 'Не удалось добавить связь');
         }
     };
 
     const handleRemoveRelation = async (relationId: string) => {
         try {
-            await new Promise(resolve => setTimeout(resolve, 300));
-            setRelations(prev => prev.filter(r => r.id !== relationId));
+            await deleteIssueLink(issueId, relationId);
+            setRelations(prev => prev.filter(relation => relation.id !== relationId));
             toast.success('Связь удалена');
-        } catch (err) {
-            toast.error('Ошибка при удалении связи');
+        } catch (err: any) {
+            toast.error(err.message || 'Не удалось удалить связь');
         }
-    };
-
-    const getRelationLabel = (type: IssueRelationType, direction: 'inbound' | 'outbound'): string => {
-        const labels: Record<IssueRelationType, { inbound: string; outbound: string }> = {
-            [IssueRelationType.RELATES_TO]: { inbound: 'Связана с', outbound: 'Связана с' },
-            [IssueRelationType.BLOCKS]: { inbound: 'Блокируется', outbound: 'Блокирует' },
-            [IssueRelationType.BLOCKED_BY]: { inbound: 'Блокирует', outbound: 'Блокируется' },
-            [IssueRelationType.DUPLICATE]: { inbound: 'Дублирует', outbound: 'Дубликат' },
-            [IssueRelationType.DEPENDS_ON]: { inbound: 'Зависимость для', outbound: 'Зависит от' },
-            [IssueRelationType.PARENT]: { inbound: 'Подзадача для', outbound: 'Родительская задача' }
-        };
-        return labels[type][direction];
     };
 
     return (
@@ -97,14 +188,14 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
             <div className={styles.header}>
                 <div className={styles.title}>
                     <Link2 size={18} />
-                    <span>Связи с задачами ({relations.length})</span>
+                    <span>Связи ({relations.length})</span>
                 </div>
-                <button 
+                <button
                     className={styles.addButton}
                     onClick={() => setIsAdding(!isAdding)}
                 >
                     <Plus size={16} />
-                    Добавить связь
+                    Добавить
                 </button>
             </div>
 
@@ -113,57 +204,90 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
                     <select
                         className={styles.select}
                         value={relationType}
-                        onChange={e => setRelationType(e.target.value as IssueRelationType)}
+                        onChange={e => setRelationType(e.target.value)}
                     >
-                        {Object.values(IssueRelationType).map(type => (
-                            <option key={type} value={type}>{type}</option>
+                        {RELATION_OPTIONS.map(type => (
+                            <option key={type} value={type}>{RELATION_LABELS[type]}</option>
                         ))}
                     </select>
-                    <input
-                        type="text"
-                        className={styles.input}
-                        value={linkedIssueKey}
-                        onChange={e => setLinkedIssueKey(e.target.value)}
-                        placeholder="Введите номер задачи..."
-                    />
-                    <button className={styles.saveButton} onClick={handleAddRelation}>
+                    <div className={styles.searchField}>
+                        <input
+                            type="text"
+                            className={styles.input}
+                            value={searchQuery}
+                            onChange={e => handleSearchChange(e.target.value)}
+                            placeholder="Найти задачу по названию или ключу"
+                            autoComplete="off"
+                        />
+                        {selectedIssue && (
+                            <div className={styles.selectedIssue}>
+                                <span className={styles.suggestionKey}>{selectedIssue.key}</span>
+                                <span className={styles.suggestionTitle}>{getIssueLabel(selectedIssue)}</span>
+                            </div>
+                        )}
+                        {!selectedIssue && (issueOptions.length > 0 || isSearching) && (
+                            <div className={styles.suggestions}>
+                                {isSearching ? (
+                                    <div className={styles.suggestionMuted}>Поиск...</div>
+                                ) : (
+                                    issueOptions.map(issue => (
+                                        <button
+                                            key={issue.id}
+                                            type="button"
+                                            className={styles.suggestion}
+                                            onClick={() => handleSelectIssue(issue)}
+                                        >
+                                            <span className={styles.suggestionKey}>{issue.key}</span>
+                                            <span className={styles.suggestionTitle}>{getIssueLabel(issue)}</span>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    <button className={styles.saveButton} onClick={handleAddRelation} disabled={!selectedIssue}>
                         Добавить
                     </button>
-                    <button className={styles.cancelButton} onClick={() => setIsAdding(false)}>
+                    <button className={styles.cancelButton} onClick={resetAddForm} aria-label="Отмена">
                         <X size={16} />
                     </button>
+                </div>
+            )}
+
+            {error && (
+                <div className={styles.errorState}>
+                    <AlertCircle size={18} />
+                    <span>{error}</span>
                 </div>
             )}
 
             <div className={styles.list}>
                 {isLoading ? (
                     <div className={styles.loading}>Загрузка связей...</div>
-                ) : relations.length === 0 ? (
+                ) : normalizedRelations.length === 0 && !error ? (
                     <div className={styles.emptyState}>
                         <Link2 size={32} />
-                        <p>Нет связанных задач</p>
+                        <p>Связанных задач пока нет</p>
                     </div>
                 ) : (
-                    relations.map(relation => {
-                        const issue = relation.direction === 'outbound' ? relation.targetIssue : relation.sourceIssue;
+                    normalizedRelations.map(relation => {
+                        const relatedIssue = issueDetails[relation.relatedIssueId];
+
                         return (
                             <div key={relation.id} className={styles.relationItem}>
                                 <div className={styles.relationType}>
-                                    {getRelationLabel(relation.type, relation.direction)}
+                                    {RELATION_LABELS[relation.linkType] || relation.linkType}
                                 </div>
                                 <div className={styles.linkedIssue}>
-                                    <span className={styles.issueKey}>{issue.key}</span>
-                                    <span className={styles.issueSummary}>{issue.summary}</span>
-                                    <span className={`${styles.status} status-${issue.status.toLowerCase()}`}>
-                                        {issue.status}
-                                    </span>
+                                    <span className={styles.issueKey}>{relatedIssue?.key || relation.relatedIssueId}</span>
+                                    {relatedIssue && (
+                                        <span className={styles.issueTitle}>{getIssueLabel(relatedIssue)}</span>
+                                    )}
+                                    <span className={styles.direction}>{relation.direction === 'outbound' ? 'исходящая' : 'входящая'}</span>
                                 </div>
                                 <div className={styles.actions}>
-                                    <button className={styles.actionButton} title="Открыть">
-                                        <ExternalLink size={14} />
-                                    </button>
-                                    <button 
-                                        className={styles.actionButton} 
+                                    <button
+                                        className={styles.actionButton}
                                         title="Удалить связь"
                                         onClick={() => handleRemoveRelation(relation.id)}
                                     >

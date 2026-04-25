@@ -37,6 +37,8 @@ public record CostPerformanceDashboardResponse(
             double value,
             String formattedValue,
             String unit,
+            String secondaryValue,
+            String secondaryLabel,
             Double deltaPercent,
             String deltaDirection
     ) {

@@ -34,7 +34,7 @@ spring:
 
   # --- JDBC for non-R2DBC components (Flyway, PgVectorStore) ---
   datasource:
-    url: jdbc:postgresql://localhost:5432/ragdb
+    url: jdbc:postgresql://localhost:5432/ragdb?sslmode=disable
     username: user
     password: password
     driver-class-name: org.postgresql.Driver
@@ -78,6 +78,7 @@ spring:
           temperature: 0.7
           num-gpu: -1
           num-ctx: 4096
+          num-thread: 2
       embedding:
         options:
           model: mxbai-embed-large
@@ -247,12 +248,12 @@ app:
       - "application/yaml"
 
   llm:
-    fallback-model: "phi3"
+    fallback-model: "gpt-oss:20b"
     models:
-      FASTEST: "phi3"
-      FAST_RELIABLE: "phi3"
+      FASTEST: "gpt-oss:20b"
+      FAST_RELIABLE: "gpt-oss:20b"
       BALANCED: "gpt-oss:20b"
-      VISION: "llava"
+      VISION: "gpt-oss:20b"
 
   prompt:
     rag-template-path: "rag-prompt.ftl"

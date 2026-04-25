@@ -40,7 +40,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           </div>
       )}
 
-      <ScrollOverlay className={styles.chatMessageContainer} ref={refs.containerRef}>
+      <ScrollOverlay className={styles.chatMessageContainer} ref={refs.containerRef} verticalOverlayScope="parent">
         <div className={messagesWrapperClass}>
           {state.isLoading && (
              <div className={styles.centered}>
@@ -109,7 +109,6 @@ export const App: FC<AppProps> = ({ sessionId }) => {
         isLoading={state.isStreaming}
         onStopGenerating={actions.stopGenerating}
         showScrollButton={ui.showScrollButton}
-        showTopBorder={ui.showTopBorder}
         onScrollToBottom={() => actions.scrollToBottom('smooth')}
         onUpload={actions.uploadFile}
         isUploading={state.isUploading}

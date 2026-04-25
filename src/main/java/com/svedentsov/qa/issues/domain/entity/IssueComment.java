@@ -50,11 +50,13 @@ public class IssueComment {
     @Column("updated_at")
     private OffsetDateTime updatedAt;
 
-    @Column("is_internal")
-    @Builder.Default
-    private Boolean isInternal = false;  // Внутренний комментарий (не виден заказчику)
+    @Column("deleted_at")
+    private OffsetDateTime deletedAt;
 
-    @Column("is_from_agent")
+    @Column("is_deleted")
     @Builder.Default
-    private Boolean isFromAgent = false;  // Комментарий от AI-агента
+    private Boolean isDeleted = false;
+
+    @Column("metadata_json")
+    private String metadataJson;
 }

@@ -1,10 +1,12 @@
 package com.svedentsov.qa.chat.api.dto;
 
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
 import java.util.UUID;
 
 @Schema(description = "DTO для запроса в чат")
@@ -18,7 +20,10 @@ public record ChatRequest(
         UUID sessionId,
 
         @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
-        UUID parentMessageId
+        UUID parentMessageId,
+
+        @Schema(description = "Prompts applied to the user message")
+        List<PromptUsageDto> promptUsages
 ) {
     public UniversalRequest toUniversalRequest() {
         return new UniversalRequest(
@@ -30,7 +35,8 @@ public record ChatRequest(
                 null,
                 null,
                 null,
-                null
+                null,
+                this.promptUsages
         );
     }
 }

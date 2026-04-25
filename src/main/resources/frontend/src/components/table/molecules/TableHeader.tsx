@@ -55,6 +55,7 @@ export const TableHeader = <T,>({
             sorted={sortState?.field === col.key}
             desc={sortState?.field === col.key ? sortState.desc : true}
             isFirst={col.key === firstDataColumnKey}
+            hideSortIcon={col.hideSortIcon}
             onSort={() => onSort?.(col.key)}
           >
             {col.renderHeader ? col.renderHeader(col) : col.label}

@@ -1,0 +1,199 @@
+package com.svedentsov.qa.agentops.application.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
+import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
+import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMapper;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
+import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoringResult;
+import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
+import io.r2dbc.postgresql.codec.Json;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class ScorecardService {
+
+    private static final TypeReference<List<ScoringSimulationResponse.MetricScoreDto>> METRIC_SCORE_LIST =
+            new TypeReference<>() {
+            };
+    private static final TypeReference<List<ScoringSimulationResponse.HardGateResultDto>> HARD_GATE_LIST =
+            new TypeReference<>() {
+            };
+    private static final TypeReference<Map<String, BigDecimal>> GROUP_SCORE_MAP =
+            new TypeReference<>() {
+            };
+
+    private final AgentOpsEvaluationModelVersionRepository versionRepository;
+    private final AgentOpsScorecardRepository scorecardRepository;
+    private final ScoringRuleResolver scoringRuleResolver;
+    private final ScoringEngine scoringEngine;
+    private final ScoringSimulationResponseMapper responseMapper;
+    private final AgentOpsJsonService jsonService;
+    private final AgentOpsMetricResultRepository metricResultRepository;
+    private final MetricValueCollectionService metricValueCollectionService;
+
+    public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
+        if (request == null) {
+            return Mono.error(new IllegalArgumentException("scorecard calculation request is required"));
+        }
+
+        Mono<AgentOpsEvaluationModelVersion> versionMono = versionRepository.findById(modelVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)));
+
+        return versionMono.zipWith(scoringRuleResolver.resolve(modelVersionId))
+                .flatMap(tuple -> metricValueCollectionService.collect(modelVersionId, tuple.getT2(), request)
+                        .map(collection -> Map.entry(tuple, collection)))
+                .flatMap(entry -> {
+                    var tuple = entry.getKey();
+                    MetricCollectionOutcome collection = entry.getValue();
+                    if (collection.metricValues().isEmpty()) {
+                        return Mono.error(new IllegalArgumentException("metricValues must contain at least one metric or be collectable"));
+                    }
+                    ScoringResult result = scoringEngine.calculate(modelVersionId, tuple.getT2(), collection.metricValues());
+                    ScoringSimulationResponse simulation = responseMapper.map(tuple.getT1(), result);
+                    Map<String, BigDecimal> groupScores = buildGroupScores(simulation.metricScores());
+                    AgentOpsScorecard scorecard = AgentOpsScorecard.builder()
+                            .modelVersionId(modelVersionId)
+                            .projectId(request.projectId())
+                            .agentName(request.agentName())
+                            .agentLevel(request.agentLevel())
+                            .runId(request.runId())
+                            .periodStart(toOffset(request.periodStart()))
+                            .periodEnd(toOffset(request.periodEnd()))
+                            .totalScore(result.totalScore())
+                            .verdict(result.verdict().code())
+                            .groupScores(jsonService.toJson(groupScores))
+                            .metricScores(jsonService.toJson(simulation.metricScores()))
+                            .hardGateResults(jsonService.toJson(simulation.hardGateResults()))
+                            .recommendationRefs(Json.of("[]"))
+                            .calculatedAt(OffsetDateTime.now(ZoneOffset.UTC))
+                            .build();
+                    return scorecardRepository.save(scorecard)
+                            .flatMap(saved -> persistMetricResults(saved, simulation.metricScores(), collection.provenanceByMetric()).thenReturn(saved))
+                            .map(this::mapScorecard);
+                });
+    }
+
+    public ScorecardResponse mapScorecard(AgentOpsScorecard scorecard) {
+        return ScorecardResponse.builder()
+                .id(scorecard.getId())
+                .modelVersionId(scorecard.getModelVersionId())
+                .projectId(scorecard.getProjectId())
+                .agentName(scorecard.getAgentName())
+                .agentLevel(scorecard.getAgentLevel())
+                .runId(scorecard.getRunId())
+                .periodStart(scorecard.getPeriodStart())
+                .periodEnd(scorecard.getPeriodEnd())
+                .totalScore(scorecard.getTotalScore())
+                .verdict(scorecard.getVerdict())
+                .groupScores(jsonService.read(scorecard.getGroupScores(), GROUP_SCORE_MAP, Map.of()))
+                .metricScores(jsonService.read(scorecard.getMetricScores(), METRIC_SCORE_LIST, List.of()))
+                .hardGateResults(jsonService.read(scorecard.getHardGateResults(), HARD_GATE_LIST, List.of()))
+                .calculatedAt(scorecard.getCalculatedAt())
+                .build();
+    }
+
+    private Map<String, BigDecimal> buildGroupScores(List<ScoringSimulationResponse.MetricScoreDto> metricScores) {
+        return metricScores.stream()
+                .collect(Collectors.groupingBy(
+                        score -> score.groupCode() == null ? "unknown" : score.groupCode(),
+                        LinkedHashMap::new,
+                        Collectors.mapping(
+                                score -> score.contribution() == null ? BigDecimal.ZERO : score.contribution(),
+                                Collectors.reducing(BigDecimal.ZERO, BigDecimal::add)
+                        )
+                ))
+                .entrySet()
+                .stream()
+                .sorted(Map.Entry.comparingByKey())
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        Map.Entry::getValue,
+                        (left, right) -> left,
+                        LinkedHashMap::new
+                ));
+    }
+
+    public List<MetricsHubMetricRow> metricRowsFromScorecard(ScorecardResponse scorecard) {
+        return scorecard.metricScores().stream()
+                .sorted(Comparator.comparing(ScoringSimulationResponse.MetricScoreDto::metricCode))
+                .map(score -> new MetricsHubMetricRow(score, true))
+                .toList();
+    }
+
+    private OffsetDateTime toOffset(Instant instant) {
+        return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private Mono<Void> persistMetricResults(
+            AgentOpsScorecard scorecard,
+            List<ScoringSimulationResponse.MetricScoreDto> metricScores,
+            Map<String, CollectedMetricValue> provenanceByMetric
+    ) {
+        if (metricScores == null || metricScores.isEmpty()) {
+            return Mono.empty();
+        }
+        List<AgentOpsMetricResult> results = metricScores.stream()
+                .map(score -> {
+                    CollectedMetricValue provenance = provenanceByMetric == null ? null : provenanceByMetric.get(score.metricCode());
+                    return AgentOpsMetricResult.builder()
+                            .scorecardId(scorecard.getId())
+                            .modelVersionId(scorecard.getModelVersionId())
+                            .projectId(scorecard.getProjectId())
+                            .agentName(scorecard.getAgentName())
+                            .metricCode(score.metricCode())
+                            .metricName(score.metricName())
+                            .groupCode(score.groupCode())
+                            .groupName(score.groupName())
+                            .rawValue(score.rawValue())
+                            .normalizedScore(score.normalizedScore())
+                            .weightPercent(score.weightPercent())
+                            .contribution(score.contribution())
+                            .status(score.status())
+                            .hardGate(score.hardGate())
+                            .collectorType(provenance == null ? "unknown" : provenance.collectorType())
+                            .sourceConfidence(provenance == null ? null : provenance.sourceConfidence())
+                            .missingDataReason(provenance == null ? score.reason() : provenance.missingDataReason())
+                            .provenance(jsonService.toJson(provenancePayload(provenance)))
+                            .periodStart(scorecard.getPeriodStart())
+                            .periodEnd(scorecard.getPeriodEnd())
+                            .calculatedAt(scorecard.getCalculatedAt())
+                            .build();
+                })
+                .toList();
+        return metricResultRepository.saveAll(results).then();
+    }
+
+    private Map<String, Object> provenancePayload(CollectedMetricValue provenance) {
+        if (provenance == null || provenance.provenance() == null) {
+            return Map.of();
+        }
+        return provenance.provenance();
+    }
+
+    public record MetricsHubMetricRow(
+            ScoringSimulationResponse.MetricScoreDto score,
+            boolean persisted
+    ) {
+    }
+}

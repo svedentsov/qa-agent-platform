@@ -6,6 +6,7 @@ interface ScrollBarProps {
   scrollTop: number;
   scrollHeight: number;
   containerHeight: number;
+  trackSize?: number;
   orientation?: 'vertical' | 'horizontal';
   onScroll: (scrollTop: number) => void;
 }
@@ -14,6 +15,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
   scrollTop,
   scrollHeight,
   containerHeight,
+  trackSize = containerHeight,
   orientation = 'vertical',
   onScroll
 }) => {
@@ -24,8 +26,9 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
   }
 
   const scrollRatio = scrollTop / maxScroll;
-  const thumbSize = Math.max(20, (containerHeight / scrollHeight) * containerHeight);
-  const thumbPosition = scrollRatio * (containerHeight - thumbSize);
+  const thumbSize = Math.max(20, (containerHeight / scrollHeight) * trackSize);
+  const thumbTravel = Math.max(1, trackSize - thumbSize);
+  const thumbPosition = scrollRatio * thumbTravel;
 
   const handleTrackClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -34,8 +37,10 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
     const clickOffset = orientation === 'horizontal'
       ? e.clientX - rect.left
       : e.clientY - rect.top;
-    const trackSize = orientation === 'horizontal' ? rect.width : rect.height;
-    const newScrollTop = (clickOffset / trackSize) * scrollHeight - containerHeight / 2;
+    const measuredTrackSize = orientation === 'horizontal' ? rect.width : rect.height;
+    const measuredThumbSize = Math.max(20, (containerHeight / scrollHeight) * measuredTrackSize);
+    const measuredThumbTravel = Math.max(1, measuredTrackSize - measuredThumbSize);
+    const newScrollTop = ((clickOffset - measuredThumbSize / 2) / measuredThumbTravel) * maxScroll;
     onScroll(Math.max(0, Math.min(newScrollTop, maxScroll)));
   };
 
@@ -54,7 +59,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
       moveEvent.preventDefault();
       const currentPointer = orientation === 'horizontal' ? moveEvent.clientX : moveEvent.clientY;
       const deltaPointer = currentPointer - startPointer;
-      const deltaScroll = (deltaPointer / containerHeight) * scrollHeight;
+      const deltaScroll = (deltaPointer / thumbTravel) * maxScroll;
       onScroll(Math.max(0, Math.min(startScrollTop + deltaScroll, maxScroll)));
     };
 
@@ -73,7 +78,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
     <div 
       className={`${styles.scrollBar} ${orientation === 'horizontal' ? styles.scrollBarHorizontal : styles.scrollBarVertical}`}
       onClick={handleTrackClick}
-      style={orientation === 'horizontal' ? { width: containerHeight } : { height: containerHeight }}
+      style={orientation === 'horizontal' ? { width: trackSize } : { height: trackSize }}
     >
       <ScrollThumb
         position={thumbPosition}

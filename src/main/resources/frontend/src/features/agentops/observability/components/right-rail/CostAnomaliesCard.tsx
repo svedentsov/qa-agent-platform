@@ -13,6 +13,15 @@ interface CostAnomaliesCardProps {
   onDrillDown?: (anomaly: CostAnomalyDto) => void;
 }
 
+const SEVERITY_LABELS: Record<string, string> = {
+  low: 'Низкая',
+  medium: 'Средняя',
+  high: 'Высокая',
+  critical: 'Критичная',
+};
+
+const formatSeverityLabel = (value: string): string => SEVERITY_LABELS[value.toLowerCase()] ?? value;
+
 export const CostAnomaliesCard: React.FC<CostAnomaliesCardProps> = ({
   anomalies,
   isLoading = false,
@@ -77,7 +86,7 @@ export const CostAnomaliesCard: React.FC<CostAnomaliesCardProps> = ({
                   {anomaly.metricName} {anomaly.deviationPercent ? formatPercent(anomaly.deviationPercent) : ''}
                 </div>
                 <div className={styles.insightValueRow}>
-                  <span className={styles.severityChip}>{anomaly.severity}</span>
+                  <span className={styles.severityChip}>{formatSeverityLabel(anomaly.severity)}</span>
                   <strong>{anomaly.currentValue ? formatCurrency(anomaly.currentValue) : '—'}</strong>
                 </div>
               </div>

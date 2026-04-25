@@ -6,13 +6,13 @@
 }
 
 .scrollBarVertical {
-  width: 14px;
+  width: 10px;
   min-height: 100%;
   flex-direction: column;
 }
 
 .scrollBarHorizontal {
-  height: 14px;
+  height: 10px;
   min-width: 100%;
   flex-direction: row;
 }

@@ -11,6 +11,7 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
   desc = true,
   className = '',
   isFirst = false,
+  hideSortIcon = false,
   onSort,
 }) => {
   const alignClass = align === 'right' ? styles.headerCellRight : align === 'center' ? styles.headerCellCenter : '';
@@ -30,7 +31,7 @@ export const TableHeaderCell: React.FC<TableHeaderCellProps> = ({
       {sortable ? (
         <span className={styles.sortableHeader}>
           {children}
-          <TableSortIcon sorted={sorted} desc={desc} />
+          {!hideSortIcon && <TableSortIcon sorted={sorted} desc={desc} />}
         </span>
       ) : (
         children

@@ -18,5 +18,10 @@ FROM (
 WHERE test_case_projects.id = subquery.id;
 
 -- Create index for sorting if not exists
-CREATE INDEX IF NOT EXISTS idx_test_case_projects_sort_order 
-ON test_case_projects(sort_order, created_at);
+DO $$
+BEGIN
+    IF to_regclass('public.idx_test_case_projects_sort_order') IS NULL THEN
+        CREATE INDEX idx_test_case_projects_sort_order
+        ON test_case_projects(sort_order, created_at);
+    END IF;
+END $$;

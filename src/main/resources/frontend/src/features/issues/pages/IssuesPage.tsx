@@ -10,6 +10,7 @@ import { ProjectPanel } from '../../tms/components/ProjectPanel';
 import { TestCaseProject } from '../../tms/types';
 import { IssuesListContent } from '../components/IssuesListContent';
 import { IssueFormModal } from '../components/IssueFormModal';
+import { getIssueById } from '../api/issuesApi';
 import styles from './IssuesPage.module.css';
 
 export const IssuesPage: React.FC = () => {
@@ -22,10 +23,18 @@ export const IssuesPage: React.FC = () => {
     const [isProjectPanelOpen, setIsProjectPanelOpen] = useState(false);
     const [projectPanelMode, setProjectPanelMode] = useState<'create' | 'edit'>('create');
     const [editingProject, setEditingProject] = useState<TestCaseProject | null>(null);
+    const editIssueIdFromUrl = pathname.match(/^\/issues\/([a-f0-9-]+)\/edit$/i)?.[1];
+    const isIssueEditRoute = Boolean(editIssueIdFromUrl);
 
     const { data: projects = [], isLoading } = useQuery({
         queryKey: ['testCaseProjects'],
         queryFn: testCaseApi.getProjects,
+    });
+
+    const { data: editingIssue, isLoading: isEditIssueLoading } = useQuery({
+        queryKey: ['issue', editIssueIdFromUrl],
+        queryFn: () => getIssueById(editIssueIdFromUrl!),
+        enabled: isIssueEditRoute,
     });
 
     const getProjectIdFromUrl = useCallback((): string | null => {
@@ -58,6 +67,15 @@ export const IssuesPage: React.FC = () => {
     useEffect(() => {
         const urlProjectId = getProjectIdFromUrl();
 
+        if (editIssueIdFromUrl) {
+            if (editingIssue?.projectId && projects.some(project => project.id === editingIssue.projectId)) {
+                if (selectedProjectId !== editingIssue.projectId) {
+                    setSelectedProjectId(editingIssue.projectId);
+                }
+            }
+            return;
+        }
+
         if (urlProjectId && projects.some(project => project.id === urlProjectId)) {
             if (selectedProjectId !== urlProjectId) {
                 setSelectedProjectId(urlProjectId);
@@ -69,13 +87,23 @@ export const IssuesPage: React.FC = () => {
             const activeProject = projects.find(project => project.status === 'ACTIVE');
             setSelectedProjectId(activeProject?.id || projects[0].id);
         }
-    }, [getProjectIdFromUrl, projects, selectedProjectId]);
+    }, [editIssueIdFromUrl, editingIssue?.projectId, getProjectIdFromUrl, projects, selectedProjectId]);
 
     useEffect(() => {
-        if (selectedProjectId && !pathname.includes('/issues/projects/')) {
+        if (selectedProjectId && !pathname.includes('/issues/projects/') && !isIssueEditRoute) {
             navigate(`/issues/projects/${selectedProjectId}`);
         }
-    }, [navigate, pathname, selectedProjectId]);
+    }, [isIssueEditRoute, navigate, pathname, selectedProjectId]);
+
+    useEffect(() => {
+        if (editIssueIdFromUrl) {
+            setEditIssueId(editIssueIdFromUrl);
+            setIsIssueModalOpen(true);
+        } else if (editIssueId) {
+            setEditIssueId(undefined);
+            setIsIssueModalOpen(false);
+        }
+    }, [editIssueId, editIssueIdFromUrl]);
 
     const handleCreateIssue = useCallback(() => {
         setEditIssueId(undefined);
@@ -83,8 +111,18 @@ export const IssuesPage: React.FC = () => {
     }, []);
 
     const handleEditIssue = useCallback((issueId: string) => {
-        navigate(`/issues/${issueId}`);
+        navigate(`/issues/${issueId}/edit`);
     }, [navigate]);
+
+    const handleCloseIssueModal = useCallback(() => {
+        setIsIssueModalOpen(false);
+        setEditIssueId(undefined);
+
+        if (isIssueEditRoute) {
+            const projectId = selectedProjectId || editingIssue?.projectId;
+            navigate(projectId ? `/issues/projects/${projectId}` : '/issues');
+        }
+    }, [editingIssue?.projectId, isIssueEditRoute, navigate, selectedProjectId]);
 
     const handleSelectProject = useCallback((projectId: string) => {
         setSelectedProjectId(projectId);
@@ -157,6 +195,11 @@ export const IssuesPage: React.FC = () => {
                             onCreateIssue={handleCreateIssue}
                             onEditIssue={handleEditIssue}
                         />
+                    ) : isIssueEditRoute && isEditIssueLoading ? (
+                        <div className={styles.loadingState}>
+                            <Loader2 className={styles.spinner} size={32} />
+                            <span>Загрузка задачи...</span>
+                        </div>
                     ) : (
                         renderNoProjectSelected()
                     )}
@@ -165,7 +208,7 @@ export const IssuesPage: React.FC = () => {
 
             <IssueFormModal
                 isOpen={isIssueModalOpen}
-                onClose={() => setIsIssueModalOpen(false)}
+                onClose={handleCloseIssueModal}
                 projectId={selectedProjectId}
                 editIssueId={editIssueId}
             />

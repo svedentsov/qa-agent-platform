@@ -34,6 +34,12 @@ const buildHeaders = (includeJson = true): HeadersInit => {
   return headers;
 };
 
+const buildTextHeaders = (): HeadersInit => ({
+  Accept: 'application/json',
+  'Content-Type': 'text/plain;charset=UTF-8',
+  'X-User-Id': getUserId()
+});
+
 const parseError = async (response: Response, fallbackMessage: string): Promise<never> => {
   const responseText = await response.text();
   let message = fallbackMessage;
@@ -169,10 +175,10 @@ export async function getIssueComments(issueId: string): Promise<IssueCommentDto
 }
 
 export async function createIssueComment(issueId: string, content: string): Promise<IssueCommentDto> {
-  const response = await fetch(`${API_BASE}/comments`, {
+  const response = await fetch(`${API_BASE}/${issueId}/comments`, {
     method: 'POST',
-    headers: buildHeaders(),
-    body: JSON.stringify({ issueId, content })
+    headers: buildTextHeaders(),
+    body: content
   });
 
   if (!response.ok) {
@@ -196,7 +202,7 @@ export async function getIssueLinks(issueId: string): Promise<IssueLinkDto[]> {
 }
 
 export async function createIssueLink(sourceIssueId: string, targetIssueId: string, linkType: string): Promise<IssueLinkDto> {
-  const response = await fetch(`${API_BASE}/links`, {
+  const response = await fetch(`${API_BASE}/${sourceIssueId}/links`, {
     method: 'POST',
     headers: buildHeaders(),
     body: JSON.stringify({ sourceIssueId, targetIssueId, linkType })
@@ -207,6 +213,17 @@ export async function createIssueLink(sourceIssueId: string, targetIssueId: stri
   }
 
   return response.json();
+}
+
+export async function deleteIssueLink(issueId: string, linkId: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/${issueId}/links/${linkId}`, {
+    method: 'DELETE',
+    headers: buildHeaders(false)
+  });
+
+  if (!response.ok) {
+    return parseError(response, `РќРµ СѓРґР°Р»РѕСЃСЊ СѓРґР°Р»РёС‚СЊ СЃРІСЏР·СЊ: ${response.statusText}`);
+  }
 }
 
 // ==================== МАССОВЫЕ ОПЕРАЦИИ ====================

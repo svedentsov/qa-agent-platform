@@ -1,5 +1,10 @@
 -- Таблица для хранения метаданных о сессиях чата
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto') THEN
+        CREATE EXTENSION "pgcrypto";
+    END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS chat_sessions
 (

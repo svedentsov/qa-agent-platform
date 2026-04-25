@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useState } from 'react';
-import { Trash2, Download, Loader2, Play, FolderPlus, Edit } from 'lucide-react';
+import { Trash2, Download, Loader2, Play, FolderPlus, Edit, Pin } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
@@ -33,6 +33,7 @@ interface KnowledgeDataTableProps {
   onEdit?: (item: UnifiedItem) => void;
   onGenerateTests?: (item: UnifiedItem) => void;
   onLinkToProject?: (item: UnifiedItem) => void;
+  onAttachToCollection?: (item: UnifiedItem) => void;
 }
 
 const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
@@ -60,6 +61,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   onEdit,
   onGenerateTests,
   onLinkToProject,
+  onAttachToCollection,
 }) => {
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(new Set());
 
@@ -184,6 +186,15 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     }
 
     // Для страниц - генерация тестов
+    if (onAttachToCollection) {
+      menuItems.push({
+        key: 'attach-to-collection',
+        label: 'Закрепить в коллекции',
+        icon: <Pin size={14} />,
+        onClick: () => onAttachToCollection(item),
+      });
+    }
+
     if (item.type === 'page' && onGenerateTests) {
       menuItems.push({
         key: 'generate-tests',
@@ -233,7 +244,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     });
 
     return <RowActionsMenu items={menuItems} />;
-  }, [onDelete, handleDownload, onEdit, onGenerateTests, onLinkToProject, downloadingIds]);
+  }, [onDelete, handleDownload, onEdit, onGenerateTests, onLinkToProject, onAttachToCollection, downloadingIds]);
 
   // Selection handlers
   const isAllSelected = items.length > 0 && selectedIds.size === items.length;

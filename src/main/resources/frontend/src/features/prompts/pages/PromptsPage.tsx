@@ -9,9 +9,11 @@ import { PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../compon
 import { Button, Heading } from '../../../components/elements';
 import { SectionHeader, Content } from '../../../components/containers';
 import { SearchInput, FilterSidebar } from '../../../components';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './PromptsPage.module.css';
 
 export const PromptsPage: React.FC = () => {
+    const { search } = useRouter();
     const {
         prompts,
         isLoading,
@@ -77,6 +79,19 @@ export const PromptsPage: React.FC = () => {
     useEffect(() => {
         setSortedPrompts(prompts);
     }, [prompts, setSortedPrompts]);
+
+    useEffect(() => {
+        const promptId = new URLSearchParams(search).get('promptId');
+        if (!promptId || prompts.length === 0) return;
+
+        const prompt = prompts.find(item => item.id === promptId);
+        if (prompt) {
+            setDetailedPrompt(prompt);
+            if (prompt.categoryId) {
+                setFilter({ categoryId: prompt.categoryId });
+            }
+        }
+    }, [prompts, search, setDetailedPrompt, setFilter]);
     
     // Обработчик клика по строке (открытие detail panel)
     const handleRowClick = useCallback((prompt: typeof prompts[0]) => {

@@ -1,23 +1,30 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  BarChart3,
   BookOpen,
+  Bot,
   Brain,
+  ChevronDown,
   ClipboardCheck,
   Clock,
   Database,
+  DatabaseZap,
   GitBranch,
   History,
+  Library,
   ListTodo,
   MessageSquare,
   Plug,
   Settings,
   Shapes,
+  ShieldCheck,
   Terminal,
 } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../features/tms/useTestCasesStore';
+import { useSidebarStore } from '../state/useSidebarStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
@@ -25,26 +32,39 @@ import { SystemMetricsWidget } from './SystemMetricsWidget';
 import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
 import styles from './RootSidebar.module.css';
 
-interface NavItemProps {
+interface NavLeaf {
   href: string;
   label: string;
   icon: React.ReactNode;
-  isActive: boolean;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  children: NavLeaf[];
+}
+
+type NavEntry = NavLeaf | NavGroup;
+
+const isGroup = (item: NavEntry): item is NavGroup => 'children' in item;
+
+interface NavItemProps extends NavLeaf {
+  isActive: boolean;
+  isKeyboardHidden?: boolean;
+}
+
+const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isKeyboardHidden }) => {
   const { navigate, pathname } = useRouter();
   const isTestCaseFormDirty = useTestCasesStore((state) => state.isTestCaseFormDirty);
 
   const isOnTestCaseEditPage =
     pathname.startsWith('/tms/') && (pathname.includes('/edit') || pathname.includes('/create') || pathname.includes('/new'));
 
-  const getTargetUrl = (): string => href;
-
   const handleClick = (e: React.MouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.button === 1) {
       e.preventDefault();
-      window.open(getTargetUrl(), '_blank');
+      window.open(href, '_blank');
       return;
     }
     e.preventDefault();
@@ -56,27 +76,73 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive }) => {
       }
     }
 
-    navigate(getTargetUrl());
+    const target = e.currentTarget as HTMLButtonElement;
+    navigate(href);
+    requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+    });
   };
 
   const handleAuxClick = (e: React.MouseEvent) => {
     if (e.button === 1) {
       e.preventDefault();
-      window.open(getTargetUrl(), '_blank');
+      window.open(href, '_blank');
     }
   };
 
   return (
     <li data-highlight-id={href} className={styles.navItem}>
-      <SidebarButton icon={icon} label={label} isActive={isActive} onClick={handleClick} onAuxClick={handleAuxClick} />
+      <SidebarButton
+        icon={icon}
+        label={label}
+        isActive={isActive}
+        onClick={handleClick}
+        onAuxClick={handleAuxClick}
+        data-sidebar-nav-item="true"
+        data-sidebar-nav-hidden={isKeyboardHidden ? 'true' : undefined}
+      />
     </li>
   );
 };
 
+interface NavGroupItemProps {
+  group: NavGroup;
+  isActive: boolean;
+  isOpen: boolean;
+  isCollapsed: boolean;
+  activeNavId: string | null;
+  onToggle: () => void;
+}
+
+const NavGroupItem: React.FC<NavGroupItemProps> = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }) => (
+  <li className={styles.navGroup}>
+    <button
+      type="button"
+      className={`${styles.groupButton} ${isActive ? styles.groupButtonActive : ''}`}
+      onClick={onToggle}
+      aria-expanded={isOpen}
+      aria-controls={`${group.id}-items`}
+      data-sidebar-nav-item="true"
+    >
+      <span className={styles.groupIcon}>{group.icon}</span>
+      <span className={styles.groupLabel}>{group.label}</span>
+      <ChevronDown size={16} className={`${styles.groupChevron} ${isOpen ? styles.groupChevronOpen : ''}`} />
+    </button>
+    {isOpen && (
+      <ul id={`${group.id}-items`} className={styles.subNavList}>
+        {group.children.map((child) => (
+          <NavItem key={child.href} {...child} isActive={activeNavId === child.href} isKeyboardHidden={isCollapsed} />
+        ))}
+      </ul>
+    )}
+  </li>
+);
+
 export const RootSidebar: React.FC = () => {
   const { pathname } = useRouter();
+  const isCollapsed = useSidebarStore((state) => state.isCollapsed);
   const navRef = useRef<HTMLUListElement>(null);
-  const navItems = [
+  const navItems: NavEntry[] = useMemo(() => [
     { href: '/chat', label: 'Чаты', icon: <MessageSquare size={20} /> },
     { href: '/knowledge', label: 'База знаний', icon: <BookOpen size={20} /> },
     { href: '/tms', label: 'Тестирование', icon: <ClipboardCheck size={20} /> },
@@ -84,29 +150,132 @@ export const RootSidebar: React.FC = () => {
     { href: '/data-tools', label: 'Инструменты данных', icon: <Database size={20} /> },
     { href: '/schedule', label: 'Расписание', icon: <Clock size={20} /> },
     { href: '/models', label: 'Модели', icon: <Brain size={20} /> },
-    { href: '/agentops/observability', label: 'Наблюдаемость', icon: <Activity size={20} /> },
+    {
+      id: 'agentops',
+      label: 'AgentOps',
+      icon: <ShieldCheck size={20} />,
+      children: [
+        { href: '/agentops/agents/evaluation', label: 'Оценка агентов', icon: <Bot size={18} /> },
+        { href: '/agentops/evaluation-models', label: 'Модели оценки', icon: <ShieldCheck size={18} /> },
+        { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },
+        { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
+        { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/source-health', label: 'Здоровье источников', icon: <DatabaseZap size={18} /> },
+      ],
+    },
     { href: '/integrations', label: 'Интеграции', icon: <Plug size={20} /> },
     { href: '/agents', label: 'Агенты', icon: <Shapes size={20} /> },
     { href: '/pipelines', label: 'Пайплайны', icon: <GitBranch size={20} /> },
     { href: '/agent-history', label: 'История запусков', icon: <History size={20} /> },
     { href: '/prompts', label: 'Промпты', icon: <Terminal size={20} /> },
     { href: '/settings', label: 'Настройки', icon: <Settings size={20} /> },
-  ];
+  ], []);
+
+  const leafItems = useMemo(
+    () => navItems.flatMap((item) => (isGroup(item) ? item.children : [item])),
+    [navItems]
+  );
 
   const activeNavId =
-    navItems.find((item) => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
+    leafItems.find((item) => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
 
-  const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' });
+  const activeGroupIds = useMemo(
+    () => navItems
+      .filter(isGroup)
+      .filter((group) => group.children.some((child) => child.href === activeNavId))
+      .map((group) => group.id),
+    [activeNavId, navItems]
+  );
+
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(activeGroupIds));
+
+  useEffect(() => {
+    if (activeGroupIds.length === 0) {
+      return;
+    }
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      activeGroupIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }, [activeGroupIds]);
+
+  const openGroupKey = Array.from(openGroups).sort().join('|');
+  const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' }, [openGroupKey]);
+
+  const toggleGroup = (groupId: string) => {
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  };
+
+  const getKeyboardNavButtons = useCallback(() => {
+    const nav = navRef.current;
+    if (!nav) {
+      return [];
+    }
+
+    return Array.from(nav.querySelectorAll<HTMLButtonElement>('[data-sidebar-nav-item="true"]:not(:disabled)'))
+      .filter((button) => button.dataset.sidebarNavHidden !== 'true');
+  }, []);
+
+  const handleNavKeyDown = useCallback((event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+      return;
+    }
+
+    const nav = navRef.current;
+    const target = event.target as Node | null;
+    if (!nav || !target || !nav.contains(target)) {
+      return;
+    }
+
+    const buttons = getKeyboardNavButtons();
+    if (buttons.length === 0) {
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    const currentIndex = buttons.findIndex((button) => button === activeElement || button.contains(activeElement));
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
+    const nextIndex = currentIndex === -1
+      ? (direction === 1 ? 0 : buttons.length - 1)
+      : (currentIndex + direction + buttons.length) % buttons.length;
+    const nextButton = buttons[nextIndex];
+
+    event.preventDefault();
+    nextButton.focus({ preventScroll: true });
+    nextButton.scrollIntoView({ block: 'nearest' });
+  }, [getKeyboardNavButtons]);
 
   return (
     <aside className={styles.rootSidebar}>
       <SidebarHeader />
       <nav className={styles.nav}>
         <ScrollOverlay className={styles.navScroll}>
-          <ul ref={navRef} className={styles.navList}>
+          <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
             <div className={styles.highlight} style={highlightStyle} />
             {navItems.map((item) => (
-              <NavItem key={item.href} href={item.href} label={item.label} icon={item.icon} isActive={activeNavId === item.href} />
+              isGroup(item) ? (
+                <NavGroupItem
+                  key={item.id}
+                  group={item}
+                  isActive={activeGroupIds.includes(item.id)}
+                  isOpen={openGroups.has(item.id)}
+                  isCollapsed={isCollapsed}
+                  activeNavId={activeNavId}
+                  onToggle={() => toggleGroup(item.id)}
+                />
+              ) : (
+                <NavItem key={item.href} {...item} isActive={activeNavId === item.href} />
+              )
             ))}
           </ul>
         </ScrollOverlay>
@@ -118,4 +287,3 @@ export const RootSidebar: React.FC = () => {
     </aside>
   );
 };
-

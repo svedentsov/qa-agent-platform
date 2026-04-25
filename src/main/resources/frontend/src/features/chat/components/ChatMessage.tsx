@@ -1,4 +1,5 @@
 import React, { FC, memo, useMemo } from 'react';
+import { FileText } from 'lucide-react';
 import { Message } from '../../../types';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useStreamingStore } from '../../../state/streamingStore';
@@ -13,6 +14,7 @@ import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { ValidationBadge } from './ValidationBadge';
 import { GenerationMetrics } from './GenerationMetrics';
 import { useMessageActions } from '../hooks/useMessageActions';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './ChatMessage.module.css';
 
 export interface ChatMessageProps {
@@ -49,6 +51,32 @@ const MessageMeta: FC<{ message: Message, showMetrics: boolean, isEditing: boole
                 <GenerationMetrics stats={message.generationStats} />
             )}
         </>
+    );
+};
+
+const PromptUsageBadges: FC<{ message: Message }> = ({ message }) => {
+    const { navigate } = useRouter();
+    if (message.type !== 'user' || !message.promptUsages?.length) return null;
+
+    return (
+        <div className={styles.promptUsageRow}>
+            {message.promptUsages.map((usage, index) => (
+                <a
+                    key={`${usage.promptId}-${index}`}
+                    className={styles.promptUsageBadge}
+                    href={`/prompts?promptId=${usage.promptId}`}
+                    aria-label={`Открыть промпт ${usage.promptName || usage.promptId}`}
+                    title={usage.renderedContentHash ? `hash: ${usage.renderedContentHash}` : undefined}
+                    onClick={(event) => {
+                        event.preventDefault();
+                        navigate(`/prompts?promptId=${usage.promptId}`);
+                    }}
+                >
+                    <FileText size={13} />
+                    <span>{usage.promptName || usage.promptId}</span>
+                </a>
+            ))}
+        </div>
     );
 };
 
@@ -97,6 +125,7 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
                 onViewSource={setViewingSource}
               />
           )}
+          <PromptUsageBadges message={effectiveMessage} />
           <MessageMeta message={effectiveMessage} showMetrics={showGenerationMetrics} isEditing={isEditing} />
           {!isEditing && !isUser && (
               <Sources message={effectiveMessage} onViewSource={setViewingSource} />

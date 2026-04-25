@@ -1,26 +1,37 @@
 /* System Metrics Widget Styles */
 
+.metricsWidgetRoot {
+    position: relative;
+    width: 100%;
+}
+
 .widget {
+    position: absolute;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: calc(100% + 0.25rem);
+    z-index: 20;
     padding: 0.75rem;
-    margin: 0 0.5rem 0.5rem 0.5rem;
+    margin: 0;
     background-color: hsl(var(--card));
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
     font-size: 0.75rem;
     max-height: 200px;
     opacity: 1;
-    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
+    overflow: hidden;
+    transform: translateY(0) scale(1);
+    transform-origin: bottom center;
+    visibility: visible;
+    box-shadow: 0 10px 24px hsl(var(--foreground) / 0.12);
+    transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out, visibility 0.2s ease-in-out;
 }
 
-.widgetCollapsed {
-    padding: 0.25rem;
-    margin: 0 0.5rem;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    max-height: 40px;
-    opacity: 1;
-    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
+.widgetHidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px) scale(0.98);
+    visibility: hidden;
 }
 
 .collapseButtonContainer {
@@ -178,15 +189,13 @@
 
 /* Collapsed sidebar styles - плавная анимация вместо display: none */
 :global(html.sidebar-collapsed) .widget {
-    max-height: 0;
     opacity: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    transition: max-height 0.2s ease-in-out, opacity 0.2s ease-in-out, margin 0.2s ease-in-out, padding 0.2s ease-in-out;
+    pointer-events: none;
+    transform: translateY(4px) scale(0.98);
+    visibility: hidden;
 }
 
-:global(html.sidebar-collapsed) .widgetCollapsed,
+:global(html.sidebar-collapsed) .metricsWidgetRoot,
 :global(html.sidebar-collapsed) .collapseButtonContainer {
     max-height: 0;
     opacity: 0;

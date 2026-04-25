@@ -17,6 +17,7 @@ const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   validationReport: dto.validationReport,
   generationStats: dto.generationStats,
   attachments: dto.attachments,
+  promptUsages: dto.promptUsages,
   isStreaming: false,
 });
 

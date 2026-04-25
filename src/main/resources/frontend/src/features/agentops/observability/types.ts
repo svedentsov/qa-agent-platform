@@ -1,13 +1,6 @@
 export type ObservabilityGranularity = 'hour' | 'day' | 'week';
-export type ObservabilityExportFormat = 'csv' | 'json' | 'xlsx' | 'pdf';
 
 export type DashboardWidgetKey = 'kpi' | 'trends' | 'groupsModels' | 'runs';
-
-export interface DashboardLayoutConfig {
-  mainSectionOrder: DashboardWidgetKey[];
-  hiddenSections: DashboardWidgetKey[];
-  showSidebar: boolean;
-}
 
 export interface ObservabilityQuery {
   start: string;
@@ -32,6 +25,8 @@ export interface KpiCardDto {
   value: number;
   formattedValue: string;
   unit: string;
+  secondaryValue?: string | null;
+  secondaryLabel?: string | null;
   deltaPercent?: number;
   deltaDirection: 'up' | 'down' | 'flat' | string;
 }
@@ -147,21 +142,4 @@ export interface CostPerformanceDashboardResponse {
   costAnomalies: CostAnomalyDto[];
   efficiencyRecommendations: EfficiencyRecommendationDto[];
   efficiencyIndex: EfficiencyIndexDto;
-}
-
-export interface ObservabilityPresetDto {
-  id: string;
-  name: string;
-  filterConfig: Record<string, unknown>;
-  layoutConfig: Record<string, unknown>;
-  isDefault: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ObservabilityPresetRequest {
-  name: string;
-  filterConfig: Record<string, unknown>;
-  layoutConfig: Record<string, unknown>;
-  isDefault?: boolean;
 }

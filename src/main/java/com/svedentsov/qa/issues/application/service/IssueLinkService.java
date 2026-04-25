@@ -6,11 +6,13 @@ import com.svedentsov.qa.issues.domain.entity.IssueLink;
 import com.svedentsov.qa.issues.domain.repository.IssueLinkRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -25,6 +27,7 @@ public class IssueLinkService {
 
     private final IssueLinkRepository linkRepository;
     private final IssueLinkMapper linkMapper;
+    private final R2dbcEntityTemplate entityTemplate;
 
     /**
      * Получить все связи для задачи.
@@ -40,8 +43,10 @@ public class IssueLinkService {
     @Transactional
     public Mono<IssueLinkDto> createLink(IssueLinkDto linkDto, String createdBy) {
         IssueLink link = linkMapper.toEntity(linkDto);
+        link.setId(UUID.randomUUID());
         link.setCreatedBy(null); // createdBy is UUID, but param is String
-        return linkRepository.save(link)
+        link.setCreatedAt(OffsetDateTime.now());
+        return entityTemplate.insert(IssueLink.class).using(link)
                 .doOnSuccess(l -> log.info("Создана связь между задачами {} и {}", l.getSourceIssueId(), l.getTargetIssueId()))
                 .map(linkMapper::toDto);
     }

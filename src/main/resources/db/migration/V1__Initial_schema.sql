@@ -3,9 +3,19 @@
 -- затем создаём таблицы и индекс для векторного поиска.
 
 -- Создаём расширение pgcrypto для генерации UUID
-CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pgcrypto') THEN
+        CREATE EXTENSION pgcrypto WITH SCHEMA public;
+    END IF;
+END $$;
 -- Создаём расширение pgvector (тип vector). IF NOT EXISTS безопасен.
-CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
+        CREATE EXTENSION vector WITH SCHEMA public;
+    END IF;
+END $$;
 
 -- Убедимся, что используем схему public
 SET search_path = public;

@@ -16,18 +16,6 @@
     min-width: 0;
 }
 
-.iconWrapper {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background-color: hsl(var(--muted));
-    color: hsl(var(--primary));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
 .nameContent {
     min-width: 0;
     display: flex;
@@ -79,8 +67,48 @@
     font-family: var(--font-family-mono);
 }
 
-.metricIcon {
-    flex-shrink: 0;
+.downloadStatus {
+    display: grid;
+    grid-template-columns: minmax(72px, 0.8fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+}
+
+.progressTrack {
+    height: 6px;
+    border-radius: 999px;
+    background-color: hsl(var(--secondary));
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    min-width: 4px;
+    border-radius: inherit;
+    background-color: hsl(var(--primary));
+    transition: width 0.2s ease;
+}
+
+.progressIndeterminate {
+    background: linear-gradient(
+        90deg,
+        hsl(var(--primary) / 0.25),
+        hsl(var(--primary)),
+        hsl(var(--primary) / 0.25)
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+}
+
+.progressText {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .actionBtn {
@@ -110,4 +138,13 @@
 .deleteBtn:hover:not(:disabled) {
     background-color: hsl(var(--destructive) / 0.1);
     color: hsl(var(--destructive));
+}
+
+@keyframes shimmer {
+    from {
+        background-position: 200% 0;
+    }
+    to {
+        background-position: -200% 0;
+    }
 }

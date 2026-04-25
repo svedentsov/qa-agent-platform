@@ -13,6 +13,17 @@ interface EfficiencyRecommendationsCardProps {
   onDrillDown?: (recommendation: EfficiencyRecommendationDto) => void;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  model_switch: 'Смена модели',
+  prompt_optimization: 'Оптимизация промпта',
+  caching: 'Кэширование',
+  routing: 'Маршрутизация',
+  retry_policy: 'Политика повторов',
+  budget: 'Бюджет',
+};
+
+const formatTypeLabel = (value: string): string => TYPE_LABELS[value.toLowerCase()] ?? value;
+
 export const EfficiencyRecommendationsCard: React.FC<EfficiencyRecommendationsCardProps> = ({
   recommendations,
   isLoading = false,
@@ -75,7 +86,7 @@ export const EfficiencyRecommendationsCard: React.FC<EfficiencyRecommendationsCa
                 <div className={styles.insightTitle}>{recommendation.title}</div>
                 <div className={styles.insightMeta}>{recommendation.description}</div>
                 <div className={styles.insightValueRow}>
-                  <span className={styles.recommendationType}>{recommendation.type}</span>
+                  <span className={styles.recommendationType}>{formatTypeLabel(recommendation.type)}</span>
                   <strong>
                     {recommendation.estimatedSavingsUsd
                       ? `${formatCurrency(recommendation.estimatedSavingsUsd)} (${formatPercent(recommendation.impactPercent ?? 0)})`

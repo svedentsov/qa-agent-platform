@@ -226,7 +226,7 @@ CREATE INDEX IF NOT EXISTS idx_test_cases_priority ON test_cases (priority);
 CREATE INDEX IF NOT EXISTS idx_test_cases_checklist ON test_cases (checklist_draft_id);
 
 -- Индекс для векторного поиска (pgvector)
-CREATE INDEX IF NOT EXISTS idx_test_cases_embedding ON test_cases USING ivfflat (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS idx_test_cases_embedding ON test_cases USING HNSW (embedding vector_cosine_ops);
 
 -- -----------------------------------------------------
 -- История ревью и комментариев

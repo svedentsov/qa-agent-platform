@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.boot.autoconfigure.r2dbc.R2dbcProperties;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
@@ -42,6 +43,7 @@ public class SystemSettingsService {
     private final AccessibilityScannerProperties accessibilityProperties;
 
     private final OllamaApi ollamaApi;
+    private final Environment environment;
 
     public Mono<Map<String, Object>> getAllSettings() {
         return settingsRepository.findAll()
@@ -62,6 +64,8 @@ public class SystemSettingsService {
                     merged.put("app.rag.retrieval.hybrid.vector-search.similarity-threshold", String.valueOf(retrievalProperties.hybrid().vectorSearch().similarityThreshold()));
                     merged.put("app.rag.retrieval.hybrid.alpha", "0.7");
                     merged.put("app.context.max-tokens", String.valueOf(appProperties.context().maxTokens()));
+                    merged.put("spring.ai.ollama.chat.options.num-ctx",
+                            environment.getProperty("spring.ai.ollama.chat.options.num-ctx", "4096"));
                     merged.put("app.reranking.enabled", String.valueOf(rerankingProperties.enabled()));
 
                     if (r2dbcProperties.getUrl() != null) {

@@ -42,6 +42,7 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../static/assets'),
     emptyOutDir: true,
     manifest: true,
+    chunkSizeWarningLimit: 2500,
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, './src/main.tsx'),
@@ -49,7 +50,22 @@ export default defineConfig({
       output: {
         entryFileNames: `[name].js`,
         chunkFileNames: `[name].js`,
-        assetFileNames: `[name].[ext]`
+        assetFileNames: `[name].[ext]`,
+        manualChunks(id) {
+          if (!id.includes('node_modules')) {
+            return undefined;
+          }
+          if (id.includes('react') || id.includes('@tanstack')) {
+            return 'vendor-react';
+          }
+          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('lucide-react') || id.includes('react-icons')) {
+            return 'vendor-icons';
+          }
+          return undefined;
+        }
       }
     },
   }

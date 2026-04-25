@@ -19,8 +19,7 @@ export const SystemMetricsWidget: React.FC = () => {
             const data = await api.getSystemMetrics();
             setMetrics(data);
             setError(false);
-        } catch (e) {
-            console.error('Failed to fetch system metrics:', e);
+        } catch {
             setError(true);
         }
     }, []);
@@ -56,31 +55,14 @@ export const SystemMetricsWidget: React.FC = () => {
         });
     }, []);
 
-    // Collapsed state - show only the three dots icon without border
-    if (isCollapsed) {
-        return (
-            <div className={styles.widgetCollapsed}>
-                <button 
-                    className={styles.collapseButton}
-                    onClick={toggleCollapse}
-                    title="Развернуть"
-                >
-                    <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
-                        <circle cx="4" cy="6" r="2" />
-                        <circle cx="10" cy="6" r="2" />
-                        <circle cx="16" cy="6" r="2" />
-                    </svg>
-                </button>
-            </div>
-        );
-    }
-
     const renderCollapseButton = (hasError: boolean = false) => (
         <div className={styles.collapseButtonContainer}>
             <button 
                 className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
                 onClick={toggleCollapse}
-                title={hasError ? "Нет связи с сервером" : "Свернуть"}
+                title={hasError ? "Нет связи с сервером" : isCollapsed ? "Развернуть" : "Свернуть"}
+                aria-controls="system-metrics-panel"
+                aria-expanded={!isCollapsed}
             >
                 <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
                     <circle cx="4" cy="6" r="2" className={hasError ? styles.dot1 : ''} />
@@ -93,29 +75,29 @@ export const SystemMetricsWidget: React.FC = () => {
 
     if (error && !metrics) {
         return (
-            <>
-                <div className={styles.widget}>
+            <div className={styles.metricsWidgetRoot}>
+                <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                     <div className={styles.error}>Нет данных</div>
                 </div>
                 {renderCollapseButton(true)}
-            </>
+            </div>
         );
     }
 
     if (!metrics) {
         return (
-            <>
-                <div className={styles.widget}>
+            <div className={styles.metricsWidgetRoot}>
+                <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                     <div className={styles.loading}>Загрузка...</div>
                 </div>
                 {renderCollapseButton(false)}
-            </>
+            </div>
         );
     }
 
     return (
-        <>
-            <div className={styles.widget}>
+        <div className={styles.metricsWidgetRoot}>
+            <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                 <div className={styles.metricRow}>
                     <div className={styles.metricContent}>
                         <div className={styles.metricHeader}>
@@ -172,6 +154,6 @@ export const SystemMetricsWidget: React.FC = () => {
                 )}
             </div>
             {renderCollapseButton(error)}
-        </>
+        </div>
     );
 };

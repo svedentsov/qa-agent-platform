@@ -15,6 +15,7 @@ import { TypeFilter, DateFilter } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
+import { AttachToCollectionModal } from '../components/AttachToCollectionModal';
 
 import { CollectionListSidebar } from '../components/CollectionListSidebar';
 import { CollectionPanel } from '../components/CollectionPanel';
@@ -51,6 +52,8 @@ export const KnowledgeBasePage: FC = () => {
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
     const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
     const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
+    const [isAttachToCollectionModalOpen, setIsAttachToCollectionModalOpen] = useState(false);
+    const [attachToCollectionItem, setAttachToCollectionItem] = useState<UnifiedItem | null>(null);
     const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
 
     const {
@@ -89,7 +92,7 @@ export const KnowledgeBasePage: FC = () => {
 
     // Drag and drop
     const { isDragging: isDragActive, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragAndDrop({
-        onDropFiles: uploadFilesAsync
+        onDropFiles: (files) => uploadFilesAsync(files, selectedCollectionId)
     });
 
     // Sync drag state with store
@@ -101,10 +104,10 @@ export const KnowledgeBasePage: FC = () => {
     // File input handler
     const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
-            uploadFilesAsync(Array.from(e.target.files));
+            uploadFilesAsync(Array.from(e.target.files), selectedCollectionId);
             e.target.value = '';
         }
-    }, [uploadFilesAsync]);
+    }, [uploadFilesAsync, selectedCollectionId]);
 
     // View handler - открывает редактор для файлов и страниц
     const handleView = useCallback((item: UnifiedItem) => {
@@ -179,6 +182,11 @@ export const KnowledgeBasePage: FC = () => {
     }, []);
 
     // Edit handler - открывает редактор для страниц и файлов
+    const handleAttachToCollection = useCallback((item: UnifiedItem) => {
+        setAttachToCollectionItem(item);
+        setIsAttachToCollectionModalOpen(true);
+    }, []);
+
     const handleEdit = useCallback((item: UnifiedItem) => {
         if (item.type === 'page') {
             navigate(`/knowledge/${item.id}/edit`);
@@ -359,6 +367,7 @@ export const KnowledgeBasePage: FC = () => {
                             onEdit={handleEdit}
                             onGenerateTests={handleGenerateTests}
                             onLinkToProject={handleLinkToProject}
+                            onAttachToCollection={handleAttachToCollection}
                         />
 
                         <GenerateTestsModal
@@ -374,6 +383,16 @@ export const KnowledgeBasePage: FC = () => {
                             onLinked={() => {
                                 setLinkToProjectItem(null);
                             }}
+                        />
+
+                        <AttachToCollectionModal
+                            isOpen={isAttachToCollectionModalOpen}
+                            onClose={() => {
+                                setIsAttachToCollectionModalOpen(false);
+                                setAttachToCollectionItem(null);
+                            }}
+                            item={attachToCollectionItem}
+                            defaultCollectionId={selectedCollectionId}
                         />
 
                         {totalPages > 1 && (

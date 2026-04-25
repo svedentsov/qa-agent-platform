@@ -1,0 +1,86 @@
+.dialogBody {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.promptName {
+    margin: 0;
+    color: hsl(var(--foreground));
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.promptDescription {
+    margin: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.fields {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.labelRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.label {
+    color: hsl(var(--foreground));
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.required {
+    color: hsl(var(--destructive));
+}
+
+.hint {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+}
+
+.preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.previewText {
+    max-height: 180px;
+    overflow: auto;
+    padding: 0.75rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 6px;
+    background: hsl(var(--muted) / 0.35);
+    color: hsl(var(--foreground));
+    font-family: Consolas, Monaco, monospace;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}

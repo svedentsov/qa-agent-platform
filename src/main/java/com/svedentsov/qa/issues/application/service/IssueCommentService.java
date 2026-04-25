@@ -8,6 +8,7 @@ import com.svedentsov.qa.issues.domain.repository.IssueRepository;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -27,6 +28,7 @@ public class IssueCommentService {
     private final IssueCommentRepository commentRepository;
     private final IssueRepository issueRepository;
     private final IssueCommentMapper mapper;
+    private final R2dbcEntityTemplate entityTemplate;
 
     public Flux<IssueCommentDto> getCommentsByIssue(UUID issueId) {
         return commentRepository.findAllByIssueIdOrderByCreatedAtDesc(issueId)
@@ -42,13 +44,16 @@ public class IssueCommentService {
                     }
 
                     IssueComment comment = IssueComment.builder()
+                            .id(UUID.randomUUID())
                             .issueId(issueId)
                             .content(content)
                             .authorId(null) // authorId is UUID, controller passes String
+                            .authorType("HUMAN")
                             .createdAt(OffsetDateTime.now())
+                            .updatedAt(OffsetDateTime.now())
                             .build();
 
-                    return commentRepository.save(comment);
+                    return entityTemplate.insert(IssueComment.class).using(comment);
                 })
                 .map(mapper::toCommentDto)
                 .doOnSuccess(comment -> log.info("Добавлен комментарий к задаче {} от {}", issueId, createdBy));
@@ -60,7 +65,7 @@ public class IssueCommentService {
                 .switchIfEmpty(Mono.error(new NotFoundException("Комментарий не найден: " + commentId)))
                 .flatMap(comment -> {
                     comment.setContent(content);
-                    // IssueComment entity doesn't have updatedBy and updatedAt fields
+                    comment.setUpdatedAt(OffsetDateTime.now());
                     return commentRepository.save(comment);
                 })
                 .map(mapper::toCommentDto);

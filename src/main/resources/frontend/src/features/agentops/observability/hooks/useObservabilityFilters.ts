@@ -30,6 +30,9 @@ export const parseCompareMode = (value: string | null): CompareMode =>
 export const parseGranularity = (value: string | null): ObservabilityGranularity =>
   value === 'hour' || value === 'week' || value === 'day' ? value : 'day';
 
+export const isValidProjectId = (value: string): boolean =>
+  !value.trim() || /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.trim());
+
 export const parseStateFromSearch = (search?: string): ObservabilityFiltersState => {
   const params = new URLSearchParams(search ?? '');
   return {
@@ -106,7 +109,7 @@ export const buildQueryFromFiltersState = (state: ObservabilityFiltersState): Ob
   const projectId = state.projectId.trim();
   const agentGroup = state.agentGroup.trim();
   const model = state.model.trim();
-  if (projectId) {
+  if (projectId && isValidProjectId(projectId)) {
     response.projectId = projectId;
   }
   if (agentGroup) {

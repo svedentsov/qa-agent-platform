@@ -7,6 +7,7 @@ import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.evaluation.model.ValidationReport;
 import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.optimization.model.TrustScoreReport;
+import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -35,7 +36,8 @@ public record ChatMessageDto(
         TrustScoreReport trustScoreReport,
         ValidationReport validationReport,
         GenerationStatsDto generationStats,
-        List<Map<String, String>> attachments
+        List<Map<String, String>> attachments,
+        List<PromptUsageDto> promptUsages
 ) {
     @Schema(description = "Метрики генерации ответа")
     public record GenerationStatsDto(
@@ -93,7 +95,8 @@ public record ChatMessageDto(
                 trustReport,
                 validationReport,
                 stats,
-                entity.getAttachments()
+                entity.getAttachments(),
+                entity.getPromptUsages()
         );
     }
 }

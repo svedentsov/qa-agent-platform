@@ -47,7 +47,7 @@
 
 .scrollableContent::-webkit-scrollbar-thumb {
   background: transparent;
-  border-radius: 4px;
+  border-radius: 0;
   transition: background 0.2s;
 }
 

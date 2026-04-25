@@ -35,7 +35,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const setScrollPosition = useScrollPositionStore(s => s.setScrollPosition);
     const getScrollPosition = useScrollPositionStore(s => s.getScrollPosition);
 
-    const containerRef = scrollManager.containerRef;
+    const { containerRef, scrollToBottom } = scrollManager;
     const prevSessionIdRef = useRef<string>(sessionId);
 
     useEffect(() => {
@@ -58,10 +58,10 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
         if (saved !== undefined) {
             container.scrollTop = saved;
         } else {
-            scrollManager.scrollToBottom('auto');
+            scrollToBottom('auto');
         }
 
-    }, [sessionId, messagesLoading, containerRef, getScrollPosition, setScrollPosition, scrollManager]);
+    }, [sessionId, messagesLoading, containerRef, getScrollPosition, setScrollPosition, scrollToBottom]);
 
     useEffect(() => {
         return () => {
@@ -114,8 +114,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             messagesEndRef: scrollManager.messagesEndRef
         },
         ui: {
-            showScrollButton: scrollManager.showScrollButton,
-            showTopBorder: scrollManager.showTopBorder
+            showScrollButton: scrollManager.showScrollButton
         }
     };
 };

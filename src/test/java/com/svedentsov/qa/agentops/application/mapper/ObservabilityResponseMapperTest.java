@@ -20,6 +20,58 @@ class ObservabilityResponseMapperTest {
     private final ObservabilityResponseMapper mapper = new ObservabilityResponseMapper();
 
     @Test
+    void buildKpisShouldExposeSecondaryValuesAndCompareDelta() {
+        AgentMetricsSummary summary = AgentMetricsSummary.builder()
+                .totalExecutions(10)
+                .successfulExecutions(9)
+                .failedExecutions(1)
+                .avgDurationMs(1200.0)
+                .successRate(90.0)
+                .build();
+        CostMetricsDto current = CostMetricsDto.builder()
+                .totalCostUsd(12.0)
+                .avgCostPerExecution(1.2)
+                .executionCount(10)
+                .totalTokens(3000)
+                .inputTokens(2000)
+                .outputTokens(1000)
+                .inputCostPer1k(0.001)
+                .outputCostPer1k(0.003)
+                .build();
+        AgentMetricsSummary compareSummary = AgentMetricsSummary.builder()
+                .totalExecutions(8)
+                .successfulExecutions(7)
+                .failedExecutions(1)
+                .avgDurationMs(1000.0)
+                .successRate(87.5)
+                .build();
+        CostMetricsDto compare = CostMetricsDto.builder()
+                .totalCostUsd(10.0)
+                .avgCostPerExecution(1.25)
+                .totalTokens(2500)
+                .inputTokens(1800)
+                .outputTokens(700)
+                .build();
+
+        List<CostPerformanceDashboardResponse.KpiCardDto> kpis =
+                mapper.buildKpis(summary, current, compareSummary, compare);
+
+        CostPerformanceDashboardResponse.KpiCardDto totalCost = kpis.stream()
+                .filter(kpi -> "total_cost".equals(kpi.key()))
+                .findFirst()
+                .orElseThrow();
+        CostPerformanceDashboardResponse.KpiCardDto avgCost = kpis.stream()
+                .filter(kpi -> "avg_cost".equals(kpi.key()))
+                .findFirst()
+                .orElseThrow();
+
+        assertEquals("10 запусков", totalCost.secondaryValue());
+        assertEquals("3.0K токенов", avgCost.secondaryValue());
+        assertNotNull(totalCost.deltaPercent());
+        assertNotNull(avgCost.deltaPercent());
+    }
+
+    @Test
     void buildEfficiencyIndexShouldHandleZeroCompareCostWithoutNpe() {
         AgentMetricsSummary summary = AgentMetricsSummary.builder()
                 .avgDurationMs(1200.0)

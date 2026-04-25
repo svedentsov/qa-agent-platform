@@ -47,7 +47,11 @@ public record UniversalRequest(
         List<UUID> fileIds,
 
         @Schema(description = "Опциональный список ID страниц базы знаний")
-        List<UUID> knowledgePageIds
+        List<UUID> knowledgePageIds,
+
+        @Schema(description = "Prompts applied to the user chat message")
+        @Valid
+        List<PromptUsageDto> promptUsages
 ) {
 
     public AgentContext toAgentContext() {
@@ -60,6 +64,7 @@ public record UniversalRequest(
         if (openApiSource != null) payload.put("source", openApiSource);
         if (fileIds != null) payload.put("fileIds", fileIds);
         if (knowledgePageIds != null) payload.put("knowledgePageIds", knowledgePageIds);
+        if (promptUsages != null) payload.put("promptUsages", promptUsages);
         return new AgentContext(payload);
     }
 
@@ -73,11 +78,11 @@ public record UniversalRequest(
     public RagQueryRequest toRagQueryRequest() {
         Integer topK = (this.ragOptions != null) ? this.ragOptions.topK() : null;
         Double similarityThreshold = (this.ragOptions != null) ? this.ragOptions.similarityThreshold() : null;
-        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds);
+        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds, this.promptUsages);
     }
 
     public ChatRequest toChatRequest() {
-        return new ChatRequest(this.query, this.sessionId, this.parentMessageId);
+        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages);
     }
 
     public CodeGenerationRequest toCodeGenerationRequest() {

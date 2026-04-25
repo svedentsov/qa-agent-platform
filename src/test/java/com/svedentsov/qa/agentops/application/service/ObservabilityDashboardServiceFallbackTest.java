@@ -127,13 +127,17 @@ class ObservabilityDashboardServiceFallbackTest {
         CostPerformanceQuery query = CostPerformanceQuery.builder()
                 .start(Instant.parse("2026-04-22T00:00:00Z"))
                 .end(Instant.parse("2026-04-24T00:00:00Z"))
-                .granularity("day")
+                .granularity("hour")
                 .build();
 
         CostPerformanceDashboardResponse response = service.getCostPerformanceDashboard(query).block();
 
         assertTrue(response.kpis().stream().anyMatch(k -> "total_tokens".equals(k.key()) && k.value() > 0));
         assertFalse(response.costTrend().isEmpty());
+        assertTrue(response.costTrend().stream()
+                .anyMatch(point -> Instant.parse("2026-04-23T10:00:00Z").equals(point.timestamp())));
+        assertTrue(response.costTrend().stream()
+                .anyMatch(point -> Instant.parse("2026-04-23T11:00:00Z").equals(point.timestamp())));
         assertFalse(response.agentGroupCost().isEmpty());
         assertFalse(response.agentGroupCostTrend().isEmpty());
         assertFalse(response.modelComparison().isEmpty());

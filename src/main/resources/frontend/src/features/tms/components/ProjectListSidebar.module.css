@@ -21,9 +21,7 @@
 
 .sidebar::-webkit-scrollbar-thumb {
     background: hsl(var(--muted-foreground) / 0.2);
-    border-radius: 3px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
+    border-radius: 0;
 }
 
 .sidebar:hover::-webkit-scrollbar-thumb {

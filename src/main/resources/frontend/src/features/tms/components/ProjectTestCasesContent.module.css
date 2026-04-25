@@ -717,7 +717,7 @@
     color: hsl(var(--muted-foreground));
     background: hsl(var(--background));
     min-height: 40vh;
-    margin: 1rem 1.5rem 1rem;
+    margin: 16px;
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
 }

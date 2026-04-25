@@ -3,17 +3,12 @@ import { Info } from 'lucide-react';
 import {
   CostAnomalyDto,
   CostPerformanceDashboardResponse,
-  DashboardLayoutConfig,
-  DashboardWidgetKey,
   EfficiencyRecommendationDto,
-  ObservabilityExportFormat,
   ObservabilityGranularity,
-  ObservabilityPresetDto,
   RunsDrillDownFilter,
 } from '../types';
 import { CompareMode, PeriodPreset } from '../hooks/useObservabilityFilters';
 import { DashboardToolbar } from '../components/molecules/DashboardToolbar';
-import { LayoutEditor } from '../components/molecules/LayoutEditor';
 import { ObservabilityFiltersBar } from '../components/molecules/ObservabilityFiltersBar';
 import { KpiSection } from '../components/organisms/KpiSection';
 import { TrendsSection } from '../components/organisms/TrendsSection';
@@ -26,11 +21,6 @@ interface ObservabilityDashboardTemplateProps {
   dashboard: CostPerformanceDashboardResponse;
   periodLabel: string;
   freshnessLabel: string;
-  exportFormat: ObservabilityExportFormat;
-  presets: ObservabilityPresetDto[];
-  activePresetId?: string | null;
-  layoutConfig: DashboardLayoutConfig;
-  isLayoutEditorOpen: boolean;
   periodPreset: PeriodPreset;
   customStartDate: string;
   customEndDate: string;
@@ -44,16 +34,6 @@ interface ObservabilityDashboardTemplateProps {
   widgetsErrorMessage?: string | null;
   runsFilter?: RunsDrillDownFilter | null;
   onRefresh: () => void;
-  onExport: () => void;
-  onSavePreset: () => void;
-  onDeletePreset: () => void;
-  onExportFormatChange: (format: ObservabilityExportFormat) => void;
-  onPresetChange: (presetId: string) => void;
-  onOpenLayoutEditor: () => void;
-  onCloseLayoutEditor: () => void;
-  onMoveLayoutWidget: (widgetKey: DashboardWidgetKey, direction: 'up' | 'down') => void;
-  onToggleLayoutWidget: (widgetKey: DashboardWidgetKey) => void;
-  onToggleSidebar: () => void;
   onRetryWidgets?: () => void;
   onPeriodPresetChange: (value: PeriodPreset) => void;
   onCustomStartDateChange: (value: string) => void;
@@ -72,11 +52,6 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
   dashboard,
   periodLabel,
   freshnessLabel,
-  exportFormat,
-  presets,
-  activePresetId,
-  layoutConfig,
-  isLayoutEditorOpen,
   periodPreset,
   customStartDate,
   customEndDate,
@@ -90,16 +65,6 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
   widgetsErrorMessage,
   runsFilter,
   onRefresh,
-  onExport,
-  onSavePreset,
-  onDeletePreset,
-  onExportFormatChange,
-  onPresetChange,
-  onOpenLayoutEditor,
-  onCloseLayoutEditor,
-  onMoveLayoutWidget,
-  onToggleLayoutWidget,
-  onToggleSidebar,
   onRetryWidgets,
   onPeriodPresetChange,
   onCustomStartDateChange,
@@ -113,62 +78,16 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
   onAnomalyDrillDown,
   onRecommendationDrillDown,
 }) => {
-  const hiddenSections = new Set(layoutConfig.hiddenSections);
   const kpiDeltaContextLabel =
     compareMode === 'none'
       ? null
       : periodPreset === 'last7d'
-        ? 'vs пред. 7 дней'
+        ? 'к пред. 7 дням'
         : periodPreset === 'last30d'
-          ? 'vs пред. 30 дней'
+          ? 'к пред. 30 дням'
           : periodPreset === 'monthToDate'
-            ? 'vs пред. месяц'
-            : 'vs пред. период';
-
-  const renderedSections: Record<DashboardWidgetKey, React.ReactNode> = {
-    kpi: (
-      <KpiSection
-        kpis={dashboard.kpis}
-        deltaContextLabel={kpiDeltaContextLabel}
-        isLoading={widgetsLoading}
-        errorMessage={widgetsErrorMessage}
-        onRetry={onRetryWidgets}
-      />
-    ),
-    trends: (
-      <TrendsSection
-        costTrend={dashboard.costTrend}
-        latencyTrend={dashboard.latencyTrend}
-        granularity={granularity}
-        onGranularityChange={onGranularityChange}
-        isLoading={widgetsLoading}
-        errorMessage={widgetsErrorMessage}
-        onRetry={onRetryWidgets}
-      />
-    ),
-    groupsModels: (
-      <AgentGroupsAndModelsSection
-        agentGroupCost={dashboard.agentGroupCost}
-        agentGroupCostTrend={dashboard.agentGroupCostTrend ?? []}
-        modelComparison={dashboard.modelComparison}
-        granularity={granularity}
-        onGranularityChange={onGranularityChange}
-        isLoading={widgetsLoading}
-        errorMessage={widgetsErrorMessage}
-        onRetry={onRetryWidgets}
-      />
-    ),
-    runs: (
-      <RunsTableSection
-        runs={dashboard.runs}
-        isLoading={widgetsLoading}
-        errorMessage={widgetsErrorMessage}
-        filter={runsFilter}
-        onClearFilter={onClearRunsFilter}
-        onRetry={onRetryWidgets}
-      />
-    ),
-  };
+            ? 'к пред. месяцу'
+            : 'к пред. периоду';
 
   return (
     <div className={styles.page}>
@@ -180,31 +99,11 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
           </span>
         </h1>
         <DashboardToolbar
-          periodLabel={periodLabel}
           freshnessLabel={freshnessLabel}
-          exportFormat={exportFormat}
-          presets={presets}
-          activePresetId={activePresetId}
           onRefresh={onRefresh}
-          onExport={onExport}
-          onSavePreset={onSavePreset}
-          onDeletePreset={onDeletePreset}
-          onExportFormatChange={onExportFormatChange}
-          onPresetChange={onPresetChange}
-          onOpenLayoutEditor={onOpenLayoutEditor}
           isRefreshing={isRefreshing}
         />
       </header>
-
-      {isLayoutEditorOpen ? (
-        <LayoutEditor
-          layout={layoutConfig}
-          onMove={onMoveLayoutWidget}
-          onToggleVisibility={onToggleLayoutWidget}
-          onToggleSidebar={onToggleSidebar}
-          onClose={onCloseLayoutEditor}
-        />
-      ) : null}
 
       <ObservabilityFiltersBar
         periodPreset={periodPreset}
@@ -226,27 +125,56 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
         onModelChange={onModelChange}
       />
 
-      <div className={`${styles.layout} ${layoutConfig.showSidebar ? '' : styles.layoutSingleColumn}`.trim()}>
+      <div className={styles.layout}>
         <div className={styles.mainColumn}>
-          {layoutConfig.mainSectionOrder.map((sectionKey) =>
-            hiddenSections.has(sectionKey) ? null : <React.Fragment key={sectionKey}>{renderedSections[sectionKey]}</React.Fragment>
-          )}
-        </div>
-
-        {layoutConfig.showSidebar ? (
-          <SidebarInsights
-            budget={dashboard.budget}
-            tokenCompliance={dashboard.tokenCompliance}
-            anomalies={dashboard.costAnomalies}
-            recommendations={dashboard.efficiencyRecommendations}
-            efficiencyIndex={dashboard.efficiencyIndex}
+          <KpiSection
+            kpis={dashboard.kpis}
+            deltaContextLabel={kpiDeltaContextLabel}
             isLoading={widgetsLoading}
             errorMessage={widgetsErrorMessage}
             onRetry={onRetryWidgets}
-            onAnomalyDrillDown={onAnomalyDrillDown}
-            onRecommendationDrillDown={onRecommendationDrillDown}
           />
-        ) : null}
+          <TrendsSection
+            costTrend={dashboard.costTrend}
+            latencyTrend={dashboard.latencyTrend}
+            granularity={granularity}
+            onGranularityChange={onGranularityChange}
+            isLoading={widgetsLoading}
+            errorMessage={widgetsErrorMessage}
+            onRetry={onRetryWidgets}
+          />
+          <AgentGroupsAndModelsSection
+            agentGroupCost={dashboard.agentGroupCost}
+            agentGroupCostTrend={dashboard.agentGroupCostTrend ?? []}
+            modelComparison={dashboard.modelComparison}
+            granularity={granularity}
+            onGranularityChange={onGranularityChange}
+            isLoading={widgetsLoading}
+            errorMessage={widgetsErrorMessage}
+            onRetry={onRetryWidgets}
+          />
+          <RunsTableSection
+            runs={dashboard.runs}
+            isLoading={widgetsLoading}
+            errorMessage={widgetsErrorMessage}
+            filter={runsFilter}
+            onClearFilter={onClearRunsFilter}
+            onRetry={onRetryWidgets}
+          />
+        </div>
+
+        <SidebarInsights
+          budget={dashboard.budget}
+          tokenCompliance={dashboard.tokenCompliance}
+          anomalies={dashboard.costAnomalies}
+          recommendations={dashboard.efficiencyRecommendations}
+          efficiencyIndex={dashboard.efficiencyIndex}
+          isLoading={widgetsLoading}
+          errorMessage={widgetsErrorMessage}
+          onRetry={onRetryWidgets}
+          onAnomalyDrillDown={onAnomalyDrillDown}
+          onRecommendationDrillDown={onRecommendationDrillDown}
+        />
       </div>
     </div>
   );

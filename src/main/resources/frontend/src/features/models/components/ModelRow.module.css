@@ -24,18 +24,6 @@
     overflow: hidden;
 }
 
-.iconWrapper {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--primary));
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
 .nameContent {
     display: flex;
     flex-direction: column;
@@ -57,11 +45,6 @@
     color: hsl(var(--muted-foreground));
     gap: 0.5rem;
     white-space: nowrap;
-}
-
-.cellIcon {
-    opacity: 0.7;
-    flex-shrink: 0;
 }
 
 .paramSize {

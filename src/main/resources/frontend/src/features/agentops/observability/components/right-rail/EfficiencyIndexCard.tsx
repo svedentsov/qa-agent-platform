@@ -23,6 +23,16 @@ const resolveVerdictClass = (value: string): string => {
   return styles.verdictDanger;
 };
 
+const VERDICT_LABELS: Record<string, string> = {
+  excellent: 'Отлично',
+  good: 'Хорошо',
+  warning: 'Требует внимания',
+  risk: 'Есть риск',
+  critical: 'Критично',
+};
+
+const formatVerdictLabel = (value: string): string => VERDICT_LABELS[value.toLowerCase()] ?? value;
+
 export const EfficiencyIndexCard: React.FC<EfficiencyIndexCardProps> = ({
   efficiencyIndex,
   isLoading = false,
@@ -73,7 +83,7 @@ export const EfficiencyIndexCard: React.FC<EfficiencyIndexCardProps> = ({
         </div>
         <div className={`${styles.verdict} ${resolveVerdictClass(efficiencyIndex.verdict)}`}>
           <ArrowUpCircle size={14} />
-          {efficiencyIndex.verdict}
+          {formatVerdictLabel(efficiencyIndex.verdict)}
         </div>
         <div className={styles.metricScale}>
           <div className={styles.metricScaleRow}>

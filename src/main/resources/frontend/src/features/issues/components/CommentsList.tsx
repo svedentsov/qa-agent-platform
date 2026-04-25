@@ -1,86 +1,67 @@
-import React, { useState, useEffect } from 'react';
-import { useIssuesStore } from '../store/useIssuesStore';
-import { IssueComment } from '../types';
-import { formatRelativeTime } from '../utils/formatters';
-import { User, MessageSquare, Send, Edit2, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, MessageSquare, Send, User } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { getIssueComments, createIssueComment } from '../api/issuesApi';
+import { IssueCommentDto } from '../types';
+import { formatRelativeTime } from '../utils/formatters';
 import styles from './CommentsList.module.css';
 
 interface CommentsListProps {
     issueId: string;
 }
 
-/**
- * Список комментариев к задаче с формой добавления
- */
+const getCommentAuthor = (comment: IssueCommentDto): string => {
+    return comment.createdBy || comment.authorId || 'system';
+};
+
+const getCommentDate = (comment: IssueCommentDto): string => {
+    return comment.createdAt || comment.updatedAt || new Date().toISOString();
+};
+
 export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
-    const [comments, setComments] = useState<IssueComment[]>([]);
+    const [comments, setComments] = useState<IssueCommentDto[]>([]);
     const [newComment, setNewComment] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        loadComments();
-    }, [issueId]);
-
-    const loadComments = async () => {
+    const loadComments = useCallback(async () => {
         setIsLoading(true);
+        setError(null);
         try {
-            // TODO: Вызвать API метод получения комментариев
-            await new Promise(resolve => setTimeout(resolve, 500));
-            setComments([
-                {
-                    id: '1',
-                    issueId,
-                    author: { id: '1', displayName: 'Иван Петров', avatarUrl: '' },
-                    text: 'Задача передана на проверку. Нужно проверить логику расчета.',
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString()
-                },
-                {
-                    id: '2',
-                    issueId,
-                    author: { id: '2', displayName: 'Анна Сидорова', avatarUrl: '' },
-                    text: 'Проверила, все работает корректно. Можно мерджить.',
-                    createdAt: new Date(Date.now() - 3600000).toISOString(),
-                    updatedAt: new Date(Date.now() - 3600000).toISOString()
-                }
-            ]);
-        } catch (err) {
-            toast.error('Ошибка при загрузке комментариев');
+            const data = await getIssueComments(issueId);
+            setComments(data);
+        } catch (err: any) {
+            setComments([]);
+            setError('Комментарии временно недоступны');
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [issueId]);
+
+    useEffect(() => {
+        loadComments();
+    }, [loadComments]);
 
     const handleAddComment = async () => {
-        if (!newComment.trim()) return;
+        const text = newComment.trim();
+        if (!text) return;
 
         setIsSaving(true);
         try {
-            // TODO: Вызвать API метод добавления комментария
-            await new Promise(resolve => setTimeout(resolve, 400));
-            
-            const comment: IssueComment = {
-                id: String(Date.now()),
-                issueId,
-                author: { id: 'current', displayName: 'Текущий пользователь', avatarUrl: '' },
-                text: newComment.trim(),
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-
+            const comment = await createIssueComment(issueId, text);
             setComments(prev => [comment, ...prev]);
             setNewComment('');
+            setError(null);
             toast.success('Комментарий добавлен');
-        } catch (err) {
-            toast.error('Ошибка при добавлении комментария');
+        } catch (err: any) {
+            toast.error(err.message || 'Не удалось добавить комментарий');
         } finally {
             setIsSaving(false);
         }
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent) => {
+    const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             handleAddComment();
@@ -94,15 +75,14 @@ export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
                 <h3 className={styles.title}>Комментарии ({comments.length})</h3>
             </div>
 
-            {/* Форма добавления */}
             <div className={styles.addForm}>
                 <textarea
                     className={styles.textarea}
                     value={newComment}
                     onChange={e => setNewComment(e.target.value)}
-                    onKeyDown={handleKeyPress}
+                    onKeyDown={handleKeyDown}
                     placeholder="Напишите комментарий..."
-                    rows={2}
+                    rows={3}
                     disabled={isSaving}
                 />
                 <button
@@ -111,19 +91,24 @@ export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
                     disabled={!newComment.trim() || isSaving}
                 >
                     <Send size={16} />
-                    <span>Отправить</span>
+                    <span>{isSaving ? 'Отправка...' : 'Отправить'}</span>
                 </button>
             </div>
 
-            {/* Список комментариев */}
+            {error && (
+                <div className={styles.errorState}>
+                    <AlertCircle size={18} />
+                    <span>{error}</span>
+                </div>
+            )}
+
             <div className={styles.list}>
                 {isLoading ? (
                     <div className={styles.loading}>Загрузка комментариев...</div>
-                ) : comments.length === 0 ? (
+                ) : comments.length === 0 && !error ? (
                     <div className={styles.emptyState}>
                         <MessageSquare size={32} />
-                        <p>Пока нет комментариев</p>
-                        <p className={styles.hint}>Будьте первым, кто оставит комментарий</p>
+                        <p>Комментариев пока нет</p>
                     </div>
                 ) : (
                     comments.map(comment => (
@@ -133,20 +118,12 @@ export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
                                     <User size={16} />
                                 </div>
                                 <div className={styles.authorInfo}>
-                                    <span className={styles.authorName}>{comment.author.displayName}</span>
-                                    <span className={styles.date}>{formatRelativeTime(comment.createdAt)}</span>
-                                </div>
-                                <div className={styles.commentActions}>
-                                    <button className={styles.actionButton} title="Редактировать">
-                                        <Edit2 size={14} />
-                                    </button>
-                                    <button className={styles.actionButton} title="Удалить">
-                                        <Trash2 size={14} />
-                                    </button>
+                                    <span className={styles.authorName}>{getCommentAuthor(comment)}</span>
+                                    <span className={styles.date}>{formatRelativeTime(getCommentDate(comment))}</span>
                                 </div>
                             </div>
                             <div className={styles.commentText}>
-                                {comment.text}
+                                {comment.content}
                             </div>
                         </div>
                     ))

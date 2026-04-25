@@ -13,6 +13,7 @@ export interface ColumnDef<T = unknown> {
   visible: boolean;
   order: number;
   align?: 'left' | 'center' | 'right';
+  hideSortIcon?: boolean;
   render?: (item: T, column: ColumnDef<T>) => React.ReactNode;
   renderHeader?: (column: ColumnDef<T>) => React.ReactNode;
 }
@@ -54,6 +55,7 @@ export interface TableHeaderCellProps {
   desc?: boolean;
   className?: string;
   isFirst?: boolean;
+  hideSortIcon?: boolean;
   onSort?: () => void;
 }
 

@@ -36,7 +36,7 @@ public class RagApplicationService {
                 .flatMap(session -> semanticCacheService.findCachedAnswer(request.query())
                         .flatMap(cached -> dialogManager.saveTurn(
                                         session, request.query(), cached.answer(), taskId, "FROM_CACHE",
-                                        request.parentMessageId(), request.fileIds(), request.knowledgePageIds())
+                                        request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages())
                                 .thenReturn(new RagQueryResponse(cached.answer(), cached.sourceCitations(), session.getSessionId(), cached.queryFormationHistory(), "FROM_CACHE", null, null, null, null, null)))
                         .switchIfEmpty(Mono.defer(() -> chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                                 .flatMap(history -> {
@@ -47,7 +47,7 @@ public class RagApplicationService {
                                                     session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds())
                                             .flatMap(ragAnswer -> dialogManager.saveTurn(
                                                             session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt(),
-                                                            request.parentMessageId(), request.fileIds(), request.knowledgePageIds())
+                                                            request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages())
                                                     .then(Mono.fromRunnable(() -> semanticCacheService.cacheResponse(request.query(), ragAnswer).subscribeOn(Schedulers.boundedElastic()).subscribe()))
                                                     .thenReturn(new RagQueryResponse(ragAnswer.answer(), ragAnswer.sourceCitations(), session.getSessionId(), ragAnswer.queryFormationHistory(), ragAnswer.finalPrompt(), ragAnswer.trustScoreReport(), ragAnswer.validationReport(), ragAnswer.totalTokens(), ragAnswer.durationMs(), ragAnswer.modelName())));
                                 }))));
@@ -60,7 +60,7 @@ public class RagApplicationService {
                                 Flux.just(new StreamingResponsePart.Content(cached.answer())),
                                 Flux.just(new StreamingResponsePart.Sources(cached.sourceCitations(), List.of(), "FROM_CACHE")),
                                 Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
-                        ).doOnComplete(() -> dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE", request.parentMessageId(), request.fileIds(), request.knowledgePageIds()).subscribe()))
+                        ).doOnComplete(() -> dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE", request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).subscribe()))
                         .switchIfEmpty(Flux.defer(() -> {
                             final StringBuilder fullRes = new StringBuilder();
                             return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
@@ -76,7 +76,7 @@ public class RagApplicationService {
                                                 })
                                                 .doFinally(signal -> {
                                                     String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
-                                                    dialogManager.saveTurn(session, request.query(), cleanAnswer, taskId, null, request.parentMessageId(), request.fileIds(), request.knowledgePageIds()).subscribe();
+                                                    dialogManager.saveTurn(session, request.query(), cleanAnswer, taskId, null, request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).subscribe();
                                                 });
                                     });
                         })));

@@ -7,7 +7,7 @@ export const ThemeApplier = () => {
 
     useEffect(() => {
         const root = document.documentElement;
-        const baseThemeDef = themes['default'];
+        const baseThemeDef = themes.default!;
         const currentThemeDef = themes[theme] || baseThemeDef;
         const basePalette = colorMode === 'dark' ? baseThemeDef.dark : baseThemeDef.light;
         const activePalette = colorMode === 'dark' ? currentThemeDef.dark : currentThemeDef.light;

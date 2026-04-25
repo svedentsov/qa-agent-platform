@@ -16,7 +16,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.io.IOException;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -26,13 +29,18 @@ public class PullModelHandler implements IntentHandler {
     private final OllamaManagementService ollamaService;
     private final ObjectMapper objectMapper;
     private final TaskLifecycleService taskLifecycleService;
+    private final Map<UUID, DownloadSnapshot> downloadSnapshots = new ConcurrentHashMap<>();
+
+    private record DownloadSnapshot(String digest, long completedBytes, long sampleNanos) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record OllamaProgressResponse(
             String status,
             String digest,
             Long total,
-            Long completed
+            Long completed,
+            String error
     ) {
     }
 
@@ -74,15 +82,27 @@ public class PullModelHandler implements IntentHandler {
                             null, null, null, null, null, null, null, null, null,
                             null, null, "Ошибка: " + e.getMessage()
                     ));
-                });
+                })
+                .doFinally(signalType -> downloadSnapshots.remove(taskId));
     }
 
     private void processProgressChunk(String jsonChunk, UUID taskId, String modelName) {
         try {
             OllamaProgressResponse progress = objectMapper.readValue(jsonChunk, OllamaProgressResponse.class);
+            if (progress.error() != null && !progress.error().isBlank()) {
+                throw new IllegalStateException("Ollama pull failed for " + modelName + ": " + progress.error());
+            }
             if (progress.total() != null && progress.completed() != null && progress.total() > 0) {
+                long bytesPerSecond = calculateDownloadSpeed(taskId, progress);
                 int percent = (int) ((progress.completed() * 100) / progress.total());
-                String statusMessage = String.format("%s | %d%%", modelName, percent);
+                String statusMessage = String.format(
+                        "%s | %d%% | %s | %d | %d",
+                        modelName,
+                        percent,
+                        formatBytesPerSecond(bytesPerSecond),
+                        progress.completed(),
+                        progress.total()
+                );
                 taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate(statusMessage));
             } else {
                 String friendlyStatus = translateStatus(progress.status());
@@ -91,6 +111,43 @@ public class PullModelHandler implements IntentHandler {
         } catch (IOException e) {
             log.warn("Ошибка парсинга JSON прогресса от Ollama: {}", e.getMessage());
         }
+    }
+
+    private long calculateDownloadSpeed(UUID taskId, OllamaProgressResponse progress) {
+        long now = System.nanoTime();
+        DownloadSnapshot previous = downloadSnapshots.put(
+                taskId,
+                new DownloadSnapshot(progress.digest(), progress.completed(), now)
+        );
+
+        if (previous == null
+                || !Objects.equals(previous.digest(), progress.digest())
+                || progress.completed() < previous.completedBytes()
+                || now <= previous.sampleNanos()) {
+            return 0;
+        }
+
+        long deltaBytes = progress.completed() - previous.completedBytes();
+        double deltaSeconds = (now - previous.sampleNanos()) / 1_000_000_000.0;
+        if (deltaSeconds <= 0) {
+            return 0;
+        }
+        return Math.max(0, Math.round(deltaBytes / deltaSeconds));
+    }
+
+    private String formatBytesPerSecond(long bytesPerSecond) {
+        if (bytesPerSecond < 1024) {
+            return bytesPerSecond + " B/s";
+        }
+
+        double value = bytesPerSecond;
+        String[] units = {"KB/s", "MB/s", "GB/s", "TB/s"};
+        int unitIndex = -1;
+        while (value >= 1024 && unitIndex < units.length - 1) {
+            value /= 1024;
+            unitIndex++;
+        }
+        return String.format("%.1f %s", value, units[unitIndex]);
     }
 
     private String translateStatus(String rawStatus) {

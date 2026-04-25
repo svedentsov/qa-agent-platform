@@ -69,14 +69,30 @@ describe('useObservabilityFilters helpers', () => {
       customEndDate: '',
       compareMode: 'none',
       granularity: 'day',
-      projectId: ' project-1 ',
+      projectId: ' 123e4567-e89b-42d3-a456-426614174000 ',
       agentGroup: 'L5',
       model: 'gpt-4.1',
     });
 
-    expect(query.projectId).toBe('project-1');
+    expect(query.projectId).toBe('123e4567-e89b-42d3-a456-426614174000');
     expect(query.agentGroup).toBe('L5');
     expect(query.model).toBe('gpt-4.1');
+  });
+
+  it('omits invalid project UUID from the API query', () => {
+    const query = buildQueryFromFiltersState({
+      periodPreset: 'last7d',
+      customStartDate: '',
+      customEndDate: '',
+      compareMode: 'none',
+      granularity: 'day',
+      projectId: 'abc',
+      agentGroup: 'L5',
+      model: '',
+    });
+
+    expect(query.projectId).toBeUndefined();
+    expect(query.agentGroup).toBe('L5');
   });
 
   it('builds range from custom dates', () => {

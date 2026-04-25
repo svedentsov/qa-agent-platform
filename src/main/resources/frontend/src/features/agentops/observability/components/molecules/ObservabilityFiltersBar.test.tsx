@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObservabilityFiltersBar } from './ObservabilityFiltersBar';
 
 describe('ObservabilityFiltersBar', () => {
+  afterEach(cleanup);
+
   it('expands advanced filters and propagates field changes', async () => {
     const user = userEvent.setup();
     const onProjectIdChange = vi.fn();
@@ -83,5 +85,36 @@ describe('ObservabilityFiltersBar', () => {
 
     expect(onCustomStartDateChange).toHaveBeenCalledWith('2026-04-03');
     expect(onCustomEndDateChange).toHaveBeenCalledWith('2026-04-20');
+  });
+
+  it('marks invalid project UUID in advanced filters', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ObservabilityFiltersBar
+        periodPreset="last7d"
+        customStartDate=""
+        customEndDate=""
+        compareMode="prevPeriod"
+        granularity="day"
+        periodLabel="16 апреля 2026 г. - 23 апреля 2026 г."
+        projectId="abc"
+        agentGroup=""
+        model=""
+        onPeriodPresetChange={vi.fn()}
+        onCustomStartDateChange={vi.fn()}
+        onCustomEndDateChange={vi.fn()}
+        onCompareModeChange={vi.fn()}
+        onGranularityChange={vi.fn()}
+        onProjectIdChange={vi.fn()}
+        onAgentGroupChange={vi.fn()}
+        onModelChange={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Дополнительные фильтры/i }));
+
+    expect(screen.getByPlaceholderText(/UUID/i).getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Введите корректный UUID проекта')).toBeTruthy();
   });
 });

@@ -12,22 +12,22 @@ const CAPABILITIES = [
     {
         id: 'FASTEST',
         label: 'Fastest (Скорость)',
-        description: 'Для простых задач: HyDE, классификация, проверка промптов. Рекомендуется: phi3, gemma:2b.'
+        description: 'Для простых задач: HyDE, классификация, проверка промптов. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'FAST_RELIABLE',
         label: 'Fast & Reliable (Маршрутизация)',
-        description: 'Для задач средней сложности, требующих JSON-вывода: Router, Keyword Extraction. Рекомендуется: mistral, llama3:8b.'
+        description: 'Для задач средней сложности, требующих JSON-вывода: Router, Keyword Extraction. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'BALANCED',
         label: 'Balanced (RAG & Chat)',
-        description: 'Основная "рабочая лошадка" для генерации ответов и сложных рассуждений. Рекомендуется: llama3, openhermes.'
+        description: 'Основная модель для генерации ответов и сложных рассуждений. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'VISION',
         label: 'Vision (Мультимодальность)',
-        description: 'Для задач, требующих анализа изображений или сложного визуального контекста. Рекомендуется: llava.'
+        description: 'Для задач, привязанных к визуальной роли в маршрутизаторе. По умолчанию: gpt-oss:20b.'
     },
 ];
 

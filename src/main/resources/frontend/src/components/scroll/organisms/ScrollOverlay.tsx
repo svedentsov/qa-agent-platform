@@ -2,9 +2,12 @@ import React, { useState, useRef, useCallback, useEffect, forwardRef, useImperat
 import { ScrollBar } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
+const SCROLLBAR_SIZE = 10;
+
 interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   hidden?: boolean;
+  verticalOverlayScope?: 'self' | 'parent';
 }
 
 interface ScrollState {
@@ -25,8 +28,15 @@ interface ContainerRect {
   height: number;
 }
 
-export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ children, className = '', hidden = false, ...props }, forwardedRef) => {
+export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
+  children,
+  className = '',
+  hidden = false,
+  verticalOverlayScope = 'self',
+  ...props
+}, forwardedRef) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<number | null>(null);
   const [scrollState, setScrollState] = useState<ScrollState>({
     scrollTop: 0,
     scrollLeft: 0,
@@ -36,6 +46,14 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
     clientWidth: 0
   });
   const [containerRect, setContainerRect] = useState<ContainerRect>({
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: 0,
+    height: 0
+  });
+  const [verticalOverlayRect, setVerticalOverlayRect] = useState<ContainerRect>({
     top: 0,
     left: 0,
     right: 0,
@@ -90,6 +108,10 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
       const visibleLeft = parentRect ? Math.max(rect.left, parentRect.left) : rect.left;
       const visibleRight = parentRect ? Math.min(rect.right, parentRect.right) : rect.right;
       const visibleBottom = parentRect ? Math.min(rect.bottom, parentRect.bottom) : rect.bottom;
+      const verticalTop = verticalOverlayScope === 'parent' && parentRect ? parentRect.top : visibleTop;
+      const verticalLeft = verticalOverlayScope === 'parent' && parentRect ? parentRect.left : visibleLeft;
+      const verticalRight = verticalOverlayScope === 'parent' && parentRect ? parentRect.right : visibleRight;
+      const verticalBottom = verticalOverlayScope === 'parent' && parentRect ? parentRect.bottom : visibleBottom;
       const hostVisibleTop = parentRect && hostRect ? Math.max(hostRect.top, parentRect.top) : (hostRect?.top ?? visibleTop);
       const hostVisibleLeft = parentRect && hostRect ? Math.max(hostRect.left, parentRect.left) : (hostRect?.left ?? visibleLeft);
       const hostVisibleRight = parentRect && hostRect ? Math.min(hostRect.right, parentRect.right) : (hostRect?.right ?? visibleRight);
@@ -104,6 +126,14 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
         width: Math.max(0, visibleRight - visibleLeft),
         height: Math.max(0, visibleBottom - visibleTop)
       });
+      setVerticalOverlayRect({
+        top: verticalTop,
+        left: verticalLeft,
+        right: verticalRight,
+        bottom: verticalBottom,
+        width: Math.max(0, verticalRight - verticalLeft),
+        height: Math.max(0, verticalBottom - verticalTop)
+      });
       setHorizontalHostRect({
         top: hostVisibleTop,
         left: hostVisibleLeft,
@@ -113,20 +143,44 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
         height: Math.max(0, hostVisibleBottom - hostVisibleTop)
       });
     }
-  }, [getHorizontalScrollHost]);
+  }, [getHorizontalScrollHost, verticalOverlayScope]);
+
+  const scheduleScrollStateUpdate = useCallback(() => {
+    if (frameRef.current !== null) {
+      return;
+    }
+
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      updateScrollState();
+    });
+  }, [updateScrollState]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const horizontalHost = getHorizontalScrollHost();
 
-    const rafId = requestAnimationFrame(() => {
-      updateScrollState();
+    const rafId = requestAnimationFrame(updateScrollState);
+
+    const handleScroll = () => scheduleScrollStateUpdate();
+    const handleResize = () => scheduleScrollStateUpdate();
+    const resizeObserver = new ResizeObserver(handleResize);
+    const observeScrollableContent = () => {
+      resizeObserver.observe(container);
+      Array.from(container.children).forEach(child => {
+        if (child instanceof Element) {
+          resizeObserver.observe(child);
+        }
+      });
+    };
+    const mutationObserver = new MutationObserver(() => {
+      observeScrollableContent();
+      scheduleScrollStateUpdate();
     });
 
-    const handleScroll = () => updateScrollState();
-    const handleResize = () => updateScrollState();
-
+    observeScrollableContent();
+    mutationObserver.observe(container, { childList: true });
     container.addEventListener('scroll', handleScroll, { passive: true });
     if (horizontalHost && horizontalHost !== container) {
       horizontalHost.addEventListener('scroll', handleScroll, { passive: true });
@@ -140,8 +194,14 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
         horizontalHost.removeEventListener('scroll', handleScroll);
       }
       window.removeEventListener('resize', handleResize);
+      resizeObserver.disconnect();
+      mutationObserver.disconnect();
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
     };
-  }, [updateScrollState, getHorizontalScrollHost]);
+  }, [updateScrollState, scheduleScrollStateUpdate, getHorizontalScrollHost]);
 
   const handleScroll = useCallback((scrollTop: number) => {
     if (containerRef.current) {
@@ -175,15 +235,16 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
         <div
           className={`${styles.overlay} ${styles.overlayVertical} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
           style={{
-            top: containerRect.top,
-            left: containerRect.right - 14,
-            height: containerRect.height,
+            top: verticalOverlayRect.top,
+            left: verticalOverlayRect.right - SCROLLBAR_SIZE,
+            height: verticalOverlayRect.height,
           }}
         >
           <ScrollBar
             scrollTop={scrollState.scrollTop}
             scrollHeight={scrollState.scrollHeight}
-            containerHeight={containerRect.height}
+            containerHeight={scrollState.clientHeight}
+            trackSize={verticalOverlayRect.height}
             onScroll={handleScroll}
           />
         </div>
@@ -193,7 +254,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({ c
         <div
           className={`${styles.overlay} ${styles.overlayHorizontal} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
           style={{
-            top: horizontalHostRect.bottom - 14,
+            top: horizontalHostRect.bottom - SCROLLBAR_SIZE,
             left: horizontalHostRect.left,
             width: horizontalHostRect.width,
           }}

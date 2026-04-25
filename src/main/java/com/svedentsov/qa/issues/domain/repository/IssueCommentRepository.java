@@ -18,5 +18,5 @@ public interface IssueCommentRepository extends R2dbcRepository<IssueComment, UU
 
     Flux<IssueComment> findAllByAuthorIdOrderByCreatedAtDesc(UUID authorId);
 
-    Flux<IssueComment> findAllByIssueIdAndIsInternalFalseOrderByCreatedAtAsc(UUID IssueId);
+    Flux<IssueComment> findAllByIssueIdAndIsDeletedFalseOrderByCreatedAtAsc(UUID IssueId);
 }

@@ -1,18 +1,14 @@
 .chatInputContainer {
-    padding: 0.75rem 1.5rem;
+    padding: 0;
     background-color: hsl(var(--background));
     position: relative;
     flex-shrink: 0;
-}
-
-.chatInputContainer.showBorder {
-    border-top: 1px solid hsl(var(--border));
-    box-shadow: 0 -4px 12px -2px rgba(0, 0, 0, 0.06);
+    z-index: 2;
 }
 
 .chatInputForm {
-    width: 100%;
-    margin: 0 auto;
+    width: calc(100% - 3rem);
+    margin: 0 auto 1.5rem;
     display: flex;
     flex-direction: column;
 }
@@ -24,31 +20,33 @@
 .inputRow {
     display: flex;
     align-items: flex-end;
+    width: 100%;
 }
 
 .inputWrapper {
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    background-color: white;
-    border: 1px solid black;
+    background-color: hsl(var(--background));
+    border: 1px solid #000;
     border-radius: var(--radius);
     min-height: 52px;
     box-sizing: border-box;
     position: relative;
-    transition: border-color 0.2s, background-color 0.2s;
+    overflow: hidden;
+    box-shadow: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .inputWrapper:focus-within {
-    border-color: black;
-    background-color: white;
+    background-color: hsl(var(--background));
 }
 
 .editableArea {
     flex: 1;
     padding: 0.85rem 1rem;
     min-height: 20px;
-    max-height: 12rem;
+    max-height: min(16rem, 35vh);
     overflow-y: auto;
     color: hsl(var(--foreground));
     font-family: var(--font-family-sans);
@@ -158,14 +156,15 @@
     width: 100%;
 }
 
-.filePillsContainer {
+.contextPillsContainer {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
     padding: 0.5rem 0.5rem 0 0.5rem;
 }
 
-.filePill {
+.filePill,
+.contextPill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -175,6 +174,14 @@
     padding: 0 0.5rem;
     height: 26px;
     font-size: 0.75rem;
+}
+
+.contextPill {
+    color: hsl(var(--muted-foreground));
+}
+
+.contextPill svg {
+    color: hsl(var(--primary));
 }
 
 .attachmentName {
@@ -231,11 +238,99 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.25rem 0.5rem 0.5rem 0.5rem;
-    border-top: 1px solid hsl(var(--border) / 0.3);
+    background-color: hsl(var(--background));
+    border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
 }
 
 .toolbarSpacer {
     flex-grow: 1;
+}
+
+.characterCounter {
+    flex-shrink: 0;
+    padding: 0 0.25rem;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.characterCounterError {
+    color: hsl(var(--destructive));
+    font-weight: var(--font-weight-medium);
+}
+
+.contextWindowIndicator {
+    --context-window-progress: 0%;
+    --context-window-color: hsl(160 84% 39%);
+    display: inline-grid;
+    place-items: center;
+    position: relative;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background:
+        conic-gradient(
+            var(--context-window-color) 0 var(--context-window-progress),
+            hsl(var(--border-subtle)) var(--context-window-progress) 100%
+        );
+    color: hsl(var(--foreground));
+    cursor: help;
+    font-size: 0.55rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+}
+
+.contextWindowIndicator::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border-radius: inherit;
+    background-color: hsl(var(--background));
+    box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
+}
+
+.contextWindowValue {
+    position: relative;
+    z-index: 1;
+}
+
+.contextWindowTooltip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 11rem;
+}
+
+.contextWindowTooltip strong {
+    color: hsl(var(--popover-foreground));
+    font-size: var(--font-size-xs);
+}
+
+.contextWindowTooltip span {
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    line-height: 1.35;
+}
+
+.composerStatus {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    line-height: 1;
+}
+
+.composerStatusError {
+    color: hsl(var(--destructive));
+    font-weight: var(--font-weight-medium);
 }
 
 .toolbarButton {
@@ -260,6 +355,31 @@
 .toolbarButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+    .chatInputForm {
+        width: calc(100% - 1.5rem);
+        margin-bottom: 1rem;
+    }
+
+    .editableArea {
+        max-height: min(13rem, 32vh);
+    }
+
+    .toolbarRow {
+        gap: 0.125rem;
+    }
+
+    .contextWindowIndicator {
+        width: 30px;
+        height: 30px;
+        font-size: 0.52rem;
+    }
+
+    .composerStatus {
+        max-width: 7.5rem;
+    }
 }
 
 .attachButton {
@@ -310,4 +430,68 @@
     width: 16px;
     height: 16px;
     color: hsl(var(--primary));
+}
+
+.promptMentionItem {
+    align-items: flex-start;
+}
+
+.promptMenuControls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.35rem;
+    border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.promptControlGroup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.promptControlButton {
+    height: 26px;
+    padding: 0 0.5rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 6px;
+    background-color: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    cursor: pointer;
+}
+
+.promptControlButton:hover,
+.activePromptControl {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.promptEmptyState {
+    padding: 0.75rem;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-sm);
+    text-align: center;
+}
+
+.promptItemContent {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.promptItemContent strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.promptItemMeta {
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

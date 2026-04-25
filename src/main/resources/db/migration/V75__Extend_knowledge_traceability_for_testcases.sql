@@ -37,8 +37,26 @@ CREATE INDEX idx_kcm_knowledge_page ON knowledge_coverage_metrics(knowledge_page
 CREATE INDEX idx_kcm_coverage_percentage ON knowledge_coverage_metrics(coverage_percentage);
 
 -- Расширение таблицы traceability_links для поддержки связей с документами
-ALTER TABLE traceability_links ADD COLUMN IF NOT EXISTS source_entity_type VARCHAR(50);
-ALTER TABLE traceability_links ADD COLUMN IF NOT EXISTS source_entity_id UUID;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'traceability_links'
+          AND column_name = 'source_entity_type'
+    ) THEN
+        ALTER TABLE traceability_links ADD COLUMN source_entity_type VARCHAR(50);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_name = 'traceability_links'
+          AND column_name = 'source_entity_id'
+    ) THEN
+        ALTER TABLE traceability_links ADD COLUMN source_entity_id UUID;
+    END IF;
+END $$;
 
 -- Улучшенная индексация для traceability_links
 CREATE INDEX IF NOT EXISTS idx_tl_source_entity ON traceability_links(source_entity_type, source_entity_id);

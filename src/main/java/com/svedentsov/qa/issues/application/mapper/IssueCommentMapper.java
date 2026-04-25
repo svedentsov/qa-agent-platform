@@ -18,7 +18,7 @@ public class IssueCommentMapper {
                 comment.getAuthorId() != null ? comment.getAuthorId().toString() : null,  // Convert UUID to String
                 comment.getCreatedAt(),
                 null,  // updatedBy doesn't exist in entity
-                null   // updatedAt doesn't exist in entity
+                comment.getUpdatedAt()
         );
     }
 }

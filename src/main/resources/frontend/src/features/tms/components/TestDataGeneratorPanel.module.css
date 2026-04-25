@@ -482,7 +482,7 @@
 .messagesContainer::-webkit-scrollbar-thumb,
 .previewTable::-webkit-scrollbar-thumb {
   background: var(--border-color, #2a2a4a);
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .messagesContainer::-webkit-scrollbar-thumb:hover,

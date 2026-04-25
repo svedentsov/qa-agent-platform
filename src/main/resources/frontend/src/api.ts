@@ -27,7 +27,8 @@ import {
     AgentStats,
     GenerateTestsFromFileRequest,
     GeneratedTestCaseResponse,
-    SystemMetricsResponse
+    SystemMetricsResponse,
+    PromptUsage
 } from './types';
 
 const API_BASE_URL = '/api/v1';
@@ -512,7 +513,8 @@ export async function* streamChatResponse(
     history: Message[],
     fileIds?: string[],
     knowledgePageIds?: string[],
-    parentMessageId?: string
+    parentMessageId?: string,
+    promptUsages?: PromptUsage[]
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
@@ -527,7 +529,8 @@ export async function* streamChatResponse(
             history: historyDto,
             fileIds,
             knowledgePageIds,
-            parentMessageId
+            parentMessageId,
+            promptUsages
         }),
         signal,
     });

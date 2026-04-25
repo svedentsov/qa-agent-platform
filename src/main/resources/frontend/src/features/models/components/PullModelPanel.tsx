@@ -11,12 +11,12 @@ interface PullModelPanelProps {
 }
 
 export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPullStarted }) => {
-    const [modelName, setModelName] = useState('');
+    const [modelName, setModelName] = useState('gpt-oss:20b');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
-            setModelName('');
+            setModelName('gpt-oss:20b');
             setIsSubmitting(false);
         }
     }, [isOpen]);
@@ -77,7 +77,7 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
                             className={styles.input}
                             value={modelName}
                             onChange={(e) => setModelName(e.target.value)}
-                            placeholder="например: llama3:8b"
+                            placeholder="например: gpt-oss:20b"
                             autoFocus
                             onKeyDown={(e) => e.key === 'Enter' && handlePull()}
                         />
@@ -88,11 +88,8 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
                             Введите название модели из библиотеки <a href="https://ollama.com/library" target="_blank" rel="noreferrer">Ollama Library</a>.
                         </p>
                         <p style={{ marginTop: '0.5rem' }}>
-                            Популярные модели:
-                            <br/>• <span className={styles.codeExample}>llama3</span>
-                            <br/>• <span className={styles.codeExample}>mistral</span>
-                            <br/>• <span className={styles.codeExample}>gemma:2b</span>
-                            <br/>• <span className={styles.codeExample}>qwen:7b</span>
+                            Модель по умолчанию:
+                            <br/>• <span className={styles.codeExample}>gpt-oss:20b</span>
                         </p>
                     </div>
                 </div>

@@ -6,7 +6,6 @@ export function useScrollManager(dependencies: DependencyList) {
     const containerRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [isAtBottom, setIsAtBottom] = useState(true);
-    const [showTopBorder, setShowTopBorder] = useState(false);
     const isScrollingRef = useRef(false);
 
     const messages = (dependencies[0] as any[]) || [];
@@ -19,6 +18,7 @@ export function useScrollManager(dependencies: DependencyList) {
 
         if (behavior === 'auto') {
             container.scrollTop = container.scrollHeight;
+            setIsAtBottom(true);
             return;
         }
 
@@ -27,7 +27,10 @@ export function useScrollManager(dependencies: DependencyList) {
             messagesEndRef.current.scrollIntoView({ behavior });
 
             const timeout = behavior === 'smooth' ? 350 : 50;
-            setTimeout(() => { isScrollingRef.current = false; }, timeout);
+            setTimeout(() => {
+                isScrollingRef.current = false;
+                setIsAtBottom(true);
+            }, timeout);
         }
     }, []);
 
@@ -39,11 +42,9 @@ export function useScrollManager(dependencies: DependencyList) {
             if (isScrollingRef.current) return;
             const { scrollHeight, scrollTop, clientHeight } = container;
 
-            const isScrollable = scrollHeight > clientHeight;
             const isCurrentlyAtBottom = scrollHeight - scrollTop - clientHeight < SCROLL_THRESHOLD;
 
             setIsAtBottom(isCurrentlyAtBottom);
-            setShowTopBorder(isScrollable && !isCurrentlyAtBottom);
         };
 
         const resizeObserver = new ResizeObserver(handleStateUpdate);
@@ -81,5 +82,5 @@ export function useScrollManager(dependencies: DependencyList) {
         prevMessagesLengthRef.current = messages.length;
     }, [messages, isAtBottom, scrollToBottom]);
 
-    return { containerRef, messagesEndRef, showScrollButton: !isAtBottom, showTopBorder, scrollToBottom };
+    return { containerRef, messagesEndRef, showScrollButton: !isAtBottom, scrollToBottom };
 }

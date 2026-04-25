@@ -53,7 +53,7 @@ public class ChatApplicationService {
                                                 String finalPrompt = tuple.getT2().getContents();
                                                 return dialogManager.saveTurn(
                                                                 session, request.message(), llmAnswer, taskId,
-                                                                finalPrompt, request.parentMessageId(), List.of(), List.of()
+                                                                finalPrompt, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
                                                         )
                                                         .thenReturn(new ChatResponse(llmAnswer, session.getSessionId(), finalPrompt));
                                             });
@@ -107,7 +107,7 @@ public class ChatApplicationService {
                                                     if (!fullResponse.isBlank()) {
                                                         dialogManager.saveTurnWithMetrics(
                                                                 session, request.message(), fullResponse, taskId, finalPromptContent,
-                                                                modelNameRef.get(), tokens, durationMs, request.parentMessageId(), List.of(), List.of()
+                                                                modelNameRef.get(), tokens, durationMs, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
                                                         ).subscribe();
                                                     }
                                                 });

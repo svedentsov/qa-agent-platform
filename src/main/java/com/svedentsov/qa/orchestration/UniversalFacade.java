@@ -72,7 +72,8 @@ public class UniversalFacade {
                 request.ragOptions(),
                 request.openApiSource(),
                 request.fileIds(),
-                request.knowledgePageIds()
+                request.knowledgePageIds(),
+                request.promptUsages()
         );
     }
 }

@@ -17,10 +17,7 @@ import {
     $createParagraphNode,
     FORMAT_ELEMENT_COMMAND,
     $isElementNode,
-    $getRoot,
-    $createTextNode,
 } from 'lexical';
-import { $convertFromMarkdownString, $convertToMarkdownString } from '@lexical/markdown';
 import { $createHeadingNode, $createQuoteNode, HeadingTagType, $isHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import {
@@ -46,19 +43,12 @@ import {
     HISTORY_COMMANDS,
     ALIGNMENT_COMMANDS,
     EXTENSIBLE_COMMANDS,
-    MARKDOWN_COMMANDS,
     DEFAULT_EDITOR_CONFIG,
     type FormatCommand,
     type EditorConfig,
 } from './constants';
 
 import styles from './EditorToolbar.module.css';
-
-// Импортируем трансформеры для Markdown напрямую
-import { TRANSFORMERS } from '@lexical/markdown';
-import { TABLE } from './transformers/tableTransformer';
-
-const MARKDOWN_TRANSFORMERS = [...TRANSFORMERS, TABLE];
 
 type BlockType = 'paragraph' | 'h1' | 'h2' | 'h3' | 'quote' | 'bullet' | 'number' | 'check' | 'codeBlock';
 
@@ -485,31 +475,6 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
         editor.dispatchCommand(REDO_COMMAND, undefined);
     }, [editor]);
 
-    // Конвертация Markdown
-    const handleMarkdownToggle = useCallback(() => {
-        editor.update(() => {
-            const root = $getRoot();
-            const firstChild = root.getFirstChild();
-            
-            // Если первый блок - это CodeNode с языком markdown, конвертируем в Rich Text
-            if ($isCodeNode(firstChild) && firstChild.getLanguage() === 'markdown') {
-                $convertFromMarkdownString(
-                    firstChild.getTextContent(),
-                    MARKDOWN_TRANSFORMERS,
-                );
-            } else {
-                // Иначе конвертируем всё в Markdown (CodeNode)
-                const markdown = $convertToMarkdownString(MARKDOWN_TRANSFORMERS);
-                const codeNode = $createCodeNode('markdown');
-                codeNode.append($createTextNode(markdown));
-                root.clear().append(codeNode);
-                if (markdown.length === 0) {
-                    codeNode.select();
-                }
-            }
-        });
-    }, [editor]);
-
     return (
         <div className={styles.toolbar} role="toolbar" aria-label="Панель форматирования">
             {/* Выбор типа блока */}
@@ -630,13 +595,6 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
                 command={HISTORY_COMMANDS.redo}
             />
 
-            <ToolbarSeparator />
-
-            {/* Markdown конвертация */}
-            <ToolbarButton
-                onClick={handleMarkdownToggle}
-                command={MARKDOWN_COMMANDS.convertFromMarkdown}
-            />
         </div>
     );
 };

@@ -5,6 +5,22 @@ interface StatusPillProps {
   value: string;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  success: 'Успешно',
+  succeeded: 'Успешно',
+  accepted: 'Принято',
+  ok: 'ОК',
+  partial: 'Частично',
+  warning: 'Предупреждение',
+  warn: 'Предупреждение',
+  fail: 'Провалено',
+  failed: 'Провалено',
+  error: 'Ошибка',
+  rejected: 'Отклонено',
+  pass: 'Пройдено',
+  blocked: 'Заблокировано',
+};
+
 const getToneClass = (value: string): string => {
   const normalized = value.toLowerCase();
   if (normalized.includes('success') || normalized.includes('accept') || normalized.includes('ok')) {
@@ -19,7 +35,8 @@ const getToneClass = (value: string): string => {
   return styles.statusNeutral;
 };
 
-export const StatusPill: React.FC<StatusPillProps> = ({ value }) => {
-  return <span className={`${styles.statusPill} ${getToneClass(value)}`}>{value}</span>;
-};
+const formatStatusLabel = (value: string): string => STATUS_LABELS[value.toLowerCase()] ?? value;
 
+export const StatusPill: React.FC<StatusPillProps> = ({ value }) => {
+  return <span className={`${styles.statusPill} ${getToneClass(value)}`}>{formatStatusLabel(value)}</span>;
+};
