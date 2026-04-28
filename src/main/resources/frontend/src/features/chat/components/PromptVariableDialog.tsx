@@ -9,6 +9,7 @@ import styles from './PromptVariableDialog.module.css';
 interface PromptVariableDialogProps {
     prompt: UserPrompt | null;
     variables: PromptVariable[];
+    applyLabel?: string;
     onClose: () => void;
     onApply: (values: Record<string, unknown>) => Promise<void>;
 }
@@ -24,6 +25,7 @@ const renderPreview = (content: string, values: Record<string, string>) =>
 export const PromptVariableDialog: FC<PromptVariableDialogProps> = ({
     prompt,
     variables,
+    applyLabel = 'Вставить',
     onClose,
     onApply,
 }) => {
@@ -79,7 +81,7 @@ export const PromptVariableDialog: FC<PromptVariableDialogProps> = ({
                         disabled={missingRequired.length > 0}
                         icon={<WandSparkles size={16} />}
                     >
-                        Вставить
+                        {applyLabel}
                     </Button>
                 </div>
             }

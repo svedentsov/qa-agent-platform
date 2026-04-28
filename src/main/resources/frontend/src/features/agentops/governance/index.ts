@@ -1,6 +1,10 @@
 export { MetricsHubPage } from './pages/MetricsHubPage';
+export { MetricRelationsPage } from './pages/MetricRelationsPage';
+export { SignalMetricMappingPage } from './pages/SignalMetricMappingPage';
 export { MetricCatalogPage } from './pages/MetricCatalogPage';
+export { RawSignalRegistryPage } from './pages/RawSignalRegistryPage';
 export { EvaluationModelsPage } from './pages/EvaluationModelsPage';
 export { MetricLibraryPage } from './pages/MetricLibraryPage';
 export { AgentEvaluationPage } from './pages/AgentEvaluationPage';
 export { SourceHealthPage } from './pages/SourceHealthPage';
+export { SupportQualityPage } from './pages/SupportQualityPage';

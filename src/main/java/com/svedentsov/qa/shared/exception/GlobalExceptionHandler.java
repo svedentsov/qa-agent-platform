@@ -112,6 +112,13 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         if (ex instanceof TaskNotFoundException e) {
             return createProblemDetail(HttpStatus.NOT_FOUND, "Task Not Found", e.getMessage());
         }
+        if (ex instanceof IllegalArgumentException e) {
+            String message = e.getMessage();
+            if (message != null && message.toLowerCase().contains("не найден")) {
+                return createProblemDetail(HttpStatus.NOT_FOUND, "Resource Not Found", message);
+            }
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Invalid Request", message != null ? message : "Некорректный запрос.");
+        }
         if (ex instanceof OptimisticLockingFailureException e) {
             return createProblemDetail(HttpStatus.CONFLICT, "Concurrent Modification", "Не удалось выполнить операцию из-за одновременного изменения данных. Пожалуйста, повторите попытку.");
         }

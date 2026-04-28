@@ -32,6 +32,9 @@ public class AgentOpsSourceHealthSnapshot {
     @Column("period_end")
     private OffsetDateTime periodEnd;
 
+    @Column("environment")
+    private String environment;
+
     @Column("signals_count")
     private Long signalsCount;
 

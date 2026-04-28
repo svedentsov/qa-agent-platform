@@ -97,7 +97,7 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
         </span>
       </div>
       <div className={styles.chartCanvas}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <LineChart
             key={`${granularity}:${data[0]?.date ?? ''}:${data[data.length - 1]?.date ?? ''}:${data.length}`}
             data={data}

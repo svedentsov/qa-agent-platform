@@ -160,6 +160,24 @@
   padding-right: 28px;
 }
 
+.inputWithIcon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.inputWithIcon svg {
+  position: absolute;
+  left: 10px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.inputWithIcon .input {
+  width: 100%;
+  padding-left: 32px;
+}
+
 .primaryButton,
 .secondaryButton,
 .ghostButton,
@@ -223,6 +241,22 @@
   padding: 12px;
 }
 
+.kpiTileInteractive {
+  cursor: pointer;
+}
+
+.kpiTileInteractive:hover,
+.kpiTileInteractive:focus-visible {
+  border-color: #2563eb;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.kpiTileActive {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
 .kpiTitle {
   margin: 0;
   color: #64748b;
@@ -239,6 +273,22 @@
   font-size: 26px;
   line-height: 1;
   font-weight: 760;
+}
+
+.kpiSparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
+  margin-top: 10px;
+}
+
+.kpiSparkline span {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 2px 2px 0 0;
+  background: #2563eb;
+  opacity: 0.72;
 }
 
 .kpiMeta {
@@ -494,6 +544,715 @@
   flex-wrap: wrap;
 }
 
+.modelConfigWorkspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modelConfigHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 14px 16px;
+}
+
+.modelConfigTitleBlock {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.breadcrumbs,
+.saveState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.breadcrumbs strong,
+.saveState {
+  color: #334155;
+  font-weight: 650;
+}
+
+.saveState svg {
+  color: #16a34a;
+}
+
+.modelConfigTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modelConfigTitle {
+  margin: 0;
+  color: #0f172a;
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 760;
+}
+
+.modelConfigActions,
+.modelSelectorActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.modelSelectorBar {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 10px;
+}
+
+.modelSelectorActions {
+  margin-left: auto;
+}
+
+.modelTabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid #dbe3f5;
+  padding: 0 4px;
+}
+
+.modelTabs .tabButton {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.modelTabs .tabButtonActive {
+  border-bottom-color: #2563eb;
+  background: transparent;
+}
+
+.modelConfigLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  align-items: start;
+}
+
+.modelRulesSurface,
+.modelPreviewPanel {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.modelRulesSurface {
+  padding: 12px;
+}
+
+.modelRulesSurfaceCompact {
+  padding: 12px;
+}
+
+.modelPreviewPanel {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 132px);
+  overflow: auto;
+}
+
+.rulesToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.modelRuleActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ruleControlBar {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.groupRulesPanel {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px;
+}
+
+.groupRulesHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rulesToolbarTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 720;
+}
+
+.rulesCount,
+.emptyInline {
+  display: block;
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.referenceRuleTable {
+  min-width: 1510px;
+}
+
+.referenceRuleTableHidden {
+  display: none;
+}
+
+.groupRuleTable {
+  min-width: 1420px;
+  background: #ffffff;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable {
+  min-width: 1420px;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  background: transparent;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable thead th {
+  border-bottom: 0;
+  background: transparent;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody td {
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody td:first-child {
+  border-left: 1px solid #e2e8f0;
+  border-radius: 8px 0 0 8px;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody td:last-child {
+  border-right: 1px solid #e2e8f0;
+  border-radius: 0 8px 8px 0;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody tr:not(.groupChildRow) {
+  cursor: pointer;
+}
+
+.groupChildTable tbody tr,
+.referenceRuleTable tbody tr {
+  cursor: grab;
+}
+
+.groupChildTable tbody tr:active,
+.referenceRuleTable tbody tr:active {
+  cursor: grabbing;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody tr.groupRowExpanded td {
+  border-bottom-color: transparent;
+  padding-bottom: 10px;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody tr.groupRowExpanded td:first-child {
+  border-radius: 8px 0 0 0;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable tbody tr.groupRowExpanded td:last-child {
+  border-radius: 0 8px 0 0;
+}
+
+.referenceRuleTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.groupRuleTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.referenceRuleTable td {
+  white-space: normal;
+}
+
+.groupRuleTable td {
+  white-space: normal;
+}
+
+.groupRowInactive {
+  opacity: 0.66;
+  background: #f8fafc;
+}
+
+.groupChildRow > td {
+  background: #f8fafc;
+}
+
+.modelRulesSurfaceCompact .groupRuleTable .groupChildRow > td {
+  position: relative;
+  top: -8px;
+  border-top: 0;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  border-left: 1px solid #e2e8f0;
+  border-radius: 0 0 8px 8px;
+  background: #ffffff;
+  padding: 0 10px 12px;
+}
+
+.groupChildList {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.modelRulesSurfaceCompact .groupChildList {
+  padding: 0;
+}
+
+.groupChildTableWrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.groupChildTable {
+  width: 100%;
+  min-width: 1360px;
+  border-collapse: collapse;
+}
+
+.modelRulesSurfaceCompact .groupChildTable {
+  min-width: 1360px;
+}
+
+.modelRulesSurfaceCompact .groupChildTable th,
+.modelRulesSurfaceCompact .groupChildTable td {
+  padding: 7px 6px;
+}
+
+.modelRulesSurfaceCompact .groupChildTable .numericInput {
+  min-width: 0;
+  padding-inline: 6px;
+}
+
+.modelRulesSurfaceCompact .groupChildTable .tableSelect {
+  min-width: 0;
+}
+
+.groupChildTable th,
+.groupChildTable td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 9px;
+  text-align: left;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.groupChildTable th {
+  color: #64748b;
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.groupChildTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.groupChildItem {
+  display: grid;
+  grid-template-columns: 30px minmax(220px, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px;
+}
+
+.groupChildMetric {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.groupChildControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.groupChildControls label:not(.toggleLabel) {
+  display: grid;
+  grid-template-columns: auto 76px;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.validationInline,
+.validationWarningInline {
+  display: block;
+  margin-top: 5px;
+  border-radius: 6px;
+  padding: 5px 7px;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 650;
+}
+
+.validationInline {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.validationWarningInline {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.draggingRuleRow {
+  opacity: 0.58;
+  background: #f8fafc;
+}
+
+.dragOverRuleRow {
+  background: #eff6ff;
+  box-shadow: inset 0 2px 0 #2563eb;
+}
+
+.dragHandleButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: grab;
+}
+
+.dragHandleButton:hover:not(:disabled),
+.dragHandleButton:focus-visible {
+  background: #eef2ff;
+  color: #1d4ed8;
+  outline: none;
+}
+
+.dragHandleButton:active {
+  cursor: grabbing;
+}
+
+.dragHandleButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.dragHandle {
+  color: currentColor;
+}
+
+.metricGroupBadge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 150px;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ruleDescription {
+  min-width: 180px;
+  max-width: 260px;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.tableSelect {
+  width: 100%;
+  min-width: 96px;
+  min-height: 34px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.toggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.toggleLabel input {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+}
+
+.toggleText {
+  min-width: 22px;
+}
+
+.rowActionGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.parameterGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.parameterForm {
+  display: grid;
+  gap: 14px;
+}
+
+.parameterTile {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 12px;
+}
+
+.parameterTile span {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.parameterTile strong {
+  display: block;
+  margin-top: 8px;
+  color: #0f172a;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.parameterTile input,
+.parameterTile select {
+  margin-top: 8px;
+}
+
+.parameterValidation {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fff7f7;
+  color: #b91c1c;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.parameterActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.previewBlock {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.previewBlock:last-child {
+  border-bottom: 0;
+}
+
+.previewTitleRow,
+.weightGroupHeader,
+.weightMetricRow,
+.verdictRangeRow,
+.simulationStats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.previewTitleRow h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 720;
+}
+
+.formulaCode {
+  margin-top: 10px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #1d4ed8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.weightTree,
+.weightMetrics,
+.simulationInputsGrid,
+.contributorList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.weightTree {
+  margin-top: 10px;
+}
+
+.weightGroup {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.weightGroupHeader,
+.weightMetricRow {
+  color: #334155;
+  font-size: 12px;
+}
+
+.weightGroupHeader strong,
+.weightMetricRow strong {
+  color: #0f172a;
+}
+
+.weightMetrics {
+  margin-top: 8px;
+}
+
+.progressTrack .progressFill {
+  display: block;
+}
+
+.verdictRangeRow {
+  padding: 8px 0;
+  border-bottom: 1px solid #eef2f7;
+  color: #475569;
+  font-size: 12px;
+}
+
+.verdictRangeRow:last-child {
+  border-bottom: 0;
+}
+
+.simulationInputsGrid {
+  margin-top: 10px;
+}
+
+.compactMetricInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 12px;
+}
+
+.compactMetricInput span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.simulationCard {
+  margin-top: 10px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 12px;
+}
+
+.simulationStats {
+  margin-top: 10px;
+  color: #64748b;
+  font-size: 12px;
+}
+
 .ruleGrid {
   display: grid;
   grid-template-columns: minmax(220px, 1.6fr) repeat(5, minmax(86px, 0.7fr)) 90px;
@@ -571,6 +1330,17 @@
   border-radius: 10px;
   background: #fff7f7;
   padding: 10px;
+}
+
+.eventCard[role='button'] {
+  cursor: pointer;
+}
+
+.eventCard[role='button']:hover,
+.eventCard[role='button']:focus-visible {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .eventHeader {
@@ -695,6 +1465,10 @@
   min-width: 1420px;
 }
 
+.rawSignalTable {
+  min-width: 1840px;
+}
+
 .selectedTableRow {
   background: #eff6ff;
 }
@@ -809,6 +1583,39 @@
   grid-template-columns: minmax(0, 1fr) 42px 42px 42px;
 }
 
+.rawSampleRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 8px;
+}
+
+.rawSampleRow span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rawSampleRow small {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rawSampleRow strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .drawerThresholdGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -875,6 +1682,207 @@
   width: 12px;
   border-radius: 999px 999px 2px 2px;
   background: #2563eb;
+}
+
+.supportFilterBar {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.supportQualityLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.supportMain,
+.supportSide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.scenarioPackageGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scenarioPackageCard {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  min-height: 58px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scenarioPackageCardActive {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.scenarioPackageIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+}
+
+.scenarioPackageContent {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scenarioPackageContent strong,
+.scenarioPackageContent small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scenarioPackageContent strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.scenarioPackageContent small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.supportMetricTable {
+  min-width: 1260px;
+}
+
+.metricValueInput {
+  width: 112px;
+  min-height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  padding: 6px 8px;
+}
+
+.metricValueInput::placeholder {
+  color: #94a3b8;
+}
+
+.supportWeightsTable {
+  min-width: 920px;
+}
+
+.supportGroupGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.supportGroupTile {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 12px;
+}
+
+.supportGroupTile strong {
+  color: #0f172a;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.supportGroupTile small {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.supportScoreBar {
+  display: grid;
+  grid-template-columns: 44px minmax(92px, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.supportWrapCell {
+  max-width: 260px;
+  white-space: normal !important;
+  line-height: 1.35;
+  color: #334155;
+}
+
+.supportMetaList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.supportMetaList span {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.supportMetaList strong {
+  min-width: 0;
+  color: #0f172a;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.supportRecommendation {
+  margin: 12px 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.supportActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.supportActions a {
+  text-decoration: none;
+}
+
+.supportContributionList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .modalBackdrop {
@@ -967,6 +1975,519 @@
   box-shadow: 0 -8px 18px rgba(15, 23, 42, 0.05);
 }
 
+.metricRelationsToggle {
+  min-height: 38px;
+  align-self: end;
+  border: 1px solid #dbe3f5;
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.metricRelationsToggle input {
+  width: 16px;
+  height: 16px;
+}
+
+.graphScroll {
+  overflow: auto;
+  padding-bottom: 2px;
+}
+
+.metricGraph {
+  position: relative;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid #dbe3f5;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+    #fbfdff;
+  background-size: 42px 42px;
+}
+
+.graphSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.graphEdgeHitbox {
+  stroke: transparent;
+  stroke-width: 12;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  fill: none;
+}
+
+.graphEdge {
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  opacity: 0.78;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.graphEdgePositive {
+  stroke: #16a34a;
+}
+
+.graphEdgeNegative {
+  stroke: #dc2626;
+}
+
+.graphEdgeNeutral {
+  stroke: #64748b;
+}
+
+.graphEdgeIndirect {
+  stroke-dasharray: 5 5;
+}
+
+.graphEdgeSelected {
+  stroke-width: 3.5;
+  opacity: 1;
+}
+
+.graphEdgeLabel {
+  fill: #0f172a;
+  stroke: #ffffff;
+  stroke-width: 5px;
+  paint-order: stroke fill;
+  pointer-events: none;
+  font-size: 11px;
+  font-weight: 780;
+}
+
+.graphEdgeLabelSelected {
+  fill: #1d4ed8;
+  font-size: 12px;
+}
+
+.graphNode {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 172px;
+  min-height: 96px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #dbe3f5;
+  border-radius: 8px;
+  padding: 9px;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: left;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.graphNodeSelected {
+  outline: 3px solid rgba(37, 99, 235, 0.18);
+  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.16);
+}
+
+.graphNodeDragging {
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.18);
+}
+
+.graphNodeDragHint {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  color: #94a3b8;
+  background: rgba(241, 245, 249, 0.86);
+}
+
+.graphNodeTitle {
+  padding-right: 20px;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.graphNodeMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.graphLegend {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  max-width: 440px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.graphLegendHint {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.relationBadgePositive,
+.relationBadgeNegative,
+.relationBadgeNeutral,
+.riskBadgeHigh,
+.riskBadgeMedium,
+.riskBadgeLow,
+.signalPill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 760;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.relationBadgePositive {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.relationBadgeNegative {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.relationBadgeNeutral {
+  color: #334155;
+  background: #e2e8f0;
+}
+
+.riskBadgeHigh {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.riskBadgeMedium {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.riskBadgeLow {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.signalList {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.signalPill {
+  color: #334155;
+  background: #f1f5f9;
+}
+
+.metricRelationsTable {
+  min-width: 1080px;
+}
+
+.signalMappingLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+
+.signalMetricMappingTable {
+  min-width: 1540px;
+}
+
+.mappingCodeList {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  max-width: 260px;
+}
+
+.mappingFormulaCell {
+  max-width: 240px;
+  overflow: hidden;
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-overflow: ellipsis;
+}
+
+.mappingChain {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mappingChainStep {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 150px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  padding: 8px;
+  background: #f8fafc;
+}
+
+.mappingChainStep strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mappingChainStep small {
+  min-width: 0;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mappingArrow {
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
+  font-weight: 800;
+}
+
+.mappingEquation {
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  padding: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.mappingBandGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mappingBand {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px;
+  background: #ffffff;
+}
+
+.mappingBandMatched {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.mappingBand span,
+.mappingBand small {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.mappingBand strong {
+  display: block;
+  margin: 4px 0;
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.relationPairCell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.relationImpactCell {
+  min-width: 240px;
+  max-width: 360px;
+  color: #475569;
+  line-height: 1.35;
+  white-space: normal !important;
+}
+
+.relationDetailHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+.relationMetricSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  background: #f8fafc;
+}
+
+.relationMetricSummary strong {
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.relationExplanation {
+  margin: 12px 0 0;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.relationSection {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.relationSection h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.relationList {
+  margin: 0;
+  padding-left: 18px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.relationImpactGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.relationImpactCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  background: #ffffff;
+}
+
+.relationImpactCard strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.relationImpactCard p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ruleSignalList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ruleSignalCard,
+.recommendationCard {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  background: #ffffff;
+}
+
+.ruleSignalCardActive {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.ruleSignalIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.ruleSignalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ruleSignalHeader strong {
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.ruleSignalCard p,
+.recommendationCard p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .spin {
   animation: spin 0.8s linear infinite;
 }
@@ -994,8 +2515,35 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .supportQualityLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .signalMappingLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scenarioPackageGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .supportGroupGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .catalogGroupSidebar,
   .metricDetailDrawer {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .modelConfigLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modelPreviewPanel {
     position: static;
     max-height: none;
   }
@@ -1007,6 +2555,25 @@
   .templateGrid,
   .sideColumn {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modelConfigHeader,
+  .modelSelectorBar,
+  .rulesToolbar,
+  .ruleControlBar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .modelConfigActions,
+  .modelSelectorActions,
+  .modelRuleActions {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
+  .parameterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1026,6 +2593,24 @@
   .filterControl {
     min-width: min(100%, 220px);
   }
+
+  .scenarioPackageGrid,
+  .supportGroupGrid,
+  .supportActions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .parameterGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modelConfigTitle {
+    font-size: 19px;
+  }
+
+  .compactMetricInput {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 :global(html[data-color-mode="dark"]) .page {
@@ -1034,6 +2619,14 @@
 
 :global(html[data-color-mode="dark"]) .pageTitle,
 :global(html[data-color-mode="dark"]) .panelTitle,
+:global(html[data-color-mode="dark"]) .modelConfigTitle,
+:global(html[data-color-mode="dark"]) .rulesToolbarTitle,
+:global(html[data-color-mode="dark"]) .previewTitleRow h3,
+:global(html[data-color-mode="dark"]) .parameterTile strong,
+:global(html[data-color-mode="dark"]) .weightGroupHeader strong,
+:global(html[data-color-mode="dark"]) .weightMetricRow strong,
+:global(html[data-color-mode="dark"]) .scenarioPackageContent strong,
+:global(html[data-color-mode="dark"]) .supportMetaList strong,
 :global(html[data-color-mode="dark"]) .kpiValue,
 :global(html[data-color-mode="dark"]) .metricName,
 :global(html[data-color-mode="dark"]) .metricRow,
@@ -1044,6 +2637,7 @@
 :global(html[data-color-mode="dark"]) .drawerSection h3,
 :global(html[data-color-mode="dark"]) .detailRow strong,
 :global(html[data-color-mode="dark"]) .thresholdProfileRow strong,
+:global(html[data-color-mode="dark"]) .rawSampleRow strong,
 :global(html[data-color-mode="dark"]) .drawerThresholdGrid strong,
 :global(html[data-color-mode="dark"]) .latestMetricScore strong,
 :global(html[data-color-mode="dark"]) .modalHeader h2,
@@ -1053,7 +2647,16 @@
 
 :global(html[data-color-mode="dark"]) .pageSubtitle,
 :global(html[data-color-mode="dark"]) .panelSubtitle,
+:global(html[data-color-mode="dark"]) .breadcrumbs,
+:global(html[data-color-mode="dark"]) .saveState,
+:global(html[data-color-mode="dark"]) .rulesCount,
+:global(html[data-color-mode="dark"]) .parameterTile span,
+:global(html[data-color-mode="dark"]) .ruleDescription,
+:global(html[data-color-mode="dark"]) .verdictRangeRow,
+:global(html[data-color-mode="dark"]) .simulationStats,
 :global(html[data-color-mode="dark"]) .filterControl,
+:global(html[data-color-mode="dark"]) .scenarioPackageContent small,
+:global(html[data-color-mode="dark"]) .supportMetaList span,
 :global(html[data-color-mode="dark"]) .kpiTitle,
 :global(html[data-color-mode="dark"]) .kpiMeta,
 :global(html[data-color-mode="dark"]) .metricCode,
@@ -1072,6 +2675,8 @@
 :global(html[data-color-mode="dark"]) .drawerSection p,
 :global(html[data-color-mode="dark"]) .detailRow,
 :global(html[data-color-mode="dark"]) .thresholdProfileRow,
+:global(html[data-color-mode="dark"]) .rawSampleRow,
+:global(html[data-color-mode="dark"]) .rawSampleRow small,
 :global(html[data-color-mode="dark"]) .drawerThresholdGrid span,
 :global(html[data-color-mode="dark"]) .latestMetricScore small,
 :global(html[data-color-mode="dark"]) .emptyInline,
@@ -1080,9 +2685,21 @@
 }
 
 :global(html[data-color-mode="dark"]) .panel,
+:global(html[data-color-mode="dark"]) .modelConfigHeader,
+:global(html[data-color-mode="dark"]) .modelSelectorBar,
+:global(html[data-color-mode="dark"]) .modelRulesSurface,
+:global(html[data-color-mode="dark"]) .modelPreviewPanel,
+:global(html[data-color-mode="dark"]) .parameterTile,
+:global(html[data-color-mode="dark"]) .previewBlock,
+:global(html[data-color-mode="dark"]) .groupChildTableWrap,
+:global(html[data-color-mode="dark"]) .weightGroup,
+:global(html[data-color-mode="dark"]) .simulationCard,
+:global(html[data-color-mode="dark"]) .supportFilterBar,
 :global(html[data-color-mode="dark"]) .tabButton,
 :global(html[data-color-mode="dark"]) .kpiTile,
 :global(html[data-color-mode="dark"]) .selectableCard,
+:global(html[data-color-mode="dark"]) .scenarioPackageCard,
+:global(html[data-color-mode="dark"]) .supportGroupTile,
 :global(html[data-color-mode="dark"]) .catalogGroupSidebar,
 :global(html[data-color-mode="dark"]) .metricDetailDrawer,
 :global(html[data-color-mode="dark"]) .catalogMain,
@@ -1095,6 +2712,8 @@
 :global(html[data-color-mode="dark"]) .input,
 :global(html[data-color-mode="dark"]) .select,
 :global(html[data-color-mode="dark"]) .numericInput,
+:global(html[data-color-mode="dark"]) .tableSelect,
+:global(html[data-color-mode="dark"]) .metricValueInput,
 :global(html[data-color-mode="dark"]) .searchControl,
 :global(html[data-color-mode="dark"]) .compactSelect select,
 :global(html[data-color-mode="dark"]) .metricFormGrid input,
@@ -1115,6 +2734,8 @@
 
 :global(html[data-color-mode="dark"]) .tabButtonActive,
 :global(html[data-color-mode="dark"]) .selectableCardActive,
+:global(html[data-color-mode="dark"]) .scenarioPackageCardActive,
+:global(html[data-color-mode="dark"]) .kpiTileActive,
 :global(html[data-color-mode="dark"]) .selectedTableRow {
   color: hsl(var(--primary));
   background: hsl(var(--primary) / 0.12);
@@ -1135,6 +2756,8 @@
 
 :global(html[data-color-mode="dark"]) .dataTable th,
 :global(html[data-color-mode="dark"]) .dataTable td,
+:global(html[data-color-mode="dark"]) .groupChildTable th,
+:global(html[data-color-mode="dark"]) .groupChildTable td,
 :global(html[data-color-mode="dark"]) .contributorRow,
 :global(html[data-color-mode="dark"]) .metricDrawerHeader,
 :global(html[data-color-mode="dark"]) .drawerSection,
@@ -1145,22 +2768,36 @@
 }
 
 :global(html[data-color-mode="dark"]) .dataTable th,
+:global(html[data-color-mode="dark"]) .groupChildTable th,
 :global(html[data-color-mode="dark"]) .modalFooter {
   background: hsl(var(--card));
   color: hsl(var(--muted-foreground));
 }
 
+:global(html[data-color-mode="dark"]) .modelRulesSurfaceCompact .groupRuleTable thead th {
+  background: transparent;
+}
+
+:global(html[data-color-mode="dark"]) .modelRulesSurfaceCompact .groupRuleTable tbody td {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+
 :global(html[data-color-mode="dark"]) .dataTable tbody tr:hover,
 :global(html[data-color-mode="dark"]) .formulaBox,
+:global(html[data-color-mode="dark"]) .formulaCode,
 :global(html[data-color-mode="dark"]) .detailRow,
 :global(html[data-color-mode="dark"]) .thresholdProfileRow,
+:global(html[data-color-mode="dark"]) .rawSampleRow,
 :global(html[data-color-mode="dark"]) .drawerThresholdGrid div {
   background: hsl(var(--secondary));
 }
 
 :global(html[data-color-mode="dark"]) .formulaBox,
+:global(html[data-color-mode="dark"]) .formulaCode,
 :global(html[data-color-mode="dark"]) .detailRow,
 :global(html[data-color-mode="dark"]) .thresholdProfileRow,
+:global(html[data-color-mode="dark"]) .rawSampleRow,
 :global(html[data-color-mode="dark"]) .drawerThresholdGrid div {
   border-color: hsl(var(--border));
 }
@@ -1177,7 +2814,8 @@
 }
 
 :global(html[data-color-mode="dark"]) .eventCard,
-:global(html[data-color-mode="dark"]) .inputInvalid {
+:global(html[data-color-mode="dark"]) .inputInvalid,
+:global(html[data-color-mode="dark"]) .parameterValidation {
   background: hsl(var(--destructive) / 0.12);
   border-color: hsl(var(--destructive) / 0.35);
 }
@@ -1201,4 +2839,59 @@
 :global(html[data-color-mode="dark"]) .fieldHintError,
 :global(html[data-color-mode="dark"]) .failValue {
   color: hsl(var(--destructive));
+}
+
+:global(html[data-color-mode="dark"]) .metricGraph,
+:global(html[data-color-mode="dark"]) .graphNode,
+:global(html[data-color-mode="dark"]) .graphLegend,
+:global(html[data-color-mode="dark"]) .metricRelationsToggle,
+:global(html[data-color-mode="dark"]) .relationMetricSummary,
+:global(html[data-color-mode="dark"]) .relationImpactCard,
+:global(html[data-color-mode="dark"]) .ruleSignalCard,
+:global(html[data-color-mode="dark"]) .recommendationCard {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+
+:global(html[data-color-mode="dark"]) .graphNodeTitle,
+:global(html[data-color-mode="dark"]) .graphEdgeLabel,
+:global(html[data-color-mode="dark"]) .relationPairCell,
+:global(html[data-color-mode="dark"]) .relationMetricSummary strong,
+:global(html[data-color-mode="dark"]) .relationSection h3,
+:global(html[data-color-mode="dark"]) .relationImpactCard strong,
+:global(html[data-color-mode="dark"]) .ruleSignalHeader strong {
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .graphEdgeLabel {
+  fill: hsl(var(--foreground));
+  stroke: hsl(var(--card));
+}
+
+:global(html[data-color-mode="dark"]) .graphEdgeLabelSelected {
+  fill: hsl(var(--primary));
+}
+
+:global(html[data-color-mode="dark"]) .graphNodeMeta,
+:global(html[data-color-mode="dark"]) .graphNodeDragHint,
+:global(html[data-color-mode="dark"]) .graphLegendHint,
+:global(html[data-color-mode="dark"]) .relationImpactCell,
+:global(html[data-color-mode="dark"]) .relationExplanation,
+:global(html[data-color-mode="dark"]) .relationList,
+:global(html[data-color-mode="dark"]) .relationImpactCard p,
+:global(html[data-color-mode="dark"]) .ruleSignalCard p,
+:global(html[data-color-mode="dark"]) .recommendationCard p {
+  color: hsl(var(--muted-foreground));
+}
+
+:global(html[data-color-mode="dark"]) .signalPill,
+:global(html[data-color-mode="dark"]) .graphNodeDragHint,
+:global(html[data-color-mode="dark"]) .relationBadgeNeutral {
+  color: hsl(var(--foreground));
+  background: hsl(var(--muted));
+}
+
+:global(html[data-color-mode="dark"]) .ruleSignalCardActive {
+  background: hsl(var(--destructive) / 0.12);
+  border-color: hsl(var(--destructive) / 0.35);
 }

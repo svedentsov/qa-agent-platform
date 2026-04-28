@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QA Agent Platform</title>
+    <title>Платформа QA-агентов</title>
 
     <#--
       Эта секция теперь едина и для разработки, и для продакшена.
@@ -28,7 +28,7 @@
     </#if>
 </head>
 <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>Для работы приложения нужно включить JavaScript.</noscript>
     <div id="app-root">
         <#--
           Этот скелетный загрузчик будет виден пользователю короткое время,

@@ -45,11 +45,10 @@ public class UserPromptMapper {
                 prompt.getDescription(),
                 prompt.getCategoryId(),
                 category != null ? category.getName() : null,
-                category != null ? category.getIcon() : null,
-                category != null ? category.getColor() : null,
                 prompt.getContent(),
                 parseVariables(prompt.getVariablesJson()),
                 prompt.getUsageCount(),
+                prompt.getIsSystemTemplate(),
                 prompt.getCreatedAt(),
                 prompt.getUpdatedAt()
         );

@@ -9,12 +9,12 @@ describe('AgentOpsGovernanceTemplate', () => {
 
   it('renders page shell without governance tabs', () => {
     render(
-      <AgentOpsGovernanceTemplate title="Metrics Hub" subtitle="Scorecard overview">
+      <AgentOpsGovernanceTemplate title="Центр метрик" subtitle="Обзор скоркард">
         <div>Dashboard content</div>
       </AgentOpsGovernanceTemplate>
     );
 
-    expect(screen.getByRole('heading', { name: 'Metrics Hub' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Центр метрик' })).toBeTruthy();
     expect(screen.getByText('Dashboard content')).toBeTruthy();
     expect(screen.queryByRole('navigation', { name: /AgentOps/ })).toBeNull();
   });

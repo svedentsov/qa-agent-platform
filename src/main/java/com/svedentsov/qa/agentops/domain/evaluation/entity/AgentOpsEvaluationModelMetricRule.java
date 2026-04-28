@@ -9,6 +9,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
+import io.r2dbc.postgresql.codec.Json;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -50,6 +51,25 @@ public class AgentOpsEvaluationModelMetricRule {
 
     @Column("aggregation")
     private String aggregation;
+
+    @Builder.Default
+    @Column("scenario_types")
+    private Json scenarioTypes = Json.of("[]");
+
+    @Builder.Default
+    @Column("impact_mode")
+    private String impactMode = "FULL";
+
+    @Builder.Default
+    @Column("impact_weight_factor")
+    private BigDecimal impactWeightFactor = BigDecimal.ONE;
+
+    @Builder.Default
+    @Column("normalization_enabled")
+    private boolean normalizationEnabled = true;
+
+    @Column("normalization_override")
+    private String normalizationOverride;
 
     @Builder.Default
     @Column("is_hard_gate")

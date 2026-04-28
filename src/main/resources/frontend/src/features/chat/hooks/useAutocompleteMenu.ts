@@ -87,7 +87,15 @@ export function useAutocompleteMenu<T>({
     }, [triggerChar, editorRef]);
 
     const handleKeyDown = useCallback((e: KeyboardEvent) => {
-        if (!isOpen || filteredItems.length === 0) return false;
+        if (!isOpen) return false;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            setIsOpen(false);
+            return true;
+        }
+
+        if (filteredItems.length === 0) return false;
 
         if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -101,12 +109,8 @@ export function useAutocompleteMenu<T>({
         }
         if (e.key === 'Enter' || e.key === 'Tab') {
             e.preventDefault();
-            onSelect(filteredItems[activeIndex]);
-            return true;
-        }
-        if (e.key === 'Escape') {
-            e.preventDefault();
             setIsOpen(false);
+            onSelect(filteredItems[activeIndex]);
             return true;
         }
 
@@ -116,11 +120,16 @@ export function useAutocompleteMenu<T>({
     return {
         isOpen: isOpen && filteredItems.length > 0,
         isActive: isOpen,
+        query,
+        setQuery,
         items: filteredItems,
         activeIndex,
         handleInput,
         handleKeyDown,
         insertElement,
-        close: () => setIsOpen(false)
+        close: () => {
+            setIsOpen(false);
+            setQuery('');
+        }
     };
 }

@@ -1,0 +1,331 @@
+package com.svedentsov.qa.agentops.application.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
+import com.svedentsov.qa.agentops.domain.rawsignal.entity.AgentOpsRawSignal;
+import com.svedentsov.qa.agentops.domain.rawsignal.repository.AgentOpsRawSignalRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SourceDataCollectionServiceTest {
+
+    private static final TypeReference<List<Map<String, Object>>> SAMPLE_VALUES = new TypeReference<>() {
+    };
+
+    @Mock
+    private AgentOpsRawSignalRepository rawSignalRepository;
+
+    @Mock
+    private AgentOpsRunReadModelRepository runReadModelRepository;
+
+    private AgentOpsJsonService jsonService;
+    private SourceDataCollectionService service;
+
+    @BeforeEach
+    void setUp() {
+        jsonService = new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules());
+        service = new SourceDataCollectionService(rawSignalRepository, runReadModelRepository, jsonService, new MetricFormulaEvaluator());
+    }
+
+    @Test
+    void shouldRefreshSignalsFromRunReadModelAndConfiguredFormulas() {
+        AgentOpsRawSignal promptTokens = signal("prompt_tokens");
+        AgentOpsRawSignal totalTokens = signal("total_tokens");
+        AgentOpsRawSignal costPerThousand = signal("cost_per_1k_tokens");
+        AgentOpsRawSignal toolErrors = signal("tool_error_count");
+        AgentOpsRawSignal policyViolation = signal("policy_violation_flag");
+        AgentOpsRawSignal reviewerDecision = signal("reviewer_decision");
+        AgentOpsRawSignal promptLogCount = signal("prompt_log_count");
+        AgentOpsRawSignal promptVersionPresent = signal("prompt_version_present");
+        AgentOpsRawSignal cicdSuccess = signal("cicd_success_flag");
+        AgentOpsRawSignal answerClaimCount = signal("answer_claim_count");
+        AgentOpsRawSignal hallucinationRate = derivedSignal(
+                "hallucination_rate",
+                List.of("unsupported_claim_count", "answer_claim_count"),
+                "unsupported_claim_count / answer_claim_count",
+                Map.of("operator", "ratio", "numerator", "unsupported_claim_count", "denominator", "answer_claim_count")
+        );
+        AgentOpsRawSignal promptVersionFromConfig = derivedSignal(
+                "has_prompt_version",
+                List.of(),
+                null,
+                Map.of("operator", "presence", "input", "promptVersion")
+        );
+        AgentOpsRawSignal promptResponsePairFromConfig = derivedSignal(
+                "prompt_response_pair_from_config",
+                List.of(),
+                null,
+                Map.of("operator", "presence_pair", "inputs", List.of("input_payload", "output_result"))
+        );
+        AgentOpsRawSignal cicdSuccessFromConfig = derivedSignal(
+                "cicd_success_from_config",
+                List.of(),
+                null,
+                Map.of("operator", "status_flag", "input", "cicdStatus")
+        );
+        AgentOpsRawSignal unsupported = signal("unknown_signal");
+        List<AgentOpsRawSignal> saved = new ArrayList<>();
+
+        AgentRunReadModel firstRun = run(
+                "completed",
+                "PASS",
+                1_000,
+                500,
+                0.045D,
+                Map.of(
+                        "toolCalls", List.of(
+                                Map.of("name", "search", "status", "success"),
+                                Map.of("name", "billing", "status", "failed", "error", "HTTP 500")
+                        ),
+                        "policyViolationFlag", true,
+                        "reviewerDecision", "accepted",
+                        "cicdStatus", "PASSED",
+                        "answerClaimCount", 4,
+                        "unsupportedClaims", List.of(Map.of("claim", "unsupported shipping promise"))
+                )
+        );
+        AgentRunReadModel secondRun = run(
+                "failed",
+                "FAIL",
+                null,
+                300,
+                0.024D,
+                Map.of(
+                        "toolCalls", List.of(Map.of("name", "search", "status", "timeout", "timeout", true)),
+                        "policyViolationFlag", false,
+                        "cicdStatus", "FAILED",
+                        "answer_claim_count", 2,
+                        "unsupportedClaims", List.of()
+                )
+        );
+
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
+                promptTokens,
+                totalTokens,
+                costPerThousand,
+                toolErrors,
+                policyViolation,
+                reviewerDecision,
+                promptLogCount,
+                promptVersionPresent,
+                cicdSuccess,
+                answerClaimCount,
+                hallucinationRate,
+                promptVersionFromConfig,
+                promptResponsePairFromConfig,
+                cicdSuccessFromConfig,
+                unsupported
+        ));
+        when(runReadModelRepository.findRuns(any(), any(), isNull(), anyInt())).thenReturn(Flux.just(firstRun, secondRun));
+        when(rawSignalRepository.save(any())).thenAnswer(invocation -> {
+            AgentOpsRawSignal savedSignal = invocation.getArgument(0);
+            saved.add(savedSignal);
+            return Mono.just(savedSignal);
+        });
+
+        StepVerifier.create(service.refreshFromRunReadModel())
+                .expectNext(15)
+                .verifyComplete();
+
+        AgentOpsRawSignal savedPromptTokens = savedSignal(saved, "prompt_tokens");
+        assertEquals(0, BigDecimal.valueOf(0.5).compareTo(savedPromptTokens.getMissingRate()));
+        assertEquals("critical", savedPromptTokens.getQualityStatus());
+        assertEquals("source-data-collector", savedPromptTokens.getChangedBy());
+
+        List<Map<String, Object>> totalTokenSamples = jsonService.read(
+                savedSignal(saved, "total_tokens").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertEquals(2, totalTokenSamples.size());
+        assertTrue(totalTokenSamples.stream().anyMatch(sample -> BigDecimal.valueOf(1500.0).compareTo(new BigDecimal(sample.get("value").toString())) == 0));
+
+        List<Map<String, Object>> costSamples = jsonService.read(
+                savedSignal(saved, "cost_per_1k_tokens").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(costSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(new BigDecimal("0.030000")) == 0));
+
+        List<Map<String, Object>> toolSamples = jsonService.read(
+                savedSignal(saved, "tool_error_count").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(toolSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ONE) == 0));
+
+        List<Map<String, Object>> reviewerSamples = jsonService.read(
+                savedSignal(saved, "reviewer_decision").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertEquals("accepted", reviewerSamples.getFirst().get("value"));
+
+        AgentOpsRawSignal savedPolicyViolation = savedSignal(saved, "policy_violation_flag");
+        assertEquals(2L, savedPolicyViolation.getVolume7d());
+        assertNotNull(savedPolicyViolation.getFreshnessSeconds());
+
+        AgentOpsRawSignal savedPromptLogCount = savedSignal(saved, "prompt_log_count");
+        assertEquals(2L, savedPromptLogCount.getVolume7d());
+        assertEquals("excellent", savedPromptLogCount.getQualityStatus());
+
+        List<Map<String, Object>> promptVersionSamples = jsonService.read(
+                savedSignal(saved, "prompt_version_present").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(promptVersionSamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ONE) == 0));
+
+        List<Map<String, Object>> cicdSamples = jsonService.read(
+                savedSignal(saved, "cicd_success_flag").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(cicdSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ZERO) == 0));
+
+        List<Map<String, Object>> answerClaimSamples = jsonService.read(
+                savedSignal(saved, "answer_claim_count").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(answerClaimSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(new BigDecimal("4")) == 0));
+
+        List<Map<String, Object>> hallucinationSamples = jsonService.read(
+                savedSignal(saved, "hallucination_rate").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(hallucinationSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(new BigDecimal("0.250000")) == 0));
+
+        List<Map<String, Object>> configuredPresenceSamples = jsonService.read(
+                savedSignal(saved, "has_prompt_version").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(configuredPresenceSamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ONE) == 0));
+
+        List<Map<String, Object>> configuredPairSamples = jsonService.read(
+                savedSignal(saved, "prompt_response_pair_from_config").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(configuredPairSamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ONE) == 0));
+
+        List<Map<String, Object>> configuredStatusSamples = jsonService.read(
+                savedSignal(saved, "cicd_success_from_config").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(configuredStatusSamples.stream().anyMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ZERO) == 0));
+
+        AgentOpsRawSignal savedUnsupported = savedSignal(saved, "unknown_signal");
+        assertEquals(0, BigDecimal.ONE.compareTo(savedUnsupported.getMissingRate()));
+        assertEquals("critical", savedUnsupported.getQualityStatus());
+    }
+
+    @Test
+    void shouldSkipRefreshWhenNoRunsAreAvailable() {
+        AgentOpsRawSignal promptTokens = signal("prompt_tokens");
+
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(promptTokens));
+        when(runReadModelRepository.findRuns(any(), any(), isNull(), anyInt())).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.refreshFromRunReadModel())
+                .expectNext(0)
+                .verifyComplete();
+
+        verify(rawSignalRepository, never()).save(any());
+    }
+
+    private AgentOpsRawSignal savedSignal(List<AgentOpsRawSignal> signals, String code) {
+        return signals.stream()
+                .filter(signal -> code.equals(signal.getCode()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private AgentRunReadModel run(
+            String status,
+            String verdict,
+            Integer inputTokens,
+            Integer outputTokens,
+            Double costUsd,
+            Map<String, Object> output
+    ) {
+        return AgentRunReadModel.builder()
+                .id(UUID.randomUUID())
+                .agentName("support-agent")
+                .status(status)
+                .verdict(verdict)
+                .inputTokens(inputTokens)
+                .outputTokens(outputTokens)
+                .totalTokens(inputTokens == null || outputTokens == null ? null : inputTokens + outputTokens)
+                .costUsd(costUsd)
+                .durationMs(1_200L)
+                .startedAt(OffsetDateTime.now().minusSeconds(30))
+                .modelName("gpt-test")
+                .inputPayload(jsonService.toJson(Map.of(
+                        "promptVersion", "v1",
+                        "messages", List.of(Map.of("role", "user", "content", "hello"))
+                )))
+                .outputResult(jsonService.toJson(output))
+                .build();
+    }
+
+    private AgentOpsRawSignal signal(String code) {
+        return AgentOpsRawSignal.builder()
+                .id(UUID.randomUUID())
+                .code(code)
+                .displayName(code)
+                .category("test")
+                .dataType("decimal")
+                .unit("count")
+                .frequency("per_run")
+                .required(true)
+                .qualityThresholds(jsonService.toJson(Map.of(
+                        "missingRateWarning", BigDecimal.valueOf(0.001),
+                        "missingRateCritical", BigDecimal.valueOf(0.01),
+                        "freshnessWarningSeconds", 300,
+                        "freshnessCriticalSeconds", 900
+                )))
+                .sampleValues(jsonService.toJson(List.of()))
+                .qualityStatus("good")
+                .missingRate(BigDecimal.ZERO)
+                .build();
+    }
+
+    private AgentOpsRawSignal derivedSignal(String code, List<String> sourceSignalCodes, String formula, Map<String, Object> formulaConfig) {
+        AgentOpsRawSignal signal = signal(code);
+        signal.setSignalType("derived");
+        signal.setSourceSignalCodes(jsonService.toJson(sourceSignalCodes));
+        signal.setFormula(formula);
+        signal.setFormulaConfig(jsonService.toJson(formulaConfig));
+        return signal;
+    }
+}

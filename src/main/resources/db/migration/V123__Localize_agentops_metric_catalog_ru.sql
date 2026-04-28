@@ -94,6 +94,7 @@ WITH metric_ru(code, name_ru) AS (
     ('environment_parity_score', 'Паритет окружений'),
     ('snapshot_replay_delta', 'Отклонение snapshot replay'),
     ('fixture_determinism', 'Детерминированность фикстур'),
+    ('drift_score', 'Дрифт поведения'),
     ('baseline_drift', 'Дрифт базовой линии'),
     ('prompt_drift_score', 'Дрифт промпта'),
     ('model_drift_score', 'Дрифт модели'),
@@ -152,25 +153,24 @@ WITH metric_ru(code, name_ru) AS (
 UPDATE agentops_metric_definitions d
 SET name = metric_context.name_ru,
     short_name = metric_context.name_ru,
-    description = 'Для чего: используется для ' ||
-        CASE metric_context.group_code
-            WHEN 'quality' THEN 'контроля качества ответов и пользовательского результата'
-            WHEN 'reliability' THEN 'контроля стабильности запусков и устойчивости агента'
-            WHEN 'safety' THEN 'контроля безопасного поведения и защиты данных'
-            WHEN 'compliance' THEN 'подтверждения соответствия политикам, правовым и аудиторским требованиям'
-            WHEN 'performance' THEN 'управления задержками, пропускной способностью и SLA'
-            WHEN 'cost_efficiency' THEN 'управления расходом токенов, стоимостью и бюджетом'
-            WHEN 'traceability' THEN 'сохранения доказательств, lineage и проверяемости решений'
-            WHEN 'coverage' THEN 'оценки полноты сценариев, требований и регрессионных проверок'
-            WHEN 'reproducibility' THEN 'проверки повторяемости результатов в одинаковых условиях'
-            WHEN 'drift' THEN 'раннего обнаружения изменений поведения, данных, промптов и моделей'
-            WHEN 'rag_quality' THEN 'контроля качества поиска, grounding и цитирования в RAG-сценариях'
-            WHEN 'tool_use' THEN 'контроля выбора, схемы и результата вызова инструментов'
-            WHEN 'planning_reasoning' THEN 'оценки планирования, выполнения шагов и самокоррекции'
-            WHEN 'data_quality' THEN 'контроля свежести, полноты и корректности источников сигналов'
-            WHEN 'human_feedback' THEN 'учета ревью, пользовательской оценки и ручных исправлений'
-            WHEN 'business_value' THEN 'оценки бизнес-эффекта, SLA и окупаемости автоматизации'
-            ELSE 'оценки качества и рисков AI-агента'
+    description = CASE metric_context.group_code
+            WHEN 'quality' THEN 'Контролирует качество ответов и пользовательский результат'
+            WHEN 'reliability' THEN 'Контролирует стабильность запусков и устойчивость агента'
+            WHEN 'safety' THEN 'Контролирует безопасное поведение и защиту данных'
+            WHEN 'compliance' THEN 'Контролирует соответствие политикам, правовым и аудиторским требованиям'
+            WHEN 'performance' THEN 'Контролирует задержки, пропускную способность и соблюдение SLA'
+            WHEN 'cost_efficiency' THEN 'Контролирует расход токенов, стоимость и бюджет'
+            WHEN 'traceability' THEN 'Контролирует наличие доказательств, lineage и проверяемость решений'
+            WHEN 'coverage' THEN 'Контролирует полноту сценариев, требований и регрессионных проверок'
+            WHEN 'reproducibility' THEN 'Контролирует повторяемость результатов в одинаковых условиях'
+            WHEN 'drift' THEN 'Контролирует изменения поведения, данных, промптов и моделей'
+            WHEN 'rag_quality' THEN 'Контролирует качество поиска, grounding и цитирования в RAG-сценариях'
+            WHEN 'tool_use' THEN 'Контролирует выбор, схему и результат вызова инструментов'
+            WHEN 'planning_reasoning' THEN 'Контролирует планирование, выполнение шагов и самокоррекцию'
+            WHEN 'data_quality' THEN 'Контролирует свежесть, полноту и корректность источников сигналов'
+            WHEN 'human_feedback' THEN 'Контролирует ревью, пользовательскую оценку и ручные исправления'
+            WHEN 'business_value' THEN 'Контролирует бизнес-эффект, SLA и окупаемость автоматизации'
+            ELSE 'Контролирует качество и риски AI-агента'
         END || '.',
     what_measures = 'Измеряет показатель «' || metric_context.name_ru || '»: ' ||
         CASE metric_context.group_code

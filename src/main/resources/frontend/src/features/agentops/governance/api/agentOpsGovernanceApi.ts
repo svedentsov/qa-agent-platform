@@ -3,8 +3,10 @@ import {
   AgentEvaluationOverviewResponse,
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
+  EvaluationModelConfigurationResponse,
   EvaluationModelHistoryResponse,
   EvaluationModelSummaryResponse,
+  EvaluationModelVersionParametersDraft,
   EvaluationModelValidationResponse,
   EvaluationModelVersionResponse,
   MetricCatalogQuery,
@@ -14,14 +16,33 @@ import {
   MetricGroupResponse,
   MetricLibraryTemplateResponse,
   MetricLibraryTemplateComparisonResponse,
+  MetricRelationsQuery,
+  MetricRelationsResponse,
+  MetricGroupRuleRequest,
   MetricRuleRequest,
   MetricsHubQuery,
   MetricsHubResponse,
   RecommendationQuery,
   RecommendationResponse,
+  RawSignalDetailResponse,
+  RawSignalFiltersResponse,
+  RawSignalHistoryEventDto,
+  RawSignalRelatedRunDto,
+  RawSignalRegistryQuery,
+  RawSignalRegistryResponse,
   ScoringSimulationResponse,
+  SignalMetricLinksUpdatePayload,
+  SignalMetricMappingExplainPayload,
+  SignalMetricMappingQuery,
+  SignalMetricMappingResponse,
+  SignalMetricMappingSelectedChainDto,
+  SignalUpsertPayload,
   SourceHealthQuery,
   SourceHealthResponse,
+  SupportQualityPageResponse,
+  SupportQualityQuery,
+  SupportQualityRunRequest,
+  SupportQualityRunStartResponse,
 } from '../types';
 
 const stripEmpty = (params: object): Record<string, unknown> =>
@@ -34,6 +55,62 @@ const stripEmpty = (params: object): Record<string, unknown> =>
 export const agentOpsGovernanceApi = {
   async getMetricsHub(query: MetricsHubQuery = {}): Promise<MetricsHubResponse> {
     const response = await api.get<MetricsHubResponse>('/agentops/metrics-hub', { params: stripEmpty(query) });
+    return response.data;
+  },
+
+  async getMetricRelations(query: MetricRelationsQuery = {}): Promise<MetricRelationsResponse> {
+    const response = await api.get<MetricRelationsResponse>('/agentops/metric-relations', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getSignalMetricMappings(query: SignalMetricMappingQuery = {}): Promise<SignalMetricMappingResponse> {
+    const response = await api.get<SignalMetricMappingResponse>('/agentops/signal-metric-mappings', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getSignalMetricMappingFilters(
+    modelVersionId?: string
+  ): Promise<SignalMetricMappingResponse['filters']> {
+    const response = await api.get<SignalMetricMappingResponse['filters']>('/agentops/signal-metric-mappings/filters', {
+      params: stripEmpty({ modelVersionId }),
+    });
+    return response.data;
+  },
+
+  async getSignalMetricMappingDetail(
+    mappingId: string,
+    query: Omit<SignalMetricMappingQuery, 'selectedMappingId' | 'query' | 'metricGroup' | 'domain' | 'status' | 'includeInactive' | 'offset' | 'limit' | 'sort'> = {}
+  ): Promise<SignalMetricMappingSelectedChainDto> {
+    const response = await api.get<SignalMetricMappingSelectedChainDto>(`/agentops/signal-metric-mappings/${mappingId}`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async explainSignalMetricMapping(
+    mappingId: string,
+    payload: SignalMetricMappingExplainPayload
+  ): Promise<SignalMetricMappingSelectedChainDto> {
+    const response = await api.post<SignalMetricMappingSelectedChainDto>(
+      `/agentops/signal-metric-mappings/${mappingId}/explain`,
+      payload
+    );
+    return response.data;
+  },
+
+  async getSupportQuality(query: SupportQualityQuery = {}): Promise<SupportQualityPageResponse> {
+    const response = await api.get<SupportQualityPageResponse>('/agentops/support-quality', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async startSupportQualityRun(payload: SupportQualityRunRequest): Promise<SupportQualityRunStartResponse> {
+    const response = await api.post<SupportQualityRunStartResponse>('/agentops/evaluation-runs', payload);
     return response.data;
   },
 
@@ -58,6 +135,57 @@ export const agentOpsGovernanceApi = {
 
   async getMetricDetail(metricId: string): Promise<MetricDetailResponse> {
     const response = await api.get<MetricDetailResponse>(`/agentops/metric-catalog/metrics/${metricId}`);
+    return response.data;
+  },
+
+  async getRawSignals(query: RawSignalRegistryQuery = {}): Promise<RawSignalRegistryResponse> {
+    const response = await api.get<RawSignalRegistryResponse>('/agentops/signals', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getRawSignalDetail(signalId: string): Promise<RawSignalDetailResponse> {
+    const response = await api.get<RawSignalDetailResponse>(`/agentops/signals/${signalId}`);
+    return response.data;
+  },
+
+  async getRawSignalFilters(): Promise<RawSignalFiltersResponse> {
+    const response = await api.get<RawSignalFiltersResponse>('/agentops/signals/filters');
+    return response.data;
+  },
+
+  async createSignal(payload: SignalUpsertPayload): Promise<RawSignalDetailResponse> {
+    const response = await api.post<RawSignalDetailResponse>('/agentops/signals', payload);
+    return response.data;
+  },
+
+  async updateSignal(signalId: string, payload: SignalUpsertPayload): Promise<RawSignalDetailResponse> {
+    const response = await api.put<RawSignalDetailResponse>(`/agentops/signals/${signalId}`, payload);
+    return response.data;
+  },
+
+  async updateSignalStatus(signalId: string, payload: { status: string; changedBy?: string }): Promise<RawSignalDetailResponse> {
+    const response = await api.patch<RawSignalDetailResponse>(`/agentops/signals/${signalId}/status`, payload);
+    return response.data;
+  },
+
+  async updateSignalMetricLinks(signalId: string, payload: SignalMetricLinksUpdatePayload): Promise<RawSignalDetailResponse> {
+    const response = await api.put<RawSignalDetailResponse>(`/agentops/signals/${signalId}/metric-links`, payload);
+    return response.data;
+  },
+
+  async getSignalRuns(signalId: string, limit = 50): Promise<RawSignalRelatedRunDto[]> {
+    const response = await api.get<RawSignalRelatedRunDto[]>(`/agentops/signals/${signalId}/runs`, {
+      params: { limit },
+    });
+    return response.data;
+  },
+
+  async getSignalHistory(signalId: string, limit = 50): Promise<RawSignalHistoryEventDto[]> {
+    const response = await api.get<RawSignalHistoryEventDto[]>(`/agentops/signals/${signalId}/history`, {
+      params: { limit },
+    });
     return response.data;
   },
 
@@ -203,6 +331,13 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getEvaluationModelConfiguration(modelVersionId: string): Promise<EvaluationModelConfigurationResponse> {
+    const response = await api.get<EvaluationModelConfigurationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/configuration`
+    );
+    return response.data;
+  },
+
   async getEvaluationModelHistory(modelVersionId: string): Promise<EvaluationModelHistoryResponse> {
     const response = await api.get<EvaluationModelHistoryResponse>(
       `/agentops/evaluation-models/versions/${modelVersionId}/history`
@@ -221,27 +356,114 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async updateEvaluationModelVersion(
+    modelVersionId: string,
+    payload: EvaluationModelVersionParametersDraft
+  ): Promise<EvaluationModelVersionResponse> {
+    const response = await api.put<EvaluationModelVersionResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}`,
+      {
+        formula: payload.formula,
+        verdictPassThreshold: Number(payload.verdictPassThreshold),
+        verdictWarnThreshold: Number(payload.verdictWarnThreshold),
+        verdictFailThreshold: Number(payload.verdictFailThreshold),
+        normalizationConfig: {
+          normalizationEnabled: payload.normalizationEnabled,
+          weightingEnabled: payload.weightingEnabled,
+          missingDataPolicy: payload.missingDataPolicy,
+          roundingScale: Number(payload.roundingScale),
+          partialImpactFactor: Number(payload.partialImpactFactor),
+        },
+        updatedBy: payload.updatedBy?.trim() || undefined,
+      }
+    );
+    return response.data;
+  },
+
+  async bulkUpdateEvaluationModelRules(
+    modelVersionId: string,
+    payload: {
+      metricIds?: string[];
+      included?: boolean;
+      hardGate?: boolean;
+      aggregation?: string;
+      scenarioTypes?: string[];
+      impactMode?: string;
+      impactWeightFactor?: number;
+      normalizationEnabled?: boolean;
+      normalizationOverride?: string | null;
+      weightPercent?: number;
+      updatedBy?: string;
+    }
+  ): Promise<EvaluationModelValidationResponse> {
+    const response = await api.patch<EvaluationModelValidationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/rules/bulk`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
   async updateEvaluationModelRules(
     modelVersionId: string,
-    rules: MetricRuleRequest[]
+    rules: MetricRuleRequest[],
+    updatedBy?: string
   ): Promise<EvaluationModelValidationResponse> {
     const response = await api.put<EvaluationModelValidationResponse>(
       `/agentops/evaluation-models/versions/${modelVersionId}/rules`,
-      { rules }
+      { rules, updatedBy: updatedBy?.trim() || undefined }
     );
     return response.data;
   },
 
-  async validateEvaluationModelVersion(modelVersionId: string): Promise<EvaluationModelValidationResponse> {
+  async updateEvaluationModelGroupRules(
+    modelVersionId: string,
+    groupRules: MetricGroupRuleRequest[],
+    updatedBy?: string
+  ): Promise<EvaluationModelValidationResponse> {
+    const response = await api.put<EvaluationModelValidationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/group-rules`,
+      { groupRules, updatedBy: updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async bulkUpdateEvaluationModelGroupRules(
+    modelVersionId: string,
+    payload: {
+      groupIds?: string[];
+      included?: boolean;
+      hardGate?: boolean;
+      aggregation?: string;
+      scenarioTypes?: string[];
+      impactMode?: string;
+      impactWeightFactor?: number;
+      normalizationEnabled?: boolean;
+      normalizationOverride?: string | null;
+      weightPercent?: number;
+      updatedBy?: string;
+    }
+  ): Promise<EvaluationModelValidationResponse> {
+    const response = await api.patch<EvaluationModelValidationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/group-rules/bulk`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async validateEvaluationModelVersion(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelValidationResponse> {
     const response = await api.post<EvaluationModelValidationResponse>(
-      `/agentops/evaluation-models/versions/${modelVersionId}/validate`
+      `/agentops/evaluation-models/versions/${modelVersionId}/validate`,
+      undefined,
+      { params: stripEmpty({ requestedBy }) }
     );
     return response.data;
   },
 
-  async publishEvaluationModelVersion(modelVersionId: string): Promise<EvaluationModelVersionResponse> {
+  async publishEvaluationModelVersion(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelVersionResponse> {
     const response = await api.post<EvaluationModelVersionResponse>(
-      `/agentops/evaluation-models/versions/${modelVersionId}/publish`
+      `/agentops/evaluation-models/versions/${modelVersionId}/publish`,
+      undefined,
+      { params: stripEmpty({ requestedBy }) }
     );
     return response.data;
   },
@@ -252,7 +474,16 @@ export const agentOpsGovernanceApi = {
       projectId?: string | null;
       agentName: string;
       agentLevel?: string;
+      runId?: string;
       metricValues: Record<string, number>;
+      groupRules?: MetricGroupRuleRequest[];
+      rules?: MetricRuleRequest[];
+      verdictPassThreshold?: number;
+      verdictWarnThreshold?: number;
+      verdictFailThreshold?: number;
+      normalizationConfig?: Record<string, unknown>;
+      collectMissingValues?: boolean;
+      createdBy?: string;
     }
   ): Promise<ScoringSimulationResponse> {
     const response = await api.post<ScoringSimulationResponse>(

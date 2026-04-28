@@ -1,101 +1,161 @@
-import { FC } from 'react';
-import { FileText } from 'lucide-react';
+import { FC, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react';
+import { Input } from '../../../components/elements';
 import { UserPrompt } from '../../prompts/types';
-import { PromptInsertMode } from '../hooks/useChatInput';
 import styles from './ChatInput.module.css';
 
-type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';
-
 interface PromptPickerMenuProps {
+    isOpen: boolean;
     prompts: UserPrompt[];
-    activeIndex: number;
-    insertMode: PromptInsertMode;
-    quickFilter: PromptQuickFilter;
-    onInsertModeChange: (mode: PromptInsertMode) => void;
-    onQuickFilterChange: (filter: PromptQuickFilter) => void;
+    totalCount: number;
+    searchTerm: string;
+    onClose: () => void;
+    onSearchTermChange: (value: string) => void;
     onSelectPrompt: (prompt: UserPrompt) => void;
+    autoFocusSearch?: boolean;
 }
 
-const insertModes: Array<{ id: PromptInsertMode; label: string }> = [
-    { id: 'insert', label: 'Вставить' },
-    { id: 'replace', label: 'Заменить' },
-    { id: 'send', label: 'Отправить' },
-];
-
-const quickFilters: Array<{ id: PromptQuickFilter; label: string }> = [
-    { id: 'all', label: 'Все' },
-    { id: 'popular', label: 'Популярные' },
-    { id: 'recent', label: 'Недавние' },
-    { id: 'category', label: 'Категория' },
-    { id: 'withoutVariables', label: 'Без переменных' },
-];
+const formatPromptMeta = (prompt: UserPrompt) => {
+    const variablesCount = prompt.variables?.length ?? 0;
+    const parts = [
+        prompt.categoryName || 'Без категории',
+        variablesCount > 0 ? `${variablesCount} перем.` : 'без переменных',
+        `${prompt.usageCount ?? 0} исп.`,
+    ];
+    return parts.join(' · ');
+};
 
 export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
+    isOpen,
     prompts,
-    activeIndex,
-    insertMode,
-    quickFilter,
-    onInsertModeChange,
-    onQuickFilterChange,
+    totalCount,
+    searchTerm,
+    onClose,
+    onSearchTermChange,
     onSelectPrompt,
-}) => (
-    <div className={styles.mentionMenu} role="menu">
-        <div className={styles.promptMenuControls} onMouseDown={(e) => e.preventDefault()}>
-            <div className={styles.promptControlGroup} aria-label="Режим вставки промпта">
-                {insertModes.map(option => (
-                    <button
-                        key={option.id}
-                        type="button"
-                        className={`${styles.promptControlButton} ${insertMode === option.id ? styles.activePromptControl : ''}`}
-                        onClick={() => onInsertModeChange(option.id)}
-                    >
-                        {option.label}
-                    </button>
-                ))}
+    autoFocusSearch = true,
+}) => {
+    const popoverRef = useRef<HTMLDivElement>(null);
+    const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handlePointerDown = (event: globalThis.PointerEvent) => {
+            const target = event.target;
+            if (target instanceof Node && popoverRef.current?.contains(target)) {
+                return;
+            }
+            onClose();
+        };
+
+        document.addEventListener('pointerdown', handlePointerDown);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+        };
+    }, [isOpen, onClose]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        setSelectedPromptId(current => {
+            if (current && prompts.some(prompt => prompt.id === current)) {
+                return current;
+            }
+            return prompts[0]?.id ?? null;
+        });
+    }, [isOpen, prompts]);
+
+    const selectedPrompt = prompts.find(prompt => prompt.id === selectedPromptId) ?? prompts[0] ?? null;
+
+    const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+            return;
+        }
+
+        if (prompts.length === 0) return;
+
+        const selectedIndex = Math.max(0, prompts.findIndex(prompt => prompt.id === selectedPrompt?.id));
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const direction = event.key === 'ArrowDown' ? 1 : -1;
+            const nextIndex = (selectedIndex + direction + prompts.length) % prompts.length;
+            setSelectedPromptId(prompts[nextIndex].id);
+            return;
+        }
+
+        if (event.key === 'Enter' && selectedPrompt) {
+            event.preventDefault();
+            onSelectPrompt(selectedPrompt);
+        }
+    };
+
+    return (
+        <div
+            ref={popoverRef}
+            className={styles.promptPickerPopover}
+            role="dialog"
+            aria-label="Выбрать промпт"
+            onKeyDown={handleListKeyDown}
+        >
+            <div className={styles.promptPickerHeader}>
+                <label className={styles.promptSearch}>
+                    <Input
+                        value={searchTerm}
+                        onChange={event => onSearchTermChange(event.target.value)}
+                        onKeyDown={event => {
+                            if (event.key === 'Escape') onClose();
+                        }}
+                        placeholder="Поиск"
+                        autoFocus={autoFocusSearch}
+                    />
+                    {searchTerm && (
+                        <button
+                            type="button"
+                            className={styles.promptSearchClearButton}
+                            onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
+                            onClick={() => onSearchTermChange('')}
+                            aria-label="Очистить поиск"
+                        >
+                            ×
+                        </button>
+                    )}
+                </label>
             </div>
-            <div className={styles.promptControlGroup} aria-label="Фильтр промптов">
-                {quickFilters.map(option => (
+
+            <div className={styles.promptPickerSectionLabel}>
+                <span>Результаты</span>
+                <span>{prompts.length} из {totalCount}</span>
+            </div>
+
+            <div className={styles.promptPickerList} role="listbox" aria-label="Промпты" tabIndex={0}>
+                {prompts.map(prompt => (
                     <button
-                        key={option.id}
+                        key={prompt.id}
                         type="button"
-                        className={`${styles.promptControlButton} ${quickFilter === option.id ? styles.activePromptControl : ''}`}
-                        onClick={() => onQuickFilterChange(option.id)}
+                        className={`${styles.promptPickerItem} ${selectedPrompt?.id === prompt.id ? styles.promptPickerItemActive : ''}`}
+                        onMouseEnter={() => setSelectedPromptId(prompt.id)}
+                        onClick={() => onSelectPrompt(prompt)}
+                        role="option"
+                        aria-selected={selectedPrompt?.id === prompt.id}
                     >
-                        {option.label}
+                        <span className={styles.promptPickerItemContent}>
+                            <span className={styles.promptPickerItemTitle}>{prompt.name}</span>
+                            <span className={styles.promptPickerItemDescription}>
+                                {prompt.description || formatPromptMeta(prompt)}
+                            </span>
+                        </span>
                     </button>
                 ))}
+
+                {prompts.length === 0 && (
+                    <div className={styles.promptEmptyState}>
+                        Промпты не найдены
+                    </div>
+                )}
             </div>
         </div>
-
-        {prompts.map((prompt, idx) => (
-            <div
-                key={prompt.id}
-                className={`${styles.mentionItem} ${styles.promptMentionItem} ${idx === activeIndex ? styles.active : ''}`}
-                onMouseDown={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (e.button === 0) {
-                        onSelectPrompt(prompt);
-                    }
-                }}
-                onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }}
-            >
-                <FileText className={styles.mentionItemIcon} />
-                <span className={styles.promptItemContent}>
-                    <strong>{prompt.name}</strong>
-                    <span className={styles.promptItemMeta}>
-                        {prompt.categoryName || 'Без категории'}
-                        {prompt.description ? ` · ${prompt.description}` : ''}
-                    </span>
-                </span>
-            </div>
-        ))}
-
-        {prompts.length === 0 && (
-            <div className={styles.promptEmptyState}>Промпты не найдены</div>
-        )}
-    </div>
-);
+    );
+};

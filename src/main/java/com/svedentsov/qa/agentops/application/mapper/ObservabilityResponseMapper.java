@@ -17,8 +17,6 @@ import java.util.stream.Collectors;
 
 @Component
 public class ObservabilityResponseMapper {
-    private static final double DEFAULT_INPUT_COST_PER_1K = 0.001;
-    private static final double DEFAULT_OUTPUT_COST_PER_1K = 0.003;
     private static final List<String> DEFAULT_GROUP_ORDER = List.of("L6", "L5", "L4", "L3", "L2", "UNKNOWN");
 
     public List<CostPerformanceDashboardResponse.KpiCardDto> buildKpis(
@@ -168,6 +166,10 @@ public class ObservabilityResponseMapper {
         }
 
         List<AgentRunReadModel> sourceRuns = runs == null ? List.of() : runs;
+        if (sourceRuns.stream().noneMatch(run -> run.costUsd() != null)) {
+            return List.of();
+        }
+
         Set<String> observedGroups = sourceRuns.stream()
                 .map(this::resolveGroupLabel)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -214,6 +216,7 @@ public class ObservabilityResponseMapper {
 
         Map<String, long[]> tokensByModel = runs.stream()
                 .filter(run -> run.modelName() != null && !run.modelName().isBlank())
+                .filter(run -> run.inputTokens() != null || run.outputTokens() != null)
                 .collect(Collectors.toMap(
                         AgentRunReadModel::modelName,
                         run -> new long[]{
@@ -227,12 +230,8 @@ public class ObservabilityResponseMapper {
                 .map(model -> {
                     long totalTokens = model.getTotalTokens();
                     long[] tokenSplit = tokensByModel.get(model.getModelName());
-                    long inputTokens = tokenSplit != null ? tokenSplit[0] : Math.round(totalTokens * 0.5);
-                    long outputTokens = tokenSplit != null ? tokenSplit[1] : Math.max(0, totalTokens - inputTokens);
-                    if (tokenSplit != null && inputTokens + outputTokens == 0 && totalTokens > 0) {
-                        inputTokens = Math.round(totalTokens * 0.5);
-                        outputTokens = Math.max(0, totalTokens - inputTokens);
-                    }
+                    Long inputTokens = tokenSplit != null ? tokenSplit[0] : null;
+                    Long outputTokens = tokenSplit != null ? tokenSplit[1] : null;
                     return CostPerformanceDashboardResponse.ModelComparisonRowDto.builder()
                             .modelName(model.getModelName())
                             .executions(model.getExecutionCount())
@@ -303,20 +302,8 @@ public class ObservabilityResponseMapper {
         if (totalTokens == null && (inputTokens != null || outputTokens != null)) {
             totalTokens = (inputTokens != null ? inputTokens : 0) + (outputTokens != null ? outputTokens : 0);
         }
-        if (totalTokens != null && (inputTokens == null || outputTokens == null)) {
-            int fallbackInput = Math.round(totalTokens * 0.5f);
-            int fallbackOutput = Math.max(0, totalTokens - fallbackInput);
-            inputTokens = inputTokens != null ? inputTokens : fallbackInput;
-            outputTokens = outputTokens != null ? outputTokens : fallbackOutput;
-        }
 
-        Double costUsd = run.costUsd();
-        if (costUsd == null && inputTokens != null && outputTokens != null) {
-            costUsd = (inputTokens / 1000.0) * DEFAULT_INPUT_COST_PER_1K
-                    + (outputTokens / 1000.0) * DEFAULT_OUTPUT_COST_PER_1K;
-        }
-
-        return new RunMetrics(run, inputTokens, outputTokens, totalTokens, costUsd);
+        return new RunMetrics(run, inputTokens, outputTokens, totalTokens, run.costUsd());
     }
 
     private String resolveGroupLabel(AgentRunReadModel run) {
@@ -370,9 +357,7 @@ public class ObservabilityResponseMapper {
         if (run.costUsd() != null) {
             return run.costUsd();
         }
-        int input = Optional.ofNullable(run.inputTokens()).orElse(0);
-        int output = Optional.ofNullable(run.outputTokens()).orElse(0);
-        return (input / 1000.0) * DEFAULT_INPUT_COST_PER_1K + (output / 1000.0) * DEFAULT_OUTPUT_COST_PER_1K;
+        return 0.0;
     }
 
     private List<String> buildGroupOrder(Set<String> observedGroups) {

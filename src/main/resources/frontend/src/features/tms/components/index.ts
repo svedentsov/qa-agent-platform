@@ -1,7 +1,6 @@
 // Result Components
 export {
   CoverageAnalysisResult,
-  ClusteringResultView,
   DebtAnalysisResult,
   QualityGateResult,
   GeneratedTestCasesResult
@@ -13,9 +12,6 @@ export type {
   RiskArea,
   PriorityAction,
   CoverageAnalysisData,
-  Cluster,
-  PotentialDuplicate,
-  ClusteringData,
   DebtItem,
   DebtCategory,
   CriticalItem,

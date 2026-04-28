@@ -7,29 +7,49 @@ import { FilterBar } from '../components/molecules/FilterBar';
 import { SourceHealthWorkspace } from '../components/organisms/SourceHealthWorkspace';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { useSourceHealth } from '../hooks/useAgentOpsGovernanceQueries';
+import { formatDomainLabel, formatEnvironmentLabel, formatRiskLabel, formatSourceLabel } from '../sourceHealthLabels';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SOURCE_ID_ERROR = 'UUID источника должен быть в формате 00000000-0000-0000-0000-000000000000';
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 100;
 
+const toIsoDateTime = (value: string): string | undefined => {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+};
+
+const normalizedOption = (value: string): string | undefined => (value && value !== 'all' ? value : undefined);
+
 export const SourceHealthPage: React.FC = () => {
   const [sourceId, setSourceId] = useState('');
+  const [environment, setEnvironment] = useState('all');
+  const [domain, setDomain] = useState('all');
+  const [riskLevel, setRiskLevel] = useState('all');
+  const [problemOnly, setProblemOnly] = useState(false);
   const [openOnly, setOpenOnly] = useState(true);
+  const [periodStart, setPeriodStart] = useState('');
+  const [periodEnd, setPeriodEnd] = useState('');
   const [limit, setLimit] = useState(25);
-  const normalizedSourceId = sourceId.trim();
-  const isSourceIdValid = normalizedSourceId === '' || UUID_PATTERN.test(normalizedSourceId);
   const normalizedLimit = Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Number.isFinite(limit) ? limit : 25));
   const query = useMemo(
     () => ({
-      sourceId: isSourceIdValid && normalizedSourceId ? normalizedSourceId : undefined,
+      sourceId: sourceId || undefined,
       openOnly,
       limit: normalizedLimit,
+      environment: normalizedOption(environment),
+      periodStart: toIsoDateTime(periodStart),
+      periodEnd: toIsoDateTime(periodEnd),
+      domain: normalizedOption(domain),
+      riskLevel: normalizedOption(riskLevel),
+      problemOnly,
     }),
-    [isSourceIdValid, normalizedLimit, normalizedSourceId, openOnly]
+    [domain, environment, limit, normalizedLimit, openOnly, periodEnd, periodStart, problemOnly, riskLevel, sourceId]
   );
   const sourceHealthQuery = useSourceHealth(query);
+  const filters = sourceHealthQuery.data?.filters;
   const recalculateMutation = useMutation({
     mutationFn: agentOpsGovernanceApi.recalculateSourceHealth,
     onSuccess: async (count) => {
@@ -59,15 +79,54 @@ export const SourceHealthPage: React.FC = () => {
     >
       <FilterBar isRefreshing={sourceHealthQuery.isFetching} onRefresh={() => void sourceHealthQuery.refetch()}>
         <label className={styles.filterControl}>
-          UUID источника
-          <input
-            className={`${styles.input} ${!isSourceIdValid ? styles.inputInvalid : ''}`}
-            value={sourceId}
-            onChange={(event) => setSourceId(event.target.value)}
-            placeholder="опционально"
-            aria-invalid={!isSourceIdValid}
-          />
-          {!isSourceIdValid ? <span className={styles.fieldHintError}>{SOURCE_ID_ERROR}</span> : null}
+          Окружение
+          <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+            {(filters?.environments?.length ? filters.environments : ['all']).map((item) => (
+              <option key={item} value={item}>
+                {formatEnvironmentLabel(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.filterControl}>
+          Источник
+          <select className={styles.select} value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
+            <option value="">Все источники</option>
+            {(filters?.sources ?? []).map((source) => (
+              <option key={source.sourceId} value={source.sourceId}>
+                {formatSourceLabel(source.code, source.name)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.filterControl}>
+          Домен
+          <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
+            <option value="all">Все домены</option>
+            {(filters?.domains ?? []).map((item) => (
+              <option key={item} value={item}>
+                {formatDomainLabel(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.filterControl}>
+          Риск
+          <select className={styles.select} value={riskLevel} onChange={(event) => setRiskLevel(event.target.value)}>
+            {(filters?.riskLevels?.length ? filters.riskLevels : ['all']).map((item) => (
+              <option key={item} value={item}>
+                {formatRiskLabel(item)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={styles.filterControl}>
+          Начало периода
+          <input className={styles.input} type="datetime-local" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+        </label>
+        <label className={styles.filterControl}>
+          Конец периода
+          <input className={styles.input} type="datetime-local" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
         </label>
         <label className={styles.filterControl}>
           События
@@ -87,9 +146,19 @@ export const SourceHealthPage: React.FC = () => {
             onChange={(event) => setLimit(Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, Number(event.target.value) || MIN_LIMIT)))}
           />
         </label>
+        <label className={styles.toggleLabel}>
+          <input type="checkbox" checked={problemOnly} onChange={(event) => setProblemOnly(event.target.checked)} />
+          Только с проблемами
+        </label>
       </FilterBar>
 
-      <SourceHealthWorkspace data={sourceHealthQuery.data} isLoading={sourceHealthQuery.isLoading} errorMessage={errorMessage} />
+      <SourceHealthWorkspace
+        data={sourceHealthQuery.data}
+        isLoading={sourceHealthQuery.isLoading}
+        errorMessage={errorMessage}
+        selectedSourceId={sourceId || sourceHealthQuery.data?.summary?.selectedSourceId || null}
+        onSelectSource={setSourceId}
+      />
     </AgentOpsGovernanceTemplate>
   );
 };

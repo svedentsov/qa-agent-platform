@@ -6,10 +6,9 @@ import React from 'react';
 
 interface CategoryBadgeProps {
     name?: string;
-    color?: string;
 }
 
-export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name, color }) => {
+export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name }) => {
     if (!name) {
         return (
             <span className="text-[var(--text-tertiary)] text-sm">
@@ -21,11 +20,7 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({ name, color }) => 
     return (
         <span 
             className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border"
-            style={color ? { 
-                borderColor: color,
-                color: color,
-                backgroundColor: `${color}15`,
-            } : {
+            style={{
                 borderColor: 'var(--border-color)',
                 color: 'var(--text-secondary)',
             }}

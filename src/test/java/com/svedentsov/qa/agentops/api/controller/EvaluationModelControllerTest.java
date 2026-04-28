@@ -1,9 +1,14 @@
 package com.svedentsov.qa.agentops.api.controller;
 
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelConfigurationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelGroupRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandService;
+import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
@@ -24,6 +29,8 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,6 +40,9 @@ class EvaluationModelControllerTest {
 
     @Mock
     private EvaluationModelQueryService queryService;
+
+    @Mock
+    private EvaluationModelConfigurationService configurationService;
 
     @Mock
     private EvaluationModelCommandService commandService;
@@ -54,6 +64,7 @@ class EvaluationModelControllerTest {
         when(permissionService.require(any())).thenReturn(Mono.empty());
         EvaluationModelController controller = new EvaluationModelController(
                 queryService,
+                configurationService,
                 commandService,
                 scoringSimulationService,
                 scorecardService,
@@ -142,14 +153,206 @@ class EvaluationModelControllerTest {
     }
 
     @Test
+    void shouldReturnModelVersionGroupRules() {
+        UUID versionId = UUID.randomUUID();
+        UUID ruleId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        when(queryService.getGroupRules(versionId)).thenReturn(Flux.just(EvaluationModelGroupRuleResponse.builder()
+                .id(ruleId)
+                .modelVersionId(versionId)
+                .groupId(groupId)
+                .groupCode("quality")
+                .groupName("Качество")
+                .weightPercent(BigDecimal.valueOf(60))
+                .minValue(BigDecimal.ZERO)
+                .targetValue(BigDecimal.ONE)
+                .warnThreshold(BigDecimal.valueOf(0.80))
+                .failThreshold(BigDecimal.valueOf(0.60))
+                .aggregation("average")
+                .scenarioTypes(List.of("functional"))
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(true)
+                .hardGate(false)
+                .included(true)
+                .sortOrder(10)
+                .build()));
+
+        webTestClient.get()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/group-rules", versionId)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].id").isEqualTo(ruleId.toString())
+                .jsonPath("$[0].groupId").isEqualTo(groupId.toString())
+                .jsonPath("$[0].groupCode").isEqualTo("quality")
+                .jsonPath("$[0].weightPercent").isEqualTo(60)
+                .jsonPath("$[0].scenarioTypes[0]").isEqualTo("functional");
+    }
+
+    @Test
+    void shouldUpdateModelVersionGroupRules() {
+        UUID versionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        when(commandService.updateGroupRules(eq(versionId), any())).thenReturn(Mono.just(EvaluationModelValidationResponse.builder()
+                .modelVersionId(versionId)
+                .status("valid")
+                .totalWeightPercent(BigDecimal.valueOf(100))
+                .errors(List.of())
+                .warnings(List.of())
+                .build()));
+
+        webTestClient.put()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/group-rules", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "groupRules": [
+                            {
+                              "groupId": "%s",
+                              "weightPercent": 100,
+                              "minValue": 0,
+                              "targetValue": 1,
+                              "warnThreshold": 0.8,
+                              "failThreshold": 0.6,
+                              "aggregation": "average",
+                              "scenarioTypes": ["functional"],
+                              "impactMode": "FULL",
+                              "impactWeightFactor": 1,
+                              "normalizationEnabled": true,
+                              "hardGate": false,
+                              "included": true,
+                              "sortOrder": 10
+                            }
+                          ],
+                          "updatedBy": "qa-owner"
+                        }
+                        """.formatted(groupId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.status").isEqualTo("valid");
+
+        verify(commandService).updateGroupRules(eq(versionId), any());
+    }
+
+    @Test
+    void shouldReturnModelVersionConfiguration() {
+        UUID versionId = UUID.randomUUID();
+        UUID modelId = UUID.randomUUID();
+        when(configurationService.getConfiguration(versionId)).thenReturn(Mono.just(
+                EvaluationModelConfigurationResponse.builder()
+                        .model(EvaluationModelConfigurationResponse.ModelDto.builder()
+                                .id(modelId)
+                                .name("Enterprise Default")
+                                .status("active")
+                                .build())
+                        .version(EvaluationModelConfigurationResponse.VersionDto.builder()
+                                .id(versionId)
+                                .modelId(modelId)
+                                .version("1.0.0")
+                                .status("published")
+                                .verdictPassThreshold(BigDecimal.valueOf(80))
+                                .verdictWarnThreshold(BigDecimal.valueOf(60))
+                                .verdictFailThreshold(BigDecimal.valueOf(40))
+                                .build())
+                        .rules(List.of())
+                        .weightTree(EvaluationModelConfigurationResponse.WeightTreeDto.builder()
+                                .totalWeightPercent(BigDecimal.valueOf(100))
+                                .groups(List.of())
+                                .build())
+                        .formulaPreview(EvaluationModelConfigurationResponse.FormulaPreviewDto.builder()
+                                .expression("Итоговый балл = сумма(вес_i * нормализованный_балл_i)")
+                                .scoreScale("percent_and_ratio")
+                                .build())
+                        .verdictRanges(List.of())
+                        .historySummary(EvaluationModelConfigurationResponse.HistorySummaryDto.builder()
+                                .runs(List.of())
+                                .auditEvents(List.of())
+                                .build())
+                        .build()));
+
+        webTestClient.get()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/configuration", versionId)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.model.id").isEqualTo(modelId.toString())
+                .jsonPath("$.version.id").isEqualTo(versionId.toString())
+                .jsonPath("$.weightTree.totalWeightPercent").isEqualTo(100)
+                .jsonPath("$.formulaPreview.scoreScale").isEqualTo("percent_and_ratio");
+    }
+
+    @Test
     void shouldReturnBadRequestWhenPublishingInvalidVersion() {
         UUID versionId = UUID.randomUUID();
-        when(commandService.publish(versionId))
-                .thenReturn(Mono.error(new IllegalArgumentException("Model version is invalid")));
+        when(commandService.publish(eq(versionId), isNull()))
+                .thenReturn(Mono.error(new IllegalArgumentException("Версия модели не прошла валидацию")));
 
         webTestClient.post()
                 .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/publish", versionId)
                 .exchange()
                 .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void shouldPassRequestedByToValidation() {
+        UUID versionId = UUID.randomUUID();
+        when(commandService.validate(eq(versionId), eq("qa-owner"))).thenReturn(Mono.just(EvaluationModelValidationResponse.builder()
+                .modelVersionId(versionId)
+                .status("valid")
+                .totalWeightPercent(BigDecimal.valueOf(100))
+                .errors(List.of())
+                .warnings(List.of())
+                .build()));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/validate")
+                        .queryParam("requestedBy", "qa-owner")
+                        .build(versionId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.status").isEqualTo("valid");
+    }
+
+    @Test
+    void shouldUpdateModelVersionParameters() {
+        UUID versionId = UUID.randomUUID();
+        UUID modelId = UUID.randomUUID();
+        when(commandService.updateVersion(eq(versionId), any())).thenReturn(Mono.just(EvaluationModelVersionResponse.builder()
+                .id(versionId)
+                .modelId(modelId)
+                .version("1.1.0")
+                .status("draft")
+                .formula("weighted_sum")
+                .verdictPassThreshold(BigDecimal.valueOf(85))
+                .verdictWarnThreshold(BigDecimal.valueOf(65))
+                .verdictFailThreshold(BigDecimal.valueOf(45))
+                .build()));
+
+        webTestClient.put()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "formula": "weighted_sum",
+                          "verdictPassThreshold": 85,
+                          "verdictWarnThreshold": 65,
+                          "verdictFailThreshold": 45,
+                          "updatedBy": "qa-owner"
+                        }
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(versionId.toString())
+                .jsonPath("$.formula").isEqualTo("weighted_sum")
+                .jsonPath("$.verdictPassThreshold").isEqualTo(85)
+                .jsonPath("$.verdictWarnThreshold").isEqualTo(65)
+                .jsonPath("$.verdictFailThreshold").isEqualTo(45);
     }
 }

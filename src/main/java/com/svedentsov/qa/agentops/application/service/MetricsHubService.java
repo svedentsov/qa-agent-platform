@@ -24,13 +24,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MetricsHubService {
 
-    public static final UUID DEFAULT_MODEL_VERSION_ID = UUID.fromString("20000000-0000-0000-0000-000000000002");
-
     private final AgentOpsScorecardRepository scorecardRepository;
     private final ScoringRuleResolver scoringRuleResolver;
     private final ScorecardService scorecardService;
     private final AgentOpsRecommendationService recommendationService;
     private final MetricsHubSnapshotService snapshotService;
+    private final EvaluationModelVersionResolver modelVersionResolver;
 
     public Mono<MetricsHubResponse> getMetricsHub(
             UUID modelVersionId,
@@ -53,36 +52,38 @@ public class MetricsHubService {
             UUID compareModelVersionId,
             boolean useCache
     ) {
-        UUID resolvedVersionId = modelVersionId == null ? DEFAULT_MODEL_VERSION_ID : modelVersionId;
+        return modelVersionResolver.resolvePublished(modelVersionId, projectId)
+                .flatMap(version -> {
+                    UUID resolvedVersionId = version.getId();
+                    Mono<MetricsHubResponse> liveResponse = buildLiveMetricsHub(
+                            resolvedVersionId,
+                            projectId,
+                            agentName,
+                            start,
+                            end,
+                            compareStart,
+                            compareEnd,
+                            compareModelVersionId
+                    ).flatMap(response -> snapshotService
+                            .save(resolvedVersionId, projectId, agentName, start, end, compareStart, compareEnd, compareModelVersionId, response, 300)
+                            .thenReturn(response));
 
-        Mono<MetricsHubResponse> liveResponse = buildLiveMetricsHub(
-                resolvedVersionId,
-                projectId,
-                agentName,
-                start,
-                end,
-                compareStart,
-                compareEnd,
-                compareModelVersionId
-        ).flatMap(response -> snapshotService
-                .save(resolvedVersionId, projectId, agentName, start, end, compareStart, compareEnd, compareModelVersionId, response, 300)
-                .thenReturn(response));
+                    if (!useCache) {
+                        return liveResponse;
+                    }
 
-        if (!useCache) {
-            return liveResponse;
-        }
-
-        return snapshotService.findActual(
-                        resolvedVersionId,
-                        projectId,
-                        agentName,
-                        start,
-                        end,
-                        compareStart,
-                        compareEnd,
-                        compareModelVersionId
-                )
-                .switchIfEmpty(liveResponse);
+                    return snapshotService.findActual(
+                                    resolvedVersionId,
+                                    projectId,
+                                    agentName,
+                                    start,
+                                    end,
+                                    compareStart,
+                                    compareEnd,
+                                    compareModelVersionId
+                            )
+                            .switchIfEmpty(liveResponse);
+                });
     }
 
     private Mono<MetricsHubResponse> buildLiveMetricsHub(

@@ -54,7 +54,7 @@ export interface IntegrationDto {
 
 class ApiError extends Error {
     constructor(public status: number, public responseBody: any, message?: string) {
-        super(message || `API Error: ${status}`);
+        super(message || `Ошибка API: ${status}`);
         this.name = 'ApiError';
     }
 }
@@ -77,7 +77,7 @@ async function baseApiClient(endpoint: string, options?: RequestInit): Promise<R
         } catch {
             errorJson = {message: errorBody};
         }
-        throw new ApiError(response.status, errorJson, `HTTP error on ${endpoint}`);
+        throw new ApiError(response.status, errorJson, `Ошибка HTTP при запросе ${endpoint}`);
     }
     return response;
 }
@@ -99,7 +99,7 @@ async function apiClientText(endpoint: string, options?: RequestInit): Promise<s
     });
     if (!response.ok) {
         const errorBody = await response.text();
-        throw new ApiError(response.status, {message: errorBody}, `HTTP error on ${endpoint}`);
+        throw new ApiError(response.status, {message: errorBody}, `Ошибка HTTP при запросе ${endpoint}`);
     }
     return response.text();
 }
@@ -108,7 +108,7 @@ async function apiClientMultipart<T>(endpoint: string, formData: FormData): Prom
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {method: 'POST', body: formData});
     if (!response.ok) {
         const errorBody = await response.json();
-        throw new ApiError(response.status, errorBody, `HTTP error on ${endpoint}`);
+        throw new ApiError(response.status, errorBody, `Ошибка HTTP при запросе ${endpoint}`);
     }
     return response.json();
 }
@@ -122,13 +122,13 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
         if (error instanceof DOMException && error.name === 'AbortError') {
             throw error;
         }
-        throw new ApiError(503, {message: (error as Error).message}, 'Network or fetch error');
+        throw new ApiError(503, {message: (error as Error).message}, 'Ошибка сети или запроса');
     }
 }
 
 // Надежный парсер для SSE (Server-Sent Events)
 async function* processSSEResponse(response: Response): AsyncGenerator<UniversalStreamResponse, void, undefined> {
-    if (!response.body) throw new Error('Stream body is missing');
+    if (!response.body) throw new Error('Отсутствует тело потока');
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -160,7 +160,7 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
                     try {
                         yield JSON.parse(jsonData) as UniversalStreamResponse;
                     } catch (e) {
-                        console.error('Failed to parse SSE data chunk:', jsonData, e);
+                        console.error('Не удалось разобрать фрагмент SSE:', jsonData, e);
                     }
                 }
             }

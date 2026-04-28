@@ -24,8 +24,12 @@ import {
     EvaluationModelsPage,
     MetricCatalogPage,
     MetricLibraryPage,
+    MetricRelationsPage,
     MetricsHubPage,
+    RawSignalRegistryPage,
+    SignalMetricMappingPage,
     SourceHealthPage,
+    SupportQualityPage,
 } from './features/agentops/governance';
 
 import { ChatPage } from './features/chat/ChatPage';
@@ -64,8 +68,12 @@ const routes = [
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
     { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
     { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
+    { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
+    { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage, ToolbarComponent: null },
     { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
     { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
+    { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
+    { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
     { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
@@ -206,9 +214,15 @@ const AppRoot = () => {
     );
 };
 
-const rootEl = document.getElementById('app-root');
+type RootElementWithCache = HTMLElement & {
+    __qaAgentPlatformRoot?: ReturnType<typeof ReactDOM.createRoot>;
+};
+
+const rootEl = document.getElementById('app-root') as RootElementWithCache | null;
 if (rootEl) {
-    ReactDOM.createRoot(rootEl).render(
+    const root = rootEl.__qaAgentPlatformRoot ?? ReactDOM.createRoot(rootEl);
+    rootEl.__qaAgentPlatformRoot = root;
+    root.render(
         <React.StrictMode>
             <AppRoot />
         </React.StrictMode>

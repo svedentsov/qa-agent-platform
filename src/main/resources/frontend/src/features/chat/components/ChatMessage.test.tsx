@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
 import { ChatMessage } from './ChatMessage';
@@ -48,9 +47,7 @@ describe('ChatMessage', () => {
         vi.clearAllMocks();
     });
 
-    it('renders prompt usage badges as navigable links', async () => {
-        const user = userEvent.setup();
-
+    it('does not render prompt usage details on sent user messages', () => {
         const queryClient = new QueryClient();
 
         render(
@@ -67,12 +64,9 @@ describe('ChatMessage', () => {
             </QueryClientProvider>
         );
 
-        const badge = screen.getByRole('link', { name: 'Открыть промпт 11111' });
-
-        expect(badge.getAttribute('href')).toBe('/prompts?promptId=prompt-1');
-
-        await user.click(badge);
-
-        expect(navigate).toHaveBeenCalledWith('/prompts?promptId=prompt-1');
+        expect(screen.getByText('222')).toBeTruthy();
+        expect(screen.queryByText('11111')).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Открыть промпт 11111' })).toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
     });
 });

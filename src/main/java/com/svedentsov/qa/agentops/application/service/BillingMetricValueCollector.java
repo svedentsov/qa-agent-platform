@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -9,8 +10,8 @@ import java.util.List;
 @Order(24)
 public class BillingMetricValueCollector extends ConfiguredSourceMetricValueCollector {
 
-    public BillingMetricValueCollector(AgentOpsJsonService jsonService) {
-        super(jsonService);
+    public BillingMetricValueCollector(AgentOpsMetricResultRepository metricResultRepository) {
+        super(metricResultRepository);
     }
 
     @Override

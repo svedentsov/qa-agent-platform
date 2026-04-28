@@ -138,4 +138,74 @@ describe('MetricCatalogPage', () => {
       );
     });
   });
+
+  it('keeps all metrics count stable when switching groups', async () => {
+    const user = userEvent.setup();
+    const reliabilityMetric = {
+      ...metric,
+      id: 'metric-2',
+      code: 'stability',
+      name: 'Stability',
+      shortName: 'Stability',
+      groupId: 'group-2',
+      groupCode: 'reliability',
+      groupName: 'Reliability',
+    };
+    const fullCatalog = {
+      ...catalog,
+      items: [metric, reliabilityMetric],
+      groups: [
+        {
+          ...catalog.groups[0],
+          metricCount: 1,
+        },
+        {
+          id: 'group-2',
+          code: 'reliability',
+          name: 'Reliability',
+          displayNameRu: 'Надежность',
+          sortOrder: 20,
+          active: true,
+          metricCount: 2,
+        },
+      ],
+      pageMeta: {
+        ...catalog.pageMeta,
+        returned: 2,
+        total: 3,
+      },
+    };
+    const qualityCatalog = {
+      ...fullCatalog,
+      items: [metric],
+      pageMeta: {
+        ...fullCatalog.pageMeta,
+        returned: 1,
+        total: 1,
+      },
+    };
+    vi.mocked(agentOpsGovernanceApi.searchMetricCatalog).mockImplementation(async (query = {}) =>
+      query.groupCode === 'quality' ? qualityCatalog : fullCatalog
+    );
+    vi.mocked(agentOpsGovernanceApi.getMetricDetail).mockResolvedValue({
+      metric,
+      group: catalog.groups[0],
+      scenarios: [],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Все метрики 3' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Качество ответов 1' }));
+
+    await waitFor(() => {
+      expect(agentOpsGovernanceApi.searchMetricCatalog).toHaveBeenCalledWith(
+        expect.objectContaining({ groupCode: 'quality' })
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Все метрики 3' })).toBeTruthy();
+  });
 });

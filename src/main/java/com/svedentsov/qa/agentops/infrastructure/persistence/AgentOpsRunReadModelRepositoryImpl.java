@@ -28,6 +28,8 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
                 SELECT
                     aeh.id,
                     aeh.agent_name,
+                    aeh.input_payload,
+                    aeh.output_result,
                     COALESCE(
                         NULLIF(aeh.input_payload->>'agentLevel', ''),
                         NULLIF(aeh.input_payload->>'agent_level', ''),
@@ -220,6 +222,8 @@ public class AgentOpsRunReadModelRepositoryImpl implements AgentOpsRunReadModelR
                 .retryCount(row.get("retry_count", Integer.class))
                 .verdict(row.get("verdict", String.class))
                 .baselineCostDeltaPercent(row.get("baseline_cost_delta_percent", Double.class))
+                .inputPayload(row.get("input_payload", io.r2dbc.postgresql.codec.Json.class))
+                .outputResult(row.get("output_result", io.r2dbc.postgresql.codec.Json.class))
                 .build();
     }
 }

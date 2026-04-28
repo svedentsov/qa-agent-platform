@@ -38,7 +38,7 @@ public class UserPromptService {
      * Получает все промпты пользователя.
      */
     public Flux<UserPromptResponse> getAllPrompts(String userId) {
-        return promptRepository.findByUserIdOrderByUpdatedAtDesc(userId)
+        return promptRepository.findVisibleByUserIdOrderByUpdatedAtDesc(userId)
                 .flatMap(this::enrichWithCategory);
     }
 
@@ -46,7 +46,7 @@ public class UserPromptService {
      * Получает промпты по категории.
      */
     public Flux<UserPromptResponse> getPromptsByCategory(String userId, UUID categoryId) {
-        return promptRepository.findByUserIdAndCategoryIdOrderByUpdatedAtDesc(userId, categoryId)
+        return promptRepository.findVisibleByUserIdAndCategoryIdOrderByUpdatedAtDesc(userId, categoryId)
                 .flatMap(this::enrichWithCategory);
     }
 
@@ -54,7 +54,7 @@ public class UserPromptService {
      * Получает промпт по ID.
      */
     public Mono<UserPromptResponse> getPromptById(UUID id, String userId) {
-        return promptRepository.findByIdAndUserId(id, userId)
+        return promptRepository.findReadableByIdAndUserId(id, userId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Промпт не найден")))
                 .flatMap(this::enrichWithCategory);
     }
@@ -63,7 +63,7 @@ public class UserPromptService {
      * Получает промпт по имени.
      */
     public Mono<UserPromptResponse> getPromptByName(String name, String userId) {
-        return promptRepository.findByUserIdAndName(userId, name)
+        return promptRepository.findReadableByUserIdAndName(userId, name)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Промпт не найден: " + name)))
                 .flatMap(this::enrichWithCategory);
     }
@@ -75,6 +75,9 @@ public class UserPromptService {
         return validateCategory(request.categoryId(), userId)
                 .then(Mono.defer(() -> {
                     UserPrompt prompt = mapper.toEntity(request, userId);
+                    if (request.variables() == null || request.variables().isEmpty()) {
+                        prompt.setVariablesJson(mapper.toJson(extractPromptVariables(request.content())));
+                    }
                     return promptRepository.save(prompt);
                 }))
                 .flatMap(this::enrichWithCategory);
@@ -86,24 +89,29 @@ public class UserPromptService {
     public Mono<UserPromptResponse> updatePrompt(UUID id, UserPromptUpdateRequest request, String userId) {
         return promptRepository.findByIdAndUserId(id, userId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Промпт не найден")))
-                .flatMap(prompt -> {
-                    if (request.name() != null) {
-                        prompt.setName(request.name());
-                    }
-                    if (request.description() != null) {
-                        prompt.setDescription(request.description());
-                    }
-                    if (request.categoryId() != null) {
-                        prompt.setCategoryId(request.categoryId());
-                    }
-                    if (request.content() != null) {
-                        prompt.setContent(request.content());
-                    }
-                    if (request.variables() != null) {
-                        prompt.setVariablesJson(mapper.toJson(request.variables()));
-                    }
-                    return promptRepository.save(prompt);
-                })
+                .flatMap(prompt -> validateCategoryForUpdate(request, userId)
+                        .then(Mono.defer(() -> {
+                            if (request.name() != null) {
+                                prompt.setName(request.name());
+                            }
+                            if (request.description() != null) {
+                                prompt.setDescription(request.description());
+                            }
+                            if (Boolean.TRUE.equals(request.clearCategory())) {
+                                prompt.setCategoryId(null);
+                            } else if (request.categoryId() != null) {
+                                prompt.setCategoryId(request.categoryId());
+                            }
+                            if (request.content() != null) {
+                                prompt.setContent(request.content());
+                            }
+                            if (request.variables() != null) {
+                                prompt.setVariablesJson(mapper.toJson(request.variables()));
+                            } else if (request.content() != null) {
+                                prompt.setVariablesJson(mapper.toJson(extractPromptVariables(request.content())));
+                            }
+                            return promptRepository.save(prompt);
+                        })))
                 .flatMap(this::enrichWithCategory);
     }
 
@@ -120,7 +128,7 @@ public class UserPromptService {
      * Ищет промпты по названию.
      */
     public Flux<UserPromptResponse> searchPrompts(String userId, String query) {
-        return promptRepository.findByUserIdAndNameContainingIgnoreCaseOrderByUpdatedAtDesc(userId, query)
+        return promptRepository.searchVisibleByUserId(userId, query)
                 .flatMap(this::enrichWithCategory);
     }
 
@@ -128,7 +136,7 @@ public class UserPromptService {
      * Получает популярные промпты пользователя.
      */
     public Flux<UserPromptResponse> getPopularPrompts(String userId) {
-        return promptRepository.findTop10ByUserIdOrderByUsageCountDesc(userId)
+        return promptRepository.findTop10VisibleByUserIdOrderByUsageCountDesc(userId)
                 .flatMap(this::enrichWithCategory);
     }
 
@@ -136,7 +144,7 @@ public class UserPromptService {
      * Рендерит промпт с переменными.
      */
     public Mono<String> renderPrompt(UUID id, String userId, Map<String, Object> variables) {
-        return promptRepository.findByIdAndUserId(id, userId)
+        return promptRepository.findReadableByIdAndUserId(id, userId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Промпт не найден")))
                 .map(prompt -> renderContent(prompt.getContent(), variables));
     }
@@ -145,7 +153,7 @@ public class UserPromptService {
      * Увеличивает счётчик использования промпта.
      */
     public Mono<Void> incrementUsage(UUID id, String userId) {
-        return promptRepository.findByIdAndUserId(id, userId)
+        return promptRepository.findReadableByIdAndUserId(id, userId)
                 .flatMap(prompt -> {
                     prompt.incrementUsage();
                     return promptRepository.save(prompt);
@@ -168,10 +176,19 @@ public class UserPromptService {
     }
 
     /**
+     * Извлекает переменные из содержимого и приводит их к базовой схеме для UI.
+     */
+    private List<PromptVariable> extractPromptVariables(String content) {
+        return extractVariables(content).stream()
+                .map(name -> PromptVariable.required(name, null, PromptVariable.VariableType.STRING))
+                .toList();
+    }
+
+    /**
      * Валидирует переменные промпта.
      */
     public Mono<List<PromptVariable>> validateVariables(UUID id, String userId, Map<String, Object> values) {
-        return promptRepository.findByIdAndUserId(id, userId)
+        return promptRepository.findReadableByIdAndUserId(id, userId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Промпт не найден")))
                 .map(prompt -> {
                     List<PromptVariable> variables = mapper.parseVariables(prompt.getVariablesJson());
@@ -233,5 +250,15 @@ public class UserPromptService {
                 .filter(cat -> Boolean.TRUE.equals(cat.getIsSystem()) || userId.equals(cat.getUserId()))
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Категория не найдена или недоступна")))
                 .then();
+    }
+
+    /**
+     * Проверяет категорию при обновлении промпта.
+     */
+    private Mono<Void> validateCategoryForUpdate(UserPromptUpdateRequest request, String userId) {
+        if (Boolean.TRUE.equals(request.clearCategory())) {
+            return Mono.empty();
+        }
+        return validateCategory(request.categoryId(), userId);
     }
 }

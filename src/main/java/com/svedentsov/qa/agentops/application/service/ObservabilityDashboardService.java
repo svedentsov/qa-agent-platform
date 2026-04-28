@@ -769,31 +769,6 @@ public class ObservabilityDashboardService {
                             LinkedHashMap::new)));
         }
 
-        if ((result.getCostByAgent() == null || result.getCostByAgent().stream().mapToDouble(CostMetricsDto.AgentCostBreakdown::getCostUsd).sum() <= 0)
-                && runs != null && !runs.isEmpty()) {
-            Map<String, List<AgentRunReadModel>> byAgent = runs.stream()
-                    .collect(Collectors.groupingBy(
-                            run -> run.agentName() != null && !run.agentName().isBlank() ? run.agentName() : "unknown",
-                            LinkedHashMap::new,
-                            Collectors.toList()));
-            int totalExecutions = Math.max(1, runs.size());
-            result.setCostByAgent(byAgent.entrySet().stream()
-                    .map(entry -> {
-                        List<AgentRunReadModel> agentRuns = entry.getValue();
-                        double ratio = (double) agentRuns.size() / totalExecutions;
-                        return CostMetricsDto.AgentCostBreakdown.builder()
-                                .agentId(entry.getKey())
-                                .agentName(entry.getKey())
-                                .agentLevel(agentRuns.stream().map(AgentRunReadModel::agentLevel).filter(Objects::nonNull).findFirst().orElse("UNKNOWN"))
-                                .costUsd(result.getTotalCostUsd() * ratio)
-                                .tokens(Math.round(result.getTotalTokens() * ratio))
-                                .executionCount(agentRuns.size())
-                                .percentage(ratio * 100.0)
-                                .build();
-                    })
-                    .toList());
-        }
-
         return result;
     }
 

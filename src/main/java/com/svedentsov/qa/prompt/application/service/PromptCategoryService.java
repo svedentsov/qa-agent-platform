@@ -49,8 +49,6 @@ public class PromptCategoryService {
                                         sysCat.getDisplayName(),
                                         sysCat.getCode(),
                                         sysCat.getDescription(),
-                                        sysCat.getIcon(),
-                                        sysCat.getColor(),
                                         sysCat.getSortOrder()
                                 );
                                 return categoryRepository.save(category);
@@ -69,7 +67,7 @@ public class PromptCategoryService {
     public Flux<PromptCategoryResponse> getAllCategories(String userId) {
         return categoryRepository.findByUserIdOrIsSystemTrueOrderBySortOrderAsc(userId)
                 .flatMap(category -> 
-                        promptRepository.countByUserId(userId)
+                        promptRepository.countVisibleByUserIdAndCategoryId(userId, category.getId())
                                 .map(count -> mapper.toResponse(category, count))
                 );
     }

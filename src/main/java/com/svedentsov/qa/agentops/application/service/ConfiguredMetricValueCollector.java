@@ -8,6 +8,7 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Component
@@ -15,7 +16,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ConfiguredMetricValueCollector implements MetricValueCollector {
 
-    private static final List<String> VALUE_KEYS = List.of("value", "defaultValue", "sampleValue", "mockValue");
+    private static final List<String> VALUE_KEYS = List.of("value");
 
     private final AgentOpsJsonService jsonService;
 
@@ -26,12 +27,17 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
 
     @Override
     public boolean supports(AgentOpsMetricDefinition metric) {
-        return true;
+        String sourceType = metric.getSourceType() == null ? "" : metric.getSourceType().toLowerCase(Locale.ROOT);
+        if (sourceType.contains("configured") || sourceType.contains("manual")) {
+            return true;
+        }
+        Map<String, Object> config = readConfig(metric);
+        return VALUE_KEYS.stream().anyMatch(key -> number(config.get(key)) != null);
     }
 
     @Override
     public Mono<CollectedMetricValue> collect(AgentOpsMetricDefinition metric, MetricCollectionContext context) {
-        Map<String, Object> config = jsonService.toMap(metric.getFormulaConfig());
+        Map<String, Object> config = readConfig(metric);
         for (String key : VALUE_KEYS) {
             BigDecimal value = number(config.get(key));
             if (value != null) {
@@ -55,6 +61,14 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
 
     private String valueOrUnknown(String value) {
         return value == null || value.isBlank() ? "unknown" : value.trim();
+    }
+
+    private Map<String, Object> readConfig(AgentOpsMetricDefinition metric) {
+        try {
+            return jsonService.toMap(metric.getFormulaConfig());
+        } catch (RuntimeException ignored) {
+            return Map.of();
+        }
     }
 
     private BigDecimal number(Object value) {

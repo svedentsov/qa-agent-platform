@@ -1,15 +1,17 @@
-import { useRef, KeyboardEvent, ClipboardEvent, useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRef, KeyboardEvent, ClipboardEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '@/api';
 import { AgentDefinition, KnowledgePage, PromptUsage } from '@/types';
 import { UserPrompt, PromptVariable } from '@/features/prompts/types';
 import * as promptApi from '@/features/prompts/api/promptApi';
 import { useAutocompleteMenu } from './useAutocompleteMenu';
+import { useRouter } from '@/hooks/useRouter';
 
 const CHAT_QUERY_LIMIT = 4096;
 const VARIABLE_PATTERN = /\{\{([^}]+)}}/g;
 export type PromptInsertMode = 'insert' | 'replace' | 'send';
+export type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';
 
 interface UseChatInputProps {
     onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => void;
@@ -105,15 +107,21 @@ export const useChatInput = ({
     isLoading,
     isUploading
 }: UseChatInputProps) => {
+    const queryClient = useQueryClient();
+    const { search, navigate } = useRouter();
     const editorRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const promptInsertRangeRef = useRef<Range | null>(null);
+    const programmaticPromptTriggerRef = useRef<Text | null>(null);
+    const appliedPromptIdRef = useRef<string | null>(null);
     const messageHistoryRef = useRef<string[]>([]);
     const historyIndexRef = useRef<number | null>(null);
     const [pendingPrompt, setPendingPrompt] = useState<UserPrompt | null>(null);
     const [usedPromptDrafts, setUsedPromptDrafts] = useState<PromptUsageDraft[]>([]);
     const [promptInsertMode, setPromptInsertMode] = useState<PromptInsertMode>('insert');
-    const [promptQuickFilter, setPromptQuickFilter] = useState<'all' | 'popular' | 'recent' | 'category' | 'withoutVariables'>('all');
+    const [promptQuickFilter, setPromptQuickFilter] = useState<PromptQuickFilter>('all');
+    const [isPromptPickerOpen, setIsPromptPickerOpen] = useState(false);
+    const [promptPickerSearch, setPromptPickerSearch] = useState('');
     const [inputLength, setInputLength] = useState(0);
     const [mentionCounts, setMentionCounts] = useState<MentionCounts>({ agentMentions: 0, knowledgeMentions: 0 });
 
@@ -153,6 +161,20 @@ export const useChatInput = ({
         }
     }, [promptQuickFilter, prompts]);
 
+    const promptPickerItems = useMemo(() => {
+        const normalizedSearch = promptPickerSearch.trim().toLowerCase();
+        if (!normalizedSearch) {
+            return promptItems;
+        }
+
+        return promptItems.filter(prompt => [
+            prompt.name,
+            prompt.description,
+            prompt.categoryName,
+            prompt.content,
+        ].some(value => value?.toLowerCase().includes(normalizedSearch)));
+    }, [promptItems, promptPickerSearch]);
+
     const buildPromptUsage = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>, insertMode: PromptInsertMode): PromptUsage => ({
         promptId: prompt.id,
         promptName: prompt.name,
@@ -160,6 +182,16 @@ export const useChatInput = ({
         renderedContentHash: hashRenderedContent(renderedContent),
         insertMode,
     }), []);
+
+    const incrementPromptUsage = useCallback((promptId: string) => {
+        void promptApi.incrementUsage(promptId)
+            .then(() => {
+                void queryClient.invalidateQueries({ queryKey: ['chat-prompts'] });
+            })
+            .catch((error) => {
+                console.warn('Failed to increment prompt usage:', error);
+            });
+    }, [queryClient]);
 
     const focusEditorEnd = useCallback(() => {
         const editor = editorRef.current;
@@ -175,6 +207,20 @@ export const useChatInput = ({
         selection.removeAllRanges();
         selection.addRange(range);
     }, []);
+
+    const clearProgrammaticPromptTrigger = useCallback(() => {
+        const editor = editorRef.current;
+        const triggerNode = programmaticPromptTriggerRef.current;
+
+        if (triggerNode?.parentNode) {
+            triggerNode.parentNode.removeChild(triggerNode);
+            editor?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        }
+
+        programmaticPromptTriggerRef.current = null;
+        promptInsertRangeRef.current = null;
+        focusEditorEnd();
+    }, [focusEditorEnd]);
 
     const pushMessageHistory = useCallback((text: string) => {
         const entry = text.trim();
@@ -307,7 +353,7 @@ export const useChatInput = ({
         if (!appendSelection || !appendSelection.rangeCount) return;
 
         const appendRange = appendSelection.getRangeAt(0);
-        const separator = editor.innerText.trim() ? '\n\n' : '';
+        const separator = getTrimmedEditorText(editor) ? '\n\n' : '';
         const appendedText = document.createTextNode(`${separator}${text}`);
         appendRange.insertNode(appendedText);
         appendRange.setStartAfter(appendedText);
@@ -328,6 +374,7 @@ export const useChatInput = ({
 
     const sendRenderedPrompt = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         const promptUsage = buildPromptUsage(prompt, renderedContent, variables, 'send');
+        incrementPromptUsage(prompt.id);
         pushMessageHistory(renderedContent);
         onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage]);
         editorRef.current && (editorRef.current.innerHTML = '');
@@ -335,8 +382,10 @@ export const useChatInput = ({
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
         setUsedPromptDrafts([]);
         setPendingPrompt(null);
+        programmaticPromptTriggerRef.current = null;
+        promptInsertRangeRef.current = null;
         onClearSelection();
-    }, [buildPromptUsage, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds]);
+    }, [buildPromptUsage, incrementPromptUsage, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds]);
 
     const insertPromptText = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         if (promptInsertMode === 'send') {
@@ -350,6 +399,7 @@ export const useChatInput = ({
             selection.addRange(promptInsertRangeRef.current);
             promptInsertRangeRef.current = null;
         }
+        programmaticPromptTriggerRef.current = null;
 
         if (promptInsertMode === 'replace') {
             replaceEditorText(renderedContent);
@@ -357,6 +407,7 @@ export const useChatInput = ({
             replaceCurrentTriggerWithText('#', renderedContent);
         }
 
+        incrementPromptUsage(prompt.id);
         setUsedPromptDrafts(prev => [
             ...(promptInsertMode === 'replace' ? [] : prev),
             {
@@ -367,12 +418,16 @@ export const useChatInput = ({
                 insertMode: promptInsertMode,
             },
         ]);
-    }, [promptInsertMode, replaceCurrentTriggerWithText, replaceEditorText, sendRenderedPrompt]);
+    }, [incrementPromptUsage, promptInsertMode, replaceCurrentTriggerWithText, replaceEditorText, sendRenderedPrompt]);
 
     const handlePromptSelected = useCallback((prompt: UserPrompt) => {
         const selection = window.getSelection();
-        if (selection?.rangeCount) {
-            promptInsertRangeRef.current = selection.getRangeAt(0).cloneRange();
+        const editor = editorRef.current;
+        if (selection?.rangeCount && editor) {
+            const range = selection.getRangeAt(0);
+            if (editor.contains(range.commonAncestorContainer)) {
+                promptInsertRangeRef.current = range.cloneRange();
+            }
         }
 
         const variables = getPromptVariables(prompt);
@@ -382,6 +437,53 @@ export const useChatInput = ({
         }
         insertPromptText(prompt, prompt.content, {});
     }, [insertPromptText]);
+
+    const clearPromptIdFromUrl = useCallback(() => {
+        const params = new URLSearchParams(search);
+        if (!params.has('promptId')) {
+            return;
+        }
+
+        params.delete('promptId');
+        const queryString = params.toString();
+        navigate(queryString ? `/chat?${queryString}` : '/chat');
+    }, [navigate, search]);
+
+    useEffect(() => {
+        const promptId = new URLSearchParams(search).get('promptId');
+        if (!promptId || prompts.length === 0 || appliedPromptIdRef.current === promptId) {
+            return;
+        }
+
+        const prompt = prompts.find(item => item.id === promptId);
+        if (!prompt) {
+            return;
+        }
+
+        appliedPromptIdRef.current = promptId;
+        setPromptInsertMode('replace');
+        promptInsertRangeRef.current = null;
+
+        const variables = getPromptVariables(prompt);
+        if (variables.length > 0) {
+            setPendingPrompt(prompt);
+            clearPromptIdFromUrl();
+            return;
+        }
+
+        replaceEditorText(prompt.content);
+        incrementPromptUsage(prompt.id);
+        setUsedPromptDrafts([{
+            promptId: prompt.id,
+            promptName: prompt.name,
+            variables: {},
+            renderedContent: prompt.content,
+            insertMode: 'replace',
+        }]);
+        setInputLength(prompt.content.trim().length);
+        setMentionCounts(getMentionCounts(editorRef.current));
+        clearPromptIdFromUrl();
+    }, [clearPromptIdFromUrl, incrementPromptUsage, prompts, replaceEditorText, search]);
 
     const agentMenu = useAutocompleteMenu<AgentDefinition>({
         triggerChar: '/',
@@ -433,13 +535,38 @@ export const useChatInput = ({
         onSelect: handlePromptSelected
     });
 
+    useEffect(() => {
+        if (!promptMenu.isActive) return;
+
+        setPromptInsertMode('insert');
+        setPromptQuickFilter('all');
+    }, [promptMenu.isActive]);
+
+    const hidePromptPicker = useCallback(() => {
+        setIsPromptPickerOpen(false);
+        setPromptPickerSearch('');
+        promptMenu.close();
+    }, [promptMenu]);
+
+    const closePromptPicker = useCallback(() => {
+        hidePromptPicker();
+        clearProgrammaticPromptTrigger();
+    }, [clearProgrammaticPromptTrigger, hidePromptPicker]);
+
+    const selectPromptFromPicker = useCallback((prompt: UserPrompt) => {
+        hidePromptPicker();
+        handlePromptSelected(prompt);
+    }, [handlePromptSelected, hidePromptPicker]);
+
     const handleInput = useCallback(() => {
         historyIndexRef.current = null;
         const editor = editorRef.current;
-        if (editor && getTrimmedEditorText(editor) === '') {
+        const trimmedText = editor ? getTrimmedEditorText(editor) : '';
+        if (editor && trimmedText === '') {
             editor.innerHTML = '';
+            setUsedPromptDrafts([]);
         }
-        setInputLength(editor ? getTrimmedEditorText(editor).length : 0);
+        setInputLength(trimmedText.length);
         setMentionCounts(getMentionCounts(editor));
 
         agentMenu.handleInput();
@@ -505,9 +632,8 @@ export const useChatInput = ({
 
     const closePromptDialog = useCallback(() => {
         setPendingPrompt(null);
-        promptInsertRangeRef.current = null;
-        focusEditorEnd();
-    }, [focusEditorEnd]);
+        closePromptPicker();
+    }, [closePromptPicker]);
 
     const submitMessage = () => {
         const editor = editorRef.current;
@@ -548,6 +674,17 @@ export const useChatInput = ({
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
         if (agentMenu.handleKeyDown(e)) return;
         if (knowledgeMenu.handleKeyDown(e)) return;
+        if (isPromptPickerOpen && e.key === 'Escape') {
+            e.preventDefault();
+            closePromptPicker();
+            return;
+        }
+        if (promptMenu.isActive && e.key === 'Escape') {
+            if (promptMenu.handleKeyDown(e)) {
+                clearProgrammaticPromptTrigger();
+                return;
+            }
+        }
         if (promptMenu.handleKeyDown(e)) return;
         if (handleHistoryNavigation(e)) return;
 
@@ -561,18 +698,26 @@ export const useChatInput = ({
         const editor = editorRef.current;
         if (!editor || isLoading) return;
 
-        focusEditorEnd();
-        const selection = window.getSelection();
-        if (!selection || !selection.rangeCount) return;
+        if (isPromptPickerOpen || promptMenu.isActive) {
+            closePromptPicker();
+            return;
+        }
 
-        const range = selection.getRangeAt(0);
-        const textNode = document.createTextNode('#');
-        range.insertNode(textNode);
-        range.setStart(textNode, 1);
-        range.collapse(true);
-        selection.removeAllRanges();
-        selection.addRange(range);
-        editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        focusEditorEnd();
+        setPromptInsertMode('insert');
+        setPromptQuickFilter('all');
+        const selection = window.getSelection();
+        if (selection?.rangeCount) {
+            promptInsertRangeRef.current = selection.getRangeAt(0).cloneRange();
+        } else {
+            const range = document.createRange();
+            range.selectNodeContents(editor);
+            range.collapse(false);
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            promptInsertRangeRef.current = range.cloneRange();
+        }
+        setIsPromptPickerOpen(true);
     };
 
     const toggleKnowledgeMenu = () => {
@@ -602,6 +747,8 @@ export const useChatInput = ({
     };
 
     const isOverLimit = inputLength > CHAT_QUERY_LIMIT;
+    const isKeyboardPromptPickerOpen = promptMenu.isActive && !isPromptPickerOpen;
+    const setPromptSearchTerm = isPromptPickerOpen ? setPromptPickerSearch : promptMenu.setQuery;
     const sendDisabledReason: SendDisabledReason = isLoading
         ? 'loading'
         : isUploading
@@ -649,14 +796,19 @@ export const useChatInput = ({
             selectPage
         },
         promptState: {
-            isOpen: promptMenu.isActive,
-            filteredPrompts: promptMenu.items,
+            isOpen: isPromptPickerOpen || promptMenu.isActive,
+            filteredPrompts: isKeyboardPromptPickerOpen ? promptMenu.items : promptPickerItems,
+            totalCount: promptItems.length,
             activeIndex: promptMenu.activeIndex,
-            selectPrompt: handlePromptSelected,
+            selectPrompt: selectPromptFromPicker,
+            closePicker: closePromptPicker,
+            searchTerm: isKeyboardPromptPickerOpen ? promptMenu.query : promptPickerSearch,
+            setSearchTerm: setPromptSearchTerm,
             quickFilter: promptQuickFilter,
             setQuickFilter: setPromptQuickFilter,
             insertMode: promptInsertMode,
-            setInsertMode: setPromptInsertMode
+            setInsertMode: setPromptInsertMode,
+            autoFocusSearch: !isKeyboardPromptPickerOpen
         }
     };
 };

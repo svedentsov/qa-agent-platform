@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { Plus, FolderOpen, Hash } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
 import styles from './CategorySidebar.module.css';
 
@@ -39,18 +39,7 @@ export const CategorySidebar: React.FC = () => {
                         className={`${styles.item} ${safeFilters.categoryId === category.id ? styles.active : ''}`}
                         onClick={() => handleCategoryClick(category.id)}
                     >
-                        {category.icon ? (
-                            <span className={styles.icon}>{category.icon}</span>
-                        ) : (
-                            <Hash size={16} className={styles.icon} />
-                        )}
                         <span>{category.name}</span>
-                        {category.color && (
-                            <span 
-                                className={styles.colorDot}
-                                style={{ backgroundColor: category.color }}
-                            />
-                        )}
                     </li>
                 ))}
             </ul>

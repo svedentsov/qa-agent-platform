@@ -131,7 +131,7 @@ class ObservabilityResponseMapperTest {
     }
 
     @Test
-    void mapRunsFromReadModelShouldFillFallbackVerdictAndBaselineDelta() {
+    void mapRunsFromReadModelShouldFillVerdictAndBaselineDeltaWithoutInventingTokenSplit() {
         List<AgentRunReadModel> runs = List.of(
                 AgentRunReadModel.builder()
                         .id(UUID.randomUUID())
@@ -163,13 +163,13 @@ class ObservabilityResponseMapperTest {
 
         assertEquals("ACCEPT", successRun.verdict());
         assertNotNull(successRun.baselineCostDeltaPercent());
-        assertNotNull(successRun.inputTokens());
-        assertNotNull(successRun.outputTokens());
-        assertEquals(successRun.totalTokens(), successRun.inputTokens() + successRun.outputTokens());
+        assertEquals(200, successRun.totalTokens());
+        assertEquals(null, successRun.inputTokens());
+        assertEquals(null, successRun.outputTokens());
     }
 
     @Test
-    void mapRunsFromReadModelShouldDeriveTotalTokensFromInputAndOutputWhenMissing() {
+    void mapRunsFromReadModelShouldDeriveTotalTokensFromInputAndOutputWithoutInventingCost() {
         List<AgentRunReadModel> runs = List.of(
                 AgentRunReadModel.builder()
                         .id(UUID.randomUUID())
@@ -186,7 +186,35 @@ class ObservabilityResponseMapperTest {
 
         assertEquals(1, rows.size());
         assertEquals(444, rows.get(0).totalTokens());
-        assertNotNull(rows.get(0).costUsd());
-        assertTrue(rows.get(0).costUsd() > 0);
+        assertEquals(null, rows.get(0).costUsd());
+    }
+
+    @Test
+    void mapModelComparisonShouldLeaveTokenSplitUnknownWhenRunLevelSplitIsMissing() {
+        AgentMetricsSummary.ModelMetrics gpt4o = AgentMetricsSummary.ModelMetrics.builder()
+                .modelName("gpt-4o")
+                .executionCount(1)
+                .totalTokens(1000)
+                .totalCostUsd(10.0)
+                .build();
+
+        AgentMetricsSummary summary = AgentMetricsSummary.builder()
+                .modelMetrics(Map.of("gpt-4o", gpt4o))
+                .build();
+
+        List<AgentRunReadModel> runs = List.of(
+                AgentRunReadModel.builder()
+                        .id(UUID.randomUUID())
+                        .modelName("gpt-4o")
+                        .totalTokens(1000)
+                        .startedAt(OffsetDateTime.now())
+                        .build()
+        );
+
+        List<CostPerformanceDashboardResponse.ModelComparisonRowDto> rows = mapper.mapModelComparison(summary, runs);
+
+        assertEquals(1, rows.size());
+        assertEquals(null, rows.get(0).inputTokens());
+        assertEquals(null, rows.get(0).outputTokens());
     }
 }

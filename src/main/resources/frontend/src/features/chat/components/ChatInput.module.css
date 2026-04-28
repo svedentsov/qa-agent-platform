@@ -158,9 +158,11 @@
 
 .contextPillsContainer {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem;
-    padding: 0.5rem 0.5rem 0 0.5rem;
+    min-width: 0;
+    padding: 0;
 }
 
 .filePill,
@@ -217,14 +219,23 @@
     width: 36px;
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
-    border: none;
-    border-radius: 6px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
     cursor: pointer;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.submitButton:not(:disabled):hover {
+    background-color: hsl(var(--primary) / 0.9);
+    transform: scale(1.06);
 }
 
 .submitButton:disabled {
     background-color: hsl(var(--secondary));
     color: hsl(var(--muted-foreground));
+    box-shadow: none;
+    cursor: not-allowed;
 }
 
 .submitTooltip {
@@ -258,61 +269,6 @@
 .characterCounterError {
     color: hsl(var(--destructive));
     font-weight: var(--font-weight-medium);
-}
-
-.contextWindowIndicator {
-    --context-window-progress: 0%;
-    --context-window-color: hsl(160 84% 39%);
-    display: inline-grid;
-    place-items: center;
-    position: relative;
-    flex-shrink: 0;
-    width: 32px;
-    height: 32px;
-    border-radius: 999px;
-    background:
-        conic-gradient(
-            var(--context-window-color) 0 var(--context-window-progress),
-            hsl(var(--border-subtle)) var(--context-window-progress) 100%
-        );
-    color: hsl(var(--foreground));
-    cursor: help;
-    font-size: 0.55rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: var(--font-weight-semibold);
-    line-height: 1;
-}
-
-.contextWindowIndicator::before {
-    content: "";
-    position: absolute;
-    inset: 4px;
-    border-radius: inherit;
-    background-color: hsl(var(--background));
-    box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
-}
-
-.contextWindowValue {
-    position: relative;
-    z-index: 1;
-}
-
-.contextWindowTooltip {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 11rem;
-}
-
-.contextWindowTooltip strong {
-    color: hsl(var(--popover-foreground));
-    font-size: var(--font-size-xs);
-}
-
-.contextWindowTooltip span {
-    color: hsl(var(--muted-foreground));
-    font-size: var(--font-size-xs);
-    line-height: 1.35;
 }
 
 .composerStatus {
@@ -369,12 +325,6 @@
 
     .toolbarRow {
         gap: 0.125rem;
-    }
-
-    .contextWindowIndicator {
-        width: 30px;
-        height: 30px;
-        font-size: 0.52rem;
     }
 
     .composerStatus {
@@ -447,24 +397,28 @@
 .promptControlGroup {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    align-items: center;
+    gap: 0.2rem;
 }
 
 .promptControlButton {
-    height: 26px;
+    height: 24px;
+    flex: 0 0 auto;
     padding: 0 0.5rem;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: 6px;
-    background-color: hsl(var(--background));
+    border: 0;
+    border-radius: 4px;
+    background-color: transparent;
     color: hsl(var(--muted-foreground));
     font-size: var(--font-size-xs);
+    line-height: 1;
     cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
 }
 
 .promptControlButton:hover,
 .activePromptControl {
     background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+    color: hsl(var(--foreground));
 }
 
 .promptEmptyState {
@@ -494,4 +448,156 @@
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.promptPickerPopover {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 120;
+    display: flex;
+    width: min(340px, calc(100vw - 2rem));
+    max-height: min(420px, 66vh);
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background-color: hsl(var(--card));
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    color: hsl(var(--foreground));
+}
+
+.promptPickerHeader {
+    display: flex;
+    box-sizing: border-box;
+    height: 44px;
+    align-items: center;
+    padding: 0 14px;
+    border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.promptSearch {
+    display: flex;
+    height: 100%;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    position: relative;
+    color: hsl(var(--muted-foreground));
+}
+
+.promptSearch input {
+    height: 43px;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0 24px 0 0;
+    font-size: 14px;
+}
+
+.promptSearch input:focus {
+    box-shadow: none;
+}
+
+.promptSearchClearButton {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    transform: translateY(-50%);
+}
+
+.promptSearchClearButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--foreground));
+}
+
+.promptPickerSectionLabel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    user-select: none;
+}
+
+.promptPickerList {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 0.25rem 0;
+}
+
+.promptPickerList:focus {
+    outline: none;
+}
+
+.promptPickerItem {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: hsl(var(--foreground));
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.promptPickerItem:hover,
+.promptPickerItemActive {
+    background-color: hsl(var(--accent));
+}
+
+.promptPickerItemContent {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.12rem;
+}
+
+.promptPickerItemTitle {
+    overflow: hidden;
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.promptPickerItemDescription {
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: var(--font-size-xs);
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+    .promptPickerPopover {
+        right: 0;
+        width: auto;
+        max-height: min(460px, 68vh);
+    }
 }

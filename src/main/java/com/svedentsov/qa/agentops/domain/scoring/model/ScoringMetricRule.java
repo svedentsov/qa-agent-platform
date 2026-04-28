@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.domain.scoring.model;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Builder
@@ -22,6 +23,12 @@ public record ScoringMetricRule(
         BigDecimal warnThreshold,
         BigDecimal failThreshold,
         String aggregation,
+        String normalization,
+        List<String> scenarioTypes,
+        String impactMode,
+        BigDecimal impactWeightFactor,
+        Boolean normalizationEnabled,
+        String normalizationOverride,
         boolean hardGate,
         int sortOrder
 ) {

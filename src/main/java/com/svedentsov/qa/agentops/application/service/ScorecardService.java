@@ -10,6 +10,8 @@ import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluatio
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoringGroupRule;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringResult;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
@@ -51,6 +53,8 @@ public class ScorecardService {
     private final AgentOpsJsonService jsonService;
     private final AgentOpsMetricResultRepository metricResultRepository;
     private final MetricValueCollectionService metricValueCollectionService;
+    private final ScoreVerdictThresholdService verdictThresholdService;
+    private final ScoringSettingsResolver scoringSettingsResolver;
 
     public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
         if (request == null) {
@@ -60,8 +64,8 @@ public class ScorecardService {
         Mono<AgentOpsEvaluationModelVersion> versionMono = versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)));
 
-        return versionMono.zipWith(scoringRuleResolver.resolve(modelVersionId))
-                .flatMap(tuple -> metricValueCollectionService.collect(modelVersionId, tuple.getT2(), request)
+        return Mono.zip(versionMono, scoringRuleResolver.resolveGroupRules(modelVersionId), scoringRuleResolver.resolve(modelVersionId))
+                .flatMap(tuple -> metricValueCollectionService.collect(modelVersionId, tuple.getT3(), request)
                         .map(collection -> Map.entry(tuple, collection)))
                 .flatMap(entry -> {
                     var tuple = entry.getKey();
@@ -69,9 +73,9 @@ public class ScorecardService {
                     if (collection.metricValues().isEmpty()) {
                         return Mono.error(new IllegalArgumentException("metricValues must contain at least one metric or be collectable"));
                     }
-                    ScoringResult result = scoringEngine.calculate(modelVersionId, tuple.getT2(), collection.metricValues());
+                    ScoringResult result = calculate(modelVersionId, tuple.getT2(), tuple.getT3(), collection.metricValues(), tuple.getT1());
                     ScoringSimulationResponse simulation = responseMapper.map(tuple.getT1(), result);
-                    Map<String, BigDecimal> groupScores = buildGroupScores(simulation.metricScores());
+                    Map<String, BigDecimal> groupScores = buildGroupScores(simulation);
                     AgentOpsScorecard scorecard = AgentOpsScorecard.builder()
                             .modelVersionId(modelVersionId)
                             .projectId(request.projectId())
@@ -94,6 +98,32 @@ public class ScorecardService {
                 });
     }
 
+    private ScoringResult calculate(
+            UUID modelVersionId,
+            List<ScoringGroupRule> groupRules,
+            List<ScoringMetricRule> metricRules,
+            Map<String, BigDecimal> metricValues,
+            AgentOpsEvaluationModelVersion version
+    ) {
+        if (groupRules == null || groupRules.isEmpty()) {
+            return scoringEngine.calculate(
+                    modelVersionId,
+                    metricRules,
+                    metricValues,
+                    verdictThresholdService.resolve(version.getVerdictThresholds()),
+                    scoringSettingsResolver.resolve(version.getNormalizationConfig())
+            );
+        }
+        return scoringEngine.calculateGrouped(
+                modelVersionId,
+                groupRules,
+                metricRules,
+                metricValues,
+                verdictThresholdService.resolve(version.getVerdictThresholds()),
+                scoringSettingsResolver.resolve(version.getNormalizationConfig())
+        );
+    }
+
     public ScorecardResponse mapScorecard(AgentOpsScorecard scorecard) {
         return ScorecardResponse.builder()
                 .id(scorecard.getId())
@@ -111,6 +141,19 @@ public class ScorecardService {
                 .hardGateResults(jsonService.read(scorecard.getHardGateResults(), HARD_GATE_LIST, List.of()))
                 .calculatedAt(scorecard.getCalculatedAt())
                 .build();
+    }
+
+    private Map<String, BigDecimal> buildGroupScores(ScoringSimulationResponse simulation) {
+        if (simulation.groupScores() != null && !simulation.groupScores().isEmpty()) {
+            return simulation.groupScores().stream()
+                    .collect(Collectors.toMap(
+                            score -> score.groupCode() == null ? String.valueOf(score.groupId()) : score.groupCode(),
+                            score -> score.contribution() == null ? BigDecimal.ZERO : score.contribution(),
+                            (left, right) -> left,
+                            LinkedHashMap::new
+                    ));
+        }
+        return buildGroupScores(simulation.metricScores());
     }
 
     private Map<String, BigDecimal> buildGroupScores(List<ScoringSimulationResponse.MetricScoreDto> metricScores) {

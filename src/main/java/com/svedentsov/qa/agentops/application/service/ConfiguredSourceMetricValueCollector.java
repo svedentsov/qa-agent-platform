@@ -1,20 +1,23 @@
 package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.List;
 
 @RequiredArgsConstructor
 abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollector {
 
-    private static final List<String> VALUE_KEYS = List.of("value", "defaultValue", "sampleValue", "mockValue");
-
-    private final AgentOpsJsonService jsonService;
+    private final AgentOpsMetricResultRepository metricResultRepository;
 
     @Override
     public boolean supports(AgentOpsMetricDefinition metric) {
@@ -27,37 +30,53 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
 
     @Override
     public Mono<CollectedMetricValue> collect(AgentOpsMetricDefinition metric, MetricCollectionContext context) {
-        Map<String, Object> config = jsonService.toMap(metric.getFormulaConfig());
-        for (String key : VALUE_KEYS) {
-            BigDecimal value = number(config.get(key));
-            if (value != null) {
-                return Mono.just(new CollectedMetricValue(
+        return metricResultRepository.findLatestCollectableByCollectorTypes(
                         metric.getCode(),
-                        value,
+                        collectorTypes(),
+                        context.modelVersionId(),
+                        context.projectId(),
+                        blankToNull(context.agentName()),
+                        toOffset(context.periodStart()),
+                        toOffset(context.periodEnd())
+                )
+                .next()
+                .map(result -> mapResult(metric, result))
+                .switchIfEmpty(Mono.just(CollectedMetricValue.missing(
+                        metric.getCode(),
                         collectorType(),
-                        metric.getSourceConfidence(),
-                        null,
+                        "No persisted metric result found for source collector",
                         Map.of(
                                 "sourceType", display(metric.getSourceType()),
                                 "signalSource", display(metric.getSignalSource()),
-                                "formulaConfigKey", key
+                                "collectorTypes", List.of(collectorTypes())
                         )
-                ));
-            }
-        }
-        return Mono.just(CollectedMetricValue.missing(
-                metric.getCode(),
-                collectorType(),
-                "No configured numeric value in formula_config",
-                Map.of(
-                        "sourceType", display(metric.getSourceType()),
-                        "signalSource", display(metric.getSignalSource()),
-                        "checkedKeys", VALUE_KEYS
-                )
-        ));
+                )));
     }
 
     protected abstract List<String> supportedMarkers();
+
+    private CollectedMetricValue mapResult(AgentOpsMetricDefinition metric, AgentOpsMetricResult result) {
+        Map<String, Object> provenance = new LinkedHashMap<>();
+        provenance.put("sourceType", display(metric.getSourceType()));
+        provenance.put("signalSource", display(metric.getSignalSource()));
+        provenance.put("sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
+        provenance.put("calculatedAt", result.getCalculatedAt());
+        return new CollectedMetricValue(
+                metric.getCode(),
+                result.getRawValue(),
+                collectorType(),
+                result.getSourceConfidence() == null ? metric.getSourceConfidence() : result.getSourceConfidence(),
+                null,
+                provenance
+        );
+    }
+
+    private String[] collectorTypes() {
+        return supportedMarkers().stream()
+                .map(this::normalized)
+                .distinct()
+                .toArray(String[]::new);
+    }
 
     private String normalized(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
@@ -67,17 +86,11 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
         return value == null || value.isBlank() ? "unknown" : value.trim();
     }
 
-    private BigDecimal number(Object value) {
-        if (value instanceof Number number) {
-            return BigDecimal.valueOf(number.doubleValue());
-        }
-        if (value instanceof String text && !text.isBlank()) {
-            try {
-                return new BigDecimal(text.trim());
-            } catch (NumberFormatException ignored) {
-                return null;
-            }
-        }
-        return null;
+    private OffsetDateTime toOffset(java.time.Instant instant) {
+        return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

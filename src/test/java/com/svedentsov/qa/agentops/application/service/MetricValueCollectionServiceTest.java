@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +31,8 @@ class MetricValueCollectionServiceTest {
 
     @Mock
     private AgentOpsMetricDefinitionRepository metricDefinitionRepository;
+    @Mock
+    private AgentOpsMetricResultRepository metricResultRepository;
 
     private AgentOpsJsonService jsonService;
     private MetricValueCollectionService service;
@@ -39,7 +44,7 @@ class MetricValueCollectionServiceTest {
                 metricDefinitionRepository,
                 List.of(
                         new FormulaMetricValueCollector(new MetricFormulaEvaluator(), jsonService),
-                        new BillingMetricValueCollector(jsonService),
+                        new BillingMetricValueCollector(metricResultRepository),
                         new ConfiguredMetricValueCollector(jsonService)
                 )
         );
@@ -82,10 +87,25 @@ class MetricValueCollectionServiceTest {
                 .code("cost_per_run")
                 .sourceType("FinOps billing")
                 .signalSource("billing.usage")
-                .formulaConfig(jsonService.toJson(Map.of("defaultValue", "12.50")))
+                .formulaConfig(jsonService.toJson(Map.of("value", "12.50")))
                 .sourceConfidence(BigDecimal.valueOf(0.82))
                 .build();
         when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.just(metric));
+        when(metricResultRepository.findLatestCollectableByCollectorTypes(
+                eq("cost_per_run"),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+        )).thenReturn(Flux.just(AgentOpsMetricResult.builder()
+                .id(UUID.randomUUID())
+                .metricCode("cost_per_run")
+                .rawValue(new BigDecimal("12.50"))
+                .collectorType("billing")
+                .sourceConfidence(BigDecimal.valueOf(0.82))
+                .build()));
 
         MetricCollectionOutcome outcome = service.collect(
                 UUID.randomUUID(),

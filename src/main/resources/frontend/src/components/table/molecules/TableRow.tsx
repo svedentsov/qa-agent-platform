@@ -113,6 +113,16 @@ export const TableRow = <T,>({
     if (isDragSelecting) {
       return;
     }
+
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
+    const selectedText = window.getSelection()?.toString().trim();
+    if (selectedText) {
+      return;
+    }
+
     const target = e.target as HTMLElement;
     if (
       target.closest('button') ||
@@ -123,8 +133,14 @@ export const TableRow = <T,>({
     ) {
       return;
     }
-    onRowClick?.(item);
-  }, [isDragSelecting, item, onRowClick]);
+
+    if (onRowClick) {
+      onRowClick(item);
+      return;
+    }
+
+    onSelect?.(e);
+  }, [isDragSelecting, item, onRowClick, onSelect]);
 
   return (
     <ContextMenu items={contextMenuItems}>

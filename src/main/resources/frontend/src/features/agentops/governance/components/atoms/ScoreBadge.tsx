@@ -9,6 +9,7 @@ const SCORE_LABELS: Record<string, string> = {
   pass: 'Пройдено',
   passed: 'Пройдено',
   valid: 'Валидно',
+  invalid: 'Невалидно',
   published: 'Опубликовано',
   low: 'Низкий',
   warn: 'Предупреждение',
@@ -20,6 +21,7 @@ const SCORE_LABELS: Record<string, string> = {
   blocked: 'Заблокировано',
   critical: 'Критично',
   high: 'Высокий',
+  no_data: 'Нет данных',
 };
 
 const getToneClass = (value: string): string => {

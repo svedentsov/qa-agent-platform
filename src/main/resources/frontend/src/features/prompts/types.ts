@@ -20,11 +20,10 @@ export interface UserPrompt {
     description?: string;
     categoryId?: string;
     categoryName?: string;
-    categoryIcon?: string;
-    categoryColor?: string;
     content: string;
     variables?: PromptVariable[];
     usageCount: number;
+    isSystemTemplate?: boolean;
     createdAt: string;
     updatedAt: string;
 }
@@ -32,13 +31,15 @@ export interface UserPrompt {
 // Категория промпта
 export interface PromptCategory {
     id: string;
-    userId: string;
+    userId?: string;
     name: string;
     description?: string;
-    icon?: string;
-    color?: string;
+    code?: string;
     sortOrder?: number;
+    isSystem?: boolean;
+    promptCount?: number;
     createdAt: string;
+    updatedAt?: string;
 }
 
 // Запрос на создание промпта
@@ -55,6 +56,7 @@ export interface UserPromptUpdateRequest {
     name?: string;
     description?: string;
     categoryId?: string;
+    clearCategory?: boolean;
     content?: string;
     variables?: PromptVariable[];
 }
@@ -63,8 +65,7 @@ export interface UserPromptUpdateRequest {
 export interface PromptCategoryRequest {
     name: string;
     description?: string;
-    icon?: string;
-    color?: string;
+    sortOrder?: number;
 }
 
 // Сортировка

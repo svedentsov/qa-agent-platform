@@ -47,10 +47,10 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
     <div className={styles.layout}>
       <div className={styles.mainColumn}>
         <div className={styles.kpiGrid}>
-          <KpiTile title="Агентов" value={String(overview.summary.totalAgents)} meta="в текущем срезе" seed={11} />
-          <KpiTile title="Доля успешных" value={formatPercent(passRate, 1)} meta="по последним оценкам" tone="green" seed={31} />
-          <KpiTile title="Предупреждения" value={String(overview.summary.warnCount)} meta="требуют внимания" tone="orange" seed={17} />
-          <KpiTile title="Провалы / блокировки" value={String(overview.summary.failCount + overview.summary.blockedCount)} meta="критичные" tone="red" seed={23} />
+          <KpiTile title="Агентов" value={String(overview.summary.totalAgents)} meta="в текущем срезе" />
+          <KpiTile title="Доля успешных" value={formatPercent(passRate, 1)} meta="по последним оценкам" />
+          <KpiTile title="Предупреждения" value={String(overview.summary.warnCount)} meta="требуют внимания" />
+          <KpiTile title="Провалы / блокировки" value={String(overview.summary.failCount + overview.summary.blockedCount)} meta="критичные" />
         </div>
 
         <SectionPanel title="Рейтинг агентов" subtitle="Последний итоговый балл, вердикт и уровень автономности.">

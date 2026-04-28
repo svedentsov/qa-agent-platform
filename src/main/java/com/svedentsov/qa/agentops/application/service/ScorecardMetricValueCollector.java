@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 
 @Component
@@ -29,7 +31,14 @@ public class ScorecardMetricValueCollector implements MetricValueCollector {
 
     @Override
     public Mono<CollectedMetricValue> collect(AgentOpsMetricDefinition metric, MetricCollectionContext context) {
-        return metricResultRepository.findRecentByMetricCode(metric.getCode(), 1)
+        return metricResultRepository.findLatestCollectable(
+                        metric.getCode(),
+                        context.modelVersionId(),
+                        context.projectId(),
+                        blankToNull(context.agentName()),
+                        toOffset(context.periodStart()),
+                        toOffset(context.periodEnd())
+                )
                 .next()
                 .map(result -> new CollectedMetricValue(
                         metric.getCode(),
@@ -42,8 +51,21 @@ public class ScorecardMetricValueCollector implements MetricValueCollector {
                 .switchIfEmpty(Mono.just(CollectedMetricValue.missing(
                         metric.getCode(),
                         collectorType(),
-                        "No previous metric result available",
-                        Map.of("metricCode", metric.getCode())
+                        "No matching metric result available for model, project, agent and period",
+                        Map.of(
+                                "metricCode", metric.getCode(),
+                                "modelVersionId", context.modelVersionId() == null ? "" : context.modelVersionId().toString(),
+                                "projectId", context.projectId() == null ? "" : context.projectId().toString(),
+                                "agentName", context.agentName() == null ? "" : context.agentName()
+                        )
                 )));
+    }
+
+    private OffsetDateTime toOffset(java.time.Instant instant) {
+        return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

@@ -50,7 +50,7 @@ export const SidebarHeader: FC = () => {
                     )}
                 </div>
                 <div className={styles.infoBox}>
-                    <span className={styles.projectName}>QA Agent Platform</span>
+                    <span className={styles.projectName}>Платформа QA-агентов</span>
                     <span className={styles.projectPlan}>v1.1.2</span>
                 </div>
             </div>

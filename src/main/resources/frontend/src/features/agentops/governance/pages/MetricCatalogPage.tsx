@@ -184,9 +184,28 @@ export const MetricCatalogPage: React.FC = () => {
     [groupCode, hardGate, profile, search, status]
   );
 
+  const allMetricsCountQueryParams = useMemo<MetricCatalogQuery>(
+    () => ({
+      query: search,
+      status: filterValue(status),
+      hardGate: hardGate === 'all' ? undefined : hardGate === 'true',
+      profile: filterValue(profile),
+      offset: 0,
+      limit: 1,
+      sort: 'group',
+    }),
+    [hardGate, profile, search, status]
+  );
+
   const catalogQuery = useMetricCatalogSearch(query);
+  const allMetricsCountQuery = useMetricCatalogSearch(allMetricsCountQueryParams);
   const catalog = catalogQuery.data;
   const metrics = catalog?.items ?? [];
+  const fallbackAllMetricsCount = (catalog?.groups ?? []).reduce((sum, group) => sum + (group.metricCount ?? 0), 0);
+  const allMetricsCount =
+    allMetricsCountQuery.data?.pageMeta.total ??
+    (groupCode === 'all' ? catalog?.pageMeta.total : fallbackAllMetricsCount) ??
+    0;
   const selectedMetric = metrics.find((metric) => metric.id === selectedMetricId) ?? metrics[0] ?? null;
   const detailQuery = useMetricDetail(selectedMetric?.id);
   const selectedDetail = detailQuery.data?.metric.id === selectedMetric?.id ? detailQuery.data : undefined;
@@ -199,7 +218,7 @@ export const MetricCatalogPage: React.FC = () => {
         id: 'all',
         label: 'Все метрики',
         icon: <Layers size={16} />,
-        count: catalog?.pageMeta.total ?? 0,
+        count: allMetricsCount,
       },
       ...(catalog?.groups ?? []).map((group) => ({
         id: group.code,
@@ -207,7 +226,7 @@ export const MetricCatalogPage: React.FC = () => {
         count: group.metricCount ?? 0,
       })),
     ],
-    [catalog?.groups, catalog?.pageMeta.total]
+    [allMetricsCount, catalog?.groups]
   );
 
   useEffect(() => {
@@ -357,7 +376,7 @@ export const MetricCatalogPage: React.FC = () => {
               </select>
             </label>
             <label className={styles.compactSelect}>
-              Hard Gate
+              Жесткое правило
               <select value={hardGate} onChange={(event) => setHardGate(event.target.value as typeof hardGate)}>
                 <option value="all">Все</option>
                 <option value="true">Да</option>
@@ -400,10 +419,10 @@ export const MetricCatalogPage: React.FC = () => {
                     <th>Формула</th>
                     <th>Нормализация</th>
                     <th>Ед.</th>
-                    <th>Pass</th>
-                    <th>Warn</th>
-                    <th>Fail</th>
-                    <th>Hard</th>
+                    <th>Проход</th>
+                    <th>Предупр.</th>
+                    <th>Крит.</th>
+                    <th>Жестк.</th>
                     <th>Статус</th>
                   </tr>
                 </thead>
@@ -523,19 +542,19 @@ export const MetricCatalogPage: React.FC = () => {
                   <strong>{selectedMetric.unit || '-'}</strong>
                 </div>
                 <div>
-                  <span>Pass</span>
+                  <span>Проходной порог</span>
                   <strong className={styles.passValue}>{threshold(selectedMetric.passThreshold)}</strong>
                 </div>
                 <div>
-                  <span>Warn</span>
+                  <span>Порог предупреждения</span>
                   <strong className={styles.warnValue}>{threshold(selectedMetric.warnThreshold)}</strong>
                 </div>
                 <div>
-                  <span>Fail</span>
+                  <span>Критический порог</span>
                   <strong className={styles.failValue}>{threshold(selectedMetric.failThreshold)}</strong>
                 </div>
                 <div>
-                  <span>Hard Gate</span>
+                  <span>Жесткое правило</span>
                   <strong>{selectedMetric.defaultHardGate ? 'Да' : 'Нет'}</strong>
                 </div>
               </div>
@@ -609,11 +628,11 @@ export const MetricCatalogPage: React.FC = () => {
                     </div>
                     <div className={styles.detailList}>
                       <div className={styles.detailRow}>
-                        <span>Collector</span>
-                        <strong>{selectedDetail.latestResult.collectorType || 'unknown'}</strong>
+                        <span>Сборщик</span>
+                        <strong>{selectedDetail.latestResult.collectorType || 'Неизвестно'}</strong>
                       </div>
                       <div className={styles.detailRow}>
-                        <span>Confidence</span>
+                        <span>Доверие</span>
                         <strong>{threshold(selectedDetail.latestResult.sourceConfidence)}</strong>
                       </div>
                       {selectedDetail.latestResult.missingDataReason ? (
@@ -708,8 +727,8 @@ export const MetricCatalogPage: React.FC = () => {
               <label>
                 Направление
                 <select className={styles.select} value={metricForm.direction} onChange={(event) => setMetricForm({ ...metricForm, direction: event.target.value })}>
-                  <option value="higher_is_better">Higher is better</option>
-                  <option value="lower_is_better">Lower is better</option>
+                  <option value="higher_is_better">Чем выше, тем лучше</option>
+                  <option value="lower_is_better">Чем ниже, тем лучше</option>
                 </select>
               </label>
               <label>
@@ -725,15 +744,15 @@ export const MetricCatalogPage: React.FC = () => {
                 <input className={styles.input} value={metricForm.formula} onChange={(event) => setMetricForm({ ...metricForm, formula: event.target.value })} />
               </label>
               <label>
-                Pass
+                Проходной порог
                 <input className={styles.input} value={metricForm.passThreshold} onChange={(event) => setMetricForm({ ...metricForm, passThreshold: event.target.value })} />
               </label>
               <label>
-                Warn
+                Порог предупреждения
                 <input className={styles.input} value={metricForm.warnThreshold} onChange={(event) => setMetricForm({ ...metricForm, warnThreshold: event.target.value })} />
               </label>
               <label>
-                Fail
+                Критический порог
                 <input className={styles.input} value={metricForm.failThreshold} onChange={(event) => setMetricForm({ ...metricForm, failThreshold: event.target.value })} />
               </label>
               <label>
@@ -754,7 +773,7 @@ export const MetricCatalogPage: React.FC = () => {
               </label>
               <label className={styles.checkboxLine}>
                 <input type="checkbox" checked={metricForm.defaultHardGate} onChange={(event) => setMetricForm({ ...metricForm, defaultHardGate: event.target.checked })} />
-                Hard Gate
+                Жесткое правило
               </label>
             </div>
 

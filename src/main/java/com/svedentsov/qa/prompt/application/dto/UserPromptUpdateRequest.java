@@ -18,6 +18,8 @@ public record UserPromptUpdateRequest(
 
         UUID categoryId,
 
+        Boolean clearCategory,
+
         String content,
 
         List<PromptVariable> variables

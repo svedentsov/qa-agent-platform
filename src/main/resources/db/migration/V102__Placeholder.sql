@@ -1,4 +1,7 @@
 -- Placeholder migration to sync flyway history
 -- This migration was already applied with different content
 -- No-op to satisfy flyway validation
-SELECT 1;
+DO $$
+BEGIN
+    NULL;
+END $$;

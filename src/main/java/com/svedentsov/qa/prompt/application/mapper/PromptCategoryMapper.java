@@ -28,8 +28,6 @@ public class PromptCategoryMapper {
                 category.getName(),
                 category.getDescription(),
                 category.getCode(),
-                category.getIcon(),
-                category.getColor(),
                 category.getSortOrder(),
                 category.getIsSystem(),
                 promptCount,
@@ -46,8 +44,6 @@ public class PromptCategoryMapper {
                 .userId(userId)
                 .name(request.name())
                 .description(request.description())
-                .icon(request.icon())
-                .color(request.color())
                 .sortOrder(request.sortOrder() != null ? request.sortOrder() : 0)
                 .isSystem(false)
                 .build();
@@ -62,12 +58,6 @@ public class PromptCategoryMapper {
         }
         if (request.description() != null) {
             category.setDescription(request.description());
-        }
-        if (request.icon() != null) {
-            category.setIcon(request.icon());
-        }
-        if (request.color() != null) {
-            category.setColor(request.color());
         }
         if (request.sortOrder() != null) {
             category.setSortOrder(request.sortOrder());

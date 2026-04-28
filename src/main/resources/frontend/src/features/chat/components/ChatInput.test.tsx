@@ -1,22 +1,39 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatInput } from './ChatInput';
+import { RouterProvider } from '@/hooks/useRouter';
+import { UserPrompt } from '@/features/prompts/types';
 
 vi.mock('@/api', () => ({
     api: {
         getAgents: vi.fn().mockResolvedValue([]),
         getKnowledgePages: vi.fn().mockResolvedValue([]),
-        getSystemSettings: vi.fn().mockResolvedValue({
-            'spring.ai.ollama.chat.options.num-ctx': '4096',
-            'app.context.max-tokens': '4000',
-        }),
     },
 }));
 
-vi.mock('@/features/prompts/api/promptApi', () => ({
-    getAllPrompts: vi.fn().mockResolvedValue([]),
+const promptApiMocks = vi.hoisted(() => ({
+    getAllPrompts: vi.fn(),
+    incrementUsage: vi.fn(),
+    renderPrompt: vi.fn(),
 }));
+
+vi.mock('@/features/prompts/api/promptApi', () => promptApiMocks);
+
+const makePrompt = (overrides: Partial<UserPrompt> = {}): UserPrompt => ({
+    id: 'prompt-1',
+    userId: '__system__',
+    name: 'Аудит критериев приемки',
+    description: 'Проверяет критерии приемки на полноту и тестируемость.',
+    categoryName: 'Качество',
+    content: 'Проверь критерии {{criteria}}',
+    variables: [{ name: 'criteria', type: 'STRING', required: true }],
+    usageCount: 0,
+    isSystemTemplate: true,
+    createdAt: '2026-04-26T10:00:00Z',
+    updatedAt: '2026-04-26T10:00:00Z',
+    ...overrides,
+});
 
 const renderInput = (
     props: Partial<React.ComponentProps<typeof ChatInput>> = {},
@@ -33,19 +50,21 @@ const renderInput = (
 
     return render(
         <QueryClientProvider client={queryClient}>
-            <ChatInput
-                onSendMessage={vi.fn()}
-                onStopGenerating={vi.fn()}
-                onUpload={vi.fn()}
-                isLoading={false}
-                isUploading={false}
-                showScrollButton={false}
-                onScrollToBottom={vi.fn()}
-                selectedFileIds={new Set()}
-                onClearSelection={vi.fn()}
-                layoutMode="full"
-                {...props}
-            />
+            <RouterProvider>
+                <ChatInput
+                    onSendMessage={vi.fn()}
+                    onStopGenerating={vi.fn()}
+                    onUpload={vi.fn()}
+                    isLoading={false}
+                    isUploading={false}
+                    showScrollButton={false}
+                    onScrollToBottom={vi.fn()}
+                    selectedFileIds={new Set()}
+                    onClearSelection={vi.fn()}
+                    layoutMode="full"
+                    {...props}
+                />
+            </RouterProvider>
         </QueryClientProvider>
     );
 };
@@ -82,6 +101,12 @@ const pasteIntoEditor = (
 };
 
 describe('ChatInput', () => {
+    beforeEach(() => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([]);
+        promptApiMocks.incrementUsage.mockResolvedValue(undefined);
+        promptApiMocks.renderPrompt.mockResolvedValue('Готовый текст промпта');
+    });
+
     afterEach(() => {
         cleanup();
         vi.clearAllMocks();
@@ -117,19 +142,6 @@ describe('ChatInput', () => {
         expect(sendButton.disabled).toBe(true);
     });
 
-    it('shows a context window meter in the composer', () => {
-        renderInput();
-
-        const editor = screen.getByRole('textbox');
-        const contextMeter = screen.getByRole('meter', { name: /Контекстное окно/ });
-
-        expect(contextMeter.getAttribute('aria-valuenow')).toBe('0');
-
-        setEditorText(editor, 'a'.repeat(2048));
-
-        expect(contextMeter.getAttribute('aria-valuenow')).toBe('13');
-        expect(contextMeter.textContent).toBe('13%');
-    });
 
     it('uploads files pasted into the composer', () => {
         const onUpload = vi.fn();
@@ -179,6 +191,123 @@ describe('ChatInput', () => {
         expect(screen.getByText('requirements.md')).toBeTruthy();
         expect(screen.getByText('1 agent')).toBeTruthy();
         expect(screen.getByText('1 knowledge')).toBeTruthy();
+        expect(
+            screen.getByRole('button', { name: 'Вставить промпт' }).compareDocumentPosition(screen.getByText('1 agent')) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+    });
+
+    it('removes the transient prompt trigger when closing an empty prompt picker', async () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        expect(screen.getByText('Промпты не найдены')).toBeTruthy();
+        expect(screen.queryByText('Популярные')).toBeNull();
+        expect(screen.queryByText('Отправить')).toBeNull();
+
+        fireEvent.keyDown(editor, { key: 'Escape' });
+
+        await waitFor(() => {
+            expect(screen.queryByText('Промпты не найдены')).toBeNull();
+        });
+        expect(editor.textContent).toBe('');
+    });
+
+    it('closes the prompt picker when clicking outside', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
+        renderInput();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        expect(await screen.findByRole('dialog', { name: 'Выбрать промпт' })).toBeTruthy();
+
+        fireEvent.pointerDown(document.body);
+
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog', { name: 'Выбрать промпт' })).toBeNull();
+        });
+    });
+
+    it('shows a search clear button only when the prompt search has text', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
+        renderInput();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const searchInput = await screen.findByPlaceholderText('Поиск') as HTMLInputElement;
+
+        expect(screen.queryByRole('button', { name: 'Очистить поиск' })).toBeNull();
+        fireEvent.change(searchInput, { target: { value: 'аудит' } });
+
+        const clearButton = await screen.findByRole('button', { name: 'Очистить поиск' });
+        fireEvent.click(clearButton);
+
+        expect(searchInput.value).toBe('');
+        expect(screen.queryByRole('button', { name: 'Очистить поиск' })).toBeNull();
+    });
+
+    it('opens the prompt picker when typing the hash trigger', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const trigger = document.createTextNode('#');
+        editor.appendChild(trigger);
+        const range = document.createRange();
+        range.setStart(trigger, 1);
+        range.collapse(true);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+
+        fireEvent.input(editor);
+
+        expect(await screen.findByRole('dialog', { name: 'Выбрать промпт' })).toBeTruthy();
+        expect(await screen.findByText('Аудит критериев приемки')).toBeTruthy();
+        expect(document.activeElement).toBe(editor);
+    });
+
+    it('removes the prompt context pill when all editor text is deleted', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([
+            makePrompt({
+                content: 'Готовый текст без переменных',
+                variables: [],
+            }),
+        ]);
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const promptOptions = await screen.findAllByText('Аудит критериев приемки');
+        fireEvent.click(promptOptions[0]);
+
+        expect(await screen.findByText('1 prompt')).toBeTruthy();
+
+        editor.textContent = '';
+        fireEvent.input(editor);
+
+        await waitFor(() => {
+            expect(screen.queryByText('1 prompt')).toBeNull();
+        });
+        expect(editor.textContent).toBe('');
+    });
+
+    it('closes the prompt picker and cleans the trigger after canceling variable input', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const promptOptions = await screen.findAllByText('Аудит критериев приемки');
+        fireEvent.click(promptOptions[0]);
+
+        expect(await screen.findByRole('dialog', { name: 'Заполнить переменные промпта' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
+
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog', { name: 'Заполнить переменные промпта' })).toBeNull();
+        });
+        expect(screen.queryByText('Аудит критериев приемки')).toBeNull();
+        expect(editor.textContent).toBe('');
     });
 
     it('shows distinct disabled states for uploading, streaming, and over-limit input', () => {
@@ -198,18 +327,20 @@ describe('ChatInput', () => {
 
         rerender(
             <QueryClientProvider client={queryClient}>
-                <ChatInput
-                    onSendMessage={vi.fn()}
-                    onStopGenerating={onStopGenerating}
-                    onUpload={vi.fn()}
-                    isLoading={true}
-                    isUploading={false}
-                    showScrollButton={false}
-                    onScrollToBottom={vi.fn()}
-                    selectedFileIds={new Set()}
-                    onClearSelection={vi.fn()}
-                    layoutMode="full"
-                />
+                <RouterProvider>
+                    <ChatInput
+                        onSendMessage={vi.fn()}
+                        onStopGenerating={onStopGenerating}
+                        onUpload={vi.fn()}
+                        isLoading={true}
+                        isUploading={false}
+                        showScrollButton={false}
+                        onScrollToBottom={vi.fn()}
+                        selectedFileIds={new Set()}
+                        onClearSelection={vi.fn()}
+                        layoutMode="full"
+                    />
+                </RouterProvider>
             </QueryClientProvider>
         );
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Plus } from 'lucide-react';
 import styles from './FilterSidebar.module.css';
 
 export interface FilterSidebarItem {
@@ -13,6 +14,9 @@ export interface FilterSidebarProps {
     items: FilterSidebarItem[];
     activeId: string;
     onSelect: (id: string) => void;
+    headerAction?: React.ReactNode;
+    onCreate?: () => void;
+    createActionLabel?: string;
     className?: string;
 }
 
@@ -21,12 +25,32 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
     items,
     activeId,
     onSelect,
+    headerAction,
+    onCreate,
+    createActionLabel = 'Создать категорию',
     className
 }) => {
+    const action = headerAction ?? (onCreate ? (
+        <button
+            type="button"
+            className={styles.createButton}
+            aria-label={createActionLabel}
+            title={createActionLabel}
+            onClick={onCreate}
+        >
+            <Plus size={20} strokeWidth={2.5} />
+        </button>
+    ) : null);
+
     return (
         <aside className={`${styles.sidebar} ${className || ''}`}>
             <div className={styles.top}>
                 <h3 className={styles.title}>{title}</h3>
+                {action && (
+                    <div className={styles.headerAction}>
+                        {action}
+                    </div>
+                )}
             </div>
             <div className={styles.content}>
                 {items.map((item) => (

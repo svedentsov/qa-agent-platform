@@ -7,6 +7,7 @@ interface StatusPillProps {
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Активно',
+  completed: 'Завершен',
   open: 'Открыто',
   pass: 'Пройдено',
   passed: 'Пройдено',
@@ -27,11 +28,16 @@ const STATUS_LABELS: Record<string, string> = {
   done: 'Готово',
   dismissed: 'Отклонено',
   in_progress: 'В работе',
+  invalid: 'Невалидно',
+  no_data: 'Нет данных',
+  unknown: 'Неизвестно',
+  system: 'Система',
+  frontend: 'Клиентская часть',
 };
 
 const getToneClass = (value: string): string => {
   const normalized = value.toLowerCase();
-  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('published')) {
+  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('published') || normalized.includes('completed')) {
     return styles.statusSuccess;
   }
   if (normalized.includes('draft') || normalized.includes('warn') || normalized.includes('update')) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MetricDefinitionResponse } from './types';
-import { buildDefaultRules, buildSampleMetricValues, formatSeconds } from './utils';
+import { buildDefaultRules, formatSeconds } from './utils';
 
 const metrics: MetricDefinitionResponse[] = [
   {
@@ -56,16 +56,8 @@ describe('AgentOps governance utils', () => {
     });
   });
 
-  it('creates deterministic sample values for score simulation', () => {
-    const values = buildSampleMetricValues(metrics);
-
-    expect(values.accuracy).toBe(88);
-    expect(values.latency_p95).toBe(2.4);
-  });
-
   it('formats freshness in seconds and minutes', () => {
     expect(formatSeconds(42)).toBe('42.0 сек');
     expect(formatSeconds(180)).toBe('3.0 мин');
   });
 });
-

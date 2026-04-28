@@ -3,7 +3,7 @@
  */
 
 import { create } from 'zustand';
-import { UserPrompt, PromptCategory, SortBy, SortDirection, PromptFilters } from '../types';
+import { UserPrompt, PromptCategory, SortBy, SortDirection, PromptFilters, PromptCategoryRequest } from '../types';
 import * as promptApi from '../api/promptApi';
 
 interface PromptState {
@@ -34,9 +34,12 @@ interface PromptState {
     fetchPrompts: () => Promise<void>;
     fetchCategories: () => Promise<void>;
     createPrompt: (name: string, content: string, categoryId?: string, description?: string) => Promise<UserPrompt>;
-    updatePrompt: (id: string, updates: Partial<UserPrompt>) => Promise<void>;
+    updatePrompt: (id: string, updates: Partial<UserPrompt> & { clearCategory?: boolean }) => Promise<void>;
     deletePrompt: (id: string) => Promise<void>;
     deleteSelected: () => Promise<void>;
+    createCategory: (request: PromptCategoryRequest) => Promise<PromptCategory>;
+    updateCategory: (id: string, request: PromptCategoryRequest) => Promise<PromptCategory>;
+    deleteCategory: (id: string) => Promise<void>;
     
     // Actions - Selection
     toggleSelect: (id: string) => void;
@@ -90,9 +93,10 @@ export const usePromptStore = create<PromptState>((set, get) => ({
     fetchCategories: async () => {
         try {
             const categories = await promptApi.getAllCategories();
-            set({ categories });
+            set({ categories, error: null });
         } catch (error) {
             console.error('Failed to fetch categories:', error);
+            set({ error: (error as Error).message });
         }
     },
     
@@ -112,6 +116,7 @@ export const usePromptStore = create<PromptState>((set, get) => ({
             name: updates.name,
             description: updates.description,
             categoryId: updates.categoryId,
+            clearCategory: updates.clearCategory,
             content: updates.content,
             variables: updates.variables,
         });
@@ -132,6 +137,27 @@ export const usePromptStore = create<PromptState>((set, get) => ({
         await Promise.all(Array.from(selectedIds).map(id => promptApi.deletePrompt(id)));
         set({ selectedIds: new Set<string>() });
         await get().fetchPrompts();
+    },
+
+    createCategory: async (request) => {
+        const category = await promptApi.createCategory(request);
+        await get().fetchCategories();
+        return category;
+    },
+
+    updateCategory: async (id, request) => {
+        const category = await promptApi.updateCategory(id, request);
+        await get().fetchCategories();
+        return category;
+    },
+
+    deleteCategory: async (id) => {
+        await promptApi.deleteCategory(id);
+        const { filters } = get();
+        if (filters.categoryId === id) {
+            set(state => ({ filters: { ...state.filters, categoryId: 'ALL' } }));
+        }
+        await Promise.all([get().fetchCategories(), get().fetchPrompts()]);
     },
     
     // Actions - Selection

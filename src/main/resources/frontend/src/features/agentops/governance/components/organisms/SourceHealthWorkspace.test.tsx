@@ -1,9 +1,110 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SourceHealthResponse } from '../../types';
 import { SourceHealthWorkspace } from './SourceHealthWorkspace';
 
 const data: SourceHealthResponse = {
+  kpis: [
+    {
+      code: 'source_coverage',
+      title: 'Покрытие источников',
+      value: 98.2,
+      unit: '%',
+      status: 'success',
+      description: 'покрытие',
+      history: [
+        { timestamp: '2026-04-24T08:00:00.000Z', value: 96.8 },
+        { timestamp: '2026-04-24T09:00:00.000Z', value: 98.2 },
+      ],
+    },
+    {
+      code: 'stale_signals',
+      title: 'Устаревшие сигналы',
+      value: 2,
+      unit: 'count',
+      status: 'warning',
+      description: 'устаревшие сигналы',
+    },
+  ],
+  confidenceImpact: {
+    currentConfidence: 67,
+    confidenceLevel: 'moderate',
+    sourceHealthScore: 87,
+    explanation: 'Качество части источников снижает уверенность итоговой оценки.',
+    topNegativeSources: [
+      {
+        sourceId: 'source-2',
+        sourceCode: 'review_feedback',
+        sourceName: 'Reviewer Feedback',
+        riskLevel: 'HIGH',
+        confidenceDropPercent: 12.4,
+        affectedMetricsCount: 3,
+      },
+    ],
+  },
+  metricsUnderThreat: [
+    {
+      metricId: 'metric-1',
+      metricCode: 'review_acceptance_rate',
+      metricName: 'Review Acceptance Rate',
+      groupCode: 'quality',
+      groupName: 'Quality',
+      riskLevel: 'HIGH',
+      sourceCount: 1,
+      reason: 'high risk source',
+      affectedSources: [
+        {
+          sourceId: 'source-2',
+          sourceCode: 'review_feedback',
+          sourceName: 'Reviewer Feedback',
+          riskLevel: 'HIGH',
+          confidenceDropPercent: 12.4,
+          affectedMetricsCount: 3,
+        },
+      ],
+    },
+  ],
+  selectedSourceImpact: {
+    sourceId: 'source-2',
+    sourceCode: 'review_feedback',
+    sourceName: 'Reviewer Feedback',
+    riskLevel: 'HIGH',
+    impactLevel: 'high',
+    currentConfidence: 84,
+    degradedConfidence: 41,
+    confidenceDelta: 43,
+    affectedDomains: ['Quality'],
+    affectedAgents: [
+      {
+        agentName: 'Агент качества оценок',
+        impactLevel: 'high',
+        reason: 'linked metrics',
+        inferred: true,
+      },
+    ],
+    metricImpacts: [
+      {
+        metricId: 'metric-1',
+        metricCode: 'review_acceptance_rate',
+        metricName: 'Review Acceptance Rate',
+        groupName: 'Quality',
+        currentReliability: 80,
+        degradedReliability: 40,
+        confidenceDrop: 40,
+        impactLevel: 'high',
+        domains: ['Quality'],
+      },
+    ],
+    recommendedActions: [
+      {
+        code: 'create_recommendation',
+        label: 'Создать рекомендацию',
+        type: 'internal_recommendation',
+        priority: 'high',
+        description: 'Создать внутреннюю рекомендацию',
+      },
+    ],
+  },
   sources: [
     {
       sourceId: 'source-1',
@@ -20,6 +121,7 @@ const data: SourceHealthResponse = {
       freshnessP95Seconds: 120,
       errorRatePercent: 0.18,
       lastSyncAt: '2026-04-24T10:00:00.000Z',
+      problemTypes: [],
     },
     {
       sourceId: 'source-2',
@@ -36,6 +138,7 @@ const data: SourceHealthResponse = {
       freshnessP95Seconds: 780,
       errorRatePercent: 1.12,
       lastSyncAt: '2026-04-24T09:00:00.000Z',
+      problemTypes: ['stale_signal'],
     },
   ],
   events: [
@@ -49,6 +152,13 @@ const data: SourceHealthResponse = {
       detectedAt: '2026-04-24T09:30:00.000Z',
     },
   ],
+  problemBreakdown: [
+    {
+      type: 'stale_signal',
+      severity: 'medium',
+      count: 2,
+    },
+  ],
 };
 
 describe('SourceHealthWorkspace', () => {
@@ -57,23 +167,44 @@ describe('SourceHealthWorkspace', () => {
   it('renders source table, health summary and quality events', () => {
     render(<SourceHealthWorkspace data={data} />);
 
-    expect(screen.getByText('84 /100')).toBeTruthy();
-    expect(screen.getByText('LLM Telemetry')).toBeTruthy();
-    expect(screen.getByText('Reviewer Feedback')).toBeTruthy();
-    expect(screen.getByText('Reviewer Feedback задерживается')).toBeTruthy();
+    expect(screen.getByText('98.2%')).toBeTruthy();
+    expect(screen.getByText('Телеметрия языковой модели')).toBeTruthy();
+    expect(screen.getAllByText('Обратная связь ревьюеров').length).toBeGreaterThan(0);
+    expect(screen.getByText('Итоговая уверенность')).toBeTruthy();
+    expect(screen.getByText('67.0%')).toBeTruthy();
+    expect(screen.getByText('Здоровье источников: 87.0')).toBeTruthy();
+    expect(screen.getByText('Метрики под угрозой')).toBeTruthy();
+    expect(screen.getAllByText('Доля принятых ревью').length).toBeGreaterThan(0);
+    expect(screen.getByText('Агент качества оценок')).toBeTruthy();
+    expect(screen.getByText('Создать рекомендацию')).toBeTruthy();
+    expect(screen.getByText('Обратная связь ревьюеров задерживается')).toBeTruthy();
   });
 
   it('renders a stable empty state for partial backend responses', () => {
     render(<SourceHealthWorkspace data={{} as SourceHealthResponse} />);
 
+    expect(screen.getByText('Показатели здоровья пока не рассчитаны.')).toBeTruthy();
+    expect(screen.queryByText('Сигналов')).toBeNull();
     expect(screen.getByText('По текущим фильтрам источники не найдены.')).toBeTruthy();
-    expect(screen.getByText('Анализ влияния пока без сигналов.')).toBeTruthy();
+    expect(screen.getByText('Выберите источник для анализа влияния.')).toBeTruthy();
     expect(screen.getByText('Открытых событий нет.')).toBeTruthy();
   });
 
-  it('renders error state', () => {
-    render(<SourceHealthWorkspace errorMessage="cannot load sources" />);
+  it('filters sources and events by problem KPI click', () => {
+    render(<SourceHealthWorkspace data={data} />);
 
-    expect(screen.getByText(/cannot load sources/)).toBeTruthy();
+    expect(screen.getByText('Телеметрия языковой модели')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтровать по проблеме: Устаревшие сигналы' }));
+
+    expect(screen.queryByText('Телеметрия языковой модели')).toBeNull();
+    expect(screen.getAllByText('Обратная связь ревьюеров').length).toBeGreaterThan(0);
+    expect(screen.getByText('Обратная связь ревьюеров задерживается')).toBeTruthy();
+  });
+
+  it('renders error state', () => {
+    render(<SourceHealthWorkspace errorMessage="не удалось загрузить источники" />);
+
+    expect(screen.getByText(/не удалось загрузить источники/)).toBeTruthy();
   });
 });

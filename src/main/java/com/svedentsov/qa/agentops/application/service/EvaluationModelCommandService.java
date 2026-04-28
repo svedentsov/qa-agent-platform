@@ -1,26 +1,36 @@
 package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelSummaryResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModel;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelGroupRule;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelMetricRule;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelGroupRuleRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -29,15 +39,31 @@ public class EvaluationModelCommandService {
 
     private final AgentOpsEvaluationModelRepository modelRepository;
     private final AgentOpsEvaluationModelVersionRepository versionRepository;
+    private final AgentOpsEvaluationModelGroupRuleRepository groupRuleRepository;
     private final AgentOpsEvaluationModelMetricRuleRepository ruleRepository;
     private final EvaluationModelValidationService validationService;
     private final AgentOpsAuditService auditService;
     private final ModelValidationRunService validationRunService;
     private final MetricsHubSnapshotService metricsHubSnapshotService;
+    private final AgentOpsJsonService jsonService;
+    private final ScoreVerdictThresholdService verdictThresholdService;
+    private final ScoringSettingsResolver scoringSettingsResolver;
+
+    @Value("${agentops.scoring.default-formula:weighted_sum}")
+    private String defaultScoringFormula = "weighted_sum";
+
+    @Value("${agentops.scoring.default-pass-threshold:80}")
+    private BigDecimal defaultPassThreshold = BigDecimal.valueOf(80);
+
+    @Value("${agentops.scoring.default-warn-threshold:60}")
+    private BigDecimal defaultWarnThreshold = BigDecimal.valueOf(60);
+
+    @Value("${agentops.scoring.default-fail-threshold:40}")
+    private BigDecimal defaultFailThreshold = BigDecimal.valueOf(40);
 
     public Mono<EvaluationModelSummaryResponse> createModel(EvaluationModelRequest request) {
         if (request.name() == null || request.name().isBlank()) {
-            return Mono.error(new IllegalArgumentException("Model name is required"));
+            return Mono.error(new IllegalArgumentException("Название модели обязательно"));
         }
 
         AgentOpsEvaluationModel model = AgentOpsEvaluationModel.builder()
@@ -71,7 +97,7 @@ public class EvaluationModelCommandService {
 
     public Mono<EvaluationModelVersionResponse> createVersion(UUID modelId, EvaluationModelVersionRequest request) {
         return modelRepository.findById(modelId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model not found: " + modelId)))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Модель оценки не найдена: " + modelId)))
                 .flatMap(model -> {
                     String versionName = request.version() == null || request.version().isBlank()
                             ? nextDraftVersionName()
@@ -97,50 +123,209 @@ public class EvaluationModelCommandService {
                         .thenReturn(response));
     }
 
+    public Mono<EvaluationModelVersionResponse> updateVersion(UUID modelVersionId, EvaluationModelVersionUpdateRequest request) {
+        EvaluationModelVersionUpdateRequest updateRequest = request == null
+                ? EvaluationModelVersionUpdateRequest.builder().build()
+                : request;
+        return versionRepository.findById(modelVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
+                .flatMap(version -> {
+                    if ("published".equalsIgnoreCase(version.getStatus())) {
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя изменять"));
+                    }
+
+                    ScoreVerdictThresholds currentThresholds = verdictThresholdService.resolve(version.getVerdictThresholds());
+                    String formula = resolveFormula(updateRequest.formula(), version.getFormula());
+                    ScoreVerdictThresholds thresholds = resolveThresholds(updateRequest, currentThresholds);
+                    validateThresholds(thresholds);
+
+                    version.setFormula(formula);
+                    version.setVerdictThresholds(jsonService.toJson(Map.of(
+                            "pass", thresholds.passThreshold(),
+                            "warn", thresholds.warnThreshold(),
+                            "fail", thresholds.failThreshold()
+                    )));
+                    if (updateRequest.normalizationConfig() != null) {
+                        version.setNormalizationConfig(jsonService.toJson(updateRequest.normalizationConfig()));
+                    }
+
+                    String actor = defaultUser(updateRequest.updatedBy());
+                    return versionRepository.save(version)
+                            .flatMap(savedVersion -> auditService.record(
+                                            null,
+                                            "evaluation_model_version",
+                                            savedVersion.getId(),
+                                            "update_parameters",
+                                            actor,
+                                            Map.of(
+                                                    "formula", savedVersion.getFormula(),
+                                                    "pass", thresholds.passThreshold(),
+                                                    "warn", thresholds.warnThreshold(),
+                                                    "fail", thresholds.failThreshold()
+                                            )
+                                    )
+                                    .then(metricsHubSnapshotService.invalidateAll())
+                                    .thenReturn(savedVersion));
+                })
+                .map(this::mapVersion);
+    }
+
     public Mono<EvaluationModelValidationResponse> updateRules(UUID modelVersionId, EvaluationModelRulesUpdateRequest request) {
         if (request.rules() == null) {
-            return Mono.error(new IllegalArgumentException("rules must not be null"));
+            return Mono.error(new IllegalArgumentException("Список правил не должен быть пустым"));
         }
 
         return versionRepository.findById(modelVersionId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
-                        return Mono.error(new IllegalArgumentException("Published model versions are immutable"));
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя изменять"));
                     }
                     List<AgentOpsEvaluationModelMetricRule> rules = request.rules().stream()
                             .map(rule -> mapRule(modelVersionId, rule))
                             .toList();
                     return ruleRepository.deleteByModelVersionId(modelVersionId)
                             .thenMany(ruleRepository.saveAll(rules))
-                            .then(validate(modelVersionId))
+                            .then(validate(modelVersionId, request.updatedBy()))
                             .flatMap(validation -> auditService.record(
                                             null,
                                             "evaluation_model_version",
                                             modelVersionId,
                                             "update_rules",
-                                            "system",
+                                            request.updatedBy(),
                                             java.util.Map.of("rulesCount", rules.size())
                                     )
                                     .thenReturn(validation));
                 });
     }
 
+    public Mono<EvaluationModelValidationResponse> updateGroupRules(
+            UUID modelVersionId,
+            EvaluationModelGroupRulesUpdateRequest request
+    ) {
+        if (request.groupRules() == null) {
+            return Mono.error(new IllegalArgumentException("Список правил групп не должен быть пустым"));
+        }
+
+        return versionRepository.findById(modelVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
+                .flatMap(version -> {
+                    if ("published".equalsIgnoreCase(version.getStatus())) {
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя изменять"));
+                    }
+                    List<AgentOpsEvaluationModelGroupRule> groupRules = request.groupRules().stream()
+                            .map(rule -> mapGroupRule(modelVersionId, rule))
+                            .toList();
+                    return groupRuleRepository.deleteByModelVersionId(modelVersionId)
+                            .thenMany(groupRuleRepository.saveAll(groupRules))
+                            .then(validate(modelVersionId, request.updatedBy()))
+                            .flatMap(validation -> auditService.record(
+                                            null,
+                                            "evaluation_model_version",
+                                            modelVersionId,
+                                            "update_group_rules",
+                                            request.updatedBy(),
+                                            Map.of("groupRulesCount", groupRules.size())
+                                    )
+                                    .thenReturn(validation));
+                });
+    }
+
+    public Mono<EvaluationModelValidationResponse> bulkUpdateRules(
+            UUID modelVersionId,
+            EvaluationModelRulesBulkUpdateRequest request
+    ) {
+        if (request == null) {
+            return Mono.error(new IllegalArgumentException("Запрос массового обновления обязателен"));
+        }
+        return versionRepository.findById(modelVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
+                .flatMap(version -> {
+                    if ("published".equalsIgnoreCase(version.getStatus())) {
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя изменять"));
+                    }
+                    return ruleRepository.findByModelVersionIdOrderBySortOrderAsc(modelVersionId)
+                            .collectList()
+                            .flatMap(rules -> {
+                                List<AgentOpsEvaluationModelMetricRule> selected = selectRules(rules, request.metricIds());
+                                if (selected.isEmpty()) {
+                                    return Mono.error(new IllegalArgumentException("Для массового обновления не найдено подходящих правил метрик"));
+                                }
+                                selected.forEach(rule -> applyBulkPatch(rule, request));
+                                return ruleRepository.saveAll(rules)
+                                        .then(validate(modelVersionId, request.updatedBy()))
+                                        .flatMap(validation -> auditService.record(
+                                                        null,
+                                                        "evaluation_model_version",
+                                                        modelVersionId,
+                                                        "bulk_update_rules",
+                                                        request.updatedBy(),
+                                                        Map.of("updatedRules", selected.size())
+                                                )
+                                                .thenReturn(validation));
+                            });
+                });
+    }
+
+    public Mono<EvaluationModelValidationResponse> bulkUpdateGroupRules(
+            UUID modelVersionId,
+            EvaluationModelGroupRulesBulkUpdateRequest request
+    ) {
+        if (request == null) {
+            return Mono.error(new IllegalArgumentException("Запрос массового обновления групп обязателен"));
+        }
+        return versionRepository.findById(modelVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
+                .flatMap(version -> {
+                    if ("published".equalsIgnoreCase(version.getStatus())) {
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя изменять"));
+                    }
+                    return groupRuleRepository.findByModelVersionIdOrderBySortOrderAsc(modelVersionId)
+                            .collectList()
+                            .flatMap(groupRules -> {
+                                List<AgentOpsEvaluationModelGroupRule> selected = selectGroupRules(groupRules, request.groupIds());
+                                if (selected.isEmpty()) {
+                                    return Mono.error(new IllegalArgumentException("Для массового обновления не найдено подходящих групп метрик"));
+                                }
+                                selected.forEach(rule -> applyGroupBulkPatch(rule, request));
+                                return groupRuleRepository.saveAll(groupRules)
+                                        .then(validate(modelVersionId, request.updatedBy()))
+                                        .flatMap(validation -> auditService.record(
+                                                        null,
+                                                        "evaluation_model_version",
+                                                        modelVersionId,
+                                                        "bulk_update_group_rules",
+                                                        request.updatedBy(),
+                                                        Map.of("updatedGroups", selected.size())
+                                                )
+                                                .thenReturn(validation));
+                            });
+                });
+    }
+
     public Mono<EvaluationModelValidationResponse> validate(UUID modelVersionId) {
+        return validate(modelVersionId, null);
+    }
+
+    public Mono<EvaluationModelValidationResponse> validate(UUID modelVersionId, String requestedBy) {
         return validationService.validate(modelVersionId)
-                .flatMap(validation -> validationRunService.recordValidation(validation, "system")
+                .flatMap(validation -> validationRunService.recordValidation(validation, requestedBy)
                         .thenReturn(validation));
     }
 
     public Mono<EvaluationModelVersionResponse> publish(UUID modelVersionId) {
-        return validate(modelVersionId)
+        return publish(modelVersionId, null);
+    }
+
+    public Mono<EvaluationModelVersionResponse> publish(UUID modelVersionId, String requestedBy) {
+        return validate(modelVersionId, requestedBy)
                 .flatMap(validation -> {
                     if (!validation.valid()) {
-                        return Mono.error(new IllegalArgumentException("Model version is invalid: " + validation.errors()));
+                        return Mono.error(new IllegalArgumentException("Версия модели не прошла валидацию: " + validation.errors()));
                     }
                     return versionRepository.findById(modelVersionId);
                 })
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     version.setStatus("published");
                     version.setPublishedAt(OffsetDateTime.now(ZoneOffset.UTC));
@@ -155,16 +340,19 @@ public class EvaluationModelCommandService {
                                         return modelRepository.save(model).thenReturn(savedVersion);
                                     }));
                 })
-                .flatMap(version -> auditService.record(
-                                null,
-                                "evaluation_model_version",
-                                version.getId(),
-                                "publish",
-                                version.getCreatedBy(),
-                                java.util.Map.of("modelId", version.getModelId().toString(), "version", version.getVersion())
-                        )
-                        .then(metricsHubSnapshotService.invalidateAll())
-                        .thenReturn(version))
+                .flatMap(version -> {
+                    String actor = requestedBy == null || requestedBy.isBlank() ? version.getCreatedBy() : requestedBy;
+                    return auditService.record(
+                                    null,
+                                    "evaluation_model_version",
+                                    version.getId(),
+                                    "publish",
+                                    actor,
+                                    java.util.Map.of("modelId", version.getModelId().toString(), "version", version.getVersion())
+                            )
+                            .then(metricsHubSnapshotService.invalidateAll())
+                            .thenReturn(version);
+                })
                 .map(this::mapVersion);
     }
 
@@ -172,11 +360,17 @@ public class EvaluationModelCommandService {
         if (sourceVersionId == null) {
             return Mono.empty();
         }
-        return ruleRepository.findByModelVersionIdOrderBySortOrderAsc(sourceVersionId)
+        Mono<Void> copyMetricRules = ruleRepository.findByModelVersionIdOrderBySortOrderAsc(sourceVersionId)
                 .map(rule -> copyRule(rule, targetVersionId))
                 .collectList()
                 .flatMapMany(ruleRepository::saveAll)
                 .then();
+        Mono<Void> copyGroupRules = groupRuleRepository.findByModelVersionIdOrderBySortOrderAsc(sourceVersionId)
+                .map(rule -> copyGroupRule(rule, targetVersionId))
+                .collectList()
+                .flatMapMany(groupRuleRepository::saveAll)
+                .then();
+        return copyMetricRules.then(copyGroupRules);
     }
 
     private AgentOpsEvaluationModelVersion draftVersion(UUID modelId, String version, String createdBy) {
@@ -184,11 +378,52 @@ public class EvaluationModelCommandService {
                 .modelId(modelId)
                 .version(version)
                 .status("draft")
-                .formula("weighted_sum")
+                .formula(defaultScoringFormula)
                 .normalizationConfig(Json.of("{}"))
-                .verdictThresholds(Json.of("{\"pass\":80,\"warn\":60,\"fail\":40}"))
+                .verdictThresholds(jsonService.toJson(Map.of(
+                        "pass", defaultPassThreshold,
+                        "warn", defaultWarnThreshold,
+                        "fail", defaultFailThreshold
+                )))
                 .createdBy(defaultUser(createdBy))
                 .build();
+    }
+
+    private String resolveFormula(String requestedFormula, String currentFormula) {
+        String resolved = requestedFormula == null ? currentFormula : requestedFormula.trim();
+        if (resolved == null || resolved.isBlank()) {
+            resolved = defaultScoringFormula;
+        }
+        if (!defaultScoringFormula.equalsIgnoreCase(resolved)) {
+            throw new IllegalArgumentException("Поддерживается только формула " + defaultScoringFormula);
+        }
+        return defaultScoringFormula;
+    }
+
+    private ScoreVerdictThresholds resolveThresholds(
+            EvaluationModelVersionUpdateRequest request,
+            ScoreVerdictThresholds currentThresholds
+    ) {
+        return new ScoreVerdictThresholds(
+                request.verdictPassThreshold() == null ? currentThresholds.passThreshold() : request.verdictPassThreshold(),
+                request.verdictWarnThreshold() == null ? currentThresholds.warnThreshold() : request.verdictWarnThreshold(),
+                request.verdictFailThreshold() == null ? currentThresholds.failThreshold() : request.verdictFailThreshold()
+        );
+    }
+
+    private void validateThresholds(ScoreVerdictThresholds thresholds) {
+        BigDecimal pass = thresholds.passThreshold();
+        BigDecimal warn = thresholds.warnThreshold();
+        BigDecimal fail = thresholds.failThreshold();
+        if (pass == null || warn == null || fail == null) {
+            throw new IllegalArgumentException("Пороги вердикта обязательны");
+        }
+        if (fail.compareTo(BigDecimal.ZERO) < 0 || pass.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("Пороги вердикта должны быть в шкале 0..100");
+        }
+        if (pass.compareTo(warn) <= 0 || warn.compareTo(fail) <= 0) {
+            throw new IllegalArgumentException("Пороги вердикта должны соблюдать порядок: прохождение > предупреждение > критический");
+        }
     }
 
     private AgentOpsEvaluationModelMetricRule mapRule(
@@ -205,6 +440,35 @@ public class EvaluationModelCommandService {
                 .warnThreshold(request.warnThreshold())
                 .failThreshold(request.failThreshold())
                 .aggregation(request.aggregation() == null ? "average" : request.aggregation())
+                .scenarioTypes(jsonService.toJson(request.scenarioTypes() == null ? List.of() : request.scenarioTypes()))
+                .impactMode(defaultString(request.impactMode(), "FULL").toUpperCase(java.util.Locale.ROOT))
+                .impactWeightFactor(request.impactWeightFactor() == null ? BigDecimal.ONE : request.impactWeightFactor())
+                .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
+                .normalizationOverride(blankToNull(request.normalizationOverride()))
+                .hardGate(request.hardGate())
+                .included(request.included() == null || request.included())
+                .sortOrder(request.sortOrder())
+                .build();
+    }
+
+    private AgentOpsEvaluationModelGroupRule mapGroupRule(
+            UUID modelVersionId,
+            EvaluationModelGroupRulesUpdateRequest.GroupRuleRequest request
+    ) {
+        return AgentOpsEvaluationModelGroupRule.builder()
+                .modelVersionId(modelVersionId)
+                .groupId(request.groupId())
+                .weightPercent(request.weightPercent())
+                .minValue(request.minValue() == null ? BigDecimal.ZERO : request.minValue())
+                .targetValue(request.targetValue() == null ? BigDecimal.ONE : request.targetValue())
+                .warnThreshold(request.warnThreshold() == null ? BigDecimal.valueOf(0.8) : request.warnThreshold())
+                .failThreshold(request.failThreshold() == null ? BigDecimal.valueOf(0.6) : request.failThreshold())
+                .aggregation(request.aggregation() == null ? "average" : request.aggregation())
+                .scenarioTypes(jsonService.toJson(request.scenarioTypes() == null ? List.of() : request.scenarioTypes()))
+                .impactMode(defaultString(request.impactMode(), "FULL").toUpperCase(java.util.Locale.ROOT))
+                .impactWeightFactor(request.impactWeightFactor() == null ? BigDecimal.ONE : request.impactWeightFactor())
+                .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
+                .normalizationOverride(blankToNull(request.normalizationOverride()))
                 .hardGate(request.hardGate())
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
@@ -222,6 +486,32 @@ public class EvaluationModelCommandService {
                 .warnThreshold(source.getWarnThreshold())
                 .failThreshold(source.getFailThreshold())
                 .aggregation(source.getAggregation())
+                .scenarioTypes(source.getScenarioTypes())
+                .impactMode(source.getImpactMode())
+                .impactWeightFactor(source.getImpactWeightFactor())
+                .normalizationEnabled(source.isNormalizationEnabled())
+                .normalizationOverride(source.getNormalizationOverride())
+                .hardGate(source.isHardGate())
+                .included(source.isIncluded())
+                .sortOrder(source.getSortOrder())
+                .build();
+    }
+
+    private AgentOpsEvaluationModelGroupRule copyGroupRule(AgentOpsEvaluationModelGroupRule source, UUID targetVersionId) {
+        return AgentOpsEvaluationModelGroupRule.builder()
+                .modelVersionId(targetVersionId)
+                .groupId(source.getGroupId())
+                .weightPercent(source.getWeightPercent())
+                .minValue(source.getMinValue())
+                .targetValue(source.getTargetValue())
+                .warnThreshold(source.getWarnThreshold())
+                .failThreshold(source.getFailThreshold())
+                .aggregation(source.getAggregation())
+                .scenarioTypes(source.getScenarioTypes())
+                .impactMode(source.getImpactMode())
+                .impactWeightFactor(source.getImpactWeightFactor())
+                .normalizationEnabled(source.isNormalizationEnabled())
+                .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
@@ -243,20 +533,123 @@ public class EvaluationModelCommandService {
     }
 
     private EvaluationModelVersionResponse mapVersion(AgentOpsEvaluationModelVersion version) {
+        ScoreVerdictThresholds thresholds = verdictThresholdService.resolve(version.getVerdictThresholds());
         return EvaluationModelVersionResponse.builder()
                 .id(version.getId())
                 .modelId(version.getModelId())
                 .version(version.getVersion())
                 .status(version.getStatus())
                 .formula(version.getFormula())
+                .verdictPassThreshold(thresholds.passThreshold())
+                .verdictWarnThreshold(thresholds.warnThreshold())
+                .verdictFailThreshold(thresholds.failThreshold())
+                .scoringSettings(scoringSettingsResolver.toMap(scoringSettingsResolver.resolve(version.getNormalizationConfig())))
                 .publishedAt(version.getPublishedAt())
                 .createdAt(version.getCreatedAt())
                 .updatedAt(version.getUpdatedAt())
                 .build();
     }
 
+    private List<AgentOpsEvaluationModelMetricRule> selectRules(
+            List<AgentOpsEvaluationModelMetricRule> rules,
+            List<UUID> metricIds
+    ) {
+        if (metricIds == null || metricIds.isEmpty()) {
+            return rules;
+        }
+        return rules.stream()
+                .filter(rule -> metricIds.contains(rule.getMetricId()))
+                .toList();
+    }
+
+    private List<AgentOpsEvaluationModelGroupRule> selectGroupRules(
+            List<AgentOpsEvaluationModelGroupRule> groupRules,
+            List<UUID> groupIds
+    ) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return groupRules;
+        }
+        return groupRules.stream()
+                .filter(rule -> groupIds.contains(rule.getGroupId()))
+                .toList();
+    }
+
+    private void applyBulkPatch(
+            AgentOpsEvaluationModelMetricRule rule,
+            EvaluationModelRulesBulkUpdateRequest request
+    ) {
+        if (request.included() != null) {
+            rule.setIncluded(request.included());
+        }
+        if (request.hardGate() != null) {
+            rule.setHardGate(request.hardGate());
+        }
+        if (request.aggregation() != null && !request.aggregation().isBlank()) {
+            rule.setAggregation(request.aggregation().trim());
+        }
+        if (request.scenarioTypes() != null) {
+            rule.setScenarioTypes(jsonService.toJson(request.scenarioTypes()));
+        }
+        if (request.impactMode() != null && !request.impactMode().isBlank()) {
+            rule.setImpactMode(request.impactMode().trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        if (request.impactWeightFactor() != null) {
+            rule.setImpactWeightFactor(request.impactWeightFactor());
+        }
+        if (request.normalizationEnabled() != null) {
+            rule.setNormalizationEnabled(request.normalizationEnabled());
+        }
+        if (request.normalizationOverride() != null) {
+            rule.setNormalizationOverride(blankToNull(request.normalizationOverride()));
+        }
+        if (request.weightPercent() != null) {
+            rule.setWeightPercent(request.weightPercent());
+        }
+    }
+
+    private void applyGroupBulkPatch(
+            AgentOpsEvaluationModelGroupRule rule,
+            EvaluationModelGroupRulesBulkUpdateRequest request
+    ) {
+        if (request.included() != null) {
+            rule.setIncluded(request.included());
+        }
+        if (request.hardGate() != null) {
+            rule.setHardGate(request.hardGate());
+        }
+        if (request.aggregation() != null && !request.aggregation().isBlank()) {
+            rule.setAggregation(request.aggregation().trim());
+        }
+        if (request.scenarioTypes() != null) {
+            rule.setScenarioTypes(jsonService.toJson(request.scenarioTypes()));
+        }
+        if (request.impactMode() != null && !request.impactMode().isBlank()) {
+            rule.setImpactMode(request.impactMode().trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        if (request.impactWeightFactor() != null) {
+            rule.setImpactWeightFactor(request.impactWeightFactor());
+        }
+        if (request.normalizationEnabled() != null) {
+            rule.setNormalizationEnabled(request.normalizationEnabled());
+        }
+        if (request.normalizationOverride() != null) {
+            rule.setNormalizationOverride(blankToNull(request.normalizationOverride()));
+        }
+        if (request.weightPercent() != null) {
+            rule.setWeightPercent(request.weightPercent());
+        }
+    }
+
     private String defaultUser(String user) {
         return user == null || user.isBlank() ? "system" : user.trim();
+    }
+
+    private String defaultString(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private String nextDraftVersionName() {

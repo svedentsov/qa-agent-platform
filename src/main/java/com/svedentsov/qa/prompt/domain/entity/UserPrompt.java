@@ -72,6 +72,14 @@ public class UserPrompt {
     @Column("usage_count")
     private Long usageCount = 0L;
 
+    /**
+     * Системный шаблон из seed-библиотеки.
+     * Такие записи доступны всем пользователям, но не редактируются как пользовательские промпты.
+     */
+    @Builder.Default
+    @Column("is_system_template")
+    private Boolean isSystemTemplate = false;
+
     @CreatedDate
     @Column("created_at")
     private OffsetDateTime createdAt;

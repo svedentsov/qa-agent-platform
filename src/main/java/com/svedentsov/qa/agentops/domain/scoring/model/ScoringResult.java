@@ -11,6 +11,7 @@ public record ScoringResult(
         UUID modelVersionId,
         BigDecimal totalScore,
         ScoreVerdict verdict,
+        List<GroupScore> groupScores,
         List<MetricScore> metricScores,
         List<HardGateResult> hardGateResults
 ) {

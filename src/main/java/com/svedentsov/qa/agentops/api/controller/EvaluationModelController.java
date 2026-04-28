@@ -2,10 +2,16 @@ package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.request.ScoringSimulationRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelSummaryResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelConfigurationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelGroupRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelHistoryResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
@@ -14,6 +20,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandService;
+import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
@@ -25,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -46,6 +54,7 @@ import java.util.UUID;
 public class EvaluationModelController {
 
     private final EvaluationModelQueryService queryService;
+    private final EvaluationModelConfigurationService configurationService;
     private final EvaluationModelCommandService commandService;
     private final ScoringSimulationService scoringSimulationService;
     private final ScorecardService scorecardService;
@@ -88,6 +97,25 @@ public class EvaluationModelController {
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
+    @GetMapping("/versions/{modelVersionId}/group-rules")
+    @Operation(summary = "Get metric group rules for an evaluation model version")
+    public Mono<ResponseEntity<List<EvaluationModelGroupRuleResponse>>> getGroupRules(@PathVariable UUID modelVersionId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .thenMany(queryService.getGroupRules(modelVersionId))
+                .collectList()
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @GetMapping("/versions/{modelVersionId}/configuration")
+    @Operation(summary = "Get complete configuration payload for an evaluation model version")
+    public Mono<ResponseEntity<EvaluationModelConfigurationResponse>> getConfiguration(@PathVariable UUID modelVersionId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(configurationService.getConfiguration(modelVersionId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
     @GetMapping("/versions/{modelVersionId}/history")
     @Operation(summary = "Get validation, simulation and audit history for an evaluation model version")
     public Mono<ResponseEntity<EvaluationModelHistoryResponse>> getHistory(
@@ -111,6 +139,18 @@ public class EvaluationModelController {
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
+    @PutMapping("/versions/{modelVersionId}")
+    @Operation(summary = "Update editable parameters for a draft model version")
+    public Mono<ResponseEntity<EvaluationModelVersionResponse>> updateVersion(
+            @PathVariable UUID modelVersionId,
+            @RequestBody EvaluationModelVersionUpdateRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.updateVersion(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
     @PutMapping("/versions/{modelVersionId}/rules")
     @Operation(summary = "Replace metric rules for a draft model version")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> updateRules(
@@ -123,20 +163,62 @@ public class EvaluationModelController {
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
+    @PutMapping("/versions/{modelVersionId}/group-rules")
+    @Operation(summary = "Replace metric group rules for a draft model version")
+    public Mono<ResponseEntity<EvaluationModelValidationResponse>> updateGroupRules(
+            @PathVariable UUID modelVersionId,
+            @RequestBody EvaluationModelGroupRulesUpdateRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.updateGroupRules(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PatchMapping("/versions/{modelVersionId}/rules/bulk")
+    @Operation(summary = "Apply a bulk update to metric rules for a draft model version")
+    public Mono<ResponseEntity<EvaluationModelValidationResponse>> bulkUpdateRules(
+            @PathVariable UUID modelVersionId,
+            @RequestBody EvaluationModelRulesBulkUpdateRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.bulkUpdateRules(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PatchMapping("/versions/{modelVersionId}/group-rules/bulk")
+    @Operation(summary = "Apply a bulk update to metric group rules for a draft model version")
+    public Mono<ResponseEntity<EvaluationModelValidationResponse>> bulkUpdateGroupRules(
+            @PathVariable UUID modelVersionId,
+            @RequestBody EvaluationModelGroupRulesBulkUpdateRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.bulkUpdateGroupRules(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
     @PostMapping("/versions/{modelVersionId}/validate")
     @Operation(summary = "Validate an evaluation model version")
-    public Mono<ResponseEntity<EvaluationModelValidationResponse>> validate(@PathVariable UUID modelVersionId) {
+    public Mono<ResponseEntity<EvaluationModelValidationResponse>> validate(
+            @PathVariable UUID modelVersionId,
+            @RequestParam(required = false) String requestedBy
+    ) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
-                .then(commandService.validate(modelVersionId))
+                .then(commandService.validate(modelVersionId, requestedBy))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/versions/{modelVersionId}/publish")
     @Operation(summary = "Publish a valid evaluation model version")
-    public Mono<ResponseEntity<EvaluationModelVersionResponse>> publish(@PathVariable UUID modelVersionId) {
+    public Mono<ResponseEntity<EvaluationModelVersionResponse>> publish(
+            @PathVariable UUID modelVersionId,
+            @RequestParam(required = false) String requestedBy
+    ) {
         return permissionService.require("AGENTOPS_MODEL_PUBLISH")
-                .then(commandService.publish(modelVersionId))
+                .then(commandService.publish(modelVersionId, requestedBy))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }

@@ -56,11 +56,11 @@ export interface ModelComparisonRowDto {
   executions: number;
   successRate?: number;
   totalCostUsd: number;
-  costPerExecutionUsd?: number;
+  costPerExecutionUsd?: number | null;
   totalTokens: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  avgLatencySec?: number;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  avgLatencySec?: number | null;
 }
 
 export interface AgentRunRowDto {
@@ -70,14 +70,14 @@ export interface AgentRunRowDto {
   agentLevel: string;
   modelName: string;
   status: string;
-  durationMs?: number;
-  costUsd?: number;
-  totalTokens?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  retryCount?: number;
+  durationMs?: number | null;
+  costUsd?: number | null;
+  totalTokens?: number | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  retryCount?: number | null;
   verdict?: string;
-  baselineCostDeltaPercent?: number;
+  baselineCostDeltaPercent?: number | null;
 }
 
 export interface RunsDrillDownFilter {

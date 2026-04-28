@@ -231,6 +231,10 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     
     const { isSelecting: isDragSelecting, hasDragged, selectionRect } = dragState;
 
+    const hasSelectedText = useCallback(() => (
+        Boolean(window.getSelection()?.toString().trim())
+    ), []);
+
     // Формирование пунктов контекстного меню для карточки
     const getContextMenuItems = (tc: TestCase): ContextMenuItem[] => [
         { label: 'Редактировать', icon: <Pencil size={14} />, onClick: () => handleEdit(tc) },
@@ -278,14 +282,16 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         e.preventDefault();
                                         return;
                                     }
+                                    if (hasSelectedText()) {
+                                        return;
+                                    }
                                     // Ctrl+ЛКМ - открываем в новой вкладке
                                     if (e.ctrlKey || e.metaKey) {
                                         e.preventDefault();
                                         window.open(`/tms/${tc.id}/edit`, '_blank');
                                         return;
                                     }
-                                    // Выбор карточки обрабатывается в useDragSelection (endSelection)
-                                    // Не вызываем handleSelectRow здесь, чтобы избежать двойного toggle
+                                    handleSelectRow(tc.id);
                                 }}
                                 onAuxClick={(e) => {
                                     // Нажатие колесика мыши (button === 1) - открываем в новой вкладке
@@ -311,6 +317,10 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                     <h4 
                                         className={styles.itemTitle}
                                         onClick={(e) => {
+                                            if (hasSelectedText()) {
+                                                e.stopPropagation();
+                                                return;
+                                            }
                                             e.preventDefault();
                                             e.stopPropagation();
                                             // Ctrl+ЛКМ - открываем в новой вкладке
@@ -471,7 +481,10 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         href={`/tms/${tc.id}/edit?tab=steps`}
                                         className={styles.metaInfo}
                                         onClick={(e) => {
-                                            // Ctrl+ЛКМ или Cmd+ЛКМ - открываем в новой вкладке
+                                            if (hasSelectedText()) {
+                                                e.stopPropagation();
+                                                return;
+                                            }
                                             if (e.ctrlKey || e.metaKey) {
                                                 e.preventDefault();
                                                 e.stopPropagation();

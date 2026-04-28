@@ -1,22 +1,13 @@
-import React, { FC, useEffect } from 'react';
+import { FC, useEffect } from 'react';
 import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign, Library } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/api';
+import { useQueryClient } from '@tanstack/react-query';
 import { FileDto, PromptUsage } from '@/types';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import styles from './ChatInput.module.css';
-
-const APPROX_CHARS_PER_TOKEN = 4;
-const FALLBACK_CONTEXT_WINDOW_TOKENS = 4096;
-
-const parsePositiveIntegerSetting = (value: unknown): number | null => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : null;
-};
 
 interface ChatInputProps {
     onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => void;
@@ -47,48 +38,15 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     } = useChatInput({ onSendMessage, onUpload, onClearSelection, selectedFileIds, isLoading, isUploading });
 
     const queryClient = useQueryClient();
-    const { data: systemSettings = {} } = useQuery({
-        queryKey: ['systemSettings'],
-        queryFn: api.getSystemSettings,
-        staleTime: 1000 * 60,
-    });
     const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
     const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
     const showCharacterCount = inputLength > queryLimit * 0.8 || isOverLimit;
     const hasContextPills = attachedFiles.length > 0 || agentMentionCount > 0 || knowledgeMentionCount > 0 || promptUsageCount > 0;
-    const ollamaContextWindow = parsePositiveIntegerSetting(systemSettings['spring.ai.ollama.chat.options.num-ctx']);
-    const ragContextWindow = parsePositiveIntegerSetting(systemSettings['app.context.max-tokens']);
-    const contextWindowLimit = ollamaContextWindow ?? ragContextWindow ?? FALLBACK_CONTEXT_WINDOW_TOKENS;
-    const contextWindowSource = ollamaContextWindow
-        ? 'spring.ai.ollama.chat.options.num-ctx'
-        : ragContextWindow
-            ? 'app.context.max-tokens'
-            : 'значение по умолчанию';
-    const estimatedContextTokens = Math.ceil(inputLength / APPROX_CHARS_PER_TOKEN);
-    const contextUsagePercent = contextWindowLimit > 0
-        ? Math.min(100, Math.round((estimatedContextTokens / contextWindowLimit) * 100))
-        : 0;
-    const isContextWindowExceeded = estimatedContextTokens > contextWindowLimit;
-    const contextWindowColor = isOverLimit || isContextWindowExceeded
-        ? 'hsl(var(--destructive))'
-        : contextUsagePercent >= 85
-            ? 'hsl(35 92% 50%)'
-            : contextUsagePercent >= 65
-                ? 'hsl(199 89% 48%)'
-                : 'hsl(160 84% 39%)';
-    const contextWindowStyle = {
-        '--context-window-progress': `${contextUsagePercent}%`,
-        '--context-window-color': contextWindowColor,
-    } as React.CSSProperties;
-    const contextWindowTooltip = (
-        <div className={styles.contextWindowTooltip}>
-            <strong>Контекстное окно</strong>
-            <span>Заполнено примерно на {contextUsagePercent}%</span>
-            <span>~{estimatedContextTokens}/{contextWindowLimit} токенов ввода</span>
-            <span>Источник: {contextWindowSource}</span>
-            <span>Лимит поля: {inputLength}/{queryLimit} символов</span>
-        </div>
-    );
+    const promptDialogApplyLabel = promptState.insertMode === 'send'
+        ? 'Отправить'
+        : promptState.insertMode === 'replace'
+            ? 'Заменить'
+            : 'Вставить';
     const composerStatus = sendDisabledReason === 'uploading'
         ? 'Файл загружается'
         : sendDisabledReason === 'loading'
@@ -120,38 +78,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
             <form className={`${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`} onSubmit={e => e.preventDefault()}>
                 <div className={styles.inputRow}>
                     <div className={styles.inputWrapper} onClick={() => editorRef.current?.focus()}>
-                        {hasContextPills && (
-                            <div className={styles.contextPillsContainer} aria-label="Активный контекст запроса">
-                                {attachedFiles.map(file => (
-                                    <div key={file.id} className={styles.filePill}>
-                                        <FileText size={14} />
-                                        <span className={styles.attachmentName}>{file.fileName}</span>
-                                        <button type="button" className={styles.removeAttachmentButton} onClick={() => onClearSelection()}>
-                                            <X size={14}/>
-                                        </button>
-                                    </div>
-                                ))}
-                                {agentMentionCount > 0 && (
-                                    <span className={styles.contextPill}>
-                                        <Bot size={13} />
-                                        {agentMentionCount} agent
-                                    </span>
-                                )}
-                                {knowledgeMentionCount > 0 && (
-                                    <span className={styles.contextPill}>
-                                        <Book size={13} />
-                                        {knowledgeMentionCount} knowledge
-                                    </span>
-                                )}
-                                {promptUsageCount > 0 && (
-                                    <span className={styles.contextPill}>
-                                        <Library size={13} />
-                                        {promptUsageCount} prompt
-                                    </span>
-                                )}
-                            </div>
-                        )}
-
                         <div className={styles.mainInputRow}>
                             <div
                                 ref={editorRef}
@@ -241,6 +167,37 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     <Library size={18} />
                                 </button>
                             </Tooltip>
+                            {hasContextPills && (
+                                <div className={styles.contextPillsContainer} aria-label="Active request context">
+                                    {attachedFiles.map(file => (
+                                        <div key={file.id} className={styles.filePill}>
+                                            <FileText size={14} />
+                                            <span className={styles.attachmentName}>{file.fileName}</span>
+                                            <button type="button" className={styles.removeAttachmentButton} onClick={() => onClearSelection()}>
+                                                <X size={14}/>
+                                            </button>
+                                        </div>
+                                    ))}
+                                    {agentMentionCount > 0 && (
+                                        <span className={styles.contextPill}>
+                                            <Bot size={13} />
+                                            {agentMentionCount} agent
+                                        </span>
+                                    )}
+                                    {knowledgeMentionCount > 0 && (
+                                        <span className={styles.contextPill}>
+                                            <Book size={13} />
+                                            {knowledgeMentionCount} knowledge
+                                        </span>
+                                    )}
+                                    {promptUsageCount > 0 && (
+                                        <span className={styles.contextPill}>
+                                            <Library size={13} />
+                                            {promptUsageCount} prompt
+                                        </span>
+                                    )}
+                                </div>
+                            )}
                             <div className={styles.toolbarSpacer} />
                             {composerStatus && (
                                 <span
@@ -251,20 +208,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     {composerStatus}
                                 </span>
                             )}
-                            <Tooltip content={contextWindowTooltip} position="top">
-                                <span
-                                    className={styles.contextWindowIndicator}
-                                    role="meter"
-                                    aria-label={`Контекстное окно заполнено примерно на ${contextUsagePercent}%`}
-                                    aria-valuemin={0}
-                                    aria-valuemax={100}
-                                    aria-valuenow={contextUsagePercent}
-                                    aria-valuetext={`Примерно ${estimatedContextTokens} из ${contextWindowLimit} токенов ввода`}
-                                    style={contextWindowStyle}
-                                >
-                                    <span className={styles.contextWindowValue}>{contextUsagePercent}%</span>
-                                </span>
-                            </Tooltip>
                             {showCharacterCount && (
                                 <span
                                     className={`${styles.characterCounter} ${isOverLimit ? styles.characterCounterError : ''}`}
@@ -338,13 +281,14 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                 )}
                 {promptState.isOpen && (
                     <PromptPickerMenu
+                        isOpen={promptState.isOpen}
                         prompts={promptState.filteredPrompts}
-                        activeIndex={promptState.activeIndex}
-                        insertMode={promptState.insertMode}
-                        quickFilter={promptState.quickFilter}
-                        onInsertModeChange={promptState.setInsertMode}
-                        onQuickFilterChange={promptState.setQuickFilter}
+                        totalCount={promptState.totalCount}
+                        searchTerm={promptState.searchTerm}
+                        onClose={promptState.closePicker}
+                        onSearchTermChange={promptState.setSearchTerm}
                         onSelectPrompt={promptState.selectPrompt}
+                        autoFocusSearch={promptState.autoFocusSearch}
                     />
                 )}
             </form>
@@ -352,6 +296,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
             <PromptVariableDialog
                 prompt={promptDialog.prompt}
                 variables={promptDialog.variables}
+                applyLabel={promptDialogApplyLabel}
                 onClose={closePromptDialog}
                 onApply={renderPendingPrompt}
             />

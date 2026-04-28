@@ -58,28 +58,14 @@ export const buildDefaultRules = (metrics: MetricDefinitionResponse[]): MetricRu
       warnThreshold: lowerIsBetter ? 70 : 70,
       failThreshold: lowerIsBetter ? 90 : 50,
       aggregation: metric.defaultAggregation ?? 'AVG',
+      scenarioTypes: metric.profiles?.slice(0, 2) ?? [],
+      impactMode: 'FULL',
+      impactWeightFactor: 1,
+      normalizationEnabled: true,
+      normalizationOverride: null,
       hardGate: metric.groupCode === 'safety' || metric.groupCode === 'compliance',
       included: true,
       sortOrder: index + 1,
     };
   });
 };
-
-export const buildSampleMetricValues = (metrics: MetricDefinitionResponse[]): Record<string, number> =>
-  Object.fromEntries(
-    metrics
-      .filter((metric) => metric.active)
-      .map((metric) => {
-        const lowerIsBetter = metric.direction?.toLowerCase() === 'lower_is_better';
-        if (metric.unit === 'percent') {
-          return [metric.code, lowerIsBetter ? 2 : 88];
-        }
-        if (metric.unit === 'seconds' || metric.unit === 'sec') {
-          return [metric.code, lowerIsBetter ? 2.4 : 88];
-        }
-        if (metric.unit === 'USD' || metric.unit === 'usd') {
-          return [metric.code, lowerIsBetter ? 0.42 : 88];
-        }
-        return [metric.code, lowerIsBetter ? 4 : 88];
-      })
-  );

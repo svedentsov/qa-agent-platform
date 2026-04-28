@@ -147,7 +147,6 @@ export function useStreamManager() {
     const controller = getAbortController(assistantMessageId);
     if (controller) {
       controller.abort();
-      toast.success('Генерация ответа остановлена.');
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
     }

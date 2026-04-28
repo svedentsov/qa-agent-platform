@@ -136,6 +136,7 @@ export const DataTable = <T,>({
     hasDragged,
     selectionRect,
     startSelection,
+    startAreaSelection,
     updateSelection,
     updateSelectionRect,
   } = useDragSelection({
@@ -146,21 +147,43 @@ export const DataTable = <T,>({
     containerRef: tableContainerRef,
   });
 
+  const isInteractiveTableTarget = useCallback((target: HTMLElement) => (
+    target.closest('a') ||
+    target.closest('button') ||
+    target.closest('input') ||
+    target.closest('textarea') ||
+    target.closest('select') ||
+    target.closest('[role="button"]') ||
+    target.closest(`.${styles.checkboxCell}`)
+  ), []);
+
+  const isSelectionGesture = useCallback((event: React.MouseEvent) => (
+    event.shiftKey || event.ctrlKey || event.metaKey
+  ), []);
+
   // Обработчик начала drag selection
   const handleRowMouseDown = useCallback((id: string) => (e: React.MouseEvent) => {
     // Проверяем, что клик был по строке (не по ссылке, кнопке или чекбоксу)
     const target = e.target as HTMLElement;
-    const isInteractiveElement = 
-      target.closest('a') || 
-      target.closest('button') || 
-      target.closest('input') ||
-      target.closest('[role="button"]') ||
-      target.closest(`.${styles.checkboxCell}`);
+    const isInteractiveElement = isInteractiveTableTarget(target);
     
-    if (!isInteractiveElement && e.button === 0) {
+    if (!isInteractiveElement && e.button === 0 && isSelectionGesture(e)) {
       startSelection(id)(e);
     }
-  }, [startSelection]);
+  }, [isInteractiveTableTarget, isSelectionGesture, startSelection]);
+
+  const handleTableContentMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) {
+      return;
+    }
+
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-row-id]') || isInteractiveTableTarget(target)) {
+      return;
+    }
+
+    startAreaSelection(e);
+  }, [isInteractiveTableTarget, startAreaSelection]);
 
   // Обработчик наведения мыши при drag selection (fallback для обычного наведения)
   const handleRowMouseEnter = useCallback((id: string) => () => {
@@ -283,6 +306,7 @@ export const DataTable = <T,>({
         ref={tableContainerRef}
         className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
         style={{ gridTemplateColumns, width: tableWidth }}
+        onMouseDown={handleTableContentMouseDown}
       >
         {sortedData.map((item) => {
           const itemId = getItemId(item);

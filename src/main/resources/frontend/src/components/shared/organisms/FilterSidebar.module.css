@@ -33,6 +33,11 @@
 }
 
 .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    position: relative;
     padding: 0.75rem;
     border-bottom: 1px solid hsl(var(--border));
     flex-shrink: 0;
@@ -40,9 +45,53 @@
 
 .title {
     margin: 0;
+    padding-right: 2rem;
     font-size: 0.875rem;
     font-weight: 600;
     color: hsl(var(--foreground));
+}
+
+.headerAction {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.createButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    transition: background-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.createButton:hover {
+    background: hsl(var(--primary) / 0.9);
+}
+
+.createButton:active {
+    background: hsl(var(--primary) / 0.8);
+    box-shadow: none;
+}
+
+.createButton:focus {
+    outline: none;
+}
+
+.createButton:focus-visible {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.18);
 }
 
 .content {

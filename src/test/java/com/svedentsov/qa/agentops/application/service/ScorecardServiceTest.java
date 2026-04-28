@@ -64,15 +64,23 @@ class ScorecardServiceTest {
 
     @BeforeEach
     void setUp() {
+        AgentOpsJsonService jsonService = new AgentOpsJsonService(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
         service = new ScorecardService(
                 versionRepository,
                 scorecardRepository,
                 scoringRuleResolver,
                 scoringEngine,
                 responseMapper,
-                new AgentOpsJsonService(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules()),
+                jsonService,
                 metricResultRepository,
-                metricValueCollectionService
+                metricValueCollectionService,
+                new ScoreVerdictThresholdService(
+                        jsonService,
+                        BigDecimal.valueOf(80),
+                        BigDecimal.valueOf(60),
+                        BigDecimal.valueOf(40)
+                ),
+                new ScoringSettingsResolver(jsonService)
         );
     }
 
@@ -92,6 +100,7 @@ class ScorecardServiceTest {
                 .id(versionId)
                 .version("1.0.0")
                 .build()));
+        when(scoringRuleResolver.resolveGroupRules(versionId)).thenReturn(Mono.just(List.of()));
         when(scoringRuleResolver.resolve(versionId)).thenReturn(Mono.just(List.of(ScoringMetricRule.builder().metricCode("accuracy").build())));
         when(metricValueCollectionService.collect(eq(versionId), any(), eq(request))).thenReturn(Mono.just(new MetricCollectionOutcome(
                 request.metricValues(),
@@ -104,7 +113,7 @@ class ScorecardServiceTest {
                         Map.of("source", "request.metricValues")
                 ))
         )));
-        when(scoringEngine.calculate(eq(versionId), any(), eq(request.metricValues()))).thenReturn(ScoringResult.builder()
+        when(scoringEngine.calculate(eq(versionId), any(), eq(request.metricValues()), any(), any())).thenReturn(ScoringResult.builder()
                 .modelVersionId(versionId)
                 .totalScore(BigDecimal.valueOf(100))
                 .verdict(ScoreVerdict.PASS)

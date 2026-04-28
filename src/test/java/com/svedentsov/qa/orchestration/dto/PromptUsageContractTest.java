@@ -79,7 +79,7 @@ class PromptUsageContractTest {
         UserPromptMapper mapper = mock(UserPromptMapper.class);
         UserPromptService service = new UserPromptService(promptRepository, categoryRepository, mapper);
 
-        when(promptRepository.findByIdAndUserId(promptId, "default-user")).thenReturn(Mono.just(prompt));
+        when(promptRepository.findReadableByIdAndUserId(promptId, "default-user")).thenReturn(Mono.just(prompt));
         when(promptRepository.save(any(UserPrompt.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         StepVerifier.create(service.incrementUsage(promptId, "default-user"))

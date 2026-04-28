@@ -523,6 +523,10 @@ app:
         min-monthly-tokens: 1000000
         autoscale-multiplier: 1.5
 
+  agentops:
+    source-health:
+      default-environment: "prod"
+
 jira:
   enabled: true
   base-url: "https://your-domain.atlassian.net"

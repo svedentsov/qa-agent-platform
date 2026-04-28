@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.domain.scoring.model.MetricDirection;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,16 +40,29 @@ class MetricsHubServiceTest {
     @Mock
     private MetricsHubSnapshotService snapshotService;
 
+    @Mock
+    private EvaluationModelVersionResolver modelVersionResolver;
+
     private MetricsHubService service;
 
     @BeforeEach
     void setUp() {
-        service = new MetricsHubService(scorecardRepository, scoringRuleResolver, scorecardService, recommendationService, snapshotService);
+        service = new MetricsHubService(
+                scorecardRepository,
+                scoringRuleResolver,
+                scorecardService,
+                recommendationService,
+                snapshotService,
+                modelVersionResolver
+        );
     }
 
     @Test
     void shouldReturnNoDataHubWhenNoScorecardExists() {
         UUID versionId = UUID.randomUUID();
+        when(modelVersionResolver.resolvePublished(versionId, null)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .build()));
         when(scorecardRepository.findLatest(eq(versionId), any(), any(), any(), any())).thenReturn(Mono.empty());
         when(scoringRuleResolver.resolve(versionId)).thenReturn(Mono.just(List.of(rule("accuracy"))));
         when(recommendationService.getRecommendations(any(), any(), eq("open"), eq(5))).thenReturn(Flux.empty());

@@ -152,15 +152,19 @@ export const RootSidebar: React.FC = () => {
     { href: '/models', label: 'Модели', icon: <Brain size={20} /> },
     {
       id: 'agentops',
-      label: 'AgentOps',
+      label: 'Операции агентов',
       icon: <ShieldCheck size={20} />,
       children: [
         { href: '/agentops/agents/evaluation', label: 'Оценка агентов', icon: <Bot size={18} /> },
         { href: '/agentops/evaluation-models', label: 'Модели оценки', icon: <ShieldCheck size={18} /> },
         { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/raw-signals', label: 'Реестр сигналов', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },
         { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
+        { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/metric-relations', label: 'Связи метрик', icon: <GitBranch size={18} /> },
+        { href: '/agentops/signal-metric-mappings', label: 'Маппинг сигналов', icon: <GitBranch size={18} /> },
         { href: '/agentops/source-health', label: 'Здоровье источников', icon: <DatabaseZap size={18} /> },
       ],
     },
@@ -259,7 +263,7 @@ export const RootSidebar: React.FC = () => {
     <aside className={styles.rootSidebar}>
       <SidebarHeader />
       <nav className={styles.nav}>
-        <ScrollOverlay className={styles.navScroll}>
+        <ScrollOverlay className={styles.navScroll} hideVerticalScrollbar>
           <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
             <div className={styles.highlight} style={highlightStyle} />
             {navItems.map((item) => (

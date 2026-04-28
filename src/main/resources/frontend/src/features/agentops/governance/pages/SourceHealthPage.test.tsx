@@ -37,10 +37,19 @@ describe('SourceHealthPage', () => {
     vi.clearAllMocks();
   });
 
-  it('marks invalid source UUID and does not send it to the dashboard query', async () => {
+  it('sends dashboard filters from source, domain, risk and problem controls', async () => {
     const user = userEvent.setup();
     vi.mocked(useSourceHealth).mockReturnValue({
-      data: { sources: [], events: [] },
+      data: {
+        filters: {
+          environments: ['all', 'prod'],
+          domains: ['Security'],
+          riskLevels: ['all', 'high'],
+          sources: [{ sourceId: '50000000-0000-0000-0000-000000000001', code: 'security_events', name: 'Security Events' }],
+        },
+        sources: [],
+        events: [],
+      },
       isLoading: false,
       isFetching: false,
       error: null,
@@ -49,16 +58,20 @@ describe('SourceHealthPage', () => {
 
     renderPage();
 
-    const sourceInput = screen.getByLabelText('UUID источника');
-    await user.type(sourceInput, 'not-a-uuid');
-
-    expect(sourceInput.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getAllByText('UUID источника должен быть в формате 00000000-0000-0000-0000-000000000000').length).toBeGreaterThan(0);
+    await user.selectOptions(screen.getByLabelText('Окружение'), 'prod');
+    await user.selectOptions(screen.getByLabelText('Источник'), '50000000-0000-0000-0000-000000000001');
+    await user.selectOptions(screen.getByLabelText('Домен'), 'Security');
+    await user.selectOptions(screen.getByLabelText('Риск'), 'high');
+    await user.click(screen.getByLabelText('Только с проблемами'));
 
     await waitFor(() => {
       expect(vi.mocked(useSourceHealth).mock.calls.at(-1)?.[0]).toEqual(
         expect.objectContaining({
-          sourceId: undefined,
+          sourceId: '50000000-0000-0000-0000-000000000001',
+          environment: 'prod',
+          domain: 'Security',
+          riskLevel: 'high',
+          problemOnly: true,
           openOnly: true,
           limit: 25,
         })

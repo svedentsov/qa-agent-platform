@@ -3,10 +3,12 @@
  */
 
 import React from 'react';
+import { MessageSquare } from 'lucide-react';
 import { DetailPanel } from '../../../components/containers';
 import { Button } from '../../../components/elements';
 import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
+import { useRouter } from '../../../hooks/useRouter';
 import styles from './PromptDetailPanel.module.css';
 
 interface PromptDetailPanelProps {
@@ -14,6 +16,8 @@ interface PromptDetailPanelProps {
 }
 
 export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) => {
+    const { navigate } = useRouter();
+    const isSystemTemplate = Boolean(prompt.isSystemTemplate);
     const { 
         openModal, 
         deletePrompt, 
@@ -37,6 +41,10 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
     
     const handleClose = () => {
         setDetailedPrompt(null);
+    };
+
+    const handleUseInChat = () => {
+        navigate(`/chat?promptId=${prompt.id}`);
     };
     
     // Навигация
@@ -75,9 +83,11 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
     const headerActions = (
         <div className={styles.headerActions}>
             {navigationActions}
-            <Button variant="ghost" size="sm" onClick={handleEdit}>
-                Редактировать
-            </Button>
+            {!isSystemTemplate && (
+                <Button variant="ghost" size="small" onClick={handleEdit}>
+                    Редактировать
+                </Button>
+            )}
         </div>
     );
     
@@ -105,7 +115,7 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
                         <div className={styles.variables}>
                             {prompt.variables.map((variable, index) => (
                                 <span key={index} className={styles.variable}>
-                                    {`{{${variable}}}`}
+                                    {`{{${typeof variable === 'string' ? variable : variable.name}}}`}
                                 </span>
                             ))}
                         </div>
@@ -126,6 +136,12 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
                             <span className={styles.metaValue}>{prompt.usageCount || 0}</span>
                         </div>
                         <div className={styles.metaItem}>
+                            <span className={styles.metaLabel}>Тип</span>
+                            <span className={styles.metaValue}>
+                                {isSystemTemplate ? 'Системный шаблон' : 'Пользовательский'}
+                            </span>
+                        </div>
+                        <div className={styles.metaItem}>
                             <span className={styles.metaLabel}>Обновлён</span>
                             <span className={styles.metaValue}>
                                 {prompt.updatedAt 
@@ -138,9 +154,15 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
                 
                 {/* Действия */}
                 <div className={styles.actions}>
-                    <Button variant="danger" size="sm" onClick={handleDelete}>
-                        Удалить
+                    <Button variant="outline" size="small" onClick={handleUseInChat}>
+                        <MessageSquare size={14} />
+                        Использовать в чате
                     </Button>
+                    {!isSystemTemplate && (
+                        <Button variant="danger" size="small" onClick={handleDelete}>
+                            Удалить
+                        </Button>
+                    )}
                 </div>
             </div>
         </DetailPanel>

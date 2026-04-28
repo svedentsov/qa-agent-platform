@@ -5,7 +5,6 @@ export {
   executeTestCaseGenerator,
   executeTestDesigner,
   executeDebtAnalyzer,
-  executeRequirementTracer,
   executeQualityGate,
 } from './agentExtendedApi';
 
@@ -15,7 +14,6 @@ export type {
   TestCaseGeneratorRequest,
   TestDesignerRequest,
   DebtAnalyzerRequest,
-  RequirementTracerRequest,
   QualityGateRequest,
   GeneratedTestCase,
   CoverageAnalysis,

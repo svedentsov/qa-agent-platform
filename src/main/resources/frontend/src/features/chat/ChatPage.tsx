@@ -7,26 +7,41 @@ import { WelcomePage } from '../../pages/WelcomePage';
 import styles from './ChatPage.module.css';
 
 export function ChatPage() {
-    const { sessionId, navigate } = useRouter();
+    const { sessionId, navigate, search } = useRouter();
     const [hasRedirected, setHasRedirected] = useState(false);
-    
-    // Загружаем список сессий без поискового запроса
-    const { sessions, isLoading } = useChatSessions('');
+    const { sessions, isLoading, createChat } = useChatSessions('');
 
     useEffect(() => {
-        // Если нет sessionId и загрузка завершена
-        if (!sessionId && !isLoading && !hasRedirected) {
-            if (sessions.length > 0) {
-                // Если есть сессии, перенаправляем на первую
-                const firstSessionId = sessions[0].sessionId;
-                navigate(`/chat?sessionId=${firstSessionId}`);
-            }
-            // Помечаем что проверка выполнена
-            setHasRedirected(true);
+        if (sessionId || isLoading || hasRedirected) {
+            return;
         }
-    }, [sessionId, sessions, isLoading, navigate, hasRedirected]);
 
-    // Показываем загрузку пока проверяем наличие сессий
+        const promptId = new URLSearchParams(search).get('promptId');
+        const navigateToSession = (targetSessionId: string) => {
+            const params = new URLSearchParams({ sessionId: targetSessionId });
+            if (promptId) {
+                params.set('promptId', promptId);
+            }
+            navigate(`/chat?${params.toString()}`);
+        };
+
+        if (sessions.length > 0) {
+            navigateToSession(sessions[0].sessionId);
+            setHasRedirected(true);
+            return;
+        }
+
+        if (promptId) {
+            setHasRedirected(true);
+            void createChat().then((newChat) => {
+                navigateToSession(newChat.sessionId);
+            });
+            return;
+        }
+
+        setHasRedirected(true);
+    }, [createChat, hasRedirected, isLoading, navigate, search, sessionId, sessions]);
+
     if (!sessionId && isLoading) {
         return (
             <div className="chat-page-layout">
@@ -38,7 +53,6 @@ export function ChatPage() {
         );
     }
 
-    // Если нет sessionId и нет сессий - показываем приветственный экран
     if (!sessionId && !isLoading && sessions.length === 0) {
         return (
             <div className="chat-page-layout">
@@ -48,7 +62,6 @@ export function ChatPage() {
         );
     }
 
-    // Если есть sessionId - показываем чат
     if (sessionId) {
         return (
             <div className="chat-page-layout">
@@ -58,7 +71,6 @@ export function ChatPage() {
         );
     }
 
-    // Заглушка на время редиректа
     return (
         <div className="chat-page-layout">
             <ChatSidebar currentSessionId={sessionId} />

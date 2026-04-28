@@ -9,13 +9,11 @@ import com.svedentsov.qa.rag.retrieval.RetrievalProperties;
 import com.svedentsov.qa.shared.config.domain.SystemSetting;
 import com.svedentsov.qa.shared.config.domain.SystemSettingsRepository;
 import com.svedentsov.qa.shared.config.properties.AccessibilityScannerProperties;
-import com.svedentsov.qa.shared.config.properties.AppProperties;
 import com.svedentsov.qa.shared.llm.LlmRouterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.boot.autoconfigure.r2dbc.R2dbcProperties;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
@@ -30,7 +28,6 @@ import java.util.Map;
 public class SystemSettingsService {
 
     private final SystemSettingsRepository settingsRepository;
-    private final AppProperties appProperties;
     private final LlmRouterService.LlmProperties llmProperties;
     private final RetrievalProperties retrievalProperties;
     private final RerankingProperties rerankingProperties;
@@ -43,8 +40,6 @@ public class SystemSettingsService {
     private final AccessibilityScannerProperties accessibilityProperties;
 
     private final OllamaApi ollamaApi;
-    private final Environment environment;
-
     public Mono<Map<String, Object>> getAllSettings() {
         return settingsRepository.findAll()
                 .collectMap(SystemSetting::getKey, SystemSetting::getValue)
@@ -63,9 +58,6 @@ public class SystemSettingsService {
                     merged.put("app.rag.retrieval.hybrid.vector-search.top-k", String.valueOf(retrievalProperties.hybrid().vectorSearch().topK()));
                     merged.put("app.rag.retrieval.hybrid.vector-search.similarity-threshold", String.valueOf(retrievalProperties.hybrid().vectorSearch().similarityThreshold()));
                     merged.put("app.rag.retrieval.hybrid.alpha", "0.7");
-                    merged.put("app.context.max-tokens", String.valueOf(appProperties.context().maxTokens()));
-                    merged.put("spring.ai.ollama.chat.options.num-ctx",
-                            environment.getProperty("spring.ai.ollama.chat.options.num-ctx", "4096"));
                     merged.put("app.reranking.enabled", String.valueOf(rerankingProperties.enabled()));
 
                     if (r2dbcProperties.getUrl() != null) {

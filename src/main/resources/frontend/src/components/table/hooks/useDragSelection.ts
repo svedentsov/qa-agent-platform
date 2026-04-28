@@ -89,11 +89,51 @@ export function useDragSelection({
     });
   }, [selectedIds]);
 
+  const startAreaSelection = useCallback((e: React.MouseEvent) => {
+    setState({
+      isSelecting: true,
+      startId: null,
+      currentId: null,
+      wasStartSelected: false,
+      hasDragged: false,
+    });
+
+    initialSelectionRef.current = new Set(selectedIds);
+    startCoordsRef.current = { x: e.clientX, y: e.clientY };
+
+    setSelectionRect({
+      left: e.clientX,
+      top: e.clientY,
+      width: 0,
+      height: 0,
+    });
+  }, [selectedIds]);
+
   /**
    * Обновляет текущий элемент при перемещении мыши
    */
   const updateSelection = useCallback((id: string) => {
-    if (!state.isSelecting || state.startId === null) {
+    if (!state.isSelecting) {
+      return;
+    }
+
+    if (state.startId === null) {
+      const wasSelected = selectedIds.has(id);
+      const newSelection = new Set(initialSelectionRef.current || []);
+      if (wasSelected) {
+        newSelection.delete(id);
+      } else {
+        newSelection.add(id);
+      }
+
+      setState(prev => ({
+        ...prev,
+        startId: id,
+        currentId: id,
+        wasStartSelected: wasSelected,
+        hasDragged: true,
+      }));
+      onSelectIds(newSelection);
       return;
     }
 
@@ -134,7 +174,7 @@ export function useDragSelection({
     }
 
     onSelectIds(newSelection);
-  }, [state.isSelecting, state.startId, state.currentId, state.wasStartSelected, itemIds, onSelectIds]);
+  }, [state.isSelecting, state.startId, state.currentId, state.wasStartSelected, itemIds, onSelectIds, selectedIds]);
 
   /**
    * Обновляет прямоугольник выделения при движении мыши
@@ -202,14 +242,17 @@ export function useDragSelection({
     if (state.isSelecting) {
       window.addEventListener('mouseup', handleMouseUp);
       // Предотвращаем выделение текста при drag selection
-      document.body.style.userSelect = 'none';
+      if (state.hasDragged) {
+        // Prevent text selection only after the table drag gesture is confirmed.
+        document.body.style.userSelect = 'none';
+      }
     }
 
     return () => {
       window.removeEventListener('mouseup', handleMouseUp);
       document.body.style.userSelect = '';
     };
-  }, [state.isSelecting, endSelection]);
+  }, [state.isSelecting, state.hasDragged, endSelection]);
 
   return {
     isSelecting: state.isSelecting,
@@ -218,6 +261,7 @@ export function useDragSelection({
     currentId: state.currentId,
     selectionRect,
     startSelection,
+    startAreaSelection,
     updateSelection,
     updateSelectionRect,
     endSelection,

@@ -7,6 +7,7 @@ const SCROLLBAR_SIZE = 10;
 interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   hidden?: boolean;
+  hideVerticalScrollbar?: boolean;
   verticalOverlayScope?: 'self' | 'parent';
 }
 
@@ -32,6 +33,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   children,
   className = '',
   hidden = false,
+  hideVerticalScrollbar = false,
   verticalOverlayScope = 'self',
   ...props
 }, forwardedRef) => {
@@ -231,7 +233,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     >
       {children}
 
-      {hasScroll && (
+      {!hidden && !hideVerticalScrollbar && hasScroll && (
         <div
           className={`${styles.overlay} ${styles.overlayVertical} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
           style={{
@@ -250,7 +252,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
         </div>
       )}
 
-      {hasHorizontalScroll && (
+      {!hidden && hasHorizontalScroll && (
         <div
           className={`${styles.overlay} ${styles.overlayHorizontal} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
           style={{

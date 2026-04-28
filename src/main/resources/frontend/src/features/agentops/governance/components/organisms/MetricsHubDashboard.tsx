@@ -52,29 +52,21 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
             title="Итоговый балл"
             value={`${formatScore(totalScore, 1)} /100`}
             meta={persistedScorecard ? 'Оценка сохранена' : 'Расчет онлайн'}
-            tone="blue"
-            seed={Math.round(totalScore)}
           />
           <KpiTile
             title="Вердикт"
             value={verdict}
             meta={generatedAt ? `Обновлено ${formatDateTime(generatedAt)}` : 'Дата обновления недоступна'}
-            tone={verdict === 'PASS' ? 'green' : 'orange'}
-            seed={metrics.length}
           />
           <KpiTile
             title="Жесткие правила"
             value={`${passedHardGates}/${hardGateResults.length}`}
             meta={failedHardGates ? `${failedHardGates} требуют внимания` : 'Все пройдены'}
-            tone={failedHardGates ? 'red' : 'green'}
-            seed={failedHardGates + 7}
           />
           <KpiTile
             title="Метрик в модели"
             value={String(metrics.length)}
             meta={compareSummary?.baselineFound ? `Δ ${formatScore(compareDelta, 1)}` : dataFreshness ?? 'Данные актуальны'}
-            tone={compareDelta && compareDelta < 0 ? 'red' : 'green'}
-            seed={metrics.length * 3}
           />
         </div>
 

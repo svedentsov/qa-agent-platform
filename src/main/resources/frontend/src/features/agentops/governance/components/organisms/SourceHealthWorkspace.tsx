@@ -6,12 +6,23 @@ import { ProgressLine } from '../atoms/ProgressLine';
 import { StatusPill } from '../atoms/StatusPill';
 import { KpiTile } from '../molecules/KpiTile';
 import { SectionPanel } from '../molecules/SectionPanel';
+import {
+  formatDomainLabel,
+  formatMetricGroupLabel,
+  formatMetricLabel,
+  formatMetricText,
+  formatSourceLabel,
+  formatSourceTypeLabel,
+  translateKnownText,
+} from '../../sourceHealthLabels';
 import styles from '../../styles/AgentOpsGovernance.module.css';
 
 interface SourceHealthWorkspaceProps {
   data?: SourceHealthResponse;
   isLoading?: boolean;
   errorMessage?: string | null;
+  selectedSourceId?: string | null;
+  onSelectSource?: (sourceId: string) => void;
 }
 
 const riskTone = (risk?: string | null): 'success' | 'warning' | 'danger' => {
@@ -27,7 +38,69 @@ const riskTone = (risk?: string | null): 'success' | 'warning' | 'danger' => {
 
 const safeNumber = (value?: number | null): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ data, isLoading = false, errorMessage }) => {
+const formatKpiValue = (value?: number | null, unit?: string | null): string => {
+  if (unit === 'count') {
+    return formatCompactNumber(value);
+  }
+  if (unit === '%') {
+    return formatPercent(value, 1);
+  }
+  return formatScore(value, 1);
+};
+
+const formatProblemType = (type?: string | null): string => {
+  const labels: Record<string, string> = {
+    broken_pipeline: 'Сломанные пайплайны',
+    stale_signal: 'Устаревшие сигналы',
+    unmapped_signal: 'Неразмеченные сигналы',
+    schema_issue: 'Проблемы схемы',
+    missing_rate: 'Пропуски данных',
+  };
+  return labels[(type ?? '').toLowerCase()] ?? type ?? 'Проблема качества';
+};
+
+const problemTypeByKpiCode: Record<string, string> = {
+  broken_pipelines: 'broken_pipeline',
+  unmapped_signals: 'unmapped_signal',
+  stale_signals: 'stale_signal',
+  schema_consistency: 'schema_issue',
+  missing_rate: 'missing_rate',
+};
+
+const normalizeProblemType = (type?: string | null): string => {
+  const normalized = (type ?? '').toLowerCase();
+  if (normalized === 'schema_mismatch') {
+    return 'schema_issue';
+  }
+  if (normalized === 'freshness_degradation') {
+    return 'stale_signal';
+  }
+  if (normalized === 'missing_rate_spike') {
+    return 'missing_rate';
+  }
+  if (normalized === 'source_sync_failed') {
+    return 'broken_pipeline';
+  }
+  return normalized;
+};
+
+const topText = (items?: string[], limit = 3, formatter: (value: string) => string = translateKnownText): string => {
+  if (!items?.length) {
+    return '-';
+  }
+  const visible = items.slice(0, limit).map((item) => formatter(item) || item).join(', ');
+  return items.length > limit ? `${visible} +${items.length - limit}` : visible;
+};
+
+export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
+  data,
+  isLoading = false,
+  errorMessage,
+  selectedSourceId,
+  onSelectSource,
+}) => {
+  const [activeProblemType, setActiveProblemType] = React.useState<string | null>(null);
+
   if (isLoading && !data) {
     return <div className={styles.loadingState}>Проверяем здоровье источников...</div>;
   }
@@ -43,24 +116,56 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ da
   const sources = Array.isArray(data.sources) ? data.sources : [];
   const events = Array.isArray(data.events) ? data.events : [];
   const impactAnalysis = Array.isArray(data.impactAnalysis) ? data.impactAnalysis : [];
-  const averageHealth = sources.length
-    ? sources.reduce((sum, source) => sum + safeNumber(source.healthScore), 0) / sources.length
-    : 0;
-  const highRiskCount = sources.filter((source) => riskTone(source.riskLevel) === 'danger').length;
-  const signalsCount = sources.reduce((sum, source) => sum + safeNumber(source.signalsCount), 0);
-  const openEvents = events.filter((event) => !event.resolvedAt).length;
+  const confidenceImpact = data.confidenceImpact;
+  const metricsUnderThreat = Array.isArray(data.metricsUnderThreat) ? data.metricsUnderThreat : [];
+  const kpis = Array.isArray(data.kpis) ? data.kpis : [];
+  const problemBreakdown = Array.isArray(data.problemBreakdown) ? data.problemBreakdown : [];
+  const selectedImpact = data.selectedSourceImpact;
+  const activeSourceId = selectedSourceId || data.summary?.selectedSourceId || selectedImpact?.sourceId || null;
+  const filteredSources = activeProblemType
+    ? sources.filter((source) => (source.problemTypes ?? []).some((type) => normalizeProblemType(type) === activeProblemType))
+    : sources;
+  const filteredEvents = activeProblemType
+    ? events.filter((event) => normalizeProblemType(event.eventType) === activeProblemType)
+    : events;
+  const filteredProblemBreakdown = activeProblemType
+    ? problemBreakdown.filter((item) => normalizeProblemType(item.type) === activeProblemType)
+    : problemBreakdown;
+  const toggleProblemFilter = (problemType: string) => {
+    setActiveProblemType((current) => (current === problemType ? null : problemType));
+  };
 
   return (
     <div className={styles.layout}>
       <div className={styles.mainColumn}>
-        <div className={styles.kpiGrid}>
-          <KpiTile title="Здоровье источников" value={`${formatScore(averageHealth, 0)} /100`} meta="средняя оценка" tone="green" seed={Math.round(averageHealth)} />
-          <KpiTile title="Сигналов" value={formatCompactNumber(signalsCount)} meta="в доступных источниках" seed={signalsCount % 100} />
-          <KpiTile title="Высокий риск" value={String(highRiskCount)} meta="источников" tone={highRiskCount ? 'red' : 'green'} seed={highRiskCount + 4} />
-          <KpiTile title="Событий" value={String(openEvents)} meta="открыто" tone={openEvents ? 'orange' : 'green'} seed={openEvents + 9} />
-        </div>
+        {kpis.length ? (
+          <div className={styles.kpiGrid}>
+            {kpis.map((kpi) => (
+              <KpiTile
+                key={kpi.code}
+                title={translateKnownText(kpi.title) || kpi.title}
+                value={formatKpiValue(kpi.value, kpi.unit)}
+                meta={kpi.delta === null || kpi.delta === undefined ? translateKnownText(kpi.description ?? kpi.status) || undefined : `${formatScore(kpi.delta, 1)} п.п.`}
+                history={(kpi.history ?? []).map((point) => safeNumber(point.value))}
+                active={problemTypeByKpiCode[kpi.code] === activeProblemType}
+                ariaLabel={problemTypeByKpiCode[kpi.code] ? `Фильтровать по проблеме: ${formatProblemType(problemTypeByKpiCode[kpi.code])}` : undefined}
+                onClick={problemTypeByKpiCode[kpi.code] ? () => toggleProblemFilter(problemTypeByKpiCode[kpi.code]) : undefined}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className={styles.emptyState}>Показатели здоровья пока не рассчитаны.</div>
+        )}
 
         <SectionPanel title="Источники сигналов" subtitle="Надежность данных, питающих метрики и итоговые оценки.">
+          {activeProblemType ? (
+            <div className={styles.signalList}>
+              <span className={styles.signalPill}>Фильтр: {formatProblemType(activeProblemType)}</span>
+              <button type="button" className={styles.ghostButton} onClick={() => setActiveProblemType(null)}>
+                Сбросить
+              </button>
+            </div>
+          ) : null}
           <div className={styles.tableWrap}>
             <table className={styles.dataTable}>
               <thead>
@@ -69,30 +174,37 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ da
                   <th>Тип</th>
                   <th>Здоровье</th>
                   <th>Сигналы</th>
+                  <th>Метрики</th>
+                  <th>Домены</th>
                   <th>Полнота</th>
                   <th>Свежесть p95</th>
                   <th>Доля ошибок</th>
+                  <th>Проблемы</th>
                   <th>Риск</th>
                   <th>Последняя синхр.</th>
                 </tr>
               </thead>
               <tbody>
-                {sources.length === 0 ? (
+                {filteredSources.length === 0 ? (
                   <tr>
-                    <td colSpan={9}>
+                    <td colSpan={12}>
                       <div className={styles.emptyState}>По текущим фильтрам источники не найдены.</div>
                     </td>
                   </tr>
                 ) : (
-                  sources.map((source) => (
-                    <tr key={source.sourceId}>
+                  filteredSources.map((source) => (
+                    <tr
+                      key={source.sourceId}
+                      className={activeSourceId === source.sourceId ? styles.selectedTableRow : undefined}
+                      onClick={() => onSelectSource?.(source.sourceId)}
+                    >
                       <td>
                         <div className={styles.metricNameCell}>
-                          <span className={styles.metricName}>{source.name || source.code || 'Источник без названия'}</span>
+                          <span className={styles.metricName}>{formatSourceLabel(source.code, source.name)}</span>
                           <span className={styles.metricCode}>{source.code || '-'} / {source.schemaVersion ?? '-'}</span>
                         </div>
                       </td>
-                      <td>{source.sourceType || '-'}</td>
+                      <td>{formatSourceTypeLabel(source.sourceType)}</td>
                       <td>
                         <div className={styles.stack}>
                           <ProgressLine value={safeNumber(source.healthScore)} tone={riskTone(source.riskLevel)} />
@@ -100,9 +212,17 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ da
                         </div>
                       </td>
                       <td>{formatCompactNumber(source.signalsCount)}</td>
+                      <td>{formatCompactNumber(source.affectedMetricsCount ?? source.metricsUsedCount)}</td>
+                      <td>{topText(source.domains, 3, formatDomainLabel)}</td>
                       <td>{formatPercent(source.completenessPercent, 1)}</td>
                       <td>{formatSeconds(source.freshnessP95Seconds)}</td>
                       <td>{formatPercent(source.errorRatePercent, 2)}</td>
+                      <td>
+                        <div className={styles.stack}>
+                          <span>{formatCompactNumber(source.problemCount)}</span>
+                          <span className={styles.smallText}>{topText(source.problemTypes, 2, formatProblemType)}</span>
+                        </div>
+                      </td>
                       <td>
                         <StatusPill value={source.riskLevel || 'unknown'} />
                       </td>
@@ -117,6 +237,200 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ da
       </div>
 
       <aside className={styles.sideColumn}>
+        <SectionPanel title="Итоговая уверенность">
+          {confidenceImpact ? (
+            <div className={styles.eventList}>
+              <article className={styles.eventCard}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{formatPercent(confidenceImpact.currentConfidence, 1)}</span>
+                  <StatusPill value={confidenceImpact.confidenceLevel || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>
+                  Здоровье источников: {formatScore(confidenceImpact.sourceHealthScore, 1)}
+                </div>
+                <div className={styles.kpiMeta}>{confidenceImpact.explanation}</div>
+              </article>
+              {(confidenceImpact.topNegativeSources ?? []).slice(0, 4).map((source) => (
+                <article className={styles.eventCard} key={source.sourceId}>
+                  <div className={styles.eventHeader}>
+                    <span className={styles.insightTitle}>{formatSourceLabel(source.sourceCode ?? '', source.sourceName ?? source.sourceCode ?? '')}</span>
+                    <StatusPill value={source.riskLevel || 'unknown'} />
+                  </div>
+                  <div className={styles.insightDescription}>
+                    -{formatPercent(source.confidenceDropPercent, 1)} · {formatCompactNumber(source.affectedMetricsCount)} метрик
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>Влияние на итоговую уверенность пока недоступно.</div>
+          )}
+        </SectionPanel>
+
+        <SectionPanel title="Метрики под угрозой">
+          <div className={styles.eventList}>
+            {metricsUnderThreat.slice(0, 6).map((metric) => (
+              <article className={styles.eventCard} key={metric.metricId ?? metric.metricCode}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{formatMetricLabel(metric.metricCode, metric.metricName)}</span>
+                  <StatusPill value={metric.riskLevel || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>
+                  {formatMetricGroupLabel(metric.groupCode, metric.groupName)} · {formatCompactNumber(metric.sourceCount)} источников
+                </div>
+                <div className={styles.kpiMeta}>
+                  {topText((metric.affectedSources ?? []).flatMap((source) => {
+                    const label = source.sourceCode ?? source.sourceName;
+                    return label ? [label] : [];
+                  }), 3, (value) => formatSourceLabel(value, value))}
+                </div>
+              </article>
+            ))}
+            {metricsUnderThreat.length ? null : <div className={styles.emptyState}>Угрожаемые метрики не найдены.</div>}
+          </div>
+        </SectionPanel>
+
+        <SectionPanel title="Анализ влияния">
+          {selectedImpact ? (
+            <div className={styles.eventList}>
+              <article className={styles.eventCard}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{formatSourceLabel(selectedImpact.sourceCode, selectedImpact.sourceName)}</span>
+                  <StatusPill value={selectedImpact.impactLevel || selectedImpact.riskLevel || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>
+                  Достоверность: {formatPercent(selectedImpact.currentConfidence, 1)} → {formatPercent(selectedImpact.degradedConfidence, 1)}
+                </div>
+                <div className={styles.kpiMeta}>Потеря: {formatPercent(selectedImpact.confidenceDelta, 1)}</div>
+              </article>
+              <div className={styles.signalList}>
+                {selectedImpact.affectedDomains.map((domain) => (
+                  <span className={styles.signalPill} key={domain}>
+                    {formatDomainLabel(domain)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className={styles.emptyState}>Выберите источник для анализа влияния.</div>
+          )}
+        </SectionPanel>
+
+        <SectionPanel title="Метрики при деградации">
+          <div className={styles.eventList}>
+            {selectedImpact?.metricImpacts?.slice(0, 6).map((metric) => (
+              <article className={styles.eventCard} key={metric.metricId ?? metric.metricCode}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{formatMetricLabel(metric.metricCode, metric.metricName)}</span>
+                  <StatusPill value={metric.impactLevel || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>
+                  {formatMetricGroupLabel(metric.groupCode, metric.groupName)}: {formatPercent(metric.currentReliability, 1)} → {formatPercent(metric.degradedReliability, 1)}
+                </div>
+              </article>
+            ))}
+            {selectedImpact?.metricImpacts?.length ? null : <div className={styles.emptyState}>Связанные метрики не найдены.</div>}
+          </div>
+        </SectionPanel>
+
+        <SectionPanel title="Затронутые агенты">
+          <div className={styles.eventList}>
+            {selectedImpact?.affectedAgents?.map((agent) => (
+              <article className={styles.eventCard} key={agent.agentName}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{agent.agentName}</span>
+                  <StatusPill value={agent.impactLevel || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>{translateKnownText(agent.reason) || 'Зависимость рассчитана по связанным метрикам.'}</div>
+              </article>
+            ))}
+            {selectedImpact?.affectedAgents?.length ? null : <div className={styles.emptyState}>Затронутые агенты не определены.</div>}
+          </div>
+        </SectionPanel>
+
+        <SectionPanel title="Рекомендуемые действия">
+          <div className={styles.eventList}>
+            {selectedImpact?.recommendedActions?.map((action) => (
+              <article className={styles.eventCard} key={action.code}>
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{translateKnownText(action.label) || action.label}</span>
+                  <StatusPill value={action.priority || action.type || 'medium'} />
+                </div>
+                <div className={styles.insightDescription}>{translateKnownText(action.description) || 'Внутреннее действие для восстановления качества источника.'}</div>
+              </article>
+            ))}
+            {selectedImpact?.recommendedActions?.length ? null : <div className={styles.emptyState}>Рекомендуемые действия не сформированы.</div>}
+          </div>
+        </SectionPanel>
+
+        <SectionPanel title="Проблемы качества">
+          <div className={styles.eventList}>
+            {filteredProblemBreakdown.slice(0, 6).map((item) => (
+              <article
+                className={styles.eventCard}
+                key={`${item.type}-${item.severity}`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={normalizeProblemType(item.type) === activeProblemType}
+                onClick={() => toggleProblemFilter(normalizeProblemType(item.type))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    toggleProblemFilter(normalizeProblemType(item.type));
+                  }
+                }}
+              >
+                <div className={styles.eventHeader}>
+                  <span className={styles.insightTitle}>{formatProblemType(item.type)}</span>
+                  <StatusPill value={item.severity || 'unknown'} />
+                </div>
+                <div className={styles.insightDescription}>{formatCompactNumber(item.count)} открытых проявлений</div>
+              </article>
+            ))}
+            {filteredProblemBreakdown.length === 0 ? <div className={styles.emptyState}>Открытых проблем качества нет.</div> : null}
+          </div>
+        </SectionPanel>
+
+        <SectionPanel title="События качества">
+          <div className={styles.eventList}>
+            {filteredEvents.length === 0 ? (
+              <div className={styles.emptyState}>Открытых событий нет.</div>
+            ) : (
+              filteredEvents.map((event) => (
+                <article className={styles.eventCard} key={event.id}>
+                  <div className={styles.eventHeader}>
+                    <span className={styles.insightTitle}>{translateKnownText(event.title) || formatProblemType(normalizeProblemType(event.eventType)) || 'Событие качества'}</span>
+                    <StatusPill value={event.severity || 'unknown'} />
+                  </div>
+                  <div className={styles.insightDescription}>{translateKnownText(event.description) || 'Описание события отсутствует.'}</div>
+                  <div className={styles.kpiMeta}>
+                    <AlertTriangle size={14} />
+                    {formatDateTime(event.detectedAt)}
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        </SectionPanel>
+
+        {!selectedImpact && impactAnalysis.length ? (
+          <SectionPanel title="Общее влияние">
+            <div className={styles.eventList}>
+              {impactAnalysis.slice(0, 5).map((impact) => (
+                <article className={styles.eventCard} key={impact.sourceId}>
+                  <div className={styles.eventHeader}>
+                    <span className={styles.insightTitle}>{formatSourceLabel(impact.sourceCode, impact.sourceCode)}</span>
+                    <StatusPill value={impact.verdictImpact || impact.riskLevel || 'unknown'} />
+                  </div>
+                  <div className={styles.insightDescription}>
+                    {topText(impact.affectedMetrics, 4, formatMetricText)} · доверие -{formatPercent(impact.confidenceDropPercent, 1)}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </SectionPanel>
+        ) : null}
+
         <SectionPanel title="Диагностика">
           <ul className={styles.insightList}>
             <li className={styles.insightItem}>
@@ -126,55 +440,11 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({ da
               <div>
                 <div className={styles.insightTitle}>Источник влияет на итоговую оценку</div>
                 <div className={styles.insightDescription}>
-                  Если freshness или completeness падают, итоговые вердикты становятся менее надежными.
+                  Если свежесть или полнота падают, итоговые вердикты становятся менее надежными.
                 </div>
               </div>
             </li>
           </ul>
-        </SectionPanel>
-
-        <SectionPanel title="Влияние на метрики">
-          <div className={styles.eventList}>
-            {impactAnalysis.slice(0, 5).map((impact) => {
-              const affectedMetrics = Array.isArray(impact.affectedMetrics) && impact.affectedMetrics.length
-                ? impact.affectedMetrics.join(', ')
-                : 'Метрики не указаны';
-              return (
-                <article className={styles.eventCard} key={impact.sourceId}>
-                  <div className={styles.eventHeader}>
-                    <span className={styles.insightTitle}>{impact.sourceCode || 'unknown_source'}</span>
-                    <StatusPill value={impact.verdictImpact || impact.riskLevel || 'unknown'} />
-                  </div>
-                  <div className={styles.insightDescription}>
-                    {affectedMetrics} · доверие -{formatPercent(impact.confidenceDropPercent, 1)}
-                  </div>
-                </article>
-              );
-            })}
-            {impactAnalysis.length === 0 ? <div className={styles.emptyState}>Анализ влияния пока без сигналов.</div> : null}
-          </div>
-        </SectionPanel>
-
-        <SectionPanel title="События качества">
-          <div className={styles.eventList}>
-            {events.length === 0 ? (
-              <div className={styles.emptyState}>Открытых событий нет.</div>
-            ) : (
-              events.map((event) => (
-                <article className={styles.eventCard} key={event.id}>
-                  <div className={styles.eventHeader}>
-                    <span className={styles.insightTitle}>{event.title || event.eventType || 'Событие качества'}</span>
-                    <StatusPill value={event.severity || 'unknown'} />
-                  </div>
-                  <div className={styles.insightDescription}>{event.description || 'Описание события отсутствует.'}</div>
-                  <div className={styles.kpiMeta}>
-                    <AlertTriangle size={14} />
-                    {formatDateTime(event.detectedAt)}
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
         </SectionPanel>
       </aside>
     </div>

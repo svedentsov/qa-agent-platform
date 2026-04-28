@@ -135,6 +135,8 @@
 /* Actions */
 .actions {
     display: flex;
+    align-items: center;
+    gap: 0.5rem;
     justify-content: flex-end;
     padding-top: 12px;
     border-top: 1px solid hsl(var(--border-subtle));

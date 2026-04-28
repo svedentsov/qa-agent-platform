@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.response.SourceHealthResponse;
+import com.svedentsov.qa.agentops.application.query.SourceHealthQuery;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.SourceHealthService;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,8 +41,21 @@ class SourceHealthControllerTest {
     @Test
     void shouldReturnSourceHealthDashboard() {
         UUID sourceId = UUID.randomUUID();
-        when(sourceHealthService.getDashboard(eq(sourceId), eq(true), eq(5)))
+        when(sourceHealthService.getDashboard(argThat((SourceHealthQuery query) ->
+                sourceId.equals(query.sourceId())
+                        && query.openOnly()
+                        && query.limit() == 5
+                        && "prod".equals(query.environment())
+                        && "security".equals(query.domain())
+                        && "high".equals(query.riskLevel())
+                        && query.problemOnly()
+        )))
                 .thenReturn(Mono.just(SourceHealthResponse.builder()
+                        .summary(SourceHealthResponse.SourceHealthSummaryDto.builder()
+                                .environment("prod")
+                                .totalSources(1)
+                                .selectedSourceId(sourceId)
+                                .build())
                         .sources(List.of(SourceHealthResponse.SourceHealthRowDto.builder()
                                 .sourceId(sourceId)
                                 .code("llm_telemetry")
@@ -64,6 +78,38 @@ class SourceHealthControllerTest {
                                 .title("Missing prompt logs")
                                 .detectedAt(OffsetDateTime.parse("2026-04-24T10:00:00Z"))
                                 .build()))
+                        .confidenceImpact(SourceHealthResponse.ConfidenceImpactDto.builder()
+                                .currentConfidence(BigDecimal.valueOf(67))
+                                .confidenceLevel("moderate")
+                                .sourceHealthScore(BigDecimal.valueOf(87))
+                                .explanation("Data quality issues reduce evaluation confidence.")
+                                .topNegativeSources(List.of(SourceHealthResponse.NegativeSourceImpactDto.builder()
+                                        .sourceId(sourceId)
+                                        .sourceCode("llm_telemetry")
+                                        .sourceName("LLM Telemetry")
+                                        .riskLevel("medium")
+                                        .confidenceDropPercent(BigDecimal.valueOf(8.4))
+                                        .affectedMetricsCount(4)
+                                        .build()))
+                                .build())
+                        .metricsUnderThreat(List.of(SourceHealthResponse.MetricUnderThreatDto.builder()
+                                .metricId(UUID.randomUUID())
+                                .metricCode("safety_violation_rate")
+                                .metricName("Safety Violation Rate")
+                                .groupCode("safety")
+                                .groupName("Safety")
+                                .riskLevel("high")
+                                .sourceCount(1)
+                                .reason("high-risk source")
+                                .affectedSources(List.of(SourceHealthResponse.NegativeSourceImpactDto.builder()
+                                        .sourceId(sourceId)
+                                        .sourceCode("llm_telemetry")
+                                        .sourceName("LLM Telemetry")
+                                        .riskLevel("medium")
+                                        .confidenceDropPercent(BigDecimal.valueOf(8.4))
+                                        .affectedMetricsCount(4)
+                                        .build()))
+                                .build()))
                         .build()));
 
         webTestClient.get()
@@ -72,13 +118,21 @@ class SourceHealthControllerTest {
                         .queryParam("sourceId", sourceId)
                         .queryParam("openOnly", true)
                         .queryParam("limit", 5)
+                        .queryParam("environment", "prod")
+                        .queryParam("domain", "security")
+                        .queryParam("riskLevel", "high")
+                        .queryParam("problemOnly", true)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
+                .jsonPath("$.summary.environment").isEqualTo("prod")
                 .jsonPath("$.sources[0].code").isEqualTo("llm_telemetry")
                 .jsonPath("$.sources[0].healthScore").isEqualTo(96.4)
-                .jsonPath("$.events[0].title").isEqualTo("Missing prompt logs");
+                .jsonPath("$.events[0].title").isEqualTo("Missing prompt logs")
+                .jsonPath("$.confidenceImpact.currentConfidence").isEqualTo(67)
+                .jsonPath("$.confidenceImpact.topNegativeSources[0].sourceCode").isEqualTo("llm_telemetry")
+                .jsonPath("$.metricsUnderThreat[0].metricCode").isEqualTo("safety_violation_rate");
     }
 
     @Test

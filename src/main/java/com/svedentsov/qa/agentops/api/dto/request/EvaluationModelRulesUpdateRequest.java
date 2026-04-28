@@ -8,7 +8,8 @@ import java.util.UUID;
 
 @Builder
 public record EvaluationModelRulesUpdateRequest(
-        List<MetricRuleRequest> rules
+        List<MetricRuleRequest> rules,
+        String updatedBy
 ) {
 
     @Builder
@@ -21,6 +22,11 @@ public record EvaluationModelRulesUpdateRequest(
             BigDecimal warnThreshold,
             BigDecimal failThreshold,
             String aggregation,
+            List<String> scenarioTypes,
+            String impactMode,
+            BigDecimal impactWeightFactor,
+            Boolean normalizationEnabled,
+            String normalizationOverride,
             boolean hardGate,
             Boolean included,
             int sortOrder

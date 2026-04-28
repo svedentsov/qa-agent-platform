@@ -4,6 +4,7 @@
 
 import React, { useMemo, useCallback } from 'react';
 import { FileText, Trash2, Edit, Copy } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { UserPrompt, SortBy, SortDirection } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { PromptTitleCell } from './PromptTitleCell';
@@ -62,13 +63,15 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
         resetSettings,
     } = useTableSettings<UserPrompt>('prompts-table', DEFAULT_COLUMNS);
 
-    const handleCopyContent = async (prompt: UserPrompt) => {
+    const handleCopyContent = useCallback(async (prompt: UserPrompt) => {
         try {
             await navigator.clipboard.writeText(prompt.content);
+            toast.success('Содержимое промпта скопировано');
         } catch (err) {
             console.error('Failed to copy:', err);
+            toast.error('Не удалось скопировать промпт');
         }
-    };
+    }, []);
 
     const formatDate = (dateStr: string) => {
         const date = new Date(dateStr);
@@ -127,24 +130,26 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                 },
             };
         });
-    }, [columns, onEdit]);
+    }, [columns, detailedPrompt?.id, onRowClick, onCategoryClick]);
 
     // Render actions menu for each row
     const renderActions = useCallback((prompt: UserPrompt) => {
+        const isSystemTemplate = Boolean(prompt.isSystemTemplate);
         const menuItems: RowActionItem[] = [
-            {
+            ...(!isSystemTemplate ? [{
                 key: 'edit',
                 label: 'Редактировать',
                 icon: <Edit size={14} />,
                 onClick: () => onEdit(prompt),
-            },
+            } as RowActionItem] : []),
             {
                 key: 'copy',
                 label: 'Копировать содержимое',
                 icon: <Copy size={14} />,
                 onClick: () => handleCopyContent(prompt),
             },
-            { key: 'divider', label: '-', type: 'divider' },
+            ...(!isSystemTemplate ? [
+            { key: 'divider', label: '-', type: 'divider' } as RowActionItem,
             {
                 key: 'delete',
                 label: 'Удалить',
@@ -155,11 +160,12 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
                     }
                 },
                 variant: 'danger',
-            },
+            } as RowActionItem,
+            ] : []),
         ];
 
         return <RowActionsMenu items={menuItems} />;
-    }, [onEdit, deletePrompt]);
+    }, [deletePrompt, handleCopyContent, onEdit]);
 
     const handleSort = useCallback((field: string) => {
         const state = usePromptStore.getState();
@@ -214,8 +220,21 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
             onSort={handleSort}
             columnSettings={columnSettings}
             emptyMessage="Нет промптов"
-            onEdit={onEdit}
-            onDelete={(prompt) => deletePrompt(prompt.id)}
+            onEdit={(prompt) => {
+                if (!prompt.isSystemTemplate) {
+                    onEdit(prompt);
+                }
+            }}
+            onDelete={(prompt) => {
+                if (prompt.isSystemTemplate) {
+                    return;
+                }
+                if (confirm(`Удалить промпт "${prompt.name}"?`)) {
+                    deletePrompt(prompt.id);
+                }
+            }}
+            renderActions={renderActions}
+            detailingIds={detailedPrompt ? new Set([detailedPrompt.id]) : undefined}
         />
     );
 };

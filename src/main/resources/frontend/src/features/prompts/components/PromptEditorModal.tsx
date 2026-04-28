@@ -3,9 +3,10 @@
  * Использует атомарный дизайн: Button, Input, Textarea, Select
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { X, Save } from 'lucide-react';
-import { UserPrompt, PromptVariable } from '../types';
+import toast from 'react-hot-toast';
+import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { Button, Input, Textarea, Select } from '../../../components/elements';
 import styles from './PromptEditorModal.module.css';
@@ -31,26 +32,58 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
     const [categoryId, setCategoryId] = useState<string>('');
     const [content, setContent] = useState('');
     const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+
+    const initialValues = useMemo(() => {
+        if (mode === 'edit' && prompt) {
+            return {
+                name: prompt.name,
+                description: prompt.description || '',
+                categoryId: prompt.categoryId || '',
+                content: prompt.content,
+            };
+        }
+
+        return {
+            name: '',
+            description: '',
+            categoryId: '',
+            content: '',
+        };
+    }, [mode, prompt]);
+
+    const isDirty = useMemo(() => (
+        name !== initialValues.name ||
+        description !== initialValues.description ||
+        categoryId !== initialValues.categoryId ||
+        content !== initialValues.content
+    ), [categoryId, content, description, initialValues, name]);
+
+    const requestClose = useCallback(() => {
+        if (isSaving) {
+            return;
+        }
+
+        if (isDirty && !confirm('Закрыть окно без сохранения изменений?')) {
+            return;
+        }
+
+        onClose();
+    }, [isDirty, isSaving, onClose]);
 
     useEffect(() => {
-        if (mode === 'edit' && prompt) {
-            setName(prompt.name);
-            setDescription(prompt.description || '');
-            setCategoryId(prompt.categoryId || '');
-            setContent(prompt.content);
-        } else {
-            setName('');
-            setDescription('');
-            setCategoryId('');
-            setContent('');
-        }
-    }, [mode, prompt, isOpen]);
+        setName(initialValues.name);
+        setDescription(initialValues.description);
+        setCategoryId(initialValues.categoryId);
+        setContent(initialValues.content);
+        setSaveError(null);
+    }, [initialValues, isOpen]);
 
     // Закрытие по Escape
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                onClose();
+                requestClose();
             }
         };
 
@@ -63,7 +96,7 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
             document.removeEventListener('keydown', handleKeyDown);
             document.body.style.overflow = 'auto';
         };
-    }, [isOpen, onClose]);
+    }, [isOpen, requestClose]);
 
     const handleSave = async () => {
         if (!name.trim() || !content.trim()) {
@@ -71,20 +104,26 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
         }
 
         setIsSaving(true);
+        setSaveError(null);
         try {
             if (mode === 'edit' && prompt) {
                 await updatePrompt(prompt.id, {
-                    name,
-                    description,
+                    name: name.trim(),
+                    description: description.trim(),
                     categoryId: categoryId || undefined,
-                    content,
+                    clearCategory: !categoryId,
+                    content: content.trim(),
                 });
             } else {
-                await createPrompt(name, content, categoryId || undefined, description || undefined);
+                await createPrompt(name.trim(), content.trim(), categoryId || undefined, description.trim() || undefined);
             }
+            toast.success(mode === 'edit' ? 'Промпт обновлен' : 'Промпт создан');
             onClose();
         } catch (error) {
             console.error('Failed to save prompt:', error);
+            const message = error instanceof Error ? error.message : 'Не удалось сохранить промпт';
+            setSaveError(message);
+            toast.error(message);
         } finally {
             setIsSaving(false);
         }
@@ -94,14 +133,14 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
         { value: '', label: 'Без категории' },
         ...safeCategories.map((cat) => ({
             value: cat.id,
-            label: `${cat.icon ? cat.icon + ' ' : ''}${cat.name}`,
+            label: cat.name,
         })),
     ];
 
     if (!isOpen) return null;
 
     return (
-        <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
+        <div className={styles.overlay} onClick={requestClose} role="dialog" aria-modal="true">
             <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
                 {/* Header */}
                 <div className={styles.header}>
@@ -109,9 +148,10 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
                         {mode === 'create' ? 'Новый промпт' : 'Редактирование промпта'}
                     </h2>
                     <button
-                        onClick={onClose}
+                        onClick={requestClose}
                         className={styles.closeButton}
                         aria-label="Закрыть окно"
+                        disabled={isSaving}
                     >
                         <X size={20} />
                     </button>
@@ -128,6 +168,7 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="Название промпта"
+                            maxLength={255}
                         />
                     </div>
 
@@ -138,6 +179,7 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             placeholder="Краткое описание"
+                            maxLength={1000}
                         />
                     </div>
 
@@ -167,26 +209,27 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
                             className={styles.contentTextarea}
                         />
                     </div>
+
+                    {saveError && (
+                        <div className={styles.errorMessage} role="alert">
+                            {saveError}
+                        </div>
+                    )}
                 </div>
 
                 {/* Footer */}
                 <div className={styles.footer}>
-                    <Button variant="ghost" onClick={onClose}>
+                    <Button variant="ghost" onClick={requestClose} disabled={isSaving}>
                         Отмена
                     </Button>
                     <Button
                         variant="primary"
                         onClick={handleSave}
                         disabled={!name.trim() || !content.trim() || isSaving}
+                        loading={isSaving}
                     >
-                        {isSaving ? (
-                            'Сохранение...'
-                        ) : (
-                            <>
-                                <Save size={16} />
-                                Сохранить
-                            </>
-                        )}
+                        <Save size={16} />
+                        Сохранить
                     </Button>
                 </div>
             </div>

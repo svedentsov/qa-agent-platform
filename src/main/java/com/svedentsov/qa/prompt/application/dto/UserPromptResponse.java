@@ -7,9 +7,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * DTO ответа с информацией о пользовательском промпте.
- */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UserPromptResponse(
         UUID id,
@@ -18,11 +15,10 @@ public record UserPromptResponse(
         String description,
         UUID categoryId,
         String categoryName,
-        String categoryIcon,
-        String categoryColor,
         String content,
         List<PromptVariable> variables,
         Long usageCount,
+        Boolean isSystemTemplate,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

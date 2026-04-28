@@ -88,10 +88,12 @@ export function useSelectionHandlers<T>({
       target.closest('a') || 
       target.closest('button') || 
       target.closest('input') ||
+      target.closest('textarea') ||
+      target.closest('select') ||
       target.closest('[role="button"]') ||
       target.closest(`.${checkboxCellClass}`);
     
-    if (!isInteractiveElement && e.button === 0) {
+    if (!isInteractiveElement && e.button === 0 && e.shiftKey) {
       startSelection(id)(e);
     }
   }, [startSelection, checkboxCellClass]);

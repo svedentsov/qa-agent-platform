@@ -1,7 +1,7 @@
 .thumb {
   position: absolute;
   background: rgba(120, 120, 130, 0.4);
-  border-radius: 0;
+  border-radius: 999px;
   cursor: default;
   transition: background 0.15s ease;
 }

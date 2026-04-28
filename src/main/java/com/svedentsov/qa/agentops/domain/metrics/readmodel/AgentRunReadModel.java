@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.domain.metrics.readmodel;
 
+import io.r2dbc.postgresql.codec.Json;
 import lombok.Builder;
 
 import java.time.OffsetDateTime;
@@ -20,6 +21,8 @@ public record AgentRunReadModel(
         Integer outputTokens,
         Integer retryCount,
         String verdict,
-        Double baselineCostDeltaPercent
+        Double baselineCostDeltaPercent,
+        Json inputPayload,
+        Json outputResult
 ) {
 }

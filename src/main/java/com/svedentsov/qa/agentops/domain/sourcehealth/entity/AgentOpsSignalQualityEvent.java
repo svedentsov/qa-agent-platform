@@ -31,6 +31,9 @@ public class AgentOpsSignalQualityEvent {
     @Column("severity")
     private String severity;
 
+    @Column("environment")
+    private String environment;
+
     @Column("title")
     private String title;
 

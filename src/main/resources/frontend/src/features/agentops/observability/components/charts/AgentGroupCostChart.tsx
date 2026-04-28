@@ -39,23 +39,6 @@ const formatCurrencyTick = (value: number) => {
   return `$${Math.round(value)}`;
 };
 
-const buildFallbackTrend = (points: AgentGroupCostDto[]): AgentGroupCostTrendPointDto[] => {
-  if (points.length === 0) {
-    return [];
-  }
-  const timestamp = new Date().toISOString();
-  const groupCosts = GROUP_ORDER.reduce<Record<string, number>>((acc, key) => {
-    acc[key] = 0;
-    return acc;
-  }, {});
-  points.forEach((point) => {
-    const key = point.group || 'UNKNOWN';
-    groupCosts[key] = point.totalCostUsd ?? 0;
-  });
-  const totalCostUsd = points.reduce((sum, point) => sum + (point.totalCostUsd ?? 0), 0);
-  return [{ timestamp, groupCosts, totalCostUsd }];
-};
-
 const getGroupKeys = (trendPoints: AgentGroupCostTrendPointDto[]): string[] => {
   const discovered = new Set<string>();
   trendPoints.forEach((point) => {
@@ -109,13 +92,16 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
     );
   }
 
-  const sourceTrend = trendPoints.length > 0 ? trendPoints : buildFallbackTrend(points);
-  if (sourceTrend.length === 0) {
-    return <div className={styles.emptyState}>Нет данных по группам агентов.</div>;
+  if (trendPoints.length === 0) {
+    return (
+      <div className={styles.emptyState}>
+        {points.length > 0 ? 'Тренд стоимости по группам пока не рассчитан.' : 'Нет данных по группам агентов.'}
+      </div>
+    );
   }
 
-  const groupKeys = getGroupKeys(sourceTrend);
-  const chartData = sourceTrend.map((point) => {
+  const groupKeys = getGroupKeys(trendPoints);
+  const chartData = trendPoints.map((point) => {
     const row: Record<string, number | string> = {
       date: formatDateLabel(point.timestamp),
     };
@@ -128,7 +114,7 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
   return (
     <>
       <div className={styles.chartCanvas}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={180} initialDimension={{ width: 320, height: 180 }}>
           <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid stroke="#e2e8f0" vertical={false} />
             <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
