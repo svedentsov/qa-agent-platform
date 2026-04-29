@@ -2,12 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   AgentEvaluationQuery,
+  AgentMetricsDashboardQuery,
+  MetricRiskDashboardQuery,
   MetricCatalogQuery,
   MetricRelationsQuery,
   MetricsHubQuery,
   RecommendationQuery,
   RawSignalRegistryQuery,
+  RunInspectorQuery,
+  RunLineageQuery,
   SignalMetricMappingQuery,
+  SignalQualityRuleQuery,
   SourceHealthQuery,
   SupportQualityQuery,
 } from '../types';
@@ -106,6 +111,13 @@ export const useMetricRelations = (query: MetricRelationsQuery) =>
     queryFn: () => agentOpsGovernanceApi.getMetricRelations(query),
   });
 
+export const useMetricRiskDashboard = (metricCode?: string, query: MetricRiskDashboardQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'metric-risk-dashboard', metricCode, query],
+    queryFn: () => agentOpsGovernanceApi.getMetricRiskDashboard(metricCode as string, query),
+    enabled: Boolean(metricCode),
+  });
+
 export const useSignalMetricMappings = (query: SignalMetricMappingQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'signal-metric-mappings', query],
@@ -118,10 +130,48 @@ export const useSignalMetricMappingFilters = (modelVersionId?: string) =>
     queryFn: () => agentOpsGovernanceApi.getSignalMetricMappingFilters(modelVersionId),
   });
 
+export const useSignalQualityRules = (query: SignalQualityRuleQuery) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-quality-rules', query],
+    queryFn: () => agentOpsGovernanceApi.getSignalQualityRules(query),
+  });
+
+export const useSignalQualityReferences = () =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-quality-references'],
+    queryFn: async () => {
+      const [groups, profiles] = await Promise.all([
+        agentOpsGovernanceApi.getSignalQualityRuleGroups(),
+        agentOpsGovernanceApi.getSignalQualityProfiles(),
+      ]);
+      return { groups, profiles };
+    },
+  });
+
+export const useSignalQualityHistory = (limit = 50) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-quality-history', limit],
+    queryFn: () => agentOpsGovernanceApi.getSignalQualityHistory(limit),
+  });
+
 export const useSupportQuality = (query: SupportQualityQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'support-quality', query],
     queryFn: () => agentOpsGovernanceApi.getSupportQuality(query),
+  });
+
+export const useRunLineage = (runId?: string, query: RunLineageQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'run-lineage', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getRunLineage(runId as string, query),
+    enabled: Boolean(runId),
+  });
+
+export const useRunInspector = (runId?: string, query: RunInspectorQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'run-inspector', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getRunInspector(runId as string, query),
+    enabled: Boolean(runId),
   });
 
 export const useMetricLibraryTemplates = () =>
@@ -134,6 +184,12 @@ export const useAgentEvaluationOverview = (query: AgentEvaluationQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'agent-evaluation-overview', query],
     queryFn: () => agentOpsGovernanceApi.getAgentEvaluationOverview(query),
+  });
+
+export const useAgentMetricsDashboard = (query: AgentMetricsDashboardQuery) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'agent-metrics-dashboard', query],
+    queryFn: () => agentOpsGovernanceApi.getAgentMetricsDashboard(query),
   });
 
 export const useSourceHealth = (query: SourceHealthQuery) =>

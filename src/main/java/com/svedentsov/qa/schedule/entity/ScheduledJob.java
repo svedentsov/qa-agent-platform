@@ -18,6 +18,8 @@ public class ScheduledJob {
     private String cronExpression;
     private Long intervalMs;
     private Instant executeAt;
+    private String timeZone;
+    private Instant nextExecutionAt;
     private String handlerClass;
     private String parameters;
     private JobStatus status;
@@ -47,6 +49,10 @@ public class ScheduledJob {
     public void setIntervalMs(Long intervalMs) { this.intervalMs = intervalMs; }
     public Instant getExecuteAt() { return executeAt; }
     public void setExecuteAt(Instant executeAt) { this.executeAt = executeAt; }
+    public String getTimeZone() { return timeZone; }
+    public void setTimeZone(String timeZone) { this.timeZone = timeZone; }
+    public Instant getNextExecutionAt() { return nextExecutionAt; }
+    public void setNextExecutionAt(Instant nextExecutionAt) { this.nextExecutionAt = nextExecutionAt; }
     public String getHandlerClass() { return handlerClass; }
     public void setHandlerClass(String handlerClass) { this.handlerClass = handlerClass; }
     public String getParameters() { return parameters; }

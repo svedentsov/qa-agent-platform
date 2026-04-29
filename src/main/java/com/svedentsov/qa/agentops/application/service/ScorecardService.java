@@ -55,6 +55,8 @@ public class ScorecardService {
     private final MetricValueCollectionService metricValueCollectionService;
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final ScoringSettingsResolver scoringSettingsResolver;
+    private final RunLineagePersistenceService runLineagePersistenceService;
+    private final SignalQualityCheckService signalQualityCheckService;
 
     public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
         if (request == null) {
@@ -65,7 +67,15 @@ public class ScorecardService {
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)));
 
         return Mono.zip(versionMono, scoringRuleResolver.resolveGroupRules(modelVersionId), scoringRuleResolver.resolve(modelVersionId))
-                .flatMap(tuple -> metricValueCollectionService.collect(modelVersionId, tuple.getT3(), request)
+                .flatMap(tuple -> signalQualityCheckService.checkBeforeMetricCalculation(modelVersionId, request)
+                        .flatMap(check -> {
+                            if (signalQualityCheckService.isBlocked(check)) {
+                                return Mono.error(new IllegalArgumentException(
+                                        "Metric calculation blocked by signal quality check " + check.id()
+                                ));
+                            }
+                            return metricValueCollectionService.collect(modelVersionId, tuple.getT3(), request);
+                        })
                         .map(collection -> Map.entry(tuple, collection)))
                 .flatMap(entry -> {
                     var tuple = entry.getKey();
@@ -93,7 +103,13 @@ public class ScorecardService {
                             .calculatedAt(OffsetDateTime.now(ZoneOffset.UTC))
                             .build();
                     return scorecardRepository.save(scorecard)
-                            .flatMap(saved -> persistMetricResults(saved, simulation.metricScores(), collection.provenanceByMetric()).thenReturn(saved))
+                            .flatMap(saved -> persistMetricResults(saved, simulation.metricScores(), collection.provenanceByMetric())
+                                    .then(runLineagePersistenceService.persistScorecardLineage(
+                                            saved,
+                                            simulation.metricScores(),
+                                            collection.provenanceByMetric()
+                                    ))
+                                    .thenReturn(saved))
                             .map(this::mapScorecard);
                 });
     }

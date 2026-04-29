@@ -1,0 +1,228 @@
+package com.svedentsov.qa.agentops.api.dto.response;
+
+import lombok.Builder;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Builder
+public record RunInspectorResponse(
+        RunHeaderDto runHeader,
+        List<TabSummaryDto> tabs,
+        List<SignalValueDto> rawSignals,
+        List<SignalValueDto> derivedSignals,
+        List<TraceEventDto> traceEvents,
+        List<ToolCallDto> toolCalls,
+        List<EvidenceDto> evidence,
+        List<MetricImpactDto> metricsImpact,
+        List<RunAnomalyDto> anomalies,
+        List<MissingSignalDto> missingSignals,
+        ScoreImpactDto scoreImpact,
+        ConfidenceImpactDto confidenceImpact,
+        List<RunRecommendationDto> recommendations,
+        SignalQualityCheckResponse signalQualityCheck,
+        SelectedContextDto selectedContext
+) {
+
+    @Builder
+    public record RunHeaderDto(
+            UUID runId,
+            UUID scorecardId,
+            UUID modelVersionId,
+            UUID projectId,
+            String status,
+            OffsetDateTime startedAt,
+            Long durationMs,
+            String agentName,
+            String agentLevel,
+            String scenario,
+            String modelName,
+            String environment,
+            BigDecimal costUsd,
+            Integer totalTokens,
+            Integer inputTokens,
+            Integer outputTokens,
+            BigDecimal totalScore,
+            BigDecimal adjustedScore,
+            BigDecimal confidence,
+            String verdict,
+            OffsetDateTime calculatedAt
+    ) {
+    }
+
+    @Builder
+    public record TabSummaryDto(
+            String code,
+            String label,
+            int count,
+            String status
+    ) {
+    }
+
+    @Builder
+    public record SignalValueDto(
+            UUID id,
+            String code,
+            String displayName,
+            String signalType,
+            Object value,
+            BigDecimal numericValue,
+            String unit,
+            String source,
+            OffsetDateTime observedAt,
+            String qualityStatus,
+            List<String> usedMetricCodes,
+            String formula,
+            Map<String, Object> provenance
+    ) {
+    }
+
+    @Builder
+    public record TraceEventDto(
+            UUID id,
+            UUID parentEventId,
+            String eventType,
+            String name,
+            String status,
+            OffsetDateTime startedAt,
+            OffsetDateTime completedAt,
+            Long offsetMs,
+            Long durationMs,
+            Map<String, Object> payload
+    ) {
+    }
+
+    @Builder
+    public record ToolCallDto(
+            UUID id,
+            String name,
+            String status,
+            OffsetDateTime startedAt,
+            Long offsetMs,
+            Long durationMs,
+            String inputSummary,
+            String outputSummary,
+            String errorMessage,
+            Map<String, Object> payload
+    ) {
+    }
+
+    @Builder
+    public record EvidenceDto(
+            UUID id,
+            UUID runId,
+            String artifactType,
+            String name,
+            String uri,
+            String contentHash,
+            Map<String, Object> metadata,
+            OffsetDateTime createdAt
+    ) {
+    }
+
+    @Builder
+    public record MetricImpactDto(
+            UUID metricResultId,
+            String metricCode,
+            String metricName,
+            String groupCode,
+            String groupName,
+            BigDecimal rawValue,
+            BigDecimal normalizedScore,
+            BigDecimal weightPercent,
+            BigDecimal contribution,
+            String status,
+            String missingDataReason,
+            List<String> signalCodes,
+            Map<String, Object> provenance
+    ) {
+    }
+
+    @Builder
+    public record RunAnomalyDto(
+            String code,
+            String title,
+            String signalCode,
+            String metricCode,
+            String severity,
+            BigDecimal actualValue,
+            BigDecimal thresholdValue,
+            BigDecimal baselineValue,
+            BigDecimal scoreImpact,
+            BigDecimal confidenceImpact,
+            String explanation
+    ) {
+    }
+
+    @Builder
+    public record MissingSignalDto(
+            String signalCode,
+            String displayName,
+            String source,
+            String expectedFrequency,
+            BigDecimal scoreImpact,
+            BigDecimal confidenceImpact,
+            boolean delayed,
+            String reason,
+            String recommendation
+    ) {
+    }
+
+    @Builder
+    public record ScoreImpactDto(
+            BigDecimal baseScore,
+            BigDecimal anomalyPenalty,
+            BigDecimal missingSignalPenalty,
+            BigDecimal adjustedScore,
+            String formula,
+            List<ImpactItemDto> items
+    ) {
+    }
+
+    @Builder
+    public record ConfidenceImpactDto(
+            BigDecimal baseConfidence,
+            BigDecimal anomalyPenalty,
+            BigDecimal missingSignalPenalty,
+            BigDecimal finalConfidence,
+            String formula
+    ) {
+    }
+
+    @Builder
+    public record ImpactItemDto(
+            String code,
+            String label,
+            BigDecimal value,
+            String tone
+    ) {
+    }
+
+    @Builder
+    public record RunRecommendationDto(
+            String code,
+            String title,
+            String description,
+            String priority,
+            String signalCode,
+            String metricCode,
+            UUID traceEventId,
+            BigDecimal expectedImpact
+    ) {
+    }
+
+    @Builder
+    public record SelectedContextDto(
+            String selectedSignalCode,
+            String selectedMetricCode,
+            SignalValueDto signal,
+            MetricImpactDto metric,
+            List<TraceEventDto> traceEvents,
+            List<EvidenceDto> evidence,
+            List<String> notes
+    ) {
+    }
+}

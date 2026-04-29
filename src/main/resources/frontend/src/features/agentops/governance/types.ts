@@ -493,6 +493,151 @@ export interface SignalMetricMappingResponse {
   };
 }
 
+export interface SignalQualityRuleQuery {
+  query?: string;
+  domain?: string;
+  severity?: string;
+  action?: string;
+  enabled?: boolean | '';
+  offset?: number;
+  limit?: number;
+}
+
+export interface SignalQualityRuleResponse {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  signalCode: string;
+  conditionType: string;
+  conditionConfig: Record<string, unknown>;
+  severity: 'critical' | 'medium' | 'low' | string;
+  action: 'block_metric_calculation' | 'reduce_confidence' | string;
+  domain: string;
+  groupId?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  metricCodes: string[];
+  enabled: boolean;
+  lastTriggeredAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  changedBy?: string | null;
+}
+
+export interface SignalQualityRuleListResponse {
+  items: SignalQualityRuleResponse[];
+  facets: {
+    domains: Array<{ value: string; count: number }>;
+    severities: Array<{ value: string; count: number }>;
+    actions: Array<{ value: string; count: number }>;
+    enabled: Array<{ value: string; count: number }>;
+  };
+  pageMeta: {
+    offset: number;
+    limit: number;
+    returned: number;
+    total: number;
+    hasMore: boolean;
+  };
+}
+
+export interface SignalQualityRulePayload {
+  code: string;
+  name: string;
+  description?: string | null;
+  signalCode: string;
+  conditionType: string;
+  conditionConfig?: Record<string, unknown>;
+  severity: string;
+  action: string;
+  domain: string;
+  groupId?: string | null;
+  metricCodes?: string[];
+  enabled?: boolean;
+  changedBy?: string;
+}
+
+export interface SignalQualityRuleGroupDto {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  sortOrder: number;
+  enabled: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface SignalQualityProfileDto {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  ruleCodes: string[];
+  enabled: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface SignalQualityViolationResponse {
+  id: string;
+  checkId: string;
+  ruleId: string;
+  ruleCode: string;
+  ruleName: string;
+  signalCode: string;
+  severity: string;
+  action: string;
+  actualValue?: unknown;
+  expectedValue?: unknown;
+  message?: string | null;
+  metricCodes: string[];
+  createdAt?: string | null;
+}
+
+export interface SignalQualityCheckResponse {
+  id?: string | null;
+  runId?: string | null;
+  scorecardId?: string | null;
+  status: string;
+  agentName?: string | null;
+  scenario?: string | null;
+  domain?: string | null;
+  profileCode?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  severityCounts: {
+    critical: number;
+    medium: number;
+    low: number;
+  };
+  metricCalculationStatus: 'allowed' | 'blocked' | 'confidence_reduced' | string;
+  context?: Record<string, unknown> | null;
+  violations: SignalQualityViolationResponse[];
+}
+
+export interface SignalQualityHistoryResponse {
+  checkId: string;
+  runId: string;
+  profileCode?: string | null;
+  status: string;
+  metricCalculationStatus: string;
+  critical: number;
+  medium: number;
+  low: number;
+  completedAt?: string | null;
+}
+
+export interface SignalQualityCheckPayload {
+  profileCode?: string | null;
+  modelVersionId?: string | null;
+  projectId?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  createdBy?: string;
+}
+
 export interface EvaluationModelSummaryResponse {
   id: string;
   projectId?: string | null;
@@ -870,6 +1015,138 @@ export interface AgentEvaluationOverviewResponse {
   } | null;
 }
 
+export interface AgentMetricsDashboardQuery {
+  projectId?: string;
+  modelVersionId?: string;
+  start?: string;
+  end?: string;
+  compareStart?: string;
+  compareEnd?: string;
+  agentLevel?: string;
+  verdict?: string;
+  agentName?: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface AgentMetricsDashboardResponse {
+  headerMeta: {
+    generatedAt: string;
+    projectId?: string | null;
+    modelVersionId?: string | null;
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    compareStart?: string | null;
+    compareEnd?: string | null;
+    baselineFound: boolean;
+    dataFreshness?: string | null;
+  };
+  kpis: Array<{
+    key: string;
+    title: string;
+    value?: number | null;
+    formattedValue?: string | null;
+    unit?: string | null;
+    delta?: number | null;
+    deltaUnit?: string | null;
+    deltaDirection?: 'improved' | 'degraded' | 'flat' | string | null;
+    severity?: 'good' | 'warning' | 'critical' | string | null;
+    sourceMetricCode?: string | null;
+  }>;
+  levelSummaries: Array<{
+    agentLevel: string;
+    score?: number | null;
+    status?: 'good' | 'warning' | 'attention' | 'no_data' | string | null;
+    scoreDelta?: number | null;
+    successRate?: number | null;
+    reliability?: number | null;
+    safety?: number | null;
+    p95LatencySec?: number | null;
+    failures: number;
+    hardGateViolations: number;
+    agentCount: number;
+  }>;
+  agents: Array<{
+    scorecardId?: string | null;
+    projectId?: string | null;
+    agentName: string;
+    agentLevel?: string | null;
+    score?: number | null;
+    verdict?: AgentOpsVerdict | null;
+    scoreTrend?: Array<{
+      timestamp?: string | null;
+      value?: number | null;
+    }>;
+    costUsd?: number | null;
+    p95LatencySec?: number | null;
+    failures: number;
+    hardGateViolation: boolean;
+    lastRunId?: string | null;
+    lastRunAt?: string | null;
+    lastCalculatedAt?: string | null;
+  }>;
+  topRisks: Array<{
+    title: string;
+    description?: string | null;
+    severity?: string | null;
+    entityType?: string | null;
+    entityId?: string | null;
+    agentLevel?: string | null;
+    metricCode?: string | null;
+    currentValue?: number | null;
+    baselineValue?: number | null;
+    delta?: number | null;
+  }>;
+  degradingMetrics: Array<{
+    metricCode: string;
+    metricName?: string | null;
+    scope?: string | null;
+    agentLevel?: string | null;
+    currentValue?: number | null;
+    baselineValue?: number | null;
+    delta?: number | null;
+    deltaDirection?: string | null;
+    severity?: string | null;
+    unit?: string | null;
+  }>;
+  recommendedActions: Array<{
+    code: string;
+    title: string;
+    description?: string | null;
+    priority?: string | null;
+    agentLevel?: string | null;
+    agentName?: string | null;
+    metricCode?: string | null;
+    sourceRiskTitle?: string | null;
+  }>;
+  hardGateSummary: {
+    totalViolations: number;
+    delta?: number | null;
+    violatingAgents: string[];
+    violatingMetrics: string[];
+    highestSeverity?: string | null;
+    items: Array<{
+      scorecardId?: string | null;
+      agentName?: string | null;
+      agentLevel?: string | null;
+      metricCode?: string | null;
+      metricName?: string | null;
+      groupCode?: string | null;
+      rawValue?: number | null;
+      failThreshold?: number | null;
+      reason?: string | null;
+      severity?: string | null;
+    }>;
+  };
+  pageMeta?: {
+    offset: number;
+    limit: number;
+    returned: number;
+    total: number;
+    hasMore: boolean;
+  } | null;
+}
+
 export interface SourceHealthResponse {
   summary?: {
     periodStart?: string | null;
@@ -1035,6 +1312,147 @@ export interface MetricsHubQuery {
   compareEnd?: string;
   compareModelVersionId?: string;
   useCache?: boolean;
+}
+
+export interface MetricRiskDashboardQuery {
+  projectId?: string;
+  modelVersionId?: string;
+  start?: string;
+  end?: string;
+  compareStart?: string;
+  compareEnd?: string;
+  agentName?: string;
+  agentLevel?: string;
+  scenarioPackageCode?: string;
+  environment?: string;
+  limit?: number;
+}
+
+export interface MetricRiskDashboardResponse {
+  headerMeta: {
+    generatedAt?: string | null;
+    metricCode?: string | null;
+    projectId?: string | null;
+    modelVersionId?: string | null;
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    compareStart?: string | null;
+    compareEnd?: string | null;
+    baselineFound?: boolean;
+    dataFreshness?: string | null;
+  };
+  summary?: {
+    metricCode?: string | null;
+    metricName?: string | null;
+    groupCode?: string | null;
+    groupName?: string | null;
+    currentValue?: number | null;
+    formattedValue?: string | null;
+    baselineValue?: number | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    statusReasons?: string[];
+  } | null;
+  thresholds?: {
+    target?: number | null;
+    warning?: number | null;
+    critical?: number | null;
+    formattedTarget?: string | null;
+    formattedWarning?: string | null;
+    formattedCritical?: string | null;
+    unit?: string | null;
+    direction?: string | null;
+  } | null;
+  trend: Array<{
+    timestamp?: string | null;
+    value?: number | null;
+    formattedValue?: string | null;
+    movingAverageValue?: number | null;
+    formattedMovingAverageValue?: string | null;
+    status?: string | null;
+  }>;
+  distribution?: {
+    buckets: Array<{
+      code: string;
+      label: string;
+      minInclusive?: number | null;
+      maxExclusive?: number | null;
+      count: number;
+      percent?: number | null;
+    }>;
+    target?: number | null;
+    warning?: number | null;
+    critical?: number | null;
+  } | null;
+  agentBreakdown: Array<{
+    entityType?: string | null;
+    code?: string | null;
+    name?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    runCount?: number | null;
+  }>;
+  scenarioPackageBreakdown: Array<{
+    entityType?: string | null;
+    code?: string | null;
+    name?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    runCount?: number | null;
+  }>;
+  baselineComparison: Array<{
+    metricCode?: string | null;
+    metricName?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    unit?: string | null;
+  }>;
+  latestRuns: Array<{
+    runId?: string | null;
+    startedAt?: string | null;
+    agentName?: string | null;
+    scenarioPackageName?: string | null;
+    scenarioName?: string | null;
+    formattedMetricValue?: string | null;
+    status?: string | null;
+    verdict?: string | null;
+    comment?: string | null;
+  }>;
+  anomalies: Array<{
+    code?: string | null;
+    title?: string | null;
+    severity?: string | null;
+    detectedAt?: string | null;
+    segmentName?: string | null;
+    formattedActualValue?: string | null;
+    formattedBaselineValue?: string | null;
+    explanation?: string | null;
+  }>;
+  recommendedActions: Array<{
+    code?: string | null;
+    title?: string | null;
+    description?: string | null;
+    priority?: string | null;
+    segmentName?: string | null;
+  }>;
 }
 
 export interface MetricRelationsQuery {
@@ -1331,4 +1749,337 @@ export interface SupportQualityPageResponse {
     }>;
   } | null;
   recommendations: RecommendationResponse[];
+}
+
+export interface RunLineageQuery {
+  modelVersionId?: string;
+  projectId?: string;
+  selectedSignalCode?: string;
+  selectedMetricCode?: string;
+}
+
+export interface RunLineageResponse {
+  runHeader: {
+    runId: string;
+    scorecardId?: string | null;
+    modelVersionId?: string | null;
+    projectId?: string | null;
+    status?: string | null;
+    startedAt?: string | null;
+    durationMs?: number | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    scenario?: string | null;
+    modelName?: string | null;
+    costUsd?: number | null;
+    totalTokens?: number | null;
+    totalScore?: number | null;
+    totalScoreRatio?: number | null;
+    verdict?: AgentOpsVerdict | null;
+    calculatedAt?: string | null;
+  };
+  pipelineStages: Array<{
+    code: string;
+    label: string;
+    description?: string | null;
+    count?: number | null;
+    score?: number | null;
+    verdict?: string | null;
+    tone?: string | null;
+  }>;
+  legend: Array<{
+    code: string;
+    label: string;
+    color: string;
+    description?: string | null;
+  }>;
+  eventRows: RunLineageEventRow[];
+  summary: {
+    runEvents: number;
+    rawSignals: number;
+    derivedSignals: number;
+    metrics: number;
+    groups: number;
+    artifacts: number;
+    finalScore?: number | null;
+    finalScoreRatio?: number | null;
+    verdict?: AgentOpsVerdict | null;
+  };
+  scoreExplanation: {
+    totalScore?: number | null;
+    totalScoreRatio?: number | null;
+    scoreScale?: string | null;
+    verdict?: AgentOpsVerdict | null;
+    thresholds?: {
+      pass?: number | null;
+      warn?: number | null;
+      fail?: number | null;
+    } | null;
+    topPositiveDrivers: RunLineageContribution[];
+    topNegativeDrivers: RunLineageContribution[];
+    groupBreakdown: Array<{
+      groupCode?: string | null;
+      groupName?: string | null;
+      contribution?: number | null;
+      normalizedScore?: number | null;
+      status?: string | null;
+    }>;
+    hardGatesPassed: number;
+    hardGatesTotal: number;
+    explanation?: string | null;
+  };
+  selectedSignal: {
+    selectedCode?: string | null;
+    selectedType?: string | null;
+    label?: string | null;
+    value?: number | null;
+    contribution?: number | null;
+    status?: string | null;
+    chain: Array<{
+      type: string;
+      code?: string | null;
+      label?: string | null;
+      value?: number | null;
+      status?: string | null;
+      metadata?: Record<string, unknown> | null;
+    }>;
+    artifacts: RunLineageArtifact[];
+    details?: Record<string, unknown> | null;
+  };
+  relatedArtifacts: RunLineageArtifact[];
+}
+
+export interface RunLineageEventRow {
+  index: number;
+  eventId?: string | null;
+  eventTime?: string | null;
+  eventType?: string | null;
+  eventStatus?: string | null;
+  rawSignalCode?: string | null;
+  rawValue?: unknown;
+  transformationRule?: string | null;
+  derivedSignalCode?: string | null;
+  derivedValue?: number | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  metricImpact?: number | null;
+  weightImpact?: number | null;
+  verdictImpact?: number | null;
+  evidenceObjectId?: string | null;
+  evidenceObjectLabel?: string | null;
+  payload?: Record<string, unknown> | null;
+}
+
+export interface RunLineageArtifact {
+  id?: string | null;
+  runId?: string | null;
+  artifactType?: string | null;
+  name?: string | null;
+  uri?: string | null;
+  contentHash?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt?: string | null;
+}
+
+export interface RunLineageContribution {
+  metricCode?: string | null;
+  metricName?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  contribution?: number | null;
+  contributionLoss?: number | null;
+  status?: string | null;
+}
+
+export interface RunInspectorQuery extends RunLineageQuery {
+  includeTracePayload?: boolean;
+}
+
+export interface RunInspectorTabSummary {
+  code: string;
+  label: string;
+  count: number;
+  status?: string | null;
+}
+
+export interface RunInspectorSignalValue {
+  id?: string | null;
+  code: string;
+  displayName?: string | null;
+  signalType: 'raw' | 'derived' | string;
+  value?: unknown;
+  numericValue?: number | null;
+  unit?: string | null;
+  source?: string | null;
+  observedAt?: string | null;
+  qualityStatus?: string | null;
+  usedMetricCodes: string[];
+  formula?: string | null;
+  provenance?: Record<string, unknown> | null;
+}
+
+export interface RunInspectorTraceEvent {
+  id?: string | null;
+  parentEventId?: string | null;
+  eventType?: string | null;
+  name?: string | null;
+  status?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  offsetMs?: number | null;
+  durationMs?: number | null;
+  payload?: Record<string, unknown> | null;
+}
+
+export interface RunInspectorToolCall {
+  id?: string | null;
+  name?: string | null;
+  status?: string | null;
+  startedAt?: string | null;
+  offsetMs?: number | null;
+  durationMs?: number | null;
+  inputSummary?: string | null;
+  outputSummary?: string | null;
+  errorMessage?: string | null;
+  payload?: Record<string, unknown> | null;
+}
+
+export interface RunInspectorEvidence {
+  id?: string | null;
+  runId?: string | null;
+  artifactType?: string | null;
+  name?: string | null;
+  uri?: string | null;
+  contentHash?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt?: string | null;
+}
+
+export interface RunInspectorMetricImpact {
+  metricResultId?: string | null;
+  metricCode: string;
+  metricName?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  rawValue?: number | null;
+  normalizedScore?: number | null;
+  weightPercent?: number | null;
+  contribution?: number | null;
+  status?: string | null;
+  missingDataReason?: string | null;
+  signalCodes: string[];
+  provenance?: Record<string, unknown> | null;
+}
+
+export interface RunInspectorAnomaly {
+  code: string;
+  title: string;
+  signalCode?: string | null;
+  metricCode?: string | null;
+  severity?: string | null;
+  actualValue?: number | null;
+  thresholdValue?: number | null;
+  baselineValue?: number | null;
+  scoreImpact?: number | null;
+  confidenceImpact?: number | null;
+  explanation?: string | null;
+}
+
+export interface RunInspectorMissingSignal {
+  signalCode: string;
+  displayName?: string | null;
+  source?: string | null;
+  expectedFrequency?: string | null;
+  scoreImpact?: number | null;
+  confidenceImpact?: number | null;
+  delayed: boolean;
+  reason?: string | null;
+  recommendation?: string | null;
+}
+
+export interface RunInspectorImpactItem {
+  code: string;
+  label: string;
+  value?: number | null;
+  tone?: string | null;
+}
+
+export interface RunInspectorScoreImpact {
+  baseScore?: number | null;
+  anomalyPenalty?: number | null;
+  missingSignalPenalty?: number | null;
+  adjustedScore?: number | null;
+  formula?: string | null;
+  items: RunInspectorImpactItem[];
+}
+
+export interface RunInspectorConfidenceImpact {
+  baseConfidence?: number | null;
+  anomalyPenalty?: number | null;
+  missingSignalPenalty?: number | null;
+  finalConfidence?: number | null;
+  formula?: string | null;
+}
+
+export interface RunInspectorRecommendation {
+  code: string;
+  title: string;
+  description?: string | null;
+  priority?: string | null;
+  signalCode?: string | null;
+  metricCode?: string | null;
+  traceEventId?: string | null;
+  expectedImpact?: number | null;
+}
+
+export interface RunInspectorSelectedContext {
+  selectedSignalCode?: string | null;
+  selectedMetricCode?: string | null;
+  signal?: RunInspectorSignalValue | null;
+  metric?: RunInspectorMetricImpact | null;
+  traceEvents: RunInspectorTraceEvent[];
+  evidence: RunInspectorEvidence[];
+  notes: string[];
+}
+
+export interface RunInspectorResponse {
+  runHeader: {
+    runId: string;
+    scorecardId?: string | null;
+    modelVersionId?: string | null;
+    projectId?: string | null;
+    status?: string | null;
+    startedAt?: string | null;
+    durationMs?: number | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    scenario?: string | null;
+    modelName?: string | null;
+    environment?: string | null;
+    costUsd?: number | null;
+    totalTokens?: number | null;
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+    totalScore?: number | null;
+    adjustedScore?: number | null;
+    confidence?: number | null;
+    verdict?: AgentOpsVerdict | null;
+    calculatedAt?: string | null;
+  };
+  tabs: RunInspectorTabSummary[];
+  rawSignals: RunInspectorSignalValue[];
+  derivedSignals: RunInspectorSignalValue[];
+  traceEvents: RunInspectorTraceEvent[];
+  toolCalls: RunInspectorToolCall[];
+  evidence: RunInspectorEvidence[];
+  metricsImpact: RunInspectorMetricImpact[];
+  anomalies: RunInspectorAnomaly[];
+  missingSignals: RunInspectorMissingSignal[];
+  scoreImpact?: RunInspectorScoreImpact | null;
+  confidenceImpact?: RunInspectorConfidenceImpact | null;
+  recommendations: RunInspectorRecommendation[];
+  signalQualityCheck?: SignalQualityCheckResponse | null;
+  selectedContext: RunInspectorSelectedContext;
 }

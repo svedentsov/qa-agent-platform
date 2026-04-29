@@ -4,6 +4,7 @@ import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -20,6 +21,21 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             LIMIT :limit
             """)
     Flux<AgentOpsMetricResult> findRecentByMetricCode(String metricCode, int limit);
+
+    @Query("""
+            SELECT COUNT(*)
+            FROM agentops_metric_results
+            WHERE metric_code = :metricCode
+            """)
+    Mono<Long> countByMetricCode(String metricCode);
+
+    @Query("""
+            SELECT COUNT(DISTINCT scorecard_id)
+            FROM agentops_metric_results
+            WHERE metric_code = :metricCode
+              AND scorecard_id IS NOT NULL
+            """)
+    Mono<Long> countDistinctScorecardsByMetricCode(String metricCode);
 
     @Query("""
             SELECT *

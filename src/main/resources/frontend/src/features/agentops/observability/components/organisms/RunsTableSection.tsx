@@ -2,6 +2,7 @@ import React from 'react';
 import { AgentRunRowDto, RunsDrillDownFilter } from '../../types';
 import { Panel } from '../molecules/Panel';
 import { AgentRunsTable } from '../tables/AgentRunsTable';
+import { useRouter } from '../../../../../hooks/useRouter';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface RunsTableSectionProps {
@@ -21,6 +22,7 @@ export const RunsTableSection: React.FC<RunsTableSectionProps> = ({
   onClearFilter,
   onRetry,
 }) => {
+  const { navigate } = useRouter();
   const [showAllRuns, setShowAllRuns] = React.useState(false);
   const visibleRuns = showAllRuns ? runs : runs.slice(0, 5);
 
@@ -46,6 +48,7 @@ export const RunsTableSection: React.FC<RunsTableSectionProps> = ({
           filter={filter}
           onClearFilter={onClearFilter}
           onRetry={onRetry}
+          onInspectRun={(run) => navigate(`/agentops/run-inspector?runId=${encodeURIComponent(run.runId)}`)}
         />
       </div>
     </Panel>

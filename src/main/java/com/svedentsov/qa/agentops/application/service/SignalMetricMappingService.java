@@ -311,7 +311,7 @@ public class SignalMetricMappingService {
                 .thresholdBands(thresholdBands)
                 .scoreImpact(scoreImpact)
                 .meaning(meaning(draft, value, scoreImpact))
-                .recommendations(recommendations(draft, value))
+                .recommendations(recommendations(draft, value, scoreImpact))
                 .build();
     }
 
@@ -743,23 +743,66 @@ public class SignalMetricMappingService {
         return "Значение находится в допустимом диапазоне и поддерживает итоговую оценку.";
     }
 
-    private List<String> recommendations(MappingDraft draft, BigDecimal value) {
+    private List<String> recommendations(
+            MappingDraft draft,
+            BigDecimal value,
+            SignalMetricMappingResponse.ScoreImpactDto scoreImpact
+    ) {
         Map<String, Object> config = jsonService.toMap(draft.metric().getFormulaConfig());
         List<String> configured = jsonService.read(jsonService.toJson(config.getOrDefault("recommendations", List.of())), STRING_LIST_TYPE, List.of());
         if (!configured.isEmpty()) {
             return configured;
         }
-        String metricCode = draft.metric().getCode() == null ? "" : draft.metric().getCode();
-        if (metricCode.contains("hallucination") || metricCode.contains("unsupported")) {
-            return List.of("Усилить привязку ответа к источникам и проверку утверждений перед финальным ответом.", "Проверить качество найденного контекста и инструкции агента.");
+        List<String> result = new ArrayList<>();
+        String metricName = displayName(draft.metric().getName(), draft.metric().getCode());
+        MetricScoreStatus status = scoreImpact == null || scoreImpact.status() == null
+                ? MetricScoreStatus.NO_DATA
+                : MetricScoreStatus.valueOf(scoreImpact.status());
+
+        if (value == null || status == MetricScoreStatus.NO_DATA) {
+            result.add("Передать фактическое значение для метрики «" + metricName + "» или подключить источник сигнала к последнему запуску.");
+            result.add("Проверить, что формула и связи сырого сигнала сохранены в каталоге метрик.");
+            return result;
         }
-        if (metricCode.contains("citation")) {
-            return List.of("Проверить полноту цитирования фактических утверждений.", "Добавить валидацию ссылок перед ответом.");
+        if (status == MetricScoreStatus.FAIL || status == MetricScoreStatus.WARN) {
+            result.add("Проверить источники сигнала: " + draft.rawSignals().stream()
+                    .map(AgentOpsRawSignal::getCode)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining(", "))
+                    + ".");
+            String thresholdText = thresholdText(draft);
+            if (!thresholdText.isBlank()) {
+                result.add("Сверить значение " + value.stripTrailingZeros().toPlainString() + " с порогами метрики «" + metricName + "»: " + thresholdText + ".");
+            }
+            if (isHardGate(draft)) {
+                result.add("Разобрать нарушение блокирующего порога до пересчета итогового scorecard.");
+            }
         }
-        if (metricCode.contains("latency")) {
-            return List.of("Проверить p95 задержку по этапам выполнения.", "Сократить лишние вызовы инструментов и объем контекста.");
+        return result;
+    }
+
+    private String thresholdText(MappingDraft draft) {
+        List<String> parts = new ArrayList<>();
+        BigDecimal fail = failThreshold(draft);
+        BigDecimal warn = warnThreshold(draft);
+        BigDecimal pass = passThreshold(draft);
+        if (fail != null) {
+            parts.add("fail=" + fail.stripTrailingZeros().toPlainString());
         }
-        return List.of("Проверить исходные сигналы и пороги метрики.", "Сравнить результат с последними прогонами агента.");
+        if (warn != null) {
+            parts.add("warn=" + warn.stripTrailingZeros().toPlainString());
+        }
+        if (pass != null) {
+            parts.add("pass=" + pass.stripTrailingZeros().toPlainString());
+        }
+        return String.join(", ", parts);
+    }
+
+    private String displayName(String name, String fallback) {
+        if (name != null && !name.isBlank()) {
+            return name;
+        }
+        return fallback == null || fallback.isBlank() ? "метрика" : fallback;
     }
 
     private Comparator<MappingDraft> draftComparator(String sort) {

@@ -1,0 +1,519 @@
+package com.svedentsov.qa.agentops.application.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.svedentsov.qa.agentops.api.dto.response.RunInspectorResponse;
+import com.svedentsov.qa.agentops.api.dto.response.SignalMetricMappingResponse;
+import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsRunLineageEvent;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.rawsignal.entity.AgentOpsRawSignal;
+import com.svedentsov.qa.agentops.domain.rawsignal.repository.AgentOpsRawSignalRepository;
+import com.svedentsov.qa.agentops.domain.runinspector.entity.AgentOpsRunSignalValue;
+import com.svedentsov.qa.agentops.domain.runinspector.repository.AgentOpsRunSignalValueRepository;
+import io.r2dbc.postgresql.codec.Json;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class RunSignalValueService {
+
+    private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {
+    };
+
+    private final AgentOpsRunSignalValueRepository runSignalValueRepository;
+    private final AgentOpsRawSignalRepository rawSignalRepository;
+    private final AgentOpsJsonService jsonService;
+
+    public Mono<List<RunInspectorResponse.SignalValueDto>> getSignalValues(
+            UUID runId,
+            UUID scorecardId,
+            Optional<AgentRunReadModel> run,
+            List<AgentOpsMetricResult> metricResults,
+            List<AgentOpsRunLineageEvent> lineageEvents,
+            SignalMetricMappingResponse mappings
+    ) {
+        Mono<Map<String, AgentOpsRawSignal>> catalogMono = rawSignalRepository.findAllByOrderByCodeAsc()
+                .collectMap(signal -> normalize(signal.getCode()), Function.identity());
+        Mono<List<AgentOpsRunSignalValue>> persistedMono = runSignalValueRepository.findByRunIdOrderByObservedAtAsc(runId)
+                .collectList();
+
+        return Mono.zip(catalogMono, persistedMono)
+                .map(tuple -> {
+                    Map<String, AgentOpsRawSignal> catalog = tuple.getT1();
+                    List<AgentOpsRunSignalValue> persisted = tuple.getT2();
+                    if (!persisted.isEmpty()) {
+                        return persisted.stream()
+                                .map(signal -> mapPersisted(signal, catalog.get(normalize(signal.getSignalCode()))))
+                                .toList();
+                    }
+                    return buildFallback(runId, scorecardId, run, metricResults, lineageEvents, mappings, catalog);
+                });
+    }
+
+    private RunInspectorResponse.SignalValueDto mapPersisted(AgentOpsRunSignalValue signal, AgentOpsRawSignal catalog) {
+        List<String> metricCodes = jsonService.read(signal.getUsedMetricCodes(), STRING_LIST, List.of());
+        Map<String, Object> valuePayload = safeMap(signal.getValue());
+        Object value = valuePayload.containsKey("value") ? valuePayload.get("value") : valuePayload;
+        return RunInspectorResponse.SignalValueDto.builder()
+                .id(signal.getId())
+                .code(signal.getSignalCode())
+                .displayName(displayName(catalog, signal.getSignalCode()))
+                .signalType(signal.getSignalType())
+                .value(value)
+                .numericValue(signal.getNumericValue())
+                .unit(firstNonBlank(signal.getUnit(), catalog == null ? null : catalog.getUnit()))
+                .source(firstNonBlank(signal.getSource(), catalog == null || catalog.getSourceId() == null ? null : catalog.getSourceId().toString()))
+                .observedAt(signal.getObservedAt())
+                .qualityStatus(firstNonBlank(signal.getQualityStatus(), catalog == null ? null : catalog.getQualityStatus(), "unknown"))
+                .usedMetricCodes(metricCodes)
+                .formula(firstNonBlank(signal.getFormula(), catalog == null ? null : catalog.getFormula()))
+                .provenance(safeMap(signal.getProvenance()))
+                .build();
+    }
+
+    private List<RunInspectorResponse.SignalValueDto> buildFallback(
+            UUID runId,
+            UUID scorecardId,
+            Optional<AgentRunReadModel> run,
+            List<AgentOpsMetricResult> metricResults,
+            List<AgentOpsRunLineageEvent> lineageEvents,
+            SignalMetricMappingResponse mappings,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        Map<String, MutableSignal> signals = new LinkedHashMap<>();
+        addRunReadModelSignals(signals, run, catalog);
+        addMappingHints(signals, mappings, catalog);
+        addMetricSignals(signals, scorecardId, metricResults, catalog);
+        addLineageSignals(signals, lineageEvents, catalog);
+
+        OffsetDateTime fallbackTime = run.map(AgentRunReadModel::startedAt).orElse(null);
+        return signals.values().stream()
+                .map(signal -> signal.toDto(runId, scorecardId, fallbackTime))
+                .sorted((left, right) -> {
+                    int type = typeRank(left.signalType()) - typeRank(right.signalType());
+                    return type != 0 ? type : left.code().compareToIgnoreCase(right.code());
+                })
+                .toList();
+    }
+
+    private void addRunReadModelSignals(
+            Map<String, MutableSignal> signals,
+            Optional<AgentRunReadModel> run,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        if (run.isEmpty()) {
+            return;
+        }
+        AgentRunReadModel model = run.get();
+        Map<String, Object> input = safeMap(model.inputPayload());
+        Map<String, Object> output = safeMap(model.outputResult());
+        Map<String, Object> merged = new LinkedHashMap<>(input);
+        merged.putAll(output);
+
+        addSignal(signals, catalog, "response_time", "raw", model.durationMs(), number(model.durationMs()), "ms",
+                "agent_execution_history", "high", null, null, Map.of("source", "duration_ms"));
+        addSignal(signals, catalog, "latency_ms", "raw", model.durationMs(), number(model.durationMs()), "ms",
+                "agent_execution_history", "high", null, null, Map.of("source", "duration_ms"));
+        addSignal(signals, catalog, "input_tokens", "raw", model.inputTokens(), number(model.inputTokens()), "tokens",
+                "agent_execution_history", "high", null, null, Map.of("source", "input_tokens"));
+        addSignal(signals, catalog, "prompt_tokens", "raw", model.inputTokens(), number(model.inputTokens()), "tokens",
+                "agent_execution_history", "high", null, null, Map.of("source", "input_tokens"));
+        addSignal(signals, catalog, "output_tokens", "raw", model.outputTokens(), number(model.outputTokens()), "tokens",
+                "agent_execution_history", "high", null, null, Map.of("source", "output_tokens"));
+        addSignal(signals, catalog, "completion_tokens", "raw", model.outputTokens(), number(model.outputTokens()), "tokens",
+                "agent_execution_history", "high", null, null, Map.of("source", "output_tokens"));
+        addSignal(signals, catalog, "total_tokens", "raw", model.totalTokens(), number(model.totalTokens()), "tokens",
+                "agent_execution_history", "high", null, null, Map.of("source", "total_tokens"));
+        addSignal(signals, catalog, "cost_usd", "raw", model.costUsd(), number(model.costUsd()), "USD",
+                "agent_execution_history", "high", null, null, Map.of("source", "cost_usd"));
+        addSignal(signals, catalog, "cost_per_run", "raw", model.costUsd(), number(model.costUsd()), "USD",
+                "agent_execution_history", "high", null, null, Map.of("source", "cost_usd"));
+
+        Object confidence = firstObject(merged,
+                "confidence_score", "confidenceScore", "confidence", "selfEvaluationConfidence", "self_evaluation_confidence");
+        if (confidence != null) {
+            addSignal(signals, catalog, "confidence_score", "raw", confidence, number(confidence), "score",
+                    "agent_execution_history", "high", List.of("confidence"), null, Map.of("source", "payload"));
+        }
+
+        Object toolCalls = firstObject(merged,
+                "tool_calls_count", "toolCallsCount", "toolCallCount", "tool_calls", "toolCalls");
+        if (toolCalls instanceof Collection<?> collection) {
+            toolCalls = collection.size();
+        }
+        if (toolCalls != null) {
+            addSignal(signals, catalog, "tool_calls_count", "raw", toolCalls, number(toolCalls), "count",
+                    "agent_execution_history", "high", List.of("tool_efficiency"), null, Map.of("source", "payload"));
+            addSignal(signals, catalog, "tool_call_count", "raw", toolCalls, number(toolCalls), "count",
+                    "agent_execution_history", "high", List.of("tool_efficiency"), null, Map.of("source", "payload"));
+        }
+
+        addPayloadSignal(signals, catalog, merged, "citation_count", "count");
+        addPayloadSignal(signals, catalog, merged, "answer_claim_count", "count");
+        addPayloadSignal(signals, catalog, merged, "tool_error_count", "count");
+        addPayloadSignal(signals, catalog, merged, "reviewer_decision", "enum");
+        addPayloadSignal(signals, catalog, merged, "requirement_link_count", "count");
+        addPayloadSignal(signals, catalog, merged, "baseline_diff_score", "score");
+
+        Object resolution = firstObject(merged,
+                "resolution_status", "resolutionStatus", "status", "verdict");
+        if (resolution != null) {
+            addSignal(signals, catalog, "resolution_status", "raw", resolution, null, "enum",
+                    "agent_execution_history", qualityFromStatus(String.valueOf(resolution)), List.of("resolution_rate"), null, Map.of("source", "payload"));
+        }
+    }
+
+    private void addPayloadSignal(
+            Map<String, MutableSignal> signals,
+            Map<String, AgentOpsRawSignal> catalog,
+            Map<String, Object> payload,
+            String signalCode,
+            String unit
+    ) {
+        Object value = firstObject(payload, signalCode, snakeToCamel(signalCode));
+        if (value != null) {
+            addSignal(signals, catalog, signalCode, "raw", value, number(value), unit,
+                    "agent_execution_history", "high", null, null, Map.of("source", "payload"));
+        }
+    }
+
+    private void addMappingHints(
+            Map<String, MutableSignal> signals,
+            SignalMetricMappingResponse mappings,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        if (mappings == null || mappings.items() == null) {
+            return;
+        }
+        for (SignalMetricMappingResponse.SignalMetricMappingRowDto mapping : mappings.items()) {
+            String metricCode = mapping.finalMetric() == null ? null : mapping.finalMetric().code();
+            if (mapping.rawSignals() != null) {
+                for (SignalMetricMappingResponse.SignalNodeDto raw : mapping.rawSignals()) {
+                    if (raw != null && raw.code() != null) {
+                        MutableSignal signal = ensure(signals, raw.code(), "raw", catalog);
+                        signal.displayName = firstNonBlank(raw.displayName(), signal.displayName);
+                        signal.unit = firstNonBlank(raw.unit(), signal.unit);
+                        signal.qualityStatus = firstNonBlank(raw.status(), signal.qualityStatus, "unknown");
+                        signal.addMetric(metricCode);
+                    }
+                }
+            }
+            if (mapping.derivedSignal() != null && mapping.derivedSignal().code() != null) {
+                MutableSignal signal = ensure(signals, mapping.derivedSignal().code(), "derived", catalog);
+                signal.displayName = firstNonBlank(mapping.derivedSignal().displayName(), signal.displayName);
+                signal.unit = firstNonBlank(mapping.derivedSignal().unit(), signal.unit);
+                signal.formula = firstNonBlank(mapping.formula(), signal.formula);
+                signal.addMetric(metricCode);
+            }
+        }
+    }
+
+    private void addMetricSignals(
+            Map<String, MutableSignal> signals,
+            UUID scorecardId,
+            List<AgentOpsMetricResult> metricResults,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        for (AgentOpsMetricResult result : safeList(metricResults)) {
+            Map<String, Object> provenance = safeMap(result.getProvenance());
+            String rawSignalCode = firstText(provenance, "rawSignalCode", "sourceSignalCode", "signalCode", null);
+            Object rawValue = firstObject(provenance, result.getRawValue(), "rawValue", "signalValue", "value", "sourceValue");
+            if (rawSignalCode != null) {
+                addSignal(signals, catalog, rawSignalCode, "raw", rawValue, number(rawValue), null,
+                        firstText(provenance, "source", "sourceObjectType", "collectorType", result.getCollectorType()),
+                        qualityFromStatus(result.getStatus()), List.of(result.getMetricCode()), null, provenance);
+            }
+
+            String derivedSignalCode = firstText(provenance, "derivedSignalCode", "metricCode", null, result.getMetricCode());
+            addSignal(signals, catalog, derivedSignalCode, "derived", result.getRawValue(), result.getRawValue(),
+                    metricUnit(result), result.getCollectorType(), qualityFromStatus(result.getStatus()), List.of(result.getMetricCode()),
+                    firstText(provenance, "transformationRule", "expression", "formula", null),
+                    provenanceWithScorecard(provenance, scorecardId));
+        }
+    }
+
+    private void addLineageSignals(
+            Map<String, MutableSignal> signals,
+            List<AgentOpsRunLineageEvent> lineageEvents,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        for (AgentOpsRunLineageEvent event : safeListLineage(lineageEvents)) {
+            Map<String, Object> payload = safeMap(event.getPayload());
+            if (event.getRawSignalCode() != null) {
+                Object value = rawValue(event.getRawValue());
+                addSignal(signals, catalog, event.getRawSignalCode(), "raw", value, number(value), null,
+                        firstText(payload, "source", "collectorType", "eventType", event.getEventType()),
+                        qualityFromStatus(event.getEventStatus()), List.of(event.getMetricCode()), null, payload);
+            }
+            if (event.getDerivedSignalCode() != null) {
+                addSignal(signals, catalog, event.getDerivedSignalCode(), "derived", event.getDerivedValue(), event.getDerivedValue(), null,
+                        firstText(payload, "source", "collectorType", "eventType", event.getEventType()),
+                        qualityFromStatus(event.getEventStatus()), List.of(event.getMetricCode()), event.getTransformationRule(), payload);
+            }
+        }
+    }
+
+    private void addSignal(
+            Map<String, MutableSignal> signals,
+            Map<String, AgentOpsRawSignal> catalog,
+            String code,
+            String signalType,
+            Object value,
+            BigDecimal numericValue,
+            String unit,
+            String source,
+            String qualityStatus,
+            List<String> metricCodes,
+            String formula,
+            Map<String, Object> provenance
+    ) {
+        if (code == null || code.isBlank() || value == null) {
+            return;
+        }
+        MutableSignal signal = ensure(signals, code, signalType, catalog);
+        signal.value = signal.value == null ? value : signal.value;
+        signal.numericValue = signal.numericValue == null ? numericValue : signal.numericValue;
+        signal.unit = firstNonBlank(signal.unit, unit);
+        signal.source = firstNonBlank(signal.source, source);
+        signal.qualityStatus = bestQuality(signal.qualityStatus, qualityStatus);
+        signal.formula = firstNonBlank(signal.formula, formula);
+        signal.provenance.putAll(provenance == null ? Map.of() : provenance);
+        signal.addMetrics(metricCodes);
+    }
+
+    private MutableSignal ensure(Map<String, MutableSignal> signals, String code, String signalType, Map<String, AgentOpsRawSignal> catalog) {
+        String key = normalize(signalType) + ":" + normalize(code);
+        return signals.computeIfAbsent(key, ignored -> {
+            AgentOpsRawSignal catalogSignal = catalog.get(normalize(code));
+            MutableSignal signal = new MutableSignal();
+            signal.code = code;
+            signal.signalType = firstNonBlank(signalType, catalogSignal == null ? null : catalogSignal.getSignalType(), "raw");
+            signal.displayName = displayName(catalogSignal, code);
+            signal.unit = catalogSignal == null ? null : catalogSignal.getUnit();
+            signal.source = catalogSignal == null || catalogSignal.getSourceId() == null ? null : catalogSignal.getSourceId().toString();
+            signal.qualityStatus = catalogSignal == null ? "unknown" : firstNonBlank(catalogSignal.getQualityStatus(), "unknown");
+            signal.formula = catalogSignal == null ? null : catalogSignal.getFormula();
+            return signal;
+        });
+    }
+
+    private Map<String, Object> provenanceWithScorecard(Map<String, Object> provenance, UUID scorecardId) {
+        Map<String, Object> result = new LinkedHashMap<>(provenance == null ? Map.of() : provenance);
+        if (scorecardId != null) {
+            result.put("scorecardId", scorecardId.toString());
+        }
+        return result;
+    }
+
+    private Object rawValue(Json rawValue) {
+        Map<String, Object> payload = safeMap(rawValue);
+        if (payload.containsKey("value")) {
+            return payload.get("value");
+        }
+        return payload.isEmpty() ? null : payload;
+    }
+
+    private String metricUnit(AgentOpsMetricResult result) {
+        if (result == null || result.getMetricCode() == null) {
+            return null;
+        }
+        String code = result.getMetricCode().toLowerCase(Locale.ROOT);
+        if (code.contains("time") || code.contains("latency")) {
+            return "ms";
+        }
+        if (code.contains("cost")) {
+            return "score";
+        }
+        return null;
+    }
+
+    private Object firstObject(Map<String, Object> values, Object fallback, String... keys) {
+        Object value = firstObject(values, keys);
+        return value == null ? fallback : value;
+    }
+
+    private Object firstObject(Map<String, Object> values, String... keys) {
+        if (values == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            if (key != null && values.containsKey(key) && values.get(key) != null) {
+                return values.get(key);
+            }
+        }
+        return null;
+    }
+
+    private String firstText(Map<String, Object> values, String key1, String key2, String key3, String fallback) {
+        Object value = firstObject(values, key1, key2, key3);
+        return value == null || value.toString().isBlank() ? fallback : value.toString();
+    }
+
+    private BigDecimal number(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(value.toString().replace(",", "").trim());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private String bestQuality(String current, String candidate) {
+        if (current == null || current.isBlank() || "unknown".equalsIgnoreCase(current)) {
+            return firstNonBlank(candidate, "unknown");
+        }
+        if ("high".equalsIgnoreCase(current) || "excellent".equalsIgnoreCase(current)) {
+            return current;
+        }
+        return firstNonBlank(candidate, current);
+    }
+
+    private String qualityFromStatus(String status) {
+        String normalized = normalize(status);
+        if (normalized.contains("pass") || normalized.contains("success") || normalized.contains("resolved")) {
+            return "high";
+        }
+        if (normalized.contains("warn") || normalized.contains("medium")) {
+            return "medium";
+        }
+        if (normalized.contains("fail") || normalized.contains("error") || normalized.contains("block")) {
+            return "low";
+        }
+        if (normalized.contains("no_data") || normalized.contains("missing")) {
+            return "missing";
+        }
+        return "unknown";
+    }
+
+    private Map<String, Object> safeMap(Json json) {
+        try {
+            return jsonService.toMap(json);
+        } catch (RuntimeException ignored) {
+            return Map.of();
+        }
+    }
+
+    private List<AgentOpsMetricResult> safeList(List<AgentOpsMetricResult> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private List<AgentOpsRunLineageEvent> safeListLineage(List<AgentOpsRunLineageEvent> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private String displayName(AgentOpsRawSignal signal, String fallback) {
+        return signal == null ? fallback : firstNonBlank(signal.getDisplayName(), signal.getCode(), fallback);
+    }
+
+    private String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String snakeToCamel(String value) {
+        if (value == null) {
+            return "";
+        }
+        String[] parts = value.toLowerCase(Locale.ROOT).split("[_-]+");
+        if (parts.length == 0) {
+            return value;
+        }
+        StringBuilder builder = new StringBuilder(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            if (!parts[i].isBlank()) {
+                builder.append(parts[i].substring(0, 1).toUpperCase(Locale.ROOT));
+                builder.append(parts[i].substring(1));
+            }
+        }
+        return builder.toString();
+    }
+
+    private int typeRank(String type) {
+        return "raw".equalsIgnoreCase(type) ? 0 : 1;
+    }
+
+    private final class MutableSignal {
+        private String code;
+        private String displayName;
+        private String signalType;
+        private Object value;
+        private BigDecimal numericValue;
+        private String unit;
+        private String source;
+        private String qualityStatus;
+        private String formula;
+        private final Set<String> metricCodes = new LinkedHashSet<>();
+        private final Map<String, Object> provenance = new LinkedHashMap<>();
+
+        private void addMetric(String metricCode) {
+            if (metricCode != null && !metricCode.isBlank()) {
+                metricCodes.add(metricCode);
+            }
+        }
+
+        private void addMetrics(Collection<String> metricCodes) {
+            if (metricCodes == null) {
+                return;
+            }
+            metricCodes.forEach(this::addMetric);
+        }
+
+        private RunInspectorResponse.SignalValueDto toDto(UUID runId, UUID scorecardId, OffsetDateTime fallbackTime) {
+            Map<String, Object> provenancePayload = new LinkedHashMap<>(provenance);
+            provenancePayload.putIfAbsent("runId", runId == null ? null : runId.toString());
+            if (scorecardId != null) {
+                provenancePayload.putIfAbsent("scorecardId", scorecardId.toString());
+            }
+            return RunInspectorResponse.SignalValueDto.builder()
+                    .code(code)
+                    .displayName(firstNonBlank(displayName, code))
+                    .signalType(firstNonBlank(signalType, "raw"))
+                    .value(value)
+                    .numericValue(numericValue)
+                    .unit(unit)
+                    .source(source)
+                    .observedAt(fallbackTime)
+                    .qualityStatus(firstNonBlank(qualityStatus, "unknown"))
+                    .usedMetricCodes(new ArrayList<>(metricCodes))
+                    .formula(formula)
+                    .provenance(provenancePayload)
+                    .build();
+        }
+    }
+}

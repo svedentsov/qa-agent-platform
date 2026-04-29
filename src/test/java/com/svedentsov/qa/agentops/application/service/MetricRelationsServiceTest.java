@@ -167,7 +167,7 @@ class MetricRelationsServiceTest {
         assertEquals("baseline_drift", response.selectedRelation().source().metricCode());
         assertEquals(BigDecimal.valueOf(-0.15), response.selectedRelation().target().scoreDelta());
         assertTrue(response.rules().stream()
-                .anyMatch(rule -> "drift_threatens_accuracy".equals(rule.code()) && rule.active()));
+                .anyMatch(rule -> "relation_baseline_drift__accuracy".equals(rule.code()) && rule.active()));
         assertFalse(response.recommendations().isEmpty());
     }
 

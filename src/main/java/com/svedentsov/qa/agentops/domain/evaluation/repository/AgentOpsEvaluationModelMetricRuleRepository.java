@@ -13,5 +13,7 @@ public interface AgentOpsEvaluationModelMetricRuleRepository extends ReactiveCru
 
     Flux<AgentOpsEvaluationModelMetricRule> findByModelVersionIdOrderBySortOrderAsc(UUID modelVersionId);
 
+    Flux<AgentOpsEvaluationModelMetricRule> findByMetricId(UUID metricId);
+
     Mono<Integer> deleteByModelVersionId(UUID modelVersionId);
 }

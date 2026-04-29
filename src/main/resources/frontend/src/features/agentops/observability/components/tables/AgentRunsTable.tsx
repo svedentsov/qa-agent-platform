@@ -1,4 +1,5 @@
 import React from 'react';
+import { Search } from 'lucide-react';
 import { AgentRunRowDto, RunsDrillDownFilter } from '../../types';
 import { formatCurrency, formatDateTime, formatDurationSec, formatNumber, formatPercent } from '../../utils/formatters';
 import { buildRunsFilterHints, matchesRunsDrillDownFilter } from '../../utils/runsFilter';
@@ -12,6 +13,7 @@ interface AgentRunsTableProps {
   filter?: RunsDrillDownFilter | null;
   onClearFilter?: () => void;
   onRetry?: () => void;
+  onInspectRun?: (run: AgentRunRowDto) => void;
 }
 
 type RunsSortKey =
@@ -48,6 +50,7 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
   filter,
   onClearFilter,
   onRetry,
+  onInspectRun,
 }) => {
   const [sortKey, setSortKey] = React.useState<RunsSortKey>('startedAt');
   const [sortDirection, setSortDirection] = React.useState<'asc' | 'desc'>('desc');
@@ -167,6 +170,7 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
             <th aria-sort={getAriaSort('verdict')}>{renderHeaderButton('Вердикт', 'verdict')}</th>
             <th aria-sort={getAriaSort('costUsd')}>{renderHeaderButton('Стоимость', 'costUsd')}</th>
             <th aria-sort={getAriaSort('baselineCostDeltaPercent')}>{renderHeaderButton('Δ к базовой стоимости', 'baselineCostDeltaPercent')}</th>
+            {onInspectRun ? <th>Диагностика</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -186,6 +190,14 @@ export const AgentRunsTable: React.FC<AgentRunsTableProps> = ({
               <td>{renderVerdict(run.verdict)}</td>
               <td>{formatCurrency(run.costUsd)}</td>
               <td>{renderDelta(run.baselineCostDeltaPercent)}</td>
+              {onInspectRun ? (
+                <td>
+                  <button type="button" className={styles.secondaryButton} onClick={() => onInspectRun(run)}>
+                    <Search size={14} />
+                    Инспектор
+                  </button>
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>

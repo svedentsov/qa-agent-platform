@@ -57,7 +57,6 @@ public class SourceHealthService {
     private static final int KPI_HISTORY_POINTS = 12;
     private static final long STALE_SIGNAL_SECONDS = 900L;
     private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
-    private static final BigDecimal DEFAULT_LINK_CONFIDENCE = BigDecimal.valueOf(0.75);
     private static final BigDecimal MISSING_RATE_WARNING = BigDecimal.valueOf(0.01);
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
@@ -431,10 +430,13 @@ public class SourceHealthService {
         result.put("source_health_score", snapshotHistory(buckets, values -> average(values.stream()
                 .map(AgentOpsSourceHealthSnapshot::getHealthScore)
                 .toList())));
-        result.put("evaluation_confidence", snapshotHistory(buckets, values -> average(values.stream()
-                .map(AgentOpsSourceHealthSnapshot::getHealthScore)
-                .map(score -> score == null ? null : score.multiply(averageLinkConfidence(metadata)))
-                .toList())));
+        result.put("evaluation_confidence", snapshotHistory(buckets, values -> {
+            BigDecimal linkConfidence = averageLinkConfidence(metadata);
+            return average(values.stream()
+                    .map(AgentOpsSourceHealthSnapshot::getHealthScore)
+                    .map(score -> score == null ? null : linkConfidence == null ? score : score.multiply(linkConfidence))
+                    .toList());
+        }));
         result.put("signal_freshness", snapshotHistory(buckets, values -> {
             long totalSignals = sumSignalsCount(values);
             long staleSignals = sumSnapshotDetail(values, "staleSignals").longValue();
@@ -753,10 +755,30 @@ public class SourceHealthService {
         AgentOpsSourceHealthSnapshot snapshot = snapshots.get(selectedSourceId);
         SourceMetadata sourceMetadata = metadata.sourceMetadata().getOrDefault(selectedSourceId, SourceMetadata.empty());
         String riskLevel = snapshot == null ? "unknown" : snapshot.getRiskLevel();
-        BigDecimal healthScore = snapshot == null ? BigDecimal.valueOf(75) : defaultNumber(snapshot.getHealthScore(), BigDecimal.valueOf(75));
+        BigDecimal healthScore = snapshot == null ? null : snapshot.getHealthScore();
+        List<String> domains = sourceMetadata.domains();
+        if (healthScore == null) {
+            String impactLevel = "unknown";
+            return SourceHealthResponse.SelectedSourceImpactDto.builder()
+                    .sourceId(selectedSource.getId())
+                    .sourceCode(selectedSource.getCode())
+                    .sourceName(selectedSource.getName())
+                    .riskLevel(riskLevel)
+                    .impactLevel(impactLevel)
+                    .currentConfidence(null)
+                    .degradedConfidence(null)
+                    .confidenceDelta(null)
+                    .affectedDomains(domains)
+                    .affectedAgents(affectedAgents(sourceMetadata.metricCodes(), metadata.agentResults(), impactLevel))
+                    .metricImpacts(List.of())
+                    .recommendedActions(recommendedActions(selectedSource, riskLevel, impactLevel, null))
+                    .explanation("Для источника нет актуального снимка здоровья, поэтому влияние не рассчитывается.")
+                    .build();
+        }
         BigDecimal degradationPenalty = degradationPenalty(riskLevel);
         List<SourceHealthResponse.MetricImpactDto> metricImpacts = sourceMetadata.metrics().stream()
                 .map(metric -> metricImpact(metric, healthScore, degradationPenalty))
+                .filter(Objects::nonNull)
                 .sorted(Comparator.comparing(SourceHealthResponse.MetricImpactDto::confidenceDrop, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
         BigDecimal currentConfidence = average(metricImpacts.stream()
@@ -773,7 +795,6 @@ public class SourceHealthService {
         }
         BigDecimal confidenceDelta = currentConfidence.subtract(degradedConfidence).max(BigDecimal.ZERO);
         String impactLevel = impactLevel(riskLevel, confidenceDelta);
-        List<String> domains = sourceMetadata.domains();
         return SourceHealthResponse.SelectedSourceImpactDto.builder()
                 .sourceId(selectedSource.getId())
                 .sourceCode(selectedSource.getCode())
@@ -784,7 +805,7 @@ public class SourceHealthService {
                 .degradedConfidence(scale(degradedConfidence))
                 .confidenceDelta(scale(confidenceDelta))
                 .affectedDomains(domains)
-                .affectedAgents(affectedAgents(domains, sourceMetadata.groupCodes(), sourceMetadata.metricCodes(), metadata.agentResults(), impactLevel))
+                .affectedAgents(affectedAgents(sourceMetadata.metricCodes(), metadata.agentResults(), impactLevel))
                 .metricImpacts(metricImpacts)
                 .recommendedActions(recommendedActions(selectedSource, riskLevel, impactLevel, confidenceDelta))
                 .explanation("Влияние рассчитывается по здоровью источника, доверию связей источник-метрика и доменам связанных метрик.")
@@ -796,7 +817,11 @@ public class SourceHealthService {
             BigDecimal healthScore,
             BigDecimal degradationPenalty
     ) {
-        BigDecimal linkConfidencePercent = clamp01(defaultNumber(metadata.linkConfidence(), DEFAULT_LINK_CONFIDENCE)).multiply(ONE_HUNDRED);
+        BigDecimal linkConfidence = clamp01(metadata.linkConfidence());
+        if (linkConfidence == null) {
+            return null;
+        }
+        BigDecimal linkConfidencePercent = linkConfidence.multiply(ONE_HUNDRED);
         BigDecimal currentReliability = healthScore.multiply(linkConfidencePercent).divide(ONE_HUNDRED, 6, RoundingMode.HALF_UP);
         BigDecimal degradedReliability = currentReliability.multiply(BigDecimal.ONE.subtract(degradationPenalty));
         BigDecimal confidenceDrop = currentReliability.subtract(degradedReliability).max(BigDecimal.ZERO);
@@ -817,8 +842,6 @@ public class SourceHealthService {
     }
 
     private List<SourceHealthResponse.AffectedAgentDto> affectedAgents(
-            List<String> domains,
-            List<String> groupCodes,
             List<String> metricCodes,
             List<AgentOpsMetricResult> agentResults,
             String defaultImpactLevel
@@ -835,27 +858,12 @@ public class SourceHealthService {
                         result.getAgentName(),
                         "свежий результат скоринга использует затронутую метрику " + result.getMetricCode()
                 ));
-        List<String> normalizedDomains = domains.stream().map(value -> value.toLowerCase(Locale.ROOT)).toList();
-        List<String> normalizedGroups = groupCodes.stream().map(value -> value.toLowerCase(Locale.ROOT)).toList();
-        if (containsAny(normalizedDomains, "security", "safety") || containsAny(normalizedGroups, "safety", "security")) {
-            agents.put("Агент триажа безопасности", "метрики безопасности зависят от этого источника");
-            agents.put("Агент оценки рисков", "оценка рисков использует затронутые сигналы безопасности");
-        }
-        if (containsAny(normalizedDomains, "compliance", "governance") || containsAny(normalizedGroups, "compliance", "traceability")) {
-            agents.put("Аудитор комплаенса", "метрики комплаенса и трассируемости зависят от этого источника");
-        }
-        if (containsAny(normalizedDomains, "reliability", "operations", "perf") || containsAny(normalizedGroups, "performance", "drift", "reproducibility")) {
-            agents.put("Агент операционного мониторинга", "операционные метрики качества зависят от этого источника");
-        }
-        if (agents.isEmpty()) {
-            agents.put("Агент качества оценок", "связанные метрики оценки зависят от этого источника");
-        }
         return agents.entrySet().stream()
                 .map(entry -> SourceHealthResponse.AffectedAgentDto.builder()
                         .agentName(entry.getKey())
                         .impactLevel(defaultImpactLevel)
                         .reason(entry.getValue())
-                        .inferred(!entry.getValue().startsWith("свежий результат скоринга"))
+                        .inferred(false)
                         .build())
                 .toList();
     }
@@ -1175,7 +1183,7 @@ public class SourceHealthService {
                 .count();
         long staleSignals = rawSignals.stream().filter(signal -> isStaleSignal(signal, now)).count();
         BigDecimal completeness = requiredSignals == 0 ? ONE_HUNDRED : percent(requiredPresent, requiredSignals);
-        BigDecimal freshness = rawSignals.isEmpty() ? BigDecimal.valueOf(60) : BigDecimal.valueOf(rawSignals.stream()
+        BigDecimal freshness = rawSignals.isEmpty() ? null : BigDecimal.valueOf(rawSignals.stream()
                 .map(AgentOpsRawSignal::getFreshnessSeconds)
                 .filter(Objects::nonNull)
                 .max(Long::compareTo)
@@ -1195,7 +1203,7 @@ public class SourceHealthService {
                 .map(AgentOpsRawSignal::getLastSeenAt)
                 .filter(Objects::nonNull)
                 .max(OffsetDateTime::compareTo)
-                .orElse(now);
+                .orElse(null);
         return AgentOpsSourceHealthSnapshot.builder()
                 .sourceId(source.getId())
                 .periodStart(now.minusHours(24))
@@ -1337,13 +1345,19 @@ public class SourceHealthService {
             if (snapshot == null) {
                 return;
             }
-            BigDecimal healthScore = defaultNumber(snapshot.getHealthScore(), BigDecimal.valueOf(75));
+            BigDecimal healthScore = snapshot.getHealthScore();
+            if (healthScore == null) {
+                return;
+            }
             if (sourceMetadata.metrics().isEmpty()) {
-                reliabilities.add(healthScore.multiply(DEFAULT_LINK_CONFIDENCE));
+                reliabilities.add(healthScore);
                 return;
             }
             sourceMetadata.metrics().stream()
-                    .map(metric -> healthScore.multiply(clamp01(defaultNumber(metric.linkConfidence(), DEFAULT_LINK_CONFIDENCE))))
+                    .map(MetricMetadata::linkConfidence)
+                    .map(this::clamp01)
+                    .filter(Objects::nonNull)
+                    .map(healthScore::multiply)
                     .forEach(reliabilities::add);
         });
         if (reliabilities.isEmpty()) {
@@ -1355,10 +1369,12 @@ public class SourceHealthService {
     private BigDecimal averageLinkConfidence(DashboardMetadata metadata) {
         List<BigDecimal> confidences = metadata.sourceMetadata().values().stream()
                 .flatMap(sourceMetadata -> sourceMetadata.metrics().stream())
-                .map(metric -> clamp01(defaultNumber(metric.linkConfidence(), DEFAULT_LINK_CONFIDENCE)))
+                .map(MetricMetadata::linkConfidence)
+                .map(this::clamp01)
+                .filter(Objects::nonNull)
                 .toList();
         if (confidences.isEmpty()) {
-            return DEFAULT_LINK_CONFIDENCE;
+            return null;
         }
         return average(confidences);
     }
@@ -1394,13 +1410,19 @@ public class SourceHealthService {
         if (snapshot == null) {
             return null;
         }
+        if (snapshot.getHealthScore() == null) {
+            return null;
+        }
         BigDecimal penalty = degradationPenalty(snapshot.getRiskLevel());
-        BigDecimal currentConfidence = metadata.metrics().isEmpty()
-                ? defaultNumber(snapshot.getHealthScore(), BigDecimal.valueOf(75))
-                : average(metadata.metrics().stream()
-                .map(metric -> defaultNumber(snapshot.getHealthScore(), BigDecimal.valueOf(75))
-                        .multiply(clamp01(defaultNumber(metric.linkConfidence(), DEFAULT_LINK_CONFIDENCE))))
-                .toList());
+        List<BigDecimal> metricReliabilities = metadata.metrics().stream()
+                .map(MetricMetadata::linkConfidence)
+                .map(this::clamp01)
+                .filter(Objects::nonNull)
+                .map(snapshot.getHealthScore()::multiply)
+                .toList();
+        BigDecimal currentConfidence = metricReliabilities.isEmpty()
+                ? snapshot.getHealthScore()
+                : average(metricReliabilities);
         return scale(currentConfidence.multiply(penalty));
     }
 
@@ -1550,14 +1572,16 @@ public class SourceHealthService {
     }
 
     private BigDecimal clamp01(BigDecimal value) {
-        BigDecimal safeValue = defaultNumber(value, DEFAULT_LINK_CONFIDENCE);
-        if (safeValue.compareTo(BigDecimal.ZERO) < 0) {
+        if (value == null) {
+            return null;
+        }
+        if (value.compareTo(BigDecimal.ZERO) < 0) {
             return BigDecimal.ZERO;
         }
-        if (safeValue.compareTo(BigDecimal.ONE) > 0) {
+        if (value.compareTo(BigDecimal.ONE) > 0) {
             return BigDecimal.ONE;
         }
-        return safeValue;
+        return value;
     }
 
     private BigDecimal defaultNumber(BigDecimal value, BigDecimal fallback) {
@@ -1578,15 +1602,6 @@ public class SourceHealthService {
 
     private String defaultString(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private boolean containsAny(List<String> values, String... expectedValues) {
-        for (String expectedValue : expectedValues) {
-            if (values.contains(expectedValue)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private String displayGroupName(AgentOpsMetricGroup group) {
@@ -1700,8 +1715,9 @@ public class SourceHealthService {
                                 .map(AgentOpsRawSignalMetricLink::getConfidence)
                                 .filter(Objects::nonNull)
                                 .max(BigDecimal::compareTo)
-                                .orElse(DEFAULT_LINK_CONFIDENCE)
-                                : confidenceOrDefault(directLink.getConfidence());
+                                .map(SourceMetadata::clampConfidence)
+                                .orElse(null)
+                                : clampConfidence(directLink.getConfidence());
                         List<String> domains = new ArrayList<>(jsonService.toStringList(metric.getDomains()));
                         AgentOpsMetricGroup group = groups.get(metric.getGroupId());
                         return new MetricMetadata(metric, group, confidence, domains);
@@ -1732,8 +1748,17 @@ public class SourceHealthService {
             );
         }
 
-        private static BigDecimal confidenceOrDefault(BigDecimal value) {
-            return value == null ? DEFAULT_LINK_CONFIDENCE : value;
+        private static BigDecimal clampConfidence(BigDecimal value) {
+            if (value == null) {
+                return null;
+            }
+            if (value.compareTo(BigDecimal.ZERO) < 0) {
+                return BigDecimal.ZERO;
+            }
+            if (value.compareTo(BigDecimal.ONE) > 0) {
+                return BigDecimal.ONE;
+            }
+            return value;
         }
 
         int metricCount() {

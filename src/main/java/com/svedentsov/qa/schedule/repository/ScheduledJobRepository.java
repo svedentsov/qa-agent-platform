@@ -11,7 +11,7 @@ public interface ScheduledJobRepository extends ReactiveCrudRepository<Scheduled
 
     Flux<ScheduledJob> findAllByEnabledTrueAndStatus(JobStatus status);
 
-    @Query("SELECT * FROM scheduled_jobs WHERE enabled = true AND status = 'PENDING' AND ( (trigger_type = 'ONE_TIME' AND execute_at <= CURRENT_TIMESTAMP) OR (trigger_type = 'INTERVAL' AND (last_execution_at IS NULL OR last_execution_at + (interval_ms * INTERVAL '1 millisecond') <= CURRENT_TIMESTAMP)) )")
+    @Query("SELECT * FROM scheduled_jobs WHERE enabled = true AND status <> 'RUNNING' AND next_execution_at IS NOT NULL AND next_execution_at <= CURRENT_TIMESTAMP")
     Flux<ScheduledJob> findAllDueJobs();
 
     Flux<ScheduledJob> findAllBy(Pageable pageable);

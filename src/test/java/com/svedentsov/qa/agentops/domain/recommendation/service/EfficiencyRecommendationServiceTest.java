@@ -37,8 +37,10 @@ class EfficiencyRecommendationServiceTest {
     }
 
     @Test
-    void shouldReturnStabilityRecommendationWhenMetricsAreHealthy() {
+    void shouldReturnNoRecommendationWhenMetricsAreHealthy() {
         AgentMetricsSummary summary = AgentMetricsSummary.builder()
+                .totalExecutions(100)
+                .successfulExecutions(99)
                 .failedExecutions(0)
                 .successRate(99.0)
                 .build();
@@ -54,7 +56,6 @@ class EfficiencyRecommendationServiceTest {
         List<CostPerformanceDashboardResponse.EfficiencyRecommendationDto> recommendations =
                 service.buildRecommendations(summary, current, previous);
 
-        assertFalse(recommendations.isEmpty());
-        assertTrue(recommendations.stream().anyMatch(r -> "STABILITY".equals(r.type())));
+        assertTrue(recommendations.isEmpty());
     }
 }

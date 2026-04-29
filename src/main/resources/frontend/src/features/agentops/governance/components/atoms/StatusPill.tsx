@@ -7,8 +7,12 @@ interface StatusPillProps {
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Активно',
+  accept: 'Принято',
+  accepted: 'Принято',
   completed: 'Завершен',
   open: 'Открыто',
+  success: 'Успешно',
+  successful: 'Успешно',
   pass: 'Пройдено',
   passed: 'Пройдено',
   published: 'Опубликовано',
@@ -18,6 +22,10 @@ const STATUS_LABELS: Record<string, string> = {
   update: 'Обновление',
   fail: 'Провалено',
   failed: 'Провалено',
+  failure: 'Ошибка',
+  error: 'Ошибка',
+  reject: 'Отклонено',
+  rejected: 'Отклонено',
   critical: 'Критично',
   blocked: 'Заблокировано',
   stale: 'Устарело',
@@ -37,13 +45,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getToneClass = (value: string): string => {
   const normalized = value.toLowerCase();
-  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('published') || normalized.includes('completed')) {
+  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('success') || normalized.includes('accept') || normalized.includes('published') || normalized.includes('completed')) {
     return styles.statusSuccess;
   }
   if (normalized.includes('draft') || normalized.includes('warn') || normalized.includes('update')) {
     return styles.statusWarning;
   }
-  if (normalized.includes('fail') || normalized.includes('critical') || normalized.includes('blocked') || normalized.includes('stale')) {
+  if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject') || normalized.includes('critical') || normalized.includes('blocked') || normalized.includes('stale')) {
     return styles.statusDanger;
   }
   return styles.statusNeutral;

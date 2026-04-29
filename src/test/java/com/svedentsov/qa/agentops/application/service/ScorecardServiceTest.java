@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.SignalQualityCheckResponse;
 import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMapper;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
@@ -31,8 +32,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +63,12 @@ class ScorecardServiceTest {
     @Mock
     private MetricValueCollectionService metricValueCollectionService;
 
+    @Mock
+    private RunLineagePersistenceService runLineagePersistenceService;
+
+    @Mock
+    private SignalQualityCheckService signalQualityCheckService;
+
     private ScorecardService service;
 
     @BeforeEach
@@ -80,7 +89,9 @@ class ScorecardServiceTest {
                         BigDecimal.valueOf(60),
                         BigDecimal.valueOf(40)
                 ),
-                new ScoringSettingsResolver(jsonService)
+                new ScoringSettingsResolver(jsonService),
+                runLineagePersistenceService,
+                signalQualityCheckService
         );
     }
 
@@ -102,6 +113,10 @@ class ScorecardServiceTest {
                 .build()));
         when(scoringRuleResolver.resolveGroupRules(versionId)).thenReturn(Mono.just(List.of()));
         when(scoringRuleResolver.resolve(versionId)).thenReturn(Mono.just(List.of(ScoringMetricRule.builder().metricCode("accuracy").build())));
+        when(signalQualityCheckService.checkBeforeMetricCalculation(eq(versionId), eq(request)))
+                .thenReturn(Mono.just(SignalQualityCheckResponse.builder()
+                        .metricCalculationStatus("allowed")
+                        .build()));
         when(metricValueCollectionService.collect(eq(versionId), any(), eq(request))).thenReturn(Mono.just(new MetricCollectionOutcome(
                 request.metricValues(),
                 Map.of("accuracy", new CollectedMetricValue(
@@ -142,6 +157,7 @@ class ScorecardServiceTest {
             return Mono.just(scorecard);
         });
         when(metricResultRepository.saveAll(any(Iterable.class))).thenAnswer(invocation -> Flux.fromIterable(invocation.getArgument(0)));
+        when(runLineagePersistenceService.persistScorecardLineage(any(), any(), any())).thenReturn(Mono.empty());
 
         var response = service.calculateAndSave(versionId, request).block();
 
@@ -153,5 +169,37 @@ class ScorecardServiceTest {
         verify(scorecardRepository).save(captor.capture());
         assertEquals(versionId, captor.getValue().getModelVersionId());
         assertEquals("support-agent", captor.getValue().getAgentName());
+    }
+
+    @Test
+    void shouldBlockMetricCollectionWhenSignalQualityFails() {
+        UUID versionId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        ScorecardCalculationRequest request = ScorecardCalculationRequest.builder()
+                .runId(runId)
+                .agentName("support-agent")
+                .metricValues(Map.of("accuracy", BigDecimal.valueOf(0.90)))
+                .build();
+        SignalQualityCheckResponse blockedCheck = SignalQualityCheckResponse.builder()
+                .id(UUID.randomUUID())
+                .metricCalculationStatus("blocked")
+                .build();
+
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .version("1.0.0")
+                .build()));
+        when(scoringRuleResolver.resolveGroupRules(versionId)).thenReturn(Mono.just(List.of()));
+        when(scoringRuleResolver.resolve(versionId)).thenReturn(Mono.just(List.of(ScoringMetricRule.builder().metricCode("accuracy").build())));
+        when(signalQualityCheckService.checkBeforeMetricCalculation(eq(versionId), eq(request))).thenReturn(Mono.just(blockedCheck));
+        when(signalQualityCheckService.isBlocked(blockedCheck)).thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> service.calculateAndSave(versionId, request).block()
+        );
+
+        assertEquals("Metric calculation blocked by signal quality check " + blockedCheck.id(), exception.getMessage());
+        verify(metricValueCollectionService, never()).collect(eq(versionId), any(), eq(request));
     }
 }

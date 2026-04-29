@@ -104,8 +104,8 @@ graph TD
 
 1. **Клонируйте репозиторий:**
    ```bash
-   git clone https://github.com/svedentsov/rag-ollama-service.git
-   cd rag-ollama-service
+   git clone https://github.com/svedentsov/qa-agent-platform.git
+   cd qa-agent-platform
    ```
 
 2. **Запустите всю инфраструктуру:**

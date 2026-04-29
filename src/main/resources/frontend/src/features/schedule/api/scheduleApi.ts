@@ -3,7 +3,8 @@ import {
   ScheduledJobResponse,
   JobExecutionResponse,
   CreateScheduledJobRequest,
-  JobStatsResponse
+  JobStatsResponse,
+  SchedulePreviewResponse
 } from '../types/schedule.types';
 
 const BASE_URL = '/schedule';
@@ -34,6 +35,16 @@ export const getJob = async (id: number): Promise<ScheduledJobResponse> => {
 
 export const createJob = async (data: CreateScheduledJobRequest): Promise<ScheduledJobResponse> => {
   const response = await api.post(BASE_URL, data);
+  return response.data;
+};
+
+export const validateJob = async (data: CreateScheduledJobRequest, previewCount = 5): Promise<SchedulePreviewResponse> => {
+  const response = await api.post(`${BASE_URL}/validate?previewCount=${previewCount}`, data);
+  return response.data;
+};
+
+export const previewJob = async (data: CreateScheduledJobRequest, previewCount = 5): Promise<SchedulePreviewResponse> => {
+  const response = await api.post(`${BASE_URL}/preview?previewCount=${previewCount}`, data);
   return response.data;
 };
 

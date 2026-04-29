@@ -9,7 +9,7 @@ import java.util.Map;
 
 @Schema(description = "DTO для запроса на анализ и оптимизацию ресурсов")
 public record ResourceAllocationRequest(
-        @Schema(description = "Имя сервиса/деплоймента для анализа", requiredMode = Schema.RequiredMode.REQUIRED, example = "rag-ollama-service")
+        @Schema(description = "Имя сервиса/деплоймента для анализа", requiredMode = Schema.RequiredMode.REQUIRED, example = "qa-agent-platform")
         @NotBlank
         String serviceName,
 

@@ -10,6 +10,8 @@ export interface ScheduledJobResponse {
     cronExpression: string | null;
     intervalMs: number | null;
     executeAt: string | null;
+    timeZone: string | null;
+    nextExecutionAt: string | null;
     handlerClass: string;
     parameters: string | null;
     status: JobStatus;
@@ -40,6 +42,7 @@ export interface CreateScheduledJobRequest {
     cronExpression: string | null;
     intervalMs: number | null;
     executeAt: string | null;
+    timeZone: string | null;
     handlerClass: string;
     parameters: string | null;
     maxRetries: number | null;
@@ -53,4 +56,43 @@ export interface JobStatsResponse {
     runningJobs: number;
     completedToday: number;
     failedToday: number;
+}
+
+export interface FieldValidationError {
+    field: string;
+    code: string;
+    message: string;
+}
+
+export interface ScheduleWarning {
+    code: string;
+    severity: string;
+    message: string;
+}
+
+export interface ScheduledRunPreview {
+    ordinal: number;
+    scheduledAt: string;
+    localDateTime: string;
+}
+
+export interface ExecutionEstimate {
+    estimatedDurationMs: number | null;
+    maxDurationMs: number | null;
+}
+
+export interface ReliabilityPreview {
+    maxRetries: number | null;
+    timeoutMs: number | null;
+    enabled: boolean;
+}
+
+export interface SchedulePreviewResponse {
+    valid: boolean;
+    timeZone: string;
+    errors: FieldValidationError[];
+    warnings: ScheduleWarning[];
+    nextRuns: ScheduledRunPreview[];
+    executionEstimate: ExecutionEstimate;
+    reliability: ReliabilityPreview;
 }

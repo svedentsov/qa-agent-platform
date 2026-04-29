@@ -1,18 +1,26 @@
 import React, { useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { AgentEvaluationWorkspace } from '../components/organisms/AgentEvaluationWorkspace';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
-import {
-  useAgentEvaluationOverview,
-  useAgentOpsRecommendations,
-  useEvaluationModels,
-} from '../hooks/useAgentOpsGovernanceQueries';
+import { useAgentMetricsDashboard, useEvaluationModels } from '../hooks/useAgentOpsGovernanceQueries';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
+const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
+const endOfDayIso = (value: string): string | undefined => (value ? `${value}T23:59:59.999Z` : undefined);
+const isDateRangeValid = (startDate: string, endDate: string): boolean => !startDate || !endDate || startDate <= endDate;
+const previousRange = (startDate: string, endDate: string): { compareStart?: string; compareEnd?: string } => {
+  if (!startDate || !endDate || !isDateRangeValid(startDate, endDate)) {
+    return {};
+  }
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T23:59:59.999Z`);
+  const rangeMs = Math.max(24 * 60 * 60 * 1000, end.getTime() - start.getTime());
+  const compareEnd = new Date(start.getTime() - 1);
+  const compareStart = new Date(compareEnd.getTime() - rangeMs);
+  return { compareStart: compareStart.toISOString(), compareEnd: compareEnd.toISOString() };
+};
 
 const optionalUuid = (value: string): string | undefined => {
   const trimmed = value.trim();
@@ -20,7 +28,6 @@ const optionalUuid = (value: string): string | undefined => {
 };
 
 export const AgentEvaluationPage: React.FC = () => {
-  const queryClient = useQueryClient();
   const [projectId, setProjectId] = useState('');
   const [modelVersionId, setModelVersionId] = useState('');
   const [agentName, setAgentName] = useState('');
@@ -28,50 +35,44 @@ export const AgentEvaluationPage: React.FC = () => {
   const [agentLevel, setAgentLevel] = useState('');
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(50);
+  const [startDate, setStartDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 7);
+    return toDateInput(date);
+  });
+  const [endDate, setEndDate] = useState(() => toDateInput(new Date()));
   const effectiveProjectId = optionalUuid(projectId);
   const isProjectIdValid = !projectId.trim() || Boolean(effectiveProjectId);
+  const dateRangeValid = isDateRangeValid(startDate, endDate);
   const modelsQuery = useEvaluationModels(effectiveProjectId);
 
-  const overviewParams = useMemo(
-    () => ({
-      projectId: effectiveProjectId,
-      modelVersionId,
-      verdict,
-      agentLevel,
-      offset,
-      limit,
-    }),
-    [agentLevel, effectiveProjectId, limit, modelVersionId, offset, verdict]
-  );
-  const recommendationParams = useMemo(
-    () => ({
-      projectId: effectiveProjectId,
-      agentName,
-      status: 'open',
-      limit: 10,
-    }),
-    [agentName, effectiveProjectId]
-  );
-  const overviewQuery = useAgentEvaluationOverview(overviewParams);
-  const recommendationsQuery = useAgentOpsRecommendations(recommendationParams);
-  const recommendationStatusMutation = useMutation({
-    mutationFn: (payload: { recommendationId: string; status: 'in_progress' | 'done' | 'dismissed' }) =>
-      agentOpsGovernanceApi.updateRecommendationStatus(payload.recommendationId, {
-        status: payload.status,
-        updatedBy: 'frontend',
-      }),
-    onSuccess: async () => {
-      toast.success('Статус рекомендации обновлен');
-      await queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'recommendations'] });
+  const dashboardParams = useMemo(
+    () => {
+      const periodCompare = dateRangeValid ? previousRange(startDate, endDate) : {};
+      return {
+        projectId: effectiveProjectId,
+        modelVersionId,
+        start: dateRangeValid ? startOfDayIso(startDate) : undefined,
+        end: dateRangeValid ? endOfDayIso(endDate) : undefined,
+        compareStart: periodCompare.compareStart,
+        compareEnd: periodCompare.compareEnd,
+        verdict,
+        agentLevel,
+        agentName,
+        offset,
+        limit,
+      };
     },
-  });
+    [agentLevel, agentName, dateRangeValid, effectiveProjectId, endDate, limit, modelVersionId, offset, startDate, verdict]
+  );
+  const dashboardQuery = useAgentMetricsDashboard(dashboardParams);
 
   return (
     <AgentOpsGovernanceTemplate
-      title="Оценка агентов"
-      subtitle="Производственный обзор баллов, вердиктов и открытых действий по AI-агентам."
+      title="Метрики агентов"
+      subtitle="Сводка производительности, качества, рисков и действий по AI-агентам."
     >
-      <FilterBar isRefreshing={overviewQuery.isFetching} onRefresh={() => void overviewQuery.refetch()}>
+      <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
         <label className={styles.filterControl}>
           UUID проекта
           <input
@@ -106,13 +107,43 @@ export const AgentEvaluationPage: React.FC = () => {
           </select>
         </label>
         <label className={styles.filterControl}>
-          Агент для рекомендаций
+          Агент
           <input
             className={styles.input}
             value={agentName}
-            onChange={(event) => setAgentName(event.target.value)}
+            onChange={(event) => {
+              setAgentName(event.target.value);
+              setOffset(0);
+            }}
             placeholder="agent-name"
           />
+        </label>
+        <label className={styles.filterControl}>
+          Начало
+          <input
+            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+            type="date"
+            value={startDate}
+            onChange={(event) => {
+              setStartDate(event.target.value);
+              setOffset(0);
+            }}
+            aria-invalid={!dateRangeValid}
+          />
+        </label>
+        <label className={styles.filterControl}>
+          Конец
+          <input
+            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+            type="date"
+            value={endDate}
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setOffset(0);
+            }}
+            aria-invalid={!dateRangeValid}
+          />
+          {!dateRangeValid ? <span className={styles.fieldHintError}>Дата окончания должна быть не раньше даты начала</span> : null}
         </label>
         <label className={styles.filterControl}>
           Вердикт
@@ -153,14 +184,10 @@ export const AgentEvaluationPage: React.FC = () => {
       </FilterBar>
 
       <AgentEvaluationWorkspace
-        overview={overviewQuery.data}
-        recommendations={recommendationsQuery.data ?? []}
-        isLoading={overviewQuery.isLoading}
-        errorMessage={overviewQuery.error instanceof Error ? overviewQuery.error.message : null}
+        dashboard={dashboardQuery.data}
+        isLoading={dashboardQuery.isLoading}
+        errorMessage={!dateRangeValid ? 'Дата окончания должна быть не раньше даты начала' : dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}
         onPageChange={setOffset}
-        onRecommendationStatusChange={(recommendation, status) =>
-          recommendationStatusMutation.mutate({ recommendationId: recommendation.id, status })
-        }
       />
     </AgentOpsGovernanceTemplate>
   );

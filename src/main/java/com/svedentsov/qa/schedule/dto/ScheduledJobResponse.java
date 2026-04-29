@@ -13,6 +13,8 @@ public record ScheduledJobResponse(
         String cronExpression,
         Long intervalMs,
         Instant executeAt,
+        String timeZone,
+        Instant nextExecutionAt,
         String handlerClass,
         String parameters,
         JobStatus status,

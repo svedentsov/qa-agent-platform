@@ -8,6 +8,7 @@ interface StatusPillProps {
 const STATUS_LABELS: Record<string, string> = {
   success: 'Успешно',
   succeeded: 'Успешно',
+  accept: 'Принято',
   accepted: 'Принято',
   ok: 'ОК',
   partial: 'Частично',
@@ -15,7 +16,9 @@ const STATUS_LABELS: Record<string, string> = {
   warn: 'Предупреждение',
   fail: 'Провалено',
   failed: 'Провалено',
+  failure: 'Ошибка',
   error: 'Ошибка',
+  reject: 'Отклонено',
   rejected: 'Отклонено',
   pass: 'Пройдено',
   blocked: 'Заблокировано',
@@ -26,7 +29,7 @@ const getToneClass = (value: string): string => {
   if (normalized.includes('success') || normalized.includes('accept') || normalized.includes('ok')) {
     return styles.statusSuccess;
   }
-  if (normalized.includes('partial') || normalized.includes('warning')) {
+  if (normalized.includes('partial') || normalized.includes('warning') || normalized.includes('warn')) {
     return styles.statusWarning;
   }
   if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject')) {

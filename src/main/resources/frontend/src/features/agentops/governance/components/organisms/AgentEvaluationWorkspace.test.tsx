@@ -1,16 +1,53 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AgentEvaluationOverviewResponse, RecommendationResponse } from '../../types';
+import { AgentMetricsDashboardResponse } from '../../types';
 import { AgentEvaluationWorkspace } from './AgentEvaluationWorkspace';
 
-const overview: AgentEvaluationOverviewResponse = {
-  summary: {
-    totalAgents: 4,
-    passCount: 2,
-    warnCount: 1,
-    failCount: 1,
-    blockedCount: 0,
+const dashboard: AgentMetricsDashboardResponse = {
+  headerMeta: {
+    generatedAt: '2026-04-24T10:00:00.000Z',
+    baselineFound: true,
+    dataFreshness: 'scorecard_runtime',
   },
+  kpis: [
+    {
+      key: 'overall_score',
+      title: 'Итоговый балл',
+      value: 82.4,
+      formattedValue: '82.4',
+      delta: -3.1,
+      deltaDirection: 'degraded',
+      severity: 'warning',
+      sourceMetricCode: 'overall_score',
+    },
+    {
+      key: 'success_rate',
+      title: 'Успешность',
+      value: 92.1,
+      formattedValue: '92.1%',
+      unit: '%',
+      delta: 4.7,
+      deltaUnit: '%',
+      deltaDirection: 'improved',
+      severity: 'good',
+      sourceMetricCode: 'success_rate',
+    },
+  ],
+  levelSummaries: [
+    {
+      agentLevel: 'L3',
+      score: 76,
+      status: 'warning',
+      scoreDelta: -2,
+      successRate: 86,
+      reliability: 90,
+      safety: 97,
+      p95LatencySec: 1.8,
+      failures: 2,
+      hardGateViolations: 0,
+      agentCount: 3,
+    },
+  ],
   agents: [
     {
       scorecardId: 'score-1',
@@ -19,74 +56,124 @@ const overview: AgentEvaluationOverviewResponse = {
       agentLevel: 'L3',
       score: 91.2,
       verdict: 'PASS',
+      scoreTrend: [{ timestamp: '2026-04-24T10:00:00.000Z', value: 91.2 }],
+      costUsd: 12.5,
+      p95LatencySec: 2.3,
+      failures: 0,
+      hardGateViolation: false,
+      lastRunId: 'run-1',
+      lastRunAt: '2026-04-24T10:00:00.000Z',
       lastCalculatedAt: '2026-04-24T10:00:00.000Z',
     },
+  ],
+  topRisks: [
     {
-      scorecardId: 'score-2',
-      projectId: 'project-1',
-      agentName: 'content-agent',
-      agentLevel: 'L2',
-      score: 58.4,
-      verdict: 'FAIL',
-      lastCalculatedAt: '2026-04-24T09:00:00.000Z',
+      title: 'Рост p95 задержки для уровня L3',
+      description: 'Текущее значение: 2.3 сек, базовая линия: 1.8 сек, изменение: 0.5 сек.',
+      severity: 'high',
+      entityType: 'level',
+      entityId: 'L3',
+      agentLevel: 'L3',
+      metricCode: 'p95_latency_sec',
+      currentValue: 2.3,
+      baselineValue: 1.8,
+      delta: 0.5,
     },
   ],
-};
-
-const recommendations: RecommendationResponse[] = [
-  {
-    id: 'rec-1',
-    priority: 'HIGH',
-    title: 'Улучшить покрытие тестами',
-    description: 'Добавить сценарии на граничные ответы.',
-    status: 'open',
-    createdAt: '2026-04-24T10:00:00.000Z',
-    updatedAt: '2026-04-24T10:00:00.000Z',
+  degradingMetrics: [
+    {
+      metricCode: 'p95_latency_sec',
+      metricName: 'p95 задержка',
+      scope: 'level',
+      agentLevel: 'L3',
+      currentValue: 2.3,
+      baselineValue: 1.8,
+      delta: 0.5,
+      deltaDirection: 'up',
+      severity: 'high',
+      unit: 's',
+    },
+  ],
+  recommendedActions: [
+    {
+      code: 'analyze_slow_paths',
+      title: 'Разобрать медленные маршруты оркестрации',
+      description: 'Проверьте самые медленные запуски.',
+      priority: 'high',
+      agentLevel: 'L3',
+      metricCode: 'p95_latency_sec',
+    },
+  ],
+  hardGateSummary: {
+    totalViolations: 1,
+    delta: 1,
+    violatingAgents: ['support-agent'],
+    violatingMetrics: ['policy'],
+    highestSeverity: 'high',
+    items: [
+      {
+        scorecardId: 'score-1',
+        agentName: 'support-agent',
+        agentLevel: 'L3',
+        metricCode: 'policy',
+        metricName: 'Соответствие политике',
+        reason: 'ниже порога',
+        severity: 'high',
+      },
+    ],
   },
-];
+  pageMeta: {
+    offset: 0,
+    limit: 50,
+    returned: 1,
+    total: 1,
+    hasMore: false,
+  },
+};
 
 describe('AgentEvaluationWorkspace', () => {
   afterEach(cleanup);
 
-  it('renders summary, agent rows and recommendations', () => {
-    render(<AgentEvaluationWorkspace overview={overview} recommendations={recommendations} />);
+  it('renders dashboard kpis, levels, agent rows and recommended actions', () => {
+    render(<AgentEvaluationWorkspace dashboard={dashboard} />);
 
-    expect(screen.getByText('50.0%')).toBeTruthy();
+    expect(screen.getByText('82.4')).toBeTruthy();
     expect(screen.getByText('support-agent')).toBeTruthy();
-    expect(screen.getByText('content-agent')).toBeTruthy();
-    expect(screen.getByText('Улучшить покрытие тестами')).toBeTruthy();
+    expect(screen.getAllByText('L3').length).toBeGreaterThan(0);
+    expect(screen.getByText('Рост p95 задержки для уровня L3')).toBeTruthy();
+    expect(screen.getByText('Разобрать медленные маршруты оркестрации')).toBeTruthy();
   });
 
-  it('renders empty recommendation state', () => {
-    render(<AgentEvaluationWorkspace overview={overview} recommendations={[]} />);
-
-    expect(screen.getByText('Для выбранных агентов нет открытых рекомендаций.')).toBeTruthy();
-  });
-
-  it('renders empty agent state without broken pagination range', () => {
+  it('renders empty states without broken pagination range', () => {
     render(
       <AgentEvaluationWorkspace
-        overview={{
-          summary: {
-            totalAgents: 0,
-            passCount: 0,
-            warnCount: 0,
-            failCount: 0,
-            blockedCount: 0,
-          },
+        dashboard={{
+          ...dashboard,
           agents: [],
+          topRisks: [],
+          degradingMetrics: [],
+          recommendedActions: [],
+          hardGateSummary: {
+            totalViolations: 0,
+            delta: null,
+            violatingAgents: [],
+            violatingMetrics: [],
+            highestSeverity: 'none',
+            items: [],
+          },
           pageMeta: {
             offset: 0,
             limit: 50,
             returned: 0,
+            total: 0,
             hasMore: false,
           },
         }}
-        recommendations={[]}
       />
     );
 
-    expect(screen.getByText('Нет рассчитанных оценок для выбранных фильтров.')).toBeTruthy();
-    expect(screen.getByText('0-0')).toBeTruthy();
+    expect(screen.getByText('Нет данных по агентам для выбранных фильтров.')).toBeTruthy();
+    expect(screen.getByText('Нет фактических ухудшений относительно базовой линии.')).toBeTruthy();
+    expect(screen.getByText('0-0 из 0')).toBeTruthy();
   });
 });

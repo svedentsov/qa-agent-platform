@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -205,6 +206,37 @@ class RawSignalRegistryServiceTest {
                     assertTrue(response.warnings().stream().anyMatch(warning -> event.getTitle().equals(warning.title())));
                     assertTrue(response.warnings().stream().anyMatch(warning -> warning.title() != null && warning.title().contains("доля пропусков")));
                     assertEquals(1, response.events().size());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldReturnNullSourceWhenSignalSourceIsMissing() {
+        UUID missingSourceId = UUID.randomUUID();
+        AgentOpsRawSignal orphanSignal = signal(
+                "orphan_signal",
+                "Orphan Signal",
+                "runtime",
+                missingSourceId,
+                true,
+                "attention",
+                BigDecimal.ZERO,
+                List.of("Reliability")
+        );
+
+        when(rawSignalRepository.findById(orphanSignal.getId())).thenReturn(Mono.just(orphanSignal));
+        when(sourceRepository.findById(missingSourceId)).thenReturn(Mono.empty());
+        when(rawSignalMetricLinkRepository.findBySignalId(orphanSignal.getId())).thenReturn(Flux.empty());
+        when(qualityEventRepository.findEvents(eq(missingSourceId), eq(false), eq(100))).thenReturn(Flux.empty());
+        when(metricGroupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(any(), any(), isNull(), anyInt())).thenReturn(Flux.empty());
+        when(auditService.getAuditEvents(eq("raw_signal"), eq(orphanSignal.getId()), eq(50))).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getSignalDetail(orphanSignal.getId()))
+                .assertNext(response -> {
+                    assertEquals("orphan_signal", response.signal().code());
+                    assertNull(response.signal().source());
+                    assertNull(response.source());
                 })
                 .verifyComplete();
     }

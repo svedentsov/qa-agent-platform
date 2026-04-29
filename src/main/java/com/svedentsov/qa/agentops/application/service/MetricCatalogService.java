@@ -300,9 +300,9 @@ public class MetricCatalogService {
                             .collectList();
                     var historyMono = auditService.getAuditEvents("metric_definition", metric.getId(), 10)
                             .collectList();
-                    Mono<List<Map<String, Object>>> scenariosMono = scenarioRepository.findByMetricId(metric.getId())
+                    Mono<List<AgentOpsMetricScenario>> scenariosMono = scenarioRepository.findByMetricId(metric.getId())
                             .collectList()
-                            .map(scenarios -> mapScenarios(scenarios, metric));
+                            .defaultIfEmpty(List.of());
                     Mono<List<MetricDetailResponse.MetricSourceLinkDto>> sourcesMono = sourceLinkRepository.findByMetricId(metric.getId())
                             .collectList()
                             .flatMap(this::mapSourceLinks);
@@ -323,7 +323,7 @@ public class MetricCatalogService {
                                 return MetricDetailResponse.builder()
                                         .metric(mapMetric(metric, groups))
                                         .group(mapGroup(groups.get(metric.getGroupId()), null))
-                                        .scenarios(detailParts.getT3())
+                                        .scenarios(mapScenarios(detailParts.getT3(), recentResults, metric))
                                         .sources(detailParts.getT4())
                                         .domains(detailParts.getT5())
                                         .profiles(detailParts.getT6())
@@ -659,7 +659,7 @@ public class MetricCatalogService {
                 .tags(jsonService.toStringList(metric.getTags()))
                 .domains(jsonService.toStringList(metric.getDomains()))
                 .profiles(jsonService.toStringList(metric.getProfiles()))
-                .examples(jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.of()))
+                .examples(metricExamples(metric))
                 .sourceConfidence(metric.getSourceConfidence())
                 .lastMeasuredAt(metric.getLastMeasuredAt())
                 .changedBy(metric.getChangedBy())
@@ -683,9 +683,27 @@ public class MetricCatalogService {
         return metric.isActive() ? "active" : "archived";
     }
 
-    private List<Map<String, Object>> mapScenarios(List<AgentOpsMetricScenario> scenarios, AgentOpsMetricDefinition metric) {
+    private List<Map<String, Object>> metricExamples(AgentOpsMetricDefinition metric) {
+        return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of()).stream()
+                .filter(example -> !isGeneratedSeedExample(example))
+                .toList();
+    }
+
+    private boolean isGeneratedSeedExample(Map<String, Object> example) {
+        if (example == null || example.isEmpty()) {
+            return false;
+        }
+        Object request = example.get("request");
+        return request != null && request.toString().startsWith("Sample evaluation request for ");
+    }
+
+    private List<Map<String, Object>> mapScenarios(
+            List<AgentOpsMetricScenario> scenarios,
+            List<AgentOpsMetricResult> recentResults,
+            AgentOpsMetricDefinition metric
+    ) {
         if (scenarios == null || scenarios.isEmpty()) {
-            return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.of());
+            return mapRuntimeScenarios(recentResults, metric);
         }
         return scenarios.stream()
                 .sorted(Comparator.comparingInt(AgentOpsMetricScenario::getSortOrder)
@@ -700,6 +718,54 @@ public class MetricCatalogService {
                     payload.put("expectedOutput", jsonService.toMap(scenario.getExpectedOutput()));
                     payload.put("sampleScore", scenario.getSampleScore());
                     payload.put("sortOrder", scenario.getSortOrder());
+                    return payload;
+                })
+                .toList();
+    }
+
+    private List<Map<String, Object>> mapRuntimeScenarios(List<AgentOpsMetricResult> recentResults, AgentOpsMetricDefinition metric) {
+        if (recentResults == null || recentResults.isEmpty()) {
+            return List.of();
+        }
+        return recentResults.stream()
+                .filter(result -> result.getId() != null)
+                .sorted(Comparator.comparing(AgentOpsMetricResult::getCalculatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(10)
+                .map(result -> {
+                    Map<String, Object> input = new LinkedHashMap<>();
+                    input.put("scorecardId", result.getScorecardId());
+                    input.put("modelVersionId", result.getModelVersionId());
+                    input.put("projectId", result.getProjectId());
+                    input.put("agentName", result.getAgentName());
+                    input.put("collectorType", result.getCollectorType());
+                    input.put("periodStart", result.getPeriodStart());
+                    input.put("periodEnd", result.getPeriodEnd());
+                    input.put("provenance", jsonService.toMap(result.getProvenance()));
+
+                    Map<String, Object> output = new LinkedHashMap<>();
+                    output.put("metricCode", result.getMetricCode());
+                    output.put("metricName", result.getMetricName());
+                    output.put("groupCode", result.getGroupCode());
+                    output.put("rawValue", result.getRawValue());
+                    output.put("normalizedScore", result.getNormalizedScore());
+                    output.put("contribution", result.getContribution());
+                    output.put("status", result.getStatus());
+                    output.put("hardGate", result.isHardGate());
+                    output.put("missingDataReason", result.getMissingDataReason());
+
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("id", result.getId());
+                    payload.put("code", "metric_result_" + result.getId());
+                    String metricName = defaultString(result.getMetricName(), defaultString(metric.getName(), metric.getCode()));
+                    payload.put("name", "Фактический расчет " + metricName);
+                    payload.put("description", "Сценарий построен из сохраненного результата расчета метрики.");
+                    payload.put("inputExample", input);
+                    payload.put("expectedOutput", output);
+                    payload.put("sampleScore", result.getNormalizedScore());
+                    payload.put("observedScore", result.getNormalizedScore());
+                    payload.put("source", "agentops_metric_results");
+                    payload.put("observedAt", result.getCalculatedAt());
+                    payload.put("sortOrder", 0);
                     return payload;
                 })
                 .toList();

@@ -1,0 +1,357 @@
+package com.svedentsov.qa.agentops.application.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agentops.api.dto.response.MetricRiskDashboardResponse;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricGroup;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricGroupRepository;
+import com.svedentsov.qa.agentops.domain.metricrelations.entity.AgentOpsMetricRelation;
+import com.svedentsov.qa.agentops.domain.metricrelations.repository.AgentOpsMetricRelationRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.MetricRiskDashboardReadRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.MetricRiskDashboardReadRepository.MetricResultRow;
+import com.svedentsov.qa.agentops.domain.metrics.repository.MetricRiskDashboardReadRepository.SourceSignalRow;
+import io.r2dbc.postgresql.codec.Json;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class MetricRiskDashboardServiceTest {
+
+    private static final Instant START = Instant.parse("2026-04-15T00:00:00Z");
+    private static final Instant END = Instant.parse("2026-04-22T00:00:00Z");
+    private static final Instant COMPARE_START = Instant.parse("2026-04-08T00:00:00Z");
+    private static final Instant COMPARE_END = Instant.parse("2026-04-15T00:00:00Z");
+
+    @Mock
+    private AgentOpsMetricDefinitionRepository metricDefinitionRepository;
+
+    @Mock
+    private AgentOpsMetricGroupRepository groupRepository;
+
+    @Mock
+    private AgentOpsMetricRelationRepository relationRepository;
+
+    @Mock
+    private MetricRiskDashboardReadRepository readRepository;
+
+    private AgentOpsJsonService jsonService;
+    private MetricRiskDashboardService service;
+
+    @BeforeEach
+    void setUp() {
+        jsonService = new AgentOpsJsonService(new ObjectMapper());
+        service = new MetricRiskDashboardService(
+                metricDefinitionRepository,
+                groupRepository,
+                relationRepository,
+                readRepository,
+                jsonService
+        );
+    }
+
+    @Test
+    void shouldBuildRiskDashboardFromMetricResultsSignalsAndBaseline() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(groupId);
+        AgentOpsMetricDefinition relatedMetric = relatedMetric(groupId, "citation_coverage", "Покрытие цитатами");
+        AgentOpsMetricGroup group = AgentOpsMetricGroup.builder()
+                .id(groupId)
+                .code("quality")
+                .name("Quality")
+                .displayNameRu("Качество")
+                .build();
+        AgentOpsMetricRelation relation = AgentOpsMetricRelation.builder()
+                .id(UUID.randomUUID())
+                .sourceMetricId(relatedMetric.getId())
+                .targetMetricId(metric.getId())
+                .relationType("quality")
+                .influenceType("negative")
+                .strength(new BigDecimal("0.9"))
+                .critical(true)
+                .active(true)
+                .build();
+
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric, relatedMetric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group));
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.just(relation));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                eq("support"),
+                eq("L3"),
+                eq("enterprise_faq"),
+                eq("production"),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "WARN", 0.12, 0.25, -3.0, "2026-04-21T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Способы оплаты", "PASS", 0.08, 0.25, -1.0, "2026-04-20T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "Аналитик", "L3", "account_management", "Account Management", "Профиль клиента", "PASS", 0.04, 0.25, 0.5, "2026-04-19T10:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                eq("support"),
+                eq("L3"),
+                eq("enterprise_faq"),
+                eq("production"),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.04, 0.25, 0.0, "2026-04-14T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "Аналитик", "L3", "account_management", "Account Management", "Профиль клиента", "PASS", 0.03, 0.25, 0.0, "2026-04-13T10:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("citation_coverage"),
+                eq(projectId),
+                eq(modelVersionId),
+                eq("support"),
+                eq("L3"),
+                eq("enterprise_faq"),
+                eq("production"),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.72, 0.15, 2.0, "2026-04-21T10:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("citation_coverage"),
+                eq(projectId),
+                eq(modelVersionId),
+                eq("support"),
+                eq("L3"),
+                eq("enterprise_faq"),
+                eq("production"),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.80, 0.15, 2.0, "2026-04-14T10:00:00Z")
+        ));
+        when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.just(sourceSignal("hallucination_rate")));
+
+        StepVerifier.create(service.getDashboard(
+                        "Hallucination-Risk",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        "support",
+                        "L3",
+                        "enterprise_faq",
+                        "production",
+                        2
+                ))
+                .assertNext(response -> {
+                    assertEquals("hallucination_risk", response.headerMeta().metricCode());
+                    assertTrue(response.headerMeta().baselineFound());
+                    assertEquals("metric_results_signals", response.headerMeta().dataFreshness());
+                    assertEquals("Качество", response.summary().groupName());
+                    assertEquals("warning", response.status());
+                    assertEquals(0, response.summary().currentValue().compareTo(new BigDecimal("0.08")));
+                    assertEquals("+4.5%", response.summary().formattedDelta());
+                    assertEquals("degraded", response.summary().deltaDirection());
+                    assertEquals(0, response.thresholds().target().compareTo(new BigDecimal("0.05")));
+                    assertTrue(response.hardGate().passed());
+                    assertEquals(3, response.trend().size());
+                    assertFalse(response.distribution().buckets().isEmpty());
+                    assertEquals("Клиентский бот", response.agentBreakdown().getFirst().name());
+                    assertEquals("Enterprise FAQ", response.scenarioPackageBreakdown().getFirst().name());
+                    assertEquals(1, response.baselineComparison().size());
+                    assertEquals(2, response.latestRuns().size());
+                    assertEquals("warning", response.latestRuns().getFirst().status());
+                    assertEquals("Частично неподтвержденные данные", response.latestRuns().getFirst().comment());
+                    assertEquals(1, response.sourceSignals().size());
+                    assertEquals("hallucination_rate", response.sourceSignals().getFirst().code());
+                    assertEquals("25%", response.scoreContribution().formattedWeightPercent());
+                    assertEquals("citation_coverage", response.relatedMetrics().getFirst().metricCode());
+                    assertEquals("degraded", response.relatedMetrics().getFirst().deltaDirection());
+                    assertFalse(response.anomalies().isEmpty());
+                    assertFalse(response.recommendedActions().isEmpty());
+                    assertEquals(2, response.pageMeta().returnedLatestRuns());
+                    assertEquals(3, response.pageMeta().totalMetricResults());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldUsePreviousPeriodFallbackAndReturnNoDataWhenMetricResultsAreEmpty() {
+        UUID groupId = UUID.randomUUID();
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric(groupId)));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.empty());
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.empty());
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(any(), any(), any(), any(), any(), any(), any(), any(), any(), eq(10_000)))
+                .thenReturn(Flux.empty());
+        when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "hallucination_risk",
+                        null,
+                        null,
+                        START,
+                        END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        20
+                ))
+                .assertNext(response -> {
+                    assertFalse(response.headerMeta().baselineFound());
+                    assertEquals(COMPARE_START, response.headerMeta().compareStart());
+                    assertEquals(START, response.headerMeta().compareEnd());
+                    assertEquals("empty", response.headerMeta().dataFreshness());
+                    assertEquals("no_data", response.status());
+                    assertTrue(response.latestRuns().isEmpty());
+                    assertEquals(0, response.pageMeta().totalMetricResults());
+                })
+                .verifyComplete();
+    }
+
+    private AgentOpsMetricDefinition metric(UUID groupId) {
+        return AgentOpsMetricDefinition.builder()
+                .id(UUID.randomUUID())
+                .code("hallucination_risk")
+                .name("Риск галлюцинаций")
+                .description("Доля неподтвержденных или фактически ошибочных утверждений.")
+                .whatMeasures("Неподтвержденные утверждения в ответах агента.")
+                .groupId(groupId)
+                .unit("ratio")
+                .valueType("decimal")
+                .direction("lower_is_better")
+                .defaultAggregation("average")
+                .sourceType("evaluation")
+                .signalSource("LLM-судья, fact-check, RAG grounding")
+                .formula("unsupported_claims / total_claims")
+                .formulaConfig(jsonService.toJson(Map.of("expression", "unsupported_claims / total_claims")))
+                .normalization("min_max_inverse")
+                .passThreshold(new BigDecimal("0.05"))
+                .warnThreshold(new BigDecimal("0.10"))
+                .failThreshold(new BigDecimal("0.15"))
+                .defaultHardGate(true)
+                .owner("ml-quality@example.com")
+                .profiles(jsonService.toJson(List.of("support", "finance")))
+                .build();
+    }
+
+    private AgentOpsMetricDefinition relatedMetric(UUID groupId, String code, String name) {
+        return AgentOpsMetricDefinition.builder()
+                .id(UUID.randomUUID())
+                .code(code)
+                .name(name)
+                .groupId(groupId)
+                .unit("ratio")
+                .valueType("decimal")
+                .direction("higher_is_better")
+                .defaultAggregation("average")
+                .sourceType("rag")
+                .passThreshold(new BigDecimal("0.80"))
+                .warnThreshold(new BigDecimal("0.60"))
+                .failThreshold(new BigDecimal("0.40"))
+                .build();
+    }
+
+    private MetricResultRow metricRow(
+            UUID projectId,
+            UUID modelVersionId,
+            String agentName,
+            String agentLevel,
+            String scenarioPackageCode,
+            String scenarioPackageName,
+            String scenarioName,
+            String status,
+            double rawValue,
+            double weightPercent,
+            double contribution,
+            String startedAt
+    ) {
+        OffsetDateTime timestamp = OffsetDateTime.parse(startedAt);
+        return new MetricResultRow(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                modelVersionId,
+                projectId,
+                UUID.randomUUID(),
+                agentName,
+                agentLevel,
+                "hallucination_risk",
+                "Риск галлюцинаций",
+                "quality",
+                "Качество",
+                BigDecimal.valueOf(rawValue),
+                BigDecimal.valueOf(100 - rawValue * 100),
+                BigDecimal.valueOf(weightPercent),
+                BigDecimal.valueOf(contribution),
+                status,
+                false,
+                "evaluation",
+                new BigDecimal("0.95"),
+                null,
+                Json.of("{\"comment\":\"Частично неподтвержденные данные\"}"),
+                timestamp.minusHours(1),
+                timestamp,
+                timestamp.plusMinutes(5),
+                timestamp,
+                status,
+                "production",
+                scenarioPackageCode,
+                scenarioPackageName,
+                scenarioName,
+                Json.of("{}"),
+                Json.of("{}")
+        );
+    }
+
+    private SourceSignalRow sourceSignal(String code) {
+        return new SourceSignalRow(
+                UUID.randomUUID(),
+                code,
+                "Hallucination Rate",
+                "metric",
+                "fact_checker",
+                "Fact Checker",
+                "evaluation",
+                "ml-quality@example.com",
+                "primary",
+                new BigDecimal("0.98"),
+                "healthy",
+                300L,
+                new BigDecimal("0.01"),
+                OffsetDateTime.parse("2026-04-22T10:00:00Z")
+        );
+    }
+}

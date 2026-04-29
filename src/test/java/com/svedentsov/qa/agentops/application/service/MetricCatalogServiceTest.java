@@ -17,6 +17,7 @@ import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetric
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricScenarioRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricSourceLinkRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.sourcehealth.entity.AgentOpsSignalSource;
 import com.svedentsov.qa.agentops.domain.sourcehealth.repository.AgentOpsSignalSourceRepository;
@@ -31,7 +32,9 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -129,6 +132,27 @@ class MetricCatalogServiceTest {
                     assertEquals(1, catalog.pageMeta().returned());
                     assertEquals(1, catalog.pageMeta().total());
                     assertTrue(catalog.facets().statuses().stream().anyMatch(facet -> "active".equals(facet.value())));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldFilterGeneratedSeedExamplesFromMetricResponse() {
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(UUID.randomUUID(), groupId, "accuracy", true);
+        metric.setExamples(Json.of("""
+                [
+                  {"request":"Sample evaluation request for accuracy","score":0.9},
+                  {"request":"Проверить ответ на реальном наборе","score":0.84}
+                ]
+                """));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(metric));
+
+        StepVerifier.create(service.searchMetrics(null, null, null, null, null, null, null, 0, 25, "name"))
+                .assertNext(catalog -> {
+                    assertEquals(1, catalog.items().getFirst().examples().size());
+                    assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().getFirst().get("request"));
                 })
                 .verifyComplete();
     }
@@ -284,6 +308,54 @@ class MetricCatalogServiceTest {
                     assertEquals("support", detail.domains().getFirst().code());
                     assertEquals("release-readiness", detail.profiles().getFirst().code());
                     assertEquals(BigDecimal.valueOf(0.9), detail.thresholdProfiles().getFirst().passThreshold());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldBuildMetricDetailScenariosFromPersistedMetricResults() {
+        UUID groupId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        when(groupRepository.findAll()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findById(metricId)).thenReturn(Mono.just(metric(metricId, groupId, "accuracy", true)));
+        when(metricResultRepository.findRecentByMetricCode("accuracy", 14)).thenReturn(Flux.just(AgentOpsMetricResult.builder()
+                .id(resultId)
+                .scorecardId(scorecardId)
+                .metricCode("accuracy")
+                .metricName("Accuracy")
+                .groupCode("quality")
+                .rawValue(BigDecimal.valueOf(0.91))
+                .normalizedScore(BigDecimal.valueOf(0.91))
+                .contribution(BigDecimal.valueOf(0.27))
+                .status("PASS")
+                .hardGate(true)
+                .collectorType("scorecard")
+                .provenance(Json.of("{\"rawSignalCode\":\"answer_correctness\"}"))
+                .calculatedAt(OffsetDateTime.parse("2026-04-28T10:15:30Z"))
+                .build()));
+        when(auditService.getAuditEvents("metric_definition", metricId, 10)).thenReturn(Flux.empty());
+        when(scenarioRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(sourceLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(domainLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(profileLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(thresholdProfileRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getMetricDetail(metricId))
+                .assertNext(detail -> {
+                    assertEquals(1, detail.scenarios().size());
+                    Map<String, Object> scenario = detail.scenarios().getFirst();
+                    assertEquals(resultId, scenario.get("id"));
+                    assertEquals("agentops_metric_results", scenario.get("source"));
+                    assertEquals(BigDecimal.valueOf(0.91), scenario.get("observedScore"));
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> input = (Map<String, Object>) scenario.get("inputExample");
+                    assertEquals(scorecardId, input.get("scorecardId"));
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> output = (Map<String, Object>) scenario.get("expectedOutput");
+                    assertEquals("accuracy", output.get("metricCode"));
+                    assertEquals(BigDecimal.valueOf(0.91), output.get("rawValue"));
                 })
                 .verifyComplete();
     }

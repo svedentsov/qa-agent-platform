@@ -8,6 +8,9 @@ interface ScoreBadgeProps {
 const SCORE_LABELS: Record<string, string> = {
   pass: 'Пройдено',
   passed: 'Пройдено',
+  accept: 'Принято',
+  accepted: 'Принято',
+  success: 'Успешно',
   valid: 'Валидно',
   invalid: 'Невалидно',
   published: 'Опубликовано',
@@ -18,6 +21,10 @@ const SCORE_LABELS: Record<string, string> = {
   medium: 'Средний',
   fail: 'Провалено',
   failed: 'Провалено',
+  failure: 'Ошибка',
+  error: 'Ошибка',
+  reject: 'Отклонено',
+  rejected: 'Отклонено',
   blocked: 'Заблокировано',
   critical: 'Критично',
   high: 'Высокий',
@@ -26,13 +33,13 @@ const SCORE_LABELS: Record<string, string> = {
 
 const getToneClass = (value: string): string => {
   const normalized = value.toLowerCase();
-  if (normalized.includes('pass') || normalized.includes('valid') || normalized.includes('published') || normalized.includes('low')) {
+  if (normalized.includes('pass') || normalized.includes('accept') || normalized.includes('success') || normalized.includes('valid') || normalized.includes('published') || normalized.includes('low')) {
     return styles.scoreGood;
   }
   if (normalized.includes('warn') || normalized.includes('draft') || normalized.includes('medium')) {
     return styles.scoreWarn;
   }
-  if (normalized.includes('fail') || normalized.includes('block') || normalized.includes('critical') || normalized.includes('high')) {
+  if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject') || normalized.includes('block') || normalized.includes('critical') || normalized.includes('high')) {
     return styles.scoreDanger;
   }
   return styles.scoreNeutral;

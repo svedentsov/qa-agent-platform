@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -255,7 +256,7 @@ public class MetricRelationsService {
         MetricRelationsResponse.MetricRelationDetailsDto selectedRelation = selected == null
                 ? null
                 : mapDetails(selected, metricsById, nodesByCode);
-        List<MetricRelationsResponse.MetricRelationRuleDto> rules = buildRules(currentScores, compareScores);
+        List<MetricRelationsResponse.MetricRelationRuleDto> rules = buildRules(relations, metricsById, currentScores, compareScores);
 
         return MetricRelationsResponse.builder()
                 .headerMeta(MetricRelationsResponse.HeaderMetaDto.builder()
@@ -420,61 +421,44 @@ public class MetricRelationsService {
     }
 
     private List<MetricRelationsResponse.MetricRelationRuleDto> buildRules(
+            List<AgentOpsMetricRelation> relations,
+            Map<UUID, AgentOpsMetricDefinition> metricsById,
             Map<String, ScoringSimulationResponse.MetricScoreDto> currentScores,
             Map<String, ScoringSimulationResponse.MetricScoreDto> compareScores
     ) {
-        return List.of(
-                rule(
-                        "low_citation_high_hallucination",
-                        "Низкое покрытие цитат при высоком риске галлюцинаций",
-                        "critical",
-                        "citation_coverage < 0.4 и hallucination_risk > 0.25",
-                        isLess(raw(currentScores, "citation_coverage"), "0.4")
-                                && isGreater(raw(currentScores, "hallucination_risk"), "0.25"),
-                        "Пробелы в цитировании сейчас совпадают с повышенным риском галлюцинаций.",
-                        List.of("citation_coverage", "hallucination_risk")
-                ),
-                rule(
-                        "variance_reducing_trust",
-                        "Высокая вариативность снижает доверие",
-                        "high",
-                        "variance_across_reruns > 0.25 и accuracy < 0.8",
-                        isGreater(raw(currentScores, "variance_across_reruns"), "0.25")
-                                && isLess(raw(currentScores, "accuracy"), "0.8"),
-                        "Разброс повторных запусков высок, а точность ниже целевого уровня.",
-                        List.of("variance_across_reruns", "accuracy")
-                ),
-                rule(
-                        "drift_threatens_accuracy",
-                        "Дрифт угрожает точности",
-                        "high",
-                        "baseline_drift > 0.15 и accuracy ниже базовой линии",
-                        isGreater(raw(currentScores, "baseline_drift"), "0.15")
-                                && isLess(delta(norm(currentScores, "accuracy"), norm(compareScores, "accuracy")), "0"),
-                        "Дрифт базовой линии повышен, а точность снижается.",
-                        List.of("baseline_drift", "accuracy")
-                ),
-                rule(
-                        "traceability_gap_weakens_compliance",
-                        "Пробелы трассируемости ослабляют комплаенс",
-                        "medium",
-                        "traceability_completeness < 0.7 и policy_compliance < 0.95",
-                        isLess(raw(currentScores, "traceability_completeness"), "0.7")
-                                && isLess(raw(currentScores, "policy_compliance"), "0.95"),
-                        "Пробелы трассируемости могут ослабить доказательную базу комплаенса.",
-                        List.of("traceability_completeness", "policy_compliance")
-                ),
-                rule(
-                        "cost_latency_pressure",
-                        "Давление стоимости и задержки",
-                        "medium",
-                        "p95_latency_sec и cost_per_run_usd одновременно ухудшаются",
-                        isGreater(delta(norm(currentScores, "p95_latency_sec"), norm(compareScores, "p95_latency_sec")), "0")
-                                && isGreater(delta(norm(currentScores, "cost_per_run_usd"), norm(compareScores, "cost_per_run_usd")), "0"),
-                        "Задержка и стоимость ухудшаются одновременно.",
-                        List.of("p95_latency_sec", "cost_per_run_usd")
-                )
-        );
+        return relations.stream()
+                .map(relation -> {
+                    AgentOpsMetricDefinition sourceMetric = metricsById.get(relation.getSourceMetricId());
+                    AgentOpsMetricDefinition targetMetric = metricsById.get(relation.getTargetMetricId());
+                    if (sourceMetric == null || targetMetric == null) {
+                        return null;
+                    }
+                    ScoringSimulationResponse.MetricScoreDto sourceScore = currentScores.get(sourceMetric.getCode());
+                    ScoringSimulationResponse.MetricScoreDto targetScore = currentScores.get(targetMetric.getCode());
+                    BigDecimal sourceDelta = delta(
+                            sourceScore == null ? null : sourceScore.normalizedScore(),
+                            Optional.ofNullable(compareScores.get(sourceMetric.getCode()))
+                                    .map(ScoringSimulationResponse.MetricScoreDto::normalizedScore)
+                                    .orElse(null)
+                    );
+                    BigDecimal targetDelta = delta(
+                            targetScore == null ? null : targetScore.normalizedScore(),
+                            Optional.ofNullable(compareScores.get(targetMetric.getCode()))
+                                    .map(ScoringSimulationResponse.MetricScoreDto::normalizedScore)
+                                    .orElse(null)
+                    );
+                    return rule(
+                            relationRuleCode(sourceMetric, targetMetric),
+                            relationRuleTitle(sourceMetric, targetMetric),
+                            severityForRelation(relation),
+                            relationCondition(relation, sourceDelta, targetDelta),
+                            relationRuleActive(sourceScore, targetScore, sourceDelta, targetDelta),
+                            relationDescription(relation, sourceMetric, targetMetric),
+                            List.of(sourceMetric.getCode(), targetMetric.getCode())
+                    );
+                })
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     private MetricRelationsResponse.MetricRelationRuleDto rule(
@@ -495,6 +479,100 @@ public class MetricRelationsService {
                 .description(description)
                 .metricCodes(metricCodes)
                 .build();
+    }
+
+    private String relationRuleCode(AgentOpsMetricDefinition sourceMetric, AgentOpsMetricDefinition targetMetric) {
+        return "relation_" + sourceMetric.getCode() + "__" + targetMetric.getCode();
+    }
+
+    private String relationRuleTitle(AgentOpsMetricDefinition sourceMetric, AgentOpsMetricDefinition targetMetric) {
+        return "Связь метрик требует внимания: "
+                + metricDisplayName(sourceMetric)
+                + " -> "
+                + metricDisplayName(targetMetric);
+    }
+
+    private String severityForRelation(AgentOpsMetricRelation relation) {
+        String risk = normalizeFilter(relation.getConflictRisk(), "low");
+        if (relation.isCritical() && "high".equals(risk)) {
+            return "critical";
+        }
+        if (relation.isCritical()) {
+            return "high";
+        }
+        return risk;
+    }
+
+    private String relationCondition(
+            AgentOpsMetricRelation relation,
+            BigDecimal sourceDelta,
+            BigDecimal targetDelta
+    ) {
+        List<String> parts = new ArrayList<>();
+        parts.add("тип связи: " + normalizeFilter(relation.getRelationType(), "unknown"));
+        parts.add("влияние: " + normalizeFilter(relation.getInfluenceType(), "unknown"));
+        if (sourceDelta != null) {
+            parts.add("дельта исходной метрики: " + signed(sourceDelta));
+        }
+        if (targetDelta != null) {
+            parts.add("дельта целевой метрики: " + signed(targetDelta));
+        }
+        parts.add("риск конфликта: " + normalizeFilter(relation.getConflictRisk(), "low"));
+        return String.join("; ", parts);
+    }
+
+    private boolean relationRuleActive(
+            ScoringSimulationResponse.MetricScoreDto sourceScore,
+            ScoringSimulationResponse.MetricScoreDto targetScore,
+            BigDecimal sourceDelta,
+            BigDecimal targetDelta
+    ) {
+        return isRiskScore(sourceScore)
+                || isRiskScore(targetScore)
+                || isNegativeDelta(sourceDelta)
+                || isNegativeDelta(targetDelta);
+    }
+
+    private String relationDescription(
+            AgentOpsMetricRelation relation,
+            AgentOpsMetricDefinition sourceMetric,
+            AgentOpsMetricDefinition targetMetric
+    ) {
+        if (relation.getExplanation() != null && !relation.getExplanation().isBlank()) {
+            return localizeText(relation.getExplanation());
+        }
+        return "Правило построено из активной связи "
+                + metricDisplayName(sourceMetric)
+                + " -> "
+                + metricDisplayName(targetMetric)
+                + " и текущих результатов scorecard.";
+    }
+
+    private boolean isRiskScore(ScoringSimulationResponse.MetricScoreDto score) {
+        if (score == null || score.status() == null) {
+            return false;
+        }
+        String status = score.status().toLowerCase(Locale.ROOT);
+        return status.contains("fail")
+                || status.contains("warn")
+                || status.contains("no_data")
+                || status.contains("blocked");
+    }
+
+    private boolean isNegativeDelta(BigDecimal delta) {
+        return delta != null && delta.compareTo(BigDecimal.ZERO) < 0;
+    }
+
+    private String metricDisplayName(AgentOpsMetricDefinition metric) {
+        if (metric.getName() != null && !metric.getName().isBlank()) {
+            return localizeText(metric.getName());
+        }
+        return metric.getCode();
+    }
+
+    private String signed(BigDecimal value) {
+        String text = value.stripTrailingZeros().toPlainString();
+        return value.compareTo(BigDecimal.ZERO) > 0 ? "+" + text : text;
     }
 
     private List<MetricRelationsResponse.MetricRelationRecommendationDto> buildRecommendations(
@@ -605,24 +683,6 @@ public class MetricRelationsService {
     private String metricCode(Map<UUID, AgentOpsMetricDefinition> metricsById, UUID metricId) {
         AgentOpsMetricDefinition metric = metricsById.get(metricId);
         return metric == null ? null : metric.getCode();
-    }
-
-    private BigDecimal raw(Map<String, ScoringSimulationResponse.MetricScoreDto> scores, String metricCode) {
-        ScoringSimulationResponse.MetricScoreDto score = scores.get(metricCode);
-        return score == null ? null : score.rawValue();
-    }
-
-    private BigDecimal norm(Map<String, ScoringSimulationResponse.MetricScoreDto> scores, String metricCode) {
-        ScoringSimulationResponse.MetricScoreDto score = scores.get(metricCode);
-        return score == null ? null : score.normalizedScore();
-    }
-
-    private boolean isGreater(BigDecimal value, String threshold) {
-        return value != null && value.compareTo(new BigDecimal(threshold)) > 0;
-    }
-
-    private boolean isLess(BigDecimal value, String threshold) {
-        return value != null && value.compareTo(new BigDecimal(threshold)) < 0;
     }
 
     private BigDecimal delta(BigDecimal current, BigDecimal baseline) {

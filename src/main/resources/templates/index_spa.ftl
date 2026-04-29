@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=chat-ux-20260425-flat-toolbar">
-        <script type="module" defer src="/assets/main.js?v=chat-ux-20260425-flat-toolbar"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=signal-quality-tabs-20260429">
+        <script type="module" defer src="/assets/main.js?v=signal-quality-tabs-20260429"></script>
     </#if>
 </head>
 <body>

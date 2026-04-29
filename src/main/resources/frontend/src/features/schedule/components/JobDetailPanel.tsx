@@ -1,5 +1,5 @@
 import React from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Play } from 'lucide-react';
 import { 
@@ -38,9 +38,14 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     onClose, 
     onRefresh 
 }) => {
+    const queryClient = useQueryClient();
+
     const executeMutation = useMutation({
         mutationFn: () => api.executeJob(job.id),
-        onSuccess: () => {
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            await queryClient.invalidateQueries({ queryKey: ['scheduleExecutions', job.id] });
             toast.success('Задача запущена');
             onRefresh();
         },
@@ -51,7 +56,9 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
 
     const enableMutation = useMutation({
         mutationFn: () => job.enabled ? api.disableJob(job.id) : api.enableJob(job.id),
-        onSuccess: () => {
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
             toast.success(job.enabled ? 'Задача отключена' : 'Задача включена');
             onRefresh();
         },
@@ -62,7 +69,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
 
     const formatDate = (dateStr: string | null) => {
         if (!dateStr) return '-';
-        return new Date(dateStr).toLocaleString();
+        return new Date(dateStr).toLocaleString('ru-RU');
     };
 
     const formatDuration = (ms: number | null) => {
@@ -119,6 +126,14 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <span className={styles.infoValue}>{formatDate(job.executeAt)}</span>
                             </div>
                         )}
+                        <div className={styles.infoRow}>
+                            <span className={styles.infoLabel}>Часовой пояс</span>
+                            <span className={styles.infoValue}>{job.timeZone || 'Europe/Moscow'}</span>
+                        </div>
+                        <div className={styles.infoRow}>
+                            <span className={styles.infoLabel}>Следующий запуск</span>
+                            <span className={styles.infoValue}>{formatDate(job.nextExecutionAt)}</span>
+                        </div>
                         <div className={styles.infoRow}>
                             <span className={styles.infoLabel}>Обработчик</span>
                             <span className={styles.infoValue}>{job.handlerClass}</span>

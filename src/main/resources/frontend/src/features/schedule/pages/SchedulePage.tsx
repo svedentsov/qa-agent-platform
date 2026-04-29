@@ -145,6 +145,7 @@ export const SchedulePage: React.FC = () => {
                                     <th>Название</th>
                                     <th>Триггер</th>
                                     <th>Статус</th>
+                                    <th>Следующий запуск</th>
                                     <th>Последний запуск</th>
                                     <th>Действия</th>
                                 </tr>
@@ -165,8 +166,13 @@ export const SchedulePage: React.FC = () => {
                                         <td>{getTriggerBadge(job.triggerType)}</td>
                                         <td>{getStatusBadge(job.status)}</td>
                                         <td>
+                                            {job.nextExecutionAt
+                                                ? new Date(job.nextExecutionAt).toLocaleString('ru-RU')
+                                                : '-'}
+                                        </td>
+                                        <td>
                                             {job.lastExecutionAt 
-                                                ? new Date(job.lastExecutionAt).toLocaleString() 
+                                                ? new Date(job.lastExecutionAt).toLocaleString('ru-RU')
                                                 : '-'}
                                         </td>
                                         <td>

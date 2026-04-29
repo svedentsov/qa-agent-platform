@@ -2,14 +2,13 @@ package com.svedentsov.qa.schedule.service;
 
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
+import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
 import com.svedentsov.qa.schedule.model.JobStatus;
-import com.svedentsov.qa.schedule.model.CronExpressionValidator;
-import com.svedentsov.qa.schedule.model.JobHandlerValidator;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
-import com.svedentsov.qa.schedule.model.ValidationResult;
+import com.svedentsov.qa.schedule.model.ScheduleValidationException;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
 import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import org.springframework.data.domain.Pageable;
@@ -25,67 +24,54 @@ public class ScheduleService {
     private final ScheduledJobRepository scheduledJobRepository;
     private final JobExecutionRepository jobExecutionRepository;
     private final JobExecutor jobExecutor;
-    private final CronExpressionValidator cronValidator;
-    private final JobHandlerValidator handlerValidator;
+    private final ScheduleValidationService validationService;
+    private final ScheduleCalculationService calculationService;
 
     public ScheduleService(ScheduledJobRepository scheduledJobRepository,
                            JobExecutionRepository jobExecutionRepository,
                            JobExecutor jobExecutor,
-                           CronExpressionValidator cronValidator,
-                           JobHandlerValidator handlerValidator) {
+                           ScheduleValidationService validationService,
+                           ScheduleCalculationService calculationService) {
         this.scheduledJobRepository = scheduledJobRepository;
         this.jobExecutionRepository = jobExecutionRepository;
         this.jobExecutor = jobExecutor;
-        this.cronValidator = cronValidator;
-        this.handlerValidator = handlerValidator;
+        this.validationService = validationService;
+        this.calculationService = calculationService;
     }
 
     public Mono<ScheduledJob> createJob(CreateScheduledJobRequest request) {
-        return validateCreateRequest(request)
-                .then(Mono.fromCallable(() -> {
+        return Mono.fromCallable(() -> validationService.validateAndPreview(request, 5))
+                .flatMap(preview -> {
+                    if (!preview.valid()) {
+                        return Mono.error(new ScheduleValidationException(preview));
+                    }
+                    Instant now = Instant.now();
                     ScheduledJob job = new ScheduledJob();
                     job.setName(request.name());
                     job.setDescription(request.description());
                     job.setTriggerType(request.triggerType());
                     job.setCronExpression(request.cronExpression());
                     job.setIntervalMs(request.intervalMs());
-                    job.setExecuteAt(request.executeAt() != null ? Instant.parse(request.executeAt()) : null);
+                    job.setExecuteAt(request.executeAt() != null
+                            ? calculationService.parseExecuteAt(request.executeAt(), calculationService.resolveZone(preview.timeZone()))
+                            : null);
+                    job.setTimeZone(preview.timeZone());
+                    job.setNextExecutionAt(preview.nextRuns().isEmpty() ? null : preview.nextRuns().getFirst().scheduledAt());
                     job.setHandlerClass(request.handlerClass());
                     job.setParameters(request.parameters());
                     job.setMaxRetries(request.maxRetries());
                     job.setTimeoutMs(request.timeoutMs());
                     job.setEnabled(request.enabled());
                     job.setStatus(JobStatus.PENDING);
-                    job.setCreatedAt(Instant.now());
-                    job.setUpdatedAt(Instant.now());
+                    job.setCreatedAt(now);
+                    job.setUpdatedAt(now);
                     job.setRetryCount(0L);
-                    return job;
-                }))
-                .flatMap(scheduledJobRepository::save);
+                    return scheduledJobRepository.save(job);
+                });
     }
 
-    private Mono<Void> validateCreateRequest(CreateScheduledJobRequest request) {
-        ValidationResult handlerValidation = handlerValidator.validate(request.handlerClass());
-        if (!handlerValidation.isValid()) {
-            return Mono.error(new IllegalArgumentException(handlerValidation.getErrorMessage()));
-        }
-
-        if (JobTriggerType.CRON.equals(request.triggerType())) {
-            ValidationResult cronValidation = cronValidator.validate(request.cronExpression());
-            if (!cronValidation.isValid()) {
-                return Mono.error(new IllegalArgumentException(cronValidation.getErrorMessage()));
-            }
-        }
-
-        if (JobTriggerType.INTERVAL.equals(request.triggerType()) && (request.intervalMs() == null || request.intervalMs() <= 0)) {
-            return Mono.error(new IllegalArgumentException("Interval must be > 0 milliseconds"));
-        }
-
-        if (JobTriggerType.ONE_TIME.equals(request.triggerType()) && request.executeAt() == null) {
-            return Mono.error(new IllegalArgumentException("ExecuteAt timestamp required for one-time job"));
-        }
-
-        return Mono.empty();
+    public Mono<SchedulePreviewResponse> validateJob(CreateScheduledJobRequest request, int previewCount) {
+        return Mono.fromCallable(() -> validationService.validateAndPreview(request, previewCount));
     }
 
     public Flux<ScheduledJob> findAllJobs(Pageable pageable) {
@@ -107,6 +93,11 @@ public class ScheduleService {
     public Mono<ScheduledJob> enableJob(Long id) {
         return scheduledJobRepository.findById(id)
                 .doOnNext(job -> job.setEnabled(true))
+                .doOnNext(job -> {
+                    if (job.getNextExecutionAt() == null) {
+                        job.setNextExecutionAt(calculationService.nextExecutionAfter(job, Instant.now()));
+                    }
+                })
                 .doOnNext(job -> job.setUpdatedAt(Instant.now()))
                 .flatMap(scheduledJobRepository::save);
     }
@@ -120,7 +111,7 @@ public class ScheduleService {
 
     public Mono<JobExecution> triggerJob(Long id) {
         return scheduledJobRepository.findById(id)
-                .flatMap(this::executeJob)
+                .flatMap(job -> executeJob(job, false))
                 .flatMap(scheduledJobRepository::save)
                 .thenMany(jobExecutionRepository.findAllByScheduledJobId(id))
                 .takeLast(1)
@@ -129,7 +120,7 @@ public class ScheduleService {
 
     public Flux<ScheduledJob> executeDueJobs() {
         return scheduledJobRepository.findAllDueJobs()
-                .flatMap(this::executeJob)
+                .flatMap(job -> executeJob(job, true))
                 .flatMap(scheduledJobRepository::save);
     }
 
@@ -144,7 +135,7 @@ public class ScheduleService {
                 });
     }
 
-    private Mono<ScheduledJob> executeJob(ScheduledJob job) {
+    private Mono<ScheduledJob> executeJob(ScheduledJob job, boolean scheduledRun) {
         if (JobStatus.RUNNING.equals(job.getStatus())) {
             return Mono.just(job);
         }
@@ -157,11 +148,15 @@ public class ScheduleService {
         return jobExecutionRepository.save(execution)
                 .then(jobExecutor.executeJob(job))
                 .flatMap(result -> {
-                    job.setLastExecutionAt(Instant.now());
+                    Instant finishedAt = Instant.now();
+                    job.setLastExecutionAt(finishedAt);
                     job.setStatus(result.success() ? JobStatus.COMPLETED : JobStatus.FAILED);
-                    job.setUpdatedAt(Instant.now());
+                    job.setUpdatedAt(finishedAt);
+                    if (scheduledRun) {
+                        job.setNextExecutionAt(calculationService.nextExecutionAfter(job, finishedAt));
+                    }
 
-                    execution.setFinishedAt(Instant.now());
+                    execution.setFinishedAt(finishedAt);
                     execution.setStatus(result.success() ? JobStatus.COMPLETED : JobStatus.FAILED);
                     execution.setDurationMs(result.durationMs());
                     execution.setErrorMessage(result.success() ? null : result.message());
@@ -169,9 +164,13 @@ public class ScheduleService {
                     return jobExecutionRepository.save(execution).thenReturn(job);
                 })
                 .onErrorResume(error -> {
+                    Instant finishedAt = Instant.now();
                     job.setStatus(JobStatus.FAILED);
-                    job.setUpdatedAt(Instant.now());
-                    execution.setFinishedAt(Instant.now());
+                    job.setUpdatedAt(finishedAt);
+                    if (scheduledRun) {
+                        job.setNextExecutionAt(calculationService.nextExecutionAfter(job, finishedAt));
+                    }
+                    execution.setFinishedAt(finishedAt);
                     execution.setStatus(JobStatus.FAILED);
                     execution.setErrorMessage(error.getMessage());
 

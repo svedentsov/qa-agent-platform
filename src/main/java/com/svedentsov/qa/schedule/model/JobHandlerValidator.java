@@ -3,6 +3,7 @@ package com.svedentsov.qa.schedule.model;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 
 @Component
 public class JobHandlerValidator {
@@ -16,8 +17,12 @@ public class JobHandlerValidator {
             Class<?> handlerClass = Class.forName(handlerClassName);
             Constructor<?> noArgConstructor = handlerClass.getDeclaredConstructor();
 
-            if (!noArgConstructor.canAccess(null)) {
+            if (!Modifier.isPublic(noArgConstructor.getModifiers())) {
                 return ValidationResult.invalid("Handler class must have public no-arg constructor");
+            }
+
+            if (!Runnable.class.isAssignableFrom(handlerClass) && !JobHandler.class.isAssignableFrom(handlerClass)) {
+                return ValidationResult.invalid("Handler class must implement Runnable or JobHandler");
             }
 
             return ValidationResult.valid();

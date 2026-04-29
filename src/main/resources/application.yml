@@ -8,7 +8,7 @@ server:
 
 spring:
   application:
-    name: rag-ollama-service
+    name: qa-agent-platform
   main:
     allow-bean-definition-overriding: true
   lifecycle:
@@ -472,9 +472,9 @@ app:
 
   federation:
     projects:
-      - id: "rag-ollama-service"
+      - id: "qa-agent-platform"
         name: "Основной RAG Сервис"
-        gitUrl: "https://github.com/svedentsov/rag-ollama-service.git"
+        gitUrl: "https://github.com/svedentsov/qa-agent-platform.git"
       - id: "notification-service"
         name: "Сервис Уведомлений"
         gitUrl: "https://github.com/svedentsov/notification-service.git"

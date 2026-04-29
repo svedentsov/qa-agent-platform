@@ -18,29 +18,20 @@ public class EfficiencyRecommendationService {
             CostMetricsDto currentCost,
             CostMetricsDto compareCost
     ) {
+        CostMetricsDto safeCurrentCost = currentCost == null ? CostMetricsDto.builder().build() : currentCost;
+        AgentMetricsSummary safeSummary = summary == null ? AgentMetricsSummary.builder().build() : summary;
         double previousCost = compareCost == null ? 0 : compareCost.getTotalCostUsd();
-        double costDelta = deltaPercent(currentCost.getTotalCostUsd(), previousCost);
+        double costDelta = deltaPercent(safeCurrentCost.getTotalCostUsd(), previousCost);
         List<CostPerformanceDashboardResponse.EfficiencyRecommendationDto> recommendations = new ArrayList<>();
 
         if (costDelta > 0) {
-            recommendations.add(buildCostRecommendation(currentCost, costDelta));
+            recommendations.add(buildCostRecommendation(safeCurrentCost, costDelta));
         }
-        if (summary.getSuccessRate() < 95.0) {
-            recommendations.add(buildReliabilityRecommendation(summary, currentCost));
-        }
-        if (!recommendations.isEmpty()) {
-            return recommendations;
+        if (safeSummary.getTotalExecutions() > 0 && safeSummary.getSuccessRate() < 95.0) {
+            recommendations.add(buildReliabilityRecommendation(safeSummary, safeCurrentCost));
         }
 
-        return List.of(
-                CostPerformanceDashboardResponse.EfficiencyRecommendationDto.builder()
-                        .title("Сохранить текущую стратегию исполнения")
-                        .description("Метрики стабильны, можно продолжить без изменений, контролируя рост токенов.")
-                        .type("STABILITY")
-                        .estimatedSavingsUsd(0.0)
-                        .impactPercent(0.0)
-                        .build()
-        );
+        return recommendations;
     }
 
     private CostPerformanceDashboardResponse.EfficiencyRecommendationDto buildCostRecommendation(

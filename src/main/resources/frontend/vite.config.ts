@@ -4,10 +4,79 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const apiTarget = 'http://127.0.0.1:8080'
+const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+const readRequestBody = (request) => new Promise((resolve, reject) => {
+  const chunks = []
+  request.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+  request.on('end', () => resolve(Buffer.concat(chunks)))
+  request.on('error', reject)
+})
+
+const devApiMutationProxy = () => ({
+  name: 'dev-api-mutation-proxy',
+  configureServer(server) {
+    server.middlewares.use(async (request, response, next) => {
+      if (!request.url?.startsWith('/api/') || !mutatingMethods.has(request.method ?? '')) {
+        next()
+        return
+      }
+
+      try {
+        const body = await readRequestBody(request)
+        const headers = new Headers()
+        Object.entries(request.headers).forEach(([key, value]) => {
+          const lowerKey = key.toLowerCase()
+          if (
+            !value
+            || lowerKey === 'host'
+            || lowerKey === 'connection'
+            || lowerKey === 'content-length'
+            || lowerKey === 'expect'
+            || lowerKey === 'origin'
+            || lowerKey === 'referer'
+            || lowerKey === 'cookie'
+            || lowerKey.startsWith('sec-fetch-')
+          ) {
+            return
+          }
+          if (Array.isArray(value)) {
+            value.forEach((item) => headers.append(key, item))
+          } else {
+            headers.set(key, value)
+          }
+        })
+
+        const upstream = await fetch(`${apiTarget}${request.url}`, {
+          method: request.method,
+          headers,
+          body: body.length > 0 ? body : undefined,
+        })
+        const payload = Buffer.from(await upstream.arrayBuffer())
+        response.statusCode = upstream.status
+        upstream.headers.forEach((value, key) => {
+          const lowerKey = key.toLowerCase()
+          if (lowerKey === 'connection' || lowerKey === 'keep-alive' || lowerKey === 'transfer-encoding' || lowerKey === 'content-length') {
+            return
+          }
+          response.setHeader(key, value)
+        })
+        response.setHeader('content-length', String(payload.length))
+        response.end(payload)
+      } catch (error) {
+        console.error('[dev-api-mutation-proxy]', error)
+        response.statusCode = 502
+        response.setHeader('content-type', 'application/json')
+        response.end(JSON.stringify({ message: error instanceof Error ? error.message : 'Dev API proxy failed' }))
+      }
+    })
+  },
+})
 
 export default defineConfig({
   root: __dirname,
-  plugins: [react()],
+  plugins: [react(), devApiMutationProxy()],
   test: {
     environment: 'jsdom',
   },
@@ -19,12 +88,15 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: apiTarget,
         changeOrigin: true,
+        headers: {
+          connection: 'close',
+        },
       },
       // SSE endpoint with special configuration
       '/api/tms/enrichment/progress/stream': {
-        target: 'http://localhost:8080',
+        target: apiTarget,
         changeOrigin: true,
         rewrite: (path) => path,
         configure: (proxy) => {

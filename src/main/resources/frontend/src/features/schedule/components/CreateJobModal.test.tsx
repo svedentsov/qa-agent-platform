@@ -1,0 +1,87 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as scheduleApi from '../api/scheduleApi';
+import { SchedulePreviewResponse } from '../types/schedule.types';
+import { CreateJobModal } from './CreateJobModal';
+
+vi.mock('../api/scheduleApi', () => ({
+  previewJob: vi.fn(),
+  createJob: vi.fn(),
+}));
+
+const preview: SchedulePreviewResponse = {
+  valid: true,
+  timeZone: 'Europe/Moscow',
+  errors: [],
+  warnings: [
+    { code: 'external_source', severity: 'low', message: 'Task depends on an external source: crm' },
+  ],
+  nextRuns: [
+    { ordinal: 1, scheduledAt: '2026-04-29T23:00:00Z', localDateTime: '2026-04-30T02:00' },
+  ],
+  executionEstimate: {
+    estimatedDurationMs: 75000,
+    maxDurationMs: 300000,
+  },
+  reliability: {
+    maxRetries: 3,
+    timeoutMs: 300000,
+    enabled: true,
+  },
+};
+
+const renderModal = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <CreateJobModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />
+    </QueryClientProvider>
+  );
+};
+
+describe('CreateJobModal', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('renders schedule preview without export or import actions', async () => {
+    vi.mocked(scheduleApi.previewJob).mockResolvedValue(preview);
+
+    renderModal();
+
+    await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
+
+    expect(screen.getByText('Предпросмотр')).toBeTruthy();
+    expect(screen.getByText('Расписание валидно')).toBeTruthy();
+    expect(screen.getByText('Следующие 5 запусков')).toBeTruthy();
+    expect(screen.getByText(/Задача зависит от внешнего источника/i)).toBeTruthy();
+    expect(screen.queryByText(/Export|Import|Экспорт|Импорт|Скачать|Загрузить файл/i)).toBeNull();
+  });
+
+  it('disables save when backend validation returns errors', async () => {
+    vi.mocked(scheduleApi.previewJob).mockResolvedValue({
+      ...preview,
+      valid: false,
+      errors: [
+        { field: 'cronExpression', code: 'invalid_cron', message: 'Invalid CRON expression' },
+      ],
+      nextRuns: [],
+    });
+
+    renderModal();
+
+    await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByText('Недопустимое cron-выражение').length).toBeGreaterThan(0));
+
+    const saveButton = screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(true);
+  });
+});

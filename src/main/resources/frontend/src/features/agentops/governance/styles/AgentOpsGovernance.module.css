@@ -46,15 +46,21 @@
 
 .tabs {
   display: flex;
+  align-items: center;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  min-height: 42px;
+  padding: 2px 0 4px;
 }
 
 .tabButton {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 38px;
   min-height: 38px;
   border: 1px solid #dbe3f5;
   border-radius: 10px;
@@ -64,6 +70,18 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  line-height: 1;
+  margin: 0;
+  appearance: none;
+  white-space: nowrap;
+}
+
+.tabButtonLabel {
+  display: inline-flex;
+  align-items: center;
+  min-width: max-content;
+  color: inherit;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -71,6 +89,55 @@
   border-color: #2563eb;
   color: #1d4ed8;
   background: #eff6ff;
+}
+
+.ruleSectionNav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+}
+
+.ruleSectionItem {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 38px !important;
+  min-height: 38px !important;
+  min-width: fit-content !important;
+  border: 1px solid #dbe3f5 !important;
+  border-radius: 10px;
+  padding: 0 12px !important;
+  color: #334155 !important;
+  background: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 16px !important;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap !important;
+}
+
+.ruleSectionItemActive {
+  border-color: #2563eb !important;
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+}
+
+.ruleSectionItem .tabButtonLabel {
+  display: inline-flex !important;
+  align-items: center !important;
+  color: inherit !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 16px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  white-space: nowrap !important;
 }
 
 .layout {
@@ -300,6 +367,54 @@
   gap: 6px;
 }
 
+.agentLevelGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.levelCard {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.levelHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.levelScore {
+  margin-top: 12px;
+  color: #0f172a;
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 760;
+}
+
+.levelMetrics {
+  margin-top: 12px;
+  display: grid;
+  gap: 7px;
+}
+
+.levelMetrics div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.levelMetrics strong {
+  color: #0f172a;
+  font-weight: 750;
+}
+
 .scoreBadge,
 .statusPill,
 .groupPill,
@@ -377,6 +492,20 @@
 
 .dataTable tbody tr:hover {
   background: #f8fafc;
+}
+
+.inlineSparkline {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 42px;
+  height: 22px;
+}
+
+.inlineSparkline span {
+  width: 5px;
+  border-radius: 2px 2px 0 0;
+  background: #16a34a;
 }
 
 .metricNameCell {
@@ -1332,10 +1461,21 @@
   padding: 10px;
 }
 
+.eventCard[type='button'],
+.recommendationCard[type='button'] {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .eventCard[role='button'] {
   cursor: pointer;
 }
 
+.eventCard[type='button']:hover,
+.eventCard[type='button']:focus-visible,
 .eventCard[role='button']:hover,
 .eventCard[role='button']:focus-visible {
   outline: none;
@@ -2451,6 +2591,13 @@
   background: #ffffff;
 }
 
+.recommendationCard[type='button']:hover,
+.recommendationCard[type='button']:focus-visible {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
 .ruleSignalCardActive {
   border-color: #fecaca;
   background: #fff7f7;
@@ -2499,6 +2646,331 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+.lineageHeaderStrip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid #dbe3f5;
+  border-radius: 12px;
+  background: #dbe3f5;
+}
+
+.lineageHeaderStrip > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  justify-content: center;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.lineageHeaderStrip strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineagePipeline {
+  display: grid;
+  grid-template-columns: repeat(13, auto);
+  align-items: center;
+  gap: 8px;
+  min-height: 78px;
+  overflow-x: auto;
+  padding: 8px 0 10px;
+}
+
+.lineageStage {
+  min-width: 138px;
+  min-height: 58px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 5px 8px;
+  align-items: center;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+}
+
+.lineageStageIcon {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.lineageStage strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineageStage span:last-child {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.lineageStageConnector {
+  display: inline-flex;
+  align-items: center;
+  min-height: 58px;
+  color: #94a3b8;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.legendRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: #475569;
+  font-size: 12px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendDot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+}
+
+.lineageTable {
+  min-width: 1120px;
+}
+
+.lineageEventCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 160px;
+}
+
+.lineageEventCell span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lineageEventCell small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.lineageStatusIcon {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.lineageImpactPositive {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.lineageImpactNegative {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.lineageImpactNeutral {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.lineageSelectedSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.lineageSelectedSummary strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineageSelectedSummary > span:not(.statusPill) {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.lineageChain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lineageChainStep {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 9px;
+}
+
+.lineageChainStep > span {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #1d4ed8;
+  background: #dbeafe;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lineageChainStep div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lineageChainStep strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineageChainStep small,
+.artifactItem span {
+  min-width: 0;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineageChainStep em,
+.lineageContributorRow em {
+  color: #334155;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lineageExplanation {
+  margin: 0 0 12px;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.lineageContributorBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.lineageContributorBlock h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lineageContributorRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  border-bottom: 1px solid #eef2f7;
+  padding-bottom: 7px;
+}
+
+.lineageContributorRow span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lineageContributorRow strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineageContributorRow small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.artifactList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.artifactItem {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 9px;
+}
+
+.artifactItem strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 1320px) {
@@ -2551,10 +3023,15 @@
 
 @media (max-width: 980px) {
   .kpiGrid,
+  .agentLevelGrid,
   .modelGrid,
   .templateGrid,
   .sideColumn {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineageHeaderStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .modelConfigHeader,
@@ -2594,6 +3071,19 @@
     min-width: min(100%, 220px);
   }
 
+  .lineageHeaderStrip,
+  .lineageSelectedSummary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lineageChainStep {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+
+  .lineageChainStep em {
+    grid-column: 2;
+  }
+
   .scenarioPackageGrid,
   .supportGroupGrid,
   .supportActions {
@@ -2628,6 +3118,8 @@
 :global(html[data-color-mode="dark"]) .scenarioPackageContent strong,
 :global(html[data-color-mode="dark"]) .supportMetaList strong,
 :global(html[data-color-mode="dark"]) .kpiValue,
+:global(html[data-color-mode="dark"]) .levelScore,
+:global(html[data-color-mode="dark"]) .levelMetrics strong,
 :global(html[data-color-mode="dark"]) .metricName,
 :global(html[data-color-mode="dark"]) .metricRow,
 :global(html[data-color-mode="dark"]) .insightTitle,
@@ -2659,6 +3151,8 @@
 :global(html[data-color-mode="dark"]) .supportMetaList span,
 :global(html[data-color-mode="dark"]) .kpiTitle,
 :global(html[data-color-mode="dark"]) .kpiMeta,
+:global(html[data-color-mode="dark"]) .levelMetrics,
+:global(html[data-color-mode="dark"]) .levelMetrics div,
 :global(html[data-color-mode="dark"]) .metricCode,
 :global(html[data-color-mode="dark"]) .smallText,
 :global(html[data-color-mode="dark"]) .insightDescription,
@@ -2697,6 +3191,7 @@
 :global(html[data-color-mode="dark"]) .supportFilterBar,
 :global(html[data-color-mode="dark"]) .tabButton,
 :global(html[data-color-mode="dark"]) .kpiTile,
+:global(html[data-color-mode="dark"]) .levelCard,
 :global(html[data-color-mode="dark"]) .selectableCard,
 :global(html[data-color-mode="dark"]) .scenarioPackageCard,
 :global(html[data-color-mode="dark"]) .supportGroupTile,

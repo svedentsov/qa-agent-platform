@@ -27,9 +27,13 @@ import {
     MetricRelationsPage,
     MetricsHubPage,
     RawSignalRegistryPage,
+    RunInspectorPage,
+    RunLineagePage,
     SignalMetricMappingPage,
+    SignalQualityRulesPage,
     SourceHealthPage,
     SupportQualityPage,
+    MetricRiskDashboardPage,
 } from './features/agentops/governance';
 
 import { ChatPage } from './features/chat/ChatPage';
@@ -72,12 +76,16 @@ const routes = [
     { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage, ToolbarComponent: null },
     { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
     { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
+    { path: '/agentops/run-inspector', PageComponent: RunInspectorPage, ToolbarComponent: null },
+    { path: '/agentops/run-lineage', PageComponent: RunLineagePage, ToolbarComponent: null },
     { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
     { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
+    { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
     { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
     { path: '/agentops/source-health', PageComponent: SourceHealthPage, ToolbarComponent: null },
+    { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
 ];
 
 const PageRouter = () => {

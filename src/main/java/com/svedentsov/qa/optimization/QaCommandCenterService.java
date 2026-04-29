@@ -26,7 +26,7 @@ public class QaCommandCenterService {
     private final AgentOrchestratorService orchestratorService;
 
     public Mono<QaDashboard> generateDashboard(String baseRef, String headRef) {
-        String mockJacocoReport = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><!DOCTYPE report PUBLIC \"-//JACOCO//DTD Report 1.1//EN\" \"report.dtd\"><report name=\"rag-ollama-service\"></report>";
+        String mockJacocoReport = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><!DOCTYPE report PUBLIC \"-//JACOCO//DTD Report 1.1//EN\" \"report.dtd\"><report name=\"qa-agent-platform\"></report>";
 
         AgentContext context = new AgentContext(Map.of(
                 "oldRef", baseRef,

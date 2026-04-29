@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -154,7 +155,9 @@ public class RawSignalRegistryService {
         return rawSignalRepository.findById(signalId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
                 .flatMap(signal -> Mono.zip(
-                                sourceRepository.findById(signal.getSourceId()).defaultIfEmpty(AgentOpsSignalSource.builder().id(signal.getSourceId()).build()),
+                                sourceRepository.findById(signal.getSourceId())
+                                        .map(Optional::of)
+                                        .defaultIfEmpty(Optional.empty()),
                                 rawSignalMetricLinkRepository.findBySignalId(signal.getId()).collectList(),
                                 qualityEventRepository.findEvents(signal.getSourceId(), false, 100).collectList(),
                                 metricGroupRepository.findAllByOrderBySortOrderAsc().collectMap(AgentOpsMetricGroup::getId),
@@ -162,7 +165,7 @@ public class RawSignalRegistryService {
                                 auditService.getAuditEvents("raw_signal", signal.getId(), DEFAULT_HISTORY_LIMIT).collectList()
                         )
                         .flatMap(tuple -> {
-                            AgentOpsSignalSource source = tuple.getT1();
+                            AgentOpsSignalSource source = tuple.getT1().orElse(null);
                             List<AgentOpsRawSignalMetricLink> links = tuple.getT2();
                             List<AgentOpsSignalQualityEvent> events = tuple.getT3().stream()
                                     .filter(event -> signal.getCode().equalsIgnoreCase(signalCodeFromEvent(event)))

@@ -3,14 +3,17 @@ package com.svedentsov.qa.schedule.controller;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.JobExecutionResponse;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
+import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.dto.ScheduledJobResponse;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
+import com.svedentsov.qa.schedule.model.ScheduleValidationException;
 import com.svedentsov.qa.schedule.service.ScheduleService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -31,6 +34,20 @@ public class ScheduleController {
     public Mono<ScheduledJobResponse> createJob(@Valid @RequestBody CreateScheduledJobRequest request) {
         return scheduleService.createJob(request)
                 .map(this::mapToResponse);
+    }
+
+    @PostMapping("/validate")
+    public Mono<SchedulePreviewResponse> validateJob(
+            @Valid @RequestBody CreateScheduledJobRequest request,
+            @RequestParam(defaultValue = "5") int previewCount) {
+        return scheduleService.validateJob(request, previewCount);
+    }
+
+    @PostMapping("/preview")
+    public Mono<SchedulePreviewResponse> previewJob(
+            @Valid @RequestBody CreateScheduledJobRequest request,
+            @RequestParam(defaultValue = "5") int previewCount) {
+        return scheduleService.validateJob(request, previewCount);
     }
 
     @GetMapping
@@ -100,6 +117,8 @@ public class ScheduleController {
                 job.getCronExpression(),
                 job.getIntervalMs(),
                 job.getExecuteAt(),
+                job.getTimeZone(),
+                job.getNextExecutionAt(),
                 job.getHandlerClass(),
                 job.getParameters(),
                 job.getStatus(),
@@ -124,5 +143,11 @@ public class ScheduleController {
                 execution.getErrorMessage(),
                 execution.getResultData()
         );
+    }
+
+    @ExceptionHandler(ScheduleValidationException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public SchedulePreviewResponse handleScheduleValidationException(ScheduleValidationException exception) {
+        return exception.getResponse();
     }
 }
