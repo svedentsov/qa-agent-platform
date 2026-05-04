@@ -31,7 +31,10 @@ public record AgentMetricsDashboardResponse(
             Instant compareStart,
             Instant compareEnd,
             boolean baselineFound,
-            String dataFreshness
+            String dataFreshness,
+            String dataQualityStatus,
+            List<String> dataQualityWarnings,
+            String actionPlanUrl
     ) {
     }
 

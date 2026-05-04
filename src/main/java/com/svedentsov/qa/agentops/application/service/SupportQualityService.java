@@ -53,6 +53,7 @@ public class SupportQualityService {
     private final AgentOpsRecommendationService recommendationService;
     private final AgentOpsJsonService jsonService;
     private final EvaluationModelVersionResolver modelVersionResolver;
+    private final AgentOpsAuditService auditService;
 
     public Mono<SupportQualityPageResponse> getPage(
             UUID projectId,
@@ -157,7 +158,9 @@ public class SupportQualityService {
                                         savedRun.setDialogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/dialog");
                                         savedRun.setLogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/log");
                                         return calculateScorecard(modelVersionId, request, savedRun.getId(), savedRun.getAgentName(), savedRun.getAgentLevel())
-                                                .flatMap(scorecard -> completeRun(savedRun, scenario, scorecard, now));
+                                                .flatMap(scorecard -> completeRun(savedRun, scenario, scorecard, now))
+                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenario, request, response)
+                                                        .thenReturn(response));
                                     });
                         })));
     }
@@ -307,6 +310,36 @@ public class SupportQualityService {
                         .status(run.getStatus())
                         .scorecardId(scorecard.id())
                         .build());
+    }
+
+    private Mono<Void> recordRunStartedAudit(
+            AgentOpsEvaluationRun run,
+            AgentOpsScenarioPackage scenarioPackage,
+            AgentOpsPackageScenario scenario,
+            SupportQualityRunRequest request,
+            SupportQualityRunStartResponse response
+    ) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("status", response.status());
+        details.put("scorecardId", response.scorecardId());
+        details.put("packageCode", scenarioPackage.getCode());
+        details.put("packageName", scenarioPackage.getName());
+        details.put("scenarioCode", scenario.getCode());
+        details.put("scenarioName", scenario.getName());
+        details.put("modelVersionId", run.getModelVersionId());
+        details.put("agentName", run.getAgentName());
+        details.put("agentLevel", run.getAgentLevel());
+        details.put("environment", run.getEnvironment());
+        details.put("periodStart", request.periodStart());
+        details.put("periodEnd", request.periodEnd());
+        return auditService.record(
+                run.getProjectId(),
+                "evaluation_run",
+                run.getId(),
+                "start",
+                request.createdBy(),
+                details
+        );
     }
 
     private Mono<ScorecardResponse> calculateScorecard(
@@ -507,7 +540,7 @@ public class SupportQualityService {
     }
 
     private String normalizeEnvironment(String environment) {
-        return environment == null || environment.isBlank() ? "prod" : environment.trim().toLowerCase();
+        return environment == null || environment.isBlank() ? null : environment.trim().toLowerCase();
     }
 
     private String blankToDefault(String value, String fallback) {

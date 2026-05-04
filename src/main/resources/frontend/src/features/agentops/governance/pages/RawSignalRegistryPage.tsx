@@ -791,6 +791,7 @@ export const RawSignalRegistryPage: React.FC = () => {
           </span>
         </>
       }
+      hideHeader
     >
       <div className={styles.catalogShell}>
         <FilterSidebar
@@ -801,6 +802,25 @@ export const RawSignalRegistryPage: React.FC = () => {
           className={styles.catalogGroupSidebar}
         />
 
+        <div className={styles.catalogWorkspace}>
+          <header className={styles.pageHeader}>
+            <div className={styles.titleBlock}>
+              <h1 className={styles.pageTitle}>Реестр сигналов</h1>
+              <p className={styles.pageSubtitle}>Единый реестр сырых и производных сигналов, используемых при расчете метрик оценки агентов.</p>
+            </div>
+            <div className={styles.toolbar}>
+              <button type="button" className={styles.primaryButton} onClick={openCreateSignal}>
+                <Plus size={16} />
+                Добавить сигнал
+              </button>
+              <span className={styles.catalogCount}>
+                <GitBranch size={14} />
+                {totalSignalsCount} сигналов
+              </span>
+            </div>
+          </header>
+
+          <div className={styles.catalogWorkspaceGrid}>
         <main className={styles.catalogMain}>
           <div className={styles.tabs}>
             {signalTypeTabs.map((tab) => (
@@ -1327,6 +1347,8 @@ export const RawSignalRegistryPage: React.FC = () => {
             <div className={styles.emptyState}>Выберите сигнал в таблице.</div>
           )}
         </aside>
+          </div>
+        </div>
       </div>
 
       {signalModalMode ? (

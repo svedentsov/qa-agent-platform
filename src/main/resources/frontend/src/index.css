@@ -16,6 +16,7 @@
     --sidebar-width: var(--_sidebar-expanded-width);
     --control-height-md: 40px;
     --control-height-lg: 50px;
+    --page-background-color: #ffffff;
 
 	--background: 0 0% 100%;
 	--foreground: 222.2 84% 4.9%;
@@ -50,6 +51,7 @@ html.sidebar-collapsed {
 :root[data-color-mode="dark"] {
     color-scheme: dark;
     --shadow-sm: 0 4px 12px -4px rgb(0 0 0 / 0.42), 0 2px 6px -4px rgb(0 0 0 / 0.36);
+    --page-background-color: hsl(var(--background));
 
     --background: 220 22% 11%;
     --foreground: 214 26% 88%;
@@ -97,7 +99,7 @@ body {
     font-family: var(--font-family-sans);
     line-height: var(--line-height-normal);
     color: hsl(var(--foreground));
-    background-color: hsl(var(--background));
+    background-color: var(--page-background-color);
     margin: 0;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -108,7 +110,7 @@ body {
     height: 100vh;
     width: 100vw;
     overflow: hidden;
-    background-color: hsl(var(--background));
+    background-color: var(--page-background-color);
 }
 
 .main-content-area {
@@ -117,6 +119,7 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    background-color: var(--page-background-color);
 }
 
 main.page-content {
@@ -126,6 +129,7 @@ main.page-content {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
+    background-color: var(--page-background-color);
 }
 
 .chat-page-layout {

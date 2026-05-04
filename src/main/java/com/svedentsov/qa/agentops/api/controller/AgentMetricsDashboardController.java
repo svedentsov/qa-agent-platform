@@ -37,6 +37,8 @@ public class AgentMetricsDashboardController {
             @RequestParam(required = false) String agentLevel,
             @RequestParam(required = false) String verdict,
             @RequestParam(required = false) String agentName,
+            @RequestParam(defaultValue = "lastRunAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDirection,
             @RequestParam(defaultValue = "0") int offset,
             @RequestParam(defaultValue = "50") int limit
     ) {
@@ -51,6 +53,8 @@ public class AgentMetricsDashboardController {
                         agentLevel,
                         verdict,
                         agentName,
+                        sortBy,
+                        sortDirection,
                         offset,
                         limit
                 ));

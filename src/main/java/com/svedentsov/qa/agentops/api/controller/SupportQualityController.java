@@ -66,7 +66,7 @@ public class SupportQualityController {
             @RequestBody(required = false) SupportQualityRunRequest request
     ) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
-                .then(supportQualityService.startRun(request))
+                .then(Mono.defer(() -> supportQualityService.startRun(request)))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }

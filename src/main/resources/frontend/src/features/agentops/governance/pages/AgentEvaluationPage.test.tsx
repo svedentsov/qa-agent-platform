@@ -1,12 +1,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useAgentMetricsDashboard, useEvaluationModels } from '../hooks/useAgentOpsGovernanceQueries';
+import { useAgentMetricsDashboard, useEvaluationModels, useSupportQuality, useStartSupportQualityRun } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentEvaluationPage } from './AgentEvaluationPage';
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
   useAgentMetricsDashboard: vi.fn(),
   useEvaluationModels: vi.fn(),
+  useSupportQuality: vi.fn(),
+  useStartSupportQualityRun: vi.fn(),
 }));
 
 const dashboard = {
@@ -79,6 +81,7 @@ const dashboard = {
 };
 
 const setupHooks = () => {
+  const mutateAsync = vi.fn().mockResolvedValue({ runId: 'run-new', status: 'queued' });
   vi.mocked(useEvaluationModels).mockReturnValue({
     data: [
       {
@@ -98,6 +101,40 @@ const setupHooks = () => {
     error: null,
     refetch: vi.fn(),
   } as unknown as ReturnType<typeof useAgentMetricsDashboard>);
+  vi.mocked(useSupportQuality).mockReturnValue({
+    data: {
+      headerMeta: {
+        generatedAt: '2026-04-24T10:00:00.000Z',
+        environment: 'stage',
+      },
+      scenarioPackages: [
+        {
+          id: 'package-1',
+          code: 'billing_error',
+          name: 'Ошибка оплаты',
+          scenarioCount: 3,
+          active: true,
+        },
+      ],
+      activePackageCode: 'billing_error',
+      metrics: [],
+      recommendations: [],
+      contributionBreakdown: {
+        total: 0,
+        positive: [],
+        negative: [],
+        all: [],
+      },
+    },
+    isLoading: false,
+    isFetching: false,
+    error: null,
+  } as unknown as ReturnType<typeof useSupportQuality>);
+  vi.mocked(useStartSupportQualityRun).mockReturnValue({
+    mutateAsync,
+    isPending: false,
+  } as unknown as ReturnType<typeof useStartSupportQualityRun>);
+  return { mutateAsync };
 };
 
 describe('AgentEvaluationPage user stories', () => {
@@ -112,7 +149,7 @@ describe('AgentEvaluationPage user stories', () => {
     render(<AgentEvaluationPage />);
 
     expect(screen.getByRole('heading', { name: 'Метрики агентов' })).toBeTruthy();
-    expect(screen.getByText('Итоговый балл')).toBeTruthy();
+    expect(screen.getAllByText('Итоговый балл').length).toBeGreaterThan(0);
     expect(screen.getByText('support-agent')).toBeTruthy();
     expect(vi.mocked(useAgentMetricsDashboard).mock.calls[0][0]).toEqual(
       expect.objectContaining({
@@ -160,7 +197,7 @@ describe('AgentEvaluationPage user stories', () => {
 
     expect(dateInputs[0].getAttribute('aria-invalid')).toBe('true');
     expect(dateInputs[1].getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getAllByText('Дата окончания должна быть не раньше даты начала').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Дата окончания не может быть раньше начала').length).toBeGreaterThan(0);
 
     await waitFor(() => {
       expect(vi.mocked(useAgentMetricsDashboard).mock.calls.at(-1)?.[0]).toEqual(
@@ -171,6 +208,32 @@ describe('AgentEvaluationPage user stories', () => {
           compareEnd: undefined,
         })
       );
+    });
+  });
+
+  it('starts evaluation with dashboard filters when agent is selected', async () => {
+    const { mutateAsync } = setupHooks();
+    const user = userEvent.setup();
+
+    render(<AgentEvaluationPage />);
+
+    await user.type(screen.getByLabelText('Агент'), 'support-agent');
+    await user.selectOptions(screen.getByLabelText('Уровень'), 'L3');
+    await user.click(screen.getByRole('button', { name: 'Запустить оценку' }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          packageCode: 'billing_error',
+          environment: 'stage',
+          agentName: 'support-agent',
+          agentLevel: 'L3',
+          modelName: 'support-agent',
+        })
+      );
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('language');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('temperature');
     });
   });
 });

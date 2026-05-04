@@ -79,4 +79,23 @@ public interface AgentOpsScorecardRepository extends ReactiveCrudRepository<Agen
             OffsetDateTime periodEnd,
             int limit
     );
+
+    @Query("""
+            SELECT *
+            FROM agentops_scorecards
+            WHERE (:projectId IS NULL OR project_id = :projectId)
+              AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
+              AND (:periodStart IS NULL OR period_start >= :periodStart)
+              AND (:periodEnd IS NULL OR period_end <= :periodEnd)
+              AND agent_name IS NOT NULL
+            ORDER BY agent_name ASC, calculated_at ASC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsScorecard> findForTrend(
+            UUID projectId,
+            UUID modelVersionId,
+            OffsetDateTime periodStart,
+            OffsetDateTime periodEnd,
+            int limit
+    );
 }

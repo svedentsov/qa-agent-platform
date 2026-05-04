@@ -254,9 +254,30 @@ public class RunInspectorService {
                 .totalScore(scorecard.map(AgentOpsScorecard::getTotalScore).orElse(null))
                 .adjustedScore(scoreImpact == null ? null : scoreImpact.adjustedScore())
                 .confidence(confidenceImpact == null ? null : confidenceImpact.finalConfidence())
-                .verdict(scorecard.map(AgentOpsScorecard::getVerdict).orElse(runModel == null ? null : runModel.verdict()))
+                .verdict(scorecard.map(AgentOpsScorecard::getVerdict).orElse(runtimeVerdict(runModel)))
                 .calculatedAt(scorecard.map(AgentOpsScorecard::getCalculatedAt).orElse(null))
                 .build();
+    }
+
+    private String runtimeVerdict(AgentRunReadModel runModel) {
+        if (runModel == null) {
+            return null;
+        }
+        String explicitVerdict = firstNonBlank(runModel.verdict());
+        if (explicitVerdict != null) {
+            return explicitVerdict;
+        }
+        String status = normalize(runModel.status());
+        if (status.contains("success") || status.contains("completed") || status.contains("pass") || status.contains("accept")) {
+            return "pass";
+        }
+        if (status.contains("fail") || status.contains("error") || status.contains("reject") || status.contains("cancel")) {
+            return "fail";
+        }
+        if (status.contains("run") || status.contains("pending") || status.contains("progress")) {
+            return "in_progress";
+        }
+        return null;
     }
 
     private List<RunInspectorResponse.SignalValueDto> partitionSignals(

@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.application.service;
 import com.svedentsov.qa.agentops.api.dto.request.RecommendationRequest;
 import com.svedentsov.qa.agentops.api.dto.request.RecommendationStatusUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.MetricRiskDashboardResponse;
 import com.svedentsov.qa.agentops.domain.recommendation.entity.AgentOpsRecommendation;
 import com.svedentsov.qa.agentops.domain.recommendation.repository.AgentOpsRecommendationRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,17 @@ public class AgentOpsRecommendationService {
     public Flux<RecommendationResponse> getRecommendations(UUID projectId, String agentName, String status, int limit) {
         return recommendationRepository.findRecommendations(projectId, agentName, status, Math.max(limit, 1))
                 .map(this::mapRecommendation);
+    }
+
+    public Flux<MetricRiskDashboardResponse.RecommendedActionDto> getMetricActions(
+            UUID projectId,
+            UUID metricId,
+            UUID scorecardId,
+            String status,
+            int limit
+    ) {
+        return recommendationRepository.findByMetricContext(projectId, metricId, scorecardId, status, Math.max(limit, 1))
+                .map(this::mapMetricAction);
     }
 
     public Mono<RecommendationResponse> createRecommendation(RecommendationRequest request) {
@@ -114,6 +126,20 @@ public class AgentOpsRecommendationService {
                 .build();
     }
 
+    private MetricRiskDashboardResponse.RecommendedActionDto mapMetricAction(AgentOpsRecommendation recommendation) {
+        Map<String, Object> impact = jsonService.toMap(recommendation.getExpectedImpact());
+        return MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                .code(recommendation.getId() == null ? null : recommendation.getId().toString())
+                .title(recommendation.getTitle())
+                .description(recommendation.getDescription())
+                .priority(recommendation.getPriority())
+                .metricCode(stringValue(impact.get("metricCode")))
+                .segmentType(stringValue(impact.get("segmentType")))
+                .segmentName(stringValue(impact.get("segmentName")))
+                .sourceAnomalyCode(stringValue(impact.get("sourceAnomalyCode")))
+                .build();
+    }
+
     private String defaultValue(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
     }
@@ -132,5 +158,9 @@ public class AgentOpsRecommendationService {
 
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String stringValue(Object value) {
+        return value == null || value.toString().isBlank() ? null : value.toString();
     }
 }

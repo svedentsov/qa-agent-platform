@@ -389,7 +389,7 @@ export const RunInspectorPage: React.FC = () => {
             className={styles.input}
             value={selectedSignalInput}
             onChange={(event) => setSelectedSignalInput(event.target.value)}
-            placeholder="response_time"
+            placeholder="код сигнала"
           />
         </label>
         <label className={styles.filterControl}>
@@ -398,7 +398,7 @@ export const RunInspectorPage: React.FC = () => {
             className={styles.input}
             value={selectedMetricInput}
             onChange={(event) => setSelectedMetricInput(event.target.value)}
-            placeholder="responsiveness"
+            placeholder="код метрики"
           />
         </label>
         <button type="button" className={styles.primaryButton} onClick={applySearch}>

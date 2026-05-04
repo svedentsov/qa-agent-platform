@@ -81,8 +81,10 @@ public class RunTraceEventService {
                     .map(event -> mapLineageEvent(event, run, includeTracePayload))
                     .toList();
         }
-        return run.map(value -> List.of(runLifecycleEvent(runId, value, includeTracePayload)))
-                .orElseGet(List::of);
+        if (run.isPresent()) {
+            return List.of(runLifecycleEvent(runId, run.get(), includeTracePayload));
+        }
+        return List.of();
     }
 
     private RunInspectorResponse.TraceEventDto mapLineageEvent(

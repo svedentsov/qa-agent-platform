@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.svedentsov.qa.agentops.api.dto.request.MetricDefinitionUpsertRequest;
+import com.svedentsov.qa.agentops.api.dto.request.MetricDetailUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricGroupStatusUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricGroupUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricStatusUpdateRequest;
@@ -10,6 +11,10 @@ import com.svedentsov.qa.agentops.api.dto.response.MetricCatalogResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricDefinitionResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricDetailResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricGroupResponse;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelMetricRule;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDomainLink;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricGroup;
@@ -25,7 +30,11 @@ import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetric
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricSourceLinkRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
+import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
+import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.sourcehealth.entity.AgentOpsSignalSource;
 import com.svedentsov.qa.agentops.domain.sourcehealth.repository.AgentOpsSignalSourceRepository;
 import lombok.RequiredArgsConstructor;
@@ -34,8 +43,12 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +77,10 @@ public class MetricCatalogService {
     private final AgentOpsMetricProfileLinkRepository profileLinkRepository;
     private final AgentOpsMetricThresholdProfileRepository thresholdProfileRepository;
     private final AgentOpsSignalSourceRepository signalSourceRepository;
+    private final AgentOpsScorecardRepository scorecardRepository;
+    private final AgentOpsRunReadModelRepository runReadModelRepository;
+    private final AgentOpsEvaluationModelMetricRuleRepository metricRuleRepository;
+    private final AgentOpsEvaluationModelVersionRepository modelVersionRepository;
     private final AgentOpsAuditService auditService;
     private final AgentOpsJsonService jsonService;
 
@@ -317,25 +334,80 @@ public class MetricCatalogService {
                             .map(this::mapThresholdProfiles);
 
                     return Mono.zip(recentMono, historyMono, scenariosMono, sourcesMono, domainsMono, profilesMono, thresholdProfilesMono)
-                            .map(detailParts -> {
+                            .flatMap(detailParts -> {
                                 List<AgentOpsMetricResult> recentResults = detailParts.getT1();
                                 AgentOpsMetricResult latest = recentResults.stream().findFirst().orElse(null);
-                                return MetricDetailResponse.builder()
-                                        .metric(mapMetric(metric, groups))
-                                        .group(mapGroup(groups.get(metric.getGroupId()), null))
-                                        .scenarios(mapScenarios(detailParts.getT3(), recentResults, metric))
-                                        .sources(detailParts.getT4())
-                                        .domains(detailParts.getT5())
-                                        .profiles(detailParts.getT6())
-                                        .thresholdProfiles(detailParts.getT7())
-                                        .latestResult(mapLatest(latest))
-                                        .trend(recentResults.stream()
-                                                .sorted(Comparator.comparing(AgentOpsMetricResult::getCalculatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
-                                                .map(this::mapTrend)
-                                                .toList())
-                                        .auditHistory(detailParts.getT2())
-                                        .build();
+                                List<MetricDetailResponse.MetricSourceLinkDto> sources = detailParts.getT4();
+                                List<MetricDetailResponse.MetricDomainLinkDto> domains = detailParts.getT5();
+                                List<MetricDetailResponse.MetricProfileLinkDto> profiles = detailParts.getT6();
+                                List<MetricDetailResponse.MetricThresholdProfileDto> thresholdProfiles = detailParts.getT7();
+
+                                Mono<List<MetricDetailResponse.MetricRelatedRunDto>> relatedRunsMono = buildRelatedRuns(recentResults);
+                                Mono<MetricDetailResponse.MetricUsageDto> usageMono = buildUsage(
+                                        metric,
+                                        sources,
+                                        domains,
+                                        profiles,
+                                        thresholdProfiles,
+                                        detailParts.getT3(),
+                                        recentResults
+                                );
+
+                                return relatedRunsMono.zipWith(usageMono)
+                                        .map(operationalParts -> MetricDetailResponse.builder()
+                                                .metric(mapMetric(metric, groups))
+                                                .group(mapGroup(groups.get(metric.getGroupId()), null))
+                                                .scenarios(mapScenarios(detailParts.getT3(), recentResults, metric))
+                                                .examples(mapExamples(metric, recentResults))
+                                                .sources(sources)
+                                                .domains(domains)
+                                                .profiles(profiles)
+                                                .thresholdProfiles(thresholdProfiles)
+                                                .effectiveThresholds(mapEffectiveThresholds(metric, thresholdProfiles))
+                                                .latestResult(mapLatest(latest))
+                                                .trend(recentResults.stream()
+                                                        .sorted(Comparator.comparing(AgentOpsMetricResult::getCalculatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                                                        .map(this::mapTrend)
+                                                        .toList())
+                                                .relatedRuns(operationalParts.getT1())
+                                                .usage(operationalParts.getT2())
+                                                .changeHistory(mapChangeHistory(detailParts.getT2()))
+                                                .auditHistory(detailParts.getT2())
+                                                .build());
                             });
+                });
+    }
+
+    public Mono<MetricDetailResponse> updateMetricDetail(UUID metricId, MetricDetailUpsertRequest request) {
+        if (request == null) {
+            return Mono.error(new IllegalArgumentException("Metric detail payload is required"));
+        }
+        return metricDefinitionRepository.findById(metricId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
+                .flatMap(existing -> {
+                    Map<String, Object> before = snapshotMetric(existing);
+                    Mono<AgentOpsMetricDefinition> savedMono;
+                    if (request.metric() == null) {
+                        savedMono = Mono.just(existing);
+                    } else {
+                        validateRequired(request.metric());
+                        validateMetricRules(request.metric());
+                        String code = normalizeCode(request.metric().code());
+                        savedMono = ensureMetricCodeAvailable(code, metricId)
+                                .then(resolveGroupId(request.metric()))
+                                .map(groupId -> applyRequest(existing, request.metric(), groupId))
+                                .flatMap(metricDefinitionRepository::save);
+                    }
+                    return savedMono.flatMap(saved -> replaceNestedMetricData(saved, request)
+                            .then(auditService.record(
+                                    null,
+                                    "metric_definition",
+                                    saved.getId(),
+                                    "detail_update",
+                                    defaultUser(request.changedBy() != null ? request.changedBy() : request.metric() == null ? null : request.metric().changedBy()),
+                                    buildDetailAudit(before, saved, request)
+                            ))
+                            .then(getMetricDetail(saved.getId())));
                 });
     }
 
@@ -343,6 +415,151 @@ public class MetricCatalogService {
         return metricDefinitionRepository.findById(metricId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
                 .flatMapMany(metric -> auditService.getAuditEvents("metric_definition", metric.getId(), Math.min(Math.max(limit, 1), 200)));
+    }
+
+    private Mono<Void> replaceNestedMetricData(AgentOpsMetricDefinition metric, MetricDetailUpsertRequest request) {
+        List<Mono<?>> operations = new ArrayList<>();
+        if (request.sources() != null) {
+            operations.add(replaceSourceLinks(metric.getId(), request.sources()));
+        }
+        if (request.domains() != null) {
+            operations.add(replaceDomainLinks(metric, request.domains()));
+        }
+        if (request.profiles() != null) {
+            operations.add(replaceProfileLinks(metric, request.profiles()));
+        }
+        if (request.thresholdProfiles() != null) {
+            operations.add(replaceThresholdProfiles(metric.getId(), request.thresholdProfiles(), metric.getDirection()));
+        }
+        if (request.scenarios() != null) {
+            operations.add(replaceScenarios(metric.getId(), request.scenarios()));
+        }
+        if (operations.isEmpty()) {
+            return Mono.empty();
+        }
+        return Mono.when(operations).then();
+    }
+
+    private Mono<Void> replaceSourceLinks(UUID metricId, List<MetricDetailUpsertRequest.MetricSourceLinkRequest> links) {
+        validateUnique(links.stream()
+                .filter(link -> link.sourceId() != null)
+                .map(link -> link.sourceId() + ":" + defaultString(link.role(), "primary").toLowerCase(Locale.ROOT))
+                .toList(), "Duplicate source links are not allowed");
+        List<AgentOpsMetricSourceLink> entities = links.stream()
+                .filter(link -> link.sourceId() != null)
+                .map(link -> AgentOpsMetricSourceLink.builder()
+                        .metricId(metricId)
+                        .sourceId(link.sourceId())
+                        .role(defaultString(link.role(), "primary"))
+                        .confidence(link.confidence())
+                        .build())
+                .toList();
+        return sourceLinkRepository.deleteByMetricId(metricId)
+                .thenMany(Flux.fromIterable(entities))
+                .flatMap(sourceLinkRepository::save)
+                .then();
+    }
+
+    private Mono<Void> replaceDomainLinks(AgentOpsMetricDefinition metric, List<MetricDetailUpsertRequest.MetricDomainLinkRequest> links) {
+        List<MetricDetailUpsertRequest.MetricDomainLinkRequest> normalized = links.stream()
+                .filter(link -> link.code() != null && !link.code().isBlank())
+                .toList();
+        validateUnique(normalized.stream().map(link -> normalizeCode(link.code())).toList(), "Duplicate domain links are not allowed");
+        metric.setDomains(jsonService.toJson(normalized.stream().map(link -> normalizeCode(link.code())).toList()));
+        List<AgentOpsMetricDomainLink> entities = normalized.stream()
+                .map(link -> AgentOpsMetricDomainLink.builder()
+                        .metricId(metric.getId())
+                        .domainCode(normalizeCode(link.code()))
+                        .domainName(defaultString(link.name(), link.code()))
+                        .build())
+                .toList();
+        return metricDefinitionRepository.save(metric)
+                .then(domainLinkRepository.deleteByMetricId(metric.getId()))
+                .thenMany(Flux.fromIterable(entities))
+                .flatMap(domainLinkRepository::save)
+                .then();
+    }
+
+    private Mono<Void> replaceProfileLinks(AgentOpsMetricDefinition metric, List<MetricDetailUpsertRequest.MetricProfileLinkRequest> links) {
+        List<MetricDetailUpsertRequest.MetricProfileLinkRequest> normalized = links.stream()
+                .filter(link -> link.code() != null && !link.code().isBlank())
+                .toList();
+        validateUnique(normalized.stream().map(link -> normalizeCode(link.code())).toList(), "Duplicate profile links are not allowed");
+        metric.setProfiles(jsonService.toJson(normalized.stream().map(link -> normalizeCode(link.code())).toList()));
+        List<AgentOpsMetricProfileLink> entities = normalized.stream()
+                .map(link -> AgentOpsMetricProfileLink.builder()
+                        .metricId(metric.getId())
+                        .profileCode(normalizeCode(link.code()))
+                        .profileName(defaultString(link.name(), link.code()))
+                        .weightHint(link.weightHint())
+                        .hardGateHint(Boolean.TRUE.equals(link.hardGateHint()))
+                        .build())
+                .toList();
+        return metricDefinitionRepository.save(metric)
+                .then(profileLinkRepository.deleteByMetricId(metric.getId()))
+                .thenMany(Flux.fromIterable(entities))
+                .flatMap(profileLinkRepository::save)
+                .then();
+    }
+
+    private Mono<Void> replaceThresholdProfiles(
+            UUID metricId,
+            List<MetricDetailUpsertRequest.MetricThresholdProfileRequest> profiles,
+            String direction
+    ) {
+        List<MetricDetailUpsertRequest.MetricThresholdProfileRequest> normalized = profiles.stream()
+                .filter(profile -> profile.profileCode() != null && !profile.profileCode().isBlank())
+                .toList();
+        validateUnique(normalized.stream().map(profile -> normalizeCode(profile.profileCode())).toList(), "Duplicate threshold profiles are not allowed");
+        normalized.forEach(profile -> validateThresholdOrder(profile.passThreshold(), profile.warnThreshold(), profile.failThreshold(), direction));
+        List<AgentOpsMetricThresholdProfile> entities = normalized.stream()
+                .map(profile -> AgentOpsMetricThresholdProfile.builder()
+                        .metricId(metricId)
+                        .profileCode(normalizeCode(profile.profileCode()))
+                        .passThreshold(profile.passThreshold())
+                        .warnThreshold(profile.warnThreshold())
+                        .failThreshold(profile.failThreshold())
+                        .hardGate(Boolean.TRUE.equals(profile.hardGate()))
+                        .normalization(profile.normalization())
+                        .build())
+                .toList();
+        return thresholdProfileRepository.deleteByMetricId(metricId)
+                .thenMany(Flux.fromIterable(entities))
+                .flatMap(thresholdProfileRepository::save)
+                .then();
+    }
+
+    private Mono<Void> replaceScenarios(UUID metricId, List<MetricDetailUpsertRequest.MetricScenarioRequest> scenarios) {
+        List<MetricDetailUpsertRequest.MetricScenarioRequest> normalized = scenarios.stream()
+                .filter(scenario -> scenario.code() != null && !scenario.code().isBlank())
+                .toList();
+        validateUnique(normalized.stream().map(scenario -> normalizeCode(scenario.code())).toList(), "Duplicate scenarios are not allowed");
+        List<AgentOpsMetricScenario> entities = normalized.stream()
+                .map(scenario -> AgentOpsMetricScenario.builder()
+                        .metricId(metricId)
+                        .code(normalizeCode(scenario.code()))
+                        .name(defaultString(scenario.name(), scenario.code()))
+                        .description(scenario.description())
+                        .inputExample(jsonService.toJson(scenario.inputExample() == null ? Map.of() : scenario.inputExample()))
+                        .expectedOutput(jsonService.toJson(scenario.expectedOutput() == null ? Map.of() : scenario.expectedOutput()))
+                        .sampleScore(scenario.sampleScore())
+                        .sortOrder(scenario.sortOrder() == null ? 0 : scenario.sortOrder())
+                        .build())
+                .toList();
+        return scenarioRepository.deleteByMetricId(metricId)
+                .thenMany(Flux.fromIterable(entities))
+                .flatMap(scenarioRepository::save)
+                .then();
+    }
+
+    private void validateUnique(List<String> values, String message) {
+        Set<String> unique = new HashSet<>();
+        boolean hasDuplicate = values.stream()
+                .map(value -> value == null ? "" : value.trim().toLowerCase(Locale.ROOT))
+                .anyMatch(value -> !unique.add(value));
+        if (hasDuplicate) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     private Mono<MetricDefinitionResponse> mapMetricMono(AgentOpsMetricDefinition metric) {
@@ -390,6 +607,19 @@ public class MetricCatalogService {
             throw new IllegalArgumentException("Unsupported metric status: " + request.status());
         }
         if (hasThresholdOrderProblem(request, direction)) {
+            throw new IllegalArgumentException("Thresholds must be ordered as Pass/Warn/Fail for metric direction");
+        }
+    }
+
+    private void validateThresholdOrder(BigDecimal pass, BigDecimal warn, BigDecimal fail, String directionValue) {
+        String direction = defaultString(directionValue, "higher_is_better").toLowerCase(Locale.ROOT);
+        if (pass == null || warn == null || fail == null) {
+            return;
+        }
+        boolean invalid = "lower_is_better".equals(direction)
+                ? pass.compareTo(warn) > 0 || warn.compareTo(fail) > 0
+                : pass.compareTo(warn) < 0 || warn.compareTo(fail) < 0;
+        if (invalid) {
             throw new IllegalArgumentException("Thresholds must be ordered as Pass/Warn/Fail for metric direction");
         }
     }
@@ -684,20 +914,10 @@ public class MetricCatalogService {
     }
 
     private List<Map<String, Object>> metricExamples(AgentOpsMetricDefinition metric) {
-        return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of()).stream()
-                .filter(example -> !isGeneratedSeedExample(example))
-                .toList();
+        return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of());
     }
 
-    private boolean isGeneratedSeedExample(Map<String, Object> example) {
-        if (example == null || example.isEmpty()) {
-            return false;
-        }
-        Object request = example.get("request");
-        return request != null && request.toString().startsWith("Sample evaluation request for ");
-    }
-
-    private List<Map<String, Object>> mapScenarios(
+    private List<MetricDetailResponse.MetricScenarioDto> mapScenarios(
             List<AgentOpsMetricScenario> scenarios,
             List<AgentOpsMetricResult> recentResults,
             AgentOpsMetricDefinition metric
@@ -709,21 +929,22 @@ public class MetricCatalogService {
                 .sorted(Comparator.comparingInt(AgentOpsMetricScenario::getSortOrder)
                         .thenComparing(AgentOpsMetricScenario::getCode, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .map(scenario -> {
-                    Map<String, Object> payload = new LinkedHashMap<>();
-                    payload.put("id", scenario.getId());
-                    payload.put("code", scenario.getCode());
-                    payload.put("name", scenario.getName());
-                    payload.put("description", scenario.getDescription());
-                    payload.put("inputExample", jsonService.toMap(scenario.getInputExample()));
-                    payload.put("expectedOutput", jsonService.toMap(scenario.getExpectedOutput()));
-                    payload.put("sampleScore", scenario.getSampleScore());
-                    payload.put("sortOrder", scenario.getSortOrder());
-                    return payload;
+                    return MetricDetailResponse.MetricScenarioDto.builder()
+                            .id(scenario.getId())
+                            .code(scenario.getCode())
+                            .name(scenario.getName())
+                            .description(scenario.getDescription())
+                            .inputExample(jsonService.toMap(scenario.getInputExample()))
+                            .expectedOutput(jsonService.toMap(scenario.getExpectedOutput()))
+                            .sampleScore(scenario.getSampleScore())
+                            .source("curated")
+                            .sortOrder(scenario.getSortOrder())
+                            .build();
                 })
                 .toList();
     }
 
-    private List<Map<String, Object>> mapRuntimeScenarios(List<AgentOpsMetricResult> recentResults, AgentOpsMetricDefinition metric) {
+    private List<MetricDetailResponse.MetricScenarioDto> mapRuntimeScenarios(List<AgentOpsMetricResult> recentResults, AgentOpsMetricDefinition metric) {
         if (recentResults == null || recentResults.isEmpty()) {
             return List.of();
         }
@@ -753,22 +974,321 @@ public class MetricCatalogService {
                     output.put("hardGate", result.isHardGate());
                     output.put("missingDataReason", result.getMissingDataReason());
 
-                    Map<String, Object> payload = new LinkedHashMap<>();
-                    payload.put("id", result.getId());
-                    payload.put("code", "metric_result_" + result.getId());
                     String metricName = defaultString(result.getMetricName(), defaultString(metric.getName(), metric.getCode()));
-                    payload.put("name", "Фактический расчет " + metricName);
-                    payload.put("description", "Сценарий построен из сохраненного результата расчета метрики.");
-                    payload.put("inputExample", input);
-                    payload.put("expectedOutput", output);
-                    payload.put("sampleScore", result.getNormalizedScore());
-                    payload.put("observedScore", result.getNormalizedScore());
-                    payload.put("source", "agentops_metric_results");
-                    payload.put("observedAt", result.getCalculatedAt());
-                    payload.put("sortOrder", 0);
-                    return payload;
+                    return MetricDetailResponse.MetricScenarioDto.builder()
+                            .id(result.getId())
+                            .code("metric_result_" + result.getId())
+                            .name("Runtime calculation " + metricName)
+                            .description("Scenario built from a stored metric calculation result.")
+                            .inputExample(input)
+                            .expectedOutput(output)
+                            .sampleScore(result.getNormalizedScore())
+                            .observedScore(result.getNormalizedScore())
+                            .source("agentops_metric_results")
+                            .observedAt(result.getCalculatedAt())
+                            .sortOrder(0)
+                            .build();
                 })
                 .toList();
+    }
+
+    private List<MetricDetailResponse.MetricExampleDto> mapExamples(
+            AgentOpsMetricDefinition metric,
+            List<AgentOpsMetricResult> recentResults
+    ) {
+        List<MetricDetailResponse.MetricExampleDto> examples = new ArrayList<>();
+        metricExamples(metric).stream()
+                .map(this::mapCuratedExample)
+                .forEach(examples::add);
+        if (recentResults != null) {
+            recentResults.stream()
+                    .filter(result -> result.getId() != null)
+                    .sorted(Comparator.comparing(AgentOpsMetricResult::getCalculatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .limit(5)
+                    .map(this::mapRuntimeExample)
+                    .forEach(examples::add);
+        }
+        return examples;
+    }
+
+    private MetricDetailResponse.MetricExampleDto mapCuratedExample(Map<String, Object> example) {
+        Object score = firstPresent(example, "score", "sampleScore", "evaluation");
+        return MetricDetailResponse.MetricExampleDto.builder()
+                .id(defaultString(stringValue(example.get("id")), "example_" + Math.abs(example.hashCode())))
+                .name(defaultString(stringValue(firstPresent(example, "name", "title")), "Curated example"))
+                .request(firstPresent(example, "request", "query", "input"))
+                .expectedAnswer(firstPresent(example, "expectedAnswer", "expected", "expectedOutput"))
+                .agentAnswer(firstPresent(example, "agentAnswer", "actual", "output"))
+                .score(toBigDecimal(score))
+                .status(defaultString(stringValue(example.get("status")), "curated"))
+                .source("curated")
+                .metadata(example)
+                .build();
+    }
+
+    private MetricDetailResponse.MetricExampleDto mapRuntimeExample(AgentOpsMetricResult result) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("scorecardId", result.getScorecardId());
+        metadata.put("modelVersionId", result.getModelVersionId());
+        metadata.put("projectId", result.getProjectId());
+        metadata.put("collectorType", result.getCollectorType());
+        metadata.put("provenance", jsonService.toMap(result.getProvenance()));
+        return MetricDetailResponse.MetricExampleDto.builder()
+                .id("metric_result_" + result.getId())
+                .name(defaultString(result.getMetricName(), result.getMetricCode()))
+                .request(metadata)
+                .expectedAnswer(result.getStatus())
+                .agentAnswer(result.getRawValue())
+                .score(result.getNormalizedScore())
+                .status(result.getStatus())
+                .source("agentops_metric_results")
+                .observedAt(result.getCalculatedAt())
+                .metadata(metadata)
+                .build();
+    }
+
+    private List<MetricDetailResponse.MetricEffectiveThresholdDto> mapEffectiveThresholds(
+            AgentOpsMetricDefinition metric,
+            List<MetricDetailResponse.MetricThresholdProfileDto> thresholdProfiles
+    ) {
+        List<MetricDetailResponse.MetricEffectiveThresholdDto> effective = new ArrayList<>();
+        effective.add(MetricDetailResponse.MetricEffectiveThresholdDto.builder()
+                .profileCode("default")
+                .passThreshold(metric.getPassThreshold())
+                .warnThreshold(metric.getWarnThreshold())
+                .failThreshold(metric.getFailThreshold())
+                .hardGate(metric.isDefaultHardGate())
+                .normalization(metric.getNormalization())
+                .source("metric_default")
+                .build());
+        if (thresholdProfiles != null) {
+            thresholdProfiles.stream()
+                    .map(profile -> MetricDetailResponse.MetricEffectiveThresholdDto.builder()
+                            .profileCode(profile.profileCode())
+                            .passThreshold(firstNonNull(profile.passThreshold(), metric.getPassThreshold()))
+                            .warnThreshold(firstNonNull(profile.warnThreshold(), metric.getWarnThreshold()))
+                            .failThreshold(firstNonNull(profile.failThreshold(), metric.getFailThreshold()))
+                            .hardGate(profile.hardGate())
+                            .normalization(defaultString(profile.normalization(), metric.getNormalization()))
+                            .source("profile_threshold")
+                            .build())
+                    .forEach(effective::add);
+        }
+        return effective;
+    }
+
+    private Mono<List<MetricDetailResponse.MetricRelatedRunDto>> buildRelatedRuns(List<AgentOpsMetricResult> recentResults) {
+        if (recentResults == null || recentResults.isEmpty()) {
+            return Mono.just(List.of());
+        }
+        List<UUID> scorecardIds = recentResults.stream()
+                .map(AgentOpsMetricResult::getScorecardId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return scorecardRepository.findAllById(scorecardIds)
+                .collectMap(AgentOpsScorecard::getId)
+                .flatMap(scorecards -> Flux.fromIterable(recentResults.stream().limit(20).toList())
+                        .flatMap(result -> mapRelatedRun(result, scorecards.get(result.getScorecardId())))
+                        .collectList());
+    }
+
+    private Mono<MetricDetailResponse.MetricRelatedRunDto> mapRelatedRun(AgentOpsMetricResult result, AgentOpsScorecard scorecard) {
+        UUID runId = scorecard == null ? null : scorecard.getRunId();
+        Mono<AgentRunReadModel> runMono = runId == null
+                ? Mono.empty()
+                : runReadModelRepository.findRunById(runId, firstNonNull(scorecard.getProjectId(), result.getProjectId()))
+                .onErrorResume(ignored -> Mono.empty());
+        return runMono.defaultIfEmpty(AgentRunReadModel.builder().id(runId).build())
+                .map(run -> MetricDetailResponse.MetricRelatedRunDto.builder()
+                        .runId(runId)
+                        .scorecardId(result.getScorecardId())
+                        .metricResultId(result.getId())
+                        .modelVersionId(firstNonNull(result.getModelVersionId(), scorecard == null ? null : scorecard.getModelVersionId()))
+                        .projectId(firstNonNull(result.getProjectId(), scorecard == null ? null : scorecard.getProjectId()))
+                        .agentName(defaultString(result.getAgentName(), scorecard == null ? null : scorecard.getAgentName()))
+                        .agentLevel(scorecard == null ? null : scorecard.getAgentLevel())
+                        .profile(scorecard == null ? null : scorecard.getAgentLevel())
+                        .modelName(run.modelName())
+                        .metricValue(result.getRawValue())
+                        .normalizedScore(result.getNormalizedScore())
+                        .status(result.getStatus())
+                        .verdict(defaultString(scorecard == null ? null : scorecard.getVerdict(), run.verdict()))
+                        .durationMs(run.durationMs())
+                        .costUsd(run.costUsd() == null ? null : BigDecimal.valueOf(run.costUsd()))
+                        .totalTokens(run.totalTokens())
+                        .calculatedAt(result.getCalculatedAt())
+                        .build());
+    }
+
+    private Mono<MetricDetailResponse.MetricUsageDto> buildUsage(
+            AgentOpsMetricDefinition metric,
+            List<MetricDetailResponse.MetricSourceLinkDto> sources,
+            List<MetricDetailResponse.MetricDomainLinkDto> domains,
+            List<MetricDetailResponse.MetricProfileLinkDto> profiles,
+            List<MetricDetailResponse.MetricThresholdProfileDto> thresholdProfiles,
+            List<AgentOpsMetricScenario> scenarios,
+            List<AgentOpsMetricResult> recentResults
+    ) {
+        Mono<List<AgentOpsEvaluationModelMetricRule>> rulesMono = metricRuleRepository.findByMetricId(metric.getId()).collectList();
+        Mono<Long> resultCountMono = metricResultRepository.countByMetricCode(metric.getCode()).defaultIfEmpty(0L);
+        Mono<Long> scorecardCountMono = metricResultRepository.countDistinctScorecardsByMetricCode(metric.getCode()).defaultIfEmpty(0L);
+        return rulesMono.flatMap(rules -> {
+            List<UUID> versionIds = rules.stream()
+                    .filter(AgentOpsEvaluationModelMetricRule::isIncluded)
+                    .map(AgentOpsEvaluationModelMetricRule::getModelVersionId)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
+            Mono<List<AgentOpsEvaluationModelVersion>> versionsMono = modelVersionRepository.findAllById(versionIds).collectList();
+            return Mono.zip(versionsMono, resultCountMono, scorecardCountMono)
+                    .map(tuple -> {
+                        List<AgentOpsEvaluationModelVersion> versions = tuple.getT1();
+                        long publishedVersions = versions.stream()
+                                .filter(version -> "published".equalsIgnoreCase(version.getStatus()))
+                                .count();
+                        long modelCount = versions.stream()
+                                .map(AgentOpsEvaluationModelVersion::getModelId)
+                                .filter(Objects::nonNull)
+                                .distinct()
+                                .count();
+                        boolean hasRecentFailures = recentResults != null && recentResults.stream()
+                                .anyMatch(result -> "fail".equalsIgnoreCase(result.getStatus()));
+                        return MetricDetailResponse.MetricUsageDto.builder()
+                                .evaluationModelCount(modelCount)
+                                .modelVersionCount(versions.size())
+                                .publishedModelVersionCount(publishedVersions)
+                                .scorecardCount(tuple.getT3())
+                                .metricResultCount(tuple.getT2())
+                                .sourceCount(sources == null ? 0 : sources.size())
+                                .domainCount(domains == null ? 0 : domains.size())
+                                .profileCount(profiles == null ? 0 : profiles.size())
+                                .thresholdProfileCount(thresholdProfiles == null ? 0 : thresholdProfiles.size())
+                                .scenarioCount(scenarios == null ? 0 : scenarios.size())
+                                .usedInPublishedModel(publishedVersions > 0)
+                                .hasHardGate(metric.isDefaultHardGate() || (thresholdProfiles != null && thresholdProfiles.stream().anyMatch(MetricDetailResponse.MetricThresholdProfileDto::hardGate)))
+                                .hasRecentFailures(hasRecentFailures)
+                                .build();
+                    });
+        });
+    }
+
+    private List<MetricDetailResponse.MetricChangeHistoryDto> mapChangeHistory(List<AgentOpsAuditEventResponse> events) {
+        if (events == null) {
+            return List.of();
+        }
+        return events.stream()
+                .map(event -> MetricDetailResponse.MetricChangeHistoryDto.builder()
+                        .id(event.id())
+                        .action(event.action())
+                        .actor(event.actor())
+                        .changedFields(extractChangedFields(event.details()))
+                        .details(event.details())
+                        .createdAt(event.createdAt())
+                        .build())
+                .toList();
+    }
+
+    private List<String> extractChangedFields(Map<String, Object> details) {
+        if (details == null) {
+            return List.of();
+        }
+        Object changedFields = details.get("changedFields");
+        if (changedFields instanceof List<?> list) {
+            return list.stream().map(String::valueOf).toList();
+        }
+        Object changedSections = details.get("changedSections");
+        if (changedSections instanceof List<?> list) {
+            return list.stream().map(String::valueOf).toList();
+        }
+        return details.keySet().stream().toList();
+    }
+
+    private Map<String, Object> snapshotMetric(AgentOpsMetricDefinition metric) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("code", metric.getCode());
+        snapshot.put("name", metric.getName());
+        snapshot.put("formula", metric.getFormula());
+        snapshot.put("normalization", metric.getNormalization());
+        snapshot.put("passThreshold", metric.getPassThreshold());
+        snapshot.put("warnThreshold", metric.getWarnThreshold());
+        snapshot.put("failThreshold", metric.getFailThreshold());
+        snapshot.put("defaultHardGate", metric.isDefaultHardGate());
+        snapshot.put("status", statusOf(metric));
+        snapshot.put("domains", jsonService.toStringList(metric.getDomains()));
+        snapshot.put("profiles", jsonService.toStringList(metric.getProfiles()));
+        return snapshot;
+    }
+
+    private Map<String, Object> buildDetailAudit(
+            Map<String, Object> before,
+            AgentOpsMetricDefinition after,
+            MetricDetailUpsertRequest request
+    ) {
+        Map<String, Object> afterSnapshot = snapshotMetric(after);
+        List<String> changedFields = afterSnapshot.entrySet().stream()
+                .filter(entry -> !Objects.equals(before.get(entry.getKey()), entry.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
+        List<String> changedSections = new ArrayList<>(changedFields);
+        if (request.sources() != null) {
+            changedSections.add("sources");
+        }
+        if (request.domains() != null) {
+            changedSections.add("domains");
+        }
+        if (request.profiles() != null) {
+            changedSections.add("profiles");
+        }
+        if (request.thresholdProfiles() != null) {
+            changedSections.add("thresholdProfiles");
+        }
+        if (request.scenarios() != null) {
+            changedSections.add("scenarios");
+        }
+        return Map.of(
+                "changedFields", changedFields,
+                "changedSections", changedSections.stream().distinct().toList(),
+                "before", before,
+                "after", afterSnapshot
+        );
+    }
+
+    private Object firstPresent(Map<String, Object> map, String... keys) {
+        if (map == null) {
+            return null;
+        }
+        for (String key : keys) {
+            if (map.containsKey(key) && map.get(key) != null) {
+                return map.get(key);
+            }
+        }
+        return null;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private BigDecimal toBigDecimal(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return new BigDecimal(text);
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private <T> T firstNonNull(T first, T second) {
+        return first != null ? first : second;
     }
 
     private Mono<List<MetricDetailResponse.MetricSourceLinkDto>> mapSourceLinks(List<AgentOpsMetricSourceLink> links) {

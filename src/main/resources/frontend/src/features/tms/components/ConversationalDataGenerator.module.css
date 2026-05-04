@@ -163,7 +163,6 @@
   border-color: var(--primary-color, #007bff);
   color: white;
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.25);
 }
 
 .numberInput {
@@ -178,9 +177,9 @@
 }
 
 .numberInput:focus {
-  outline: none;
+  outline: 2px solid rgba(0, 123, 255, 0.25);
+  outline-offset: 0;
   border-color: var(--primary-color, #007bff);
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
 }
 
 .preview {
@@ -266,9 +265,9 @@
 }
 
 .generationPanel input:focus {
-  outline: none;
+  outline: 2px solid rgba(0, 123, 255, 0.25);
+  outline-offset: 0;
   border-color: var(--primary-color, #007bff);
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
 }
 
 .generateButton {
@@ -399,9 +398,9 @@
 }
 
 .inputContainer textarea:focus {
-  outline: none;
+  outline: 2px solid rgba(0, 123, 255, 0.25);
+  outline-offset: 0;
   border-color: var(--primary-color, #007bff);
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
 }
 
 .inputContainer textarea:disabled {

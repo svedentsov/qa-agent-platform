@@ -44,6 +44,7 @@ public class MetricRiskDashboardService {
     private final AgentOpsMetricGroupRepository groupRepository;
     private final AgentOpsMetricRelationRepository relationRepository;
     private final MetricRiskDashboardReadRepository readRepository;
+    private final AgentOpsRecommendationService recommendationService;
     private final AgentOpsJsonService jsonService;
 
     public Mono<MetricRiskDashboardResponse> getDashboard(
@@ -126,7 +127,10 @@ public class MetricRiskDashboardService {
                             periods.compareStart(),
                             periods.compareEnd()
                     );
-                    return Mono.zip(currentRowsMono, baselineRowsMono, sourceSignalsMono, currentRelatedRowsMono, baselineRelatedRowsMono)
+                    Mono<List<MetricRiskDashboardResponse.RecommendedActionDto>> actionsMono = recommendationService
+                            .getMetricActions(projectId, metric.getId(), null, "open", 10)
+                            .collectList();
+                    return Mono.zip(currentRowsMono, baselineRowsMono, sourceSignalsMono, currentRelatedRowsMono, baselineRelatedRowsMono, actionsMono)
                             .map(data -> buildResponse(
                                     metric,
                                     meta.getT2(),
@@ -137,6 +141,7 @@ public class MetricRiskDashboardService {
                                     data.getT3(),
                                     data.getT4(),
                                     data.getT5(),
+                                    data.getT6(),
                                     projectId,
                                     modelVersionId,
                                     periods,
@@ -155,6 +160,7 @@ public class MetricRiskDashboardService {
             List<SourceSignalRow> sourceSignals,
             Map<String, List<MetricResultRow>> currentRelatedRows,
             Map<String, List<MetricResultRow>> baselineRelatedRows,
+            List<MetricRiskDashboardResponse.RecommendedActionDto> recommendedActions,
             UUID projectId,
             UUID modelVersionId,
             Periods periods,
@@ -214,7 +220,7 @@ public class MetricRiskDashboardService {
                 .scoreContribution(scoreContribution(metric, safeCurrent))
                 .relatedMetrics(relatedMetrics(allMetrics, relatedMetricCodes, currentRelatedRows, baselineRelatedRows))
                 .anomalies(anomalies)
-                .recommendedActions(recommendations(metric, status, anomalies))
+                .recommendedActions(recommendedActions == null ? List.of() : recommendedActions)
                 .pageMeta(MetricRiskDashboardResponse.PageMetaDto.builder()
                         .limit(limit)
                         .returnedLatestRuns(Math.min(limit, safeCurrent.size()))
@@ -624,49 +630,6 @@ public class MetricRiskDashboardService {
                 .build();
     }
 
-    private List<MetricRiskDashboardResponse.RecommendedActionDto> recommendations(
-            AgentOpsMetricDefinition metric,
-            String status,
-            List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies
-    ) {
-        if ("pass".equals(status) && (anomalies == null || anomalies.isEmpty())) {
-            return List.of();
-        }
-        List<MetricRiskDashboardResponse.RecommendedActionDto> actions = new ArrayList<>();
-        actions.add(action("improve_knowledge_grounding", "Усилить grounding ответов",
-                "Проверить актуальность подключенных источников знаний и покрытие документов для сегментов с повышенным риском.",
-                "high", metric.getCode(), firstSegmentType(anomalies), firstSegmentName(anomalies), firstAnomalyCode(anomalies)));
-        actions.add(action("tighten_unsupported_claim_policy", "Запретить неподтвержденные утверждения",
-                "Обновить системные инструкции агента: фактические утверждения должны опираться на источники или явно помечаться как неизвестные.",
-                "high", metric.getCode(), firstSegmentType(anomalies), firstSegmentName(anomalies), firstAnomalyCode(anomalies)));
-        actions.add(action("add_post_answer_fact_check", "Добавить post-hoc fact check",
-                "Включить проверку фактов для длинных ответов и ответов с большим числом утверждений перед выдачей пользователю.",
-                "medium", metric.getCode(), null, null, null));
-        return actions;
-    }
-
-    private MetricRiskDashboardResponse.RecommendedActionDto action(
-            String code,
-            String title,
-            String description,
-            String priority,
-            String metricCode,
-            String segmentType,
-            String segmentName,
-            String anomalyCode
-    ) {
-        return MetricRiskDashboardResponse.RecommendedActionDto.builder()
-                .code(code)
-                .title(title)
-                .description(description)
-                .priority(priority)
-                .metricCode(metricCode)
-                .segmentType(segmentType)
-                .segmentName(segmentName)
-                .sourceAnomalyCode(anomalyCode)
-                .build();
-    }
-
     private MetricRiskDashboardResponse.MetricThresholdsDto thresholds(AgentOpsMetricDefinition metric) {
         return MetricRiskDashboardResponse.MetricThresholdsDto.builder()
                 .target(metric.getPassThreshold())
@@ -955,18 +918,6 @@ public class MetricRiskDashboardService {
             return "metric_results";
         }
         return "empty";
-    }
-
-    private String firstSegmentType(List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies) {
-        return anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().segmentType();
-    }
-
-    private String firstSegmentName(List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies) {
-        return anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().segmentName();
-    }
-
-    private String firstAnomalyCode(List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies) {
-        return anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().code();
     }
 
     private String normalizedSegment(String value) {

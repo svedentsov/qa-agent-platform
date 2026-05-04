@@ -20,7 +20,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: row;
-  background-color: #EFF4F8;
+  background-color: var(--page-background-color);
 }
 
 .tableWrapper {

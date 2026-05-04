@@ -207,8 +207,65 @@ class RunInspectorServiceTest {
         assertTrue(response.missingSignals().stream().anyMatch(signal -> "user_satisfaction".equals(signal.signalCode())));
         assertEquals("response_time", response.selectedContext().selectedSignalCode());
         assertEquals("responsiveness", response.selectedContext().selectedMetricCode());
+        assertNotNull(response.selectedContext().signal());
         assertNotNull(response.scoreImpact());
         assertNotNull(response.confidenceImpact());
+    }
+
+    @Test
+    void shouldPopulateRuntimeOnlyRunInspector() {
+        UUID runId = UUID.randomUUID();
+        OffsetDateTime startedAt = OffsetDateTime.parse("2026-05-04T19:15:41Z");
+        AgentRunReadModel run = AgentRunReadModel.builder()
+                .id(runId)
+                .agentName("test-detail")
+                .status("SUCCESS")
+                .startedAt(startedAt)
+                .durationMs(9288L)
+                .inputPayload(jsonService.toJson(Map.of("scenario", "detail-generation")))
+                .outputResult(jsonService.toJson(Map.of("confidence_score", 0.91)))
+                .build();
+
+        when(runReadModelRepository.findRunById(runId, null)).thenReturn(Mono.just(run));
+        when(scorecardRepository.findLatestByRunId(runId)).thenReturn(Mono.empty());
+        when(lineageEventRepository.findByRunIdOrderByEventTimeAsc(runId)).thenReturn(Flux.empty());
+        when(evidenceArtifactRepository.findByRunIdOrderByCreatedAtAsc(runId)).thenReturn(Flux.empty());
+        when(signalMetricMappingService.getMappings(
+                nullable(String.class),
+                nullable(String.class),
+                nullable(String.class),
+                nullable(String.class),
+                eq(false),
+                nullable(UUID.class),
+                eq(runId),
+                nullable(UUID.class),
+                nullable(String.class),
+                nullable(String.class),
+                nullable(String.class),
+                eq(0),
+                eq(10_000),
+                eq("metric")
+        )).thenReturn(Mono.just(emptyMappings()));
+        when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
+                rawSignal("response_time", false, "runtime"),
+                rawSignal("resolution_status", false, "runtime"),
+                rawSignal("confidence_score", false, "runtime")
+        ));
+        when(runSignalValueRepository.findByRunIdOrderByObservedAtAsc(runId)).thenReturn(Flux.empty());
+        when(traceEventRepository.findByRunIdOrderByOffsetMsAscStartedAtAsc(runId)).thenReturn(Flux.empty());
+        when(signalQualityCheckService.getLatestCheck(any(UUID.class))).thenReturn(Mono.empty());
+
+        RunInspectorResponse response = service.getRunInspector(runId, null, null, null, null, false).block();
+
+        assertNotNull(response);
+        assertEquals("test-detail", response.runHeader().agentName());
+        assertEquals("pass", response.runHeader().verdict());
+        assertEquals("detail-generation", response.runHeader().scenario());
+        assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
+        assertTrue(response.rawSignals().stream().anyMatch(signal -> "resolution_status".equals(signal.code())));
+        assertEquals(1, response.traceEvents().size());
+        assertEquals("run", response.traceEvents().getFirst().eventType());
+        assertEquals(9288L, response.traceEvents().getFirst().durationMs());
     }
 
     private AgentOpsRawSignal rawSignal(String code, boolean required, String frequency) {

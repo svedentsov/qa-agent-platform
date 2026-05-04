@@ -27,16 +27,31 @@ const KPI_ORDER = [
   'hard_gate_violations',
 ];
 
+const KPI_LABELS: Record<string, string> = {
+  overall_score: 'Итоговый балл',
+  success_rate: 'Успешность',
+  reliability: 'Надежность',
+  safety: 'Безопасность',
+  total_cost_usd: 'Стоимость',
+  p95_latency_sec: '95-й перцентиль задержки',
+  total_tokens: 'Токены',
+  scenario_coverage: 'Покрытие сценариев',
+  drift_risk: 'Риск дрифта',
+  hard_gate_violations: 'Нарушения жестких ограничений',
+};
+
 const statusLabel = (status?: string | null): string => {
   switch (status?.toLowerCase()) {
     case 'good':
       return 'Хорошо';
     case 'warning':
-      return 'Наблюдение';
+      return 'Удовлетворительно';
     case 'attention':
       return 'Требует внимания';
     case 'no_data':
       return 'Нет данных';
+    case 'partial_data':
+      return 'Нет оценки';
     default:
       return status ?? '-';
   }
@@ -79,6 +94,8 @@ const levelStatusClassName = (status?: string | null): string => {
       return styles.statusWarning;
     case 'attention':
       return styles.statusDanger;
+    case 'partial_data':
+      return styles.statusWarning;
     default:
       return styles.statusNeutral;
   }
@@ -122,53 +139,65 @@ const formatDelta = (value?: number | null, unit?: string | null): string | null
 const kpiMeta = (kpi: AgentMetricsDashboardResponse['kpis'][number]): string | undefined => {
   const delta = formatDelta(kpi.delta, kpi.deltaUnit ?? kpi.unit);
   if (!delta) {
-    return kpi.sourceMetricCode ? `Источник: ${metricSourceLabel(kpi.sourceMetricCode)}` : undefined;
+    return undefined;
   }
-  const trend =
-    kpi.deltaDirection === 'improved' ? 'улучшение' : kpi.deltaDirection === 'degraded' ? 'ухудшение' : 'без изменения';
-  return `${trend}: ${delta}`;
+  if (kpi.deltaDirection === 'improved') {
+    return `улучшение: ${delta}`;
+  }
+  if (kpi.deltaDirection === 'degraded') {
+    return `ухудшение: ${delta}`;
+  }
+  return `без изменений: ${delta}`;
 };
 
 const kpiValue = (kpi: AgentMetricsDashboardResponse['kpis'][number]): string =>
   kpi.formattedValue ?? formatMetricValue(kpi.value, kpi.unit);
 
-const metricSourceLabel = (sourceMetricCode: string): string => {
-  const normalized = sourceMetricCode.toLowerCase();
-  const labels: Record<string, string> = {
-    overall_score: 'итоговый балл',
-    success_rate: 'успешность',
-    reliability: 'надежность',
-    safety: 'безопасность',
-    cost_per_run_usd: 'стоимость запуска',
-    p95_latency_sec: 'p95 задержка',
-    total_tokens: 'токены',
-    scenario_coverage: 'покрытие сценариев',
-    drift_score: 'риск дрифта',
-    hard_gate_violations: 'нарушения жестких ограничений',
-  };
-  return labels[normalized] ?? sourceMetricCode;
-};
-
 const dataFreshnessLabel = (value?: string | null): string => {
   switch (value?.toLowerCase()) {
     case 'scorecard_runtime':
-      return 'карточки оценки и сигналы выполнения';
+      return 'оценочные карточки и сигналы выполнения';
     case 'scorecard':
-      return 'карточки оценки';
+      return 'оценочные карточки';
     case 'runtime':
       return 'сигналы выполнения';
     case 'empty':
       return 'нет данных';
     default:
-      return value ?? 'неизвестно';
+    return value ?? 'неизвестно';
   }
 };
 
-const agentLevelLabel = (level?: string | null): string => {
-  if (!level) {
-    return '-';
+const dataQualityLabel = (value?: string | null): string => {
+  switch (value?.toLowerCase()) {
+    case 'full_data':
+      return 'данные полные';
+    case 'partial_data':
+      return 'данные частичные';
+    case 'stale_data':
+      return 'данные устарели';
+    case 'no_data':
+      return 'нет данных';
+    default:
+      return value ?? 'статус данных неизвестен';
   }
-  return level.toUpperCase() === 'UNKNOWN' ? 'Не указан' : level;
+};
+
+const dataQualityWarningLabel = (value: string): string => {
+  switch (value) {
+    case 'missing_scorecards':
+      return 'нет оценочных карточек';
+    case 'missing_runtime_signals':
+      return 'нет сигналов выполнения';
+    case 'missing_baseline':
+      return 'нет базовой линии';
+    case 'stale_data':
+      return 'данные старше 24 часов';
+    case 'no_data':
+      return 'нет данных за период';
+    default:
+      return value;
+  }
 };
 
 const sortedKpis = (kpis: AgentMetricsDashboardResponse['kpis']): AgentMetricsDashboardResponse['kpis'] =>
@@ -177,6 +206,15 @@ const sortedKpis = (kpis: AgentMetricsDashboardResponse['kpis']): AgentMetricsDa
     const rightIndex = KPI_ORDER.indexOf(right.key);
     return (leftIndex === -1 ? 999 : leftIndex) - (rightIndex === -1 ? 999 : rightIndex);
   });
+
+const sparkline = (points: NonNullable<AgentMetricsDashboardResponse['agents'][number]['scoreTrend']>) => {
+  const values = points.slice(-7).map((point) => point.value ?? 0);
+  const max = Math.max(...values, 1);
+  return points.slice(-7).map((point, index) => {
+    const height = Math.max(18, Math.round(((point.value ?? 0) / max) * 100));
+    return <span key={`${point.timestamp ?? index}-${point.value ?? 0}`} style={{ height: `${height}%` }} />;
+  });
+};
 
 export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> = ({
   dashboard,
@@ -206,11 +244,11 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
       <div className={styles.mainColumn}>
         <div className={styles.kpiGrid}>
           {sortedKpis(dashboard.kpis).map((kpi) => (
-            <KpiTile key={kpi.key} title={kpi.title} value={kpiValue(kpi)} meta={kpiMeta(kpi)} />
+            <KpiTile key={kpi.key} title={KPI_LABELS[kpi.key] ?? kpi.title} value={kpiValue(kpi)} meta={kpiMeta(kpi)} />
           ))}
         </div>
 
-        <SectionPanel title="Метрики по уровням агентов" subtitle="Сводка качества, надежности, безопасности и сигналов выполнения по L6-L2.">
+        <SectionPanel title="Метрики по уровням агентов">
           <div className={styles.agentLevelGrid}>
             {dashboard.levelSummaries.map((level) => (
               <article key={level.agentLevel} className={styles.levelCard}>
@@ -220,29 +258,20 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                 </div>
                 <div className={styles.levelScore}>{formatScore(level.score, 1)}</div>
                 <div className={styles.levelMetrics}>
-                  <div>
-                    <span>Успешность</span>
-                    <strong>{formatPercent(level.successRate, 1)}</strong>
-                  </div>
-                  <div>
-                    <span>Надежность</span>
-                    <strong>{formatPercent(level.reliability, 1)}</strong>
-                  </div>
-                  <div>
-                    <span>p95</span>
-                    <strong>{formatSeconds(level.p95LatencySec)}</strong>
-                  </div>
-                  <div>
-                    <span>Сбои</span>
-                    <strong>{level.failures}</strong>
-                  </div>
+                  <div><span>Агенты</span><strong>{level.agentCount}</strong></div>
+                  <div><span>Успешность</span><strong>{formatPercent(level.successRate, 1)}</strong></div>
+                  <div><span>Надежность</span><strong>{formatPercent(level.reliability, 1)}</strong></div>
+                  <div><span>Безопасность</span><strong>{formatPercent(level.safety, 1)}</strong></div>
+                  <div><span>95-й перцентиль</span><strong>{formatSeconds(level.p95LatencySec)}</strong></div>
+                  <div><span>Сбои</span><strong>{level.failures}</strong></div>
+                  <div><span>Жесткие ограничения</span><strong>{level.hardGateViolations}</strong></div>
                 </div>
               </article>
             ))}
           </div>
         </SectionPanel>
 
-        <SectionPanel title="Агенты" subtitle="Карточка оценки, стоимость выполнения, p95 задержка, сбои и последний запуск.">
+        <SectionPanel title="Агенты">
           <div className={styles.tableWrap}>
             <table className={styles.dataTable}>
               <thead>
@@ -253,9 +282,10 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                   <th>Вердикт</th>
                   <th>Тренд</th>
                   <th>Стоимость</th>
-                  <th>p95</th>
+                  <th>95-й перцентиль</th>
                   <th>Сбои</th>
                   <th>Последний запуск</th>
+                  <th>Действия</th>
                 </tr>
               </thead>
               <tbody>
@@ -265,38 +295,31 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                       <td>
                         <div className={styles.metricNameCell}>
                           <span className={styles.metricName}>{agent.agentName}</span>
-                          <span className={styles.metricCode}>{agent.projectId ?? 'общий проект'}</span>
                           {agent.hardGateViolation ? <span className={styles.priorityPill}>Жесткое ограничение</span> : null}
                         </div>
                       </td>
-                      <td>{agentLevelLabel(agent.agentLevel)}</td>
-                      <td>
-                        <strong>{formatScore(agent.score, 1)}</strong>
-                      </td>
-                      <td>
-                        <ScoreBadge value={agent.verdict ?? '-'} />
-                      </td>
-                      <td>
-                        <span className={styles.inlineSparkline} aria-hidden="true">
-                          {(agent.scoreTrend ?? []).slice(-7).map((point, index, points) => {
-                            const values = points.map((item) => item.value ?? 0);
-                            const max = Math.max(...values, 1);
-                            const height = Math.max(20, Math.round(((point.value ?? 0) / max) * 100));
-                            return <span key={`${point.timestamp ?? index}-${point.value ?? 0}`} style={{ height: `${height}%` }} />;
-                          })}
-                        </span>
-                      </td>
+                      <td>{agent.agentLevel ?? '-'}</td>
+                      <td><strong>{formatScore(agent.score, 1)}</strong></td>
+                      <td><ScoreBadge value={agent.verdict ?? '-'} /></td>
+                      <td><span className={styles.inlineSparkline} aria-hidden="true">{sparkline(agent.scoreTrend ?? [])}</span></td>
                       <td>{formatCurrency(agent.costUsd)}</td>
                       <td>{formatSeconds(agent.p95LatencySec)}</td>
                       <td>{agent.failures}</td>
                       <td>{formatDateTime(agent.lastRunAt ?? agent.lastCalculatedAt)}</td>
+                      <td>
+                        {agent.lastRunId ? (
+                          <a className={styles.secondaryButton} href={`/agentops/run-inspector?runId=${agent.lastRunId}`}>
+                            Инспектор
+                          </a>
+                        ) : (
+                          <span className={styles.smallText}>Нет запуска</span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9}>
-                      <div className={styles.emptyInline}>Нет данных по агентам для выбранных фильтров.</div>
-                    </td>
+                    <td colSpan={10}><div className={styles.emptyInline}>Нет агентов для выбранных фильтров.</div></td>
                   </tr>
                 )}
               </tbody>
@@ -304,98 +327,71 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
           </div>
           {pageMeta ? (
             <div className={styles.cardMeta}>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={pageMeta.offset <= 0}
-                onClick={() => onPageChange?.(Math.max(0, pageMeta.offset - pageMeta.limit))}
-              >
+              <button type="button" className={styles.secondaryButton} disabled={pageMeta.offset <= 0} onClick={() => onPageChange?.(Math.max(0, pageMeta.offset - pageMeta.limit))}>
                 Назад
               </button>
-              <span className={styles.groupPill}>
-                {pageFrom}-{pageTo} из {pageMeta.total}
-              </span>
-              <button
-                type="button"
-                className={styles.secondaryButton}
-                disabled={!pageMeta.hasMore}
-                onClick={() => onPageChange?.(pageMeta.offset + pageMeta.limit)}
-              >
+              <span className={styles.groupPill}>{pageFrom}-{pageTo} из {pageMeta.total}</span>
+              <button type="button" className={styles.secondaryButton} disabled={!pageMeta.hasMore} onClick={() => onPageChange?.(pageMeta.offset + pageMeta.limit)}>
                 Вперед
               </button>
             </div>
           ) : null}
-        </SectionPanel>
-      </div>
+      </SectionPanel>
 
-      <aside className={styles.sideColumn}>
-        <SectionPanel title="Ключевые риски">
+    </div>
+
+    <aside className={styles.sideColumn}>
+      <SectionPanel title="Топ рисков">
           <ul className={styles.insightList}>
-            {dashboard.topRisks.length ? (
-              dashboard.topRisks.map((risk) => (
-                <li key={`${risk.metricCode ?? risk.title}-${risk.agentLevel ?? risk.entityId ?? 'global'}`} className={styles.insightItem}>
-                  <span className={styles.insightIcon}>
-                    <TriangleAlert size={16} />
-                  </span>
-                  <div>
-                    <div className={styles.insightTitle}>{risk.title}</div>
-                    <div className={styles.insightDescription}>{risk.description}</div>
-                    <span className={riskClassName(risk.severity)}>{severityLabel(risk.severity)}</span>
-                  </div>
-                </li>
-              ))
-            ) : (
-              <li className={styles.emptyInline}>Нет фактических ухудшений относительно базовой линии.</li>
-            )}
+            {dashboard.topRisks.length ? dashboard.topRisks.map((risk) => (
+              <li key={`${risk.metricCode ?? risk.title}-${risk.agentLevel ?? risk.entityId ?? 'global'}`} className={styles.insightItem}>
+                <span className={styles.insightIcon}><TriangleAlert size={16} /></span>
+                <div>
+                  <div className={styles.insightTitle}>{risk.title}</div>
+                  <div className={styles.insightDescription}>{risk.description}</div>
+                  <span className={riskClassName(risk.severity)}>{severityLabel(risk.severity)}</span>
+                </div>
+              </li>
+            )) : <li className={styles.emptyInline}>Нет критичных рисков.</li>}
           </ul>
+          <div className={styles.cardMeta}>
+            <a className={styles.secondaryButton} href="/agentops/metrics-hub">Смотреть все</a>
+          </div>
         </SectionPanel>
 
         <SectionPanel title="Деградирующие метрики">
           <ul className={styles.insightList}>
-            {dashboard.degradingMetrics.length ? (
-              dashboard.degradingMetrics.map((metric) => (
-                <li key={`${metric.metricCode}-${metric.agentLevel ?? metric.scope ?? 'global'}`} className={styles.insightItem}>
-                  <span className={styles.insightIcon}>
-                    <Activity size={16} />
-                  </span>
-                  <div>
-                    <div className={styles.insightTitle}>
-                      {metric.metricName ?? metric.metricCode} {metric.agentLevel ? `(${metric.agentLevel})` : ''}
-                    </div>
-                    <div className={styles.insightDescription}>
-                      {formatMetricValue(metric.currentValue, metric.unit)} против {formatMetricValue(metric.baselineValue, metric.unit)}
-                    </div>
-                    <span className={riskClassName(metric.severity)}>{formatDelta(metric.delta, metric.unit) ?? severityLabel(metric.severity)}</span>
-                  </div>
-                </li>
-              ))
-            ) : (
-              <li className={styles.emptyInline}>Нет деградирующих метрик.</li>
-            )}
+            {dashboard.degradingMetrics.length ? dashboard.degradingMetrics.map((metric) => (
+              <li key={`${metric.metricCode}-${metric.agentLevel ?? metric.scope ?? 'global'}`} className={styles.insightItem}>
+                <span className={styles.insightIcon}><Activity size={16} /></span>
+                <div>
+                  <div className={styles.insightTitle}>{metric.metricName ?? metric.metricCode} {metric.agentLevel ? `(${metric.agentLevel})` : ''}</div>
+                  <div className={styles.insightDescription}>{formatMetricValue(metric.currentValue, metric.unit)} против {formatMetricValue(metric.baselineValue, metric.unit)}</div>
+                  <span className={riskClassName(metric.severity)}>{formatDelta(metric.delta, metric.unit) ?? severityLabel(metric.severity)}</span>
+                </div>
+              </li>
+            )) : <li className={styles.emptyInline}>Нет деградирующих метрик.</li>}
           </ul>
+          <div className={styles.cardMeta}>
+            <a className={styles.secondaryButton} href="/agentops/metrics-hub">Смотреть все</a>
+          </div>
         </SectionPanel>
 
         <SectionPanel title="Жесткие ограничения">
           <ul className={styles.insightList}>
             <li className={styles.insightItem}>
-              <span className={styles.insightIcon}>
-                {dashboard.hardGateSummary.totalViolations > 0 ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}
-              </span>
+              <span className={styles.insightIcon}>{dashboard.hardGateSummary.totalViolations > 0 ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}</span>
               <div>
                 <div className={styles.insightTitle}>Нарушений: {dashboard.hardGateSummary.totalViolations}</div>
-                <div className={styles.insightDescription}>
-                  {hardGateDelta ? `Изменение к базовой линии: ${hardGateDelta}` : 'Базовая линия отсутствует или изменений нет.'}
-                </div>
+                <div className={styles.insightDescription}>{hardGateDelta ? `Изменение к базовой линии: ${hardGateDelta}` : 'Изменений относительно базовой линии нет.'}</div>
               </div>
             </li>
             {dashboard.hardGateSummary.items.slice(0, 4).map((item) => (
               <li key={`${item.scorecardId ?? item.agentName}-${item.metricCode}`} className={styles.insightItem}>
-                <span className={styles.insightIcon}>
-                  <XCircle size={16} />
-                </span>
+                <span className={styles.insightIcon}><XCircle size={16} /></span>
                 <div>
                   <div className={styles.insightTitle}>{item.agentName ?? 'Агент'}: {item.metricName ?? item.metricCode}</div>
-                  <div className={styles.insightDescription}>{item.reason ?? 'Метрика ниже порога жесткого ограничения.'}</div>
+                  <div className={styles.insightDescription}>{item.reason ?? 'Метрика нарушила жесткое ограничение.'}</div>
                 </div>
               </li>
             ))}
@@ -404,38 +400,37 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
 
         <SectionPanel title="Рекомендуемые действия">
           <ul className={styles.insightList}>
-            {dashboard.recommendedActions.length ? (
-              dashboard.recommendedActions.map((action) => (
-                <li key={`${action.code}-${action.agentLevel ?? action.agentName ?? action.metricCode ?? 'global'}`} className={styles.insightItem}>
-                  <span className={styles.insightIcon}>
-                    <Bot size={16} />
-                  </span>
-                  <div>
-                    <div className={styles.insightTitle}>{action.title}</div>
-                    <div className={styles.insightDescription}>{action.description}</div>
-                    <span className={action.priority === 'high' ? styles.riskBadgeHigh : styles.riskBadgeMedium}>
-                      {severityLabel(action.priority)}
-                    </span>
-                  </div>
-                </li>
-              ))
-            ) : (
-              <li className={styles.emptyInline}>Нет действий без фактических сигналов ухудшения.</li>
-            )}
+            {dashboard.recommendedActions.length ? dashboard.recommendedActions.map((action) => (
+              <li key={`${action.code}-${action.agentLevel ?? action.agentName ?? action.metricCode ?? 'global'}`} className={styles.insightItem}>
+                <span className={styles.insightIcon}><Bot size={16} /></span>
+                <div>
+                  <div className={styles.insightTitle}>{action.title}</div>
+                  <div className={styles.insightDescription}>{action.description}</div>
+                  <span className={action.priority === 'high' ? styles.riskBadgeHigh : styles.riskBadgeMedium}>{severityLabel(action.priority)}</span>
+                </div>
+              </li>
+            )) : <li className={styles.emptyInline}>Нет активных рекомендаций.</li>}
           </ul>
+          <div className={styles.cardMeta}>
+            <a className={styles.secondaryButton} href="/agentops/metrics-hub">Смотреть все</a>
+          </div>
         </SectionPanel>
+
+        {dashboard.headerMeta.actionPlanUrl ? (
+          <a className={styles.secondaryButton} href={dashboard.headerMeta.actionPlanUrl}>Открыть план действий</a>
+        ) : null}
 
         <SectionPanel title="Свежесть данных">
           <ul className={styles.insightList}>
             <li className={styles.insightItem}>
-              <span className={styles.insightIcon}>
-                <Gauge size={16} />
-              </span>
+              <span className={styles.insightIcon}><Gauge size={16} /></span>
               <div>
                 <div className={styles.insightTitle}>{dataFreshnessLabel(dashboard.headerMeta.dataFreshness)}</div>
                 <div className={styles.insightDescription}>
-                  Обновлено: {formatDateTime(dashboard.headerMeta.generatedAt)}. Базовая линия: {dashboard.headerMeta.baselineFound ? 'найдена' : 'не найдена'}.
-                </div>
+                Обновлено: {formatDateTime(dashboard.headerMeta.generatedAt)}. Базовая линия: {dashboard.headerMeta.baselineFound ? 'найдена' : 'не найдена'}.
+                {' '}Качество данных: {dataQualityLabel(dashboard.headerMeta.dataQualityStatus)}.
+                {dashboard.headerMeta.dataQualityWarnings?.length ? ` ${dashboard.headerMeta.dataQualityWarnings.map(dataQualityWarningLabel).join(', ')}.` : ''}
+              </div>
               </div>
             </li>
           </ul>

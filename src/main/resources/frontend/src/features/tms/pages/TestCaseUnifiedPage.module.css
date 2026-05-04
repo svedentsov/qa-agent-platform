@@ -7,7 +7,7 @@
   width: 100%;
   overflow: hidden;
   position: relative;
-  background-color: #edf3f7;
+  background-color: var(--page-background-color);
 }
 
 .layout {
@@ -23,7 +23,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: #edf3f7;
+  background-color: var(--page-background-color);
 }
 
 /* Scrollable container for content below header */
@@ -33,7 +33,7 @@
   padding: 16px;
   width: 100%;
   box-sizing: border-box;
-  background-color: #edf3f7;
+  background-color: var(--page-background-color);
 }
 
 /* Overlay scrollbar - не занимает место, появляется поверх контента */

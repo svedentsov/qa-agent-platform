@@ -19,6 +19,10 @@ import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetric
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.sourcehealth.entity.AgentOpsSignalSource;
 import com.svedentsov.qa.agentops.domain.sourcehealth.repository.AgentOpsSignalSourceRepository;
 import io.r2dbc.postgresql.codec.Json;
@@ -43,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -76,12 +81,29 @@ class MetricCatalogServiceTest {
     private AgentOpsSignalSourceRepository signalSourceRepository;
 
     @Mock
+    private AgentOpsScorecardRepository scorecardRepository;
+
+    @Mock
+    private AgentOpsRunReadModelRepository runReadModelRepository;
+
+    @Mock
+    private AgentOpsEvaluationModelMetricRuleRepository metricRuleRepository;
+
+    @Mock
+    private AgentOpsEvaluationModelVersionRepository modelVersionRepository;
+
+    @Mock
     private AgentOpsAuditService auditService;
 
     private MetricCatalogService service;
 
     @BeforeEach
     void setUp() {
+        lenient().when(scorecardRepository.findAllById(any(Iterable.class))).thenReturn(Flux.empty());
+        lenient().when(metricRuleRepository.findByMetricId(any())).thenReturn(Flux.empty());
+        lenient().when(modelVersionRepository.findAllById(any(Iterable.class))).thenReturn(Flux.empty());
+        lenient().when(metricResultRepository.countByMetricCode(any())).thenReturn(Mono.just(0L));
+        lenient().when(metricResultRepository.countDistinctScorecardsByMetricCode(any())).thenReturn(Mono.just(0L));
         service = new MetricCatalogService(
                 groupRepository,
                 metricDefinitionRepository,
@@ -92,6 +114,10 @@ class MetricCatalogServiceTest {
                 profileLinkRepository,
                 thresholdProfileRepository,
                 signalSourceRepository,
+                scorecardRepository,
+                runReadModelRepository,
+                metricRuleRepository,
+                modelVersionRepository,
                 auditService,
                 new AgentOpsJsonService(new ObjectMapper())
         );
@@ -137,7 +163,7 @@ class MetricCatalogServiceTest {
     }
 
     @Test
-    void shouldFilterGeneratedSeedExamplesFromMetricResponse() {
+    void shouldReturnStoredMetricExamplesWithoutRuntimeSeedFiltering() {
         UUID groupId = UUID.randomUUID();
         AgentOpsMetricDefinition metric = metric(UUID.randomUUID(), groupId, "accuracy", true);
         metric.setExamples(Json.of("""
@@ -151,8 +177,9 @@ class MetricCatalogServiceTest {
 
         StepVerifier.create(service.searchMetrics(null, null, null, null, null, null, null, 0, 25, "name"))
                 .assertNext(catalog -> {
-                    assertEquals(1, catalog.items().getFirst().examples().size());
-                    assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().getFirst().get("request"));
+                    assertEquals(2, catalog.items().getFirst().examples().size());
+                    assertEquals("Sample evaluation request for accuracy", catalog.items().getFirst().examples().getFirst().get("request"));
+                    assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().get(1).get("request"));
                 })
                 .verifyComplete();
     }
@@ -303,7 +330,7 @@ class MetricCatalogServiceTest {
 
         StepVerifier.create(service.getMetricDetail(metricId))
                 .assertNext(detail -> {
-                    assertEquals("happy_path", detail.scenarios().getFirst().get("code"));
+                    assertEquals("happy_path", detail.scenarios().getFirst().code());
                     assertEquals("judge", detail.sources().getFirst().sourceCode());
                     assertEquals("support", detail.domains().getFirst().code());
                     assertEquals("release-readiness", detail.profiles().getFirst().code());
@@ -345,15 +372,13 @@ class MetricCatalogServiceTest {
         StepVerifier.create(service.getMetricDetail(metricId))
                 .assertNext(detail -> {
                     assertEquals(1, detail.scenarios().size());
-                    Map<String, Object> scenario = detail.scenarios().getFirst();
-                    assertEquals(resultId, scenario.get("id"));
-                    assertEquals("agentops_metric_results", scenario.get("source"));
-                    assertEquals(BigDecimal.valueOf(0.91), scenario.get("observedScore"));
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> input = (Map<String, Object>) scenario.get("inputExample");
+                    var scenario = detail.scenarios().getFirst();
+                    assertEquals(resultId, scenario.id());
+                    assertEquals("agentops_metric_results", scenario.source());
+                    assertEquals(BigDecimal.valueOf(0.91), scenario.observedScore());
+                    Map<String, Object> input = scenario.inputExample();
                     assertEquals(scorecardId, input.get("scorecardId"));
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> output = (Map<String, Object>) scenario.get("expectedOutput");
+                    Map<String, Object> output = scenario.expectedOutput();
                     assertEquals("accuracy", output.get("metricCode"));
                     assertEquals(BigDecimal.valueOf(0.91), output.get("rawValue"));
                 })

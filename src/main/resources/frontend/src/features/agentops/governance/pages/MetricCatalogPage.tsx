@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Edit3, Filter, Layers, Plus, Search, ShieldAlert, X } from 'lucide-react';
 import { FilterSidebar } from '../../../../components';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
-import { MetricCatalogQuery, MetricDefinitionResponse } from '../types';
+import { MetricCatalogQuery, MetricDefinitionResponse, MetricDetailResponse } from '../types';
 import { useMetricCatalogSearch, useMetricDetail } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { StatusPill } from '../components/atoms/StatusPill';
@@ -70,13 +70,13 @@ const firstScenarioText = (metric?: MetricDefinitionResponse | null): string => 
   return String(example.request ?? example.name ?? 'Сценарий оценки');
 };
 
-const detailScenarioText = (scenario?: Record<string, unknown>): string | null => {
+const detailScenarioText = (scenario?: MetricDetailResponse['scenarios'][number]): string | null => {
   if (!scenario) {
     return null;
   }
   const inputExample = scenario.inputExample;
   const request = inputExample && typeof inputExample === 'object'
-    ? (inputExample as Record<string, unknown>).request
+    ? inputExample.request
     : undefined;
   return String(request ?? scenario.description ?? scenario.name ?? scenario.code ?? '');
 };
@@ -166,6 +166,7 @@ export const MetricCatalogPage: React.FC = () => {
   const [hardGate, setHardGate] = useState<'all' | 'true' | 'false'>('all');
   const [profile, setProfile] = useState('all');
   const [selectedMetricId, setSelectedMetricId] = useState('');
+  const [drawerTab, setDrawerTab] = useState<'overview' | 'thresholds' | 'examples' | 'history' | 'usage'>('overview');
   const [metricModalMode, setMetricModalMode] = useState<'create' | 'edit' | null>(null);
   const [metricForm, setMetricForm] = useState<MetricFormState>(() => defaultMetricForm('quality'));
   const [savingMetric, setSavingMetric] = useState(false);
@@ -301,7 +302,12 @@ export const MetricCatalogPage: React.FC = () => {
     setSavingMetric(true);
     try {
       const metric = metricModalMode === 'edit' && selectedMetric
-        ? await agentOpsGovernanceApi.updateMetricDefinition(selectedMetric.id, payload)
+        ? (await agentOpsGovernanceApi.updateMetricDetail(selectedMetric.id, {
+          metric: payload,
+          domains: csvToList(metricForm.domains).map((code) => ({ code, name: displayCatalogTag(code, DOMAIN_LABELS) })),
+          profiles: csvToList(metricForm.profiles).map((code) => ({ code, name: displayCatalogTag(code, PROFILE_LABELS) })),
+          changedBy: 'frontend',
+        })).metric
         : await agentOpsGovernanceApi.createMetricDefinition(payload);
       setGroupCode(metric.groupCode || metricForm.groupCode.trim());
       setSelectedMetricId(metric.id);
@@ -344,6 +350,7 @@ export const MetricCatalogPage: React.FC = () => {
           </button>
         </>
       }
+      hideHeader
     >
       <div className={styles.catalogShell}>
         <FilterSidebar
@@ -354,6 +361,21 @@ export const MetricCatalogPage: React.FC = () => {
           className={styles.catalogGroupSidebar}
         />
 
+        <div className={styles.catalogWorkspace}>
+          <header className={styles.pageHeader}>
+            <div className={styles.titleBlock}>
+              <h1 className={styles.pageTitle}>Каталог метрик</h1>
+              <p className={styles.pageSubtitle}>Единый реестр метрик оценки, порогов, источников сигналов и профилей применения.</p>
+            </div>
+            <div className={styles.toolbar}>
+              <button type="button" className={styles.primaryButton} onClick={openCreateMetric}>
+                <Plus size={16} />
+                Новая метрика
+              </button>
+            </div>
+          </header>
+
+          <div className={styles.catalogWorkspaceGrid}>
         <main className={styles.catalogMain}>
           <div className={styles.catalogToolbar}>
             <label className={styles.searchControl}>
@@ -482,21 +504,41 @@ export const MetricCatalogPage: React.FC = () => {
                   </div>
                 </div>
                 <div className={styles.drawerActions}>
-                  <button type="button" className={styles.iconButton} onClick={openEditMetric} title="Редактировать">
+                  <button type="button" className={styles.iconButton} onClick={openEditMetric} title="Редактировать" aria-label="Edit metric">
                     <Edit3 size={16} />
                   </button>
                   {selectedMetric.status === 'archived' || !selectedMetric.active ? (
-                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('active')} title="Активировать">
+                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('active')} title="Активировать" aria-label="Activate metric">
                       <CheckCircle2 size={16} />
                     </button>
                   ) : (
-                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('archived')} title="Архивировать">
+                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('archived')} title="Архивировать" aria-label="Archive metric">
                       <X size={16} />
                     </button>
                   )}
                 </div>
               </div>
 
+              <div className={styles.metricDrawerTabs} role="tablist" aria-label="Metric detail tabs">
+                {[
+                  ['overview', 'Overview'],
+                  ['thresholds', 'Thresholds'],
+                  ['examples', 'Examples'],
+                  ['history', 'History'],
+                  ['usage', 'Usage'],
+                ].map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    className={`${styles.tabButton} ${drawerTab === tab ? styles.tabButtonActive : ''}`}
+                    onClick={() => setDrawerTab(tab as typeof drawerTab)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div hidden={drawerTab !== 'overview'}>
               <section className={styles.drawerSection}>
                 <h3>Описание</h3>
                 <p>{selectedMetric.description || 'Описание пока не задано'}</p>
@@ -670,11 +712,108 @@ export const MetricCatalogPage: React.FC = () => {
                   {!selectedDetail?.auditHistory?.length ? <div className={styles.emptyInline}>История изменений пока пустая</div> : null}
                 </div>
               </section>
+              </div>
+
+              <div hidden={drawerTab !== 'thresholds'}>
+                <section className={styles.drawerSection}>
+                  <h3>Effective thresholds</h3>
+                  <div className={styles.detailList}>
+                    {(selectedDetail?.effectiveThresholds ?? []).map((item) => (
+                      <div className={styles.thresholdProfileRow} key={`${item.profileCode}-${item.source}`}>
+                        <span>{item.profileCode}</span>
+                        <strong className={styles.passValue}>{threshold(item.passThreshold)}</strong>
+                        <strong className={styles.warnValue}>{threshold(item.warnThreshold)}</strong>
+                        <strong className={styles.failValue}>{threshold(item.failThreshold)}</strong>
+                        <strong>{item.hardGate ? 'Hard' : item.source}</strong>
+                      </div>
+                    ))}
+                    {!selectedDetail?.effectiveThresholds?.length ? <div className={styles.emptyInline}>No effective thresholds yet</div> : null}
+                  </div>
+                </section>
+              </div>
+
+              <div hidden={drawerTab !== 'examples'}>
+                <section className={styles.drawerSection}>
+                  <h3>Examples</h3>
+                  <div className={styles.eventList}>
+                    {(selectedDetail?.examples ?? []).map((example) => (
+                      <article className={styles.formulaBox} key={example.id}>
+                        <strong>{example.name || example.id}</strong>
+                        <div>{String(example.request ?? '')}</div>
+                        <div>{String(example.expectedAnswer ?? '')}</div>
+                        <small>{example.source} · {formatScore(example.score, 2)}</small>
+                      </article>
+                    ))}
+                    {!selectedDetail?.examples?.length ? <div className={styles.emptyInline}>No examples yet</div> : null}
+                  </div>
+                </section>
+                <section className={styles.drawerSection}>
+                  <h3>Scenarios</h3>
+                  <div className={styles.eventList}>
+                    {(selectedDetail?.scenarios ?? []).map((scenario) => (
+                      <article className={styles.formulaBox} key={scenario.id || scenario.code}>
+                        <strong>{scenario.name || scenario.code}</strong>
+                        <div>{detailScenarioText(scenario)}</div>
+                        <small>{scenario.source} · {formatScore(scenario.observedScore ?? scenario.sampleScore, 2)}</small>
+                      </article>
+                    ))}
+                    {!selectedDetail?.scenarios?.length ? <div className={styles.emptyInline}>No scenarios yet</div> : null}
+                  </div>
+                </section>
+              </div>
+
+              <div hidden={drawerTab !== 'history'}>
+                <section className={styles.drawerSection}>
+                  <h3>Change history</h3>
+                  <div className={styles.eventList}>
+                    {(selectedDetail?.changeHistory ?? selectedDetail?.auditHistory ?? []).map((event) => (
+                      <article className={styles.formulaBox} key={event.id}>
+                        <strong>{event.action}</strong>
+                        <div>{event.actor} · {formatDateTime(event.createdAt)}</div>
+                        {'changedFields' in event ? <small>{event.changedFields.join(', ')}</small> : null}
+                      </article>
+                    ))}
+                    {!(selectedDetail?.changeHistory?.length || selectedDetail?.auditHistory?.length) ? <div className={styles.emptyInline}>No changes yet</div> : null}
+                  </div>
+                </section>
+              </div>
+
+              <div hidden={drawerTab !== 'usage'}>
+                <section className={styles.drawerSection}>
+                  <h3>Usage</h3>
+                  {selectedDetail?.usage ? (
+                    <div className={styles.drawerThresholdGrid}>
+                      <div><span>Models</span><strong>{selectedDetail.usage.evaluationModelCount}</strong></div>
+                      <div><span>Versions</span><strong>{selectedDetail.usage.modelVersionCount}</strong></div>
+                      <div><span>Published</span><strong>{selectedDetail.usage.publishedModelVersionCount}</strong></div>
+                      <div><span>Scorecards</span><strong>{selectedDetail.usage.scorecardCount}</strong></div>
+                      <div><span>Results</span><strong>{selectedDetail.usage.metricResultCount}</strong></div>
+                      <div><span>Hard gate</span><strong>{selectedDetail.usage.hasHardGate ? 'Yes' : 'No'}</strong></div>
+                    </div>
+                  ) : (
+                    <div className={styles.emptyInline}>No usage data yet</div>
+                  )}
+                </section>
+                <section className={styles.drawerSection}>
+                  <h3>Related runs</h3>
+                  <div className={styles.detailList}>
+                    {(selectedDetail?.relatedRuns ?? []).map((run) => (
+                      <div className={styles.detailRow} key={run.metricResultId || run.scorecardId || run.runId || run.calculatedAt}>
+                        <span>{run.agentName || run.modelName || run.runId || 'Run'}</span>
+                        <strong>{run.status} · {formatScore(run.normalizedScore, 2)}</strong>
+                      </div>
+                    ))}
+                    {!selectedDetail?.relatedRuns?.length ? <div className={styles.emptyInline}>No related runs yet</div> : null}
+                  </div>
+                </section>
+              </div>
             </>
           ) : (
             <div className={styles.emptyState}>Выберите метрику из каталога.</div>
           )}
         </aside>
+          </div>
+        </div>
       </div>
 
       {metricModalMode ? (

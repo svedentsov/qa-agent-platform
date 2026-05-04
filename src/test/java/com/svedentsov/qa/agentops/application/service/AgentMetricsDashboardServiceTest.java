@@ -1,18 +1,24 @@
 package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
+import com.svedentsov.qa.agentops.api.dto.response.CostPerformanceDashboardResponse;
+import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.registry.AgentRegistryService;
+import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
@@ -20,6 +26,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,6 +53,15 @@ class AgentMetricsDashboardServiceTest {
     @Mock
     private ScorecardService scorecardService;
 
+    @Mock
+    private AgentOpsRecommendationService recommendationService;
+
+    @Mock
+    private AgentRegistryService agentRegistryService;
+
+    @Mock
+    private ObservabilityDashboardService observabilityDashboardService;
+
     private AgentMetricsDashboardService service;
 
     @BeforeEach
@@ -56,8 +72,13 @@ class AgentMetricsDashboardServiceTest {
                 scorecardService,
                 new AgentMetricsLatencyCalculator(),
                 new AgentMetricsRiskService(),
-                new AgentMetricsRecommendationBuilder()
+                recommendationService,
+                agentRegistryService,
+                observabilityDashboardService
         );
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of());
+        when(observabilityDashboardService.getCostPerformanceDashboard(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Mono.just(emptyObservability()));
     }
 
     @Test
@@ -99,6 +120,8 @@ class AgentMetricsDashboardServiceTest {
 
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
                 .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
                 .thenReturn(Flux.just(baselineEntity));
         when(scorecardService.mapScorecard(currentEntity)).thenReturn(currentScorecard);
@@ -109,6 +132,21 @@ class AgentMetricsDashboardServiceTest {
         ));
         when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.just(
                 run("support-agent", "L3", "success", 1_000L, 1.0, 100, "2026-04-14T10:00:00Z")
+        ));
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.just(
+                RecommendationResponse.builder()
+                        .id(UUID.randomUUID())
+                        .projectId(projectId)
+                        .priority("high")
+                        .title("Проверить нарушение hard gate")
+                        .description("Рекомендация сохранена в agentops_recommendations.")
+                        .expectedImpact(Map.of(
+                                "agentLevel", "L3",
+                                "metricCode", "hard_gate_violations",
+                                "sourceRiskTitle", "Hard gate"
+                        ))
+                        .status("open")
+                        .build()
         ));
 
         StepVerifier.create(service.getDashboard(
@@ -121,12 +159,17 @@ class AgentMetricsDashboardServiceTest {
                         null,
                         null,
                         null,
+                        "lastRunAt",
+                        "desc",
                         0,
                         10
                 ))
                 .assertNext(response -> {
                     assertTrue(response.headerMeta().baselineFound());
                     assertEquals("scorecard_runtime", response.headerMeta().dataFreshness());
+                    assertEquals("full_data", response.headerMeta().dataQualityStatus());
+                    assertTrue(response.headerMeta().dataQualityWarnings().isEmpty());
+                    assertEquals("/agentops/metrics-hub", response.headerMeta().actionPlanUrl());
                     AgentMetricsDashboardResponse.KpiDto overall = kpi(response, "overall_score");
                     assertEquals(0, overall.value().compareTo(BigDecimal.valueOf(80)));
                     assertEquals(0, overall.delta().compareTo(BigDecimal.valueOf(-10)));
@@ -163,10 +206,13 @@ class AgentMetricsDashboardServiceTest {
 
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(start), offset(end), 5000))
                 .thenReturn(Flux.empty());
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(start), offset(end), 5000))
+                .thenReturn(Flux.empty());
         when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(fallbackStart), offset(start), 5000))
                 .thenReturn(Flux.empty());
         when(runReadModelRepository.findRuns(start, end, projectId, 5000)).thenReturn(Flux.empty());
         when(runReadModelRepository.findRuns(fallbackStart, start, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
 
         StepVerifier.create(service.getDashboard(
                         projectId,
@@ -178,6 +224,8 @@ class AgentMetricsDashboardServiceTest {
                         null,
                         null,
                         null,
+                        "lastRunAt",
+                        "desc",
                         0,
                         10
                 ))
@@ -186,7 +234,266 @@ class AgentMetricsDashboardServiceTest {
                     assertEquals(fallbackStart, response.headerMeta().compareStart());
                     assertEquals(start, response.headerMeta().compareEnd());
                     assertEquals("empty", response.headerMeta().dataFreshness());
+                    assertEquals("no_data", response.headerMeta().dataQualityStatus());
+                    assertEquals(List.of("no_data"), response.headerMeta().dataQualityWarnings());
+                    assertEquals(null, response.headerMeta().actionPlanUrl());
                     assertEquals(0, response.pageMeta().total());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldExposePartialDataQualityWhenRuntimeSignalsAreMissing() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        AgentOpsScorecard currentEntity = scorecardEntity();
+        ScorecardResponse scorecard = scorecardResponse(
+                currentEntity.getId(),
+                projectId,
+                "support-agent",
+                "L3",
+                "pass",
+                88,
+                List.of(metric("reliability", "reliability", null, 88)),
+                List.of()
+        );
+
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardService.mapScorecard(currentEntity)).thenReturn(scorecard);
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    assertEquals("scorecard", response.headerMeta().dataFreshness());
+                    assertEquals("partial_data", response.headerMeta().dataQualityStatus());
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_runtime_signals"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_baseline"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldResolveUnknownRuntimeAgentLevelsFromRegistry() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(
+                new AgentDefinition("bug-report-summarizer", "Summarizes bug reports", "BugReportSummarizer", AgentLevel.L2)
+        ));
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(
+                run("bug-report-summarizer", "UNKNOWN", "success", 1_500L, 0.5, 250, "2026-04-20T10:00:00Z")
+        ));
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        "L2",
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    AgentMetricsDashboardResponse.AgentLevelSummaryDto l2 = response.levelSummaries().stream()
+                            .filter(summary -> "L2".equals(summary.agentLevel()))
+                            .findFirst()
+                            .orElseThrow();
+                    assertEquals(1, l2.agentCount());
+                    assertEquals("partial_data", l2.status());
+                    assertEquals(0, l2.successRate().compareTo(BigDecimal.valueOf(100)));
+                    assertEquals(0, l2.p95LatencySec().compareTo(BigDecimal.valueOf(1.5)));
+                    assertEquals(1, response.pageMeta().total());
+                    AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
+                    assertEquals("L2", row.agentLevel());
+                    assertEquals(0, row.score().compareTo(BigDecimal.valueOf(100)));
+                    assertEquals("pass", row.verdict());
+                    assertEquals(1, row.scoreTrend().size());
+                    assertEquals(0, row.costUsd().compareTo(BigDecimal.valueOf(0.5).setScale(4)));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldUseScorecardPresenceAsCoverageAndDriftFallback() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        AgentOpsScorecard currentEntity = scorecardEntity();
+        ScorecardResponse scorecard = scorecardResponse(
+                currentEntity.getId(),
+                projectId,
+                "support-agent",
+                "L2",
+                "pass",
+                92,
+                List.of(
+                        metric("reliability", "reliability", null, 92),
+                        metric("first_useful_response_time", "performance", 12.0, 95)
+                ),
+                List.of()
+        );
+
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardService.mapScorecard(currentEntity)).thenReturn(scorecard);
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    assertEquals(0, kpi(response, "scenario_coverage").value().compareTo(BigDecimal.valueOf(100)));
+                    assertEquals(0, kpi(response, "drift_risk").value().compareTo(BigDecimal.ZERO));
+                    assertEquals(0, kpi(response, "p95_latency_sec").value().compareTo(BigDecimal.valueOf(12).setScale(3)));
+                    assertEquals(0, response.levelSummaries().stream()
+                            .filter(summary -> "L2".equals(summary.agentLevel()))
+                            .findFirst()
+                            .orElseThrow()
+                            .p95LatencySec()
+                            .compareTo(BigDecimal.valueOf(12).setScale(3)));
+                    assertEquals(scorecard.calculatedAt(), response.agents().getFirst().lastRunAt());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldSortRowsByScoreAscendingAndReturnHistoricalTrendPoints() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        AgentOpsScorecard slowEntity = scorecardEntity();
+        AgentOpsScorecard fastEntity = scorecardEntity();
+        ScorecardResponse lowScore = scorecardResponse(
+                slowEntity.getId(),
+                projectId,
+                "low-score-agent",
+                "L2",
+                "warn",
+                60,
+                List.of(metric("reliability", "reliability", null, 60)),
+                List.of()
+        );
+        ScorecardResponse highScore = scorecardResponse(
+                fastEntity.getId(),
+                projectId,
+                "high-score-agent",
+                "L2",
+                "pass",
+                95,
+                List.of(metric("reliability", "reliability", null, 95)),
+                List.of()
+        );
+        ScorecardResponse lowTrendOlder = scorecardResponse(
+                UUID.randomUUID(),
+                projectId,
+                "low-score-agent",
+                "L2",
+                "warn",
+                55,
+                List.of(metric("reliability", "reliability", null, 55)),
+                List.of(),
+                "2026-04-20T10:00:00Z"
+        );
+        ScorecardResponse lowTrendNewer = scorecardResponse(
+                UUID.randomUUID(),
+                projectId,
+                "low-score-agent",
+                "L2",
+                "warn",
+                60,
+                List.of(metric("reliability", "reliability", null, 60)),
+                List.of(),
+                "2026-04-21T10:00:00Z"
+        );
+
+        AgentOpsScorecard lowTrendOlderEntity = scorecardEntity();
+        AgentOpsScorecard lowTrendNewerEntity = scorecardEntity();
+
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(fastEntity, slowEntity));
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(lowTrendNewerEntity, lowTrendOlderEntity));
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardService.mapScorecard(slowEntity)).thenReturn(lowScore);
+        when(scorecardService.mapScorecard(fastEntity)).thenReturn(highScore);
+        when(scorecardService.mapScorecard(lowTrendOlderEntity)).thenReturn(lowTrendOlder);
+        when(scorecardService.mapScorecard(lowTrendNewerEntity)).thenReturn(lowTrendNewer);
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "score",
+                        "asc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    assertEquals("low-score-agent", response.agents().get(0).agentName());
+                    assertEquals("high-score-agent", response.agents().get(1).agentName());
+                    assertEquals(2, response.agents().get(0).scoreTrend().size());
+                    assertEquals(0, response.agents().get(0).scoreTrend().get(0).value().compareTo(BigDecimal.valueOf(55)));
+                    assertEquals(0, response.agents().get(0).scoreTrend().get(1).value().compareTo(BigDecimal.valueOf(60)));
                 })
                 .verifyComplete();
     }
@@ -196,6 +503,28 @@ class AgentMetricsDashboardServiceTest {
                 .filter(kpi -> key.equals(kpi.key()))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    private CostPerformanceDashboardResponse emptyObservability() {
+        return CostPerformanceDashboardResponse.builder()
+                .headerMeta(CostPerformanceDashboardResponse.HeaderMetaDto.builder()
+                        .generatedAt(Instant.now())
+                        .autoRefreshSeconds(30)
+                        .dataFreshness("empty")
+                        .build())
+                .kpis(List.of())
+                .costTrend(List.of())
+                .latencyTrend(List.of())
+                .agentGroupCost(List.of())
+                .agentGroupCostTrend(List.of())
+                .modelComparison(List.of())
+                .runs(List.of())
+                .budget(CostPerformanceDashboardResponse.BudgetDto.builder().build())
+                .tokenCompliance(CostPerformanceDashboardResponse.TokenComplianceDto.builder().build())
+                .costAnomalies(List.of())
+                .efficiencyRecommendations(List.of())
+                .efficiencyIndex(CostPerformanceDashboardResponse.EfficiencyIndexDto.builder().build())
+                .build();
     }
 
     private AgentOpsScorecard scorecardEntity() {
@@ -214,6 +543,20 @@ class AgentMetricsDashboardServiceTest {
             List<ScoringSimulationResponse.MetricScoreDto> metrics,
             List<ScoringSimulationResponse.HardGateResultDto> hardGates
     ) {
+        return scorecardResponse(id, projectId, agentName, agentLevel, verdict, score, metrics, hardGates, "2026-04-22T10:00:00Z");
+    }
+
+    private ScorecardResponse scorecardResponse(
+            UUID id,
+            UUID projectId,
+            String agentName,
+            String agentLevel,
+            String verdict,
+            double score,
+            List<ScoringSimulationResponse.MetricScoreDto> metrics,
+            List<ScoringSimulationResponse.HardGateResultDto> hardGates,
+            String calculatedAt
+    ) {
         return ScorecardResponse.builder()
                 .id(id)
                 .projectId(projectId)
@@ -223,7 +566,7 @@ class AgentMetricsDashboardServiceTest {
                 .verdict(verdict)
                 .metricScores(metrics)
                 .hardGateResults(hardGates)
-                .calculatedAt(OffsetDateTime.parse("2026-04-22T10:00:00Z"))
+                .calculatedAt(OffsetDateTime.parse(calculatedAt))
                 .build();
     }
 

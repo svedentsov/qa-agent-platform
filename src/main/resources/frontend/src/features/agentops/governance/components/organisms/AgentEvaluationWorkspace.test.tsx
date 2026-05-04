@@ -8,6 +8,9 @@ const dashboard: AgentMetricsDashboardResponse = {
     generatedAt: '2026-04-24T10:00:00.000Z',
     baselineFound: true,
     dataFreshness: 'scorecard_runtime',
+    dataQualityStatus: 'full_data',
+    dataQualityWarnings: [],
+    actionPlanUrl: '/agentops/metrics-hub',
   },
   kpis: [
     {
@@ -56,7 +59,10 @@ const dashboard: AgentMetricsDashboardResponse = {
       agentLevel: 'L3',
       score: 91.2,
       verdict: 'PASS',
-      scoreTrend: [{ timestamp: '2026-04-24T10:00:00.000Z', value: 91.2 }],
+      scoreTrend: [
+        { timestamp: '2026-04-22T10:00:00.000Z', value: 88.3 },
+        { timestamp: '2026-04-24T10:00:00.000Z', value: 91.2 },
+      ],
       costUsd: 12.5,
       p95LatencySec: 2.3,
       failures: 0,
@@ -83,7 +89,7 @@ const dashboard: AgentMetricsDashboardResponse = {
   degradingMetrics: [
     {
       metricCode: 'p95_latency_sec',
-      metricName: 'p95 задержка',
+      metricName: '95-й перцентиль задержки',
       scope: 'level',
       agentLevel: 'L3',
       currentValue: 2.3,
@@ -134,14 +140,21 @@ const dashboard: AgentMetricsDashboardResponse = {
 describe('AgentEvaluationWorkspace', () => {
   afterEach(cleanup);
 
-  it('renders dashboard kpis, levels, agent rows and recommended actions', () => {
+  it('renders dashboard kpis, levels, agent rows, row action and recommended actions', () => {
     render(<AgentEvaluationWorkspace dashboard={dashboard} />);
 
     expect(screen.getByText('82.4')).toBeTruthy();
     expect(screen.getByText('support-agent')).toBeTruthy();
     expect(screen.getAllByText('L3').length).toBeGreaterThan(0);
     expect(screen.getByText('Рост p95 задержки для уровня L3')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Жесткие ограничения' })).toBeTruthy();
+    expect(screen.queryByText('Agents')).toBeNull();
+    expect(screen.queryByText('Failures')).toBeNull();
+    expect(screen.queryByText('Hard Gate')).toBeNull();
+    expect(screen.getByText('оценочные карточки и сигналы выполнения')).toBeTruthy();
     expect(screen.getByText('Разобрать медленные маршруты оркестрации')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Открыть план действий' }).getAttribute('href')).toBe('/agentops/metrics-hub');
+    expect(screen.getByRole('link', { name: 'Инспектор' }).getAttribute('href')).toBe('/agentops/run-inspector?runId=run-1');
   });
 
   it('renders empty states without broken pagination range', () => {
@@ -172,8 +185,8 @@ describe('AgentEvaluationWorkspace', () => {
       />
     );
 
-    expect(screen.getByText('Нет данных по агентам для выбранных фильтров.')).toBeTruthy();
-    expect(screen.getByText('Нет фактических ухудшений относительно базовой линии.')).toBeTruthy();
+    expect(screen.getByText('Нет агентов для выбранных фильтров.')).toBeTruthy();
+    expect(screen.getByText('Нет критичных рисков.')).toBeTruthy();
     expect(screen.getByText('0-0 из 0')).toBeTruthy();
   });
 });

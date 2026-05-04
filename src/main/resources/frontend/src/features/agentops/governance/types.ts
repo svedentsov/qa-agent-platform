@@ -76,7 +76,31 @@ export interface MetricCatalogResponse {
 export interface MetricDetailResponse {
   metric: MetricDefinitionResponse;
   group?: MetricGroupResponse | null;
-  scenarios: Array<Record<string, unknown>>;
+  scenarios: Array<{
+    id?: string | null;
+    code: string;
+    name?: string | null;
+    description?: string | null;
+    inputExample?: Record<string, unknown> | null;
+    expectedOutput?: Record<string, unknown> | null;
+    sampleScore?: number | null;
+    observedScore?: number | null;
+    source?: string | null;
+    observedAt?: string | null;
+    sortOrder?: number;
+  }>;
+  examples?: Array<{
+    id: string;
+    name?: string | null;
+    request?: unknown;
+    expectedAnswer?: unknown;
+    agentAnswer?: unknown;
+    score?: number | null;
+    status?: string | null;
+    source?: string | null;
+    observedAt?: string | null;
+    metadata?: Record<string, unknown> | null;
+  }>;
   sources?: Array<{
     role?: string | null;
     confidence?: number | null;
@@ -103,6 +127,15 @@ export interface MetricDetailResponse {
     hardGate: boolean;
     normalization?: string | null;
   }>;
+  effectiveThresholds?: Array<{
+    profileCode: string;
+    passThreshold?: number | null;
+    warnThreshold?: number | null;
+    failThreshold?: number | null;
+    hardGate: boolean;
+    normalization?: string | null;
+    source?: string | null;
+  }>;
   latestResult?: {
     rawValue?: number | null;
     normalizedScore?: number | null;
@@ -121,6 +154,49 @@ export interface MetricDetailResponse {
     normalizedScore?: number | null;
     status?: string | null;
   }>;
+  relatedRuns?: Array<{
+    runId?: string | null;
+    scorecardId?: string | null;
+    metricResultId?: string | null;
+    modelVersionId?: string | null;
+    projectId?: string | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    profile?: string | null;
+    environment?: string | null;
+    modelName?: string | null;
+    metricValue?: number | null;
+    normalizedScore?: number | null;
+    status?: string | null;
+    verdict?: string | null;
+    durationMs?: number | null;
+    costUsd?: number | null;
+    totalTokens?: number | null;
+    calculatedAt?: string | null;
+  }>;
+  usage?: {
+    evaluationModelCount: number;
+    modelVersionCount: number;
+    publishedModelVersionCount: number;
+    scorecardCount: number;
+    metricResultCount: number;
+    sourceCount: number;
+    domainCount: number;
+    profileCount: number;
+    thresholdProfileCount: number;
+    scenarioCount: number;
+    usedInPublishedModel: boolean;
+    hasHardGate: boolean;
+    hasRecentFailures: boolean;
+  } | null;
+  changeHistory?: Array<{
+    id: string;
+    action: string;
+    actor: string;
+    changedFields: string[];
+    details: Record<string, unknown>;
+    createdAt: string;
+  }>;
   auditHistory: Array<{
     id: string;
     entityType: string;
@@ -130,6 +206,31 @@ export interface MetricDetailResponse {
     details: Record<string, unknown>;
     createdAt: string;
   }>;
+}
+
+export interface MetricDetailUpdatePayload {
+  metric?: Partial<MetricDefinitionResponse> & { groupCode?: string; changedBy?: string };
+  sources?: Array<{ sourceId: string; role?: string; confidence?: number | null }>;
+  domains?: Array<{ code: string; name?: string | null }>;
+  profiles?: Array<{ code: string; name?: string | null; weightHint?: number | null; hardGateHint?: boolean }>;
+  thresholdProfiles?: Array<{
+    profileCode: string;
+    passThreshold?: number | null;
+    warnThreshold?: number | null;
+    failThreshold?: number | null;
+    hardGate?: boolean;
+    normalization?: string | null;
+  }>;
+  scenarios?: Array<{
+    code: string;
+    name?: string | null;
+    description?: string | null;
+    inputExample?: Record<string, unknown>;
+    expectedOutput?: Record<string, unknown>;
+    sampleScore?: number | null;
+    sortOrder?: number;
+  }>;
+  changedBy?: string;
 }
 
 export interface MetricCatalogQuery {
@@ -1025,6 +1126,8 @@ export interface AgentMetricsDashboardQuery {
   agentLevel?: string;
   verdict?: string;
   agentName?: string;
+  sortBy?: string;
+  sortDirection?: 'asc' | 'desc' | string;
   offset?: number;
   limit?: number;
 }
@@ -1040,6 +1143,9 @@ export interface AgentMetricsDashboardResponse {
     compareEnd?: string | null;
     baselineFound: boolean;
     dataFreshness?: string | null;
+    dataQualityStatus?: 'full_data' | 'partial_data' | 'stale_data' | 'no_data' | string | null;
+    dataQualityWarnings?: string[];
+    actionPlanUrl?: string | null;
   };
   kpis: Array<{
     key: string;

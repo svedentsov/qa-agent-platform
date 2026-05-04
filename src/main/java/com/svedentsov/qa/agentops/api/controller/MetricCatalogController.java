@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.api.controller;
 import com.svedentsov.qa.agentops.api.dto.request.MetricGroupStatusUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricGroupUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricDefinitionUpsertRequest;
+import com.svedentsov.qa.agentops.api.dto.request.MetricDetailUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricStatusUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsAuditEventResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricDefinitionResponse;
@@ -146,6 +147,17 @@ public class MetricCatalogController {
     ) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(metricCatalogService.getMetricDetail(metricId));
+    }
+
+    @PutMapping("/metrics/{metricId}/detail")
+    @Operation(summary = "Update full metric detail")
+    public Mono<MetricDetailResponse> updateMetricDetail(
+            @Parameter(description = "Metric definition id")
+            @PathVariable UUID metricId,
+            @RequestBody MetricDetailUpsertRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MANAGE")
+                .then(metricCatalogService.updateMetricDetail(metricId, request));
     }
 
     @GetMapping("/metrics/{metricId}/history")

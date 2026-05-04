@@ -21,6 +21,8 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,6 +83,25 @@ class SupportQualityControllerTest {
                 .jsonPath("$.runId").isEqualTo(runId.toString())
                 .jsonPath("$.status").isEqualTo("completed")
                 .jsonPath("$.scorecardId").isEqualTo(scorecardId.toString());
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+    }
+
+    @Test
+    void shouldRejectEvaluationRunWhenPermissionDenied() {
+        when(permissionService.require("AGENTOPS_MODEL_EDIT"))
+                .thenReturn(Mono.error(new RuntimeException("forbidden")));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/evaluation-runs")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"packageCode":"refund","environment":"prod","agentName":"SupportAgent v2.3"}
+                        """)
+                .exchange()
+                .expectStatus().is5xxServerError();
+
+        verify(supportQualityService, never()).startRun(any());
     }
 
     @Test

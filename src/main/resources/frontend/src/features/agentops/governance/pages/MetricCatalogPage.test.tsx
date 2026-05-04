@@ -10,6 +10,7 @@ vi.mock('../api/agentOpsGovernanceApi', () => ({
     searchMetricCatalog: vi.fn(),
     getMetricDetail: vi.fn(),
     createMetricDefinition: vi.fn(),
+    updateMetricDetail: vi.fn(),
     updateMetricDefinition: vi.fn(),
     updateMetricStatus: vi.fn(),
   },
@@ -207,5 +208,157 @@ describe('MetricCatalogPage', () => {
       );
     });
     expect(screen.getByRole('button', { name: 'Все метрики 3' })).toBeTruthy();
+  });
+  it('renders operational detail tabs from extended metric detail', async () => {
+    const user = userEvent.setup();
+    vi.mocked(agentOpsGovernanceApi.searchMetricCatalog).mockResolvedValue(catalog);
+    vi.mocked(agentOpsGovernanceApi.getMetricDetail).mockResolvedValue({
+      metric,
+      group: catalog.groups[0],
+      scenarios: [
+        {
+          id: 'scenario-1',
+          code: 'happy_path',
+          name: 'Happy path',
+          inputExample: { request: 'What is Paris?' },
+          expectedOutput: { answer: 'Paris' },
+          sampleScore: 0.97,
+          source: 'curated',
+          sortOrder: 1,
+        },
+      ],
+      examples: [
+        {
+          id: 'example-1',
+          name: 'Capital example',
+          request: 'Capital of France?',
+          expectedAnswer: 'Paris',
+          score: 1,
+          source: 'curated',
+        },
+      ],
+      effectiveThresholds: [
+        {
+          profileCode: 'default',
+          passThreshold: 0.8,
+          warnThreshold: 0.6,
+          failThreshold: 0.4,
+          hardGate: false,
+          source: 'metric_default',
+        },
+      ],
+      relatedRuns: [
+        {
+          runId: 'run-1',
+          metricResultId: 'result-1',
+          agentName: 'Support Agent',
+          normalizedScore: 0.93,
+          status: 'PASS',
+        },
+      ],
+      usage: {
+        evaluationModelCount: 1,
+        modelVersionCount: 2,
+        publishedModelVersionCount: 1,
+        scorecardCount: 3,
+        metricResultCount: 4,
+        sourceCount: 1,
+        domainCount: 1,
+        profileCount: 1,
+        thresholdProfileCount: 1,
+        scenarioCount: 1,
+        usedInPublishedModel: true,
+        hasHardGate: false,
+        hasRecentFailures: false,
+      },
+      changeHistory: [
+        {
+          id: 'event-1',
+          action: 'detail_update',
+          actor: 'frontend',
+          changedFields: ['formula'],
+          details: {},
+          createdAt: '2026-04-30T09:00:00Z',
+        },
+      ],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+
+    renderPage();
+
+    expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Examples' }));
+    expect(await screen.findByText('Capital example')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Thresholds' }));
+    expect(await screen.findByText('default')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Usage' }));
+    expect(await screen.findByText('Support Agent')).toBeTruthy();
+
+    expect(screen.queryByText(/Import/i)).toBeNull();
+    expect(screen.queryByText(/Export/i)).toBeNull();
+  });
+
+  it('edits existing metric through full detail endpoint', async () => {
+    const user = userEvent.setup();
+    vi.mocked(agentOpsGovernanceApi.searchMetricCatalog).mockResolvedValue(catalog);
+    vi.mocked(agentOpsGovernanceApi.getMetricDetail).mockResolvedValue({
+      metric,
+      group: catalog.groups[0],
+      scenarios: [],
+      examples: [],
+      effectiveThresholds: [],
+      relatedRuns: [],
+      usage: null,
+      changeHistory: [],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+    vi.mocked(agentOpsGovernanceApi.updateMetricDetail).mockResolvedValue({
+      metric: {
+        ...metric,
+        name: 'Accuracy Updated',
+      },
+      group: catalog.groups[0],
+      scenarios: [],
+      examples: [],
+      effectiveThresholds: [],
+      relatedRuns: [],
+      usage: null,
+      changeHistory: [],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+
+    renderPage();
+
+    expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Edit metric' }));
+    const nameInput = screen.getByLabelText('Название');
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Accuracy Updated');
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    await waitFor(() => {
+      expect(agentOpsGovernanceApi.updateMetricDetail).toHaveBeenCalledWith(
+        'metric-1',
+        expect.objectContaining({
+          metric: expect.objectContaining({
+            name: 'Accuracy Updated',
+            code: 'accuracy',
+            groupCode: 'quality',
+          }),
+          domains: [],
+          profiles: [],
+          changedBy: 'frontend',
+        })
+      );
+    });
+    expect(agentOpsGovernanceApi.updateMetricDefinition).not.toHaveBeenCalled();
   });
 });

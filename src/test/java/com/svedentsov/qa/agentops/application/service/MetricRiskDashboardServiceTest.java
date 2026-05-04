@@ -55,6 +55,9 @@ class MetricRiskDashboardServiceTest {
     @Mock
     private MetricRiskDashboardReadRepository readRepository;
 
+    @Mock
+    private AgentOpsRecommendationService recommendationService;
+
     private AgentOpsJsonService jsonService;
     private MetricRiskDashboardService service;
 
@@ -66,6 +69,7 @@ class MetricRiskDashboardServiceTest {
                 groupRepository,
                 relationRepository,
                 readRepository,
+                recommendationService,
                 jsonService
         );
     }
@@ -158,6 +162,15 @@ class MetricRiskDashboardServiceTest {
                 metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.80, 0.15, 2.0, "2026-04-14T10:00:00Z")
         ));
         when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.just(sourceSignal("hallucination_rate")));
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.just(
+                MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                        .code(UUID.randomUUID().toString())
+                        .title("Проверить grounding")
+                        .description("Рекомендация сохранена в agentops_recommendations.")
+                        .priority("high")
+                        .metricCode("hallucination_risk")
+                        .build()
+        ));
 
         StepVerifier.create(service.getDashboard(
                         "Hallucination-Risk",
@@ -215,6 +228,7 @@ class MetricRiskDashboardServiceTest {
         when(readRepository.findMetricResults(any(), any(), any(), any(), any(), any(), any(), any(), any(), eq(10_000)))
                 .thenReturn(Flux.empty());
         when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(any(), any(), any(), eq("open"), eq(10))).thenReturn(Flux.empty());
 
         StepVerifier.create(service.getDashboard(
                         "hallucination_risk",

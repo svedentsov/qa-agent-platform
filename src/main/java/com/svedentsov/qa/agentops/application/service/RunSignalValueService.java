@@ -174,6 +174,9 @@ public class RunSignalValueService {
 
         Object resolution = firstObject(merged,
                 "resolution_status", "resolutionStatus", "status", "verdict");
+        if (resolution == null) {
+            resolution = firstNonBlank(model.verdict(), model.status());
+        }
         if (resolution != null) {
             addSignal(signals, catalog, "resolution_status", "raw", resolution, null, "enum",
                     "agent_execution_history", qualityFromStatus(String.valueOf(resolution)), List.of("resolution_rate"), null, Map.of("source", "payload"));

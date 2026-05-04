@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Платформа QA-агентов</title>
+    <title>QA Agent Platform</title>
 
     <#--
       Эта секция теперь едина и для разработки, и для продакшена.
@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=signal-quality-tabs-20260429">
-        <script type="module" defer src="/assets/main.js?v=signal-quality-tabs-20260429"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=agent-evaluation-info-20260504">
+        <script type="module" defer src="/assets/main.js?v=agent-evaluation-info-20260504"></script>
     </#if>
 </head>
 <body>

@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   AgentEvaluationQuery,
   AgentMetricsDashboardQuery,
   MetricRiskDashboardQuery,
+  MetricDetailUpdatePayload,
   MetricCatalogQuery,
   MetricRelationsQuery,
   MetricsHubQuery,
@@ -15,6 +16,7 @@ import {
   SignalQualityRuleQuery,
   SourceHealthQuery,
   SupportQualityQuery,
+  SupportQualityRunRequest,
 } from '../types';
 
 export const useMetricCatalog = () =>
@@ -41,6 +43,19 @@ export const useMetricDetail = (metricId?: string) =>
     queryFn: () => agentOpsGovernanceApi.getMetricDetail(metricId as string),
     enabled: Boolean(metricId),
   });
+
+export const useUpdateMetricDetail = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ metricId, payload }: { metricId: string; payload: MetricDetailUpdatePayload }) =>
+      agentOpsGovernanceApi.updateMetricDetail(metricId, payload),
+    onSuccess: (detail, variables) => {
+      queryClient.setQueryData(['agentops', 'governance', 'metric-detail', variables.metricId], detail);
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog-search'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog'] });
+    },
+  });
+};
 
 export const useRawSignalRegistry = (query: RawSignalRegistryQuery) =>
   useQuery({
@@ -191,6 +206,17 @@ export const useAgentMetricsDashboard = (query: AgentMetricsDashboardQuery) =>
     queryKey: ['agentops', 'governance', 'agent-metrics-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getAgentMetricsDashboard(query),
   });
+
+export const useStartSupportQualityRun = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SupportQualityRunRequest) => agentOpsGovernanceApi.startSupportQualityRun(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'agent-metrics-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'support-quality'] });
+    },
+  });
+};
 
 export const useSourceHealth = (query: SourceHealthQuery) =>
   useQuery({

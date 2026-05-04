@@ -63,6 +63,8 @@ class SupportQualityServiceTest {
     private AgentOpsJsonService jsonService;
     @Mock
     private EvaluationModelVersionResolver modelVersionResolver;
+    @Mock
+    private AgentOpsAuditService auditService;
 
     private SupportQualityService service;
 
@@ -79,11 +81,13 @@ class SupportQualityServiceTest {
                 scorecardService,
                 recommendationService,
                 jsonService,
-                modelVersionResolver
+                modelVersionResolver,
+                auditService
         );
         lenient().when(jsonService.toMap(any())).thenReturn(java.util.Map.of());
         lenient().when(jsonService.toStringList(any())).thenReturn(java.util.List.of());
         lenient().when(jsonService.toJson(any())).thenReturn(Json.of("{}"));
+        lenient().when(auditService.record(any(), any(), any(), any(), any(), any())).thenReturn(Mono.empty());
     }
 
     @Test
@@ -184,6 +188,16 @@ class SupportQualityServiceTest {
 
         assertEquals("completed", response.status());
         assertEquals(scorecardId, response.scorecardId());
+        org.mockito.Mockito.verify(auditService).record(
+                any(),
+                eq("evaluation_run"),
+                any(),
+                eq("start"),
+                any(),
+                org.mockito.ArgumentMatchers.argThat(details -> "refund".equals(details.get("packageCode"))
+                        && "SupportAgent v2.3".equals(details.get("agentName"))
+                        && scorecardId.equals(details.get("scorecardId")))
+        );
     }
 
     private ScoringMetricRule rule(UUID metricId, UUID groupId) {

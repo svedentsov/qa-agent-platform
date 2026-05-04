@@ -6,7 +6,7 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: #edf3f7;
+    background: var(--page-background-color);
 }
 
 .headerTitle {

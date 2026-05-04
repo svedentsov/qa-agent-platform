@@ -141,8 +141,8 @@ const formatScenarioCount = (count: number): string => {
 
 export const SupportQualityPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [packageCode, setPackageCode] = useState('refund');
-  const [environment, setEnvironment] = useState('prod');
+  const [packageCode, setPackageCode] = useState('');
+  const [environment, setEnvironment] = useState('');
   const [agentName, setAgentName] = useState('');
   const [metricInputs, setMetricInputs] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<MetricsTab>('all');
@@ -157,8 +157,8 @@ export const SupportQualityPage: React.FC = () => {
 
   const query = useMemo(
     () => ({
-      packageCode,
-      environment,
+      packageCode: packageCode || undefined,
+      environment: environment || undefined,
       start: startOfDayIso(startDate),
       end: endOfDayIso(endDate),
     }),
@@ -168,6 +168,8 @@ export const SupportQualityPage: React.FC = () => {
   const supportQualityQuery = useSupportQuality(query);
   const runPreview = supportQualityQuery.data?.runPreview;
   const metrics = supportQualityQuery.data?.metrics ?? [];
+  const resolvedPackageCode = packageCode || supportQualityQuery.data?.activePackageCode || supportQualityQuery.data?.scenarioPackages?.[0]?.code || '';
+  const resolvedEnvironment = environment || supportQualityQuery.data?.headerMeta.environment || undefined;
 
   const groupOptions = useMemo(
     () =>
@@ -231,17 +233,13 @@ export const SupportQualityPage: React.FC = () => {
   const startRunMutation = useMutation({
     mutationFn: () =>
       agentOpsGovernanceApi.startSupportQualityRun({
-        packageCode,
-        environment,
+        packageCode: resolvedPackageCode,
+        environment: resolvedEnvironment,
         agentName,
-        agentLevel: 'L3',
-        language: 'en-US',
         modelName: agentName,
-        temperature: 0.3,
         periodStart: startOfDayIso(startDate),
         periodEnd: endOfDayIso(endDate),
         metricValues: Object.keys(metricValues).length ? metricValues : undefined,
-        createdBy: 'agentops-ui',
       }),
     onSuccess: async () => {
       toast.success('Оценка качества поддержки завершена');
@@ -282,7 +280,7 @@ export const SupportQualityPage: React.FC = () => {
             type="button"
             className={styles.primaryButton}
             onClick={() => startRunMutation.mutate()}
-            disabled={startRunMutation.isPending || !agentName.trim()}
+            disabled={startRunMutation.isPending || !agentName.trim() || !resolvedPackageCode}
           >
             <Play size={16} />
             Запустить оценку
@@ -293,11 +291,12 @@ export const SupportQualityPage: React.FC = () => {
       <div className={styles.supportFilterBar}>
         <label className={styles.filterControl}>
           Окружение
-          <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
-            <option value="prod">Прод</option>
-            <option value="stage">Стейдж</option>
-            <option value="test">Тест</option>
-          </select>
+          <input
+            className={styles.input}
+            value={environment}
+            placeholder={supportQualityQuery.data?.headerMeta.environment ?? 'любое'}
+            onChange={(event) => setEnvironment(event.target.value)}
+          />
         </label>
         <label className={styles.filterControl}>
           Начало периода

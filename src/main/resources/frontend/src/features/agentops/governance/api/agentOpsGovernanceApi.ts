@@ -15,6 +15,7 @@ import {
   MetricCatalogResponse,
   MetricDefinitionResponse,
   MetricDetailResponse,
+  MetricDetailUpdatePayload,
   MetricGroupResponse,
   MetricLibraryTemplateResponse,
   MetricLibraryTemplateComparisonResponse,
@@ -233,6 +234,11 @@ export const agentOpsGovernanceApi = {
 
   async getMetricDetail(metricId: string): Promise<MetricDetailResponse> {
     const response = await api.get<MetricDetailResponse>(`/agentops/metric-catalog/metrics/${metricId}`);
+    return response.data;
+  },
+
+  async updateMetricDetail(metricId: string, payload: MetricDetailUpdatePayload): Promise<MetricDetailResponse> {
+    const response = await api.put<MetricDetailResponse>(`/agentops/metric-catalog/metrics/${metricId}/detail`, payload);
     return response.data;
   },
 

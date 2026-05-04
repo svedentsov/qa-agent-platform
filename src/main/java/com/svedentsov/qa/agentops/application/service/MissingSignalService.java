@@ -44,6 +44,9 @@ public class MissingSignalService {
                 .filter(code -> code != null && !code.isBlank())
                 .map(this::normalize)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (activeMetricCodes.isEmpty()) {
+            return Mono.just(List.of());
+        }
         Map<String, RunInspectorResponse.MetricImpactDto> metricImpactsByCode =
                 (metrics == null ? List.<RunInspectorResponse.MetricImpactDto>of() : metrics).stream()
                         .filter(metric -> metric.metricCode() != null && !metric.metricCode().isBlank())

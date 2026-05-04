@@ -31,4 +31,16 @@ public interface AgentOpsRecommendationRepository extends ReactiveCrudRepository
             LIMIT 1
             """)
     Mono<AgentOpsRecommendation> findOpenBySourceIdAndTitle(UUID sourceId, String title);
+
+    @Query("""
+            SELECT *
+            FROM agentops_recommendations
+            WHERE (:projectId IS NULL OR project_id = :projectId)
+              AND (:metricId IS NULL OR metric_id = :metricId)
+              AND (:scorecardId IS NULL OR scorecard_id = :scorecardId)
+              AND (:status IS NULL OR status = :status)
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsRecommendation> findByMetricContext(UUID projectId, UUID metricId, UUID scorecardId, String status, int limit);
 }

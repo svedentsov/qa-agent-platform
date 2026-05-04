@@ -54,6 +54,8 @@ class AgentMetricsDashboardControllerTest {
                 eq("L3"),
                 eq("warn"),
                 eq("support"),
+                eq("score"),
+                eq("asc"),
                 eq(0),
                 eq(10)
         )).thenReturn(Mono.just(response(projectId, modelVersionId)));
@@ -70,6 +72,8 @@ class AgentMetricsDashboardControllerTest {
                         .queryParam("agentLevel", "L3")
                         .queryParam("verdict", "warn")
                         .queryParam("agentName", "support")
+                        .queryParam("sortBy", "score")
+                        .queryParam("sortDirection", "asc")
                         .queryParam("limit", "10")
                         .build())
                 .exchange()
