@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.request.RecommendationRequest;
 import com.svedentsov.qa.agentops.api.dto.request.RecommendationStatusUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricRiskDashboardResponse;
 import com.svedentsov.qa.agentops.domain.recommendation.entity.AgentOpsRecommendation;
@@ -13,6 +14,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,6 +40,53 @@ public class AgentOpsRecommendationService {
     ) {
         return recommendationRepository.findByMetricContext(projectId, metricId, scorecardId, status, Math.max(limit, 1))
                 .map(this::mapMetricAction);
+    }
+
+    public Mono<List<RecommendationResponse>> ensureAutoRecommendations(
+            UUID projectId,
+            List<AgentMetricsDashboardResponse.RecommendedActionDto> actions
+    ) {
+        return Flux.fromIterable(actions == null ? List.of() : actions)
+                .filter(action -> action.code() != null && action.code().startsWith("auto_"))
+                .filter(action -> action.title() != null && !action.title().isBlank())
+                .filter(action -> action.description() != null && !action.description().isBlank())
+                .concatMap(action -> ensureAutoRecommendation(projectId, action))
+                .collectList();
+    }
+
+    private Mono<RecommendationResponse> ensureAutoRecommendation(
+            UUID projectId,
+            AgentMetricsDashboardResponse.RecommendedActionDto action
+    ) {
+        return recommendationRepository.findOpenByProjectAgentAndTitle(projectId, blankToNull(action.agentName()), action.title())
+                .switchIfEmpty(Mono.defer(() -> {
+                    AgentOpsRecommendation recommendation = AgentOpsRecommendation.builder()
+                            .projectId(projectId)
+                            .agentName(blankToNull(action.agentName()))
+                            .priority(defaultValue(action.priority(), "medium"))
+                            .title(action.title().trim())
+                            .description(action.description().trim())
+                            .expectedImpact(jsonService.toJson(Map.of(
+                                    "metricCode", defaultValue(action.metricCode(), ""),
+                                    "agentLevel", defaultValue(action.agentLevel(), ""),
+                                    "sourceRiskTitle", defaultValue(action.sourceRiskTitle(), ""),
+                                    "source", "agent_metrics_dashboard",
+                                    "autoCode", defaultValue(action.code(), "")
+                            )))
+                            .status("open")
+                            .build();
+                    return recommendationRepository.save(recommendation)
+                            .flatMap(saved -> auditService.record(
+                                            saved.getProjectId(),
+                                            "recommendation",
+                                            saved.getId(),
+                                            "auto_create",
+                                            "system",
+                                            Map.of("status", saved.getStatus(), "priority", saved.getPriority())
+                                    )
+                                    .thenReturn(saved));
+                }))
+                .map(this::mapRecommendation);
     }
 
     public Mono<RecommendationResponse> createRecommendation(RecommendationRequest request) {

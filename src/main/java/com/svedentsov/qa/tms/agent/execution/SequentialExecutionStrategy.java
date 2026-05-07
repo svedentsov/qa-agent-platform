@@ -58,6 +58,10 @@ public class SequentialExecutionStrategy extends AbstractExecutionStrategy {
         // Выполняем skills последовательно через SkillExecutor
         return skillExecutor.executeSequential(availableSkills, context, config.agent())
                 .map(result -> {
+                    if (result.status() == AgentResult.Status.FAILURE) {
+                        return result;
+                    }
+
                     // Результат последнего skill
                     Map<String, Object> results = new LinkedHashMap<>();
                     if (result.details() != null) {

@@ -2,7 +2,9 @@ const BASE_URL = '/api/v1/tms/agents';
 
 // Base AgentResult type
 export interface BaseAgentResult {
-  status: 'SUCCESS' | 'FAILURE' | 'PARTIAL';
+  status: 'SUCCESS' | 'FAILURE' | 'PARTIAL' | 'PENDING';
+  summary?: string;
+  details?: Record<string, unknown>;
   output?: unknown;
   error?: string;
 }

@@ -20,7 +20,7 @@ const statusLabels: Record<JobStatus, string> = {
 };
 
 const triggerLabels: Record<JobTriggerType, string> = {
-    CRON: 'Cron',
+    CRON: 'Расписание',
     INTERVAL: 'Интервал',
     ONE_TIME: 'Однократно',
 };
@@ -74,8 +74,8 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
 
     const formatDuration = (ms: number | null) => {
         if (ms === null) return '-';
-        if (ms < 1000) return `${ms}ms`;
-        return `${(ms / 1000).toFixed(1)}s`;
+        if (ms < 1000) return `${ms} мс`;
+        return `${(ms / 1000).toFixed(1)} с`;
     };
 
     return (
@@ -93,7 +93,7 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                     <h4 className={styles.panelSectionTitle}>Информация</h4>
                     <div className={styles.infoGrid}>
                         <div className={styles.infoRow}>
-                            <span className={styles.infoLabel}>ID</span>
+                            <span className={styles.infoLabel}>Идентификатор</span>
                             <span className={styles.infoValue}>{job.id}</span>
                         </div>
                         <div className={styles.infoRow}>
@@ -110,14 +110,14 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                         </div>
                         {job.cronExpression && (
                             <div className={styles.infoRow}>
-                                <span className={styles.infoLabel}>Cron</span>
+                                <span className={styles.infoLabel}>Выражение расписания</span>
                                 <span className={styles.infoValue}>{job.cronExpression}</span>
                             </div>
                         )}
                         {job.intervalMs && (
                             <div className={styles.infoRow}>
                                 <span className={styles.infoLabel}>Интервал</span>
-                                <span className={styles.infoValue}>{job.intervalMs}мс</span>
+                                <span className={styles.infoValue}>{job.intervalMs} мс</span>
                             </div>
                         )}
                         {job.executeAt && (

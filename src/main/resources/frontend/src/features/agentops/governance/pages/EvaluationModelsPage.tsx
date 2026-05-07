@@ -9,6 +9,8 @@ import {
   useEvaluationModelConfiguration,
   useEvaluationModelVersions,
   useMetricCatalog,
+  useRawSignalRegistry,
+  useRunWhatIfSimulation,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import {
   EvaluationModelGroupRuleResponse,
@@ -19,6 +21,7 @@ import {
   MetricGroupRuleRequest,
   MetricRuleRequest,
   ScoringSimulationResponse,
+  WhatIfSimulationResponse,
 } from '../types';
 import { buildDefaultRules } from '../utils';
 
@@ -248,9 +251,14 @@ export const EvaluationModelsPage: React.FC = () => {
   const [rulesLoadedVersionId, setRulesLoadedVersionId] = useState('');
   const [validation, setValidation] = useState<EvaluationModelValidationResponse | null>(null);
   const [simulation, setSimulation] = useState<ScoringSimulationResponse | null>(null);
+  const [whatIfSimulation, setWhatIfSimulation] = useState<WhatIfSimulationResponse | null>(null);
   const [simulationInputs, setSimulationInputs] = useState<Record<string, string>>({});
+  const [whatIfSignalInputs, setWhatIfSignalInputs] = useState<Record<string, string>>({});
   const [simulationRunId, setSimulationRunId] = useState('');
   const [collectMissingSimulationValues, setCollectMissingSimulationValues] = useState(false);
+  const [whatIfScenarioName, setWhatIfScenarioName] = useState('');
+  const [saveWhatIfScenario, setSaveWhatIfScenario] = useState(false);
+  const [whatIfSensitivityPercent, setWhatIfSensitivityPercent] = useState('10');
   const [versionParameters, setVersionParameters] =
     useState<EvaluationModelVersionParametersDraft>(defaultVersionParameters);
 
@@ -260,6 +268,14 @@ export const EvaluationModelsPage: React.FC = () => {
   const versions = versionsQuery.data ?? [];
   const selectedVersion = versions.find((version) => version.id === selectedVersionId) ?? null;
   const configurationQuery = useEvaluationModelConfiguration(selectedVersionId);
+  const whatIfSignalCatalogQuery = useRawSignalRegistry({
+    signalType: 'raw',
+    status: 'active',
+    usedInMetrics: true,
+    limit: 100,
+    sort: 'code',
+  });
+  const whatIfMutation = useRunWhatIfSimulation();
   const metrics = catalogQuery.data?.metrics ?? [];
   const versionParameterErrors = useMemo(() => validateVersionParameters(versionParameters), [versionParameters]);
   const actionActor = versionParameters.updatedBy.trim() || undefined;
@@ -271,6 +287,15 @@ export const EvaluationModelsPage: React.FC = () => {
           .filter(([, value]) => Number.isFinite(value))
       ) as Record<string, number>,
     [simulationInputs]
+  );
+  const whatIfSignalValues = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(whatIfSignalInputs)
+          .map(([code, value]) => [code, Number(value)])
+          .filter(([, value]) => Number.isFinite(value))
+      ) as Record<string, number>,
+    [whatIfSignalInputs]
   );
   const simulationParametersPayload = useMemo(
     () => ({
@@ -383,6 +408,7 @@ export const EvaluationModelsPage: React.FC = () => {
       setVersionParameters(toVersionParametersDraft(version));
       setValidation(null);
       setSimulation(null);
+      setWhatIfSimulation(null);
       await invalidateSelectedConfiguration();
       await invalidateModels();
     },
@@ -476,6 +502,7 @@ export const EvaluationModelsPage: React.FC = () => {
       validateMutation.isPending ||
       publishMutation.isPending ||
       simulateMutation.isPending ||
+      whatIfMutation.isPending ||
       bulkUpdateRulesMutation.isPending ||
       bulkUpdateGroupRulesMutation.isPending,
     [
@@ -485,6 +512,7 @@ export const EvaluationModelsPage: React.FC = () => {
       saveRulesMutation.isPending,
       saveVersionParametersMutation.isPending,
       simulateMutation.isPending,
+      whatIfMutation.isPending,
       validateMutation.isPending,
       bulkUpdateRulesMutation.isPending,
       bulkUpdateGroupRulesMutation.isPending,
@@ -494,6 +522,7 @@ export const EvaluationModelsPage: React.FC = () => {
   const markRulesDirty = () => {
     setValidation(null);
     setSimulation(null);
+    setWhatIfSimulation(null);
   };
 
   return (
@@ -512,6 +541,9 @@ export const EvaluationModelsPage: React.FC = () => {
         selectedVersion={selectedVersion}
         validation={validation ?? configurationQuery.data?.validation ?? null}
         simulation={simulation}
+        whatIfSimulation={whatIfSimulation}
+        whatIfSignalCatalog={whatIfSignalCatalogQuery.data?.items ?? []}
+        isWhatIfSignalCatalogLoading={whatIfSignalCatalogQuery.isLoading}
         history={configurationQuery.data?.historySummary ?? null}
         isLoading={modelsQuery.isLoading || catalogQuery.isLoading || (Boolean(selectedVersionId) && configurationQuery.isLoading)}
         errorMessage={
@@ -532,6 +564,9 @@ export const EvaluationModelsPage: React.FC = () => {
           setRulesLoadedVersionId('');
           setValidation(null);
           setSimulation(null);
+          setWhatIfSimulation(null);
+          setWhatIfSignalInputs({});
+          setWhatIfScenarioName('');
         }}
         onSelectVersion={(versionId) => {
           setSelectedVersionId(versionId);
@@ -540,8 +575,11 @@ export const EvaluationModelsPage: React.FC = () => {
           setRulesLoadedVersionId('');
           setValidation(null);
           setSimulation(null);
+          setWhatIfSimulation(null);
           setSimulationInputs({});
+          setWhatIfSignalInputs({});
           setSimulationRunId('');
+          setWhatIfScenarioName('');
         }}
         onRuleChange={(index, patch) => {
           setRules((current) => current.map((rule, ruleIndex) => (ruleIndex === index ? { ...rule, ...patch } : rule)));
@@ -700,6 +738,58 @@ export const EvaluationModelsPage: React.FC = () => {
           }
           simulateMutation.mutate();
         }}
+        onRunWhatIf={() => {
+          if (versionParameterErrors.length) {
+            toast.error(versionParameterErrors[0]);
+            return;
+          }
+          const sensitivityPercent = Number(whatIfSensitivityPercent);
+          if (!Number.isFinite(sensitivityPercent) || sensitivityPercent <= 0 || sensitivityPercent > 50) {
+            toast.error('Процент чувствительности должен быть числом от 1 до 50.');
+            return;
+          }
+          if (saveWhatIfScenario && !whatIfScenarioName.trim()) {
+            toast.error('Введите название сценария "что-если" перед сохранением.');
+            return;
+          }
+          whatIfMutation.mutate(
+            {
+              modelVersionId: selectedVersionId,
+              payload: {
+                projectId: selectedModel?.projectId ?? null,
+                agentName: selectedModel?.name ?? null,
+                runId: simulationRunId.trim() || null,
+                signalValues: whatIfSignalValues,
+                metricValues: simulationMetricValues,
+                groupRules,
+                rules,
+                ...simulationParametersPayload,
+                baselineMode: simulationRunId.trim() ? 'run' : 'latest_scorecard',
+                sensitivityPercent,
+                includeSensitivity: true,
+                scenarioName: whatIfScenarioName.trim() || undefined,
+                saveScenario: saveWhatIfScenario,
+                createdBy: actionActor,
+              },
+            },
+            {
+              onSuccess: (result) => {
+                setWhatIfSimulation(result);
+                setWhatIfSignalInputs(
+                  Object.fromEntries(
+                    result.signals
+                      .filter((signal) => signal.editable && signal.simulatedValue !== undefined && signal.simulatedValue !== null)
+                      .map((signal) => [signal.signalCode, String(signal.simulatedValue)])
+                  )
+                );
+                toast.success(result.savedScenarioId ? 'Сценарий "что-если" сохранен' : 'Результат "что-если" пересчитан');
+              },
+              onError: (error) => {
+                toast.error(error instanceof Error ? error.message : 'Не удалось пересчитать сценарий "что-если".');
+              },
+            }
+          );
+        }}
         onBulkRuleUpdate={(metricIds, patch) => bulkUpdateRulesMutation.mutate({ metricIds, ...patch })}
         onBulkGroupRuleUpdate={(groupIds, patch) => bulkUpdateGroupRulesMutation.mutate({ groupIds, ...patch })}
         simulationInputs={simulationInputs}
@@ -717,7 +807,26 @@ export const EvaluationModelsPage: React.FC = () => {
         onSimulationRunIdChange={setSimulationRunId}
         collectMissingSimulationValues={collectMissingSimulationValues}
         onCollectMissingSimulationValuesChange={setCollectMissingSimulationValues}
+        whatIfSignalInputs={whatIfSignalInputs}
+        onWhatIfSignalValueChange={(signalCode, value) => {
+          setWhatIfSignalInputs((current) => {
+            if (!value.trim()) {
+              const next = { ...current };
+              delete next[signalCode];
+              return next;
+            }
+            return { ...current, [signalCode]: value };
+          });
+          setWhatIfSimulation(null);
+        }}
+        whatIfScenarioName={whatIfScenarioName}
+        onWhatIfScenarioNameChange={setWhatIfScenarioName}
+        saveWhatIfScenario={saveWhatIfScenario}
+        onSaveWhatIfScenarioChange={setSaveWhatIfScenario}
+        whatIfSensitivityPercent={whatIfSensitivityPercent}
+        onWhatIfSensitivityPercentChange={setWhatIfSensitivityPercent}
         canSimulate={Object.keys(simulationMetricValues).length > 0 || Boolean(simulationRunId.trim())}
+        canRunWhatIf={Object.keys(whatIfSignalValues).length > 0 || Boolean(simulationRunId.trim())}
       />
     </AgentOpsGovernanceTemplate>
   );

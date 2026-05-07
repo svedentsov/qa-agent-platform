@@ -4,7 +4,8 @@ import {
   JobExecutionResponse,
   CreateScheduledJobRequest,
   JobStatsResponse,
-  SchedulePreviewResponse
+  SchedulePreviewResponse,
+  ScheduleReliabilityLoadDashboardResponse
 } from '../types/schedule.types';
 
 const BASE_URL = '/schedule';
@@ -17,6 +18,13 @@ export interface JobsParams {
 export interface ExecutionsParams {
   page?: number;
   size?: number;
+}
+
+export interface ReliabilityLoadParams {
+  window?: string;
+  from?: string;
+  to?: string;
+  limit?: number;
 }
 
 export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse[]> => {
@@ -82,5 +90,18 @@ export const getJobExecutions = async (jobId: number, params?: ExecutionsParams)
 
 export const getStats = async (): Promise<JobStatsResponse> => {
   const response = await api.get(`${BASE_URL}/stats`);
+  return response.data;
+};
+
+export const getReliabilityLoadDashboard = async (
+  params?: ReliabilityLoadParams
+): Promise<ScheduleReliabilityLoadDashboardResponse> => {
+  const queryParams = new URLSearchParams();
+  if (params?.window) queryParams.set('window', params.window);
+  if (params?.from) queryParams.set('from', params.from);
+  if (params?.to) queryParams.set('to', params.to);
+  if (params?.limit !== undefined) queryParams.set('limit', String(params.limit));
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/reliability-load${query ? '?' + query : ''}`);
   return response.data;
 };

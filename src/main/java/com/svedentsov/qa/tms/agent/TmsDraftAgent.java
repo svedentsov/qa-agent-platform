@@ -29,7 +29,7 @@ import java.util.UUID;
  * - Использует TestCaseDraftSkill с FTL-шаблонами
  * - Сохранение вынесено в TestCasePersistenceService
  * - Упрощённая конфигурация через AgentConfiguration
- * - Параметризация генерации: testTypes, count, priority
+ * - Параметризация генерации: testTypes, count (upper bound), priority
  */
 @Slf4j
 @Component
@@ -109,9 +109,9 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
             testTypes = List.of("POSITIVE", "NEGATIVE", "EDGE_CASE");
         }
 
-        Integer count = (Integer) context.payload().get(COUNT_KEY);
-        if (count == null || count <= 0) {
-            count = 10;
+        Integer maxCount = (Integer) context.payload().get(COUNT_KEY);
+        if (maxCount == null || maxCount <= 0) {
+            maxCount = 10;
         }
 
         String priority = (String) context.payload().get(PRIORITY_KEY);
@@ -119,7 +119,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
             priority = "AUTO";
         }
 
-        log.info("Параметры генерации: testTypes={}, count={}, priority={}", testTypes, count, priority);
+        log.info("Параметры генерации: testTypes={}, maxCount={}, priority={}", testTypes, maxCount, priority);
 
         // Создаём контекст для Skill с полными параметрами
         TestCaseDraftSkill.Context skillContext = new TestCaseDraftSkill.Context(
@@ -128,7 +128,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
                 UUID.fromString(projectIdStr),
                 UUID.fromString(sourceId),
                 testTypes,
-                count,
+                maxCount,
                 priority
         );
 

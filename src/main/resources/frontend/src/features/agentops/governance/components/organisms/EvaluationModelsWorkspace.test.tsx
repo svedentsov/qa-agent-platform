@@ -8,6 +8,7 @@ import {
   MetricGroupRuleRequest,
   MetricRuleRequest,
   EvaluationModelVersionParametersDraft,
+  WhatIfSimulationResponse,
 } from '../../types';
 import { EvaluationModelsWorkspace } from './EvaluationModelsWorkspace';
 
@@ -152,6 +153,115 @@ const versionParameters: EvaluationModelVersionParametersDraft = {
   updatedBy: 'qa-owner',
 };
 
+const whatIfSimulation: WhatIfSimulationResponse = {
+  modelVersionId: 'version-1',
+  modelVersion: 'v1.0',
+  sourceRunId: 'run-1',
+  totalScore: 64.9,
+  totalScoreRatio: 0.649,
+  baselineTotalScore: 72.3,
+  scoreDelta: -7.4,
+  scoreScale: '0..100',
+  verdict: 'WARN',
+  baselineVerdict: 'PASS',
+  baselineStatus: 'found',
+  decisionSummary: {
+    status: 'warning',
+    title: 'РЈСЃР»РѕРІРЅРѕ РїСЂРѕР№РґРµРЅРѕ',
+    message: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№ РЅРёР¶Рµ РїРѕСЂРѕРіР°.',
+    failedGateCodes: ['requirements_coverage'],
+  },
+  signals: [
+    {
+      signalCode: 'unsupported_claim_count',
+      displayName: 'Неподтвержденные утверждения',
+      signalType: 'raw',
+      currentValue: 0,
+      simulatedValue: 1,
+      delta: 1,
+      unit: 'count',
+      editable: true,
+      source: 'manual',
+      status: 'provided',
+    },
+    {
+      signalCode: 'latency_ms',
+      displayName: 'Задержка',
+      signalType: 'raw',
+      currentValue: 1200,
+      simulatedValue: 2450,
+      delta: 1250,
+      unit: 'ms',
+      editable: true,
+      source: 'manual',
+      status: 'provided',
+    },
+  ],
+  derivedSignals: [
+    {
+      signalCode: 'requirements_coverage',
+      displayName: 'requirements_coverage',
+      value: 0.4,
+      unit: 'ratio',
+      formula: 'requirement_link_count / 5',
+      sourceSignalCodes: ['requirement_link_count'],
+      status: 'calculated',
+    },
+  ],
+  metricMappings: [
+    {
+      metricCode: 'requirements_coverage',
+      metricName: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№',
+      signalCode: 'requirements_coverage',
+      signalValue: 0.4,
+      metricValue: 0.4,
+      baselineMetricValue: 0.8,
+      rawDelta: -0.4,
+      status: 'calculated',
+    },
+  ],
+  groupScores: [],
+  metricScores: [],
+  hardGateResults: [
+    {
+      metricCode: 'requirements_coverage',
+      metricName: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№',
+      scope: 'metric',
+      rawValue: 0.4,
+      failThreshold: 0.6,
+      passed: false,
+      reason: 'requirements_coverage < 0.6',
+    },
+  ],
+  scoringSummary: null,
+  sensitivity: [
+    {
+      signalCode: 'unsupported_claim_count',
+      displayName: 'Неподтвержденные утверждения',
+      baseValue: 1,
+      minusValue: 0.9,
+      plusValue: 1.1,
+      minusScoreDelta: 6.21,
+      plusScoreDelta: -6.21,
+      maxAbsImpact: 6.21,
+      direction: 'negative',
+      unit: 'count',
+    },
+  ],
+  recommendations: [
+    {
+      priority: 'high',
+      signalCode: 'requirement_link_count',
+      metricCode: 'requirements_coverage',
+      currentValue: 2,
+      targetValue: 3,
+      expectedScoreDelta: 1.52,
+      message: 'Р”РѕР±Р°РІСЊС‚Рµ СЃСЃС‹Р»РєСѓ РЅР° С‚СЂРµР±РѕРІР°РЅРёРµ.',
+      reason: 'failed_hard_gate',
+    },
+  ],
+};
+
 describe('EvaluationModelsWorkspace', () => {
   afterEach(cleanup);
 
@@ -198,6 +308,53 @@ describe('EvaluationModelsWorkspace', () => {
     expect(onValidate).toHaveBeenCalledTimes(1);
     expect(onPublish).toHaveBeenCalledTimes(1);
     expect(onSimulate).toHaveBeenCalledTimes(1);
+  });
+
+  it('отображает результат "что-если" с проваленным порогом и чувствительностью', async () => {
+    const user = userEvent.setup();
+    const onRunWhatIf = vi.fn();
+    const onWhatIfSignalValueChange = vi.fn();
+
+    render(
+      <EvaluationModelsWorkspace
+        models={models}
+        versions={versions}
+        metrics={metrics}
+        rules={rules}
+        selectedModel={models[0]}
+        selectedVersion={versions[0]}
+        onSelectModel={vi.fn()}
+        onSelectVersion={vi.fn()}
+        onRuleChange={vi.fn()}
+        onCreateModel={vi.fn()}
+        onCreateVersion={vi.fn()}
+        onSaveRules={vi.fn()}
+        onValidate={vi.fn()}
+        onPublish={vi.fn()}
+        onSimulate={vi.fn()}
+        onRunWhatIf={onRunWhatIf}
+        whatIfSimulation={whatIfSimulation}
+        whatIfSignalInputs={{ unsupported_claim_count: '1', latency_ms: '2450' }}
+        onWhatIfSignalValueChange={onWhatIfSignalValueChange}
+        canRunWhatIf
+      />
+    );
+
+    expect(screen.getByText('Что-если анализ сигналов')).toBeTruthy();
+    expect(screen.getByText('64.9')).toBeTruthy();
+    expect(screen.getByText('Δ: -7.40')).toBeTruthy();
+    expect(screen.getAllByText('Покрытие требований').length).toBeGreaterThan(0);
+    expect(screen.getByText('Не пройдено')).toBeTruthy();
+    expect(screen.getAllByText('Неподтвержденные утверждения').length).toBeGreaterThan(0);
+    expect(screen.getByText('Р”РѕР±Р°РІСЊС‚Рµ СЃСЃС‹Р»РєСѓ РЅР° С‚СЂРµР±РѕРІР°РЅРёРµ.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Пересчитать/ }));
+    expect(onRunWhatIf).toHaveBeenCalledTimes(1);
+
+    const latencyInput = screen.getByDisplayValue('2450');
+    await user.clear(latencyInput);
+    await user.type(latencyInput, '2500');
+    expect(onWhatIfSignalValueChange).toHaveBeenCalled();
   });
 
   it('emits rule changes from numeric inputs', async () => {

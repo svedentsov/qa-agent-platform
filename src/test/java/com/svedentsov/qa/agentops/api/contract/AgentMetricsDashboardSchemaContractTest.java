@@ -66,6 +66,7 @@ class AgentMetricsDashboardSchemaContractTest {
                         .projectId(projectId)
                         .agentName("support-agent")
                         .agentLevel("L3")
+                        .modelName("gpt-4.1")
                         .score(BigDecimal.valueOf(76.2))
                         .verdict("warn")
                         .scoreTrend(List.of(AgentMetricsDashboardResponse.TrendPointDto.builder()
@@ -109,11 +110,22 @@ class AgentMetricsDashboardSchemaContractTest {
                         .title("Inspect slow routes")
                         .description("Review the slowest runs.")
                         .priority("medium")
+                        .status("open")
                         .agentLevel("L3")
                         .agentName("support-agent")
                         .metricCode("p95_latency_sec")
                         .sourceRiskTitle("L3 success rate degradation")
                         .build()))
+                .actionPlan(AgentMetricsDashboardResponse.ActionPlanSummaryDto.builder()
+                        .totalActions(3)
+                        .openActions(2)
+                        .inProgressActions(1)
+                        .completedActions(0)
+                        .dismissedActions(0)
+                        .completionPercent(BigDecimal.ZERO)
+                        .status("open")
+                        .url("/agentops/metrics-hub")
+                        .build())
                 .hardGateSummary(AgentMetricsDashboardResponse.HardGateSummaryDto.builder()
                         .totalViolations(1)
                         .delta(1)
@@ -152,6 +164,7 @@ class AgentMetricsDashboardSchemaContractTest {
         assertRisk(root.path("topRisks").get(0));
         assertDegradingMetric(root.path("degradingMetrics").get(0));
         assertRecommendedAction(root.path("recommendedActions").get(0));
+        assertActionPlan(root.path("actionPlan"));
         assertHardGateSummary(root.path("hardGateSummary"));
         assertPageMeta(root.path("pageMeta"));
     }
@@ -164,6 +177,7 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(root, "topRisks");
         assertHas(root, "degradingMetrics");
         assertHas(root, "recommendedActions");
+        assertHas(root, "actionPlan");
         assertHas(root, "hardGateSummary");
         assertHas(root, "pageMeta");
     }
@@ -212,6 +226,7 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(agent, "projectId");
         assertHas(agent, "agentName");
         assertHas(agent, "agentLevel");
+        assertHas(agent, "modelName");
         assertHas(agent, "score");
         assertHas(agent, "verdict");
         assertHas(agent, "scoreTrend");
@@ -257,10 +272,22 @@ class AgentMetricsDashboardSchemaContractTest {
         assertHas(action, "title");
         assertHas(action, "description");
         assertHas(action, "priority");
+        assertHas(action, "status");
         assertHas(action, "agentLevel");
         assertHas(action, "agentName");
         assertHas(action, "metricCode");
         assertHas(action, "sourceRiskTitle");
+    }
+
+    private void assertActionPlan(JsonNode actionPlan) {
+        assertHas(actionPlan, "totalActions");
+        assertHas(actionPlan, "openActions");
+        assertHas(actionPlan, "inProgressActions");
+        assertHas(actionPlan, "completedActions");
+        assertHas(actionPlan, "dismissedActions");
+        assertHas(actionPlan, "completionPercent");
+        assertHas(actionPlan, "status");
+        assertHas(actionPlan, "url");
     }
 
     private void assertHardGateSummary(JsonNode hardGateSummary) {

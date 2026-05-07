@@ -1,0 +1,222 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useRouter } from '../../../../hooks/useRouter';
+import { useMetricRiskDashboard, useMetricRiskDashboardRuns } from '../hooks/useAgentOpsGovernanceQueries';
+import { MetricRiskDashboardResponse } from '../types';
+import { MetricRiskDashboardPage } from './MetricRiskDashboardPage';
+
+vi.mock('../../../../hooks/useRouter', () => ({
+  useRouter: vi.fn(),
+}));
+
+vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
+  useMetricRiskDashboard: vi.fn(),
+  useMetricRiskDashboardRuns: vi.fn(),
+}));
+
+class ResizeObserverMock {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+}
+
+Object.defineProperty(window, 'ResizeObserver', {
+  writable: true,
+  configurable: true,
+  value: ResizeObserverMock,
+});
+
+const dashboard: MetricRiskDashboardResponse = {
+  headerMeta: {
+    generatedAt: '2026-05-07T10:00:00Z',
+    metricCode: 'hallucination_risk',
+    periodStart: '2026-05-01T00:00:00Z',
+    periodEnd: '2026-05-07T23:59:59Z',
+    baselineFound: true,
+    dataFreshness: 'metric_results_signals',
+  },
+  summary: {
+    metricCode: 'hallucination_risk',
+    metricName: 'Риск галлюцинаций',
+    groupName: 'Качество ответа',
+    currentValue: 0.12,
+    formattedValue: '12%',
+    baselineValue: 0.04,
+    delta: 0.08,
+    formattedDelta: '+8%',
+    deltaDirection: 'degraded',
+    status: 'warning',
+    statusReasons: ['Значение пересекло порог предупреждения, но пока ниже критического порога.'],
+  },
+  thresholds: {
+    target: 0.05,
+    warning: 0.1,
+    critical: 0.15,
+    formattedTarget: '5%',
+    formattedWarning: '10%',
+    formattedCritical: '15%',
+    unit: 'ratio',
+    direction: 'lower_is_better',
+  },
+  owner: { raw: 'ml-quality@example.com' },
+  status: 'warning',
+  hardGate: {
+    enabled: true,
+    passed: true,
+    failThreshold: 0.15,
+    formattedFailThreshold: '15%',
+    reason: 'Контрольный порог пройден: значение ниже критического порога.',
+  },
+  trend: [
+    { timestamp: '2026-05-06T00:00:00Z', value: 0.08, formattedValue: '8%', movingAverageValue: 0.08, formattedMovingAverageValue: '8%', status: 'warning' },
+    { timestamp: '2026-05-07T00:00:00Z', value: 0.12, formattedValue: '12%', movingAverageValue: 0.1, formattedMovingAverageValue: '10%', status: 'warning' },
+  ],
+  distribution: {
+    target: 0.05,
+    warning: 0.1,
+    critical: 0.15,
+    buckets: [
+      { code: 'target_or_better', label: '0 - цель', count: 2, percent: 40, status: 'pass', criticalRunCount: 0, criticalRunPercent: 0, drillDownParams: { metricCode: 'hallucination_risk', bucketCode: 'target_or_better' } },
+      { code: 'above_critical', label: 'Выше критического', minInclusive: 0.15, count: 1, percent: 20, status: 'critical', criticalRunCount: 1, criticalRunPercent: 20, drillDownParams: { metricCode: 'hallucination_risk', bucketCode: 'above_critical', minValue: '0.15', includeMin: 'false', criticalOnly: 'true' } },
+    ],
+  },
+  agentBreakdown: [
+    { entityType: 'agent', code: 'SupportAgent', name: 'SupportAgent', currentValue: 0.12, formattedCurrentValue: '12%', baselineValue: 0.04, delta: 0.08, formattedDelta: '+8%', deltaDirection: 'degraded', status: 'warning', runCount: 4, drillDownParams: { agentName: 'SupportAgent' } },
+  ],
+  scenarioPackageBreakdown: [
+    { entityType: 'scenario_package', code: 'enterprise_faq', name: 'Enterprise FAQ', currentValue: 0.18, formattedCurrentValue: '18%', baselineValue: 0.03, delta: 0.15, formattedDelta: '+15%', deltaDirection: 'degraded', status: 'critical', runCount: 2, drillDownParams: { scenarioPackageCode: 'enterprise_faq' } },
+  ],
+  baselineComparison: [
+    { metricCode: 'hallucination_risk', metricName: 'Риск галлюцинаций', formattedCurrentValue: '12%', formattedBaselineValue: '4%', formattedDelta: '+8%', status: 'warning' },
+    { metricCode: 'citation_coverage', metricName: 'Покрытие цитатами', formattedCurrentValue: '72%', formattedBaselineValue: '80%', formattedDelta: '-8%', status: 'warning' },
+  ],
+  latestRuns: [
+    {
+      runId: 'run-1',
+      modelVersionId: 'model-1',
+      projectId: 'project-1',
+      startedAt: '2026-05-07T09:00:00Z',
+      agentName: 'SupportAgent',
+      scenarioName: 'Refund',
+      scenarioPackageCode: 'enterprise_faq',
+      scenarioPackageName: 'Enterprise FAQ',
+      metricValue: 0.18,
+      formattedMetricValue: '18%',
+      status: 'critical',
+      comment: 'неподтвержденные утверждения: 2',
+      inspectorPath: '/agentops/run-inspector?runId=run-1&selectedMetricCode=hallucination_risk',
+    },
+  ],
+  metricDetails: {
+    formula: 'unsupported_claim_count / answer_claim_count',
+    signalSource: 'LLM-судья',
+    sourceType: 'evaluation',
+    normalization: 'min_max_inverse',
+    defaultAggregation: 'max',
+  },
+  sourceSignals: [
+    { code: 'source_attribution_score', displayName: 'Точность атрибуции источников', role: 'supporting', sourceName: 'Model Response', qualityStatus: 'unknown', drillDownParams: { selectedSignalCode: 'source_attribution_score' } },
+  ],
+  affectedProfiles: ['prod-quality'],
+  scoreContribution: { formattedWeightPercent: '25%', formattedContribution: '-4.0' },
+  relatedMetrics: [
+    { metricCode: 'citation_coverage', metricName: 'Покрытие цитатами', formattedCurrentValue: '72%', formattedDelta: '-8%', status: 'warning' },
+  ],
+  anomalies: [
+    { code: 'critical_tail_runs', title: 'Запуски выше критического порога', severity: 'high', segmentType: 'bucket', segmentName: 'above_critical', formattedActualValue: '18%', explanation: 'Найдено 1 запусков выше критического порога.' },
+  ],
+  recommendedActions: [
+    { code: 'improve_grounding', title: 'Усилить привязку к базе знаний', description: 'Проверьте извлеченный контекст.', priority: 'high', metricCode: 'hallucination_risk', segmentType: 'bucket', segmentName: 'above_critical', sourceAnomalyCode: 'critical_tail_runs', expectedImpact: { risk_reduction_pp: '2-5' } },
+  ],
+  pageMeta: { limit: 20, returnedLatestRuns: 1, totalMetricResults: 5, totalBaselineResults: 5 },
+};
+
+const renderDashboard = () => {
+  const navigate = vi.fn();
+  vi.mocked(useRouter).mockReturnValue({
+    pathname: '/agentops/metrics/hallucination_risk/risk-dashboard',
+    search: '',
+    sessionId: null,
+    navigate,
+  });
+  vi.mocked(useMetricRiskDashboard).mockReturnValue({
+    data: dashboard,
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useMetricRiskDashboard>);
+  vi.mocked(useMetricRiskDashboardRuns).mockReturnValue({
+    data: dashboard.latestRuns,
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useMetricRiskDashboardRuns>);
+
+  return { navigate, view: render(<MetricRiskDashboardPage />) };
+};
+
+describe('Страница дашборда риска метрики', () => {
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('отображает секции дашборда и открывает инспектор из последнего запуска', () => {
+    const { navigate } = renderDashboard();
+
+    expect(screen.getAllByText('12%').length).toBeGreaterThan(0);
+    expect(screen.getByText('Распределение')).toBeTruthy();
+    expect(screen.getByText('Исходные сигналы')).toBeTruthy();
+    expect(screen.getAllByText('Покрытие цитатами').length).toBeGreaterThan(0);
+    expect(screen.getByText('Запуски выше критического порога')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByTitle('Инспектор запуска')[0]);
+    expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-1&selectedMetricCode=hallucination_risk');
+  });
+
+  it('выбирает диапазон распределения и передает параметры детализации в запрос запусков', () => {
+    renderDashboard();
+
+    fireEvent.click(screen.getByRole('button', { name: /Выше критического/ }));
+
+    expect(vi.mocked(useMetricRiskDashboardRuns)).toHaveBeenLastCalledWith(
+      'hallucination_risk',
+      expect.objectContaining({
+        minValue: '0.15',
+        includeMin: 'false',
+        criticalOnly: 'true',
+      }),
+      true
+    );
+    expect(screen.getByText(/диапазона: Выше критического/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Сбросить'));
+    expect(screen.queryByText(/диапазона: Выше критического/)).toBeNull();
+  });
+
+  it('применяет фильтры разрезов и не отправляет период при некорректном диапазоне дат', () => {
+    const { view } = renderDashboard();
+
+    fireEvent.click(screen.getAllByTitle('Детализация')[0]);
+    expect(vi.mocked(useMetricRiskDashboard)).toHaveBeenLastCalledWith(
+      'hallucination_risk',
+      expect.objectContaining({ agentName: 'SupportAgent' })
+    );
+
+    const dateInputs = view.container.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    fireEvent.change(dateInputs[0], { target: { value: '2026-05-07' } });
+    fireEvent.change(dateInputs[1], { target: { value: '2026-04-30' } });
+
+    expect(dateInputs[0].getAttribute('aria-invalid')).toBe('true');
+    expect(dateInputs[1].getAttribute('aria-invalid')).toBe('true');
+    expect(vi.mocked(useMetricRiskDashboard)).toHaveBeenLastCalledWith(
+      'hallucination_risk',
+      expect.objectContaining({
+        start: undefined,
+        end: undefined,
+      })
+    );
+  });
+});

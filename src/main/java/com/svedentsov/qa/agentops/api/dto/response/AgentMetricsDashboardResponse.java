@@ -17,6 +17,7 @@ public record AgentMetricsDashboardResponse(
         List<RiskDto> topRisks,
         List<DegradingMetricDto> degradingMetrics,
         List<RecommendedActionDto> recommendedActions,
+        ActionPlanSummaryDto actionPlan,
         HardGateSummaryDto hardGateSummary,
         PageMetaDto pageMeta
 ) {
@@ -75,6 +76,7 @@ public record AgentMetricsDashboardResponse(
             UUID projectId,
             String agentName,
             String agentLevel,
+            String modelName,
             BigDecimal score,
             String verdict,
             List<TrendPointDto> scoreTrend,
@@ -131,10 +133,24 @@ public record AgentMetricsDashboardResponse(
             String title,
             String description,
             String priority,
+            String status,
             String agentLevel,
             String agentName,
             String metricCode,
             String sourceRiskTitle
+    ) {
+    }
+
+    @Builder
+    public record ActionPlanSummaryDto(
+            int totalActions,
+            int openActions,
+            int inProgressActions,
+            int completedActions,
+            int dismissedActions,
+            BigDecimal completionPercent,
+            String status,
+            String url
     ) {
     }
 

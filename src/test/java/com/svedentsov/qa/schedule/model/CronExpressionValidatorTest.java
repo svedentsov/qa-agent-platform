@@ -14,6 +14,8 @@ class CronExpressionValidatorTest {
         ValidationResult result = validator.validate("0 2 * * *");
 
         assertTrue(result.isValid());
+        assertTrue("0 0 2 * * *".equals(validator.normalize("0 2 * * *")));
+        assertTrue(CronExpressionFormat.UNIX_5_FIELD.equals(validator.format("0 2 * * *")));
     }
 
     @Test

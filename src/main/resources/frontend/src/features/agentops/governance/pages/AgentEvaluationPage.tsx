@@ -8,7 +8,7 @@ import {
   useAgentMetricsDashboard,
   useEvaluationModels,
   useSupportQuality,
-  useStartSupportQualityRun,
+  useStartAgentMetricsEvaluationRuns,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
@@ -39,6 +39,7 @@ export const AgentEvaluationPage: React.FC = () => {
   const [projectId, setProjectId] = useState('');
   const [modelVersionId, setModelVersionId] = useState('');
   const [agentName, setAgentName] = useState('');
+  const [evaluationModelName, setEvaluationModelName] = useState('');
   const [packageCode, setPackageCode] = useState('');
   const [environment, setEnvironment] = useState('');
   const [verdict, setVerdict] = useState('');
@@ -58,7 +59,7 @@ export const AgentEvaluationPage: React.FC = () => {
   const isProjectIdValid = !projectId.trim() || Boolean(effectiveProjectId);
   const dateRangeValid = isDateRangeValid(startDate, endDate);
   const modelsQuery = useEvaluationModels(effectiveProjectId);
-  const startRunMutation = useStartSupportQualityRun();
+  const startRunMutation = useStartAgentMetricsEvaluationRuns();
   const supportQualityQuery = useSupportQuality({
     projectId: effectiveProjectId,
     modelVersionId: modelVersionId || undefined,
@@ -111,24 +112,30 @@ export const AgentEvaluationPage: React.FC = () => {
   const dashboardQuery = useAgentMetricsDashboard(dashboardParams);
 
   const handleStartEvaluation = async () => {
-    if (!dateRangeValid || !isProjectIdValid || !agentName.trim() || !resolvedPackageCode) {
-      toast.error('Проверьте период, идентификатор проекта и имя агента перед запуском оценки.');
+    if (!dateRangeValid || !isProjectIdValid || !resolvedPackageCode) {
+      toast.error('Проверьте период, идентификатор проекта и пакет сценариев перед запуском оценки.');
       return;
     }
     try {
       const resolvedAgentName = agentName.trim();
+      const resolvedModelName = evaluationModelName.trim();
       const result = await startRunMutation.mutateAsync({
         packageCode: resolvedPackageCode,
         environment: resolvedEnvironment,
         projectId: effectiveProjectId ?? null,
         modelVersionId: modelVersionId || null,
-        agentName: resolvedAgentName,
-        agentLevel: agentLevel || undefined,
-        modelName: resolvedAgentName,
-        periodStart: startOfDayIso(startDate),
-        periodEnd: endOfDayIso(endDate),
+        ...(resolvedAgentName ? { agentName: resolvedAgentName } : {}),
+        ...(resolvedModelName ? { modelName: resolvedModelName } : {}),
+        ...(agentLevel ? { agentLevel } : {}),
+        ...(verdict ? { verdict } : {}),
+        start: startOfDayIso(startDate),
+        end: endOfDayIso(endDate),
+        sortBy,
+        sortDirection,
+        limit,
+        createdBy: 'agent_metrics_dashboard',
       });
-      toast.success(`Оценка запущена: ${result.status}`);
+      toast.success(`Оценка запущена: ${result.createdRuns}; пропущено: ${result.skippedAgents}; ошибок: ${result.failedAgents}`);
       void dashboardQuery.refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Не удалось запустить оценку.');
@@ -186,6 +193,16 @@ export const AgentEvaluationPage: React.FC = () => {
               setOffset(0);
             }}
             placeholder="имя-агента"
+          />
+        </label>
+
+        <label className={styles.filterControl}>
+          Модель агента
+          <input
+            className={styles.input}
+            value={evaluationModelName}
+            onChange={(event) => setEvaluationModelName(event.target.value)}
+            placeholder="например, gpt-4.1"
           />
         </label>
 
@@ -315,7 +332,7 @@ export const AgentEvaluationPage: React.FC = () => {
           type="button"
           className={styles.primaryButton}
           onClick={handleStartEvaluation}
-          disabled={startRunMutation.isPending || !dateRangeValid || !isProjectIdValid || !agentName.trim() || !resolvedPackageCode}
+          disabled={startRunMutation.isPending || !dateRangeValid || !isProjectIdValid || !resolvedPackageCode}
         >
           {startRunMutation.isPending ? <RefreshCw size={16} /> : <Play size={16} />}
           Запустить оценку

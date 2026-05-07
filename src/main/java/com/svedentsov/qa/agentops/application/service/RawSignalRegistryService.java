@@ -378,8 +378,7 @@ public class RawSignalRegistryService {
                 ? Mono.just(List.of())
                 : rawSignalMetricLinkRepository.findBySignalIds(signalIds.toArray(UUID[]::new)).collectList();
         Mono<List<AgentOpsSignalQualityEvent>> eventsMono = qualityEventRepository.findEvents(null, true, MAX_PAGE_SIZE)
-                .collectList()
-                .onErrorReturn(List.of());
+                .collectList();
         return linksMono.zipWith(eventsMono)
                 .map(tuple -> new RegistryMetadata(
                         tuple.getT1().stream()

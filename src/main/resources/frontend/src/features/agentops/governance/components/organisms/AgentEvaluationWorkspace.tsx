@@ -295,6 +295,7 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                       <td>
                         <div className={styles.metricNameCell}>
                           <span className={styles.metricName}>{agent.agentName}</span>
+                          {agent.modelName ? <span className={styles.smallText}>{agent.modelName}</span> : null}
                           {agent.hardGateViolation ? <span className={styles.priorityPill}>Жесткое ограничение</span> : null}
                         </div>
                       </td>

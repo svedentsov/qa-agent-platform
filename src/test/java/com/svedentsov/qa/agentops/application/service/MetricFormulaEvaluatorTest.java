@@ -117,4 +117,31 @@ class MetricFormulaEvaluatorTest {
         assertTrue(stddev.hasValue());
         assertEquals(new BigDecimal("0.08"), stddev.value());
     }
+
+    @Test
+    void shouldEvaluateFunctionsAndExpressionArguments() {
+        Map<String, BigDecimal> variables = Map.of(
+                "tool_error_count", BigDecimal.ONE,
+                "retry_count", BigDecimal.valueOf(2),
+                "citation_count", BigDecimal.valueOf(3)
+        );
+
+        BigDecimal expression = evaluator.evaluate(
+                "(tool_error_count + retry_count) / max(1, citation_count)",
+                variables
+        );
+        MetricFormulaEvaluator.FormulaEvaluationResult configured = evaluator.evaluateConfigured(
+                "tool_error_count / max(1, citation_count)",
+                Map.of(
+                        "operator", "ratio",
+                        "numerator", "tool_error_count + retry_count",
+                        "denominator", "max(1, citation_count)"
+                ),
+                variables
+        );
+
+        assertEquals(BigDecimal.ONE, expression);
+        assertTrue(configured.hasValue());
+        assertEquals(new BigDecimal("1.000000"), configured.value());
+    }
 }

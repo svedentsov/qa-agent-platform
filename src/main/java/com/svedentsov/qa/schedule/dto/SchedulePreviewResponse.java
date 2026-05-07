@@ -9,5 +9,17 @@ public record SchedulePreviewResponse(
         List<ScheduleWarning> warnings,
         List<ScheduledRunPreview> nextRuns,
         ExecutionEstimate executionEstimate,
-        ReliabilityPreview reliability
-) {}
+        ReliabilityPreview reliability,
+        CronPreview cron,
+        ScheduleBindingPreview binding
+) {
+    public SchedulePreviewResponse(boolean valid,
+                                   String timeZone,
+                                   List<FieldValidationError> errors,
+                                   List<ScheduleWarning> warnings,
+                                   List<ScheduledRunPreview> nextRuns,
+                                   ExecutionEstimate executionEstimate,
+                                   ReliabilityPreview reliability) {
+        this(valid, timeZone, errors, warnings, nextRuns, executionEstimate, reliability, null, null);
+    }
+}

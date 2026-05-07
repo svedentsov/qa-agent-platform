@@ -4,6 +4,7 @@ export interface KnowledgePage {
     content: string;
     status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
     errorMessage?: string;
+    sourceFileId?: string;
     createdAt?: string;
     updatedAt?: string;
 }

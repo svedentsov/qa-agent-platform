@@ -161,7 +161,7 @@ public class TestCaseWorkflowService {
         }
 
         @SuppressWarnings("unchecked")
-        List<String> testCaseIds = null;
+        List<?> testCaseIds = null;
 
         // Сначала получаем "data" из details
         Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
@@ -205,7 +205,7 @@ public class TestCaseWorkflowService {
                     }
 
                     if (testCaseIdsObj instanceof List) {
-                        testCaseIds = (List<String>) testCaseIdsObj;
+                        testCaseIds = (List<?>) testCaseIdsObj;
                     }
                 }
             }
@@ -222,6 +222,7 @@ public class TestCaseWorkflowService {
         String projectId = (String) result.details().get("projectId");
         Integer itemCount = (Integer) result.details().getOrDefault("itemCount", testCaseIds.size());
         List<UUID> generatedTestCaseIds = testCaseIds.stream()
+                .map(Objects::toString)
                 .map(UUID::fromString)
                 .toList();
 

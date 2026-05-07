@@ -75,6 +75,8 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
      */
     Flux<KnowledgePage> findByPreviousVersionId(UUID previousVersionId);
 
+    Mono<KnowledgePage> findBySourceFileId(UUID sourceFileId);
+
     /**
      * Найти страницу по ID и версии
      */

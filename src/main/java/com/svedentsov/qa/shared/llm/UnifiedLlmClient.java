@@ -154,15 +154,21 @@ public class UnifiedLlmClient {
             String templateName,
             Map<String, Object> params,
             ModelCapability capability) {
+        return callWithTemplateForJsonWithTokenUsage(templateName, params, capability, null);
+    }
+
+    public Mono<TokenUsageResponse> callWithTemplateForJsonWithTokenUsage(
+            String templateName,
+            Map<String, Object> params,
+            ModelCapability capability,
+            Integer maxOutputTokens) {
         return promptService.renderAsync(templateName, params)
-                .flatMap(prompt -> {
-                    return legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability, true, false)
-                            .map(response -> new TokenUsageResponse(
-                                    response.text(),
-                                    response.promptTokens(),
-                                    response.completionTokens()
-                            ));
-                })
+                .flatMap(prompt -> legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability, true, false, maxOutputTokens)
+                        .map(response -> new TokenUsageResponse(
+                                response.text(),
+                                response.promptTokens(),
+                                response.completionTokens()
+                        )))
                 .doOnError(e -> log.error("LLM template JSON call with token usage failed for {}: {}", templateName, e.getMessage()));
     }
 

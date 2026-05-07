@@ -67,6 +67,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
             errorMessage: p.errorMessage,
             createdAt: p.createdAt,
             updatedAt: p.updatedAt,
+            sourceFileId: p.sourceFileId,
             originalItem: p
         }));
 

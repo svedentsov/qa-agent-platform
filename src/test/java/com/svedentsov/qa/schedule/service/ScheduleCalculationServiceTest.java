@@ -25,6 +25,9 @@ class ScheduleCalculationServiceTest {
         assertEquals(2, runs.size());
         assertEquals(Instant.parse("2026-04-28T23:00:00Z"), runs.get(0).scheduledAt());
         assertEquals("2026-04-29T02:00", runs.get(0).localDateTime());
+        assertEquals("Europe/Moscow", runs.get(0).timeZone());
+        assertEquals("02:00:00", runs.get(0).localTime());
+        assertTrue(runs.get(0).scheduledAt().isAfter(Instant.parse("2026-04-28T20:00:00Z")));
     }
 
     @Test

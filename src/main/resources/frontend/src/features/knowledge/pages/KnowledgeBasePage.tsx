@@ -110,13 +110,20 @@ export const KnowledgeBasePage: FC = () => {
     }, [uploadFilesAsync, selectedCollectionId]);
 
     // View handler - открывает редактор для файлов и страниц
+    const getEditablePageForFile = useCallback((fileId: string) => {
+        return filteredAndSortedItems.find(candidate =>
+            candidate.type === 'page' && candidate.sourceFileId === fileId
+        );
+    }, [filteredAndSortedItems]);
+
     const handleView = useCallback((item: UnifiedItem) => {
         if (item.type === 'file') {
-            navigate(`/knowledge/files/${item.id}/edit`);
+            const importedPage = getEditablePageForFile(item.id);
+            navigate(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
         } else if (item.type === 'page') {
             navigate(`/knowledge/${item.id}/edit`);
         }
-    }, [navigate]);
+    }, [getEditablePageForFile, navigate]);
 
     // Bulk operations with current items
     const onBulkDelete = useCallback(() => {
@@ -191,9 +198,10 @@ export const KnowledgeBasePage: FC = () => {
         if (item.type === 'page') {
             navigate(`/knowledge/${item.id}/edit`);
         } else if (item.type === 'file') {
-            navigate(`/knowledge/files/${item.id}/edit`);
+            const importedPage = getEditablePageForFile(item.id);
+            navigate(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
         }
-    }, [navigate]);
+    }, [getEditablePageForFile, navigate]);
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 

@@ -85,6 +85,34 @@ interface KnowledgeEditorProps {
   className?: string;
 }
 
+const HTML_BREAK_PATTERN = /(&lt;\s*br\s*\/?\s*&gt;|<\s*br\s*\/?\s*>)/gi;
+
+function normalizeImportedMarkdownContent(content: string): string {
+  if (!content || !HTML_BREAK_PATTERN.test(content)) {
+    HTML_BREAK_PATTERN.lastIndex = 0;
+    return content;
+  }
+  HTML_BREAK_PATTERN.lastIndex = 0;
+
+  return content
+    .split(/((?:\r?\n){2,})/)
+    .map((block) => {
+      if (!HTML_BREAK_PATTERN.test(block)) {
+        HTML_BREAK_PATTERN.lastIndex = 0;
+        return block;
+      }
+      HTML_BREAK_PATTERN.lastIndex = 0;
+
+      const decoded = block.replace(HTML_BREAK_PATTERN, '\n').trim();
+      const isJsonObject = decoded.startsWith('{') && decoded.endsWith('}');
+      const isJsonArray = decoded.startsWith('[') && decoded.endsWith(']');
+      const looksLikeJson = (isJsonObject || isJsonArray) && decoded.includes('"') && decoded.includes('\n');
+
+      return looksLikeJson ? `\`\`\`json\n${decoded}\n\`\`\`` : block;
+    })
+    .join('');
+}
+
 /**
  * Плагин для синхронизации контента с родительским компонентом
  */
@@ -239,7 +267,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   const [isReady, setIsReady] = useState(false);
   
   // Сохраняем начальный контент только при первом рендере
-  const initialContentRef = React.useRef(initialContent);
+  const initialContentRef = React.useRef(normalizeImportedMarkdownContent(initialContent));
   
   // Ref для anchor элемента
   const editorRef = React.useRef<HTMLDivElement | null>(null);

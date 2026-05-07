@@ -51,9 +51,9 @@ const initialFormData: FormData = {
 };
 
 const triggerLabels: Record<JobTriggerType, string> = {
-    CRON: 'CRON',
-    INTERVAL: 'INTERVAL',
-    ONE_TIME: 'ONE_TIME',
+    CRON: 'Расписание',
+    INTERVAL: 'Интервал',
+    ONE_TIME: 'Один раз',
 };
 
 const errorTextByCode: Record<string, string> = {
@@ -68,6 +68,12 @@ const errorTextByCode: Record<string, string> = {
     invalid_json: 'Некорректный JSON',
     invalid_retries: 'Количество попыток не может быть отрицательным',
     invalid_timeout: 'Таймаут должен быть больше 0',
+    preview_failed: 'Не удалось построить предпросмотр',
+    preview_in_past: 'Предпросмотр должен содержать только будущие запуски',
+    invalid_type: 'Некорректный тип параметра',
+    below_min: 'Значение параметра меньше минимума',
+    above_max: 'Значение параметра больше максимума',
+    not_allowed: 'Недопустимое значение параметра',
 };
 
 const warningText = (warning: ScheduleWarning) => {
@@ -75,13 +81,22 @@ const warningText = (warning: ScheduleWarning) => {
         case 'high_retry_count':
             return 'Большое количество повторов может увеличить длительность выполнения';
         case 'high_timeout':
-            return 'Большой таймаут может надолго занять ресурсы scheduler-а';
+            return 'Большой таймаут может надолго занять ресурсы планировщика';
         case 'high_batch_size':
             return 'Большой batchSize может создать повышенную нагрузку';
         case 'frequent_schedule':
-            return 'Частое расписание может создать нагрузку на scheduler';
+            return 'Частое расписание может создать нагрузку на планировщик';
         case 'external_source':
             return warning.message.replace('Task depends on an external source', 'Задача зависит от внешнего источника');
+        case 'overlap_risk':
+            return 'Оценочная длительность может превысить интервал между запусками';
+        case 'peak_window_load':
+            return 'Запуск может совпасть с ночным окном пакетной нагрузки';
+        case 'unknown_parameter':
+            return warning.message.replace(
+                'Parameter is not declared by the selected handler schema',
+                'Параметр не описан в схеме выбранного обработчика'
+            );
         default:
             return warning.message;
     }
@@ -216,7 +231,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     const renderTriggerField = () => {
         if (formData.triggerType === 'CRON') {
             return (
-                <FormField label="Cron expression">
+                <FormField label="Выражение расписания">
                     <input
                         type="text"
                         className={`${styles.input} ${getFieldError(errors, 'cronExpression') ? styles.invalid : ''}`}
@@ -372,7 +387,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <span className={styles.step}>4</span>
                             <h3>Параметры</h3>
                         </div>
-                        <FormField label="Parameters JSON">
+                        <FormField label="Параметры JSON">
                             <textarea
                                 className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'parameters') ? styles.invalid : ''}`}
                                 value={formData.parameters}
@@ -389,7 +404,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             <h3>Надежность</h3>
                         </div>
                         <FormFieldsGrid>
-                            <FormField label="Max retries">
+                            <FormField label="Повторные попытки">
                                 <input
                                     type="number"
                                     className={`${styles.input} ${getFieldError(errors, 'maxRetries') ? styles.invalid : ''}`}
@@ -400,7 +415,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 {renderFieldError('maxRetries')}
                             </FormField>
 
-                            <FormField label="Timeout, ms">
+                            <FormField label="Таймаут, мс">
                                 <input
                                     type="number"
                                     className={`${styles.input} ${getFieldError(errors, 'timeoutMs') ? styles.invalid : ''}`}
@@ -526,7 +541,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                     {isPreviewLoading && (
                         <div className={styles.loadingOverlay}>
                             <Clock size={16} className={styles.spin} />
-                            <span>Обновление preview</span>
+                            <span>Обновление предпросмотра</span>
                         </div>
                     )}
                 </aside>

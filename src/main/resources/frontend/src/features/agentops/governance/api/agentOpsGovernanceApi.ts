@@ -2,6 +2,8 @@ import { api } from '../../../../api';
 import {
   AgentMetricsDashboardQuery,
   AgentMetricsDashboardResponse,
+  AgentMetricsEvaluationRunRequest,
+  AgentMetricsEvaluationRunResponse,
   AgentEvaluationOverviewResponse,
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
@@ -23,6 +25,11 @@ import {
   MetricRelationsResponse,
   MetricRiskDashboardQuery,
   MetricRiskDashboardResponse,
+  MetricRiskDashboardRunsQuery,
+  SignalAnomalyDashboardQuery,
+  SignalAnomalyDashboardResponse,
+  SignalAnomalyRelatedRunDto,
+  SignalAnomalySelectedSignalDto,
   MetricGroupRuleRequest,
   MetricRuleRequest,
   MetricsHubQuery,
@@ -61,6 +68,10 @@ import {
   SupportQualityQuery,
   SupportQualityRunRequest,
   SupportQualityRunStartResponse,
+  WhatIfScenarioRequest,
+  WhatIfScenarioResponse,
+  WhatIfSimulationRequest,
+  WhatIfSimulationResponse,
 } from '../types';
 
 const stripEmpty = (params: object): Record<string, unknown> =>
@@ -85,6 +96,44 @@ export const agentOpsGovernanceApi = {
 
   async getMetricRiskDashboard(metricCode: string, query: MetricRiskDashboardQuery = {}): Promise<MetricRiskDashboardResponse> {
     const response = await api.get<MetricRiskDashboardResponse>(`/agentops/metrics/${metricCode}/risk-dashboard`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getMetricRiskDashboardRuns(
+    metricCode: string,
+    query: MetricRiskDashboardRunsQuery = {}
+  ): Promise<MetricRiskDashboardResponse['latestRuns']> {
+    const response = await api.get<MetricRiskDashboardResponse['latestRuns']>(
+      `/agentops/metrics/${metricCode}/risk-dashboard/runs`,
+      { params: stripEmpty(query) }
+    );
+    return response.data;
+  },
+
+  async getSignalAnomalyDashboard(query: SignalAnomalyDashboardQuery = {}): Promise<SignalAnomalyDashboardResponse> {
+    const response = await api.get<SignalAnomalyDashboardResponse>('/agentops/signal-anomalies/dashboard', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getSignalAnomalyDetails(
+    signalCode: string,
+    query: Omit<SignalAnomalyDashboardQuery, 'signalCode' | 'severity' | 'status' | 'limit'> = {}
+  ): Promise<SignalAnomalySelectedSignalDto> {
+    const response = await api.get<SignalAnomalySelectedSignalDto>(`/agentops/signal-anomalies/${signalCode}`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getSignalAnomalyRuns(
+    signalCode: string,
+    query: Omit<SignalAnomalyDashboardQuery, 'signalCode' | 'severity' | 'status' | 'limit'> = {}
+  ): Promise<SignalAnomalyRelatedRunDto[]> {
+    const response = await api.get<SignalAnomalyRelatedRunDto[]>(`/agentops/signal-anomalies/${signalCode}/runs`, {
       params: stripEmpty(query),
     });
     return response.data;
@@ -597,6 +646,46 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async runWhatIfSimulation(
+    modelVersionId: string,
+    payload: WhatIfSimulationRequest
+  ): Promise<WhatIfSimulationResponse> {
+    const response = await api.post<WhatIfSimulationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/what-if`,
+      payload
+    );
+    return response.data;
+  },
+
+  async saveWhatIfScenario(
+    modelVersionId: string,
+    payload: WhatIfScenarioRequest
+  ): Promise<WhatIfScenarioResponse> {
+    const response = await api.post<WhatIfScenarioResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/what-if/scenarios`,
+      payload
+    );
+    return response.data;
+  },
+
+  async listWhatIfScenarios(
+    modelVersionId: string,
+    query: { projectId?: string; agentName?: string; createdBy?: string } = {}
+  ): Promise<WhatIfScenarioResponse[]> {
+    const response = await api.get<WhatIfScenarioResponse[]>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/what-if/scenarios`,
+      { params: stripEmpty(query) }
+    );
+    return response.data;
+  },
+
+  async getWhatIfScenario(scenarioId: string): Promise<WhatIfScenarioResponse> {
+    const response = await api.get<WhatIfScenarioResponse>(
+      `/agentops/evaluation-models/what-if/scenarios/${scenarioId}`
+    );
+    return response.data;
+  },
+
   async getMetricLibraryTemplates(): Promise<MetricLibraryTemplateResponse[]> {
     const response = await api.get<MetricLibraryTemplateResponse[]>('/agentops/metric-library/templates');
     return response.data;
@@ -645,6 +734,14 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<AgentMetricsDashboardResponse>('/agentops/agents/metrics-dashboard', {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async startAgentMetricsEvaluationRuns(payload: AgentMetricsEvaluationRunRequest): Promise<AgentMetricsEvaluationRunResponse> {
+    const response = await api.post<AgentMetricsEvaluationRunResponse>(
+      '/agentops/agents/metrics-dashboard/evaluation-runs',
+      stripEmpty(payload)
+    );
     return response.data;
   },
 

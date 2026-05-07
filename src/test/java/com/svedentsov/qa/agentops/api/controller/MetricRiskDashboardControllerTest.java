@@ -86,6 +86,59 @@ class MetricRiskDashboardControllerTest {
         verify(permissionService).require("AGENTOPS_VIEW");
     }
 
+    @Test
+    void shouldReturnMetricRiskDashboardRunsForBucketDrillDown() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        when(dashboardService.getDashboardRuns(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                eq(Instant.parse("2026-04-15T00:00:00Z")),
+                eq(Instant.parse("2026-04-22T00:00:00Z")),
+                eq("support"),
+                eq("L3"),
+                eq("enterprise_faq"),
+                eq("production"),
+                eq(new BigDecimal("0.15")),
+                eq(null),
+                eq(false),
+                eq(true),
+                eq(true),
+                eq(50)
+        )).thenReturn(Mono.just(List.of(MetricRiskDashboardResponse.LatestRunDto.builder()
+                .runId(UUID.randomUUID())
+                .agentName("Клиентский бот")
+                .formattedMetricValue("18%")
+                .status("critical")
+                .build())));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/metrics/{metricCode}/risk-dashboard/runs")
+                        .queryParam("projectId", projectId)
+                        .queryParam("modelVersionId", modelVersionId)
+                        .queryParam("start", "2026-04-15T00:00:00Z")
+                        .queryParam("end", "2026-04-22T00:00:00Z")
+                        .queryParam("agentName", "support")
+                        .queryParam("agentLevel", "L3")
+                        .queryParam("scenarioPackageCode", "enterprise_faq")
+                        .queryParam("environment", "production")
+                        .queryParam("minValue", "0.15")
+                        .queryParam("includeMin", false)
+                        .queryParam("includeMax", true)
+                        .queryParam("criticalOnly", true)
+                        .queryParam("limit", 50)
+                        .build("hallucination_risk"))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].agentName").isEqualTo("Клиентский бот")
+                .jsonPath("$[0].formattedMetricValue").isEqualTo("18%");
+
+        verify(permissionService).require("AGENTOPS_VIEW");
+    }
+
     private MetricRiskDashboardResponse response(UUID projectId, UUID modelVersionId) {
         return MetricRiskDashboardResponse.builder()
                 .headerMeta(MetricRiskDashboardResponse.HeaderMetaDto.builder()

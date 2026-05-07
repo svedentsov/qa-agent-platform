@@ -14,6 +14,7 @@ export interface UnifiedItem {
     updatedAt?: string;
     mimeType?: string;
     fileName?: string;
+    sourceFileId?: string;
     originalItem: KnowledgePage | FileDto;
 }
 

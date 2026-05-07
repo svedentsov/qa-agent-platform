@@ -18,6 +18,14 @@ public class JobExecution {
     private Long durationMs;
     private String errorMessage;
     private String resultData;
+    private Instant scheduledAt;
+    private Long queueDelayMs;
+    private Long retryAttempts;
+    private Boolean timedOut;
+    private String failureType;
+    private String handlerClass;
+    private String triggerSource;
+    private Double cost;
 
     public JobExecution() {
     }
@@ -39,4 +47,20 @@ public class JobExecution {
     public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
     public String getResultData() { return resultData; }
     public void setResultData(String resultData) { this.resultData = resultData; }
+    public Instant getScheduledAt() { return scheduledAt; }
+    public void setScheduledAt(Instant scheduledAt) { this.scheduledAt = scheduledAt; }
+    public Long getQueueDelayMs() { return queueDelayMs; }
+    public void setQueueDelayMs(Long queueDelayMs) { this.queueDelayMs = queueDelayMs; }
+    public Long getRetryAttempts() { return retryAttempts; }
+    public void setRetryAttempts(Long retryAttempts) { this.retryAttempts = retryAttempts; }
+    public Boolean getTimedOut() { return timedOut; }
+    public void setTimedOut(Boolean timedOut) { this.timedOut = timedOut; }
+    public String getFailureType() { return failureType; }
+    public void setFailureType(String failureType) { this.failureType = failureType; }
+    public String getHandlerClass() { return handlerClass; }
+    public void setHandlerClass(String handlerClass) { this.handlerClass = handlerClass; }
+    public String getTriggerSource() { return triggerSource; }
+    public void setTriggerSource(String triggerSource) { this.triggerSource = triggerSource; }
+    public Double getCost() { return cost; }
+    public void setCost(Double cost) { this.cost = cost; }
 }

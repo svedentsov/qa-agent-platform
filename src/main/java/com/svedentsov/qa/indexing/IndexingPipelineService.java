@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @RequiredArgsConstructor
 public class IndexingPipelineService {
 
+    private static final int VECTOR_STORE_BATCH_SIZE = 8;
+
     private final VectorStore vectorStore;
     private final TextSplitterService textSplitterService;
     private final VectorCacheService vectorCacheService;
@@ -55,7 +57,7 @@ public class IndexingPipelineService {
                             .sourceName(request.sourceName())
                             .sourceMetadata(request.metadata())
                             .build()
-            ).flatMap(savedVersion -> {
+            ).flatMap(savedVersion -> removeExistingChunks(request.documentId()).then(Mono.defer(() -> {
                 String cleanText = dataCleaningService.cleanDocumentText(piiRedactionService.redact(request.textContent()));
 
                 Map<String, Object> baseMetadata = new HashMap<>(Optional.ofNullable(request.metadata()).orElse(Map.of()));
@@ -68,16 +70,35 @@ public class IndexingPipelineService {
                 if (splitResult.childChunks().isEmpty()) return Mono.empty();
 
                 return Mono.fromRunnable(() -> {
-                    vectorStore.add(splitResult.childChunks());
+                    addToVectorStoreInBatches(splitResult.childChunks());
                     vectorCacheService.evictAll();
                 }).then(processGraphFromParents(splitResult.parentChunks()));
-            });
+            })));
 
             return Mono.create(sink -> {
                 Disposable d = indexingChain.subscribe(v -> sink.success(), sink::error, sink::success);
                 activeIndexingJobs.put(request.documentId(), d);
             });
         }).doFinally(s -> activeIndexingJobs.remove(request.documentId())).then();
+    }
+
+    private Mono<Long> removeExistingChunks(String documentId) {
+        return vectorStoreRepository.deleteByDocumentIds(List.of(documentId))
+                .doOnNext(deleted -> {
+                    if (deleted > 0) {
+                        log.info("Removed {} existing chunks for documentId={} before reindexing", deleted, documentId);
+                        vectorCacheService.evictAll();
+                    }
+                });
+    }
+
+    private void addToVectorStoreInBatches(List<Document> chunks) {
+        log.info("Indexing {} child chunks in batches of {}", chunks.size(), VECTOR_STORE_BATCH_SIZE);
+
+        for (int from = 0; from < chunks.size(); from += VECTOR_STORE_BATCH_SIZE) {
+            int to = Math.min(from + VECTOR_STORE_BATCH_SIZE, chunks.size());
+            vectorStore.add(chunks.subList(from, to));
+        }
     }
 
     private Mono<Void> processGraphFromParents(List<Document> parents) {

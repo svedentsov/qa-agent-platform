@@ -6,6 +6,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Table("scheduled_jobs")
 public class ScheduledJob {
@@ -30,6 +31,8 @@ public class ScheduledJob {
     private Long maxRetries;
     private Long timeoutMs;
     private boolean enabled;
+    private UUID projectId;
+    private String pipelineName;
 
     public ScheduledJob() {
     }
@@ -73,4 +76,8 @@ public class ScheduledJob {
     public void setTimeoutMs(Long timeoutMs) { this.timeoutMs = timeoutMs; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public UUID getProjectId() { return projectId; }
+    public void setProjectId(UUID projectId) { this.projectId = projectId; }
+    public String getPipelineName() { return pipelineName; }
+    public void setPipelineName(String pipelineName) { this.pipelineName = pipelineName; }
 }

@@ -83,6 +83,10 @@ class SourceDataCollectionServiceTest {
                 null,
                 Map.of("operator", "presence_pair", "inputs", List.of("input_payload", "output_result"))
         );
+        AgentOpsRawSignal latencyFromConfig = signal(
+                "configured_latency_ms",
+                Map.of("operator", "run_field", "field", "durationMs", "valueType", "number")
+        );
         AgentOpsRawSignal cicdSuccessFromConfig = derivedSignal(
                 "cicd_success_from_config",
                 List.of(),
@@ -139,6 +143,7 @@ class SourceDataCollectionServiceTest {
                 hallucinationRate,
                 promptVersionFromConfig,
                 promptResponsePairFromConfig,
+                latencyFromConfig,
                 cicdSuccessFromConfig,
                 unsupported
         ));
@@ -150,7 +155,7 @@ class SourceDataCollectionServiceTest {
         });
 
         StepVerifier.create(service.refreshFromRunReadModel())
-                .expectNext(15)
+                .expectNext(16)
                 .verifyComplete();
 
         AgentOpsRawSignal savedPromptTokens = savedSignal(saved, "prompt_tokens");
@@ -237,6 +242,13 @@ class SourceDataCollectionServiceTest {
         );
         assertTrue(configuredPairSamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(BigDecimal.ONE) == 0));
 
+        List<Map<String, Object>> configuredLatencySamples = jsonService.read(
+                savedSignal(saved, "configured_latency_ms").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(configuredLatencySamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(new BigDecimal("1200")) == 0));
+
         List<Map<String, Object>> configuredStatusSamples = jsonService.read(
                 savedSignal(saved, "cicd_success_from_config").getSampleValues(),
                 SAMPLE_VALUES,
@@ -299,6 +311,10 @@ class SourceDataCollectionServiceTest {
     }
 
     private AgentOpsRawSignal signal(String code) {
+        return signal(code, Map.of());
+    }
+
+    private AgentOpsRawSignal signal(String code, Map<String, Object> formulaConfig) {
         return AgentOpsRawSignal.builder()
                 .id(UUID.randomUUID())
                 .code(code)
@@ -315,6 +331,7 @@ class SourceDataCollectionServiceTest {
                         "freshnessCriticalSeconds", 900
                 )))
                 .sampleValues(jsonService.toJson(List.of()))
+                .formulaConfig(jsonService.toJson(formulaConfig))
                 .qualityStatus("good")
                 .missingRate(BigDecimal.ZERO)
                 .build();

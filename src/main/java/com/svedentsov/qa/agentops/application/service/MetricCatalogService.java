@@ -1097,8 +1097,7 @@ public class MetricCatalogService {
         UUID runId = scorecard == null ? null : scorecard.getRunId();
         Mono<AgentRunReadModel> runMono = runId == null
                 ? Mono.empty()
-                : runReadModelRepository.findRunById(runId, firstNonNull(scorecard.getProjectId(), result.getProjectId()))
-                .onErrorResume(ignored -> Mono.empty());
+                : runReadModelRepository.findRunById(runId, firstNonNull(scorecard.getProjectId(), result.getProjectId()));
         return runMono.defaultIfEmpty(AgentRunReadModel.builder().id(runId).build())
                 .map(run -> MetricDetailResponse.MetricRelatedRunDto.builder()
                         .runId(runId)

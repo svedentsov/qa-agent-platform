@@ -1,14 +1,14 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useAgentMetricsDashboard, useEvaluationModels, useSupportQuality, useStartSupportQualityRun } from '../hooks/useAgentOpsGovernanceQueries';
+import { useAgentMetricsDashboard, useEvaluationModels, useSupportQuality, useStartAgentMetricsEvaluationRuns } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentEvaluationPage } from './AgentEvaluationPage';
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
   useAgentMetricsDashboard: vi.fn(),
   useEvaluationModels: vi.fn(),
   useSupportQuality: vi.fn(),
-  useStartSupportQualityRun: vi.fn(),
+  useStartAgentMetricsEvaluationRuns: vi.fn(),
 }));
 
 const dashboard = {
@@ -48,6 +48,7 @@ const dashboard = {
       projectId: 'project-1',
       agentName: 'support-agent',
       agentLevel: 'L3',
+      modelName: 'gpt-4.1',
       score: 91.2,
       verdict: 'PASS',
       scoreTrend: [{ timestamp: '2026-04-24T10:00:00.000Z', value: 91.2 }],
@@ -81,7 +82,13 @@ const dashboard = {
 };
 
 const setupHooks = () => {
-  const mutateAsync = vi.fn().mockResolvedValue({ runId: 'run-new', status: 'queued' });
+  const mutateAsync = vi.fn().mockResolvedValue({
+    requestedAgents: 1,
+    createdRuns: 1,
+    skippedAgents: 0,
+    failedAgents: 0,
+    items: [{ agentName: 'support-agent', agentLevel: 'L3', status: 'created' }],
+  });
   vi.mocked(useEvaluationModels).mockReturnValue({
     data: [
       {
@@ -130,20 +137,20 @@ const setupHooks = () => {
     isFetching: false,
     error: null,
   } as unknown as ReturnType<typeof useSupportQuality>);
-  vi.mocked(useStartSupportQualityRun).mockReturnValue({
+  vi.mocked(useStartAgentMetricsEvaluationRuns).mockReturnValue({
     mutateAsync,
     isPending: false,
-  } as unknown as ReturnType<typeof useStartSupportQualityRun>);
+  } as unknown as ReturnType<typeof useStartAgentMetricsEvaluationRuns>);
   return { mutateAsync };
 };
 
-describe('AgentEvaluationPage user stories', () => {
+describe('Пользовательские сценарии страницы метрик агентов', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
   });
 
-  it('renders the agent metrics dashboard from the read endpoint', () => {
+  it('отображает dashboard метрик агентов из конечной точки чтения', () => {
     setupHooks();
 
     render(<AgentEvaluationPage />);
@@ -159,7 +166,7 @@ describe('AgentEvaluationPage user stories', () => {
     );
   });
 
-  it('sends filter changes to the dashboard query and resets pagination', async () => {
+  it('передает изменения фильтров в запрос dashboard и сбрасывает пагинацию', async () => {
     setupHooks();
     const user = userEvent.setup();
 
@@ -183,7 +190,7 @@ describe('AgentEvaluationPage user stories', () => {
     });
   });
 
-  it('marks invalid date range and does not send period params', async () => {
+  it('помечает некорректный период и не передает параметры периода', async () => {
     setupHooks();
     const user = userEvent.setup();
 
@@ -211,7 +218,7 @@ describe('AgentEvaluationPage user stories', () => {
     });
   });
 
-  it('starts evaluation with dashboard filters when agent is selected', async () => {
+  it('запускает оценку с фильтрами dashboard, когда выбран агент', async () => {
     const { mutateAsync } = setupHooks();
     const user = userEvent.setup();
 
@@ -228,12 +235,64 @@ describe('AgentEvaluationPage user stories', () => {
           environment: 'stage',
           agentName: 'support-agent',
           agentLevel: 'L3',
-          modelName: 'support-agent',
+          start: expect.any(String),
+          end: expect.any(String),
+          sortBy: 'lastRunAt',
+          sortDirection: 'desc',
+          limit: 50,
+          createdBy: 'agent_metrics_dashboard',
         })
       );
-      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('periodStart');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('periodEnd');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('language');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('temperature');
+    });
+  });
+
+  it('передает явное имя модели запуска вместо подстановки имени агента', async () => {
+    const { mutateAsync } = setupHooks();
+    const user = userEvent.setup();
+
+    render(<AgentEvaluationPage />);
+
+    await user.type(screen.getByLabelText('Агент'), 'support-agent');
+    await user.type(screen.getByLabelText('Модель агента'), 'gpt-4.1');
+    await user.click(screen.getByRole('button', { name: 'Запустить оценку' }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agentName: 'support-agent',
+          modelName: 'gpt-4.1',
+        })
+      );
+    });
+  });
+
+  it('запускает массовую оценку из контекста dashboard без обязательного выбора агента', async () => {
+    const { mutateAsync } = setupHooks();
+    const user = userEvent.setup();
+
+    render(<AgentEvaluationPage />);
+
+    await user.selectOptions(screen.getByLabelText('Уровень'), 'L3');
+    await user.click(screen.getByRole('button', { name: 'Запустить оценку' }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          packageCode: 'billing_error',
+          environment: 'stage',
+          agentLevel: 'L3',
+          start: expect.any(String),
+          end: expect.any(String),
+          createdBy: 'agent_metrics_dashboard',
+        })
+      );
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('agentName');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
     });
   });
 });

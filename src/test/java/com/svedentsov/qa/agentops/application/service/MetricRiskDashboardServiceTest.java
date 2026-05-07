@@ -165,7 +165,7 @@ class MetricRiskDashboardServiceTest {
         when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.just(
                 MetricRiskDashboardResponse.RecommendedActionDto.builder()
                         .code(UUID.randomUUID().toString())
-                        .title("Проверить grounding")
+                        .title("Проверить привязку к источникам")
                         .description("Рекомендация сохранена в agentops_recommendations.")
                         .priority("high")
                         .metricCode("hallucination_risk")
@@ -199,14 +199,22 @@ class MetricRiskDashboardServiceTest {
                     assertTrue(response.hardGate().passed());
                     assertEquals(3, response.trend().size());
                     assertFalse(response.distribution().buckets().isEmpty());
+                    assertTrue(response.distribution().buckets().stream()
+                            .allMatch(bucket -> bucket.drillDownParams().containsKey("metricCode")));
                     assertEquals("Клиентский бот", response.agentBreakdown().getFirst().name());
+                    assertEquals("Клиентский бот", response.agentBreakdown().getFirst().drillDownParams().get("agentName"));
                     assertEquals("Enterprise FAQ", response.scenarioPackageBreakdown().getFirst().name());
-                    assertEquals(1, response.baselineComparison().size());
+                    assertEquals("enterprise_faq", response.scenarioPackageBreakdown().getFirst().drillDownParams().get("scenarioPackageCode"));
+                    assertEquals(2, response.baselineComparison().size());
+                    assertTrue(response.baselineComparison().stream()
+                            .anyMatch(row -> "citation_coverage".equals(row.metricCode())));
                     assertEquals(2, response.latestRuns().size());
                     assertEquals("warning", response.latestRuns().getFirst().status());
                     assertEquals("Частично неподтвержденные данные", response.latestRuns().getFirst().comment());
+                    assertTrue(response.latestRuns().getFirst().inspectorPath().contains("selectedMetricCode=hallucination_risk"));
                     assertEquals(1, response.sourceSignals().size());
                     assertEquals("hallucination_rate", response.sourceSignals().getFirst().code());
+                    assertEquals("hallucination_rate", response.sourceSignals().getFirst().drillDownParams().get("selectedSignalCode"));
                     assertEquals("25%", response.scoreContribution().formattedWeightPercent());
                     assertEquals("citation_coverage", response.relatedMetrics().getFirst().metricCode());
                     assertEquals("degraded", response.relatedMetrics().getFirst().deltaDirection());
@@ -214,6 +222,137 @@ class MetricRiskDashboardServiceTest {
                     assertFalse(response.recommendedActions().isEmpty());
                     assertEquals(2, response.pageMeta().returnedLatestRuns());
                     assertEquals(3, response.pageMeta().totalMetricResults());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldExposeCriticalBucketScenarioAnomalyWithoutGeneratedRecommendation() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(groupId);
+        AgentOpsMetricGroup group = AgentOpsMetricGroup.builder()
+                .id(groupId)
+                .code("quality")
+                .name("Quality")
+                .displayNameRu("Качество")
+                .build();
+
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group));
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "FAIL", 0.18, 0.25, -4.0, "2026-04-21T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Способы оплаты", "WARN", 0.11, 0.25, -2.0, "2026-04-20T10:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.03, 0.25, 0.0, "2026-04-14T10:00:00Z")
+        ));
+        when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.just(
+                sourceSignal("source_attribution_score"),
+                sourceSignal("factual_consistency_score")
+        ));
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "hallucination_risk",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        20
+                ))
+                .assertNext(response -> {
+                    MetricRiskDashboardResponse.DistributionBucketDto criticalBucket = response.distribution().buckets().stream()
+                            .filter(bucket -> "above_critical".equals(bucket.code()))
+                            .findFirst()
+                            .orElseThrow();
+                    assertEquals(1, criticalBucket.count());
+                    assertEquals(1, criticalBucket.criticalRunCount());
+                    assertEquals("true", criticalBucket.drillDownParams().get("criticalOnly"));
+                    assertTrue(response.anomalies().stream()
+                            .anyMatch(anomaly -> "scenario_package".equals(anomaly.segmentType())));
+                    assertTrue(response.anomalies().stream()
+                            .anyMatch(anomaly -> "critical_tail_runs".equals(anomaly.code())));
+                    assertTrue(response.recommendedActions().isEmpty());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldReturnFilteredRunsForCriticalBucketDrillDown() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(groupId);
+        when(metricDefinitionRepository.findByCode("hallucination_risk")).thenReturn(Mono.just(metric));
+        when(readRepository.findMetricResults(
+                eq("hallucination_risk"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "FAIL", 0.18, 0.25, -4.0, "2026-04-21T10:00:00Z"),
+                metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Способы оплаты", "WARN", 0.11, 0.25, -2.0, "2026-04-20T10:00:00Z")
+        ));
+
+        StepVerifier.create(service.getDashboardRuns(
+                        "hallucination_risk",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        new BigDecimal("0.15"),
+                        null,
+                        false,
+                        true,
+                        true,
+                        50
+                ))
+                .assertNext(runs -> {
+                    assertEquals(1, runs.size());
+                    assertEquals(0, runs.getFirst().metricValue().compareTo(new BigDecimal("0.18")));
+                    assertTrue(runs.getFirst().inspectorPath().contains("selectedMetricCode=hallucination_risk"));
                 })
                 .verifyComplete();
     }

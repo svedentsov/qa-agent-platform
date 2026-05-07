@@ -14,6 +14,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Repository
 @Slf4j
@@ -22,9 +24,13 @@ public class DocumentFtsRepository {
 
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
+    private static final Pattern NON_SEARCH_TOKEN_CHARS = Pattern.compile("[^\\p{L}\\p{N}_]+");
 
     public Mono<List<Document>> searchByKeywords(String keywords, int limit) {
-        String tsQueryString = String.join(" | ", keywords.trim().split("\\s+"));
+        String tsQueryString = toTsQuery(keywords);
+        if (tsQueryString.isBlank()) {
+            return Mono.just(List.of());
+        }
         log.debug("Выполнение FTS-поиска с запросом: {}", tsQueryString);
 
         String sql = """
@@ -47,6 +53,20 @@ public class DocumentFtsRepository {
                 })
                 .all()
                 .collectList();
+    }
+
+    String toTsQuery(String keywords) {
+        if (keywords == null) {
+            return "";
+        }
+        String normalized = NON_SEARCH_TOKEN_CHARS.matcher(keywords).replaceAll(" ").trim();
+        if (normalized.isBlank()) {
+            return "";
+        }
+        return List.of(normalized.split("\\s+")).stream()
+                .filter(token -> !token.isBlank())
+                .distinct()
+                .collect(Collectors.joining(" | "));
     }
 
     private Map<String, Object> parseMetadata(String metadataJson) {

@@ -177,9 +177,15 @@ public abstract class AbstractSkill<TContext> implements AgentSkill<TContext> {
      */
     protected Mono<UnifiedLlmClient.TokenUsageResponse> callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(
             String templateName, Map<String, Object> params) {
+        return callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(templateName, params, null);
+    }
+
+    protected Mono<UnifiedLlmClient.TokenUsageResponse> callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(
+            String templateName, Map<String, Object> params, Integer maxOutputTokens) {
         return Mono.just(params)
                 .transformDeferred(CircuitBreakerOperator.of(llmCircuitBreaker))
-                .flatMap(p -> llmClient.callWithTemplateForJsonWithTokenUsage(templateName, p, ModelCapability.BALANCED))
+                .flatMap(p -> llmClient.callWithTemplateForJsonWithTokenUsage(
+                        templateName, p, ModelCapability.BALANCED, maxOutputTokens))
                 .onErrorMap(e -> {
                     if (e instanceof io.github.resilience4j.circuitbreaker.CallNotPermittedException) {
                         log.error("Circuit Breaker ОТКРЫТ для skill {}, вызов с токенами отклонён", getName());

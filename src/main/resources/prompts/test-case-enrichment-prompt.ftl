@@ -41,6 +41,9 @@ ${step?index + 1}. ${step.action()}
 
 <#list linkedDocuments as doc>
 ### Документ: ${doc.metadata["file_name"]!"Без названия"}
+<#if doc.metadata["excerpted"]?? && doc.metadata["excerpted"]>
+Фрагмент выбран автоматически из ${doc.metadata["original_length"]} символов документа.
+</#if>
 
 ${doc.content!""}
 

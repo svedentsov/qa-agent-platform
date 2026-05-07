@@ -82,6 +82,9 @@ public class DefaultLlmGateway implements LlmGateway {
         if (options.getFormat() != null) {
             joiner.add("format=" + options.getFormat());
         }
+        if (options.getNumPredict() != null) {
+            joiner.add("numPredict=" + options.getNumPredict());
+        }
         return joiner.toString();
     }
 }

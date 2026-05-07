@@ -65,9 +65,6 @@ public class ObservabilityDashboardService {
     private final AgentRegistryService agentRegistryService;
     private final DatabaseClient databaseClient;
 
-    @Value("${spring.ai.ollama.chat.options.model:${app.llm.fallback-model:unknown}}")
-    private String defaultModelName;
-
     @Value("${app.finops.quotas.costs.input:0.001}")
     private double inputCostPer1kDefault = 0.001;
 
@@ -88,59 +85,49 @@ public class ObservabilityDashboardService {
 
         Mono<AgentMetricsSummary> summaryMono =
                 agentMetricsService.getMetricsSummary(enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity())
-                        .timeout(SUBQUERY_TIMEOUT)
-                        .onErrorReturn(AgentMetricsSummary.builder().build());
+                        .timeout(SUBQUERY_TIMEOUT);
         Mono<CostMetricsDto> costMono =
                 agentMetricsService.getCostMetrics(enrichedQuery.start(), enrichedQuery.end())
-                        .timeout(SUBQUERY_TIMEOUT)
-                        .onErrorReturn(CostMetricsDto.builder().build());
+                        .timeout(SUBQUERY_TIMEOUT);
 
         Mono<AgentMetricsSummary> compareSummaryMono =
                 agentMetricsService.getMetricsSummary(enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity())
-                        .timeout(SUBQUERY_TIMEOUT)
-                        .onErrorReturn(AgentMetricsSummary.builder().build());
+                        .timeout(SUBQUERY_TIMEOUT);
         Mono<CostMetricsDto> compareCostMono =
                 agentMetricsService.getCostMetrics(enrichedQuery.compareStart(), enrichedQuery.compareEnd())
-                        .timeout(SUBQUERY_TIMEOUT)
-                        .onErrorReturn(CostMetricsDto.builder().build());
+                        .timeout(SUBQUERY_TIMEOUT);
 
         Mono<List<AgentExecutionHistory>> historyMono = (enrichedQuery.projectId() == null
                 ? executionHistoryService.getExecutionsBetween(toOffset(enrichedQuery.start()), toOffset(enrichedQuery.end()), HISTORY_LIMIT)
                 : executionHistoryService.getProjectHistory(enrichedQuery.projectId(), 0, HISTORY_LIMIT))
                 .collectList()
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(List.of());
+                .timeout(SUBQUERY_TIMEOUT);
         Mono<List<AgentRunReadModel>> runsReadModelMono = runReadModelRepository
                 .findRuns(enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.projectId(), RUN_ROWS_LIMIT * 4)
                 .collectList()
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(List.of());
+                .timeout(SUBQUERY_TIMEOUT);
         Mono<List<AgentRunReadModel>> compareRunsReadModelMono = runReadModelRepository
                 .findRuns(enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.projectId(), RUN_ROWS_LIMIT * 4)
                 .collectList()
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(List.of());
+                .timeout(SUBQUERY_TIMEOUT);
         Mono<LlmUsageFallback> llmUsageFallbackMono = loadLlmUsageFallback(
                         enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity())
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(LlmUsageFallback.empty());
+                .timeout(SUBQUERY_TIMEOUT);
         Mono<LlmUsageFallback> compareLlmUsageFallbackMono = loadLlmUsageFallback(
                         enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity())
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(LlmUsageFallback.empty());
+                .timeout(SUBQUERY_TIMEOUT);
 
         Mono<List<AlertDto>> alertsMono = alertService
                 .getAlerts(AlertDto.AlertStatus.ACTIVE, null, null, 20)
                 .map(AlertDto.AlertListResponse::getAlerts)
                 .defaultIfEmpty(List.of())
-                .timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(List.of());
+                .timeout(SUBQUERY_TIMEOUT);
 
-        Mono<List<AnomalyDetectionService.AnomalyResult>> anomaliesMono = Mono.fromCallable(() -> {
-            List<AgentExecutionEvent> events = agentMetricsService.getActiveExecutions();
-            return anomalyDetectionService.checkAllAgentsForAnomalies(events).blockOptional().orElse(List.of());
-        }).timeout(SUBQUERY_TIMEOUT)
-                .onErrorReturn(List.of());
+        Mono<List<AnomalyDetectionService.AnomalyResult>> anomaliesMono = Mono
+                .fromSupplier(agentMetricsService::getActiveExecutions)
+                .flatMap(anomalyDetectionService::checkAllAgentsForAnomalies)
+                .defaultIfEmpty(List.of())
+                .timeout(SUBQUERY_TIMEOUT);
 
         return Mono.zip(
                         Mono.zip(summaryMono, costMono, compareSummaryMono, compareCostMono, historyMono, alertsMono, anomaliesMono, runsReadModelMono),
@@ -824,11 +811,7 @@ public class ObservabilityDashboardService {
                         }
                     }
 
-                    String resolvedModel = (run.modelName() == null || run.modelName().isBlank())
-                            ? defaultModelName
-                            : run.modelName();
-
-                    if (Objects.equals(resolvedLevel, run.agentLevel()) && Objects.equals(resolvedModel, run.modelName())) {
+                    if (Objects.equals(resolvedLevel, run.agentLevel())) {
                         return run;
                     }
 
@@ -837,7 +820,7 @@ public class ObservabilityDashboardService {
                             .startedAt(run.startedAt())
                             .agentName(run.agentName())
                             .agentLevel(resolvedLevel)
-                            .modelName(resolvedModel)
+                            .modelName(run.modelName())
                             .status(run.status())
                             .durationMs(run.durationMs())
                             .costUsd(run.costUsd())
@@ -878,12 +861,7 @@ public class ObservabilityDashboardService {
                         }
                     }
 
-                    String resolvedModel = run.modelName();
-                    if ((resolvedModel == null || resolvedModel.isBlank()) && defaultModelName != null && !defaultModelName.isBlank()) {
-                        resolvedModel = defaultModelName;
-                    }
-
-                    if (Objects.equals(resolvedLevel, run.agentLevel()) && Objects.equals(resolvedModel, run.modelName())) {
+                    if (Objects.equals(resolvedLevel, run.agentLevel())) {
                         return run;
                     }
 
@@ -894,7 +872,7 @@ public class ObservabilityDashboardService {
                             .status(run.status())
                             .durationMs(run.durationMs())
                             .startedAt(run.startedAt())
-                            .modelName(resolvedModel)
+                            .modelName(run.modelName())
                             .costUsd(run.costUsd())
                             .totalTokens(run.totalTokens())
                             .inputTokens(run.inputTokens())

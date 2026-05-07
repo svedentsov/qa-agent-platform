@@ -163,6 +163,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
         { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
         { href: '/agentops/raw-signals', label: 'Каталог сигналов', icon: <DatabaseZap size={18} /> },
+        { href: '/agentops/signal-anomalies', label: 'Аномалии сигналов', icon: <ShieldAlert size={18} /> },
         { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },
         { href: '/agentops/run-inspector', label: 'Инспектор запуска', icon: <Activity size={18} /> },
         { href: '/agentops/run-lineage', label: 'Трассируемость запусков', icon: <GitBranch size={18} /> },

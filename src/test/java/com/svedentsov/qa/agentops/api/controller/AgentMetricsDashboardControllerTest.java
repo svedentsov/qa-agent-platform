@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
 import com.svedentsov.qa.agentops.application.service.AgentMetricsDashboardService;
+import com.svedentsov.qa.agentops.application.service.AgentMetricsEvaluationRunService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,13 +31,16 @@ class AgentMetricsDashboardControllerTest {
     private AgentMetricsDashboardService dashboardService;
 
     @Mock
+    private AgentMetricsEvaluationRunService evaluationRunService;
+
+    @Mock
     private AgentOpsPermissionService permissionService;
 
     @BeforeEach
     void setUp() {
         when(permissionService.require(any())).thenReturn(Mono.empty());
         webTestClient = WebTestClient.bindToController(
-                new AgentMetricsDashboardController(dashboardService, permissionService)
+                new AgentMetricsDashboardController(dashboardService, evaluationRunService, permissionService)
         ).build();
     }
 

@@ -172,7 +172,7 @@ public class SignalQualityCheckService {
                 0,
                 10_000,
                 "metric"
-        ).onErrorReturn(emptyMappings());
+        );
 
         return Mono.zip(metricResultsMono, lineageMono, mappingsMono)
                 .flatMap(data -> runSignalValueService.getSignalValues(
@@ -436,30 +436,6 @@ public class SignalQualityCheckService {
                 .metricCalculationStatus(METRIC_STATUS_ALLOWED)
                 .context(context)
                 .violations(List.of())
-                .build();
-    }
-
-    private SignalMetricMappingResponse emptyMappings() {
-        return SignalMetricMappingResponse.builder()
-                .items(List.of())
-                .filters(SignalMetricMappingResponse.SignalMetricMappingFiltersDto.builder()
-                        .metricGroups(List.of())
-                        .domains(List.of())
-                        .statuses(List.of())
-                        .build())
-                .pageMeta(SignalMetricMappingResponse.PageMetaDto.builder()
-                        .offset(0)
-                        .limit(0)
-                        .returned(0)
-                        .total(0)
-                        .hasMore(false)
-                        .build())
-                .summary(SignalMetricMappingResponse.SummaryDto.builder()
-                        .totalMappings(0)
-                        .activeMappings(0)
-                        .hardGateMappings(0)
-                        .totalWeight(BigDecimal.ZERO)
-                        .build())
                 .build();
     }
 

@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -57,6 +59,46 @@ public class MetricRiskDashboardController {
                         agentLevel,
                         scenarioPackageCode,
                         environment,
+                        limit
+                ));
+    }
+
+    @GetMapping("/{metricCode}/risk-dashboard/runs")
+    @Operation(summary = "Get metric risk dashboard runs for drill-down")
+    public Mono<List<MetricRiskDashboardResponse.LatestRunDto>> getRiskDashboardRuns(
+            @Parameter(description = "Metric code, for example hallucination_risk")
+            @PathVariable String metricCode,
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(required = false) UUID modelVersionId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
+            @RequestParam(required = false) String agentName,
+            @RequestParam(required = false) String agentLevel,
+            @RequestParam(required = false) String scenarioPackageCode,
+            @RequestParam(required = false) String environment,
+            @RequestParam(required = false) BigDecimal minValue,
+            @RequestParam(required = false) BigDecimal maxValue,
+            @RequestParam(defaultValue = "true") boolean includeMin,
+            @RequestParam(defaultValue = "false") boolean includeMax,
+            @RequestParam(defaultValue = "false") boolean criticalOnly,
+            @RequestParam(defaultValue = "50") int limit
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(dashboardService.getDashboardRuns(
+                        metricCode,
+                        projectId,
+                        modelVersionId,
+                        start,
+                        end,
+                        agentName,
+                        agentLevel,
+                        scenarioPackageCode,
+                        environment,
+                        minValue,
+                        maxValue,
+                        includeMin,
+                        includeMax,
+                        criticalOnly,
                         limit
                 ));
     }

@@ -1,6 +1,8 @@
 package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.request.ScoringSimulationRequest;
+import com.svedentsov.qa.agentops.api.dto.request.WhatIfScenarioRequest;
+import com.svedentsov.qa.agentops.api.dto.request.WhatIfSimulationRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
@@ -18,6 +20,8 @@ import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResp
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
+import com.svedentsov.qa.agentops.api.dto.response.WhatIfScenarioResponse;
+import com.svedentsov.qa.agentops.api.dto.response.WhatIfSimulationResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
@@ -25,6 +29,8 @@ import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryServ
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
 import com.svedentsov.qa.agentops.application.service.ScoringSimulationService;
+import com.svedentsov.qa.agentops.application.service.WhatIfScenarioService;
+import com.svedentsov.qa.agentops.application.service.WhatIfSimulationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -57,6 +63,8 @@ public class EvaluationModelController {
     private final EvaluationModelConfigurationService configurationService;
     private final EvaluationModelCommandService commandService;
     private final ScoringSimulationService scoringSimulationService;
+    private final WhatIfSimulationService whatIfSimulationService;
+    private final WhatIfScenarioService whatIfScenarioService;
     private final ScorecardService scorecardService;
     private final EvaluationModelHistoryService historyService;
     private final AgentOpsPermissionService permissionService;
@@ -236,6 +244,58 @@ public class EvaluationModelController {
                         log.warn("AgentOps scoring simulation rejected: modelVersionId={}, reason={}",
                                 modelVersionId, error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PostMapping("/versions/{modelVersionId}/what-if")
+    @Operation(summary = "Run raw-signal-aware what-if simulation for a model version")
+    public Mono<ResponseEntity<WhatIfSimulationResponse>> whatIf(
+            @PathVariable UUID modelVersionId,
+            @RequestBody WhatIfSimulationRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(whatIfSimulationService.simulate(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .doOnError(IllegalArgumentException.class, error ->
+                        log.warn("AgentOps what-if simulation rejected: modelVersionId={}, reason={}",
+                                modelVersionId, error.getMessage()))
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PostMapping("/versions/{modelVersionId}/what-if/scenarios")
+    @Operation(summary = "Save a what-if scenario inside AgentOps")
+    public Mono<ResponseEntity<WhatIfScenarioResponse>> saveWhatIfScenario(
+            @PathVariable UUID modelVersionId,
+            @RequestBody WhatIfScenarioRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(whatIfScenarioService.save(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .doOnError(IllegalArgumentException.class, error ->
+                        log.warn("AgentOps what-if scenario rejected: modelVersionId={}, reason={}",
+                                modelVersionId, error.getMessage()))
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @GetMapping("/versions/{modelVersionId}/what-if/scenarios")
+    @Operation(summary = "List saved what-if scenarios for a model version")
+    public Flux<WhatIfScenarioResponse> getWhatIfScenarios(
+            @PathVariable UUID modelVersionId,
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(required = false) String agentName,
+            @RequestParam(required = false) String createdBy,
+            @RequestParam(defaultValue = "25") int limit
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .thenMany(whatIfScenarioService.list(modelVersionId, projectId, agentName, createdBy, limit));
+    }
+
+    @GetMapping("/what-if/scenarios/{scenarioId}")
+    @Operation(summary = "Get saved what-if scenario")
+    public Mono<ResponseEntity<WhatIfScenarioResponse>> getWhatIfScenario(@PathVariable UUID scenarioId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(whatIfScenarioService.get(scenarioId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
     }
 
     @PostMapping("/versions/{modelVersionId}/scorecards")

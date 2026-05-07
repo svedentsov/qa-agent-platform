@@ -14,6 +14,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +67,7 @@ public class KnowledgeBaseService {
                         existing.setContent(page.getContent());
                         existing.setStatus("INDEXING");
                         existing.setErrorMessage(null);
+                        existing.setSourceFileId(page.getSourceFileId());
                         return existing;
                     });
         }
@@ -77,11 +79,19 @@ public class KnowledgeBaseService {
 
     private void triggerBackgroundIndexing(KnowledgePage savedPage) {
         String documentId = "kb::" + savedPage.getId();
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("doc_type", "knowledge_page");
+        metadata.put("source", "Knowledge Base");
+        metadata.put("page_id", savedPage.getId().toString());
+        if (savedPage.getSourceFileId() != null) {
+            metadata.put("source_file_id", savedPage.getSourceFileId().toString());
+        }
+
         IndexingRequest request = new IndexingRequest(
                 documentId,
                 savedPage.getTitle(),
                 savedPage.getContent(),
-                Map.of("doc_type", "knowledge_page", "source", "Knowledge Base")
+                metadata
         );
 
         indexingPipelineService.process(request)

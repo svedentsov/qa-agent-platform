@@ -50,6 +50,20 @@ const MODE_THRESHOLDS: Record<ExtractionMode, number> = {
   MAX_COVERAGE: 0.45,
 };
 
+const ensureSuccessfulExtraction = (result: {
+  status?: string;
+  summary?: string;
+  error?: string;
+  details?: Record<string, unknown>;
+}) => {
+  if (!result?.status || result.status === 'SUCCESS') {
+    return;
+  }
+
+  const detailsError = typeof result.details?.error === 'string' ? result.details.error : undefined;
+  throw new Error(result.summary || result.error || detailsError || 'Извлечение требований завершилось с ошибкой');
+};
+
 export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
   isOpen,
   onClose,
@@ -157,7 +171,8 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           maxRequirements,
         };
         try {
-          await extractMutation.mutateAsync(request);
+          const result = await extractMutation.mutateAsync(request);
+          ensureSuccessfulExtraction(result);
           successCount += 1;
         } catch (error) {
           failureCount += 1;
@@ -181,7 +196,8 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           maxRequirements,
         };
         try {
-          await extractMutation.mutateAsync(request);
+          const result = await extractMutation.mutateAsync(request);
+          ensureSuccessfulExtraction(result);
           successCount += 1;
         } catch (error) {
           failureCount += 1;

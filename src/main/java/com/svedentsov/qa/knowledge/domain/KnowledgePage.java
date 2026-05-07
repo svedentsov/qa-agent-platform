@@ -28,6 +28,7 @@ public class KnowledgePage {
     private UUID previousVersionId;
     private UUID collectionId;
     private String changeDescription;
+    private UUID sourceFileId;
 
     @CreatedDate
     private OffsetDateTime createdAt;

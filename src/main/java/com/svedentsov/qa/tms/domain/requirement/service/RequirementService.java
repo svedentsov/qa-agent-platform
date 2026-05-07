@@ -2,6 +2,8 @@ package com.svedentsov.qa.tms.domain.requirement.service;
 
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.ingestion.ContentExtractionService;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.tms.agent.TmsRequirementExtractorAgent;
 import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
 import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
@@ -19,13 +21,16 @@ import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseSourceRepository;
+import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -46,6 +51,9 @@ public class RequirementService {
     private final TraceabilityService traceabilityService;
     private final TmsRequirementExtractorAgent requirementExtractorAgent;
     private final RequirementMatchingTaskService taskService;
+    private final KnowledgePageRepository knowledgePageRepository;
+    private final FileMetadataRepository fileMetadataRepository;
+    private final ContentExtractionService contentExtractionService;
 
     // ==================== Requirements CRUD ====================
 
@@ -167,47 +175,49 @@ public class RequirementService {
             String priority,
             Integer maxRequirements) {
 
-        log.info("[EXTRACT_REQUIREMENTS] Начало извлечения требований: projectId={}, documentTitle={}, sourceType={}, contentLength={} символов",
-                projectId, documentTitle, sourceType, documentContent != null ? documentContent.length() : 0);
+        return resolveDocumentContent(documentContent, sourceType, sourceId)
+                .flatMap(resolvedContent -> {
+                    log.info("[EXTRACT_REQUIREMENTS] Начало извлечения требований: projectId={}, documentTitle={}, sourceType={}, contentLength={} символов",
+                            projectId, documentTitle, sourceType, resolvedContent.length());
 
-        Map<String, Object> payload = new HashMap<>();
-        payload.put(TmsRequirementExtractorAgent.MODE_KEY, "EXTRACT");
-        payload.put(TmsRequirementExtractorAgent.PROJECT_ID_KEY, projectId.toString());
-        payload.put(TmsRequirementExtractorAgent.DOCUMENT_TITLE_KEY, documentTitle);
-        payload.put(TmsRequirementExtractorAgent.DOCUMENT_CONTENT_KEY, documentContent);
-        payload.put(TmsRequirementExtractorAgent.SOURCE_TYPE_KEY, sourceType.name());
-        if (sourceId != null) {
-            payload.put(TmsRequirementExtractorAgent.SOURCE_ID_KEY, sourceId.toString());
-        }
-        payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
-        if (confidenceThreshold != null) {
-            payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
-        }
-        payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
-                extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
-        if (types != null && !types.isEmpty()) {
-            payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
-        }
-        if (priority != null && !priority.isBlank()) {
-            payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
-        }
-        if (maxRequirements != null && maxRequirements > 0) {
-            payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
-        }
-
-        AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
-
-        return requirementExtractorAgent.execute(context)
-                .doOnSuccess(result -> {
-                    if (result.status() == AgentResult.Status.SUCCESS) {
-                        log.info("[EXTRACT_REQUIREMENTS] Успешно завершено: {}", result.summary());
-                    } else {
-                        log.warn("[EXTRACT_REQUIREMENTS] Завершено с ошибкой: {}", result.summary());
+                    Map<String, Object> payload = new HashMap<>();
+                    payload.put(TmsRequirementExtractorAgent.MODE_KEY, "EXTRACT");
+                    payload.put(TmsRequirementExtractorAgent.PROJECT_ID_KEY, projectId.toString());
+                    payload.put(TmsRequirementExtractorAgent.DOCUMENT_TITLE_KEY, documentTitle);
+                    payload.put(TmsRequirementExtractorAgent.DOCUMENT_CONTENT_KEY, resolvedContent);
+                    payload.put(TmsRequirementExtractorAgent.SOURCE_TYPE_KEY, sourceType.name());
+                    if (sourceId != null) {
+                        payload.put(TmsRequirementExtractorAgent.SOURCE_ID_KEY, sourceId.toString());
                     }
-                })
-                .doOnError(e -> log.error("[EXTRACT_REQUIREMENTS] Ошибка: {}", e.getMessage(), e));
-    }
+                    payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
+                    if (confidenceThreshold != null) {
+                        payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
+                    }
+                    payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
+                            extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
+                    if (types != null && !types.isEmpty()) {
+                        payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
+                    }
+                    if (priority != null && !priority.isBlank()) {
+                        payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
+                    }
+                    if (maxRequirements != null && maxRequirements > 0) {
+                        payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
+                    }
 
+                    AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
+
+                    return requirementExtractorAgent.execute(context)
+                            .doOnSuccess(result -> {
+                                if (result.status() == AgentResult.Status.SUCCESS) {
+                                    log.info("[EXTRACT_REQUIREMENTS] Успешно завершено: {}", result.summary());
+                                } else {
+                                    log.warn("[EXTRACT_REQUIREMENTS] Завершено с ошибкой: {}", result.summary());
+                                }
+                            })
+                            .doOnError(e -> log.error("[EXTRACT_REQUIREMENTS] Ошибка: {}", e.getMessage(), e));
+                });
+    }
     /**
      * Сопоставляет требования с тест-кейсами с помощью AI.
      * Поддерживает отмену через RequirementMatchingTaskService.
@@ -314,36 +324,77 @@ public class RequirementService {
         log.info("[EXTRACT_AND_MATCH] Начало: projectId={}, documentTitle={}, sourceType={}, extractionMode={}, confidenceThreshold={}, priority={}, maxRequirements={}, types={}",
                 projectId, documentTitle, sourceType, extractionMode, confidenceThreshold, priority, maxRequirements, types);
 
-        Map<String, Object> payload = new HashMap<>();
-        payload.put(TmsRequirementExtractorAgent.MODE_KEY, "EXTRACT_AND_MATCH");
-        payload.put(TmsRequirementExtractorAgent.PROJECT_ID_KEY, projectId.toString());
-        payload.put(TmsRequirementExtractorAgent.DOCUMENT_TITLE_KEY, documentTitle);
-        payload.put(TmsRequirementExtractorAgent.DOCUMENT_CONTENT_KEY, documentContent);
-        payload.put(TmsRequirementExtractorAgent.SOURCE_TYPE_KEY, sourceType.name());
-        if (sourceId != null) {
-            payload.put(TmsRequirementExtractorAgent.SOURCE_ID_KEY, sourceId.toString());
-        }
-        payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
-        if (confidenceThreshold != null) {
-            payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
-        }
-        payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
-                extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
-        if (types != null && !types.isEmpty()) {
-            payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
-        }
-        if (priority != null && !priority.isBlank()) {
-            payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
-        }
-        if (maxRequirements != null && maxRequirements > 0) {
-            payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
-        }
+        return resolveDocumentContent(documentContent, sourceType, sourceId)
+                .flatMap(resolvedContent -> {
+                    log.info("[EXTRACT_AND_MATCH] Подготовлен контент для извлечения: documentTitle={}, contentLength={} символов",
+                            documentTitle, resolvedContent.length());
 
-        AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
+                    Map<String, Object> payload = new HashMap<>();
+                    payload.put(TmsRequirementExtractorAgent.MODE_KEY, "EXTRACT_AND_MATCH");
+                    payload.put(TmsRequirementExtractorAgent.PROJECT_ID_KEY, projectId.toString());
+                    payload.put(TmsRequirementExtractorAgent.DOCUMENT_TITLE_KEY, documentTitle);
+                    payload.put(TmsRequirementExtractorAgent.DOCUMENT_CONTENT_KEY, resolvedContent);
+                    payload.put(TmsRequirementExtractorAgent.SOURCE_TYPE_KEY, sourceType.name());
+                    if (sourceId != null) {
+                        payload.put(TmsRequirementExtractorAgent.SOURCE_ID_KEY, sourceId.toString());
+                    }
+                    payload.put(TmsRequirementExtractorAgent.SOURCE_REFERENCE_KEY, sourceReference);
+                    if (confidenceThreshold != null) {
+                        payload.put(TmsRequirementExtractorAgent.CONFIDENCE_THRESHOLD_KEY, confidenceThreshold);
+                    }
+                    payload.put(TmsRequirementExtractorAgent.EXTRACTION_MODE_KEY,
+                            extractionMode != null && !extractionMode.isBlank() ? extractionMode : "BALANCED");
+                    if (types != null && !types.isEmpty()) {
+                        payload.put(TmsRequirementExtractorAgent.REQUIREMENT_TYPES_KEY, types);
+                    }
+                    if (priority != null && !priority.isBlank()) {
+                        payload.put(TmsRequirementExtractorAgent.TARGET_PRIORITY_KEY, priority);
+                    }
+                    if (maxRequirements != null && maxRequirements > 0) {
+                        payload.put(TmsRequirementExtractorAgent.MAX_REQUIREMENTS_KEY, maxRequirements);
+                    }
 
-        return requirementExtractorAgent.execute(context);
+                    AgentContext context = new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), payload);
+
+                    return requirementExtractorAgent.execute(context);
+                });
     }
 
+    private Mono<String> resolveDocumentContent(String documentContent, Requirement.SourceType sourceType, UUID sourceId) {
+        if (hasText(documentContent)) {
+            return Mono.just(documentContent);
+        }
+        if (sourceType == null || sourceId == null) {
+            return Mono.just("");
+        }
+
+        return switch (sourceType) {
+            case FILE -> knowledgePageRepository.findBySourceFileId(sourceId)
+                    .flatMap(page -> hasText(page.getContent()) ? Mono.just(page.getContent()) : Mono.empty())
+                    .switchIfEmpty(extractContentFromFile(sourceId))
+                    .defaultIfEmpty("");
+            case KNOWLEDGE_BASE -> knowledgePageRepository.findById(sourceId)
+                    .flatMap(page -> hasText(page.getContent()) ? Mono.just(page.getContent()) : Mono.empty())
+                    .defaultIfEmpty("");
+            case MANUAL -> Mono.just("");
+        };
+    }
+
+    private Mono<String> extractContentFromFile(UUID sourceId) {
+        return fileMetadataRepository.findById(sourceId)
+                .flatMap(metadata -> Mono.fromCallable(() -> contentExtractionService.extractContent(
+                                Path.of(metadata.getFilePath()), metadata.getMimeType()))
+                        .subscribeOn(Schedulers.boundedElastic()))
+                .doOnNext(content -> log.info("[REQUIREMENTS_IMPORT] Loaded {} characters from file sourceId={}", content.length(), sourceId))
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn("[REQUIREMENTS_IMPORT] File source not found or empty: sourceId={}", sourceId);
+                    return Mono.just("");
+                }));
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
     /**
      * Генерирует черновики тест-кейсов из требований проекта и автоматически связывает их с требованиями.
      */

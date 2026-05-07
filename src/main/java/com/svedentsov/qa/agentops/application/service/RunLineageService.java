@@ -115,7 +115,7 @@ public class RunLineageService {
                             0,
                             10_000,
                             "metric"
-                    ).onErrorReturn(emptyMappings());
+                    );
 
                     return Mono.zip(metricResultsMono, eventsMono, artifactsMono, thresholdsMono, mappingsMono)
                             .map(data -> buildResponse(
@@ -238,7 +238,7 @@ public class RunLineageService {
                 "scenario_name",
                 "scenarioCode",
                 "scenario_code",
-                "По умолчанию");
+                null);
     }
 
     private List<RunLineageResponse.LineageEventRowDto> persistedRows(
@@ -367,16 +367,6 @@ public class RunLineageService {
                 .finalScore(totalScore)
                 .finalScoreRatio(scoreRatio(totalScore))
                 .verdict(scorecard.map(AgentOpsScorecard::getVerdict).orElse(null))
-                .build();
-    }
-
-    private SignalMetricMappingResponse emptyMappings() {
-        return SignalMetricMappingResponse.builder()
-                .items(List.of())
-                .filters(null)
-                .selectedChain(null)
-                .pageMeta(null)
-                .summary(null)
                 .build();
     }
 

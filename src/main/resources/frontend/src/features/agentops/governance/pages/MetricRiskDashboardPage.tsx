@@ -1,126 +1,691 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
+  CheckCircle2,
+  Gauge,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { FilterBar } from '../components/molecules/FilterBar';
-import { useMetricRiskDashboard } from '../hooks/useAgentOpsGovernanceQueries';
+import { SectionPanel } from '../components/molecules/SectionPanel';
+import { StatusPill } from '../components/atoms/StatusPill';
+import { useMetricRiskDashboard, useMetricRiskDashboardRuns } from '../hooks/useAgentOpsGovernanceQueries';
+import { MetricRiskDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
+
+type DistributionBucket = NonNullable<MetricRiskDashboardResponse['distribution']>['buckets'][number];
+type BreakdownRow = MetricRiskDashboardResponse['agentBreakdown'][number];
+type LatestRun = MetricRiskDashboardResponse['latestRuns'][number];
+type SourceSignal = MetricRiskDashboardResponse['sourceSignals'][number];
 
 const metricCodeFromPath = (pathname: string): string | undefined => {
   const match = pathname.match(/\/agentops\/metrics\/([^/]+)\/risk-dashboard/);
   return match?.[1];
 };
 
-const readLabel = (value?: string | null, fallback = '-'): string => {
-  if (!value || !value.trim()) {
+const readLabel = (value?: string | number | null, fallback = '-'): string => {
+  if (value === null || value === undefined) {
     return fallback;
   }
-  return value;
+  const text = String(value);
+  return text.trim() ? text : fallback;
 };
 
+const normalizeKey = (value?: string | null): string => value?.trim().toLowerCase().replaceAll('-', '_') ?? '';
+
+const labelFromMap = (value: string | number | null | undefined, labels: Record<string, string>): string => {
+  if (value === null || value === undefined) {
+    return '-';
+  }
+  const text = String(value);
+  return labels[normalizeKey(text)] ?? readLabel(text);
+};
+
+const statusLabel = (value?: string | number | null): string => labelFromMap(value, {
+  no_data: 'Нет данных',
+  pass: 'Пройдено',
+  passed: 'Пройдено',
+  warning: 'Предупреждение',
+  critical: 'Критично',
+  failed: 'Провалено',
+  blocked: 'Заблокировано',
+  high: 'Высокий',
+  medium: 'Средний',
+  low: 'Низкий',
+  unknown: 'Неизвестно',
+  good: 'Хорошо',
+  healthy: 'Норма',
+  open: 'Открыто',
+  in_progress: 'В работе',
+});
+
+const deltaDirectionLabel = (value?: string | number | null): string => labelFromMap(value, {
+  degraded: 'Ухудшение',
+  improved: 'Улучшение',
+  flat: 'Без изменений',
+});
+
+const freshnessLabel = (value?: string | number | null): string => labelFromMap(value, {
+  metric_results_signals: 'Метрики и сигналы',
+  metric_results: 'Метрики',
+  signals_only: 'Только сигналы',
+  empty: 'Нет данных',
+});
+
+const roleLabel = (value?: string | number | null): string => labelFromMap(value, {
+  primary: 'Основной',
+  supporting: 'Поддерживающий',
+});
+
+const segmentLabel = (value?: string | number | null): string => labelFromMap(value, {
+  bucket: 'Диапазон',
+  period: 'Период',
+  agent: 'Агент',
+  scenario_package: 'Пакет сценариев',
+  source_signal: 'Исходный сигнал',
+  policy: 'Политика',
+  above_critical: 'выше критического порога',
+  below_critical: 'ниже критического порога',
+  current_period: 'текущий период',
+  unsupported_claims: 'неподтвержденные утверждения',
+});
+
+const metricDetailValueLabel = (value?: string | number | null): string => labelFromMap(value, {
+  evaluation: 'Оценка',
+  decimal: 'Десятичное число',
+  boolean: 'Логическое значение',
+  max: 'Максимум',
+  min: 'Минимум',
+  sum: 'Сумма',
+  average: 'Среднее',
+  min_max: 'Мин-макс',
+  min_max_inverse: 'Обратный мин-макс',
+});
+
+const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
+const startOfDayIso = (value: string): string | undefined => (value ? `${value}T00:00:00.000Z` : undefined);
+const endOfDayIso = (value: string): string | undefined => (value ? `${value}T23:59:59.999Z` : undefined);
+const isDateRangeValid = (startDate: string, endDate: string): boolean => !startDate || !endDate || startDate <= endDate;
+
+const previousRange = (startDate: string, endDate: string): { compareStart?: string; compareEnd?: string } => {
+  if (!startDate || !endDate || !isDateRangeValid(startDate, endDate)) {
+    return {};
+  }
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T23:59:59.999Z`);
+  const rangeMs = Math.max(24 * 60 * 60 * 1000, end.getTime() - start.getTime());
+  const compareEnd = new Date(start.getTime() - 1);
+  const compareStart = new Date(compareEnd.getTime() - rangeMs);
+  return { compareStart: compareStart.toISOString(), compareEnd: compareEnd.toISOString() };
+};
+
+const toPercent = (value?: number | null): number | null => {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return Math.abs(value) <= 1 ? value * 100 : value;
+};
+
+const formatDateTime = (value?: string | null): string => {
+  if (!value) {
+    return '-';
+  }
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(value));
+};
+
+const buildSearch = (params: Record<string, string | undefined | null>): string => {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) {
+      search.set(key, value);
+    }
+  });
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
+
+const statusIcon = (status?: string | null) => {
+  const normalized = normalizeKey(status);
+  if (normalized.includes('pass') || normalized.includes('success')) {
+    return <CheckCircle2 size={18} />;
+  }
+  if (normalized.includes('critical') || normalized.includes('fail') || normalized.includes('blocked')) {
+    return <ShieldAlert size={18} />;
+  }
+  return <AlertTriangle size={18} />;
+};
+
+const runInspectorPath = (run: LatestRun, metricCode?: string, signalCode?: string | null): string | null => {
+  if (!run.runId) {
+    return null;
+  }
+  return run.inspectorPath ?? `/agentops/run-inspector${buildSearch({
+    runId: run.runId,
+    modelVersionId: run.modelVersionId,
+    projectId: run.projectId,
+    selectedMetricCode: metricCode,
+    selectedSignalCode: signalCode,
+  })}`;
+};
+
+const detailRows = (data: MetricRiskDashboardResponse) => [
+  ['Формула', data.metricDetails?.formula],
+  ['Источник', data.metricDetails?.signalSource],
+  ['Тип источника', metricDetailValueLabel(data.metricDetails?.sourceType)],
+  ['Нормализация', metricDetailValueLabel(data.metricDetails?.normalization)],
+  ['Агрегация', metricDetailValueLabel(data.metricDetails?.defaultAggregation)],
+  ['Тип значения', metricDetailValueLabel(data.metricDetails?.valueType)],
+];
+
+const BreakdownTable: React.FC<{
+  rows: BreakdownRow[];
+  title: string;
+  onDrillDown: (row: BreakdownRow) => void;
+}> = ({ rows, title, onDrillDown }) => (
+  <SectionPanel title={title}>
+    {rows.length ? (
+      <div className={styles.tableWrap}>
+        <table className={styles.dataTable}>
+          <thead>
+            <tr>
+              <th>Сегмент</th>
+              <th>Текущее</th>
+              <th>Базовая линия</th>
+              <th>Изменение</th>
+              <th>Запуски</th>
+              <th>Статус</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.entityType}-${row.code ?? row.name}`}>
+                <td>{readLabel(row.name)}</td>
+                <td>{readLabel(row.formattedCurrentValue)}</td>
+                <td>{row.baselineValue === null || row.baselineValue === undefined ? '-' : readLabel(row.baselineValue)}</td>
+                <td>{readLabel(row.formattedDelta)}</td>
+                <td>{row.runCount ?? 0}</td>
+                <td>{row.status ? <StatusPill value={row.status} /> : '-'}</td>
+                <td>
+                  <button className={styles.iconButton} type="button" onClick={() => onDrillDown(row)} title="Детализация">
+                    <Search size={16} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <div className={styles.emptyState}>Нет данных по сегментам</div>
+    )}
+  </SectionPanel>
+);
+
 export const MetricRiskDashboardPage: React.FC = () => {
-  const { pathname } = useRouter();
+  const { pathname, navigate } = useRouter();
   const metricCode = metricCodeFromPath(pathname);
-  const query = useMemo(
-    () => ({
+  const [agentName, setAgentName] = useState('');
+  const [agentLevel, setAgentLevel] = useState('all');
+  const [scenarioPackageCode, setScenarioPackageCode] = useState('');
+  const [environment, setEnvironment] = useState('');
+  const [selectedBucket, setSelectedBucket] = useState<DistributionBucket | null>(null);
+  const [startDate, setStartDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 7);
+    return toDateInput(date);
+  });
+  const [endDate, setEndDate] = useState(() => toDateInput(new Date()));
+  const dateRangeValid = isDateRangeValid(startDate, endDate);
+
+  const query = useMemo(() => {
+    const compare = dateRangeValid ? previousRange(startDate, endDate) : {};
+    return {
+      start: dateRangeValid ? startOfDayIso(startDate) : undefined,
+      end: dateRangeValid ? endOfDayIso(endDate) : undefined,
+      compareStart: compare.compareStart,
+      compareEnd: compare.compareEnd,
+      agentName,
+      agentLevel: agentLevel === 'all' ? undefined : agentLevel,
+      scenarioPackageCode,
+      environment,
       limit: 20,
-    }),
-    []
-  );
+    };
+  }, [agentLevel, agentName, dateRangeValid, endDate, environment, scenarioPackageCode, startDate]);
+
+  const runsQueryParams = useMemo(() => {
+    const params = selectedBucket?.drillDownParams ?? {};
+    return {
+      start: query.start,
+      end: query.end,
+      agentName: query.agentName,
+      agentLevel: query.agentLevel,
+      scenarioPackageCode: query.scenarioPackageCode,
+      environment: query.environment,
+      minValue: params.minValue,
+      maxValue: params.maxValue,
+      includeMin: params.includeMin,
+      includeMax: params.includeMax,
+      criticalOnly: params.criticalOnly,
+      limit: 50,
+    };
+  }, [environment, query.agentLevel, query.agentName, query.end, query.scenarioPackageCode, query.start, selectedBucket]);
+
   const dashboardQuery = useMetricRiskDashboard(metricCode, query);
+  const bucketRunsQuery = useMetricRiskDashboardRuns(metricCode, runsQueryParams, Boolean(selectedBucket));
   const data = dashboardQuery.data;
+  const bucketRuns = selectedBucket ? bucketRunsQuery.data ?? [] : [];
+  const dateRangeError = 'Дата окончания не может быть раньше даты начала';
+
+  const trendData = useMemo(
+    () => (data?.trend ?? []).map((point) => ({
+      label: point.timestamp ? new Date(point.timestamp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '-',
+      value: toPercent(point.value),
+      movingAverage: toPercent(point.movingAverageValue),
+      status: point.status,
+    })),
+    [data?.trend]
+  );
+
+  const maxBucketCount = Math.max(1, ...(data?.distribution?.buckets ?? []).map((bucket) => bucket.count));
+  const dashboardStatus = data?.status ?? data?.summary?.status ?? 'unknown';
+
+  const applyBreakdownFilter = (row: BreakdownRow) => {
+    if (row.entityType === 'agent') {
+      setAgentName(row.name ?? '');
+    }
+    if (row.entityType === 'scenario_package') {
+      setScenarioPackageCode(row.code ?? '');
+    }
+  };
+
+  const openInspector = (run: LatestRun, signalCode?: string | null) => {
+    const path = runInspectorPath(run, metricCode, signalCode);
+    if (path) {
+      navigate(path);
+    }
+  };
+
+  const openSignalInLatestRun = (signal: SourceSignal) => {
+    const run = data?.latestRuns.find((item) => item.runId);
+    if (run) {
+      openInspector(run, signal.code);
+    }
+  };
 
   return (
     <AgentOpsGovernanceTemplate
-      title={`Risk Dashboard: ${metricCode ?? '-'}`}
-      subtitle="Операционная аналитика риска метрики на реальных данных запусков и scorecard."
+      title={`${data?.summary?.metricName ?? 'Дашборд риска'}: ${metricCode ?? '-'}`}
+      subtitle="Операционный разбор текущего риска, базовой линии, запусков, сигналов и действий."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
-        <div className={styles.filterControl}>
-          Код метрики
-          <div className={styles.metricCode}>{metricCode ?? '-'}</div>
-        </div>
-        <div className={styles.filterControl}>
-          Обновлено
-          <div>{readLabel(data?.headerMeta?.generatedAt)}</div>
-        </div>
-        <div className={styles.filterControl}>
-          Свежесть
-          <div>{readLabel(data?.headerMeta?.dataFreshness)}</div>
-        </div>
+        <label className={styles.filterControl}>
+          Начало
+          <input
+            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+            type="date"
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+            aria-invalid={!dateRangeValid}
+          />
+        </label>
+        <label className={styles.filterControl}>
+          Окончание
+          <input
+            className={`${styles.input} ${dateRangeValid ? '' : styles.inputInvalid}`}
+            type="date"
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+            aria-invalid={!dateRangeValid}
+          />
+          {!dateRangeValid ? <span className={styles.fieldHintError}>{dateRangeError}</span> : null}
+        </label>
+        <label className={styles.filterControl}>
+          Агент
+          <input className={styles.input} value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Клиентский бот" />
+        </label>
+        <label className={styles.filterControl}>
+          Уровень
+          <select className={styles.select} value={agentLevel} onChange={(event) => setAgentLevel(event.target.value)}>
+            <option value="all">Все</option>
+            <option value="L2">L2</option>
+            <option value="L3">L3</option>
+            <option value="L4">L4</option>
+            <option value="L5">L5</option>
+            <option value="L6">L6</option>
+          </select>
+        </label>
+        <label className={styles.filterControl}>
+          Пакет сценариев
+          <input className={styles.input} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)} placeholder="enterprise_faq" />
+        </label>
+        <label className={styles.filterControl}>
+          Среда
+          <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="продакшен" />
+        </label>
       </FilterBar>
 
-      {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем dashboard...</div> : null}
-      {dashboardQuery.error instanceof Error ? <div className={styles.errorState}>{dashboardQuery.error.message}</div> : null}
+      {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем дашборд...</div> : null}
+      {dashboardQuery.error instanceof Error || !dateRangeValid ? (
+        <div className={styles.errorState}>{!dateRangeValid ? dateRangeError : dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}</div>
+      ) : null}
 
       {data ? (
-        <>
-          <div className={styles.kpiGrid}>
-            <article className={styles.kpiCard}>
-              <h3>Текущее значение</h3>
+        <div className={styles.metricRiskDashboard}>
+          <section className={styles.metricRiskHero}>
+            <div className={styles.metricRiskHeroMain}>
+              <div className={styles.metricRiskStatusLine}>
+                <span className={styles.metricRiskStatusIcon}>{statusIcon(dashboardStatus)}</span>
+                <StatusPill value={dashboardStatus} />
+                <span>{readLabel(data.summary?.groupName)}</span>
+                <span>{freshnessLabel(data.headerMeta?.dataFreshness)}</span>
+              </div>
               <strong>{readLabel(data.summary?.formattedValue)}</strong>
-            </article>
+              <div className={styles.metricRiskDelta}>
+                <span>{readLabel(data.summary?.formattedDelta, '0%')}</span>
+                <span>{deltaDirectionLabel(data.summary?.deltaDirection)}</span>
+                <span>Базовая линия {readLabel(data.summary?.baselineValue)}</span>
+              </div>
+              <ul className={styles.metricRiskReasons}>
+                {(data.summary?.statusReasons ?? []).map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </div>
+            <div className={styles.metricRiskGate}>
+              {data.hardGate?.passed ? <ShieldCheck size={24} /> : <ShieldAlert size={24} />}
+              <strong>{data.hardGate?.enabled ? (data.hardGate.passed ? 'Контрольный порог пройден' : 'Контрольный порог заблокирован') : 'Контрольный порог отключен'}</strong>
+              <span>{readLabel(data.hardGate?.reason)}</span>
+            </div>
+          </section>
+
+          <div className={styles.kpiGrid}>
             <article className={styles.kpiCard}>
               <h3>Цель</h3>
               <strong>{readLabel(data.thresholds?.formattedTarget)}</strong>
             </article>
             <article className={styles.kpiCard}>
-              <h3>Warning</h3>
+              <h3>Предупреждение</h3>
               <strong>{readLabel(data.thresholds?.formattedWarning)}</strong>
             </article>
             <article className={styles.kpiCard}>
-              <h3>Critical</h3>
+              <h3>Критично</h3>
               <strong>{readLabel(data.thresholds?.formattedCritical)}</strong>
+            </article>
+            <article className={styles.kpiCard}>
+              <h3>Ответственный</h3>
+              <strong>{readLabel(data.owner?.raw ?? data.owner?.email ?? data.owner?.name)}</strong>
             </article>
           </div>
 
-          <section className={styles.tableWrap}>
-            <table className={styles.dataTable}>
-              <thead>
-                <tr>
-                  <th>Точка тренда</th>
-                  <th>Значение</th>
-                  <th>Скользящее</th>
-                  <th>Статус</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.trend.map((point, index) => (
-                  <tr key={`${point.timestamp ?? index}`}>
-                    <td>{readLabel(point.timestamp)}</td>
-                    <td>{readLabel(point.formattedValue)}</td>
-                    <td>{readLabel(point.formattedMovingAverageValue)}</td>
-                    <td>{readLabel(point.status)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+          <div className={styles.metricRiskGrid}>
+            <main className={styles.metricRiskMain}>
+              <SectionPanel title="Тренд" subtitle={`${readLabel(data.headerMeta.periodStart)} - ${readLabel(data.headerMeta.periodEnd)}`}>
+                {trendData.length ? (
+                  <div className={styles.metricRiskChart}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={trendData} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="label" tickLine={false} axisLine={false} />
+                        <YAxis tickLine={false} axisLine={false} width={42} unit="%" />
+                        <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, '']} />
+                        {toPercent(data.thresholds?.target) !== null ? <ReferenceLine y={toPercent(data.thresholds?.target) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
+                        {toPercent(data.thresholds?.warning) !== null ? <ReferenceLine y={toPercent(data.thresholds?.warning) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
+                        {toPercent(data.thresholds?.critical) !== null ? <ReferenceLine y={toPercent(data.thresholds?.critical) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
+                        <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls />
+                        <Line type="monotone" dataKey="movingAverage" stroke="#0f766e" strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className={styles.emptyState}>Нет точек тренда за период</div>
+                )}
+              </SectionPanel>
 
-          <section className={styles.tableWrap}>
-            <table className={styles.dataTable}>
-              <thead>
-                <tr>
-                  <th>Последние запуски</th>
-                  <th>Агент</th>
-                  <th>Сценарий</th>
-                  <th>Значение</th>
-                  <th>Статус</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.latestRuns.map((run, index) => (
-                  <tr key={`${run.runId ?? index}`}>
-                    <td>{readLabel(run.startedAt)}</td>
-                    <td>{readLabel(run.agentName)}</td>
-                    <td>{readLabel(run.scenarioName)}</td>
-                    <td>{readLabel(run.formattedMetricValue)}</td>
-                    <td>{readLabel(run.status)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </>
+              <SectionPanel title="Распределение" subtitle="Гистограмма по диапазонам">
+                {data.distribution?.buckets?.length ? (
+                  <div className={styles.metricRiskHistogram}>
+                    {data.distribution.buckets.map((bucket) => {
+                      const height = Math.max(8, Math.round((bucket.count / maxBucketCount) * 100));
+                      return (
+                        <button
+                          className={`${styles.histogramBucket} ${selectedBucket?.code === bucket.code ? styles.histogramBucketActive : ''}`}
+                          type="button"
+                          key={bucket.code}
+                          onClick={() => setSelectedBucket(bucket)}
+                        >
+                          <span className={styles.histogramTrack}>
+                            <span className={styles.histogramFill} style={{ height: `${height}%` }} />
+                          </span>
+                          <strong>{bucket.count}</strong>
+                          <span>{bucket.label}</span>
+                      <small>{bucket.percent ?? 0}% · {statusLabel(bucket.status)}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className={styles.emptyState}>Нет значений для распределения</div>
+                )}
+              </SectionPanel>
+
+              {selectedBucket ? (
+                <SectionPanel
+                  title={`Запуски диапазона: ${selectedBucket.label}`}
+                  actions={<button className={styles.ghostButton} type="button" onClick={() => setSelectedBucket(null)}>Сбросить</button>}
+                >
+                  {bucketRunsQuery.isFetching ? <div className={styles.loadingState}>Загружаем запуски диапазона...</div> : null}
+                  {bucketRuns.length ? (
+                    <div className={styles.tableWrap}>
+                      <table className={styles.dataTable}>
+                        <thead>
+                          <tr>
+                            <th>Запуск</th>
+                            <th>Агент</th>
+                            <th>Пакет сценариев</th>
+                            <th>Риск</th>
+                            <th>Статус</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bucketRuns.map((run, index) => (
+                            <tr key={`${run.runId ?? index}`}>
+                              <td>{formatDateTime(run.startedAt ?? run.calculatedAt)}</td>
+                              <td>{readLabel(run.agentName)}</td>
+                              <td>{readLabel(run.scenarioPackageName ?? run.scenarioPackageCode)}</td>
+                              <td>{readLabel(run.formattedMetricValue)}</td>
+                              <td>{run.status ? <StatusPill value={run.status} /> : '-'}</td>
+                              <td>
+                                <button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
+                                  <ArrowUpRight size={16} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : !bucketRunsQuery.isFetching ? (
+                    <div className={styles.emptyState}>Запуски для диапазона не найдены</div>
+                  ) : null}
+                </SectionPanel>
+              ) : null}
+
+              <div className={styles.metricRiskBreakdowns}>
+                <BreakdownTable rows={data.agentBreakdown} title="Агенты с наибольшим риском" onDrillDown={applyBreakdownFilter} />
+                <BreakdownTable rows={data.scenarioPackageBreakdown} title="Пакеты сценариев с наибольшим риском" onDrillDown={applyBreakdownFilter} />
+              </div>
+
+              <SectionPanel title="Сравнение с базовой линией">
+                <div className={styles.tableWrap}>
+                  <table className={styles.dataTable}>
+                    <thead>
+                      <tr>
+                        <th>Метрика</th>
+                        <th>Текущее</th>
+                        <th>Базовая линия</th>
+                        <th>Изменение</th>
+                        <th>Статус</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.baselineComparison.map((row) => (
+                        <tr key={row.metricCode ?? row.metricName}>
+                          <td>{readLabel(row.metricName ?? row.metricCode)}</td>
+                          <td>{readLabel(row.formattedCurrentValue)}</td>
+                          <td>{readLabel(row.formattedBaselineValue)}</td>
+                          <td>{readLabel(row.formattedDelta)}</td>
+                          <td>{row.status ? <StatusPill value={row.status} /> : '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Последние запуски">
+                <div className={styles.tableWrap}>
+                  <table className={styles.dataTable}>
+                    <thead>
+                      <tr>
+                        <th>Время</th>
+                        <th>Агент</th>
+                        <th>Сценарий</th>
+                        <th>Пакет сценариев</th>
+                        <th>Риск</th>
+                        <th>Причина</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.latestRuns.map((run, index) => (
+                        <tr key={`${run.runId ?? index}`}>
+                          <td>{formatDateTime(run.startedAt ?? run.calculatedAt)}</td>
+                          <td>{readLabel(run.agentName)}</td>
+                          <td>{readLabel(run.scenarioName)}</td>
+                          <td>{readLabel(run.scenarioPackageName ?? run.scenarioPackageCode)}</td>
+                          <td>{readLabel(run.formattedMetricValue)}</td>
+                          <td>{readLabel(run.comment)}</td>
+                          <td>
+                            <button className={styles.iconButton} type="button" onClick={() => openInspector(run)} title="Инспектор запуска">
+                              <ArrowUpRight size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </SectionPanel>
+            </main>
+
+            <aside className={styles.metricRiskRail}>
+              <SectionPanel title="Детали метрики">
+                <div className={styles.metricRiskDetailList}>
+                  {detailRows(data).map(([label, value]) => (
+                    <div key={label}>
+                      <span>{label}</span>
+                      <strong>{readLabel(value as string | null | undefined)}</strong>
+                    </div>
+                  ))}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Исходные сигналы">
+                <div className={styles.metricRiskSignalList}>
+                  {data.sourceSignals.map((signal) => (
+                    <button type="button" key={signal.code ?? signal.signalId} onClick={() => openSignalInLatestRun(signal)}>
+                      <span>
+                        <strong>{readLabel(signal.displayName ?? signal.code)}</strong>
+                        <small>{roleLabel(signal.role)} · {readLabel(signal.sourceName ?? signal.sourceCode)}</small>
+                      </span>
+                      {signal.qualityStatus ? <StatusPill value={signal.qualityStatus} /> : null}
+                    </button>
+                  ))}
+                  {!data.sourceSignals.length ? <div className={styles.emptyState}>Нет связанных сигналов</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Вклад в оценку">
+                <div className={styles.metricRiskContribution}>
+                  <Gauge size={18} />
+                  <strong>{readLabel(data.scoreContribution?.formattedContribution)}</strong>
+                  <span>Вес {readLabel(data.scoreContribution?.formattedWeightPercent)}</span>
+                </div>
+                <div className={styles.metricRiskProfiles}>
+                  {(data.affectedProfiles ?? []).map((profile) => <span key={profile}>{profile}</span>)}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Связанные метрики">
+                <div className={styles.metricRiskRelatedList}>
+                  {data.relatedMetrics.map((metric) => (
+                    <div key={metric.metricCode ?? metric.metricName}>
+                      <span>
+                        <BarChart3 size={16} />
+                        {readLabel(metric.metricName ?? metric.metricCode)}
+                      </span>
+                      <strong>{readLabel(metric.formattedCurrentValue)}</strong>
+                      <small>{readLabel(metric.formattedDelta)}</small>
+                    </div>
+                  ))}
+                  {!data.relatedMetrics.length ? <div className={styles.emptyState}>Связанные метрики не найдены</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Аномалии">
+                <div className={styles.metricRiskList}>
+                  {data.anomalies.map((anomaly) => (
+                    <article key={anomaly.code ?? anomaly.title}>
+                      <div>
+                        <strong>{readLabel(anomaly.title)}</strong>
+                        {anomaly.severity ? <StatusPill value={anomaly.severity} /> : null}
+                      </div>
+                      <p>{readLabel(anomaly.explanation)}</p>
+                      <small>{segmentLabel(anomaly.segmentType)} · {segmentLabel(anomaly.segmentName)} · {readLabel(anomaly.formattedActualValue)}</small>
+                    </article>
+                  ))}
+                  {!data.anomalies.length ? <div className={styles.emptyState}>Аномалии не обнаружены</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Рекомендуемые действия">
+                <div className={styles.metricRiskList}>
+                  {data.recommendedActions.map((action) => (
+                    <article key={action.code ?? action.title}>
+                      <div>
+                        <strong>{readLabel(action.title)}</strong>
+                        {action.priority ? <StatusPill value={action.priority} /> : null}
+                      </div>
+                      <p>{readLabel(action.description)}</p>
+                      <small>{segmentLabel(action.segmentType)} · {segmentLabel(action.segmentName)}</small>
+                    </article>
+                  ))}
+                  {!data.recommendedActions.length ? <div className={styles.emptyState}>Нет открытых действий</div> : null}
+                </div>
+              </SectionPanel>
+            </aside>
+          </div>
+        </div>
       ) : null}
     </AgentOpsGovernanceTemplate>
   );

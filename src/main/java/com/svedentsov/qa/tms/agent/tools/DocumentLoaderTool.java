@@ -1,5 +1,8 @@
 package com.svedentsov.qa.tms.agent.tools;
 
+import com.svedentsov.qa.ingestion.ContentExtractionService;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink;
 import com.svedentsov.qa.tms.domain.integration.repository.DocumentRegistryRepository;
@@ -12,8 +15,8 @@ import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +44,8 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
     private final TraceabilityLinkRepository traceabilityLinkRepository;
     private final DocumentRegistryRepository documentRegistryRepository;
     private final FileMetadataRepository fileMetadataRepository;
+    private final KnowledgePageRepository knowledgePageRepository;
+    private final ContentExtractionService contentExtractionService;
 
     @Override
     public String getName() {
@@ -114,7 +119,10 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
      */
     public Mono<Document> loadDocumentContent(UUID documentRegistryId) {
         return documentRegistryRepository.findById(documentRegistryId)
-                .switchIfEmpty(Mono.fromRunnable(() -> log.warn("Документ с ID {} не найден в document_registry", documentRegistryId)))
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn("Документ с ID {} не найден в document_registry", documentRegistryId);
+                    return Mono.empty();
+                }))
                 .flatMap(this::resolveDocumentContent);
     }
 
@@ -139,8 +147,7 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
             // Для загруженных файлов - читаем содержимое через FileMetadata
             return loadFileContent(doc);
         } else if (doc.getSourceSystem() == DocumentRegistry.SourceSystem.KNOWLEDGE_BASE) {
-            // Для страниц базы знаний - используем сохранённый контент
-            return Mono.just(createDocumentFromRegistry(doc));
+            return loadKnowledgePageContent(doc);
         } else {
             // Для других источников - используем сохранённый контент если есть
             if (doc.getContent() != null && !doc.getContent().isBlank()) {
@@ -158,8 +165,11 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
         try {
             UUID fileId = UUID.fromString(doc.getExternalId());
             return fileMetadataRepository.findById(fileId)
-                    .switchIfEmpty(Mono.fromRunnable(() -> log.warn("Файл с ID {} не найден в file_metadata", fileId)))
-                    .flatMap(this::readFileContent)
+                    .switchIfEmpty(Mono.defer(() -> {
+                        log.warn("Файл с ID {} не найден в file_metadata", fileId);
+                        return Mono.empty();
+                    }))
+                    .flatMap(file -> loadExtractedFileContent(fileId, file))
                     .map(content -> createDocument(doc, content));
         } catch (IllegalArgumentException e) {
             log.warn("Некорректный externalId для файла: {}", doc.getExternalId());
@@ -168,17 +178,40 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
     }
 
     /**
-     * Читает содержимое файла с диска.
+     * Загружает уже извлечённый текст файла или извлекает его из оригинального файла.
      */
-    private Mono<String> readFileContent(FileMetadata file) {
-        return Mono.fromCallable(() -> {
-            try {
-                return Files.readString(Path.of(file.getFilePath()));
-            } catch (Exception e) {
-                log.warn("Не удалось прочитать файл {}: {}", file.getFilePath(), e.getMessage());
-                return null;
-            }
-        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
+    private Mono<String> loadExtractedFileContent(UUID fileId, FileMetadata file) {
+        return knowledgePageRepository.findBySourceFileId(fileId)
+                .map(KnowledgePage::getContent)
+                .filter(this::hasText)
+                .switchIfEmpty(extractFileContent(file));
+    }
+
+    private Mono<String> extractFileContent(FileMetadata file) {
+        return Mono.fromCallable(() -> contentExtractionService.extractContent(
+                        Path.of(file.getFilePath()),
+                        file.getMimeType()
+                ))
+                .subscribeOn(Schedulers.boundedElastic())
+                .onErrorResume(e -> {
+                    log.warn("Не удалось извлечь содержимое файла {}: {}", file.getFilePath(), e.getMessage());
+                    return Mono.just("");
+                });
+    }
+
+    private Mono<Document> loadKnowledgePageContent(DocumentRegistry doc) {
+        try {
+            UUID knowledgePageId = UUID.fromString(doc.getExternalId());
+            return knowledgePageRepository.findById(knowledgePageId)
+                    .map(KnowledgePage::getContent)
+                    .filter(this::hasText)
+                    .switchIfEmpty(Mono.justOrEmpty(doc.getContent()).filter(this::hasText))
+                    .defaultIfEmpty("")
+                    .map(content -> createDocument(doc, content));
+        } catch (IllegalArgumentException e) {
+            log.warn("Некорректный externalId для страницы базы знаний: {}", doc.getExternalId());
+            return Mono.just(createDocumentFromRegistry(doc));
+        }
     }
 
     /**
@@ -201,6 +234,11 @@ public class DocumentLoaderTool implements AgentTool<UUID, List<Document>> {
         metadata.put("document_type", doc.getDocumentType().name());
         metadata.put("chunkId", "doc-" + doc.getId());
         metadata.put("doc_type", "linked_document");
+        metadata.put("content_length", content != null ? content.length() : 0);
         return new Document(content != null ? content : "", metadata);
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

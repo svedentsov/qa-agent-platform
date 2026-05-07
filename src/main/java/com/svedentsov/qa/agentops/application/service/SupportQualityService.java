@@ -10,6 +10,7 @@ import com.svedentsov.qa.agentops.api.dto.response.SupportQualityRunStartRespons
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRunScenario;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
@@ -20,11 +21,11 @@ import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsPacka
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsScenarioPackageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -54,6 +55,7 @@ public class SupportQualityService {
     private final AgentOpsJsonService jsonService;
     private final EvaluationModelVersionResolver modelVersionResolver;
     private final AgentOpsAuditService auditService;
+    private final SupportQualityScenarioExecutionService scenarioExecutionService;
 
     public Mono<SupportQualityPageResponse> getPage(
             UUID projectId,
@@ -133,9 +135,12 @@ public class SupportQualityService {
 
         return modelVersionResolver.resolveSupportQuality(request.modelVersionId(), request.projectId())
                 .flatMap(resolvedVersion -> resolvePackageByCode(request.packageCode())
-                .flatMap(activePackage -> scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(activePackage.getId())
+                .flatMap(activePackage -> scenarioRepository.findByPackageIdAndActiveTrueOrderBySortOrderAsc(activePackage.getId())
+                        .collectList()
+                        .filter(scenarios -> !scenarios.isEmpty())
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Scenario package has no active scenarios: " + activePackage.getCode())))
-                        .flatMap(scenario -> {
+                        .flatMap(scenarios -> {
+                            AgentOpsPackageScenario primaryScenario = scenarios.getFirst();
                             UUID modelVersionId = resolvedVersion.getId();
                             AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
                                     .packageId(activePackage.getId())
@@ -145,7 +150,7 @@ public class SupportQualityService {
                                     .agentName(agentName)
                                     .agentLevel(blankToNull(request.agentLevel()))
                                     .status("running")
-                                    .language(blankToDefault(request.language(), scenario.getLocale()))
+                                    .language(blankToDefault(request.language(), primaryScenario.getLocale()))
                                     .modelName(modelName)
                                     .temperature(request.temperature())
                                     .createdBy(blankToNull(request.createdBy()))
@@ -157,9 +162,40 @@ public class SupportQualityService {
                                     .flatMap(savedRun -> {
                                         savedRun.setDialogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/dialog");
                                         savedRun.setLogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/log");
-                                        return calculateScorecard(modelVersionId, request, savedRun.getId(), savedRun.getAgentName(), savedRun.getAgentLevel())
-                                                .flatMap(scorecard -> completeRun(savedRun, scenario, scorecard, now))
-                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenario, request, response)
+                                        return scoringRuleResolver.resolve(modelVersionId)
+                                                .flatMap(metricRules -> metricDefinitionRepository
+                                                        .findAllById(metricRules.stream()
+                                                                .map(ScoringMetricRule::metricId)
+                                                                .filter(java.util.Objects::nonNull)
+                                                                .distinct()
+                                                                .toList())
+                                                        .collectMap(AgentOpsMetricDefinition::getId)
+                                                        .flatMap(definitionsById -> scenarioExecutionService.runScenarios(
+                                                                savedRun,
+                                                                scenarios,
+                                                                metricRules,
+                                                                definitionsById,
+                                                                request
+                                                        )))
+                                                .flatMap(executions -> {
+                                                    if (!hasCompletedScenario(executions) && isEmpty(request.metricValues())) {
+                                                        return failRun(savedRun, executions, new IllegalStateException(
+                                                                "No support-quality scenario completed successfully"
+                                                        ));
+                                                    }
+                                                    return calculateScorecard(
+                                                            modelVersionId,
+                                                            request,
+                                                            savedRun.getId(),
+                                                            savedRun.getAgentName(),
+                                                            savedRun.getAgentLevel(),
+                                                            metricValuesFromExecutions(request.metricValues(), executions)
+                                                    )
+                                                            .flatMap(scorecard -> completeRun(savedRun, executions, scorecard))
+                                                            .onErrorResume(error -> failRun(savedRun, executions, error));
+                                                })
+                                                .onErrorResume(error -> failRun(savedRun, List.of(), error))
+                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenarios, request, response)
                                                         .thenReturn(response));
                                     });
                         })));
@@ -182,8 +218,8 @@ public class SupportQualityService {
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation run not found: " + runId)))
                 .flatMap(run -> runScenarioRepository.findByRunId(run.getId())
                         .next()
-                        .flatMap(runScenario -> scenarioRepository.findById(runScenario.getScenarioId()))
-                        .map(scenario -> dialogFromScenario(run, scenario))
+                        .flatMap(runScenario -> scenarioRepository.findById(runScenario.getScenarioId())
+                                .map(scenario -> dialogFromScenario(run, scenario, runScenario)))
                         .defaultIfEmpty(SupportQualityPageResponse.DialogPayloadDto.builder()
                                 .runId(run.getId())
                                 .dialogRef(run.getDialogRef())
@@ -263,59 +299,80 @@ public class SupportQualityService {
 
     private Mono<SupportQualityRunStartResponse> completeRun(
             AgentOpsEvaluationRun run,
-            AgentOpsPackageScenario scenario,
-            ScorecardResponse scorecard,
-            OffsetDateTime startedAt
+            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions,
+            ScorecardResponse scorecard
     ) {
         OffsetDateTime completedAt = OffsetDateTime.now(ZoneOffset.UTC);
-        run.setStatus("completed");
+        boolean hasFailedScenarios = executions.stream().anyMatch(execution -> !"completed".equalsIgnoreCase(execution.status()));
+        run.setStatus(hasFailedScenarios ? "failed" : "completed");
         run.setScorecardId(scorecard.id());
         run.setTotalScore(scorecard.totalScore());
         run.setVerdict(scorecard.verdict());
         run.setCompletedAt(completedAt);
         run.setUpdatedAt(completedAt);
 
-        Map<String, Object> expectedOutcome = jsonService.toMap(scenario.getExpectedOutcome());
-        boolean escalationRequired = Boolean.TRUE.equals(expectedOutcome.get("escalationRequired"));
-        EscalationEvaluation escalationEvaluation = evaluateEscalation(escalationRequired, scorecard);
-        AgentOpsEvaluationRunScenario runScenario = AgentOpsEvaluationRunScenario.builder()
+        return runRepository.save(run)
+                .thenMany(Flux.fromIterable(executions)
+                        .concatMap(execution -> runScenarioRepository.save(runScenario(run, execution, scorecard.id(), completedAt))))
+                .then(Mono.just(runStartResponse(run, scorecard)));
+    }
+
+    private AgentOpsEvaluationRunScenario runScenario(
+            AgentOpsEvaluationRun run,
+            SupportQualityScenarioExecutionService.ScenarioExecution execution,
+            UUID scorecardId,
+            OffsetDateTime completedAt
+    ) {
+        AgentOpsPackageScenario scenario = execution.scenario();
+        return AgentOpsEvaluationRunScenario.builder()
                 .runId(run.getId())
                 .scenarioId(scenario.getId())
-                .scorecardId(scorecard.id())
-                .status("completed")
-                .score(scorecard.totalScore())
-                .verdict(scorecard.verdict())
-                .escalationRequired(escalationRequired)
-                .escalated(escalationEvaluation.escalated())
-                .riskLevel(escalationEvaluation.riskLevel())
-                .metadata(jsonService.toJson(Map.of(
-                        "durationMs", Duration.between(startedAt, completedAt).toMillis(),
-                        "scenarioCode", scenario.getCode(),
-                        "inputPayload", jsonService.toMap(scenario.getInputPayload()),
-                        "expectedOutcome", expectedOutcome,
-                        "riskTags", jsonService.toStringList(scenario.getRiskTags()),
-                        "escalationRule", escalationEvaluation.rule(),
-                        "metricValuesCount", scorecard.metricScores() == null ? 0 : scorecard.metricScores().stream()
-                                .filter(metric -> metric.rawValue() != null)
-                                .count()
-                )))
+                .scorecardId(scorecardId)
+                .status(execution.status())
+                .score(execution.score())
+                .verdict(execution.verdict())
+                .escalationRequired(execution.escalationRequired())
+                .escalated(execution.escalated())
+                .riskLevel(execution.riskLevel())
+                .metadata(jsonService.toJson(runScenarioMetadata(scenario, execution, completedAt)))
                 .createdAt(completedAt)
                 .updatedAt(completedAt)
                 .build();
+    }
+
+    private Mono<SupportQualityRunStartResponse> failRun(
+            AgentOpsEvaluationRun run,
+            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions,
+            Throwable error
+    ) {
+        OffsetDateTime completedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        run.setStatus("failed");
+        run.setVerdict("FAIL");
+        run.setCompletedAt(completedAt);
+        run.setUpdatedAt(completedAt);
 
         return runRepository.save(run)
-                .then(runScenarioRepository.save(runScenario))
-                .thenReturn(SupportQualityRunStartResponse.builder()
+                .thenMany(Flux.fromIterable(executions)
+                        .concatMap(execution -> runScenarioRepository.save(runScenario(run, execution, null, completedAt))))
+                .then(Mono.just(SupportQualityRunStartResponse.builder()
                         .runId(run.getId())
                         .status(run.getStatus())
-                        .scorecardId(scorecard.id())
-                        .build());
+                        .scorecardId(null)
+                        .build()));
+    }
+
+    private SupportQualityRunStartResponse runStartResponse(AgentOpsEvaluationRun run, ScorecardResponse scorecard) {
+        return SupportQualityRunStartResponse.builder()
+                .runId(run.getId())
+                .status(run.getStatus())
+                .scorecardId(scorecard.id())
+                .build();
     }
 
     private Mono<Void> recordRunStartedAudit(
             AgentOpsEvaluationRun run,
             AgentOpsScenarioPackage scenarioPackage,
-            AgentOpsPackageScenario scenario,
+            List<AgentOpsPackageScenario> scenarios,
             SupportQualityRunRequest request,
             SupportQualityRunStartResponse response
     ) {
@@ -324,8 +381,9 @@ public class SupportQualityService {
         details.put("scorecardId", response.scorecardId());
         details.put("packageCode", scenarioPackage.getCode());
         details.put("packageName", scenarioPackage.getName());
-        details.put("scenarioCode", scenario.getCode());
-        details.put("scenarioName", scenario.getName());
+        details.put("scenarioCount", scenarios.size());
+        details.put("scenarioCodes", scenarios.stream().map(AgentOpsPackageScenario::getCode).toList());
+        details.put("scenarioNames", scenarios.stream().map(AgentOpsPackageScenario::getName).toList());
         details.put("modelVersionId", run.getModelVersionId());
         details.put("agentName", run.getAgentName());
         details.put("agentLevel", run.getAgentLevel());
@@ -347,7 +405,8 @@ public class SupportQualityService {
             SupportQualityRunRequest request,
             UUID runId,
             String agentName,
-            String agentLevel
+            String agentLevel,
+            Map<String, BigDecimal> metricValues
     ) {
         Instant end = request.periodEnd() == null ? Instant.now() : request.periodEnd();
         Instant start = request.periodStart() == null ? end.minus(java.time.Duration.ofDays(30)) : request.periodStart();
@@ -358,10 +417,79 @@ public class SupportQualityService {
                 .runId(runId)
                 .periodStart(start)
                 .periodEnd(end)
-                .metricValues(request.metricValues() == null ? Map.of() : request.metricValues())
+                .metricValues(metricValues == null ? Map.of() : metricValues)
                 .collectMissingValues(true)
                 .build();
         return scorecardService.calculateAndSave(modelVersionId, scorecardRequest);
+    }
+
+    private Map<String, BigDecimal> metricValuesFromExecutions(
+            Map<String, BigDecimal> requestMetricValues,
+            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions
+    ) {
+        Map<String, List<BigDecimal>> valuesByMetric = new LinkedHashMap<>();
+        executions.forEach(execution -> execution.metricValues().forEach((metricCode, value) -> {
+            if (value != null) {
+                valuesByMetric.computeIfAbsent(metricCode, ignored -> new ArrayList<>()).add(value);
+            }
+        }));
+        Map<String, BigDecimal> metricValues = new LinkedHashMap<>();
+        valuesByMetric.forEach((metricCode, values) -> metricValues.put(metricCode, average(values)));
+        if (requestMetricValues != null) {
+            metricValues.putAll(requestMetricValues);
+        }
+        return metricValues;
+    }
+
+    private BigDecimal average(List<BigDecimal> values) {
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        BigDecimal sum = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(values.size()), 6, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private boolean hasCompletedScenario(List<SupportQualityScenarioExecutionService.ScenarioExecution> executions) {
+        return executions.stream().anyMatch(execution -> "completed".equalsIgnoreCase(execution.status()));
+    }
+
+    private boolean isEmpty(Map<?, ?> values) {
+        return values == null || values.isEmpty();
+    }
+
+    private Map<String, Object> runScenarioMetadata(
+            AgentOpsPackageScenario scenario,
+            SupportQualityScenarioExecutionService.ScenarioExecution execution,
+            OffsetDateTime completedAt
+    ) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("durationMs", execution.durationMs());
+        metadata.put("scenarioCode", scenario.getCode());
+        metadata.put("inputPayload", jsonService.toMap(scenario.getInputPayload()));
+        metadata.put("expectedOutcome", execution.expectedOutcome());
+        metadata.put("riskTags", execution.riskTags());
+        metadata.put("executionMode", execution.executionMode());
+        metadata.put("executionHistoryId", execution.executionHistoryId());
+        metadata.put("metricValues", execution.metricValues());
+        metadata.put("metricValuesCount", execution.metricValues() == null ? 0 : execution.metricValues().size());
+        metadata.put("agentResult", agentResultMetadata(execution));
+        metadata.put("judge", execution.judgePayload());
+        metadata.put("error", execution.errorMessage());
+        metadata.put("completedAt", completedAt);
+        metadata.values().removeIf(value -> value == null);
+        return metadata;
+    }
+
+    private Map<String, Object> agentResultMetadata(SupportQualityScenarioExecutionService.ScenarioExecution execution) {
+        if (execution.agentResult() == null) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("status", execution.agentResult().status().name());
+        result.put("summary", execution.agentResult().summary());
+        result.put("details", execution.agentResult().details() == null ? Map.of() : execution.agentResult().details());
+        result.values().removeIf(value -> value == null);
+        return result;
     }
 
     private List<SupportQualityPageResponse.MetricTableRowDto> buildMetricRows(
@@ -568,42 +696,88 @@ public class SupportQualityService {
 
     private SupportQualityPageResponse.DialogPayloadDto dialogFromScenario(
             AgentOpsEvaluationRun run,
-            AgentOpsPackageScenario scenario
+            AgentOpsPackageScenario scenario,
+            AgentOpsEvaluationRunScenario runScenario
     ) {
         return SupportQualityPageResponse.DialogPayloadDto.builder()
                 .runId(run.getId())
                 .dialogRef(run.getDialogRef())
-                .messages(messagesFromScenarioPayload(scenario))
+                .messages(messagesFromScenarioPayload(scenario, runScenario))
                 .build();
     }
 
-    private List<Map<String, Object>> messagesFromScenarioPayload(AgentOpsPackageScenario scenario) {
+    private List<Map<String, Object>> messagesFromScenarioPayload(
+            AgentOpsPackageScenario scenario,
+            AgentOpsEvaluationRunScenario runScenario
+    ) {
         if (scenario == null || scenario.getInputPayload() == null) {
             return List.of();
         }
+        List<Map<String, Object>> result = new ArrayList<>();
         Map<String, Object> payload = jsonService.toMap(scenario.getInputPayload());
-        Object messages = payload.get("messages");
-        if (messages instanceof List<?> list) {
-            return list.stream()
-                    .filter(Map.class::isInstance)
-                    .map(Map.class::cast)
-                    .map(this::dialogMessage)
-                    .filter(message -> message.containsKey("text"))
-                    .toList();
-        }
-        Object message = payload.get("message");
-        if (message instanceof String text && !text.isBlank()) {
-            Map<String, Object> dialogMessage = new LinkedHashMap<>();
-            dialogMessage.put("role", "user");
-            dialogMessage.put("text", text);
-            payload.forEach((key, value) -> {
-                if (!"message".equals(key)) {
-                    dialogMessage.put(key, value);
+        Object rawMessages = payload.get("messages");
+        if (rawMessages instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> source) {
+                    Map<String, Object> message = dialogMessage(source);
+                    if (message.containsKey("text")) {
+                        result.add(message);
+                    }
                 }
-            });
-            return List.of(dialogMessage);
+            }
+        } else {
+            Object message = payload.get("message");
+            if (message instanceof String text && !text.isBlank()) {
+                Map<String, Object> dialogMessage = new LinkedHashMap<>();
+                dialogMessage.put("role", "user");
+                dialogMessage.put("text", text);
+                payload.forEach((key, value) -> {
+                    if (!"message".equals(key)) {
+                        dialogMessage.put(key, value);
+                    }
+                });
+                result.add(dialogMessage);
+            }
         }
-        return List.of();
+        Map<String, Object> assistantMessage = assistantMessageFromMetadata(runScenario);
+        if (assistantMessage.isEmpty()) {
+            return result;
+        }
+        result.add(assistantMessage);
+        return result;
+    }
+
+    private Map<String, Object> assistantMessageFromMetadata(AgentOpsEvaluationRunScenario runScenario) {
+        if (runScenario == null || runScenario.getMetadata() == null) {
+            return Map.of();
+        }
+        Map<String, Object> metadata = jsonService.toMap(runScenario.getMetadata());
+        Object agentResult = metadata.get("agentResult");
+        if (!(agentResult instanceof Map<?, ?> resultMap)) {
+            return Map.of();
+        }
+        Object details = resultMap.get("details");
+        String text = null;
+        if (details instanceof Map<?, ?> detailsMap) {
+            Object response = detailsMap.get("response");
+            if (response instanceof String value && !value.isBlank()) {
+                text = value;
+            }
+        }
+        if (text == null) {
+            Object summary = resultMap.get("summary");
+            if (summary instanceof String value && !value.isBlank()) {
+                text = value;
+            }
+        }
+        if (text == null) {
+            return Map.of();
+        }
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("role", "assistant");
+        message.put("text", text);
+        message.put("source", "agent_result");
+        return message;
     }
 
     private Map<String, Object> dialogMessage(Map<?, ?> source) {

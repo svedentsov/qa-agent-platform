@@ -32,6 +32,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -57,6 +58,9 @@ class AgentMetricsDashboardServiceTest {
     private AgentOpsRecommendationService recommendationService;
 
     @Mock
+    private AgentMetricsScenarioCoverageService coverageService;
+
+    @Mock
     private AgentRegistryService agentRegistryService;
 
     @Mock
@@ -73,12 +77,25 @@ class AgentMetricsDashboardServiceTest {
                 new AgentMetricsLatencyCalculator(),
                 new AgentMetricsRiskService(),
                 recommendationService,
+                coverageService,
+                new AgentMetricsDriftRiskService(),
+                new AgentMetricsRecommendationGenerator(),
                 agentRegistryService,
                 observabilityDashboardService
         );
         when(agentRegistryService.getAllAgents()).thenReturn(List.of());
         when(observabilityDashboardService.getCostPerformanceDashboard(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(Mono.just(emptyObservability()));
+        when(coverageService.calculate(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Mono.just(AgentMetricsScenarioCoverageService.CoverageSnapshot.empty()));
+        when(recommendationService.getRecommendations(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(200)
+        )).thenReturn(Flux.empty());
+        when(recommendationService.ensureAutoRecommendations(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Mono.just(List.of()));
     }
 
     @Test
@@ -169,7 +186,9 @@ class AgentMetricsDashboardServiceTest {
                     assertEquals("scorecard_runtime", response.headerMeta().dataFreshness());
                     assertEquals("full_data", response.headerMeta().dataQualityStatus());
                     assertTrue(response.headerMeta().dataQualityWarnings().isEmpty());
-                    assertEquals("/agentops/metrics-hub", response.headerMeta().actionPlanUrl());
+                    assertTrue(response.headerMeta().actionPlanUrl().startsWith("/agentops/metrics-hub?"));
+                    assertTrue(response.headerMeta().actionPlanUrl().contains("projectId=" + projectId));
+                    assertTrue(response.headerMeta().actionPlanUrl().contains("modelVersionId=" + modelVersionId));
                     AgentMetricsDashboardResponse.KpiDto overall = kpi(response, "overall_score");
                     assertEquals(0, overall.value().compareTo(BigDecimal.valueOf(80)));
                     assertEquals(0, overall.delta().compareTo(BigDecimal.valueOf(-10)));
@@ -189,6 +208,7 @@ class AgentMetricsDashboardServiceTest {
 
                     AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
                     assertEquals("support-agent", row.agentName());
+                    assertEquals("gpt-4.1", row.modelName());
                     assertEquals(0, row.costUsd().compareTo(BigDecimal.valueOf(3)));
                     assertTrue(row.hardGateViolation());
                     assertNotNull(row.lastRunId());
@@ -348,7 +368,48 @@ class AgentMetricsDashboardServiceTest {
     }
 
     @Test
-    void shouldUseScorecardPresenceAsCoverageAndDriftFallback() {
+    void shouldNotEstimateCostFromTokensWhenRunCostIsMissing() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.just(
+                run("token-only-agent", "L2", "success", 1_500L, 0, 100_000, "2026-04-20T10:00:00Z")
+        ));
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
+                    assertEquals("token-only-agent", row.agentName());
+                    assertNull(row.costUsd());
+                    assertNull(kpi(response, "total_cost_usd").value());
+                    assertEquals(0, kpi(response, "total_tokens").value().compareTo(BigDecimal.valueOf(100_000)));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotUseScorecardPresenceAsCoverageAndDriftFallback() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
         AgentOpsScorecard currentEntity = scorecardEntity();
@@ -393,8 +454,10 @@ class AgentMetricsDashboardServiceTest {
                         10
                 ))
                 .assertNext(response -> {
-                    assertEquals(0, kpi(response, "scenario_coverage").value().compareTo(BigDecimal.valueOf(100)));
-                    assertEquals(0, kpi(response, "drift_risk").value().compareTo(BigDecimal.ZERO));
+                    assertEquals(null, kpi(response, "scenario_coverage").value());
+                    assertEquals(null, kpi(response, "drift_risk").value());
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_scenario_coverage"));
+                    assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_drift_baseline"));
                     assertEquals(0, kpi(response, "p95_latency_sec").value().compareTo(BigDecimal.valueOf(12).setScale(3)));
                     assertEquals(0, response.levelSummaries().stream()
                             .filter(summary -> "L2".equals(summary.agentLevel()))
@@ -606,6 +669,7 @@ class AgentMetricsDashboardServiceTest {
                 .id(UUID.randomUUID())
                 .agentName(agentName)
                 .agentLevel(agentLevel)
+                .modelName("gpt-4.1")
                 .status(status)
                 .durationMs(durationMs)
                 .costUsd(costUsd)

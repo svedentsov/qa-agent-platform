@@ -15,7 +15,8 @@ public class CronExpressionValidator {
             parse(cronExpression);
             return ValidationResult.valid();
         } catch (IllegalArgumentException e) {
-            return ValidationResult.invalid("Invalid CRON expression: " + e.getMessage());
+            return ValidationResult.invalid("Invalid CRON expression: " + e.getMessage()
+                    + ". Expected 5 fields like '0 2 * * *' or 6 fields like '0 0 2 * * *'");
         }
     }
 
@@ -37,5 +38,23 @@ public class CronExpressionValidator {
             throw new IllegalArgumentException("CRON expression must contain 5 or 6 fields");
         }
         return normalized;
+    }
+
+    public CronExpressionFormat format(String cronExpression) {
+        int fields = countFields(cronExpression);
+        if (fields == 5) {
+            return CronExpressionFormat.UNIX_5_FIELD;
+        }
+        if (fields == 6) {
+            return CronExpressionFormat.SPRING_6_FIELD;
+        }
+        throw new IllegalArgumentException("CRON expression must contain 5 or 6 fields");
+    }
+
+    private int countFields(String cronExpression) {
+        if (cronExpression == null || cronExpression.trim().isEmpty()) {
+            return 0;
+        }
+        return cronExpression.trim().replaceAll("\\s+", " ").split(" ").length;
     }
 }

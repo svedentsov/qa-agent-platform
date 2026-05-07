@@ -161,10 +161,13 @@ public abstract class TestCaseAgent implements QaAgent {
     // ==================== Protected Helper Methods ====================
 
     private Mono<AgentResult> publishCompletionEvent(AgentResult result, UUID testCaseId, UUID projectId) {
+        boolean failed = result.status() == AgentResult.Status.FAILURE;
         EventBuilder builder = eventService.eventBuilder()
-                .eventType(EventType.AGENT_COMPLETED)
+                .eventType(failed ? EventType.AGENT_FAILED : EventType.AGENT_COMPLETED)
                 .agentName(getAgentName())
-                .description("Agent " + getAgentName() + " completed")
+                .description(failed
+                        ? "Agent " + getAgentName() + " failed: " + result.summary()
+                        : "Agent " + getAgentName() + " completed")
                 .result(result);
 
         if (testCaseId != null) {

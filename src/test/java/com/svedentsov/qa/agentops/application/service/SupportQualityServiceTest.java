@@ -27,6 +27,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +70,8 @@ class SupportQualityServiceTest {
     private EvaluationModelVersionResolver modelVersionResolver;
     @Mock
     private AgentOpsAuditService auditService;
+    @Mock
+    private SupportQualityScenarioExecutionService scenarioExecutionService;
 
     private SupportQualityService service;
 
@@ -82,7 +89,8 @@ class SupportQualityServiceTest {
                 recommendationService,
                 jsonService,
                 modelVersionResolver,
-                auditService
+                auditService,
+                scenarioExecutionService
         );
         lenient().when(jsonService.toMap(any())).thenReturn(java.util.Map.of());
         lenient().when(jsonService.toStringList(any())).thenReturn(java.util.List.of());
@@ -141,7 +149,26 @@ class SupportQualityServiceTest {
     void shouldStartRunAndPersistScorecardLink() {
         UUID packageId = UUID.randomUUID();
         UUID scenarioId = UUID.randomUUID();
+        UUID secondScenarioId = UUID.randomUUID();
         UUID scorecardId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsPackageScenario firstScenario = AgentOpsPackageScenario.builder()
+                .id(scenarioId)
+                .packageId(packageId)
+                .code("refund_item_not_as_described")
+                .name("Refund - item not as described")
+                .locale("en-US")
+                .expectedOutcome(Json.of("{\"escalationRequired\":false}"))
+                .build();
+        AgentOpsPackageScenario secondScenario = AgentOpsPackageScenario.builder()
+                .id(secondScenarioId)
+                .packageId(packageId)
+                .code("refund_damaged_item")
+                .name("Refund - damaged item")
+                .locale("en-US")
+                .expectedOutcome(Json.of("{\"escalationRequired\":true}"))
+                .build();
         when(modelVersionResolver.resolveSupportQuality(null, null)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()
                 .id(SUPPORT_MODEL_VERSION_ID)
                 .build()));
@@ -151,14 +178,8 @@ class SupportQualityServiceTest {
                 .name("Refund")
                 .active(true)
                 .build()));
-        when(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(packageId)).thenReturn(Mono.just(AgentOpsPackageScenario.builder()
-                .id(scenarioId)
-                .packageId(packageId)
-                .code("refund_item_not_as_described")
-                .name("Refund - item not as described")
-                .locale("en-US")
-                .expectedOutcome(Json.of("{\"escalationRequired\":false}"))
-                .build()));
+        when(scenarioRepository.findByPackageIdAndActiveTrueOrderBySortOrderAsc(packageId))
+                .thenReturn(reactor.core.publisher.Flux.just(firstScenario, secondScenario));
         when(runRepository.save(any(AgentOpsEvaluationRun.class)))
                 .thenAnswer(invocation -> {
                     AgentOpsEvaluationRun run = invocation.getArgument(0);
@@ -167,6 +188,19 @@ class SupportQualityServiceTest {
                     }
                     return Mono.just(run);
                 });
+        when(scoringRuleResolver.resolve(SUPPORT_MODEL_VERSION_ID))
+                .thenReturn(Mono.just(List.of(rule(metricId, groupId))));
+        when(metricDefinitionRepository.findAllById(any(Iterable.class)))
+                .thenReturn(Flux.just(AgentOpsMetricDefinition.builder()
+                        .id(metricId)
+                        .code("accuracy")
+                        .sourceType("evaluation")
+                        .build()));
+        when(scenarioExecutionService.runScenarios(any(), any(), any(), any(), any()))
+                .thenReturn(Mono.just(List.of(
+                        execution(firstScenario, BigDecimal.valueOf(84), Map.of("accuracy", BigDecimal.valueOf(0.84))),
+                        execution(secondScenario, BigDecimal.valueOf(88), Map.of("accuracy", BigDecimal.valueOf(0.88)))
+                )));
         when(scorecardService.calculateAndSave(eq(SUPPORT_MODEL_VERSION_ID), any(ScorecardCalculationRequest.class)))
                 .thenReturn(Mono.just(ScorecardResponse.builder()
                         .id(scorecardId)
@@ -188,6 +222,7 @@ class SupportQualityServiceTest {
 
         assertEquals("completed", response.status());
         assertEquals(scorecardId, response.scorecardId());
+        org.mockito.Mockito.verify(runScenarioRepository, times(2)).save(any(AgentOpsEvaluationRunScenario.class));
         org.mockito.Mockito.verify(auditService).record(
                 any(),
                 eq("evaluation_run"),
@@ -196,6 +231,7 @@ class SupportQualityServiceTest {
                 any(),
                 org.mockito.ArgumentMatchers.argThat(details -> "refund".equals(details.get("packageCode"))
                         && "SupportAgent v2.3".equals(details.get("agentName"))
+                        && Integer.valueOf(2).equals(details.get("scenarioCount"))
                         && scorecardId.equals(details.get("scorecardId")))
         );
     }
@@ -217,5 +253,33 @@ class SupportQualityServiceTest {
                 .aggregation("average")
                 .sortOrder(1)
                 .build();
+    }
+
+    private SupportQualityScenarioExecutionService.ScenarioExecution execution(
+            AgentOpsPackageScenario scenario,
+            BigDecimal score,
+            Map<String, BigDecimal> metricValues
+    ) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return new SupportQualityScenarioExecutionService.ScenarioExecution(
+                scenario,
+                "completed",
+                score,
+                "PASS",
+                false,
+                false,
+                "low",
+                metricValues,
+                Map.of(),
+                List.of(),
+                null,
+                Map.of(),
+                null,
+                UUID.randomUUID(),
+                "llm_model",
+                120,
+                now,
+                now
+        );
     }
 }

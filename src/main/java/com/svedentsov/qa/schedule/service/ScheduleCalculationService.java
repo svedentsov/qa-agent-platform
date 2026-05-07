@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,6 +22,8 @@ import java.util.List;
 public class ScheduleCalculationService {
 
     public static final String DEFAULT_TIME_ZONE = "Europe/Moscow";
+    private static final DateTimeFormatter LOCAL_DATE_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE;
+    private static final DateTimeFormatter LOCAL_TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final CronExpressionValidator cronExpressionValidator;
 
@@ -50,10 +53,15 @@ public class ScheduleCalculationService {
         List<ScheduledRunPreview> previews = new ArrayList<>();
         for (int i = 0; i < instants.size(); i++) {
             Instant scheduledAt = instants.get(i);
+            ZonedDateTime local = ZonedDateTime.ofInstant(scheduledAt, zone);
             previews.add(new ScheduledRunPreview(
                     i + 1,
                     scheduledAt,
-                    ZonedDateTime.ofInstant(scheduledAt, zone).toLocalDateTime().toString()
+                    local.toLocalDateTime().toString(),
+                    LOCAL_DATE_FORMAT.format(local),
+                    LOCAL_TIME_FORMAT.format(local),
+                    local.getDayOfWeek().name(),
+                    zone.getId()
             ));
         }
         return previews;

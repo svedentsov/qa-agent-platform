@@ -78,6 +78,7 @@ export function useFileUpload() {
 
         if (successful.length > 0) {
             await queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] });
+            await queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
         }
 
         setTimeout(() => setUploads(prev => prev.filter(u => u.status !== 'success' && u.status !== 'error')), 5000);

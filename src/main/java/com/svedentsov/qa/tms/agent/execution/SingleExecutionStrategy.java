@@ -61,6 +61,11 @@ public class SingleExecutionStrategy extends AbstractExecutionStrategy {
         // Выполняем skill через SkillExecutor
         return skillExecutor.executeSingle(skillName, context, config.agent())
                 .map(result -> {
+                    if (result.status() == AgentResult.Status.FAILURE) {
+                        log.warn("Skill '{}' failed: {}", skillName, result.summary());
+                        return result;
+                    }
+
                     Map<String, Object> results = new LinkedHashMap<>();
                     results.put(skillName, result.details());
 

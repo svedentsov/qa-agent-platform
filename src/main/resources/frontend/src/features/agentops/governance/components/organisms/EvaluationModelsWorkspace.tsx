@@ -23,7 +23,9 @@ import {
   MetricDefinitionResponse,
   MetricGroupRuleRequest,
   MetricRuleRequest,
+  RawSignalSummaryDto,
   ScoringSimulationResponse,
+  WhatIfSimulationResponse,
 } from '../../types';
 import { formatDateTime, formatPercent, formatScore } from '../../utils';
 import { ScoreBadge } from '../atoms/ScoreBadge';
@@ -41,6 +43,9 @@ interface EvaluationModelsWorkspaceProps {
   selectedVersion?: EvaluationModelVersionResponse | null;
   validation?: EvaluationModelValidationResponse | null;
   simulation?: ScoringSimulationResponse | null;
+  whatIfSimulation?: WhatIfSimulationResponse | null;
+  whatIfSignalCatalog?: RawSignalSummaryDto[];
+  isWhatIfSignalCatalogLoading?: boolean;
   history?: EvaluationModelHistoryResponse | null;
   isLoading?: boolean;
   errorMessage?: string | null;
@@ -67,6 +72,7 @@ interface EvaluationModelsWorkspaceProps {
   onValidate: () => void;
   onPublish: () => void;
   onSimulate: () => void;
+  onRunWhatIf?: () => void;
   onBulkRuleUpdate?: (
     metricIds: string[],
     patch: {
@@ -93,7 +99,16 @@ interface EvaluationModelsWorkspaceProps {
   onSimulationRunIdChange?: (value: string) => void;
   collectMissingSimulationValues?: boolean;
   onCollectMissingSimulationValuesChange?: (value: boolean) => void;
+  whatIfSignalInputs?: Record<string, string>;
+  onWhatIfSignalValueChange?: (signalCode: string, value: string) => void;
+  whatIfScenarioName?: string;
+  onWhatIfScenarioNameChange?: (value: string) => void;
+  saveWhatIfScenario?: boolean;
+  onSaveWhatIfScenarioChange?: (value: boolean) => void;
+  whatIfSensitivityPercent?: string;
+  onWhatIfSensitivityPercentChange?: (value: string) => void;
   canSimulate?: boolean;
+  canRunWhatIf?: boolean;
 }
 
 type ModelTab = 'metrics' | 'hardGates' | 'normalization' | 'parameters' | 'history';
@@ -164,6 +179,33 @@ const RUN_TYPE_LABELS: Record<string, string> = {
   scorecard: 'Карточка оценки',
 };
 
+const WHAT_IF_SIGNAL_LABELS: Record<string, string> = {
+  total_tokens: 'Всего токенов',
+  error_rate: 'Доля ошибок',
+  claim_support_rate: 'Поддержка утверждений',
+  grounding_rate: 'Обоснованность',
+  requirements_coverage: 'Покрытие требований',
+  latency_score: 'Оценка задержки',
+  stability_score: 'Стабильность',
+  similarity_penalty: 'Штраф за отличие от базового ответа',
+  policy_penalty: 'Штраф за нарушение политики',
+};
+const WHAT_IF_UNIT_LABELS: Record<string, string> = {
+  tokens: 'токены',
+  token: 'токен',
+  count: 'шт.',
+  ratio: 'доля',
+  ms: 'мс',
+  milliseconds: 'мс',
+  percent: '%',
+};
+const WHAT_IF_BASELINE_STATUS_LABELS: Record<string, string> = {
+  found: 'найдена',
+  no_data: 'нет данных',
+  missing: 'нет данных',
+  unavailable: 'недоступна',
+};
+
 const byMetricId = (metrics: MetricDefinitionResponse[]): Record<string, MetricDefinitionResponse> =>
   Object.fromEntries(metrics.map((metric) => [metric.id, metric]));
 
@@ -185,6 +227,18 @@ const directionLabel = (direction?: string | null): string => {
 const numberValue = (value?: number | null): number | '' => (value === undefined || value === null ? '' : value);
 const localizedValue = (value?: string | null, labels: Record<string, string> = STATUS_LABELS): string =>
   value ? labels[value.toLowerCase()] ?? value : '-';
+const localizedWhatIfSignal = (code?: string | null, fallback?: string | null): string => {
+  if (!code && !fallback) {
+    return '-';
+  }
+  const normalizedCode = code ?? '';
+  const normalizedFallback = fallback ?? '';
+  return WHAT_IF_SIGNAL_LABELS[normalizedCode] ?? WHAT_IF_SIGNAL_LABELS[normalizedFallback] ?? (normalizedFallback || normalizedCode);
+};
+const localizedWhatIfUnit = (unit?: string | null): string | null =>
+  unit ? WHAT_IF_UNIT_LABELS[unit.toLowerCase()] ?? unit : null;
+const localizedBaselineStatus = (status?: string | null): string =>
+  status ? WHAT_IF_BASELINE_STATUS_LABELS[status.toLowerCase()] ?? status : '-';
 
 export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps> = ({
   models,
@@ -197,6 +251,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   selectedVersion,
   validation,
   simulation,
+  whatIfSimulation,
+  whatIfSignalCatalog = [],
+  isWhatIfSignalCatalogLoading = false,
   history,
   isLoading = false,
   errorMessage,
@@ -223,6 +280,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   onValidate,
   onPublish,
   onSimulate,
+  onRunWhatIf = () => undefined,
   onBulkRuleUpdate = () => undefined,
   onBulkGroupRuleUpdate = () => undefined,
   simulationInputs = {},
@@ -231,7 +289,16 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   onSimulationRunIdChange = () => undefined,
   collectMissingSimulationValues = false,
   onCollectMissingSimulationValuesChange = () => undefined,
+  whatIfSignalInputs = {},
+  onWhatIfSignalValueChange = () => undefined,
+  whatIfScenarioName = '',
+  onWhatIfScenarioNameChange = () => undefined,
+  saveWhatIfScenario = false,
+  onSaveWhatIfScenarioChange = () => undefined,
+  whatIfSensitivityPercent = '10',
+  onWhatIfSensitivityPercentChange = () => undefined,
   canSimulate = false,
+  canRunWhatIf = false,
 }) => {
   const [activeTab, setActiveTab] = useState<ModelTab>('metrics');
   const [metricSearch, setMetricSearch] = useState('');
@@ -590,6 +657,54 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
       : `Взвешенная сумма по ${rules.filter((rule) => rule.included).length} включенным метрикам. Серверная часть возвращает балл 0..100, интерфейс показывает долю от 100.`;
   const simulationScore = simulation?.totalScoreRatio ?? (simulation?.totalScore == null ? latestSimulation?.totalScoreRatio : simulation.totalScore / 100);
   const simulationVerdict = simulation?.verdict ?? latestSimulation?.verdict ?? latestSimulation?.status ?? null;
+  const whatIfEditableSignals = whatIfSimulation?.signals?.filter((signal) => signal.editable) ?? [];
+  const whatIfCatalogRows = [...whatIfSignalCatalog]
+    .filter((signal) => signal.code && (signal.signalType ?? 'raw').toLowerCase() === 'raw')
+    .filter((signal) => (signal.status ?? 'active').toLowerCase() !== 'archived')
+    .sort((left, right) => {
+      const requiredRank = Number(right.required) - Number(left.required);
+      if (requiredRank !== 0) {
+        return requiredRank;
+      }
+      const usageRank = (right.usedInMetricsCount ?? 0) - (left.usedInMetricsCount ?? 0);
+      if (usageRank !== 0) {
+        return usageRank;
+      }
+      return (left.displayName ?? left.code).localeCompare(right.displayName ?? right.code, 'ru');
+    })
+    .slice(0, 20)
+    .map((signal) => ({
+      code: signal.code,
+      label: localizedWhatIfSignal(signal.code, signal.displayName),
+      unit: localizedWhatIfUnit(signal.unit) ?? '',
+    }));
+  const whatIfSignalRows = whatIfEditableSignals.length
+    ? whatIfEditableSignals.map((signal) => ({
+        code: signal.signalCode,
+        label: localizedWhatIfSignal(signal.signalCode, signal.displayName),
+        unit: localizedWhatIfUnit(signal.unit) ?? '',
+      }))
+    : whatIfCatalogRows;
+  const whatIfScore = whatIfSimulation?.totalScore ?? null;
+  const whatIfScoreDelta = whatIfSimulation?.scoreDelta ?? null;
+  const whatIfDecisionMessage =
+    whatIfSimulation?.decisionSummary?.message ??
+    whatIfSimulation?.decisionSummary?.blockingReason ??
+    (whatIfSimulation?.baselineStatus ? `Базовая линия: ${localizedBaselineStatus(whatIfSimulation.baselineStatus)}` : null) ??
+    null;
+  const formatWhatIfValue = (value?: number | null, unit?: string | null) => {
+    if (value === undefined || value === null || Number.isNaN(value)) {
+      return '-';
+    }
+    const suffix = unit ? ` ${localizedWhatIfUnit(unit) ?? unit}` : '';
+    return `${Math.abs(value) >= 100 ? formatScore(value, 0) : formatScore(value, 3)}${suffix}`;
+  };
+  const formatWhatIfDelta = (value?: number | null) => {
+    if (value === undefined || value === null || Number.isNaN(value)) {
+      return '-';
+    }
+    return `${value > 0 ? '+' : ''}${formatScore(value, 2)}`;
+  };
   const parametersDraft = versionParameters ?? {
     formula: versionForPreview?.formula ?? 'weighted_sum',
     verdictPassThreshold: String(configuration?.version?.verdictPassThreshold ?? selectedVersion?.verdictPassThreshold ?? 80),
@@ -1926,6 +2041,147 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                   <div className={styles.contributorRow} key={metric.metricCode}>
                     <span>{metric.metricName}</span>
                     <strong>{formatScore(metric.contribution, 2)}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className={styles.previewBlock}>
+            <div className={styles.previewTitleRow}>
+              <h3>Что-если анализ сигналов</h3>
+              <button type="button" className={styles.ghostButton} onClick={onRunWhatIf} disabled={!versionForPreview || !canRunWhatIf || isMutating}>
+                <FlaskConical size={15} />
+                Пересчитать
+              </button>
+            </div>
+
+            <div className={styles.simulationInputsGrid}>
+              <label className={styles.compactMetricInput}>
+                <span>Название сценария</span>
+                <input
+                  className={styles.input}
+                  type="text"
+                  value={whatIfScenarioName}
+                  onChange={(event) => onWhatIfScenarioNameChange(event.target.value)}
+                />
+              </label>
+              <label className={styles.compactMetricInput}>
+                <span>Чувствительность, %</span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  max={50}
+                  step="1"
+                  value={whatIfSensitivityPercent}
+                  onChange={(event) => onWhatIfSensitivityPercentChange(event.target.value)}
+                />
+              </label>
+              <label className={styles.compactMetricInput}>
+                <span>Сохранить сценарий</span>
+                <input
+                  type="checkbox"
+                  checked={saveWhatIfScenario}
+                  onChange={(event) => onSaveWhatIfScenarioChange(event.target.checked)}
+                />
+              </label>
+              </div>
+
+              <div className={styles.simulationInputsGrid}>
+                {whatIfSignalRows.length ? whatIfSignalRows.map((signal) => (
+                  <label className={styles.compactMetricInput} key={signal.code}>
+                    <span title={signal.label}>{signal.label}</span>
+                    <input
+                      className={styles.input}
+                      type="number"
+                    step="any"
+                    inputMode="decimal"
+                    value={whatIfSignalInputs[signal.code] ?? ''}
+                    placeholder={signal.unit}
+                      onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
+                    />
+                  </label>
+                )) : (
+                  <p className={styles.smallText}>
+                    {isWhatIfSignalCatalogLoading ? 'Сигналы загружаются из реестра.' : 'В реестре нет активных исходных сигналов для сценария.'}
+                  </p>
+                )}
+              </div>
+
+            <div className={styles.simulationCard}>
+              <span className={styles.smallText}>
+                {whatIfSimulation?.savedScenarioId ? `Сценарий: ${whatIfSimulation.savedScenarioId}` : 'Сценарий не влияет на рабочую карточку оценки'}
+              </span>
+              <div className={styles.scoreHero}>
+                <span className={styles.scoreNumber}>{whatIfScore == null ? '-' : formatScore(whatIfScore, 1)}</span>
+                {whatIfSimulation?.verdict ? <ScoreBadge value={whatIfSimulation.verdict} /> : null}
+              </div>
+              {whatIfSimulation ? (
+                <div className={styles.simulationStats}>
+                  <span>Было: {formatScore(whatIfSimulation.baselineTotalScore, 1)}</span>
+                  <span>Δ: {formatWhatIfDelta(whatIfScoreDelta)}</span>
+                  <span>Базовая линия: {localizedBaselineStatus(whatIfSimulation.baselineStatus)}</span>
+                </div>
+              ) : null}
+              {whatIfDecisionMessage ? <p className={styles.smallText}>{whatIfDecisionMessage}</p> : null}
+            </div>
+
+            {whatIfSimulation?.derivedSignals?.length ? (
+              <div className={styles.contributorList}>
+                <span className={styles.insightTitle}>Производные сигналы</span>
+                {whatIfSimulation.derivedSignals.slice(0, 5).map((signal) => (
+                  <div className={styles.contributorRow} key={signal.signalCode}>
+                    <span title={signal.formula ?? undefined}>{localizedWhatIfSignal(signal.signalCode, signal.displayName)}</span>
+                    <strong>{formatWhatIfValue(signal.value, signal.unit)}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {whatIfSimulation?.metricMappings?.length ? (
+              <div className={styles.contributorList}>
+                <span className={styles.insightTitle}>Сигналы → метрики</span>
+                {whatIfSimulation.metricMappings.slice(0, 5).map((mapping) => (
+                  <div className={styles.contributorRow} key={`${mapping.signalCode ?? 'metric'}-${mapping.metricCode}`}>
+                    <span>{localizedWhatIfSignal(mapping.signalCode)} → {mapping.metricName ?? mapping.metricCode}</span>
+                    <strong>{formatWhatIfValue(mapping.metricValue)}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {whatIfSimulation?.hardGateResults?.length ? (
+              <div className={styles.contributorList}>
+                <span className={styles.insightTitle}>Жесткие пороги</span>
+                {whatIfSimulation.hardGateResults.slice(0, 5).map((gate) => (
+                  <div className={styles.contributorRow} key={`${gate.scope ?? 'gate'}-${gate.groupId ?? gate.metricId ?? gate.reason}`}>
+                    <span>{gate.groupName ?? gate.metricName ?? gate.reason ?? 'Правило'}</span>
+                    <strong>{gate.passed ? 'Пройдено' : 'Не пройдено'}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {whatIfSimulation?.sensitivity?.length ? (
+              <div className={styles.contributorList}>
+                <span className={styles.insightTitle}>Анализ чувствительности</span>
+                {whatIfSimulation.sensitivity.slice(0, 5).map((impact) => (
+                  <div className={styles.contributorRow} key={impact.signalCode}>
+                    <span>{localizedWhatIfSignal(impact.signalCode, impact.displayName)}</span>
+                    <strong>{formatWhatIfDelta(impact.maxAbsImpact)}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {whatIfSimulation?.recommendations?.length ? (
+              <div className={styles.contributorList}>
+                <span className={styles.insightTitle}>Рекомендации</span>
+                {whatIfSimulation.recommendations.slice(0, 3).map((recommendation, index) => (
+                  <div className={styles.contributorRow} key={`${recommendation.signalCode ?? recommendation.metricCode ?? 'rec'}-${index}`}>
+                    <span>{recommendation.message ?? recommendation.reason ?? 'Рекомендация'}</span>
+                    <strong>{recommendation.priority ?? '-'}</strong>
                   </div>
                 ))}
               </div>

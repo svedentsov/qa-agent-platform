@@ -123,7 +123,11 @@ public record MetricRiskDashboardResponse(
             BigDecimal minInclusive,
             BigDecimal maxExclusive,
             long count,
-            BigDecimal percent
+            BigDecimal percent,
+            String status,
+            long criticalRunCount,
+            BigDecimal criticalRunPercent,
+            Map<String, String> drillDownParams
     ) {
     }
 
@@ -139,7 +143,8 @@ public record MetricRiskDashboardResponse(
             String formattedDelta,
             String deltaDirection,
             String status,
-            long runCount
+            long runCount,
+            Map<String, String> drillDownParams
     ) {
     }
 
@@ -176,7 +181,8 @@ public record MetricRiskDashboardResponse(
             String formattedMetricValue,
             String status,
             String verdict,
-            String comment
+            String comment,
+            String inspectorPath
     ) {
     }
 
@@ -209,7 +215,8 @@ public record MetricRiskDashboardResponse(
             String qualityStatus,
             Long freshnessSeconds,
             BigDecimal missingRate,
-            OffsetDateTime lastSeenAt
+            OffsetDateTime lastSeenAt,
+            Map<String, String> drillDownParams
     ) {
     }
 
@@ -233,7 +240,8 @@ public record MetricRiskDashboardResponse(
             BigDecimal delta,
             String formattedDelta,
             String deltaDirection,
-            String status
+            String status,
+            String formattedBaselineValue
     ) {
     }
 
@@ -264,7 +272,8 @@ public record MetricRiskDashboardResponse(
             String metricCode,
             String segmentType,
             String segmentName,
-            String sourceAnomalyCode
+            String sourceAnomalyCode,
+            Map<String, Object> expectedImpact
     ) {
     }
 

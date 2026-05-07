@@ -1,13 +1,19 @@
 package com.svedentsov.qa.agentops.api.controller;
 
+import com.svedentsov.qa.agentops.api.dto.request.AgentMetricsEvaluationRunRequest;
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
+import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsEvaluationRunResponse;
 import com.svedentsov.qa.agentops.application.service.AgentMetricsDashboardService;
+import com.svedentsov.qa.agentops.application.service.AgentMetricsEvaluationRunService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,6 +29,7 @@ import java.util.UUID;
 public class AgentMetricsDashboardController {
 
     private final AgentMetricsDashboardService dashboardService;
+    private final AgentMetricsEvaluationRunService evaluationRunService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/metrics-dashboard")
@@ -58,5 +65,16 @@ public class AgentMetricsDashboardController {
                         offset,
                         limit
                 ));
+    }
+
+    @PostMapping("/metrics-dashboard/evaluation-runs")
+    @Operation(summary = "Start evaluation runs from agent metrics dashboard context")
+    public Mono<ResponseEntity<AgentMetricsEvaluationRunResponse>> startEvaluationRuns(
+            @RequestBody(required = false) AgentMetricsEvaluationRunRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(Mono.defer(() -> evaluationRunService.startFromDashboard(request)))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 }

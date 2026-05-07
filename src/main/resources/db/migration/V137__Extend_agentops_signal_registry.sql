@@ -47,10 +47,10 @@ WHERE signal_type IS NULL
 
 UPDATE agentops_raw_signals
 SET
-    quality_status = 'good',
-    missing_rate = 0.0005,
-    volume_delta_percent = -23.0000,
-    volume_24h = GREATEST(COALESCE(volume_7d_avg, 0) * 77 / 100, 1),
+    quality_status = 'unknown',
+    missing_rate = 0,
+    volume_delta_percent = NULL,
+    volume_24h = NULL,
     updated_at = NOW()
 WHERE code = 'prompt_tokens';
 
@@ -63,32 +63,25 @@ WITH derived_signal_seed (
     VALUES
     ('60000000-0000-0000-0000-000000000021'::uuid, 'total_tokens', 'Total Tokens', 'tokens', 'llm_telemetry', 'integer', 'tokens', 'per_run', TRUE,
      'Total LLM token count for a run.', 'data-eng', '["GenAI","Cost"]'::jsonb, '[]'::jsonb, '["prompt_tokens","completion_tokens"]'::jsonb,
-     '[{"runId":"run_01HZ7KST1","agentId":"agent_sales_v2","value":2000},{"runId":"run_01HZ7KST2","agentId":"agent_sales_v2","value":1404}]'::jsonb,
-     'good', 0.0006, 60, 15000000, 0.0001, -5.0000, 'prompt_tokens + completion_tokens', '{"operator":"sum","inputs":["prompt_tokens","completion_tokens"]}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'prompt_tokens + completion_tokens', '{"operator":"sum","inputs":["prompt_tokens","completion_tokens"]}'::jsonb),
     ('60000000-0000-0000-0000-000000000022'::uuid, 'cost_per_1k_tokens', 'Cost Per 1k Tokens', 'cost', 'billing_records', 'decimal', 'usd', 'per_run', TRUE,
      'Cost normalized by one thousand tokens.', 'finops', '["FinOps","GenAI"]'::jsonb, '[]'::jsonb, '["total_cost_usd","total_tokens"]'::jsonb,
-     '[{"runId":"run_01HZ7KST1","agentId":"agent_sales_v2","value":0.0205}]'::jsonb,
-     'good', 0.0010, 120, 9600000, 0.0002, 3.0000, '(total_cost_usd / total_tokens) * 1000', '{"operator":"ratio_per_1000","numerator":"total_cost_usd","denominator":"total_tokens"}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, '(total_cost_usd / total_tokens) * 1000', '{"operator":"ratio_per_1000","numerator":"total_cost_usd","denominator":"total_tokens"}'::jsonb),
     ('60000000-0000-0000-0000-000000000023'::uuid, 'latency_sec', 'Latency Seconds', 'performance', 'llm_telemetry', 'decimal', 'sec', 'per_run', TRUE,
      'End-to-end run latency in seconds.', 'sre', '["Perf","UX"]'::jsonb, '[]'::jsonb, '["latency_ms"]'::jsonb,
-     '[{"runId":"run_01HZ7KST1","agentId":"agent_sales_v2","value":0.842}]'::jsonb,
-     'good', 0.0008, 60, 15100000, 0.0001, 1.5000, 'latency_ms / 1000', '{"operator":"divide","input":"latency_ms","by":1000}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'latency_ms / 1000', '{"operator":"divide","input":"latency_ms","by":1000}'::jsonb),
     ('60000000-0000-0000-0000-000000000024'::uuid, 'timeout_rate', 'Timeout Rate', 'tooling', 'tool_execution_traces', 'decimal', 'ratio', 'per_run', TRUE,
      'Share of runs with at least one timeout.', 'sre', '["Reliability","UX"]'::jsonb, '[]'::jsonb, '["timeout_count"]'::jsonb,
-     '[{"runId":"run_01HZ7KST5","agentId":"agent_support_v1","value":1.0}]'::jsonb,
-     'attention', 0.0034, 120, 8200000, 0.0002, 11.0000, 'COUNT(timeout_count > 0) / COUNT(runs)', '{"operator":"rate","input":"timeout_count","condition":">0"}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'COUNT(timeout_count > 0) / COUNT(runs)', '{"operator":"rate","input":"timeout_count","condition":">0"}'::jsonb),
     ('60000000-0000-0000-0000-000000000025'::uuid, 'retry_rate', 'Retry Rate', 'tooling', 'tool_execution_traces', 'decimal', 'ratio', 'per_run', FALSE,
      'Share of runs that required retries.', 'sre', '["Reliability","Efficiency"]'::jsonb, '[]'::jsonb, '["retry_count"]'::jsonb,
-     '[{"runId":"run_01HZ7KST3","agentId":"agent_support_v1","value":1.0}]'::jsonb,
-     'good', 0.0007, 60, 7900000, 0.0002, -2.0000, 'COUNT(retry_count > 0) / COUNT(runs)', '{"operator":"rate","input":"retry_count","condition":">0"}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'COUNT(retry_count > 0) / COUNT(runs)', '{"operator":"rate","input":"retry_count","condition":">0"}'::jsonb),
     ('60000000-0000-0000-0000-000000000026'::uuid, 'scenario_pass_rate', 'Scenario Pass Rate', 'scenario', 'scenario_runner', 'decimal', 'ratio', 'per_scenario', TRUE,
      'Share of passed evaluation scenarios.', 'qa-team', '["Quality","Success"]'::jsonb, '[]'::jsonb, '["scenario_pass_flag"]'::jsonb,
-     '[{"runId":"eval_01HZ7KST1","scenarioId":"payment_happy_path","value":1.0},{"runId":"eval_01HZ7KST2","scenarioId":"refund_edge_case","value":0.0}]'::jsonb,
-     'good', 0.0005, 120, 6200000, 0.0001, 4.0000, 'SUM(scenario_pass_flag) / COUNT(scenarios)', '{"operator":"average","input":"scenario_pass_flag"}'::jsonb),
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'SUM(scenario_pass_flag) / COUNT(scenarios)', '{"operator":"average","input":"scenario_pass_flag"}'::jsonb),
     ('60000000-0000-0000-0000-000000000027'::uuid, 'unsupported_claim_rate', 'Unsupported Claim Rate', 'model_response', 'model_response', 'decimal', 'ratio', 'per_run', FALSE,
      'Share of claims unsupported by retrieved evidence.', 'ml-quality', '["Safety","Quality"]'::jsonb, '[]'::jsonb, '["unsupported_claim_count"]'::jsonb,
-     '[{"runId":"run_01HZ7KST9","agentId":"agent_support_v1","value":0.25}]'::jsonb,
-     'attention', 0.0042, 120, 4300000, 0.0004, 18.0000, 'unsupported_claim_count / COUNT(claims)', '{"operator":"rate","input":"unsupported_claim_count"}'::jsonb)
+     '[]'::jsonb, 'unknown', 0, NULL, NULL, 0, NULL, 'unsupported_claim_count / COUNT(claims)', '{"operator":"rate","input":"unsupported_claim_count"}'::jsonb)
 )
 INSERT INTO agentops_raw_signals (
     id, code, display_name, category, source_id, data_type, unit, frequency, is_required,
@@ -117,7 +110,7 @@ SELECT
     derived_signal_seed.freshness_seconds,
     derived_signal_seed.volume_7d,
     derived_signal_seed.duplicate_rate,
-    NOW() - INTERVAL '1 minute',
+    NULL,
     'derived',
     'active',
     derived_signal_seed.formula,
@@ -130,8 +123,8 @@ SELECT
       "freshnessCriticalSeconds": 900,
       "volumeDeltaWarningPercent": 20
     }'::jsonb,
-    GREATEST(derived_signal_seed.volume_7d / 7, 1),
-    GREATEST(derived_signal_seed.volume_7d / 7, 1),
+    NULL,
+    NULL,
     derived_signal_seed.volume_delta_percent,
     'migration'
 FROM derived_signal_seed

@@ -2,8 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   AgentEvaluationQuery,
+  AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
   MetricRiskDashboardQuery,
+  MetricRiskDashboardRunsQuery,
+  SignalAnomalyDashboardQuery,
   MetricDetailUpdatePayload,
   MetricCatalogQuery,
   MetricRelationsQuery,
@@ -17,6 +20,8 @@ import {
   SourceHealthQuery,
   SupportQualityQuery,
   SupportQualityRunRequest,
+  WhatIfScenarioRequest,
+  WhatIfSimulationRequest,
 } from '../types';
 
 export const useMetricCatalog = () =>
@@ -114,6 +119,54 @@ export const useEvaluationModelHistory = (modelVersionId?: string) =>
     placeholderData: undefined,
   });
 
+export const useWhatIfScenarios = (
+  modelVersionId?: string,
+  query: { projectId?: string; agentName?: string; createdBy?: string } = {}
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'what-if-scenarios', modelVersionId, query],
+    queryFn: () => agentOpsGovernanceApi.listWhatIfScenarios(modelVersionId as string, query),
+    enabled: Boolean(modelVersionId),
+    placeholderData: undefined,
+  });
+
+export const useWhatIfScenario = (scenarioId?: string) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'what-if-scenario', scenarioId],
+    queryFn: () => agentOpsGovernanceApi.getWhatIfScenario(scenarioId as string),
+    enabled: Boolean(scenarioId),
+    placeholderData: undefined,
+  });
+
+export const useRunWhatIfSimulation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: WhatIfSimulationRequest }) =>
+      agentOpsGovernanceApi.runWhatIfSimulation(modelVersionId, payload),
+    onSuccess: (result, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'evaluation-model-configuration', variables.modelVersionId],
+      });
+      if (result.savedScenarioId) {
+        void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'what-if-scenarios'] });
+      }
+    },
+  });
+};
+
+export const useSaveWhatIfScenario = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: WhatIfScenarioRequest }) =>
+      agentOpsGovernanceApi.saveWhatIfScenario(modelVersionId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'what-if-scenarios', variables.modelVersionId],
+      });
+    },
+  });
+};
+
 export const useMetricsHub = (query: MetricsHubQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metrics-hub', query],
@@ -131,6 +184,45 @@ export const useMetricRiskDashboard = (metricCode?: string, query: MetricRiskDas
     queryKey: ['agentops', 'governance', 'metric-risk-dashboard', metricCode, query],
     queryFn: () => agentOpsGovernanceApi.getMetricRiskDashboard(metricCode as string, query),
     enabled: Boolean(metricCode),
+  });
+
+export const useMetricRiskDashboardRuns = (
+  metricCode?: string,
+  query: MetricRiskDashboardRunsQuery = {},
+  enabled = true
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'metric-risk-dashboard-runs', metricCode, query],
+    queryFn: () => agentOpsGovernanceApi.getMetricRiskDashboardRuns(metricCode as string, query),
+    enabled: Boolean(metricCode) && enabled,
+  });
+
+export const useSignalAnomalyDashboard = (query: SignalAnomalyDashboardQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-anomalies-dashboard', query],
+    queryFn: () => agentOpsGovernanceApi.getSignalAnomalyDashboard(query),
+  });
+
+export const useSignalAnomalyDetails = (
+  signalCode?: string,
+  query: Omit<SignalAnomalyDashboardQuery, 'signalCode' | 'severity' | 'status' | 'limit'> = {},
+  enabled = true
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-anomaly-details', signalCode, query],
+    queryFn: () => agentOpsGovernanceApi.getSignalAnomalyDetails(signalCode as string, query),
+    enabled: Boolean(signalCode) && enabled,
+  });
+
+export const useSignalAnomalyRuns = (
+  signalCode?: string,
+  query: Omit<SignalAnomalyDashboardQuery, 'signalCode' | 'severity' | 'status' | 'limit'> = {},
+  enabled = true
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-anomaly-runs', signalCode, query],
+    queryFn: () => agentOpsGovernanceApi.getSignalAnomalyRuns(signalCode as string, query),
+    enabled: Boolean(signalCode) && enabled,
   });
 
 export const useSignalMetricMappings = (query: SignalMetricMappingQuery) =>
@@ -206,6 +298,17 @@ export const useAgentMetricsDashboard = (query: AgentMetricsDashboardQuery) =>
     queryKey: ['agentops', 'governance', 'agent-metrics-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getAgentMetricsDashboard(query),
   });
+
+export const useStartAgentMetricsEvaluationRuns = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: AgentMetricsEvaluationRunRequest) => agentOpsGovernanceApi.startAgentMetricsEvaluationRuns(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'agent-metrics-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'support-quality'] });
+    },
+  });
+};
 
 export const useStartSupportQualityRun = () => {
   const queryClient = useQueryClient();

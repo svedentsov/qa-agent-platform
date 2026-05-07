@@ -22,6 +22,7 @@ public class AgentMetricsRiskService {
                 .map(this::toDegradation)
                 .sorted(Comparator
                         .comparing((Degradation degradation) -> severityRank(degradation.severity())).reversed()
+                        .thenComparing(Degradation::impact, Comparator.reverseOrder())
                         .thenComparing(degradation -> degradation.delta().abs(), Comparator.reverseOrder()))
                 .toList();
 
@@ -61,7 +62,8 @@ public class AgentMetricsRiskService {
         BigDecimal delta = comparison.currentValue().subtract(comparison.baselineValue());
         BigDecimal relativeChange = relativeChange(delta.abs(), comparison.baselineValue().abs());
         String severity = severity(comparison.metricCode(), comparison.currentValue(), relativeChange);
-        return new Degradation(comparison, delta, relativeChange, severity);
+        BigDecimal impact = comparison.impact() == null ? relativeChange : comparison.impact();
+        return new Degradation(comparison, delta, relativeChange, impact, severity);
     }
 
     private AgentMetricsDashboardResponse.DegradingMetricDto toDegradingMetric(Degradation degradation) {
@@ -87,7 +89,7 @@ public class AgentMetricsRiskService {
                 .description(riskDescription(comparison, degradation.delta()))
                 .severity(degradation.severity())
                 .entityType(comparison.scope())
-                .entityId(comparison.agentLevel())
+                .entityId(comparison.entityId() == null ? comparison.agentLevel() : comparison.entityId())
                 .agentLevel(comparison.agentLevel())
                 .metricCode(comparison.metricCode())
                 .currentValue(comparison.currentValue())
@@ -99,6 +101,21 @@ public class AgentMetricsRiskService {
     private String severity(String metricCode, BigDecimal currentValue, BigDecimal relativeChange) {
         String normalizedCode = metricCode.toLowerCase(Locale.ROOT);
         if ("hard_gate_violations".equals(normalizedCode) && currentValue.compareTo(BigDecimal.ZERO) > 0) {
+            return "high";
+        }
+        if ("failure_count".equals(normalizedCode) && currentValue.compareTo(BigDecimal.valueOf(2)) >= 0) {
+            return "high";
+        }
+        if ("p95_latency_sec".equals(normalizedCode) && currentValue.compareTo(BigDecimal.valueOf(3)) >= 0) {
+            return "high";
+        }
+        if ("success_rate".equals(normalizedCode) && currentValue.compareTo(BigDecimal.valueOf(85)) < 0) {
+            return "high";
+        }
+        if ("scenario_coverage".equals(normalizedCode) && currentValue.compareTo(BigDecimal.valueOf(80)) < 0) {
+            return "high";
+        }
+        if ("drift_score".equals(normalizedCode) && currentValue.compareTo(BigDecimal.valueOf(0.2)) > 0) {
             return "high";
         }
         if ("failure_count".equals(normalizedCode) && currentValue.compareTo(BigDecimal.ZERO) > 0
@@ -180,12 +197,26 @@ public class AgentMetricsRiskService {
             String metricCode,
             String metricName,
             String scope,
+            String entityId,
             String agentLevel,
             BigDecimal currentValue,
             BigDecimal baselineValue,
             String direction,
-            String unit
+            String unit,
+            BigDecimal impact
     ) {
+        public MetricComparison(
+                String metricCode,
+                String metricName,
+                String scope,
+                String agentLevel,
+                BigDecimal currentValue,
+                BigDecimal baselineValue,
+                String direction,
+                String unit
+        ) {
+            this(metricCode, metricName, scope, agentLevel, agentLevel, currentValue, baselineValue, direction, unit, null);
+        }
     }
 
     public record RiskResult(
@@ -198,6 +229,7 @@ public class AgentMetricsRiskService {
             MetricComparison comparison,
             BigDecimal delta,
             BigDecimal relativeChange,
+            BigDecimal impact,
             String severity
     ) {
     }

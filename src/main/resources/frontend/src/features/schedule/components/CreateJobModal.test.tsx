@@ -52,7 +52,7 @@ describe('CreateJobModal', () => {
     vi.clearAllMocks();
   });
 
-  it('renders schedule preview without export or import actions', async () => {
+  it('показывает предпросмотр расписания без действий импорта и экспорта', async () => {
     vi.mocked(scheduleApi.previewJob).mockResolvedValue(preview);
 
     renderModal();
@@ -66,12 +66,12 @@ describe('CreateJobModal', () => {
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт|Скачать|Загрузить файл/i)).toBeNull();
   });
 
-  it('disables save when backend validation returns errors', async () => {
+  it('отключает сохранение, когда серверная валидация возвращает ошибки', async () => {
     vi.mocked(scheduleApi.previewJob).mockResolvedValue({
       ...preview,
       valid: false,
       errors: [
-        { field: 'cronExpression', code: 'invalid_cron', message: 'Invalid CRON expression' },
+        { field: 'cronExpression', code: 'invalid_cron', message: 'Недопустимое cron-выражение' },
       ],
       nextRuns: [],
     });

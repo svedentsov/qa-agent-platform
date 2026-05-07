@@ -12,3 +12,4 @@ export { SupportQualityPage } from './pages/SupportQualityPage';
 export { RunLineagePage } from './pages/RunLineagePage';
 export { RunInspectorPage } from './pages/RunInspectorPage';
 export { MetricRiskDashboardPage } from './pages/MetricRiskDashboardPage';
+export { SignalAnomalyCenterPage } from './pages/SignalAnomalyCenterPage';

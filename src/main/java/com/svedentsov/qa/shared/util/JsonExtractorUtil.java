@@ -84,11 +84,31 @@ public class JsonExtractorUtil {
         char open = text.charAt(start);
         char close = open == '{' ? '}' : ']';
         int balance = 1;
+        boolean inString = false;
+        boolean escaping = false;
         for (int i = start + 1; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c == open) balance++;
-            else if (c == close) balance--;
-            if (balance == 0) return text.substring(start, i + 1).trim();
+            if (inString) {
+                if (escaping) {
+                    escaping = false;
+                } else if (c == '\\') {
+                    escaping = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+
+            if (c == '"') {
+                inString = true;
+            } else if (c == open) {
+                balance++;
+            } else if (c == close) {
+                balance--;
+            }
+            if (balance == 0) {
+                return text.substring(start, i + 1).trim();
+            }
         }
         return "";
     }

@@ -189,7 +189,20 @@ public class SkillExecutor {
                             log.warn("Skill '{}' завершён с ошибкой: {}", skill.getName(), result.getErrorMessage());
                         }
                     })
-                    .map(result -> AgentResult.success(agentName, Map.of("skillResult", result)))
+                    .map(result -> {
+                        if (result.isSuccess()) {
+                            return AgentResult.success(agentName, Map.of("skillResult", result));
+                        }
+                        String message = result.getErrorMessage() != null
+                                ? result.getErrorMessage()
+                                : "Skill execution failed";
+                        return new AgentResult(
+                                agentName,
+                                AgentResult.Status.FAILURE,
+                                message,
+                                Map.of("skillResult", result, "error", message)
+                        );
+                    })
                     .onErrorResume(e -> {
                         log.error("Ошибка выполнения skill '{}': {}",
                                 skill.getName(), e.getMessage(), e);

@@ -1,8 +1,10 @@
 package com.svedentsov.qa.web.application.service;
 
 import com.svedentsov.qa.indexing.IndexingPipelineService;
-import com.svedentsov.qa.indexing.IndexingRequest;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
@@ -29,7 +31,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -43,6 +44,8 @@ public class FileManagerService {
     private final IndexingPipelineService indexingPipelineService;
     private final DatabaseClient databaseClient;
     private final ContentExtractionService contentExtractionService;
+    private final KnowledgeBaseService knowledgeBaseService;
+    private final KnowledgePageRepository knowledgePageRepository;
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -107,21 +110,56 @@ public class FileManagerService {
                         metadata.setFileSize(0L);
                     }
 
+                    boolean existingFile = metadata.getId() != null;
                     return fileMetadataRepository.save(metadata)
-                            .doOnSuccess(savedMetadata -> {
-                                log.info("Файл {} сохранен. Запуск индексации...", savedMetadata.getFileName());
-                                IndexingRequest indexingRequest = new IndexingRequest(
-                                        savedMetadata.getId().toString(),
-                                        savedMetadata.getFileName(),
-                                        fileContent,
-                                        Map.of("doc_type", "user_file", "user", savedMetadata.getUserName())
-                                );
-                                indexingPipelineService.process(indexingRequest).subscribe(
-                                        null,
-                                        error -> log.error("Ошибка при фоновой индексации файла {}", savedMetadata.getFileName(), error)
-                                );
-                            });
+                            .flatMap(savedMetadata -> {
+                                Mono<Void> legacyCleanup = existingFile
+                                        ? removeLegacyFileIndex(savedMetadata)
+                                        : Mono.empty();
+                                return legacyCleanup
+                                        .then(upsertKnowledgePageFromFile(savedMetadata, fileContent))
+                                        .thenReturn(savedMetadata);
+                            })
+                            .doOnSuccess(savedMetadata ->
+                                    log.info("Файл {} сохранен. Страница базы знаний отправлена на индексацию.", savedMetadata.getFileName()));
                 });
+    }
+
+    private Mono<Void> removeLegacyFileIndex(FileMetadata metadata) {
+        if (metadata.getId() == null) {
+            return Mono.empty();
+        }
+
+        String documentId = metadata.getId().toString();
+        return indexingPipelineService.delete(List.of(documentId))
+                .doOnNext(deleted -> {
+                    if (deleted > 0) {
+                        log.info("Удалено {} устаревших файловых чанков для documentId={}", deleted, documentId);
+                    }
+                })
+                .onErrorResume(error -> {
+                    log.warn("Не удалось удалить устаревший файловый индекс для {}", metadata.getFileName(), error);
+                    return Mono.empty();
+                })
+                .then();
+    }
+
+    private Mono<KnowledgePage> upsertKnowledgePageFromFile(FileMetadata metadata, String fileContent) {
+        return knowledgePageRepository.findBySourceFileId(metadata.getId())
+                .map(existingPage -> {
+                    existingPage.setTitle(metadata.getFileName());
+                    existingPage.setContent(fileContent);
+                    existingPage.setSourceFileId(metadata.getId());
+                    return existingPage;
+                })
+                .switchIfEmpty(Mono.fromSupplier(() -> KnowledgePage.builder()
+                        .title(metadata.getFileName())
+                        .content(fileContent)
+                        .sourceFileId(metadata.getId())
+                        .changeDescription("Imported from file " + metadata.getFileName())
+                        .build()))
+                .flatMap(knowledgeBaseService::savePage)
+                .doOnSuccess(page -> log.info("Создана/обновлена страница базы знаний {} для файла {}", page.getId(), metadata.getFileName()));
     }
 
     @Transactional(readOnly = true)
@@ -231,19 +269,11 @@ public class FileManagerService {
                     }).subscribeOn(Schedulers.boundedElastic());
                 })
                 .flatMap(fileMetadataRepository::save)
-                .doOnSuccess(updatedMetadata -> {
-                    log.info("Файл {} обновлен. Переиндексация...", updatedMetadata.getFileName());
-                    IndexingRequest indexingRequest = new IndexingRequest(
-                            updatedMetadata.getId().toString(),
-                            updatedMetadata.getFileName(),
-                            content,
-                            Map.of("doc_type", "user_file", "user", updatedMetadata.getUserName())
-                    );
-                    indexingPipelineService.process(indexingRequest).subscribe(
-                            null,
-                            error -> log.error("Ошибка при фоновой переиндексации файла {}", updatedMetadata.getFileName(), error)
-                    );
-                });
+                .flatMap(updatedMetadata -> removeLegacyFileIndex(updatedMetadata)
+                        .then(upsertKnowledgePageFromFile(updatedMetadata, content))
+                        .thenReturn(updatedMetadata))
+                .doOnSuccess(updatedMetadata ->
+                        log.info("Файл {} обновлен. Страница базы знаний отправлена на переиндексацию.", updatedMetadata.getFileName()));
     }
 
     @Transactional
@@ -259,14 +289,10 @@ public class FileManagerService {
                                     contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
                             ).subscribeOn(Schedulers.boundedElastic())
                             .flatMap(content -> {
-                                log.info("Файл {} отправлен на переиндексацию...", metadata.getFileName());
-                                IndexingRequest indexingRequest = new IndexingRequest(
-                                        metadata.getId().toString(),
-                                        metadata.getFileName(),
-                                        content,
-                                        Map.of("doc_type", "user_file", "user", metadata.getUserName())
-                                );
-                                return indexingPipelineService.process(indexingRequest);
+                                log.info("Файл {} отправлен на переиндексацию через страницу базы знаний...", metadata.getFileName());
+                                return removeLegacyFileIndex(metadata)
+                                        .then(upsertKnowledgePageFromFile(metadata, content))
+                                        .then();
                             });
                 })
                 .then();

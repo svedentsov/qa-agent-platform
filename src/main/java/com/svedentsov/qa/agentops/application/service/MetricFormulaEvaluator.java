@@ -22,6 +22,10 @@ public class MetricFormulaEvaluator {
         if (expression == null || expression.isBlank()) {
             return null;
         }
+        BigDecimal parsed = new ExpressionParser(expression, variables).parse();
+        if (parsed != null) {
+            return parsed;
+        }
         List<String> postfix = toPostfix(tokenize(expression));
         ArrayDeque<BigDecimal> stack = new ArrayDeque<>();
         for (String token : postfix) {
@@ -178,6 +182,10 @@ public class MetricFormulaEvaluator {
             if (value != null) {
                 return value;
             }
+            BigDecimal expressionValue = evaluate(variableName, variables);
+            if (expressionValue != null) {
+                return expressionValue;
+            }
         }
         return null;
     }
@@ -303,6 +311,210 @@ public class MetricFormulaEvaluator {
             case "/" -> right.compareTo(BigDecimal.ZERO) == 0 ? null : left.divide(right, MATH_CONTEXT);
             default -> null;
         };
+    }
+
+    private static class ExpressionParser {
+
+        private final String expression;
+        private final Map<String, BigDecimal> variables;
+        private int position;
+
+        private ExpressionParser(String expression, Map<String, BigDecimal> variables) {
+            this.expression = expression;
+            this.variables = variables;
+        }
+
+        private BigDecimal parse() {
+            try {
+                BigDecimal value = parseExpression();
+                skipWhitespace();
+                if (value == null || position != expression.length()) {
+                    return null;
+                }
+                return normalize(value);
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+
+        private BigDecimal parseExpression() {
+            BigDecimal value = parseTerm();
+            while (true) {
+                skipWhitespace();
+                if (match('+')) {
+                    BigDecimal right = parseTerm();
+                    value = value == null || right == null ? null : value.add(right, MATH_CONTEXT);
+                } else if (match('-')) {
+                    BigDecimal right = parseTerm();
+                    value = value == null || right == null ? null : value.subtract(right, MATH_CONTEXT);
+                } else {
+                    return value;
+                }
+            }
+        }
+
+        private BigDecimal parseTerm() {
+            BigDecimal value = parseUnary();
+            while (true) {
+                skipWhitespace();
+                if (match('*')) {
+                    BigDecimal right = parseUnary();
+                    value = value == null || right == null ? null : value.multiply(right, MATH_CONTEXT);
+                } else if (match('/')) {
+                    BigDecimal right = parseUnary();
+                    if (value == null || right == null || right.compareTo(BigDecimal.ZERO) == 0) {
+                        value = null;
+                    } else {
+                        value = value.divide(right, MATH_CONTEXT);
+                    }
+                } else {
+                    return value;
+                }
+            }
+        }
+
+        private BigDecimal parseUnary() {
+            skipWhitespace();
+            if (match('+')) {
+                return parseUnary();
+            }
+            if (match('-')) {
+                BigDecimal value = parseUnary();
+                return value == null ? null : value.negate(MATH_CONTEXT);
+            }
+            return parsePrimary();
+        }
+
+        private BigDecimal parsePrimary() {
+            skipWhitespace();
+            if (match('(')) {
+                BigDecimal value = parseExpression();
+                skipWhitespace();
+                return match(')') ? value : null;
+            }
+            if (position >= expression.length()) {
+                return null;
+            }
+            char current = expression.charAt(position);
+            if (Character.isDigit(current) || current == '.') {
+                return parseNumber();
+            }
+            if (isIdentifierStart(current)) {
+                String identifier = parseIdentifier();
+                skipWhitespace();
+                if (match('(')) {
+                    return parseFunction(identifier);
+                }
+                return variable(identifier);
+            }
+            return null;
+        }
+
+        private BigDecimal parseFunction(String functionName) {
+            List<BigDecimal> arguments = new ArrayList<>();
+            skipWhitespace();
+            if (match(')')) {
+                return null;
+            }
+            while (position < expression.length()) {
+                BigDecimal argument = parseExpression();
+                if (argument == null) {
+                    return null;
+                }
+                arguments.add(argument);
+                skipWhitespace();
+                if (match(')')) {
+                    break;
+                }
+                if (!match(',')) {
+                    return null;
+                }
+            }
+            return applyFunction(functionName, arguments);
+        }
+
+        private BigDecimal applyFunction(String functionName, List<BigDecimal> arguments) {
+            String normalized = functionName.toLowerCase(Locale.ROOT);
+            if ("max".equals(normalized)) {
+                return arguments.stream().max(BigDecimal::compareTo).orElse(null);
+            }
+            if ("min".equals(normalized)) {
+                return arguments.stream().min(BigDecimal::compareTo).orElse(null);
+            }
+            if ("clamp".equals(normalized) && arguments.size() == 3) {
+                BigDecimal value = arguments.get(0);
+                BigDecimal min = arguments.get(1);
+                BigDecimal max = arguments.get(2);
+                return value.max(min).min(max);
+            }
+            return null;
+        }
+
+        private BigDecimal parseNumber() {
+            int start = position;
+            while (position < expression.length()) {
+                char current = expression.charAt(position);
+                if (!Character.isDigit(current) && current != '.') {
+                    break;
+                }
+                position++;
+            }
+            try {
+                return new BigDecimal(expression.substring(start, position));
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+
+        private String parseIdentifier() {
+            int start = position;
+            while (position < expression.length()) {
+                char current = expression.charAt(position);
+                if (!isIdentifierPart(current)) {
+                    break;
+                }
+                position++;
+            }
+            return expression.substring(start, position);
+        }
+
+        private BigDecimal variable(String identifier) {
+            if (variables == null) {
+                return null;
+            }
+            BigDecimal value = variables.get(identifier);
+            if (value != null) {
+                return value;
+            }
+            return variables.get(identifier.toLowerCase(Locale.ROOT));
+        }
+
+        private boolean match(char expected) {
+            skipWhitespace();
+            if (position < expression.length() && expression.charAt(position) == expected) {
+                position++;
+                return true;
+            }
+            return false;
+        }
+
+        private void skipWhitespace() {
+            while (position < expression.length() && Character.isWhitespace(expression.charAt(position))) {
+                position++;
+            }
+        }
+
+        private boolean isIdentifierStart(char value) {
+            return Character.isLetter(value) || value == '_';
+        }
+
+        private boolean isIdentifierPart(char value) {
+            return Character.isLetterOrDigit(value) || value == '_' || value == '.';
+        }
+
+        private BigDecimal normalize(BigDecimal value) {
+            return value.scale() > RESULT_SCALE ? value.setScale(RESULT_SCALE, RoundingMode.HALF_UP) : value;
+        }
     }
 
     public record FormulaEvaluationResult(

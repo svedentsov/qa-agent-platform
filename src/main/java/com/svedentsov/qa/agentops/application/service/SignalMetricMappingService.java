@@ -148,7 +148,7 @@ public class SignalMetricMappingService {
         Mono<List<AgentOpsMetricGroup>> groupsMono = metricGroupRepository.findAllByOrderBySortOrderAsc().collectList();
         Mono<List<ScoringMetricRule>> rulesMono = modelVersionId == null
                 ? Mono.just(List.of())
-                : scoringRuleResolver.resolve(modelVersionId).onErrorReturn(List.of());
+                : scoringRuleResolver.resolve(modelVersionId);
 
         return Mono.zip(signalsMono, linksMono, metricsMono, groupsMono, rulesMono)
                 .map(tuple -> buildDrafts(tuple.getT1(), tuple.getT2(), tuple.getT3(), tuple.getT4(), tuple.getT5()));

@@ -558,7 +558,7 @@
 
 .contributorRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, auto);
   gap: 10px;
   align-items: center;
   padding: 8px 0;
@@ -2998,6 +2998,437 @@
   white-space: nowrap;
 }
 
+.metricRiskDashboard {
+  display: grid;
+  gap: 14px;
+}
+
+.metricRiskHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.34fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.metricRiskHeroMain,
+.metricRiskGate {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 16px;
+}
+
+.metricRiskHeroMain {
+  display: grid;
+  gap: 10px;
+}
+
+.metricRiskHeroMain strong {
+  color: #0f172a;
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.metricRiskStatusLine,
+.metricRiskDelta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.metricRiskStatusIcon {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.metricRiskDelta span {
+  border-radius: 999px;
+  background: #f1f5f9;
+  padding: 4px 8px;
+}
+
+.metricRiskReasons {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.metricRiskGate {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  color: #475569;
+}
+
+.metricRiskGate svg {
+  color: #2563eb;
+}
+
+.metricRiskGate strong {
+  color: #0f172a;
+  font-size: 18px;
+}
+
+.metricRiskGate span {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.metricRiskGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.34fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.metricRiskMain,
+.metricRiskRail {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.metricRiskRail {
+  position: sticky;
+  top: 12px;
+}
+
+.metricRiskChart {
+  height: 280px;
+  min-width: 0;
+}
+
+.metricRiskHistogram {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 210px;
+  align-items: end;
+}
+
+.histogramBucket {
+  min-width: 0;
+  min-height: 206px;
+  display: grid;
+  grid-template-rows: minmax(120px, 1fr) auto auto auto;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.histogramBucket:hover,
+.histogramBucketActive {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.histogramTrack {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  border-radius: 6px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.histogramFill {
+  width: 100%;
+  min-height: 8px;
+  display: block;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #2563eb 0%, #14b8a6 100%);
+}
+
+.histogramBucket strong {
+  color: #0f172a;
+  font-size: 20px;
+}
+
+.histogramBucket span,
+.histogramBucket small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.histogramBucket small {
+  color: #64748b;
+}
+
+.metricRiskBreakdowns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metricRiskDetailList,
+.metricRiskRelatedList,
+.metricRiskSignalList,
+.metricRiskList {
+  display: grid;
+  gap: 10px;
+}
+
+.metricRiskDetailList div,
+.metricRiskRelatedList div,
+.metricRiskList article {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px;
+}
+
+.metricRiskDetailList div {
+  display: grid;
+  gap: 4px;
+}
+
+.metricRiskDetailList span,
+.metricRiskRelatedList small,
+.metricRiskList small,
+.metricRiskSignalList small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.metricRiskDetailList strong,
+.metricRiskRelatedList strong,
+.metricRiskList strong,
+.metricRiskSignalList strong {
+  min-width: 0;
+  color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.metricRiskSignalList button {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.metricRiskSignalList button:hover {
+  border-color: #2563eb;
+}
+
+.metricRiskSignalList button > span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.metricRiskContribution {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.metricRiskContribution svg {
+  color: #2563eb;
+}
+
+.metricRiskContribution strong {
+  color: #0f172a;
+  font-size: 18px;
+}
+
+.metricRiskContribution span {
+  grid-column: 2;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.metricRiskProfiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.metricRiskProfiles span {
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.metricRiskRelatedList div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.metricRiskRelatedList span {
+  min-width: 0;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: #334155;
+}
+
+.metricRiskRelatedList small {
+  grid-column: 1 / -1;
+}
+
+.metricRiskList article {
+  display: grid;
+  gap: 6px;
+}
+
+.metricRiskList article > div {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.metricRiskList p {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.signalAnomalyKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.signalAnomalyKpiHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #2563eb;
+}
+
+.signalAnomalyLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.signalAnomalyMain,
+.signalAnomalyRail,
+.signalAnomalyRailStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.signalAnomalyChart {
+  width: 100%;
+  min-height: 280px;
+}
+
+.signalAnomalyTags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.linkButton {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.linkButton:hover,
+.linkButton:focus-visible {
+  color: #1d4ed8;
+  text-decoration: underline;
+  outline: none;
+}
+
+.signalAnomalyHeroLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #ef4444;
+}
+
+.signalAnomalyHeroLine > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.signalAnomalyHeroLine strong {
+  color: #0f172a;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.signalAnomalyHeroLine small {
+  color: #64748b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.signalAnomalyConfidence {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fff7ed;
+}
+
+.signalAnomalyConfidence span,
+.signalAnomalyConfidence small {
+  color: #9a3412;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.signalAnomalyConfidence strong {
+  color: #c2410c;
+  font-size: 18px;
+}
+
 @media (max-width: 1320px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -3022,6 +3453,16 @@
 
   .signalMappingLayout {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricRiskGrid,
+  .metricRiskHero,
+  .signalAnomalyLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricRiskRail {
+    position: static;
   }
 
   .scenarioPackageGrid {
@@ -3074,7 +3515,8 @@
   .agentLevelGrid,
   .modelGrid,
   .templateGrid,
-  .sideColumn {
+  .sideColumn,
+  .metricRiskBreakdowns {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -3134,8 +3576,13 @@
 
   .scenarioPackageGrid,
   .supportGroupGrid,
-  .supportActions {
+  .supportActions,
+  .metricRiskHistogram {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricRiskHeroMain strong {
+    font-size: 32px;
   }
 
   .parameterGrid {
@@ -3411,6 +3858,17 @@
   border-color: hsl(var(--border));
 }
 
+:global(html[data-color-mode="dark"]) .metricRiskHeroMain,
+:global(html[data-color-mode="dark"]) .metricRiskGate,
+:global(html[data-color-mode="dark"]) .histogramBucket,
+:global(html[data-color-mode="dark"]) .metricRiskDetailList div,
+:global(html[data-color-mode="dark"]) .metricRiskRelatedList div,
+:global(html[data-color-mode="dark"]) .metricRiskList article,
+:global(html[data-color-mode="dark"]) .metricRiskSignalList button {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+
 :global(html[data-color-mode="dark"]) .graphNodeTitle,
 :global(html[data-color-mode="dark"]) .graphEdgeLabel,
 :global(html[data-color-mode="dark"]) .relationPairCell,
@@ -3418,6 +3876,17 @@
 :global(html[data-color-mode="dark"]) .relationSection h3,
 :global(html[data-color-mode="dark"]) .relationImpactCard strong,
 :global(html[data-color-mode="dark"]) .ruleSignalHeader strong {
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .metricRiskHeroMain strong,
+:global(html[data-color-mode="dark"]) .metricRiskGate strong,
+:global(html[data-color-mode="dark"]) .histogramBucket strong,
+:global(html[data-color-mode="dark"]) .metricRiskDetailList strong,
+:global(html[data-color-mode="dark"]) .metricRiskRelatedList strong,
+:global(html[data-color-mode="dark"]) .metricRiskList strong,
+:global(html[data-color-mode="dark"]) .metricRiskSignalList strong,
+:global(html[data-color-mode="dark"]) .metricRiskContribution strong {
   color: hsl(var(--foreground));
 }
 
@@ -3439,6 +3908,20 @@
 :global(html[data-color-mode="dark"]) .relationImpactCard p,
 :global(html[data-color-mode="dark"]) .ruleSignalCard p,
 :global(html[data-color-mode="dark"]) .recommendationCard p {
+  color: hsl(var(--muted-foreground));
+}
+
+:global(html[data-color-mode="dark"]) .metricRiskStatusLine,
+:global(html[data-color-mode="dark"]) .metricRiskDelta,
+:global(html[data-color-mode="dark"]) .metricRiskReasons,
+:global(html[data-color-mode="dark"]) .metricRiskGate,
+:global(html[data-color-mode="dark"]) .metricRiskDetailList span,
+:global(html[data-color-mode="dark"]) .metricRiskRelatedList span,
+:global(html[data-color-mode="dark"]) .metricRiskRelatedList small,
+:global(html[data-color-mode="dark"]) .metricRiskList p,
+:global(html[data-color-mode="dark"]) .metricRiskList small,
+:global(html[data-color-mode="dark"]) .metricRiskSignalList small,
+:global(html[data-color-mode="dark"]) .metricRiskContribution span {
   color: hsl(var(--muted-foreground));
 }
 

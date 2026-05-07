@@ -34,6 +34,7 @@ import {
     SourceHealthPage,
     SupportQualityPage,
     MetricRiskDashboardPage,
+    SignalAnomalyCenterPage,
 } from './features/agentops/governance';
 
 import { ChatPage } from './features/chat/ChatPage';
@@ -74,6 +75,7 @@ const routes = [
     { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
     { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
     { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage, ToolbarComponent: null },
+    { path: '/agentops/signal-anomalies', PageComponent: SignalAnomalyCenterPage, ToolbarComponent: null },
     { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
     { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
     { path: '/agentops/run-inspector', PageComponent: RunInspectorPage, ToolbarComponent: null },

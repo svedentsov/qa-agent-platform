@@ -109,7 +109,7 @@ public class RunInspectorService {
                             0,
                             10_000,
                             "metric"
-                    ).onErrorReturn(emptyMappings());
+                    );
 
                     return Mono.zip(metricResultsMono, lineageMono, evidenceMono, mappingsMono)
                             .flatMap(data -> buildResponse(
@@ -484,30 +484,6 @@ public class RunInspectorService {
 
     private boolean containsIgnoreCase(String value, String needle) {
         return value != null && needle != null && !needle.isBlank() && value.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
-    }
-
-    private SignalMetricMappingResponse emptyMappings() {
-        return SignalMetricMappingResponse.builder()
-                .items(List.of())
-                .filters(SignalMetricMappingResponse.SignalMetricMappingFiltersDto.builder()
-                        .metricGroups(List.of())
-                        .domains(List.of())
-                        .statuses(List.of())
-                        .build())
-                .pageMeta(SignalMetricMappingResponse.PageMetaDto.builder()
-                        .offset(0)
-                        .limit(0)
-                        .returned(0)
-                        .total(0)
-                        .hasMore(false)
-                        .build())
-                .summary(SignalMetricMappingResponse.SummaryDto.builder()
-                        .totalMappings(0)
-                        .activeMappings(0)
-                        .hardGateMappings(0)
-                        .totalWeight(BigDecimal.ZERO)
-                        .build())
-                .build();
     }
 
     private Map<String, Object> safeMap(io.r2dbc.postgresql.codec.Json json) {

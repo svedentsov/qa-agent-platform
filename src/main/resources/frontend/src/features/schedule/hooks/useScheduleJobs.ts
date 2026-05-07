@@ -21,6 +21,7 @@ export const useScheduleJobs = () => {
         mutationFn: (id: number) => api.deleteJob(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
             setSelectedJobId(null);
         },
     });
@@ -29,6 +30,8 @@ export const useScheduleJobs = () => {
         mutationFn: (id: number) => api.executeJob(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
         },
     });
 
@@ -56,5 +59,13 @@ export const useJobExecutions = (jobId: number | null) => {
         queryKey: ['scheduleExecutions', jobId],
         queryFn: () => jobId ? api.getJobExecutions(jobId) : Promise.resolve([]),
         enabled: !!jobId,
+    });
+};
+
+export const useScheduleReliabilityLoadDashboard = (window: string) => {
+    return useQuery({
+        queryKey: ['scheduleReliabilityLoadDashboard', window],
+        queryFn: () => api.getReliabilityLoadDashboard({ window, limit: 8 }),
+        refetchInterval: 30_000,
     });
 };

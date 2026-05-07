@@ -4,10 +4,13 @@ import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.JobExecutionResponse;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
+import com.svedentsov.qa.schedule.dto.ScheduledJobHandlerDescriptor;
 import com.svedentsov.qa.schedule.dto.ScheduledJobResponse;
+import com.svedentsov.qa.schedule.dto.ScheduledJobRunResponse;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
+import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
 import com.svedentsov.qa.schedule.model.ScheduleValidationException;
 import com.svedentsov.qa.schedule.service.ScheduleService;
 import jakarta.validation.Valid;
@@ -24,16 +27,32 @@ public class ScheduleController {
 
     private final ScheduleService scheduleService;
     private final JobExecutor jobExecutor;
+    private final JobHandlerRegistry jobHandlerRegistry;
 
-    public ScheduleController(ScheduleService scheduleService, JobExecutor jobExecutor) {
+    public ScheduleController(ScheduleService scheduleService, JobExecutor jobExecutor, JobHandlerRegistry jobHandlerRegistry) {
         this.scheduleService = scheduleService;
         this.jobExecutor = jobExecutor;
+        this.jobHandlerRegistry = jobHandlerRegistry;
     }
 
     @PostMapping
     public Mono<ScheduledJobResponse> createJob(@Valid @RequestBody CreateScheduledJobRequest request) {
         return scheduleService.createJob(request)
                 .map(this::mapToResponse);
+    }
+
+    @PostMapping("/create-and-run")
+    public Mono<ScheduledJobRunResponse> createAndRunJob(@Valid @RequestBody CreateScheduledJobRequest request) {
+        return scheduleService.createAndRunJob(request)
+                .map(result -> new ScheduledJobRunResponse(
+                        mapToResponse(result.job()),
+                        mapToExecutionResponse(result.execution())
+                ));
+    }
+
+    @GetMapping("/handlers")
+    public Flux<ScheduledJobHandlerDescriptor> getHandlers() {
+        return Flux.fromIterable(jobHandlerRegistry.getHandlers());
     }
 
     @PostMapping("/validate")
@@ -128,7 +147,9 @@ public class ScheduleController {
                 job.getRetryCount(),
                 job.getMaxRetries(),
                 job.getTimeoutMs(),
-                job.isEnabled()
+                job.isEnabled(),
+                job.getProjectId(),
+                job.getPipelineName()
         );
     }
 
@@ -141,7 +162,15 @@ public class ScheduleController {
                 execution.getFinishedAt(),
                 execution.getDurationMs(),
                 execution.getErrorMessage(),
-                execution.getResultData()
+                execution.getResultData(),
+                execution.getScheduledAt(),
+                execution.getQueueDelayMs(),
+                execution.getRetryAttempts(),
+                execution.getTimedOut(),
+                execution.getFailureType(),
+                execution.getHandlerClass(),
+                execution.getTriggerSource(),
+                execution.getCost()
         );
     }
 

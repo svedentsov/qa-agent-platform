@@ -9,25 +9,28 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
-/**
- * Skill для извлечения требований из текста документа.
- * <p>
- * Использует LLM для анализа документа и извлечения структурированных требований.
- * Поддерживает различные типы источников: файлы, Knowledge Base, ручной ввод.
- * <p>
- * Рефакторинг:
- * - Использует RequirementPersistenceService для сохранения
- * - Использует JsonExtractorUtil для стабильного парсинга JSON
- * - Сохраняет метрики токенов и времени генерации
- */
 @Slf4j
 @Component
 public class RequirementExtractionSkill extends AbstractSkill<RequirementExtractionSkill.Context> {
 
     public static final String NAME = "requirement-extraction";
     private static final String TEMPLATE_NAME = "requirement-extraction-prompt";
+    private static final int MAX_DOCUMENT_CHARS_PER_LLM_CALL = 12_000;
+    private static final int CHUNK_OVERLAP_CHARS = 800;
+    private static final int MAX_REQUIREMENT_EXTRACTION_OUTPUT_TOKENS = 4096;
 
     private final RequirementPersistenceService persistenceService;
 
@@ -46,209 +49,487 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
 
     @Override
     public String getDescription() {
-        return "Извлекает структурированные требования из текста документа";
+        return "Extracts structured requirements from document text";
     }
 
     @Override
     public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
-        log.info("Начало извлечения требований");
-        log.info("Документ: '{}', projectId: {}, sourceType: {}", context.documentTitle(), context.projectId(), context.sourceType());
-        log.info("Размер содержимого: {} символов", context.documentContent() != null ? context.documentContent().length() : 0);
+        log.info("Starting requirement extraction");
+        log.info("Document: '{}', projectId: {}, sourceType: {}",
+                context.documentTitle(), context.projectId(), context.sourceType());
+        log.info("Content size: {} chars", context.documentContent() != null ? context.documentContent().length() : 0);
 
-        // Подготавливаем параметры для шаблона
+        long startTime = System.currentTimeMillis();
+        List<DocumentChunk> chunks = splitDocumentContent(context.documentContent());
+        if (chunks.size() > 1) {
+            log.info("Document '{}' split into {} fragments for requirement extraction",
+                    context.documentTitle(), chunks.size());
+        }
+
+        return extractRequirementsFromChunks(chunks, context, new ArrayList<>(), 0)
+                .flatMap(results -> saveExtractionResults(results, context, System.currentTimeMillis() - startTime))
+                .onErrorResume(e -> {
+                    log.error("Requirement extraction failed: {}", e.getMessage(), e);
+                    return Mono.just(AgentSkillResult.failure(NAME, "Requirement extraction failed: " + e.getMessage()));
+                });
+    }
+
+    private Mono<List<ChunkExtractionResult>> extractRequirementsFromChunks(
+            List<DocumentChunk> chunks,
+            Context context,
+            List<ChunkExtractionResult> results,
+            int chunkIndex) {
+
+        if (chunkIndex >= chunks.size()) {
+            return Mono.just(results);
+        }
+        if (hasReachedMaxRequirements(results, context)) {
+            log.info("Reached requested maxRequirements={} after processing {} of {} fragments; skipping remaining fragments",
+                    resolveMaxRequirements(context), chunkIndex, chunks.size());
+            return Mono.just(results);
+        }
+
+        DocumentChunk chunk = chunks.get(chunkIndex);
+        return extractRequirementsFromChunk(chunk, context)
+                .flatMap(result -> {
+                    List<ChunkExtractionResult> nextResults = new ArrayList<>(results);
+                    nextResults.add(result);
+                    return extractRequirementsFromChunks(chunks, context, nextResults, chunkIndex + 1);
+                });
+    }
+
+    private Mono<ChunkExtractionResult> extractRequirementsFromChunk(DocumentChunk chunk, Context context) {
+        long chunkStartTime = System.currentTimeMillis();
+        return callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(
+                TEMPLATE_NAME,
+                buildTemplateParams(context, chunk),
+                MAX_REQUIREMENT_EXTRACTION_OUTPUT_TOKENS)
+                .map(response -> {
+                    long durationMs = System.currentTimeMillis() - chunkStartTime;
+                    log.info("LLM response received for fragment {}/{}: inputTokens={}, outputTokens={}, durationMs={}ms",
+                            chunk.index(), chunk.total(), response.promptTokens(), response.completionTokens(), durationMs);
+
+                    try {
+                        ParsedRequirements parsed = parseRequirementsResponse(response.text(), chunk);
+                        List<RequirementPersistenceService.RequirementItem> items = parsed.requirementsData().stream()
+                                .map(this::createRequirementItem)
+                                .filter(Objects::nonNull)
+                                .toList();
+
+                        return new ChunkExtractionResult(
+                                items,
+                                parsed.summary(),
+                                response.promptTokens(),
+                                response.completionTokens(),
+                                durationMs,
+                                null
+                        );
+                    } catch (Exception e) {
+                        log.warn("Skipping fragment {}/{} after invalid LLM response: {}",
+                                chunk.index(), chunk.total(), e.getMessage());
+                        log.debug("Invalid LLM response for fragment {}/{}", chunk.index(), chunk.total(), e);
+                        return new ChunkExtractionResult(
+                                List.of(),
+                                "",
+                                response.promptTokens(),
+                                response.completionTokens(),
+                                durationMs,
+                                e.getMessage()
+                        );
+                    }
+                })
+                .onErrorResume(e -> {
+                    long durationMs = System.currentTimeMillis() - chunkStartTime;
+                    log.warn("Skipping fragment {}/{} after LLM call failure: {}",
+                            chunk.index(), chunk.total(), e.getMessage());
+                    return Mono.just(new ChunkExtractionResult(
+                            List.of(),
+                            "",
+                            0,
+                            0,
+                            durationMs,
+                            e.getMessage()
+                    ));
+                });
+    }
+
+    private Map<String, Object> buildTemplateParams(Context context, DocumentChunk chunk) {
         Map<String, Object> templateParams = new HashMap<>();
-        templateParams.put("documentTitle", context.documentTitle());
-        templateParams.put("documentContent", context.documentContent());
+        templateParams.put("documentTitle", chunk.total() > 1
+                ? context.documentTitle() + " (fragment " + chunk.index() + " of " + chunk.total() + ")"
+                : context.documentTitle());
+        templateParams.put("documentContent", chunk.content());
         templateParams.put("extractionMode", context.extractionMode());
         templateParams.put("modeInstructions", buildModeInstructions(context.extractionMode()));
         templateParams.put("requestedTypes", context.types() == null ? List.of() : context.types());
         templateParams.put("requestedPriority", context.priority());
         templateParams.put("requestedMaxRequirements", context.maxRequirements());
-
-        long startTime = System.currentTimeMillis();
-
-        log.info("Вызов LLM для анализа документа...");
-
-        return callLlmWithTemplateForJsonWithTokenUsageCircuitBreaker(TEMPLATE_NAME, templateParams)
-                .flatMap(response -> {
-                    long durationMs = System.currentTimeMillis() - startTime;
-                    log.info("LLM ответ получен: inputTokens={}, outputTokens={}, durationMs={}ms", response.promptTokens(), response.completionTokens(), durationMs);
-                    return parseAndSaveRequirements(response.text(), context, response.promptTokens(), response.completionTokens(), durationMs);
-                })
-                .onErrorResume(e -> {
-                    log.error("Ошибка при извлечении требований: {}", e.getMessage(), e);
-                    return Mono.just(AgentSkillResult.failure(NAME, "Ошибка извлечения: " + e.getMessage()));
-                });
+        return templateParams;
     }
 
-    /**
-     * Парсит ответ LLM и сохраняет требования.
-     */
-    private Mono<AgentSkillResult> parseAndSaveRequirements(
-            String jsonResponse,
-            Context context,
-            long inputTokens,
-            long outputTokens,
-            long durationMs) {
-
-        log.info("Парсинг ответа LLM...");
-        log.debug("JSON ответ (первые 1000 символов): {}",
+    private ParsedRequirements parseRequirementsResponse(String jsonResponse, DocumentChunk chunk) {
+        log.info("Parsing LLM response for fragment {}/{}", chunk.index(), chunk.total());
+        log.debug("JSON response first 1000 chars: {}",
                 jsonResponse != null && jsonResponse.length() > 1000
                         ? jsonResponse.substring(0, 1000) + "..."
                         : jsonResponse);
 
-        try {
-            // Используем JsonExtractorUtil для стабильного извлечения JSON
-            String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            if (cleanedJson.isEmpty()) {
-                log.warn("Не удалось извлечь JSON из ответа LLM");
-                return Mono.just(AgentSkillResult.failure(NAME, "Не удалось извлечь JSON из ответа"));
-            }
-
-            log.debug("Очищенный JSON (первые 1000 символов): {}",
+        String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
+        Map<String, Object> result = Map.of();
+        if (!cleanedJson.isEmpty()) {
+            log.debug("Cleaned JSON first 1000 chars: {}",
                     cleanedJson.length() > 1000 ? cleanedJson.substring(0, 1000) + "..." : cleanedJson);
+            result = jsonExtractorUtil.parseToMap(cleanedJson);
+            log.debug("Parsed result keys={}", result.keySet());
 
-            // Парсим JSON через JsonExtractorUtil
-            Map<String, Object> result = jsonExtractorUtil.parseToMap(cleanedJson);
-            log.debug("Распарсенный результат: keys={}", result.keySet());
-
-            // Проверяем, не вернул ли LLM ошибку вместо требований
             if (result.containsKey("error")) {
-                String errorMessage = String.valueOf(result.get("error"));
-                log.warn("LLM вернул ошибку вместо требований: {}", errorMessage);
-                return Mono.just(AgentSkillResult.failure(NAME,
-                        "LLM не смог извлечь требования: " + errorMessage));
+                throw new IllegalArgumentException("LLM could not extract requirements for fragment "
+                        + chunk.index() + ": " + result.get("error"));
             }
-
-            // Извлекаем список требований (поддерживаем разные ключи)
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> requirementsData = extractRequirementsList(result);
-
-            // Извлекаем summary
-            String summary = extractSummary(result);
-
-            log.info("Найдено {} потенциальных требований", requirementsData.size());
-
-            if (requirementsData.isEmpty()) {
-                log.info("Требования не найдены в документе");
-                return Mono.just(AgentSkillResult.success(NAME, Map.of(
-                        "extractedCount", 0,
-                        "requirementIds", List.of(),
-                        "summary", summary
-                )));
+            if (result.containsKey("requirements") || result.containsKey("data")) {
+                List<Map<String, Object>> requirementsData = extractRequirementsList(result);
+                String summary = extractSummary(result);
+                log.info("Found {} candidate requirements in fragment {}/{}",
+                        requirementsData.size(), chunk.index(), chunk.total());
+                return new ParsedRequirements(requirementsData, summary);
             }
-
-            Set<String> allowedTypes = normalizeTypes(context.types());
-            String forcedPriority = normalizePriority(context.priority());
-            int maxRequirements = context.maxRequirements() != null && context.maxRequirements() > 0
-                    ? context.maxRequirements()
-                    : Integer.MAX_VALUE;
-
-            // Преобразуем в RequirementItem с валидацией и применяем пользовательские параметры
-            List<RequirementPersistenceService.RequirementItem> items = requirementsData.stream()
-                    .map(this::createRequirementItem)
-                    .filter(Objects::nonNull)
-                    .filter(item -> allowedTypes.isEmpty() || allowedTypes.contains(normalizeType(item.type())))
-                    .map(item -> applyPriority(item, forcedPriority))
-                    .limit(maxRequirements)
-                    .toList();
-
-            log.info("Создано {} валидных требований для сохранения", items.size());
-
-            // Логируем каждое требование
-            for (int i = 0; i < items.size(); i++) {
-                RequirementPersistenceService.RequirementItem item = items.get(i);
-                log.info("Требование #{}: '{}' (тип: {}, приоритет: {})",
-                        i + 1, item.title(), item.type(), item.priority());
+            if (isRequirementObject(result)) {
+                List<Map<String, Object>> requirementsData = extractRequirementObjectsFromPartialResponse(jsonResponse);
+                if (!requirementsData.isEmpty()) {
+                    log.warn("Recovered {} complete requirement objects from partial LLM response for fragment {}/{}",
+                            requirementsData.size(), chunk.index(), chunk.total());
+                    log.info("Found {} candidate requirements in fragment {}/{}",
+                            requirementsData.size(), chunk.index(), chunk.total());
+                    return new ParsedRequirements(
+                            requirementsData,
+                            "Extraction completed from a partially valid LLM response"
+                    );
+                }
+                log.warn("LLM response for fragment {}/{} was reduced to a single requirement object; salvaging it",
+                        chunk.index(), chunk.total());
+                return new ParsedRequirements(
+                        List.of(result),
+                        "Extraction completed from a partial LLM response"
+                );
             }
-
-            // Сохраняем через PersistenceService с дедупликацией
-            log.info("Сохранение требований в базу данных...");
-            return persistenceService.saveRequirementsWithDeduplication(
-                    items,
-                    context.projectId(),
-                    context.sourceId(),
-                    context.sourceType(),
-                    context.sourceReference(),
-                    "requirement-extraction-skill",
-                    inputTokens,
-                    outputTokens,
-                    durationMs,
-                    new HashSet<>()
-            ).map(savedRequirements -> {
-                List<String> savedIds = savedRequirements.stream()
-                        .map(r -> r.getId().toString())
-                        .toList();
-
-                log.info("Извлечение завершено. Успешно сохранено {} требований", savedRequirements.size());
-
-                return AgentSkillResult.success(NAME, Map.of(
-                        "extractedCount", savedRequirements.size(),
-                        "requirementIds", savedIds,
-                        "summary", summary,
-                        "inputTokens", inputTokens,
-                        "outputTokens", outputTokens,
-                        "durationMs", durationMs
-                ));
-            });
-
-        } catch (Exception e) {
-            log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
-            return Mono.just(AgentSkillResult.failure(NAME, "Ошибка парсинга: " + e.getMessage()));
         }
+
+        List<Map<String, Object>> requirementsData = extractRequirementObjectsFromPartialResponse(jsonResponse);
+        String summary = requirementsData.isEmpty()
+                ? ""
+                : "Extraction completed from a partially valid LLM response";
+        if (requirementsData.isEmpty()) {
+            if (cleanedJson.isEmpty()) {
+                throw new IllegalArgumentException("LLM response does not contain valid JSON for fragment " + chunk.index());
+            }
+            throw new IllegalArgumentException("Unsupported LLM JSON schema for fragment "
+                    + chunk.index() + ". Expected 'requirements' array, got keys: " + result.keySet());
+        }
+
+        log.warn("Recovered {} complete requirement objects from partial LLM response for fragment {}/{}",
+                requirementsData.size(), chunk.index(), chunk.total());
+        log.info("Found {} candidate requirements in fragment {}/{}",
+                requirementsData.size(), chunk.index(), chunk.total());
+        return new ParsedRequirements(requirementsData, summary);
     }
 
-    /**
-     * Извлекает список требований из результата, поддерживая разные ключи.
-     */
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> extractRequirementsList(Map<String, Object> result) {
-        Object requirements = result.get("requirements");
-        if (requirements instanceof List<?> list) {
-            return (List<Map<String, Object>>) list;
+    private List<Map<String, Object>> extractRequirementObjectsFromPartialResponse(String jsonResponse) {
+        if (jsonResponse == null || jsonResponse.isBlank()) {
+            return List.of();
         }
 
-        // Fallback на ключ "data"
-        Object data = result.get("data");
-        if (data instanceof List<?> list) {
-            return (List<Map<String, Object>>) list;
+        for (String key : List.of("requirements", "data")) {
+            int arrayStart = findArrayStartForKey(jsonResponse, key);
+            if (arrayStart < 0) {
+                continue;
+            }
+
+            String arrayJson = extractBalancedJsonArray(jsonResponse, arrayStart);
+            if (!arrayJson.isEmpty()) {
+                List<Map<String, Object>> parsed = jsonExtractorUtil.parseToList(arrayJson);
+                if (!parsed.isEmpty()) {
+                    return parsed;
+                }
+            }
+
+            List<Map<String, Object>> salvaged = extractCompleteObjectsFromArray(jsonResponse, arrayStart);
+            if (!salvaged.isEmpty()) {
+                return salvaged;
+            }
         }
 
         return List.of();
     }
 
-    /**
-     * Извлекает summary из результата.
-     */
+    private int findArrayStartForKey(String text, String key) {
+        Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\\[");
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.end() - 1 : -1;
+    }
+
+    private String extractBalancedJsonArray(String text, int start) {
+        return extractBalancedJson(text, start, '[', ']');
+    }
+
+    private String extractBalancedJsonObject(String text, int start) {
+        return extractBalancedJson(text, start, '{', '}');
+    }
+
+    private String extractBalancedJson(String text, int start, char open, char close) {
+        if (start < 0 || start >= text.length() || text.charAt(start) != open) {
+            return "";
+        }
+
+        int balance = 0;
+        boolean inString = false;
+        boolean escaping = false;
+        for (int i = start; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (escaping) {
+                    escaping = false;
+                } else if (c == '\\') {
+                    escaping = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+
+            if (c == '"') {
+                inString = true;
+            } else if (c == open) {
+                balance++;
+            } else if (c == close) {
+                balance--;
+                if (balance == 0) {
+                    return text.substring(start, i + 1).trim();
+                }
+            }
+        }
+        return "";
+    }
+
+    private List<Map<String, Object>> extractCompleteObjectsFromArray(String text, int arrayStart) {
+        List<Map<String, Object>> objects = new ArrayList<>();
+        boolean inString = false;
+        boolean escaping = false;
+
+        for (int i = arrayStart + 1; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (escaping) {
+                    escaping = false;
+                } else if (c == '\\') {
+                    escaping = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+
+            if (c == '"') {
+                inString = true;
+                continue;
+            }
+            if (c == ']') {
+                break;
+            }
+            if (c != '{') {
+                continue;
+            }
+
+            String objectJson = extractBalancedJsonObject(text, i);
+            if (objectJson.isEmpty()) {
+                break;
+            }
+            Map<String, Object> item = jsonExtractorUtil.parseToMap(objectJson);
+            if (isRequirementObject(item)) {
+                objects.add(item);
+            }
+            i += objectJson.length() - 1;
+        }
+
+        return objects;
+    }
+
+    private boolean isRequirementObject(Map<String, Object> result) {
+        return result != null
+                && result.containsKey("title")
+                && (result.containsKey("description")
+                || result.containsKey("type")
+                || result.containsKey("sourceSnippet")
+                || result.containsKey("source_snippet"));
+    }
+
+    private Mono<AgentSkillResult> saveExtractionResults(
+            List<ChunkExtractionResult> results,
+            Context context,
+            long totalDurationMs) {
+
+        long inputTokens = results.stream().mapToLong(ChunkExtractionResult::inputTokens).sum();
+        long outputTokens = results.stream().mapToLong(ChunkExtractionResult::outputTokens).sum();
+        long llmDurationMs = results.stream().mapToLong(ChunkExtractionResult::durationMs).sum();
+        String summary = buildSummary(results);
+        List<String> fragmentErrors = results.stream()
+                .map(ChunkExtractionResult::error)
+                .filter(Objects::nonNull)
+                .filter(error -> !error.isBlank())
+                .toList();
+
+        List<RequirementPersistenceService.RequirementItem> items = prepareRequirementItems(results, context);
+
+        log.info("Prepared {} valid requirements for saving", items.size());
+        if (items.isEmpty()) {
+            if (!fragmentErrors.isEmpty()) {
+                return Mono.just(AgentSkillResult.failure(NAME,
+                        "Requirement extraction failed: no valid requirements extracted. First fragment error: "
+                                + fragmentErrors.get(0)));
+            }
+            return Mono.just(AgentSkillResult.success(NAME, buildResultDetails(
+                    0,
+                    List.of(),
+                    summary,
+                    inputTokens,
+                    outputTokens,
+                    totalDurationMs,
+                    llmDurationMs,
+                    fragmentErrors
+            )));
+        }
+
+        for (int i = 0; i < items.size(); i++) {
+            RequirementPersistenceService.RequirementItem item = items.get(i);
+            log.info("Requirement #{}: '{}' (type: {}, priority: {})",
+                    i + 1, item.title(), item.type(), item.priority());
+        }
+
+        return persistenceService.saveRequirementsWithDeduplication(
+                items,
+                context.projectId(),
+                context.sourceId(),
+                context.sourceType(),
+                context.sourceReference(),
+                "requirement-extraction-skill",
+                inputTokens,
+                outputTokens,
+                totalDurationMs,
+                new HashSet<>()
+        ).map(savedRequirements -> {
+            List<String> savedIds = savedRequirements.stream()
+                    .map(r -> r.getId().toString())
+                    .toList();
+
+            log.info("Requirement extraction completed. Saved {} requirements", savedRequirements.size());
+            return AgentSkillResult.success(NAME, buildResultDetails(
+                    savedRequirements.size(),
+                    savedIds,
+                    summary,
+                    inputTokens,
+                    outputTokens,
+                    totalDurationMs,
+                    llmDurationMs,
+                    fragmentErrors
+            ));
+        });
+    }
+
+    private Map<String, Object> buildResultDetails(
+            int extractedCount,
+            List<String> requirementIds,
+            String summary,
+            long inputTokens,
+            long outputTokens,
+            long durationMs,
+            long llmDurationMs,
+            List<String> fragmentErrors) {
+
+        Map<String, Object> details = new HashMap<>();
+        details.put("extractedCount", extractedCount);
+        details.put("requirementIds", requirementIds);
+        details.put("summary", summary);
+        details.put("inputTokens", inputTokens);
+        details.put("outputTokens", outputTokens);
+        details.put("durationMs", durationMs);
+        details.put("llmDurationMs", llmDurationMs);
+        if (fragmentErrors != null && !fragmentErrors.isEmpty()) {
+            details.put("skippedFragments", fragmentErrors.size());
+            details.put("fragmentErrors", fragmentErrors);
+        }
+        return details;
+    }
+
+    private List<RequirementPersistenceService.RequirementItem> prepareRequirementItems(
+            List<ChunkExtractionResult> results,
+            Context context) {
+
+        Set<String> allowedTypes = normalizeTypes(context.types());
+        String defaultType = allowedTypes.size() == 1 ? allowedTypes.iterator().next() : null;
+        String forcedPriority = normalizePriority(context.priority());
+        int maxRequirements = resolveMaxRequirements(context);
+
+        return results.stream()
+                .flatMap(result -> result.items().stream())
+                .map(item -> applyDefaultType(item, defaultType))
+                .filter(item -> allowedTypes.isEmpty() || allowedTypes.contains(normalizeType(item.type())))
+                .map(item -> applyPriority(item, forcedPriority))
+                .limit(maxRequirements)
+                .toList();
+    }
+
+    private boolean hasReachedMaxRequirements(List<ChunkExtractionResult> results, Context context) {
+        int maxRequirements = resolveMaxRequirements(context);
+        return maxRequirements != Integer.MAX_VALUE
+                && prepareRequirementItems(results, context).size() >= maxRequirements;
+    }
+
+    private int resolveMaxRequirements(Context context) {
+        return context.maxRequirements() != null && context.maxRequirements() > 0
+                ? context.maxRequirements()
+                : Integer.MAX_VALUE;
+    }
+
+    private List<Map<String, Object>> extractRequirementsList(Map<String, Object> result) {
+        Object requirements = result.containsKey("requirements") ? result.get("requirements") : result.get("data");
+        if (requirements == null) {
+            return List.of();
+        }
+        if (!(requirements instanceof List<?> list)) {
+            throw new IllegalArgumentException("LLM field 'requirements' must be an array");
+        }
+
+        List<Map<String, Object>> mapped = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> rawMap) {
+                Map<String, Object> requirement = new HashMap<>();
+                rawMap.forEach((key, value) -> requirement.put(String.valueOf(key), value));
+                mapped.add(requirement);
+            } else {
+                log.warn("Skipping non-object requirement item: {}", item);
+            }
+        }
+        return mapped;
+    }
+
     private String extractSummary(Map<String, Object> result) {
         Object summaryObj = result.get("summary");
         if (summaryObj instanceof String str) {
             return str;
         }
-        if (summaryObj instanceof Map) {
-            return "Извлечение завершено";
-        }
         if (summaryObj == null) {
-            return "Извлечение завершено";
+            return "Extraction completed";
         }
         return String.valueOf(summaryObj);
     }
 
-    /**
-     * Создаёт RequirementItem из данных LLM.
-     */
     private RequirementPersistenceService.RequirementItem createRequirementItem(Map<String, Object> data) {
         try {
-            // Поддерживаем разные форматы ключей для title
-            // Приоритет: title > name > key > id > requirement > requirementText
-            // name добавлен как fallback, т.к. некоторые LLM возвращают его вместо title
             String title = extractField(data, "title", "name", "key", "id", "requirement", "requirementText");
             if (title == null || title.isBlank()) {
-                log.warn("Требование без title пропущено: {}", data);
+                log.warn("Requirement without title skipped: {}", data);
                 return null;
             }
 
-            // Description: если нет, используем title
             String description = extractField(data, "description");
             if (description == null || description.isBlank()) {
                 description = title;
@@ -257,10 +538,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             String type = extractField(data, "type", "category");
             String priority = extractField(data, "priority");
             Object confidence = data.get("confidence");
-            String sourceSnippet = extractField(data, "sourceSnippet");
-
-            log.debug("Создание требования: title='{}', type={}, priority={}",
-                    title, type, priority);
+            String sourceSnippet = extractField(data, "sourceSnippet", "source_snippet", "snippet");
 
             return RequirementPersistenceService.RequirementItem.full(
                     title, description, type, priority,
@@ -269,14 +547,11 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             );
 
         } catch (Exception e) {
-            log.warn("Ошибка создания требования из данных {}: {}", data, e.getMessage());
+            log.warn("Could not create requirement from data {}: {}", data, e.getMessage());
             return null;
         }
     }
 
-    /**
-     * Извлекает поле из Map с поддержкой нескольких ключей.
-     */
     private String extractField(Map<String, Object> data, String... keys) {
         for (String key : keys) {
             Object value = data.get(key);
@@ -287,49 +562,31 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         return null;
     }
 
-    /**
-     * Преобразует confidence в числовое значение.
-     * Поддерживает:
-     * - Number (Float, Double, Integer и т.д.)
-     * - String с числом ("0.85", "85")
-     * - String с уровнем ("High", "Medium", "Low")
-     */
     private float parseConfidence(Object confidence) {
         if (confidence == null) {
             return 0.7f;
         }
-
-        // Если это число
         if (confidence instanceof Number num) {
-            return num.floatValue();
+            float value = num.floatValue();
+            return value > 1.0f ? value / 100.0f : value;
         }
-
-        // Если это строка
         if (confidence instanceof String str) {
-            String normalized = str.trim().toLowerCase();
-
-            // Проверяем текстовые уровни
+            String normalized = str.trim().toLowerCase(Locale.ROOT);
             return switch (normalized) {
-                case "high", "высокий", "высокая" -> 0.9f;
-                case "medium", "средний", "средняя" -> 0.7f;
-                case "low", "низкий", "низкая" -> 0.5f;
+                case "high" -> 0.9f;
+                case "medium" -> 0.7f;
+                case "low" -> 0.5f;
                 default -> {
-                    // Пробуем распарсить как число
                     try {
                         float value = Float.parseFloat(normalized);
-                        // Если значение > 1, считаем что это проценты (85 -> 0.85)
-                        if (value > 1.0f) {
-                            yield value / 100.0f;
-                        }
-                        yield value;
+                        yield value > 1.0f ? value / 100.0f : value;
                     } catch (NumberFormatException e) {
-                        log.debug("Не удалось распарсить confidence '{}', используем значение по умолчанию", str);
+                        log.debug("Could not parse confidence '{}', using default", str);
                         yield 0.7f;
                     }
                 }
             };
         }
-
         return 0.7f;
     }
 
@@ -337,18 +594,11 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         String mode = extractionMode != null ? extractionMode.toUpperCase(Locale.ROOT) : "BALANCED";
         return switch (mode) {
             case "STRICT" ->
-                    "РЕЖИМ STRICT: извлекай только явно сформулированные требования. " +
-                    "Не выводи подразумеваемые требования. " +
-                    "Объединяй похожие формулировки в одно атомарное требование. " +
-                    "Используй confidence преимущественно 0.85-1.0.";
+                    "STRICT mode: extract only explicitly stated, testable requirements. Do not infer implicit requirements. Merge equivalent statements. Prefer confidence 0.85-1.0.";
             case "MAX_COVERAGE" ->
-                    "РЕЖИМ MAX_COVERAGE: извлекай как явные, так и обоснованно подразумеваемые требования. " +
-                    "Сохраняй полноту покрытия, но не создавай явные дубликаты. " +
-                    "Для менее явных требований используй confidence 0.55-0.8 и отмечай sourceSnippet.";
+                    "MAX_COVERAGE mode: extract explicit and well-supported implicit requirements. Keep coverage broad, avoid duplicates, and mark weaker evidence with confidence 0.55-0.8.";
             default ->
-                    "РЕЖИМ BALANCED: соблюдай баланс полноты и точности. " +
-                    "Извлекай явные требования и только ключевые подразумеваемые, если они хорошо обоснованы. " +
-                    "Избегай шумовых и дублирующих формулировок.";
+                    "BALANCED mode: balance completeness and precision. Extract explicit requirements and only key implicit requirements when well-supported. Avoid noisy or duplicate statements.";
         };
     }
 
@@ -360,7 +610,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                 .filter(Objects::nonNull)
                 .map(this::normalizeType)
                 .filter(s -> !s.isBlank())
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
     }
 
     private String normalizeType(String type) {
@@ -373,6 +623,22 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         }
         String value = priority.trim().toUpperCase(Locale.ROOT);
         return "AUTO".equals(value) ? null : value;
+    }
+
+    private RequirementPersistenceService.RequirementItem applyDefaultType(
+            RequirementPersistenceService.RequirementItem item,
+            String defaultType) {
+        if (defaultType == null || (item.type() != null && !item.type().isBlank())) {
+            return item;
+        }
+        return RequirementPersistenceService.RequirementItem.full(
+                item.title(),
+                item.description(),
+                defaultType,
+                item.priority(),
+                parseConfidence(item.confidence()),
+                item.sourceSnippet()
+        );
     }
 
     private RequirementPersistenceService.RequirementItem applyPriority(
@@ -391,7 +657,86 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         );
     }
 
-    // ==================== Context ====================
+    private String buildSummary(List<ChunkExtractionResult> results) {
+        if (results == null || results.isEmpty()) {
+            return "Extraction completed";
+        }
+        String summaries = results.stream()
+                .map(ChunkExtractionResult::summary)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(summary -> !summary.isBlank())
+                .distinct()
+                .limit(5)
+                .collect(Collectors.joining(" "));
+        if (results.size() == 1) {
+            return summaries.isBlank() ? "Extraction completed" : summaries;
+        }
+        int extracted = results.stream().mapToInt(result -> result.items().size()).sum();
+        return "Extraction completed: processed " + results.size() + " fragments, found "
+                + extracted + " candidate requirements. " + summaries;
+    }
+
+    private List<DocumentChunk> splitDocumentContent(String content) {
+        String safeContent = content == null ? "" : content;
+        if (safeContent.length() <= MAX_DOCUMENT_CHARS_PER_LLM_CALL) {
+            return List.of(new DocumentChunk(safeContent, 1, 1));
+        }
+
+        List<String> rawChunks = new ArrayList<>();
+        int start = 0;
+        while (start < safeContent.length()) {
+            int hardEnd = Math.min(start + MAX_DOCUMENT_CHARS_PER_LLM_CALL, safeContent.length());
+            int end = chooseChunkEnd(safeContent, start, hardEnd);
+            rawChunks.add(safeContent.substring(start, end).trim());
+            if (end >= safeContent.length()) {
+                break;
+            }
+            start = Math.max(end - CHUNK_OVERLAP_CHARS, start + 1);
+        }
+
+        List<DocumentChunk> chunks = new ArrayList<>();
+        for (int i = 0; i < rawChunks.size(); i++) {
+            chunks.add(new DocumentChunk(rawChunks.get(i), i + 1, rawChunks.size()));
+        }
+        return chunks;
+    }
+
+    private int chooseChunkEnd(String content, int start, int hardEnd) {
+        if (hardEnd >= content.length()) {
+            return hardEnd;
+        }
+        int minEnd = start + (MAX_DOCUMENT_CHARS_PER_LLM_CALL / 2);
+        int paragraphEnd = content.lastIndexOf("\n\n", hardEnd);
+        if (paragraphEnd > minEnd) {
+            return paragraphEnd + 2;
+        }
+        int lineEnd = content.lastIndexOf('\n', hardEnd);
+        if (lineEnd > minEnd) {
+            return lineEnd + 1;
+        }
+        int sentenceEnd = content.lastIndexOf(". ", hardEnd);
+        if (sentenceEnd > minEnd) {
+            return sentenceEnd + 2;
+        }
+        return hardEnd;
+    }
+
+    private record DocumentChunk(String content, int index, int total) {
+    }
+
+    private record ParsedRequirements(List<Map<String, Object>> requirementsData, String summary) {
+    }
+
+    private record ChunkExtractionResult(
+            List<RequirementPersistenceService.RequirementItem> items,
+            String summary,
+            long inputTokens,
+            long outputTokens,
+            long durationMs,
+            String error
+    ) {
+    }
 
     public record Context(
             UUID projectId,
@@ -413,7 +758,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             String documentTitle = (String) map.getOrDefault("documentTitle", "Untitled Document");
             String documentContent = (String) map.getOrDefault("documentContent", "");
             String sourceTypeStr = (String) map.getOrDefault("sourceType", "MANUAL");
-            Requirement.SourceType sourceType = Requirement.SourceType.valueOf(sourceTypeStr.toUpperCase());
+            Requirement.SourceType sourceType = Requirement.SourceType.valueOf(sourceTypeStr.toUpperCase(Locale.ROOT));
             UUID sourceId = map.containsKey("sourceId")
                     ? UUID.fromString((String) map.get("sourceId"))
                     : null;

@@ -27,6 +27,10 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
 
     public static final String NAME = "test-case-draft";
     private static final String TEMPLATE_NAME = "test-case-draft";
+    private static final int MAX_REQUIREMENTS_CHARS = 16_000;
+    private static final int REQUIREMENTS_HEAD_CHARS = 6_000;
+    private static final int REQUIREMENTS_SIGNAL_CHARS = 4_000;
+    private static final int REQUIREMENTS_TAIL_CHARS = 6_000;
 
     private final UnifiedLlmClient llmClient;
     private final JsonExtractorUtil jsonExtractorUtil;
@@ -68,8 +72,13 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         int adaptiveTargetCount = calculateAdaptiveTargetCount(context.requirements(), maxCount);
         log.info("Test types: {}, maxCount: {}, adaptiveTargetCount: {}, priority: {}", context.testTypes(), maxCount, adaptiveTargetCount, context.priority());
 
+        String preparedRequirements = prepareRequirementsForPrompt(context.requirements());
+        log.info("Prepared requirements length for LLM: {} (original: {})",
+                preparedRequirements != null ? preparedRequirements.length() : "null",
+                context.requirements() != null ? context.requirements().length() : "null");
+
         Map<String, Object> templateParams = new HashMap<>();
-        templateParams.put("requirements", context.requirements());
+        templateParams.put("requirements", preparedRequirements);
 
         if (context.additionalContext() != null && !context.additionalContext().isEmpty()) {
             templateParams.put("additionalContext", context.additionalContext());
@@ -78,7 +87,9 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         if (context.testTypes() != null && !context.testTypes().isEmpty()) {
             templateParams.put("testTypes", context.testTypes());
         }
-        templateParams.put("count", adaptiveTargetCount);
+        templateParams.put("count", maxCount);
+        templateParams.put("maxCount", maxCount);
+        templateParams.put("suggestedCount", adaptiveTargetCount);
         if (context.priority() != null && !context.priority().isBlank()) {
             templateParams.put("priority", context.priority());
         }
@@ -91,8 +102,16 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                 .flatMap(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
                     List<TestCasePersistenceService.DraftItem> draftItems = parseDraftResponse(response.text());
+                    if (draftItems.isEmpty()) {
+                        return Mono.error(new IllegalStateException(
+                                "LLM response does not contain any valid draftItems"));
+                    }
 
                     List<TestCasePersistenceService.DraftItem> filteredItems = filterDraftItems(draftItems, context);
+                    if (filteredItems.isEmpty()) {
+                        return Mono.error(new IllegalStateException(
+                                "LLM generated draftItems, but all items were filtered out by requested test types"));
+                    }
 
                     log.info("LLM call completed: inputTokens={}, outputTokens={}, totalTokens={}, durationMs={}, filtered={}/{}",
                             response.promptTokens(), response.completionTokens(), response.totalTokens(), durationMs,
@@ -185,6 +204,67 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         return signals;
     }
 
+    private String prepareRequirementsForPrompt(String requirements) {
+        if (requirements == null || requirements.length() <= MAX_REQUIREMENTS_CHARS) {
+            return requirements;
+        }
+
+        String head = requirements.substring(0, Math.min(REQUIREMENTS_HEAD_CHARS, requirements.length()));
+        String tail = requirements.substring(Math.max(0, requirements.length() - REQUIREMENTS_TAIL_CHARS));
+        String signalLines = collectSignalLines(requirements);
+
+        return """
+                [DOCUMENT TRUNCATED FOR LLM INPUT]
+                The original source is too large, so this prompt keeps the beginning, key requirement lines, and the end.
+                Generate tests only from the material below.
+
+                [BEGINNING]
+                %s
+
+                [KEY LINES]
+                %s
+
+                [ENDING]
+                %s
+                """.formatted(head, signalLines, tail);
+    }
+
+    private String collectSignalLines(String requirements) {
+        StringBuilder result = new StringBuilder();
+        for (String line : requirements.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || !isSignalLine(trimmed)) {
+                continue;
+            }
+            if (result.length() + trimmed.length() + 1 > REQUIREMENTS_SIGNAL_CHARS) {
+                break;
+            }
+            result.append(trimmed).append('\n');
+        }
+        return result.isEmpty() ? "[No additional key lines selected]" : result.toString().trim();
+    }
+
+    private boolean isSignalLine(String line) {
+        String lower = line.toLowerCase(Locale.ROOT);
+        return lower.startsWith("#")
+                || lower.startsWith("-")
+                || lower.matches("^\\d+[\\.)].*")
+                || lower.contains("сценар")
+                || lower.contains("услов")
+                || lower.contains("триггер")
+                || lower.contains("workflow")
+                || lower.contains("rollback")
+                || lower.contains("roll back")
+                || lower.contains("api")
+                || lower.contains("event")
+                || lower.contains("status")
+                || lower.contains("topic")
+                || lower.contains("endpoint")
+                || lower.contains("positive")
+                || lower.contains("negative")
+                || lower.contains("edge");
+    }
+
     @SuppressWarnings("unchecked")
     private List<TestCasePersistenceService.DraftItem> parseDraftResponse(String jsonResponse) {
         try {
@@ -207,6 +287,19 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                 items = result.get("checklist");
                 if (items != null) {
                     log.debug("Ключ 'draftItems' не найден, используем 'checklist'");
+                }
+            }
+
+            if (items == null) {
+                items = result.get("test_cases");
+                if (items != null) {
+                    log.debug("Key 'draftItems' was not found, using 'test_cases'");
+                }
+            }
+            if (items == null) {
+                items = result.get("testCases");
+                if (items != null) {
+                    log.debug("Key 'draftItems' was not found, using 'testCases'");
                 }
             }
 

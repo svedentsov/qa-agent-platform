@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -34,6 +35,7 @@ public class DefaultVectorSearchService implements VectorSearchService {
     private final ObjectMapper objectMapper;
 
     private static final int MAX_PARALLEL_EMBEDDINGS = 4;
+    private static final Pattern SAFE_METADATA_KEY = Pattern.compile("[A-Za-z0-9_.-]+");
 
     private record RawSearchResult(String id, String content, String metadataJson, Double distance) {
     }
@@ -93,24 +95,61 @@ public class DefaultVectorSearchService implements VectorSearchService {
         });
     }
 
-    private String buildSecureCriteria(Filter.Expression expression, Map<String, Object> params) {
-        String paramName = "p" + params.size();
+    String buildSecureCriteria(Filter.Expression expression, Map<String, Object> params) {
         return switch (expression.type()) {
             case AND -> "(" + buildSecureCriteria((Filter.Expression) expression.left(), params) + " AND " +
                     buildSecureCriteria((Filter.Expression) expression.right(), params) + ")";
             case OR -> "(" + buildSecureCriteria((Filter.Expression) expression.left(), params) + " OR " +
                     buildSecureCriteria((Filter.Expression) expression.right(), params) + ")";
             case EQ -> {
-                params.put(paramName, ((Filter.Value) expression.right()).value());
-                yield "metadata ->> '" + ((Filter.Key) expression.left()).key() + "' = :" + paramName;
+                String paramName = nextParamName(params);
+                params.put(paramName, normalizeForJsonTextComparison(((Filter.Value) expression.right()).value()));
+                yield metadataTextExpression(((Filter.Key) expression.left()).key()) + " = :" + paramName;
             }
             case IN -> {
                 List<?> values = (List<?>) ((Filter.Value) expression.right()).value();
-                params.put(paramName, values.stream().map(Object::toString).toArray(String[]::new));
-                yield "metadata ->> '" + ((Filter.Key) expression.left()).key() + "' = ANY(:" + paramName + ")";
+                yield buildMetadataInCriteria(((Filter.Key) expression.left()).key(), values, params);
             }
             default -> "1=1";
         };
+    }
+
+    private String buildMetadataInCriteria(String key, List<?> values, Map<String, Object> params) {
+        validateMetadataKey(key);
+        if (values == null || values.isEmpty()) {
+            return "1=0";
+        }
+
+        List<String> predicates = values.stream()
+                .map(value -> {
+                    String paramName = nextParamName(params);
+                    params.put(paramName, normalizeForJsonTextComparison(value));
+                    if ("allowed_roles".equals(key)) {
+                        return "jsonb_exists(metadata -> 'allowed_roles', :" + paramName + ")";
+                    }
+                    return metadataTextExpression(key) + " = :" + paramName;
+                })
+                .toList();
+        return "(" + String.join(" OR ", predicates) + ")";
+    }
+
+    private String metadataTextExpression(String key) {
+        validateMetadataKey(key);
+        return "metadata ->> '" + key + "'";
+    }
+
+    private void validateMetadataKey(String key) {
+        if (key == null || !SAFE_METADATA_KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("Unsafe metadata filter key: " + key);
+        }
+    }
+
+    private String nextParamName(Map<String, Object> params) {
+        return "p" + params.size();
+    }
+
+    private String normalizeForJsonTextComparison(Object value) {
+        return String.valueOf(value);
     }
 
     private RawSearchResult mapRow(Map<String, Object> row) {

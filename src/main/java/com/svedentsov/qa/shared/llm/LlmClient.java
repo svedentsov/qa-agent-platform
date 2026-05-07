@@ -113,6 +113,15 @@ public class LlmClient {
      * Выполняет LLM запрос и возвращает ответ с информацией о токенах.
      */
     public Mono<TokenUsageResult> callChatWithTokenUsage(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt) {
+        return callChatWithTokenUsage(prompt, capability, isJson, applySystemPrompt, null);
+    }
+
+    public Mono<TokenUsageResult> callChatWithTokenUsage(
+            Prompt prompt,
+            ModelCapability capability,
+            boolean isJson,
+            boolean applySystemPrompt,
+            Integer maxOutputTokens) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
@@ -124,6 +133,9 @@ public class LlmClient {
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaOptions options = buildOptions(modelName, isJson);
+                    if (maxOutputTokens != null && maxOutputTokens > 0) {
+                        options.setNumPredict(maxOutputTokens);
+                    }
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
                             .map(chatResponse -> {

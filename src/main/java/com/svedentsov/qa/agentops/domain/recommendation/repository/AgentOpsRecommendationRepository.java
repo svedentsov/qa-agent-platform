@@ -36,6 +36,18 @@ public interface AgentOpsRecommendationRepository extends ReactiveCrudRepository
             SELECT *
             FROM agentops_recommendations
             WHERE (:projectId IS NULL OR project_id = :projectId)
+              AND (:agentName IS NULL OR agent_name = :agentName)
+              AND title = :title
+              AND status IN ('open', 'in_progress')
+            ORDER BY created_at DESC
+            LIMIT 1
+            """)
+    Mono<AgentOpsRecommendation> findOpenByProjectAgentAndTitle(UUID projectId, String agentName, String title);
+
+    @Query("""
+            SELECT *
+            FROM agentops_recommendations
+            WHERE (:projectId IS NULL OR project_id = :projectId)
               AND (:metricId IS NULL OR metric_id = :metricId)
               AND (:scorecardId IS NULL OR scorecard_id = :scorecardId)
               AND (:status IS NULL OR status = :status)

@@ -154,11 +154,11 @@ public class SourceDataCollectionService {
         if (code.isBlank()) {
             return null;
         }
-        Object emittedValue = valueByCode(code, run);
-        if (emittedValue != null) {
-            return emittedValue;
+        Object configuredValue = configuredSignalValue(signal, run);
+        if (configuredValue != null) {
+            return configuredValue;
         }
-        return configuredSignalValue(signal, run);
+        return valueByCode(code, run);
     }
 
     private Object valueByCode(String signalCode, AgentRunReadModel run) {
@@ -209,13 +209,13 @@ public class SourceDataCollectionService {
         };
     }
 
-    private BigDecimal configuredSignalValue(AgentOpsRawSignal signal, AgentRunReadModel run) {
+    private Object configuredSignalValue(AgentOpsRawSignal signal, AgentRunReadModel run) {
         Map<String, Object> config = safeMap(signal.getFormulaConfig());
         String formula = signal.getFormula();
         if (config.isEmpty() && (formula == null || formula.isBlank())) {
             return null;
         }
-        Optional<BigDecimal> configuredOperatorValue = configuredOperatorValue(config, run);
+        Optional<Object> configuredOperatorValue = configuredOperatorValue(config, run);
         if (configuredOperatorValue.isPresent()) {
             return configuredOperatorValue.get();
         }
@@ -228,9 +228,13 @@ public class SourceDataCollectionService {
         return result.hasValue() ? result.value() : null;
     }
 
-    private Optional<BigDecimal> configuredOperatorValue(Map<String, Object> config, AgentRunReadModel run) {
+    private Optional<Object> configuredOperatorValue(Map<String, Object> config, AgentRunReadModel run) {
         String operator = normalizeText(config.get("operator"));
         return switch (operator) {
+            case "run_field" -> configuredRunFieldValue(config, run);
+            case "payload_value", "payload_field" -> configuredPayloadValue(config, run);
+            case "payload_count", "collection_count" -> configuredPayloadCount(config, run);
+            case "payload_flag", "boolean_flag" -> configuredPayloadFlag(config, run);
             case "presence" -> configuredPresenceValue(config, run);
             case "presence_pair" -> configuredPresencePairValue(config, run);
             case "status_flag" -> configuredStatusFlagValue(config, run);
@@ -238,7 +242,46 @@ public class SourceDataCollectionService {
         };
     }
 
-    private Optional<BigDecimal> configuredPresenceValue(Map<String, Object> config, AgentRunReadModel run) {
+    private Optional<Object> configuredRunFieldValue(Map<String, Object> config, AgentRunReadModel run) {
+        String field = configText(config, "field", "input", "source", "signal");
+        if (field == null || field.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(runFieldValue(run, field))
+                .map(value -> coerceConfiguredValue(value, config));
+    }
+
+    private Optional<Object> configuredPayloadValue(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = configuredKeys(config);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
+        return findPayloadValue(run, keys.toArray(String[]::new))
+                .map(value -> coerceConfiguredValue(value, config));
+    }
+
+    private Optional<Object> configuredPayloadCount(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = configuredKeys(config);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
+        return findPayloadValue(run, keys.toArray(String[]::new))
+                .flatMap(value -> countValue(value)
+                        .map(count -> (Object) BigDecimal.valueOf(count))
+                        .or(() -> numericValue(value).map(numeric -> (Object) numeric)));
+    }
+
+    private Optional<Object> configuredPayloadFlag(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = configuredKeys(config);
+        if (keys.isEmpty()) {
+            return Optional.empty();
+        }
+        return findPayloadValue(run, keys.toArray(String[]::new))
+                .flatMap(this::booleanValue)
+                .map(value -> (Object) booleanRatio(value));
+    }
+
+    private Optional<Object> configuredPresenceValue(Map<String, Object> config, AgentRunReadModel run) {
         String input = configText(config, "input", "source", "signal");
         if (input == null || input.isBlank()) {
             return Optional.empty();
@@ -249,7 +292,7 @@ public class SourceDataCollectionService {
         return hasPayload(run) ? Optional.of(BigDecimal.ZERO) : Optional.empty();
     }
 
-    private Optional<BigDecimal> configuredPresencePairValue(Map<String, Object> config, AgentRunReadModel run) {
+    private Optional<Object> configuredPresencePairValue(Map<String, Object> config, AgentRunReadModel run) {
         List<String> inputs = configList(config.get("inputs"));
         if (inputs.isEmpty() || !hasPayload(run)) {
             return Optional.empty();
@@ -258,7 +301,7 @@ public class SourceDataCollectionService {
         return Optional.of(booleanRatio(allPresent));
     }
 
-    private Optional<BigDecimal> configuredStatusFlagValue(Map<String, Object> config, AgentRunReadModel run) {
+    private Optional<Object> configuredStatusFlagValue(Map<String, Object> config, AgentRunReadModel run) {
         String input = configText(config, "input", "source", "signal");
         String status = input == null || input.isBlank()
                 ? run.status()
@@ -285,6 +328,50 @@ public class SourceDataCollectionService {
             return hasOutputPayload(run);
         }
         return findPayloadValue(run, input).isPresent();
+    }
+
+    private List<String> configuredKeys(Map<String, Object> config) {
+        List<String> keys = new ArrayList<>(configList(config.get("keys")));
+        if (!keys.isEmpty()) {
+            return keys;
+        }
+        String singleKey = configText(config, "key", "input", "source", "signal");
+        return singleKey == null || singleKey.isBlank() ? List.of() : List.of(singleKey);
+    }
+
+    private Object coerceConfiguredValue(Object value, Map<String, Object> config) {
+        String valueType = normalizeText(configText(config, "valueType", "dataType", "type"));
+        if (Set.of("boolean", "bool", "flag").contains(valueType)) {
+            return booleanValue(value).map(this::booleanRatio).orElse(null);
+        }
+        if (Set.of("number", "numeric", "decimal", "integer", "count", "ratio", "percent").contains(valueType)) {
+            return numericValue(value).orElse(null);
+        }
+        if (Set.of("string", "text", "enum", "decision").contains(valueType)) {
+            return value == null ? null : value.toString();
+        }
+        return value;
+    }
+
+    private Object runFieldValue(AgentRunReadModel run, String field) {
+        String normalized = normalizeKey(field);
+        return switch (normalized) {
+            case "id", "runid" -> run.id();
+            case "agentname" -> run.agentName();
+            case "agentlevel" -> run.agentLevel();
+            case "status" -> run.status();
+            case "durationms", "latencyms", "responsetime" -> run.durationMs();
+            case "startedat", "timestamp" -> run.startedAt();
+            case "modelname", "model" -> run.modelName();
+            case "costusd", "totalcostusd", "costperrun" -> run.costUsd();
+            case "totaltokens" -> run.totalTokens();
+            case "inputtokens", "prompttokens" -> run.inputTokens();
+            case "outputtokens", "completiontokens" -> run.outputTokens();
+            case "retrycount" -> run.retryCount();
+            case "verdict" -> run.verdict();
+            case "baselinecostdeltapercent" -> run.baselineCostDeltaPercent();
+            default -> null;
+        };
     }
 
     private String configText(Map<String, Object> config, String... keys) {
@@ -500,15 +587,17 @@ public class SourceDataCollectionService {
 
     private Optional<Integer> collectionCount(AgentRunReadModel run, String... keys) {
         return findPayloadValue(run, keys)
-                .flatMap(value -> {
-                    if (value instanceof Collection<?> collection) {
-                        return Optional.of(collection.size());
-                    }
-                    if (value instanceof Map<?, ?> map) {
-                        return Optional.of(map.size());
-                    }
-                    return Optional.empty();
-                });
+                .flatMap(this::countValue);
+    }
+
+    private Optional<Integer> countValue(Object value) {
+        if (value instanceof Collection<?> collection) {
+            return Optional.of(collection.size());
+        }
+        if (value instanceof Map<?, ?> map) {
+            return Optional.of(map.size());
+        }
+        return Optional.empty();
     }
 
     private Optional<List<Object>> toolEntries(AgentRunReadModel run) {

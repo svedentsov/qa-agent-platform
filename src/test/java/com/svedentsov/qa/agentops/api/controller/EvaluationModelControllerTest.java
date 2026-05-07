@@ -6,6 +6,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
+import com.svedentsov.qa.agentops.api.dto.response.WhatIfSimulationResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
@@ -13,6 +14,8 @@ import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryServ
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
 import com.svedentsov.qa.agentops.application.service.ScoringSimulationService;
+import com.svedentsov.qa.agentops.application.service.WhatIfScenarioService;
+import com.svedentsov.qa.agentops.application.service.WhatIfSimulationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +54,12 @@ class EvaluationModelControllerTest {
     private ScoringSimulationService scoringSimulationService;
 
     @Mock
+    private WhatIfSimulationService whatIfSimulationService;
+
+    @Mock
+    private WhatIfScenarioService whatIfScenarioService;
+
+    @Mock
     private ScorecardService scorecardService;
 
     @Mock
@@ -67,6 +76,8 @@ class EvaluationModelControllerTest {
                 configurationService,
                 commandService,
                 scoringSimulationService,
+                whatIfSimulationService,
+                whatIfScenarioService,
                 scorecardService,
                 historyService,
                 permissionService
@@ -120,6 +131,48 @@ class EvaluationModelControllerTest {
                 .bodyValue("{\"metricValues\":{}}")
                 .exchange()
                 .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void shouldReturnWhatIfSimulationResult() {
+        UUID versionId = UUID.randomUUID();
+        WhatIfSimulationResponse response = WhatIfSimulationResponse.builder()
+                .modelVersionId(versionId)
+                .modelVersion("1.0.0")
+                .totalScore(BigDecimal.valueOf(64.90))
+                .scoreDelta(BigDecimal.valueOf(-7.40))
+                .verdict("blocked")
+                .baselineVerdict("pass")
+                .baselineStatus("available")
+                .signals(List.of())
+                .derivedSignals(List.of())
+                .metricMappings(List.of())
+                .metricScores(List.of())
+                .hardGateResults(List.of())
+                .sensitivity(List.of())
+                .recommendations(List.of())
+                .build();
+
+        when(whatIfSimulationService.simulate(eq(versionId), any())).thenReturn(Mono.just(response));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/what-if", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "signalValues": {
+                            "unsupported_claim_count": 1,
+                            "requirement_link_count": 2
+                          }
+                        }
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.totalScore").isEqualTo(64.9)
+                .jsonPath("$.scoreDelta").isEqualTo(-7.4)
+                .jsonPath("$.verdict").isEqualTo("blocked");
     }
 
     @Test

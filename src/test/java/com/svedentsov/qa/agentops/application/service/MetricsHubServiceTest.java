@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -72,10 +73,12 @@ class MetricsHubServiceTest {
         var response = service.getMetricsHub(versionId, null, null, null, null).block();
 
         assertEquals("no_data", response.scoreSummary().verdict());
+        assertNull(response.scoreSummary().totalScore());
         assertFalse(response.scoreSummary().persistedScorecard());
         assertEquals(1, response.metrics().size());
         assertEquals("accuracy", response.metrics().getFirst().metricCode());
         assertEquals("no_data", response.metrics().getFirst().status());
+        assertNull(response.metrics().getFirst().contribution());
     }
 
     private ScoringMetricRule rule(String code) {

@@ -3,7 +3,12 @@ package com.svedentsov.qa.schedule.controller;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.FieldValidationError;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
+import com.svedentsov.qa.schedule.dto.ScheduledJobHandlerDescriptor;
+import com.svedentsov.qa.schedule.entity.JobExecution;
+import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
+import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
+import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.ScheduleValidationException;
 import com.svedentsov.qa.schedule.service.ScheduleService;
@@ -15,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,9 +37,12 @@ class ScheduleControllerTest {
     @Mock
     private JobExecutor jobExecutor;
 
+    @Mock
+    private JobHandlerRegistry jobHandlerRegistry;
+
     @BeforeEach
     void setUp() {
-        webTestClient = WebTestClient.bindToController(new ScheduleController(scheduleService, jobExecutor)).build();
+        webTestClient = WebTestClient.bindToController(new ScheduleController(scheduleService, jobExecutor, jobHandlerRegistry)).build();
     }
 
     @Test
@@ -67,6 +76,46 @@ class ScheduleControllerTest {
                 .jsonPath("$.errors[0].field").isEqualTo("cronExpression");
     }
 
+    @Test
+    void shouldReturnHandlers() {
+        when(jobHandlerRegistry.getHandlers()).thenReturn(List.of(new ScheduledJobHandlerDescriptor(
+                "SyncHandler",
+                "com.example.SyncHandler",
+                "Sync Handler",
+                "Runs sync",
+                "sync",
+                true,
+                true,
+                List.of()
+        )));
+
+        webTestClient.get()
+                .uri("/api/v1/schedule/handlers")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].className").isEqualTo("com.example.SyncHandler");
+    }
+
+    @Test
+    void shouldCreateAndRunJob() {
+        CreateScheduledJobRequest request = request();
+        ScheduledJob job = scheduledJob();
+        JobExecution execution = execution();
+        when(scheduleService.createAndRunJob(eq(request)))
+                .thenReturn(Mono.just(new ScheduleService.ScheduledJobRunResult(job, execution)));
+
+        webTestClient.post()
+                .uri("/api/v1/schedule/create-and-run")
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.job.id").isEqualTo(10)
+                .jsonPath("$.execution.id").isEqualTo(20)
+                .jsonPath("$.execution.status").isEqualTo("COMPLETED");
+    }
+
     private CreateScheduledJobRequest request() {
         return new CreateScheduledJobRequest(
                 "Sync",
@@ -98,5 +147,32 @@ class ScheduleControllerTest {
                 null,
                 null
         );
+    }
+
+    private ScheduledJob scheduledJob() {
+        ScheduledJob job = new ScheduledJob();
+        job.setId(10L);
+        job.setName("Sync");
+        job.setDescription("Description");
+        job.setTriggerType(JobTriggerType.CRON);
+        job.setCronExpression("0 2 * * *");
+        job.setTimeZone("Europe/Moscow");
+        job.setHandlerClass("com.example.Handler");
+        job.setStatus(JobStatus.COMPLETED);
+        job.setCreatedAt(Instant.parse("2026-05-06T00:00:00Z"));
+        job.setUpdatedAt(Instant.parse("2026-05-06T00:00:01Z"));
+        job.setEnabled(true);
+        return job;
+    }
+
+    private JobExecution execution() {
+        JobExecution execution = new JobExecution();
+        execution.setId(20L);
+        execution.setScheduledJobId(10L);
+        execution.setStatus(JobStatus.COMPLETED);
+        execution.setStartedAt(Instant.parse("2026-05-06T00:00:00Z"));
+        execution.setFinishedAt(Instant.parse("2026-05-06T00:00:01Z"));
+        execution.setDurationMs(1000L);
+        return execution;
     }
 }

@@ -36,6 +36,15 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
 
     public static final String NAME = "test-case-enrichment";
     private static final String TEMPLATE_NAME = "test-case-enrichment";
+    private static final int MAX_LINKED_DOCUMENTS = 3;
+    private static final int MAX_LINKED_DOCUMENT_TOTAL_CHARS = 12_000;
+    private static final int MAX_LINKED_DOCUMENT_CHARS = 4_000;
+    private static final int SNIPPET_TARGET_CHARS = 1_200;
+    private static final Set<String> STOP_WORDS = Set.of(
+            "the", "and", "for", "with", "from", "that", "this", "then", "when",
+            "для", "или", "при", "как", "что", "это", "его", "она", "они", "тест", "кейс",
+            "проверка", "сценарий", "позитивный", "негативный"
+    );
 
     /**
      * Максимальное количество попыток генерации при невалидном формате ответа.
@@ -358,10 +367,207 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         List<TestCaseStep> existingSteps = parseExistingSteps(testCase);
         params.put("existingSteps", existingSteps);
 
-        // Добавляем связанные документы
-        params.put("linkedDocuments", documents);
+        // Добавляем только релевантные фрагменты связанных документов.
+        params.put("linkedDocuments", prepareLinkedDocumentsForPrompt(testCase, existingSteps, documents));
 
         return params;
+    }
+
+    List<Document> prepareLinkedDocumentsForPrompt(
+            TestCase testCase,
+            List<TestCaseStep> existingSteps,
+            List<Document> documents) {
+
+        if (documents == null || documents.isEmpty()) {
+            return List.of();
+        }
+
+        Set<String> searchTerms = buildSearchTerms(testCase, existingSteps);
+        List<Document> prepared = new ArrayList<>();
+        int remainingChars = MAX_LINKED_DOCUMENT_TOTAL_CHARS;
+
+        for (Document document : documents.stream().limit(MAX_LINKED_DOCUMENTS).toList()) {
+            if (remainingChars <= 0) {
+                break;
+            }
+
+            String originalText = normalizeDocumentText(document.getText());
+            if (originalText.isBlank()) {
+                continue;
+            }
+
+            int documentBudget = Math.min(MAX_LINKED_DOCUMENT_CHARS, remainingChars);
+            String excerpt = selectRelevantExcerpt(originalText, searchTerms, documentBudget);
+            Map<String, Object> metadata = new HashMap<>(document.getMetadata());
+            metadata.put("original_length", originalText.length());
+            metadata.put("excerpt_length", excerpt.length());
+            metadata.put("excerpted", excerpt.length() < originalText.length());
+            metadata.put("selection_mode", searchTerms.isEmpty() ? "leading" : "keyword");
+
+            prepared.add(new Document(excerpt, metadata));
+            remainingChars -= excerpt.length();
+        }
+
+        return prepared;
+    }
+
+    private Set<String> buildSearchTerms(TestCase testCase, List<TestCaseStep> existingSteps) {
+        LinkedHashSet<String> terms = new LinkedHashSet<>();
+        collectTerms(terms, testCase.getTitle());
+        collectTerms(terms, testCase.getDescription());
+        collectTerms(terms, testCase.getPreconditions());
+        collectTerms(terms, testCase.getExpectedResult());
+        if (existingSteps != null) {
+            for (TestCaseStep step : existingSteps) {
+                collectTerms(terms, step.action());
+                collectTerms(terms, step.expectedResult());
+            }
+        }
+        return terms;
+    }
+
+    private void collectTerms(Set<String> terms, String text) {
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("[\\p{L}\\p{N}_-]{3,}")
+                .matcher(text.toLowerCase(Locale.ROOT));
+        while (matcher.find()) {
+            String token = matcher.group();
+            addTerm(terms, token);
+            for (String part : token.split("[_-]")) {
+                addTerm(terms, part);
+            }
+        }
+    }
+
+    private void addTerm(Set<String> terms, String term) {
+        if (term.length() >= 3 && !STOP_WORDS.contains(term)) {
+            terms.add(term);
+        }
+    }
+
+    private String selectRelevantExcerpt(String text, Set<String> searchTerms, int maxChars) {
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        if (searchTerms == null || searchTerms.isEmpty()) {
+            return limitText(text, maxChars);
+        }
+
+        List<String> chunks = splitIntoChunks(text);
+        List<ScoredChunk> scoredChunks = new ArrayList<>();
+        for (int i = 0; i < chunks.size(); i++) {
+            int score = scoreChunk(chunks.get(i), searchTerms);
+            if (score > 0) {
+                scoredChunks.add(new ScoredChunk(i, chunks.get(i), score));
+            }
+        }
+
+        if (scoredChunks.isEmpty()) {
+            return limitText(text, maxChars);
+        }
+
+        List<ScoredChunk> selected = scoredChunks.stream()
+                .sorted(Comparator.comparingInt(ScoredChunk::score).reversed()
+                        .thenComparingInt(ScoredChunk::index))
+                .limit(6)
+                .sorted(Comparator.comparingInt(ScoredChunk::index))
+                .toList();
+
+        StringBuilder excerpt = new StringBuilder();
+        for (ScoredChunk chunk : selected) {
+            String separator = excerpt.isEmpty() ? "" : "\n\n...\n\n";
+            int nextLength = excerpt.length() + separator.length() + chunk.text().length();
+            if (nextLength > maxChars) {
+                int remaining = maxChars - excerpt.length() - separator.length();
+                if (remaining > 120) {
+                    excerpt.append(separator).append(limitText(chunk.text(), remaining));
+                }
+                break;
+            }
+            excerpt.append(separator).append(chunk.text());
+        }
+
+        return excerpt.isEmpty() ? limitText(text, maxChars) : excerpt.toString();
+    }
+
+    private List<String> splitIntoChunks(String text) {
+        List<String> chunks = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+
+        for (String paragraph : text.split("\\R{2,}")) {
+            String normalizedParagraph = paragraph.trim();
+            if (normalizedParagraph.isBlank()) {
+                continue;
+            }
+
+            if (normalizedParagraph.length() > SNIPPET_TARGET_CHARS) {
+                flushChunk(chunks, current);
+                for (int start = 0; start < normalizedParagraph.length(); start += SNIPPET_TARGET_CHARS) {
+                    chunks.add(normalizedParagraph.substring(start, Math.min(normalizedParagraph.length(), start + SNIPPET_TARGET_CHARS)).trim());
+                }
+                continue;
+            }
+
+            if (current.length() + normalizedParagraph.length() + 2 > SNIPPET_TARGET_CHARS) {
+                flushChunk(chunks, current);
+            }
+
+            if (!current.isEmpty()) {
+                current.append("\n\n");
+            }
+            current.append(normalizedParagraph);
+        }
+
+        flushChunk(chunks, current);
+        return chunks;
+    }
+
+    private void flushChunk(List<String> chunks, StringBuilder current) {
+        if (!current.isEmpty()) {
+            chunks.add(current.toString());
+            current.setLength(0);
+        }
+    }
+
+    private int scoreChunk(String chunk, Set<String> searchTerms) {
+        String lower = chunk.toLowerCase(Locale.ROOT);
+        int score = 0;
+        for (String term : searchTerms) {
+            score += countOccurrences(lower, term);
+        }
+        return score;
+    }
+
+    private int countOccurrences(String value, String term) {
+        int count = 0;
+        int index = value.indexOf(term);
+        while (index >= 0) {
+            count++;
+            index = value.indexOf(term, index + term.length());
+        }
+        return count;
+    }
+
+    private String normalizeDocumentText(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replaceAll("[ \\t\\u00A0]+", " ")
+                .replaceAll("(\\r?\\n){3,}", "\n\n")
+                .trim();
+    }
+
+    private String limitText(String text, int maxChars) {
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        return text.substring(0, Math.max(0, maxChars - 20)).trim() + "\n...[truncated]";
+    }
+
+    private record ScoredChunk(int index, String text, int score) {
     }
 
     /**
