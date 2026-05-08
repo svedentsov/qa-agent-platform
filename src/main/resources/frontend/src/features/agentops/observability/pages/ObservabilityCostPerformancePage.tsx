@@ -34,6 +34,9 @@ const EMPTY_DASHBOARD: CostPerformanceDashboardResponse = {
     monthlyTokenBudget: 0,
     usedTokens: 0,
     tokenUsagePercent: 0,
+    warningThresholdPercent: 0,
+    criticalThresholdPercent: 0,
+    budgetSource: 'not_configured',
   },
   tokenCompliance: {
     inLimitPercent: 0,

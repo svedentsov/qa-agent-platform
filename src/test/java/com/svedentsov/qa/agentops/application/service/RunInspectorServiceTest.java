@@ -263,9 +263,7 @@ class RunInspectorServiceTest {
         assertEquals("detail-generation", response.runHeader().scenario());
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "resolution_status".equals(signal.code())));
-        assertEquals(1, response.traceEvents().size());
-        assertEquals("run", response.traceEvents().getFirst().eventType());
-        assertEquals(9288L, response.traceEvents().getFirst().durationMs());
+        assertTrue(response.traceEvents().isEmpty());
     }
 
     private AgentOpsRawSignal rawSignal(String code, boolean required, String frequency) {

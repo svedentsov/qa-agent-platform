@@ -803,6 +803,7 @@ export interface MetricRuleRequest {
   normalizationEnabled?: boolean;
   normalizationOverride?: string | null;
   hardGate: boolean;
+  gateMode?: string | null;
   included: boolean;
   sortOrder: number;
 }
@@ -821,6 +822,7 @@ export interface MetricGroupRuleRequest {
   normalizationEnabled?: boolean;
   normalizationOverride?: string | null;
   hardGate: boolean;
+  gateMode?: string | null;
   included: boolean;
   sortOrder: number;
 }
@@ -908,6 +910,12 @@ export interface HardGateResultDto {
   rawValue?: number | null;
   failThreshold?: number | null;
   passed: boolean;
+  gateMode?: string | null;
+  operator?: string | null;
+  thresholdLabel?: string | null;
+  actualValue?: number | null;
+  status?: string | null;
+  statusLabel?: string | null;
   reason?: string | null;
 }
 
@@ -1056,6 +1064,7 @@ export interface WhatIfDecisionSummaryDto {
   title?: string | null;
   message?: string | null;
   blockingReason?: string | null;
+  conditionalGateCodes?: string[];
   failedGateCodes?: string[];
 }
 
@@ -1069,6 +1078,14 @@ export interface WhatIfSignalValueDto {
   unit?: string | null;
   minValue?: number | null;
   maxValue?: number | null;
+  step?: number | null;
+  precision?: number | null;
+  inputType?: string | null;
+  options?: Array<{
+    value: string;
+    label: string;
+  }>;
+  description?: string | null;
   editable: boolean;
   source?: string | null;
   status?: string | null;
@@ -1098,6 +1115,8 @@ export interface WhatIfMetricMappingDto {
   baselineMetricValue?: number | null;
   rawDelta?: number | null;
   formula?: string | null;
+  formulaDescription?: string | null;
+  sourceSignalCodes?: string[];
   status?: string | null;
   missingReason?: string | null;
   provenance?: Record<string, unknown> | null;
@@ -1435,6 +1454,257 @@ export interface AgentMetricsDashboardResponse {
       severity?: string | null;
     }>;
   };
+  pageMeta?: {
+    offset: number;
+    limit: number;
+    returned: number;
+    total: number;
+    hasMore: boolean;
+  } | null;
+}
+
+export interface TrendsDriftDashboardQuery {
+  projectId?: string;
+  modelVersionId?: string;
+  start?: string;
+  end?: string;
+  compareStart?: string;
+  compareEnd?: string;
+  agentName?: string;
+  agentLevel?: string;
+  metricCodes?: string[];
+  severity?: string;
+  status?: string;
+  groupBy?: string;
+  interval?: 'hour' | 'day' | string;
+  selectedMetricCode?: string;
+  selectedAgentName?: string;
+  sortBy?: string;
+  sortDirection?: 'asc' | 'desc' | string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface TrendsDriftDashboardResponse {
+  headerMeta: {
+    generatedAt?: string | null;
+    projectId?: string | null;
+    modelVersionId?: string | null;
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    compareStart?: string | null;
+    compareEnd?: string | null;
+    currentBucketStart?: string | null;
+    currentBucketEnd?: string | null;
+    baselineWindowStart?: string | null;
+    baselineWindowEnd?: string | null;
+    baselineFound?: boolean;
+    dataFreshness?: string | null;
+    dataQualityStatus?: string | null;
+    dataQualityWarnings?: string[];
+    selectedMetricCode?: string | null;
+    selectedAgentName?: string | null;
+  };
+  filters?: {
+    projectId?: string | null;
+    modelVersionId?: string | null;
+    start?: string | null;
+    end?: string | null;
+    compareStart?: string | null;
+    compareEnd?: string | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    metricCodes?: string[];
+    severity?: string | null;
+    status?: string | null;
+    groupBy?: string | null;
+    interval?: string | null;
+    selectedMetricCode?: string | null;
+    selectedAgentName?: string | null;
+    availableMetricCodes?: string[];
+    availableAgentNames?: string[];
+    availableAgentLevels?: string[];
+    availableSeverities?: string[];
+    availableStatuses?: string[];
+  } | null;
+  kpis: Array<{
+    key: string;
+    title: string;
+    value?: number | null;
+    formattedValue?: string | null;
+    unit?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaUnit?: string | null;
+    deltaDirection?: string | null;
+    severity?: string | null;
+    sourceMetricCode?: string | null;
+    sourceType?: string | null;
+  }>;
+  metricTrends: Array<{
+    metricCode: string;
+    metricName?: string | null;
+    unit?: string | null;
+    direction?: string | null;
+    points: Array<{
+      timestamp?: string | null;
+      value?: number | null;
+      formattedValue?: string | null;
+      baselineValue?: number | null;
+      formattedBaselineValue?: string | null;
+      severity?: string | null;
+    }>;
+  }>;
+  driftHeatmap: {
+    metricCodes: string[];
+    metricNames: string[];
+    metricGroups?: Array<{
+      groupCode?: string | null;
+      groupName?: string | null;
+      startIndex?: number | null;
+      span?: number | null;
+      metricCodes?: string[];
+    }>;
+    rows: Array<{
+      agentName: string;
+      agentLevel?: string | null;
+      maxSeverity?: string | null;
+      cells: Array<{
+        agentName: string;
+        agentLevel?: string | null;
+        metricCode: string;
+        metricName?: string | null;
+        currentValue?: number | null;
+        formattedCurrentValue?: string | null;
+        baselineValue?: number | null;
+        formattedBaselineValue?: string | null;
+        delta?: number | null;
+        formattedDelta?: string | null;
+        relativeDeltaPercent?: number | null;
+        zScore?: number | null;
+        driftScore?: number | null;
+        severity?: string | null;
+        status?: string | null;
+        direction?: string | null;
+        unit?: string | null;
+        groupCode?: string | null;
+        groupName?: string | null;
+        sourceType?: string | null;
+        lastSeenAt?: string | null;
+      }>;
+    }>;
+    minZScore?: number | null;
+    maxZScore?: number | null;
+  };
+  regressions: Array<{
+    anomalyId: string;
+    detectedAt?: string | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    metricCode: string;
+    metricName?: string | null;
+    severity?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    zScore?: number | null;
+    duration?: string | null;
+    status?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
+    unit?: string | null;
+    direction?: string | null;
+    linkedRunCount?: number | null;
+    anomalyType?: string | null;
+    relatedRunIds?: string[];
+    drillDownParams?: Record<string, string> | null;
+  }>;
+  selectedDrift?: {
+    title?: string | null;
+    metricCode?: string | null;
+    metricName?: string | null;
+    agentName?: string | null;
+    severity?: string | null;
+    status?: string | null;
+    explanation?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    relativeDeltaPercent?: number | null;
+    zScore?: number | null;
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    compareStart?: string | null;
+    compareEnd?: string | null;
+    affectedAgents?: Array<{
+      agentName?: string | null;
+      agentLevel?: string | null;
+      currentValue?: number | null;
+      formattedCurrentValue?: string | null;
+      baselineValue?: number | null;
+      formattedBaselineValue?: string | null;
+      delta?: number | null;
+      formattedDelta?: string | null;
+      severity?: string | null;
+    }>;
+    verdictChanges?: Array<{
+      agentName?: string | null;
+      agentLevel?: string | null;
+      fromVerdict?: string | null;
+      toVerdict?: string | null;
+      currentScore?: number | null;
+      baselineScore?: number | null;
+    }>;
+    verdictDistribution?: Array<{
+      category?: string | null;
+      label?: string | null;
+      currentCount?: number | null;
+      baselineCount?: number | null;
+      currentPercent?: number | null;
+      baselinePercent?: number | null;
+      deltaPercent?: number | null;
+      formattedCurrentPercent?: string | null;
+      formattedBaselinePercent?: string | null;
+      formattedDeltaPercent?: string | null;
+    }>;
+    alertStatus?: {
+      sourceAlertId?: string | null;
+      level?: string | null;
+      createdAt?: string | null;
+      openedAt?: string | null;
+      lastTriggeredAt?: string | null;
+      frequency?: string | null;
+      channel?: string | null;
+      channels?: string[];
+      status?: string | null;
+    } | null;
+    recommendedActions?: Array<{
+      code?: string | null;
+      title?: string | null;
+      description?: string | null;
+      priority?: string | null;
+      status?: string | null;
+      actionType?: string | null;
+      sourceAnomalyId?: string | null;
+      metricCode?: string | null;
+      agentName?: string | null;
+      expectedImpact?: Record<string, unknown> | null;
+      linkParams?: Record<string, string> | null;
+    }>;
+    drillDownParams?: Record<string, string> | null;
+  } | null;
+  dataQuality?: {
+    status?: string | null;
+    currentSampleCount?: number | null;
+    baselineSampleCount?: number | null;
+    baselineFound?: boolean;
+    warnings?: string[];
+    notes?: string[];
+  } | null;
   pageMeta?: {
     offset: number;
     limit: number;

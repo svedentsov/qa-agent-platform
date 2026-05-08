@@ -96,6 +96,9 @@ export interface BudgetDto {
   monthlyTokenBudget: number;
   usedTokens: number;
   tokenUsagePercent: number;
+  warningThresholdPercent: number;
+  criticalThresholdPercent: number;
+  budgetSource: 'configured' | 'not_configured' | string;
 }
 
 export interface TokenComplianceDto {

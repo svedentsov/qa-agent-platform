@@ -1,6 +1,10 @@
 export type JobTriggerType = 'CRON' | 'INTERVAL' | 'ONE_TIME';
 
-export type JobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type JobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'WARNING' | 'FAILED' | 'CANCELLED';
+
+export type RetryState = 'NONE' | 'QUEUED' | 'RUNNING_RETRY' | 'EXHAUSTED';
+
+export type RetryStrategy = 'EXPONENTIAL' | 'FIXED' | 'CUSTOM';
 
 export interface ScheduledJobResponse {
     id: number;
@@ -24,6 +28,11 @@ export interface ScheduledJobResponse {
     enabled: boolean;
     projectId?: string | null;
     pipelineName?: string | null;
+    retryStrategy?: RetryStrategy | null;
+    retryInitialDelayMs?: number | null;
+    retryMultiplier?: number | null;
+    retryMaxDelayMs?: number | null;
+    retryDelaySequence?: string | null;
 }
 
 export interface JobExecutionResponse {
@@ -43,6 +52,18 @@ export interface JobExecutionResponse {
     handlerClass?: string | null;
     triggerSource?: string | null;
     cost?: number | null;
+    stackTrace?: string | null;
+    failureSignature?: string | null;
+    failureClusterId?: string | null;
+    ownerTeam?: string | null;
+    externalService?: string | null;
+    externalEndpoint?: string | null;
+    nextRetryAt?: string | null;
+    retryState?: RetryState | null;
+    retryExhaustedAt?: string | null;
+    environment?: string | null;
+    codeVersion?: string | null;
+    gitSha?: string | null;
 }
 
 export interface CreateScheduledJobRequest {
@@ -60,6 +81,215 @@ export interface CreateScheduledJobRequest {
     enabled: boolean;
     projectId?: string | null;
     pipelineName?: string | null;
+    retryStrategy?: RetryStrategy | null;
+    retryInitialDelayMs?: number | null;
+    retryMultiplier?: number | null;
+    retryMaxDelayMs?: number | null;
+    retryDelaySequence?: string | null;
+}
+
+export interface PageMeta {
+    total: number;
+    page: number;
+    size: number;
+    offset: number;
+}
+
+export interface RetryPolicyView {
+    maxRetries: number | null;
+    maxAttempts: number | null;
+    strategy: RetryStrategy | null;
+    initialDelayMs: number | null;
+    multiplier: number | null;
+    maxDelayMs: number | null;
+    delaySequenceMs: number[];
+    humanDescription: string | null;
+}
+
+export interface JobActionAvailability {
+    canRunNow: boolean;
+    canStop: boolean;
+    canToggleEnabled: boolean;
+    canCopyParameters: boolean;
+}
+
+export interface JobScheduleOverview {
+    id: number;
+    name: string;
+    description: string | null;
+    triggerType: JobTriggerType;
+    cronExpression: string | null;
+    cronDescription: string | null;
+    intervalMs: number | null;
+    executeAt: string | null;
+    timeZone: string | null;
+    handlerClass: string;
+    parameters: string | null;
+    status: JobStatus;
+    enabled: boolean;
+    createdAt: string | null;
+    updatedAt: string | null;
+    lastExecutionAt: string | null;
+    nextExecutionAt: string | null;
+    timeoutMs: number | null;
+    projectId?: string | null;
+    pipelineName?: string | null;
+}
+
+export interface LastExecutionView {
+    executionId: number;
+    status: JobStatus;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    retryAttempts: number | null;
+    retryState: RetryState | null;
+    triggerSource: string | null;
+    failureType: string | null;
+    errorMessage: string | null;
+    resultData: string | null;
+    environment: string | null;
+    codeVersion: string | null;
+    gitSha: string | null;
+    artifactCount: number | null;
+}
+
+export interface NextExecutionView {
+    scheduledAt: string;
+    localDateTime: string;
+    timeZone: string;
+    dueInMs: number;
+}
+
+export interface ScheduledJobSummaryResponse {
+    job: JobScheduleOverview;
+    retryPolicy: RetryPolicyView;
+    lastExecution: LastExecutionView | null;
+    nextExecution: NextExecutionView | null;
+    actions: JobActionAvailability;
+    generatedAt: string;
+}
+
+export interface JobExecutionHistoryRow {
+    executionId: number;
+    scheduledJobId: number;
+    status: JobStatus;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    retryAttempts: number | null;
+    retryState: RetryState | null;
+    triggerSource: string | null;
+    resultData: string | null;
+    errorMessage: string | null;
+    failureType: string | null;
+    timedOut: boolean | null;
+    artifactCount: number | null;
+}
+
+export interface JobExecutionHistoryResponse {
+    scheduledJobId: number;
+    from: string | null;
+    to: string | null;
+    status: string | null;
+    items: JobExecutionHistoryRow[];
+    page: PageMeta;
+}
+
+export interface ExecutionAttemptTimelineItem {
+    attemptNumber: number | null;
+    primaryAttempt: boolean;
+    status: JobStatus;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    errorMessage: string | null;
+    failureType: string | null;
+    timedOut: boolean | null;
+}
+
+export interface JobExecutionArtifactResponse {
+    id: number;
+    jobExecutionId: number;
+    fileName: string;
+    contentType: string | null;
+    sizeBytes: number | null;
+    storageUri: string | null;
+    checksum: string | null;
+    createdAt: string;
+}
+
+export interface JobExecutionDetailResponse {
+    executionId: number;
+    scheduledJobId: number;
+    jobName: string | null;
+    handlerClass: string | null;
+    status: JobStatus;
+    scheduledAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    queueDelayMs: number | null;
+    retryAttempts: number | null;
+    retryState: RetryState | null;
+    timedOut: boolean | null;
+    triggerSource: string | null;
+    failureType: string | null;
+    errorMessage: string | null;
+    resultData: string | null;
+    stackTrace: string | null;
+    failureSignature: string | null;
+    failureClusterId: string | null;
+    ownerTeam: string | null;
+    externalService: string | null;
+    externalEndpoint: string | null;
+    nextRetryAt: string | null;
+    retryExhaustedAt: string | null;
+    environment: string | null;
+    codeVersion: string | null;
+    gitSha: string | null;
+    attempts: ExecutionAttemptTimelineItem[];
+    artifacts: JobExecutionArtifactResponse[];
+}
+
+export interface JobExecutionLogEntryResponse {
+    id: number;
+    jobExecutionId: number;
+    timestamp: string;
+    level: string;
+    message: string;
+    source: string | null;
+    sequenceNumber: number;
+}
+
+export interface JobExecutionLogResponse {
+    jobExecutionId: number;
+    items: JobExecutionLogEntryResponse[];
+    page: PageMeta;
+}
+
+export interface ScheduleAuditEventResponse {
+    id: number;
+    scheduledJobId: number;
+    jobExecutionId: number | null;
+    action: string;
+    actor: string | null;
+    source: string | null;
+    message: string | null;
+    metadata: string | null;
+    createdAt: string;
+}
+
+export interface ScheduleAuditResponse {
+    scheduledJobId: number;
+    items: ScheduleAuditEventResponse[];
+    page: PageMeta;
+}
+
+export interface ScheduleParameterCopyResponse {
+    scheduledJobId: number;
+    parameters: string | null;
+    copiedAt: string;
 }
 
 export interface JobStatsResponse {
@@ -212,4 +442,122 @@ export interface ScheduleDashboardRow {
     p95DurationMs: number | null;
     nextExecutionAt: string | null;
     trend: number[];
+}
+
+export interface ScheduleFailureDashboardResponse {
+    windowStart: string;
+    windowEnd: string;
+    generatedAt: string;
+    kpis: FailureKpi[];
+    rows: FailedScheduledJobRow[];
+    selectedFailure: ScheduledJobFailureDetail | null;
+    page: FailurePageMeta;
+}
+
+export interface FailureKpi {
+    id: string;
+    title: string;
+    value: number | null;
+    unit: string;
+    delta: number | null;
+    direction: 'improved' | 'degraded' | 'flat' | string;
+    severity: 'success' | 'warning' | 'critical' | 'neutral' | string;
+    dataQuality: 'ok' | 'no_data' | string;
+    hint: string | null;
+}
+
+export interface FailedScheduledJobRow {
+    executionId: number;
+    scheduledJobId: number;
+    jobName: string;
+    handlerClass: string;
+    status: JobStatus;
+    failureType: string | null;
+    lastError: string | null;
+    retryAttempts: number | null;
+    maxRetries: number | null;
+    retryExhausted: boolean;
+    retryState: RetryState | null;
+    nextRetryAt: string | null;
+    timeoutMs: number | null;
+    nextExecutionAt: string | null;
+    ownerTeam: string | null;
+    failureClusterId: string | null;
+    severity: 'success' | 'warning' | 'critical' | 'neutral' | string;
+    availableActions: FailureAction[];
+}
+
+export interface ScheduledJobFailureDetail {
+    executionId: number;
+    scheduledJobId: number;
+    jobName: string;
+    handlerClass: string;
+    status: JobStatus;
+    failureType: string | null;
+    lastError: string | null;
+    errorMessage: string | null;
+    stackTrace: string | null;
+    resultData: string | null;
+    failureClusterId: string | null;
+    failureSignature: string | null;
+    externalService: string | null;
+    externalEndpoint: string | null;
+    ownerTeam: string | null;
+    firstSeenAt: string | null;
+    lastSeenAt: string | null;
+    frequency: number;
+    similarFailuresCount: number;
+    retryAttempts: number | null;
+    maxRetries: number | null;
+    retryExhausted: boolean;
+    retryState: RetryState | null;
+    timeoutMs: number | null;
+    nextRetryAt: string | null;
+    retryExhaustedAt: string | null;
+    retryHistory: RetryHistoryItem[];
+    relatedExecutions: RelatedExecution[];
+    availableActions: FailureAction[];
+}
+
+export interface RetryHistoryItem {
+    attemptNumber: number | null;
+    status: JobStatus;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    errorMessage: string | null;
+    failureType: string | null;
+    timedOut: boolean | null;
+}
+
+export interface RelatedExecution {
+    executionId: number;
+    scheduledJobId: number;
+    jobName: string;
+    status: JobStatus;
+    startedAt: string | null;
+    failureType: string | null;
+    errorMessage: string | null;
+}
+
+export interface FailureAction {
+    id: 'retry_now' | 'cancel' | 'increase_timeout' | 'escalate' | 'create_issue' | string;
+    label: string;
+    enabled: boolean;
+    reason: string | null;
+}
+
+export interface FailurePageMeta {
+    totalRows: number;
+    limit: number;
+    offset: number;
+}
+
+export interface ScheduleFailureActionResponse {
+    action: string;
+    status: string;
+    message: string;
+    executionId: number | null;
+    scheduledJobId: number | null;
+    updatedAt: string;
 }

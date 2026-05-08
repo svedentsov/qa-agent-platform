@@ -57,14 +57,21 @@ class SupportQualityScenarioExecutionServiceTest {
     @BeforeEach
     void setUp() {
         agentRegistryService = new AgentRegistryService();
+        AgentOpsJsonService jsonService = new AgentOpsJsonService(new ObjectMapper());
         service = new SupportQualityScenarioExecutionService(
                 agentRegistryService,
                 historyService,
                 llmGateway,
                 resilientLlmExecutor,
                 llmClient,
-                new AgentOpsJsonService(new ObjectMapper()),
-                new ObjectMapper()
+                jsonService,
+                new ObjectMapper(),
+                new ScoreVerdictThresholdService(
+                        jsonService,
+                        BigDecimal.valueOf(80),
+                        BigDecimal.valueOf(60),
+                        BigDecimal.valueOf(40)
+                )
         );
     }
 

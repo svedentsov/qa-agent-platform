@@ -11,7 +11,10 @@ import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
 import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
+import com.svedentsov.qa.schedule.model.RetryState;
+import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
+import com.svedentsov.qa.schedule.repository.JobExecutionAttemptRepository;
 import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,12 +28,18 @@ import reactor.test.StepVerifier;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,6 +50,9 @@ class ScheduleServiceTest {
 
     @Mock
     private JobExecutionRepository jobExecutionRepository;
+
+    @Mock
+    private JobExecutionAttemptRepository attemptRepository;
 
     @Mock
     private JobExecutor jobExecutor;
@@ -62,10 +74,12 @@ class ScheduleServiceTest {
         service = new ScheduleService(
                 scheduledJobRepository,
                 jobExecutionRepository,
+                attemptRepository,
                 jobExecutor,
                 validationService,
                 calculationService,
                 referenceResolver,
+                new ScheduleFailureSignatureService(),
                 clock
         );
     }
@@ -73,7 +87,7 @@ class ScheduleServiceTest {
     @Test
     void shouldSaveNextExecutionAtWhenCreatingJob() {
         Instant nextRun = Instant.parse("2026-05-06T23:00:00Z");
-        CreateScheduledJobRequest request = request();
+        CreateScheduledJobRequest request = requestWithRetryPolicy();
         UUID projectId = UUID.randomUUID();
         when(validationService.validateAndPreview(request, 5)).thenReturn(preview(nextRun));
         when(referenceResolver.resolve(request)).thenReturn(Mono.just(new ScheduleReferenceResolution(
@@ -89,6 +103,11 @@ class ScheduleServiceTest {
                     assertEquals(JobStatus.PENDING, job.getStatus());
                     assertEquals(projectId, job.getProjectId());
                     assertEquals("sync-pipeline", job.getPipelineName());
+                    assertEquals(RetryStrategy.CUSTOM, job.getRetryStrategy());
+                    assertEquals(10_000L, job.getRetryInitialDelayMs());
+                    assertEquals(1.5D, job.getRetryMultiplier());
+                    assertEquals(120_000L, job.getRetryMaxDelayMs());
+                    assertEquals("10000,30000,120000", job.getRetryDelaySequence());
                 })
                 .verifyComplete();
     }
@@ -162,6 +181,120 @@ class ScheduleServiceTest {
     }
 
     @Test
+    void shouldPersistFailureMetadataAndQueueRetryWhenExecutionFails() {
+        ScheduledJob job = existingJob(10L, 2L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+        List<JobExecution> savedExecutions = new ArrayList<>();
+        RuntimeException timeout = new RuntimeException("ETIMEOUT 10.20.30.40:443");
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(30L);
+            }
+            savedExecution.set(execution);
+            savedExecutions.add(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                false,
+                "TimeoutError: ETIMEOUT connect 10.20.30.40:443",
+                timeout,
+                30_000L,
+                1L,
+                true,
+                "TIMEOUT"
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> {
+                    assertEquals(JobStatus.FAILED, execution.getStatus());
+                    assertEquals(RetryState.QUEUED, execution.getRetryState());
+                    assertEquals(Instant.parse("2026-05-06T00:00:30Z"), execution.getNextRetryAt());
+                    assertEquals("TIMEOUT", execution.getFailureType());
+                    assertTrue(execution.getTimedOut());
+                    assertNotNull(execution.getStackTrace());
+                    assertNotNull(execution.getFailureSignature());
+                    assertTrue(execution.getFailureClusterId().startsWith("cluster-"));
+                    assertEquals("sync-team", execution.getOwnerTeam());
+                })
+                .verifyComplete();
+
+        assertTrue(savedExecutions.stream().anyMatch(execution -> RetryState.QUEUED.equals(execution.getRetryState())));
+    }
+
+    @Test
+    void shouldMarkExecutionWarningWhenHandlerReturnsWarnings() {
+        ScheduledJob job = existingJob(10L, 2L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(31L);
+            }
+            savedExecution.set(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                true,
+                "partial",
+                null,
+                11L,
+                1L,
+                false,
+                null,
+                List.of("Некоторые данные отсутствуют")
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> {
+                    assertEquals(JobStatus.WARNING, execution.getStatus());
+                    assertEquals(RetryState.NONE, execution.getRetryState());
+                    assertNull(execution.getNextRetryAt());
+                    assertTrue(execution.getResultData().contains("Некоторые данные отсутствуют"));
+                    assertEquals(JobStatus.WARNING, job.getStatus());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldMarkExecutionExhaustedWhenRetryLimitIsReached() {
+        ScheduledJob job = existingJob(10L, 1L);
+        JobExecution execution = new JobExecution();
+        execution.setId(20L);
+        execution.setScheduledJobId(10L);
+        execution.setStatus(JobStatus.FAILED);
+        execution.setRetryAttempts(2L);
+        execution.setRetryState(RetryState.QUEUED);
+        execution.setNextRetryAt(clock.instant());
+
+        when(jobExecutionRepository.findById(20L)).thenReturn(Mono.just(execution));
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.retryExecutionNow(20L))
+                .assertNext(result -> {
+                    assertEquals(JobStatus.FAILED, result.getStatus());
+                    assertEquals(RetryState.EXHAUSTED, result.getRetryState());
+                    assertNull(result.getNextRetryAt());
+                    assertEquals(clock.instant(), result.getRetryExhaustedAt());
+                })
+                .verifyComplete();
+
+        verify(jobExecutor, never()).executeJob(any(ScheduledJob.class));
+    }
+
+    @Test
     void shouldReturnValidationErrorWhenCreateAndRunRequestIsInvalid() {
         CreateScheduledJobRequest request = request();
         SchedulePreviewResponse invalidPreview = new SchedulePreviewResponse(
@@ -230,6 +363,30 @@ class ScheduleServiceTest {
         );
     }
 
+    private CreateScheduledJobRequest requestWithRetryPolicy() {
+        return new CreateScheduledJobRequest(
+                "Sync",
+                "Description",
+                JobTriggerType.CRON,
+                "0 2 * * *",
+                null,
+                null,
+                "Europe/Moscow",
+                ScheduleValidationServiceTest.TestRunnableHandler.class.getName(),
+                "{}",
+                3L,
+                300_000L,
+                true,
+                null,
+                null,
+                RetryStrategy.CUSTOM,
+                10_000L,
+                1.5D,
+                120_000L,
+                "10000,30000,120000"
+        );
+    }
+
     private SchedulePreviewResponse preview(Instant nextRun) {
         return new SchedulePreviewResponse(
                 true,
@@ -240,5 +397,23 @@ class ScheduleServiceTest {
                 null,
                 null
         );
+    }
+
+    private ScheduledJob existingJob(Long id, Long maxRetries) {
+        ScheduledJob job = new ScheduledJob();
+        job.setId(id);
+        job.setName("sync-accounts-job");
+        job.setDescription("Sync accounts");
+        job.setTriggerType(JobTriggerType.CRON);
+        job.setCronExpression("0 2 * * *");
+        job.setTimeZone("Europe/Moscow");
+        job.setHandlerClass("com.example.SyncAccountsHandler");
+        job.setParameters("{\"ownerTeam\":\"sync-team\"}");
+        job.setPipelineName("sync-team");
+        job.setMaxRetries(maxRetries);
+        job.setTimeoutMs(30_000L);
+        job.setStatus(JobStatus.PENDING);
+        job.setEnabled(true);
+        return job;
     }
 }

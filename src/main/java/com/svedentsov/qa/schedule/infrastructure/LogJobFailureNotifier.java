@@ -12,6 +12,6 @@ public class LogJobFailureNotifier implements JobFailureNotifier {
 
     @Override
     public void onJobFailed(ScheduledJob job, Throwable error) {
-        log.error("Job failed: id={}, name={}, error={}", job.getId(), job.getName(), error.getMessage());
+        log.error("Задача завершилась с ошибкой: id={}, name={}, error={}", job.getId(), job.getName(), error.getMessage());
     }
 }

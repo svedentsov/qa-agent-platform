@@ -4,6 +4,7 @@ import {
   AgentEvaluationQuery,
   AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
+  TrendsDriftDashboardQuery,
   MetricRiskDashboardQuery,
   MetricRiskDashboardRunsQuery,
   SignalAnomalyDashboardQuery,
@@ -297,6 +298,12 @@ export const useAgentMetricsDashboard = (query: AgentMetricsDashboardQuery) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'agent-metrics-dashboard', query],
     queryFn: () => agentOpsGovernanceApi.getAgentMetricsDashboard(query),
+  });
+
+export const useTrendsDriftDashboard = (query: TrendsDriftDashboardQuery) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'trends-drift-dashboard', query],
+    queryFn: () => agentOpsGovernanceApi.getTrendsDriftDashboard(query),
   });
 
 export const useStartAgentMetricsEvaluationRuns = () => {

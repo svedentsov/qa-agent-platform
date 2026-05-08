@@ -13,8 +13,10 @@ import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluatio
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
 import com.svedentsov.qa.agentops.domain.metriclibrary.entity.AgentOpsMetricLibraryTemplate;
 import com.svedentsov.qa.agentops.domain.metriclibrary.repository.AgentOpsMetricLibraryTemplateRepository;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -41,6 +43,10 @@ public class MetricLibraryService {
     private final AgentOpsEvaluationModelMetricRuleRepository ruleRepository;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final ScoreVerdictThresholdService verdictThresholdService;
+
+    @Value("${agentops.scoring.default-formula}")
+    private String defaultScoringFormula;
 
     public Flux<MetricLibraryTemplateResponse> getTemplates() {
         return templateRepository.findByStatusOrderByRecommendedDescUpdatedAtDesc("active")
@@ -119,13 +125,18 @@ public class MetricLibraryService {
 
         return modelRepository.save(model)
                 .flatMap(savedModel -> {
+                    ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
                     AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
                             .modelId(savedModel.getId())
                             .version(template.getVersion())
                             .status(request.publish() ? "published" : "draft")
-                            .formula("weighted_sum")
+                            .formula(defaultScoringFormula)
                             .normalizationConfig(Json.of("{}"))
-                            .verdictThresholds(Json.of("{\"pass\":80,\"warn\":60,\"fail\":40}"))
+                            .verdictThresholds(jsonService.toJson(Map.of(
+                                    "pass", thresholds.passThreshold(),
+                                    "warn", thresholds.warnThreshold(),
+                                    "fail", thresholds.failThreshold()
+                            )))
                             .createdBy(defaultUser(request.createdBy()))
                             .publishedAt(request.publish() ? OffsetDateTime.now(ZoneOffset.UTC) : null)
                             .build();

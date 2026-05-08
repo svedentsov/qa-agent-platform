@@ -80,6 +80,7 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(request.normalizationOverride())
                 .hardGate(request.hardGate())
+                .gateMode(gateMode(request.gateMode()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -100,6 +101,7 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(request.normalizationOverride())
                 .hardGate(request.hardGate())
+                .gateMode(gateMode(request.gateMode()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -179,6 +181,7 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
+                .gateMode(gateMode(rule.getGateMode()))
                 .sortOrder(rule.getSortOrder())
                 .build();
     }
@@ -210,6 +213,7 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
+                .gateMode(gateMode(rule.getGateMode()))
                 .sortOrder(rule.getSortOrder())
                 .build();
     }
@@ -219,5 +223,16 @@ public class ScoringRuleResolver {
             return group.getDisplayNameRu();
         }
         return group.getName();
+    }
+
+    private String gateMode(String value) {
+        if (value == null || value.isBlank()) {
+            return "blocking";
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("conditional".equals(normalized) || "warning".equals(normalized)) {
+            return normalized;
+        }
+        return "blocking";
     }
 }

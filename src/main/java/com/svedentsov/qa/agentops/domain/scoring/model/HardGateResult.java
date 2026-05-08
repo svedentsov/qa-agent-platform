@@ -17,6 +17,12 @@ public record HardGateResult(
         BigDecimal rawValue,
         BigDecimal failThreshold,
         boolean passed,
+        String gateMode,
+        String operator,
+        String thresholdLabel,
+        BigDecimal actualValue,
+        String status,
+        String statusLabel,
         String reason
 ) {
 }

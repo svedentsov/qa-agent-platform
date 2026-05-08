@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-import reactor.util.retry.Retry;
 
 import java.time.Duration;
 import java.util.Map;
@@ -34,12 +33,11 @@ public class JobExecutor {
     public Mono<JobExecutionResult> executeJob(ScheduledJob job) {
         long startTime = System.currentTimeMillis();
         long timeoutMs = job.getTimeoutMs() != null ? job.getTimeoutMs() : ScheduleDefaults.DEFAULT_TIMEOUT_MS;
-        long maxRetries = job.getMaxRetries() != null ? job.getMaxRetries() : ScheduleDefaults.DEFAULT_MAX_RETRIES;
         AtomicLong attempts = new AtomicLong();
 
         return Mono.fromCallable(() -> {
                     attempts.incrementAndGet();
-                    log.debug("Starting job execution: {}", job.getName());
+                    log.debug("Начало выполнения задачи: {}", job.getName());
                     Object handler = resolveHandler(job);
 
                     if (handler instanceof JobHandler jobHandler) {
@@ -47,21 +45,18 @@ public class JobExecutor {
                     } else if (handler instanceof Runnable runnable) {
                         runnable.run();
                     } else {
-                        throw new IllegalStateException("Handler class must implement Runnable or JobHandler");
+                        throw new IllegalStateException("Класс обработчика должен реализовывать Runnable или JobHandler");
                     }
 
                     long duration = System.currentTimeMillis() - startTime;
-                    return new JobExecutionResult(true, "Job completed successfully", null, duration,
+                    return new JobExecutionResult(true, "Задача успешно выполнена", null, duration,
                             attempts.get(), false, null);
                 })
                 .subscribeOn(Schedulers.boundedElastic())
                 .timeout(Duration.ofMillis(timeoutMs))
-                .retryWhen(Retry.backoff(maxRetries, Duration.ofSeconds(1))
-                        .doBeforeRetry(rs -> log.warn("Retrying job {} (attempt {} of {})",
-                                job.getName(), rs.totalRetries() + 1, maxRetries)))
-                .doOnNext(result -> log.info("Job {} completed successfully in {}ms",
+                .doOnNext(result -> log.info("Задача {} успешно выполнена за {}мс",
                         job.getName(), result.durationMs()))
-                .doOnError(error -> log.error("Job {} failed after retries", job.getName(), error))
+                .doOnError(error -> log.error("Задача {} завершилась с ошибкой", job.getName(), error))
                 .doOnSubscribe(subscription -> {
                     if (job.getId() != null) {
                         runningJobs.put(job.getId(), subscription);
@@ -90,16 +85,18 @@ public class JobExecutor {
             Class<?> handlerClass = Class.forName(handlerClassName);
             return handlerClass.getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot instantiate handler class: " + handlerClassName, e);
+            throw new IllegalStateException("Не удалось создать экземпляр класса обработчика: " + handlerClassName, e);
         }
     }
 
-    public void cancelJob(Long jobId) {
+    public boolean cancelJob(Long jobId) {
         Subscription subscription = runningJobs.remove(jobId);
         if (subscription != null) {
             subscription.cancel();
-            log.info("Job {} cancelled successfully", jobId);
+            log.info("Задача {} успешно отменена", jobId);
+            return true;
         }
+        return false;
     }
 
     private boolean isTimeout(Throwable error) {

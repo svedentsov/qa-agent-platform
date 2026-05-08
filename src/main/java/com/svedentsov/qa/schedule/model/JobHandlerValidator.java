@@ -23,7 +23,7 @@ public class JobHandlerValidator {
 
     public ValidationResult validate(String handlerClassName) {
         if (handlerClassName == null || handlerClassName.isBlank()) {
-            return ValidationResult.invalid("Handler class must not be empty");
+            return ValidationResult.invalid("Класс обработчика не должен быть пустым");
         }
 
         if (jobHandlerRegistry != null) {
@@ -31,7 +31,7 @@ public class JobHandlerValidator {
             if (descriptor.isPresent()) {
                 return descriptor.filter(ScheduledJobHandlerDescriptor::enabled)
                         .map(ignored -> ValidationResult.valid())
-                        .orElseGet(() -> ValidationResult.invalid("Handler is registered but disabled: " + handlerClassName));
+                        .orElseGet(() -> ValidationResult.invalid("Обработчик зарегистрирован, но отключен: " + handlerClassName));
             }
         }
 
@@ -40,18 +40,18 @@ public class JobHandlerValidator {
             Constructor<?> noArgConstructor = handlerClass.getDeclaredConstructor();
 
             if (!Modifier.isPublic(noArgConstructor.getModifiers())) {
-                return ValidationResult.invalid("Handler class must have public no-arg constructor");
+                return ValidationResult.invalid("У класса обработчика должен быть публичный конструктор без аргументов");
             }
 
             if (!Runnable.class.isAssignableFrom(handlerClass) && !JobHandler.class.isAssignableFrom(handlerClass)) {
-                return ValidationResult.invalid("Handler class must implement Runnable or JobHandler");
+                return ValidationResult.invalid("Класс обработчика должен реализовывать Runnable или JobHandler");
             }
 
             return ValidationResult.valid();
         } catch (ClassNotFoundException e) {
-            return ValidationResult.invalid("Handler class not found: " + handlerClassName);
+            return ValidationResult.invalid("Класс обработчика не найден: " + handlerClassName);
         } catch (NoSuchMethodException e) {
-            return ValidationResult.invalid("Handler class must have no-arg constructor");
+            return ValidationResult.invalid("У класса обработчика должен быть конструктор без аргументов");
         }
     }
 }

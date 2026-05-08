@@ -8,15 +8,15 @@ public class CronExpressionValidator {
 
     public ValidationResult validate(String cronExpression) {
         if (cronExpression == null || cronExpression.isBlank()) {
-            return ValidationResult.invalid("CRON expression must not be empty");
+            return ValidationResult.invalid("CRON-выражение не должно быть пустым");
         }
 
         try {
             parse(cronExpression);
             return ValidationResult.valid();
         } catch (IllegalArgumentException e) {
-            return ValidationResult.invalid("Invalid CRON expression: " + e.getMessage()
-                    + ". Expected 5 fields like '0 2 * * *' or 6 fields like '0 0 2 * * *'");
+            return ValidationResult.invalid("Некорректное CRON-выражение: " + e.getMessage()
+                    + ". Ожидается 5 полей как '0 2 * * *' или 6 полей как '0 0 2 * * *'");
         }
     }
 
@@ -26,7 +26,7 @@ public class CronExpressionValidator {
 
     public String normalize(String cronExpression) {
         if (cronExpression == null) {
-            throw new IllegalArgumentException("CRON expression must not be empty");
+            throw new IllegalArgumentException("CRON-выражение не должно быть пустым");
         }
 
         String normalized = cronExpression.trim().replaceAll("\\s+", " ");
@@ -35,7 +35,7 @@ public class CronExpressionValidator {
             return "0 " + normalized;
         }
         if (fields != 6) {
-            throw new IllegalArgumentException("CRON expression must contain 5 or 6 fields");
+            throw new IllegalArgumentException("CRON-выражение должно содержать 5 или 6 полей");
         }
         return normalized;
     }
@@ -48,7 +48,7 @@ public class CronExpressionValidator {
         if (fields == 6) {
             return CronExpressionFormat.SPRING_6_FIELD;
         }
-        throw new IllegalArgumentException("CRON expression must contain 5 or 6 fields");
+        throw new IllegalArgumentException("CRON-выражение должно содержать 5 или 6 полей");
     }
 
     private int countFields(String cronExpression) {

@@ -94,8 +94,6 @@ class AgentMetricsDashboardServiceTest {
                 org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.eq(200)
         )).thenReturn(Flux.empty());
-        when(recommendationService.ensureAutoRecommendations(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(Mono.just(List.of()));
     }
 
     @Test

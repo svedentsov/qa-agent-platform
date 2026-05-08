@@ -2,6 +2,7 @@ package com.svedentsov.qa.schedule.entity;
 
 import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
+import com.svedentsov.qa.schedule.model.RetryStrategy;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -29,6 +30,11 @@ public class ScheduledJob {
     private Instant lastExecutionAt;
     private Long retryCount;
     private Long maxRetries;
+    private RetryStrategy retryStrategy;
+    private Long retryInitialDelayMs;
+    private Double retryMultiplier;
+    private Long retryMaxDelayMs;
+    private String retryDelaySequence;
     private Long timeoutMs;
     private boolean enabled;
     private UUID projectId;
@@ -72,6 +78,16 @@ public class ScheduledJob {
     public void setRetryCount(Long retryCount) { this.retryCount = retryCount; }
     public Long getMaxRetries() { return maxRetries; }
     public void setMaxRetries(Long maxRetries) { this.maxRetries = maxRetries; }
+    public RetryStrategy getRetryStrategy() { return retryStrategy; }
+    public void setRetryStrategy(RetryStrategy retryStrategy) { this.retryStrategy = retryStrategy; }
+    public Long getRetryInitialDelayMs() { return retryInitialDelayMs; }
+    public void setRetryInitialDelayMs(Long retryInitialDelayMs) { this.retryInitialDelayMs = retryInitialDelayMs; }
+    public Double getRetryMultiplier() { return retryMultiplier; }
+    public void setRetryMultiplier(Double retryMultiplier) { this.retryMultiplier = retryMultiplier; }
+    public Long getRetryMaxDelayMs() { return retryMaxDelayMs; }
+    public void setRetryMaxDelayMs(Long retryMaxDelayMs) { this.retryMaxDelayMs = retryMaxDelayMs; }
+    public String getRetryDelaySequence() { return retryDelaySequence; }
+    public void setRetryDelaySequence(String retryDelaySequence) { this.retryDelaySequence = retryDelaySequence; }
     public Long getTimeoutMs() { return timeoutMs; }
     public void setTimeoutMs(Long timeoutMs) { this.timeoutMs = timeoutMs; }
     public boolean isEnabled() { return enabled; }

@@ -30,6 +30,7 @@ public record ScoringMetricRule(
         Boolean normalizationEnabled,
         String normalizationOverride,
         boolean hardGate,
+        String gateMode,
         int sortOrder
 ) {
 }

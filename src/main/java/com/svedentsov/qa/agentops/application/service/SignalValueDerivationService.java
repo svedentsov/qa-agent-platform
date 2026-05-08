@@ -283,6 +283,8 @@ public class SignalValueDerivationService {
         String metricCode = rule.metricCode();
         BigDecimal baselineValue = baselineMetricValues == null ? null : baselineMetricValues.get(normalize(metricCode));
         BigDecimal rawDelta = value == null || baselineValue == null ? null : value.subtract(baselineValue).setScale(6, RoundingMode.HALF_UP);
+        Map<String, Object> formulaConfig = metric == null ? Map.of() : jsonService.toMap(metric.getFormulaConfig());
+        List<String> sourceSignalCodes = sourceSignalCodes(metric, signal, formulaConfig);
         Map<String, Object> provenance = new LinkedHashMap<>();
         putObject(provenance, "source", source);
         putObject(provenance, "metricId", rule.metricId());
@@ -290,13 +292,15 @@ public class SignalValueDerivationService {
         return WhatIfSimulationResponse.MetricMappingDto.builder()
                 .metricCode(metricCode)
                 .metricName(firstNonBlank(rule.metricName(), metric == null ? null : metric.getName(), metricCode))
-                .signalCode(signal == null ? null : signal.getCode())
+                .signalCode(signal == null ? sourceSignalCodes.stream().findFirst().orElse(null) : signal.getCode())
                 .signalRole(role)
                 .signalValue(value)
                 .metricValue(value)
                 .baselineMetricValue(baselineValue)
                 .rawDelta(rawDelta)
                 .formula(metric == null ? null : metric.getFormula())
+                .formulaDescription(stringValue(formulaConfig.get("description")))
+                .sourceSignalCodes(sourceSignalCodes)
                 .status(status)
                 .missingReason(missingReason)
                 .provenance(provenance)
@@ -341,6 +345,8 @@ public class SignalValueDerivationService {
         BigDecimal current = baselineValues == null ? null : baselineValues.get(code);
         BigDecimal delta = current == null || simulated == null ? null : simulated.subtract(current).setScale(6, RoundingMode.HALF_UP);
         boolean editable = signal == null || !isDerived(signal);
+        Map<String, Object> qualityConfig = signal == null ? Map.of() : jsonService.toMap(signal.getQualityThresholds());
+        Map<String, Object> uiConfig = uiConfig(qualityConfig, signal);
         Map<String, Object> provenance = new LinkedHashMap<>();
         putObject(provenance, "source", normalizedKeys(overrides).contains(code) ? "request.signalValues" : "baseline");
         return WhatIfSimulationResponse.SignalValueDto.builder()
@@ -351,8 +357,13 @@ public class SignalValueDerivationService {
                 .simulatedValue(simulated)
                 .delta(delta)
                 .unit(signal == null ? null : signal.getUnit())
-                .minValue(BigDecimal.ZERO)
-                .maxValue(null)
+                .minValue(decimalValue(uiConfig.get("min"), BigDecimal.ZERO))
+                .maxValue(decimalValue(uiConfig.get("max"), defaultMaxValue(signal, code)))
+                .step(decimalValue(uiConfig.get("step"), defaultStep(signal)))
+                .precision(integerValue(uiConfig.get("precision"), defaultPrecision(signal)))
+                .inputType(firstNonBlank(stringValue(uiConfig.get("inputType")), defaultInputType(signal)))
+                .options(options(uiConfig, signal))
+                .description(signal == null ? null : signal.getDescription())
                 .editable(editable)
                 .source(signal == null ? null : String.valueOf(signal.getSourceId()))
                 .status(simulated == null ? "missing" : "available")
@@ -380,6 +391,192 @@ public class SignalValueDerivationService {
                 .missingReason(missingReason)
                 .provenance(provenance)
                 .build();
+    }
+
+    private List<String> sourceSignalCodes(
+            AgentOpsMetricDefinition metric,
+            AgentOpsRawSignal signal,
+            Map<String, Object> formulaConfig
+    ) {
+        LinkedHashSet<String> codes = new LinkedHashSet<>();
+        if (formulaConfig != null) {
+            stringList(formulaConfig.get("sourceSignalCodes")).stream()
+                    .map(String::trim)
+                    .filter(item -> !item.isBlank())
+                    .forEach(codes::add);
+        }
+        if (signal != null && signal.getCode() != null) {
+            codes.add(signal.getCode());
+        }
+        if (metric != null && codes.isEmpty()) {
+            jsonService.toStringList(metric.getTags()).stream()
+                    .filter(tag -> tag != null && tag.startsWith("signal:"))
+                    .map(tag -> tag.substring("signal:".length()))
+                    .filter(item -> !item.isBlank())
+                    .forEach(codes::add);
+        }
+        return List.copyOf(codes);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> uiConfig(Map<String, Object> qualityConfig, AgentOpsRawSignal signal) {
+        Object raw = qualityConfig == null ? null : qualityConfig.get("ui");
+        if (raw instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.forEach((key, value) -> {
+                if (key != null) {
+                    result.put(key.toString(), value);
+                }
+            });
+            return result;
+        }
+        return Map.of();
+    }
+
+    private BigDecimal defaultMaxValue(AgentOpsRawSignal signal, String code) {
+        String normalized = normalize(code);
+        if (isBooleanSignal(signal, normalized)) {
+            return BigDecimal.ONE;
+        }
+        if (normalized.contains("latency")) {
+            return BigDecimal.valueOf(20000);
+        }
+        if (normalized.contains("token")) {
+            return BigDecimal.valueOf(10000);
+        }
+        if (normalized.contains("citation") || normalized.contains("requirement")) {
+            return BigDecimal.valueOf(20);
+        }
+        if (normalized.contains("count")) {
+            return BigDecimal.TEN;
+        }
+        if (normalized.contains("variance") || normalized.contains("score") || normalized.contains("rate")) {
+            return BigDecimal.ONE;
+        }
+        return null;
+    }
+
+    private BigDecimal defaultStep(AgentOpsRawSignal signal) {
+        if (isBooleanSignal(signal, normalize(signal == null ? null : signal.getCode()))) {
+            return BigDecimal.ONE;
+        }
+        String dataType = signal == null ? null : signal.getDataType();
+        if (dataType != null && dataType.toLowerCase(Locale.ROOT).contains("integer")) {
+            return BigDecimal.ONE;
+        }
+        return new BigDecimal("0.01");
+    }
+
+    private int defaultPrecision(AgentOpsRawSignal signal) {
+        if (isBooleanSignal(signal, normalize(signal == null ? null : signal.getCode()))) {
+            return 0;
+        }
+        String dataType = signal == null ? null : signal.getDataType();
+        if (dataType != null && dataType.toLowerCase(Locale.ROOT).contains("integer")) {
+            return 0;
+        }
+        return 2;
+    }
+
+    private String defaultInputType(AgentOpsRawSignal signal) {
+        String code = normalize(signal == null ? null : signal.getCode());
+        if (isBooleanSignal(signal, code)) {
+            return "segmented";
+        }
+        return "slider";
+    }
+
+    private List<WhatIfSimulationResponse.OptionDto> options(Map<String, Object> uiConfig, AgentOpsRawSignal signal) {
+        List<WhatIfSimulationResponse.OptionDto> configured = optionList(uiConfig == null ? null : uiConfig.get("options"));
+        if (!configured.isEmpty()) {
+            return configured;
+        }
+        if (isBooleanSignal(signal, normalize(signal == null ? null : signal.getCode()))) {
+            return List.of(
+                    new WhatIfSimulationResponse.OptionDto("0", "Нет"),
+                    new WhatIfSimulationResponse.OptionDto("1", "Да")
+            );
+        }
+        return List.of();
+    }
+
+    private List<WhatIfSimulationResponse.OptionDto> optionList(Object raw) {
+        if (!(raw instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .map(this::option)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private WhatIfSimulationResponse.OptionDto option(Object raw) {
+        if (raw instanceof Map<?, ?> map) {
+            Object value = map.get("value");
+            Object label = map.get("label");
+            if (value != null) {
+                return new WhatIfSimulationResponse.OptionDto(value.toString(), label == null ? value.toString() : label.toString());
+            }
+        }
+        if (raw != null) {
+            return new WhatIfSimulationResponse.OptionDto(raw.toString(), raw.toString());
+        }
+        return null;
+    }
+
+    private boolean isBooleanSignal(AgentOpsRawSignal signal, String code) {
+        String dataType = signal == null ? null : signal.getDataType();
+        return (dataType != null && dataType.toLowerCase(Locale.ROOT).contains("boolean"))
+                || (code != null && code.endsWith("_flag"));
+    }
+
+    private BigDecimal decimalValue(Object value, BigDecimal fallback) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return new BigDecimal(text.trim());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private Integer integerValue(Object value, Integer fallback) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private List<String> stringList(Object value) {
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .filter(Objects::nonNull)
+                    .map(Object::toString)
+                    .filter(item -> !item.isBlank())
+                    .toList();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return List.of(text);
+        }
+        return List.of();
     }
 
     private boolean isDerived(AgentOpsRawSignal signal) {

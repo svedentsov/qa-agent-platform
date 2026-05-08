@@ -11,7 +11,7 @@ public interface JobHandlerMetadata {
     }
 
     default String description() {
-        return "Scheduled job handler";
+        return "Обработчик запланированной задачи";
     }
 
     default String category() {

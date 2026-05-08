@@ -136,7 +136,7 @@ class ObservabilityEndpointDbSmokeTest {
                 historyService,
                 new ObservabilityResponseMapper(),
                 new CostPerformanceQueryValidator(),
-                new BudgetComplianceService(),
+                new BudgetComplianceService(5_000.0, 1_000_000L, 85.0, 95.0),
                 new EfficiencyRecommendationService(),
                 new SlaMetricsCalculator(),
                 snapshotService,

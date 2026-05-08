@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -52,17 +53,26 @@ class MetricLibraryServiceTest {
     private AgentOpsAuditService auditService;
 
     private MetricLibraryService service;
+    private AgentOpsJsonService jsonService;
 
     @BeforeEach
     void setUp() {
+        jsonService = new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules());
         service = new MetricLibraryService(
                 templateRepository,
                 modelRepository,
                 versionRepository,
                 ruleRepository,
-                new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules()),
-                auditService
+                jsonService,
+                auditService,
+                new ScoreVerdictThresholdService(
+                        jsonService,
+                        BigDecimal.valueOf(80),
+                        BigDecimal.valueOf(60),
+                        BigDecimal.valueOf(40)
+                )
         );
+        ReflectionTestUtils.setField(service, "defaultScoringFormula", "weighted_sum");
     }
 
     @Test

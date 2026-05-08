@@ -23,13 +23,14 @@ public class WhatIfScenarioService {
     private final AgentOpsWhatIfScenarioRepository scenarioRepository;
     private final WhatIfSimulationService simulationService;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsAuditService auditService;
 
     public Mono<WhatIfScenarioResponse> save(UUID modelVersionId, WhatIfScenarioRequest request) {
         if (request == null || request.simulation() == null) {
             return Mono.error(new IllegalArgumentException("what-if scenario request and simulation payload are required"));
         }
         return simulationService.simulate(modelVersionId, request.simulation())
-                .flatMap(response -> scenarioRepository.save(entity(modelVersionId, request, response)))
+                .flatMap(response -> saveScenario(entity(modelVersionId, request, response), response))
                 .map(this::map);
     }
 
@@ -73,6 +74,56 @@ public class WhatIfScenarioService {
                 .build();
     }
 
+    private Mono<AgentOpsWhatIfScenario> saveScenario(AgentOpsWhatIfScenario scenario, WhatIfSimulationResponse response) {
+        return scenarioRepository.findReusableScenario(
+                        scenario.getModelVersionId(),
+                        scenario.getProjectId(),
+                        scenario.getAgentName(),
+                        scenario.getName(),
+                        scenario.getCreatedBy()
+                )
+                .map(existing -> mergeScenario(existing, scenario))
+                .defaultIfEmpty(scenario)
+                .flatMap(candidate -> {
+                    boolean update = candidate.getId() != null;
+                    return scenarioRepository.save(candidate)
+                            .flatMap(saved -> auditService.record(
+                                            saved.getProjectId(),
+                                            "what_if_scenario",
+                                            saved.getId(),
+                                            update ? "update" : "create",
+                                            saved.getCreatedBy(),
+                                            auditDetails(saved, response)
+                                    )
+                                    .thenReturn(saved));
+                });
+    }
+
+    private AgentOpsWhatIfScenario mergeScenario(AgentOpsWhatIfScenario existing, AgentOpsWhatIfScenario source) {
+        existing.setAgentLevel(source.getAgentLevel());
+        existing.setSourceRunId(source.getSourceRunId());
+        existing.setRequestPayload(source.getRequestPayload());
+        existing.setResponseSummary(source.getResponseSummary());
+        existing.setTotalScore(source.getTotalScore());
+        existing.setVerdict(source.getVerdict());
+        return existing;
+    }
+
+    private Map<String, Object> auditDetails(AgentOpsWhatIfScenario scenario, WhatIfSimulationResponse response) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("name", scenario.getName());
+        details.put("modelVersionId", scenario.getModelVersionId());
+        details.put("sourceRunId", scenario.getSourceRunId());
+        details.put("totalScore", scenario.getTotalScore());
+        details.put("baselineTotalScore", response.baselineTotalScore());
+        details.put("scoreDelta", response.scoreDelta());
+        details.put("verdict", scenario.getVerdict());
+        details.put("baselineStatus", response.baselineStatus());
+        details.put("failedGateCodes", gateCodes(response, "blocking"));
+        details.put("conditionalGateCodes", gateCodes(response, "conditional"));
+        return details;
+    }
+
     private Map<String, Object> summary(WhatIfSimulationResponse response) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("totalScore", response.totalScore());
@@ -82,11 +133,26 @@ public class WhatIfScenarioService {
         payload.put("baselineVerdict", response.baselineVerdict());
         payload.put("baselineStatus", response.baselineStatus());
         payload.put("decisionSummary", response.decisionSummary());
-        payload.put("failedHardGates", response.hardGateResults() == null
-                ? 0
-                : response.hardGateResults().stream().filter(gate -> !gate.passed()).count());
+        payload.put("failedGateCodes", gateCodes(response, "blocking"));
+        payload.put("conditionalGateCodes", gateCodes(response, "conditional"));
+        payload.put("failedHardGates", gateCodes(response, "blocking").size());
+        payload.put("conditionalHardGates", gateCodes(response, "conditional").size());
+        payload.put("topRecommendations", response.recommendations() == null
+                ? java.util.List.of()
+                : response.recommendations().stream().limit(3).toList());
         payload.put("recommendationCount", response.recommendations() == null ? 0 : response.recommendations().size());
         return payload;
+    }
+
+    private java.util.List<String> gateCodes(WhatIfSimulationResponse response, String mode) {
+        return response.hardGateResults() == null
+                ? java.util.List.of()
+                : response.hardGateResults().stream()
+                .filter(gate -> !gate.passed())
+                .filter(gate -> mode.equalsIgnoreCase(gate.gateMode() == null ? "blocking" : gate.gateMode()))
+                .map(gate -> firstNonBlank(gate.metricCode(), gate.groupCode()))
+                .filter(code -> code != null && !code.isBlank())
+                .toList();
     }
 
     private WhatIfScenarioResponse map(AgentOpsWhatIfScenario scenario) {

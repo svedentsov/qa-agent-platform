@@ -10,6 +10,7 @@ import com.svedentsov.qa.schedule.model.JobHandlerMetadata;
 import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
 import com.svedentsov.qa.schedule.model.JobHandlerValidator;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
+import com.svedentsov.qa.schedule.model.RetryStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -134,7 +135,7 @@ class ScheduleValidationServiceTest {
         assertFalse(response.valid());
         assertTrue(response.errors().stream()
                 .anyMatch(error -> "parameters.batchSize".equals(error.field())
-                        && error.message().contains("Expected parameter type integer but got string")));
+                        && error.message().contains("Ожидался тип параметра integer, получен строка")));
     }
 
     @Test
@@ -181,6 +182,39 @@ class ScheduleValidationServiceTest {
 
         assertFalse(response.valid());
         assertTrue(response.errors().stream().anyMatch(error -> "timeZone".equals(error.field())));
+    }
+
+    @Test
+    void shouldRejectInvalidRetryPolicy() {
+        CreateScheduledJobRequest request = new CreateScheduledJobRequest(
+                "Sync",
+                "Description",
+                JobTriggerType.CRON,
+                "0 2 * * *",
+                null,
+                null,
+                "Europe/Moscow",
+                TestRunnableHandler.class.getName(),
+                "{}",
+                3L,
+                300_000L,
+                true,
+                null,
+                null,
+                RetryStrategy.CUSTOM,
+                0L,
+                0.5D,
+                -1L,
+                "1000,nope"
+        );
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream().anyMatch(error -> "retryInitialDelayMs".equals(error.field())));
+        assertTrue(response.errors().stream().anyMatch(error -> "retryMultiplier".equals(error.field())));
+        assertTrue(response.errors().stream().anyMatch(error -> "retryMaxDelayMs".equals(error.field())));
+        assertTrue(response.errors().stream().anyMatch(error -> "retryDelaySequence".equals(error.field())));
     }
 
     @Test

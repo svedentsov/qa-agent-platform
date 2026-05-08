@@ -15,7 +15,7 @@ public class EvaluationModelVersionResolver {
 
     private final AgentOpsEvaluationModelVersionRepository versionRepository;
 
-    @Value("${agentops.support-quality.default-metric-profile:support-eval}")
+    @Value("${agentops.support-quality.default-metric-profile}")
     private String supportQualityMetricProfile;
 
     public Mono<AgentOpsEvaluationModelVersion> resolvePublished(UUID requestedVersionId, UUID projectId) {

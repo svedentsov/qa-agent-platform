@@ -73,7 +73,7 @@ public class SourceHealthService {
     private final AgentOpsRecommendationRepository recommendationRepository;
     private final AgentOpsJsonService jsonService;
 
-    @Value("${app.agentops.source-health.default-environment:prod}")
+    @Value("${app.agentops.source-health.default-environment}")
     private String defaultSourceHealthEnvironment;
 
     public Mono<SourceHealthResponse> getDashboard(UUID sourceId, boolean openOnly, int eventLimit) {
@@ -155,8 +155,11 @@ public class SourceHealthService {
                                             KPI_HISTORY_LIMIT
                                     )
                                     .collectList();
+                    Mono<List<AgentOpsRecommendation>> sourceRecommendationsMono = sourceIds.isEmpty()
+                            ? Mono.just(List.of())
+                            : recommendationRepository.findOpenBySourceIds(sourceIds.toArray(UUID[]::new)).collectList();
 
-                    return Mono.zip(snapshotsMono, previousSnapshotsMono, sourceLinksMono, rawLinksMono, historySnapshotsMono)
+                    return Mono.zip(snapshotsMono, previousSnapshotsMono, sourceLinksMono, rawLinksMono, historySnapshotsMono, sourceRecommendationsMono)
                             .flatMap(metadataTuple -> loadMetadata(
                                     rawSignals,
                                     metadataTuple.getT3(),
@@ -171,7 +174,8 @@ public class SourceHealthService {
                                             metadataTuple.getT1(),
                                             metadataTuple.getT2(),
                                             metadataTuple.getT5(),
-                                            metadata.withAgentResults(agentResults)
+                                            metadata.withAgentResults(agentResults),
+                                            metadataTuple.getT6()
                                     ))));
                 });
     }
@@ -211,8 +215,7 @@ public class SourceHealthService {
                                                                     metadata.sourceMetadata().getOrDefault(source.getId(), SourceMetadata.empty()),
                                                                     now
                                                             ))
-                                                            .flatMap(snapshot -> snapshotRepository.save(snapshot)
-                                                                    .flatMap(saved -> ensureRecommendationFor(sourceById(sources, saved.getSourceId()), saved).thenReturn(saved))))));
+                                                            .flatMap(snapshotRepository::save))));
                         }))
                 .count()
                 .map(Long::intValue);
@@ -227,7 +230,8 @@ public class SourceHealthService {
             Map<UUID, AgentOpsSourceHealthSnapshot> snapshots,
             Map<UUID, AgentOpsSourceHealthSnapshot> previousSnapshots,
             List<AgentOpsSourceHealthSnapshot> historySnapshots,
-            DashboardMetadata metadata
+            DashboardMetadata metadata,
+            List<AgentOpsRecommendation> sourceRecommendations
     ) {
         OffsetDateTime now = query.periodEnd() == null ? OffsetDateTime.now(ZoneOffset.UTC) : query.periodEnd();
         Map<UUID, List<AgentOpsRawSignal>> rawSignalsBySource = rawSignals.stream()
@@ -236,6 +240,11 @@ public class SourceHealthService {
         Map<UUID, List<AgentOpsSignalQualityEvent>> openEventsBySource = openEvents.stream()
                 .filter(event -> event.getSourceId() != null)
                 .collect(Collectors.groupingBy(AgentOpsSignalQualityEvent::getSourceId, LinkedHashMap::new, Collectors.toList()));
+        Map<UUID, List<AgentOpsRecommendation>> recommendationsBySource = sourceRecommendations == null
+                ? Map.of()
+                : sourceRecommendations.stream()
+                .filter(recommendation -> recommendation.getSourceId() != null)
+                .collect(Collectors.groupingBy(AgentOpsRecommendation::getSourceId, LinkedHashMap::new, Collectors.toList()));
 
         List<RowWithStats> allRows = sources.stream()
                 .map(source -> {
@@ -267,7 +276,7 @@ public class SourceHealthService {
                 .impactAnalysis(impactAnalysis)
                 .confidenceImpact(buildConfidenceImpact(impactAnalysis, snapshots, metadata))
                 .metricsUnderThreat(buildMetricsUnderThreat(sources, snapshots, metadata))
-                .selectedSourceImpact(buildSelectedSourceImpact(selectedSourceId, sources, snapshots, metadata))
+                .selectedSourceImpact(buildSelectedSourceImpact(selectedSourceId, sources, snapshots, metadata, recommendationsBySource))
                 .problemBreakdown(buildProblemBreakdown(rawSignals, openEvents, metadata, now))
                 .build();
     }
@@ -740,7 +749,8 @@ public class SourceHealthService {
             UUID selectedSourceId,
             List<AgentOpsSignalSource> sources,
             Map<UUID, AgentOpsSourceHealthSnapshot> snapshots,
-            DashboardMetadata metadata
+            DashboardMetadata metadata,
+            Map<UUID, List<AgentOpsRecommendation>> recommendationsBySource
     ) {
         if (selectedSourceId == null) {
             return null;
@@ -771,7 +781,7 @@ public class SourceHealthService {
                     .affectedDomains(domains)
                     .affectedAgents(affectedAgents(sourceMetadata.metricCodes(), metadata.agentResults(), impactLevel))
                     .metricImpacts(List.of())
-                    .recommendedActions(recommendedActions(selectedSource, riskLevel, impactLevel, null))
+                    .recommendedActions(storedRecommendedActions(recommendationsBySource.getOrDefault(selectedSourceId, List.of())))
                     .explanation("Для источника нет актуального снимка здоровья, поэтому влияние не рассчитывается.")
                     .build();
         }
@@ -807,7 +817,7 @@ public class SourceHealthService {
                 .affectedDomains(domains)
                 .affectedAgents(affectedAgents(sourceMetadata.metricCodes(), metadata.agentResults(), impactLevel))
                 .metricImpacts(metricImpacts)
-                .recommendedActions(recommendedActions(selectedSource, riskLevel, impactLevel, confidenceDelta))
+                .recommendedActions(storedRecommendedActions(recommendationsBySource.getOrDefault(selectedSourceId, List.of())))
                 .explanation("Влияние рассчитывается по здоровью источника, доверию связей источник-метрика и доменам связанных метрик.")
                 .build();
     }
@@ -868,41 +878,24 @@ public class SourceHealthService {
                 .toList();
     }
 
-    private List<SourceHealthResponse.SourceActionDto> recommendedActions(
-            AgentOpsSignalSource source,
-            String riskLevel,
-            String impactLevel,
-            BigDecimal confidenceDelta
+    private List<SourceHealthResponse.SourceActionDto> storedRecommendedActions(
+            List<AgentOpsRecommendation> recommendations
     ) {
-        List<SourceHealthResponse.SourceActionDto> actions = new ArrayList<>();
-        String priority = isHighRisk(riskLevel) || "critical".equalsIgnoreCase(impactLevel) ? "high" : "medium";
-        actions.add(SourceHealthResponse.SourceActionDto.builder()
-                .code("create_recommendation")
-                .label("Создать рекомендацию")
-                .type("internal_recommendation")
-                .priority(priority)
-                .target(source.getId() == null ? null : source.getId().toString())
-                .description("Создать внутреннюю рекомендацию на восстановление источника " + source.getCode())
-                .build());
-        actions.add(SourceHealthResponse.SourceActionDto.builder()
-                .code("open_lineage")
-                .label("Открыть граф связей")
-                .type("navigation")
-                .priority("medium")
-                .target(source.getCode())
-                .description("Показать связи источника с сигналами, метриками и агентами")
-                .build());
-        if (defaultNumber(confidenceDelta, BigDecimal.ZERO).compareTo(BigDecimal.valueOf(20)) >= 0) {
-            actions.add(SourceHealthResponse.SourceActionDto.builder()
-                    .code("view_logs")
-                    .label("Посмотреть логи")
-                    .type("diagnostic")
-                    .priority(priority)
-                    .target(source.getCode())
-                    .description("Проверить свежесть, схему и события пайплайна источника")
-                    .build());
-        }
-        return actions;
+        return (recommendations == null ? List.<AgentOpsRecommendation>of() : recommendations).stream()
+                .map(this::storedRecommendedAction)
+                .toList();
+    }
+
+    private SourceHealthResponse.SourceActionDto storedRecommendedAction(AgentOpsRecommendation recommendation) {
+        String id = recommendation.getId() == null ? null : recommendation.getId().toString();
+        return SourceHealthResponse.SourceActionDto.builder()
+                .code(id == null ? defaultString(recommendation.getTitle(), "recommendation") : id)
+                .label(recommendation.getTitle())
+                .type("stored_recommendation")
+                .priority(defaultString(recommendation.getPriority(), "medium"))
+                .target(id)
+                .description(recommendation.getDescription())
+                .build();
     }
 
     private List<SourceHealthResponse.ProblemBreakdownDto> buildProblemBreakdown(
@@ -1612,41 +1605,6 @@ public class SourceHealthService {
             return group.getDisplayNameEn();
         }
         return group.getName();
-    }
-
-    private Mono<Void> ensureRecommendationFor(AgentOpsSignalSource source, AgentOpsSourceHealthSnapshot snapshot) {
-        if (source == null || source.getId() == null || snapshot == null || !isHighRisk(snapshot.getRiskLevel())) {
-            return Mono.empty();
-        }
-        String title = "Восстановить здоровье источника сигналов: " + source.getCode();
-        return recommendationRepository.findOpenBySourceIdAndTitle(source.getId(), title)
-                .hasElement()
-                .flatMap(exists -> {
-                    if (exists) {
-                        return Mono.empty();
-                    }
-                    AgentOpsRecommendation recommendation = AgentOpsRecommendation.builder()
-                            .sourceId(source.getId())
-                            .priority("critical".equalsIgnoreCase(snapshot.getRiskLevel()) ? "high" : "medium")
-                            .title(title)
-                            .description("Здоровье источника: " + snapshot.getHealthScore() + ", риск: " + snapshot.getRiskLevel()
-                                    + ". Проверьте свежесть, схему и события качества пайплайна.")
-                            .expectedImpact(jsonService.toJson(Map.of(
-                                    "sourceCode", defaultString(source.getCode()),
-                                    "riskLevel", defaultString(snapshot.getRiskLevel()),
-                                    "healthScore", snapshot.getHealthScore() == null ? BigDecimal.ZERO : snapshot.getHealthScore()
-                            )))
-                            .status("open")
-                            .build();
-                    return recommendationRepository.save(recommendation).then();
-                });
-    }
-
-    private AgentOpsSignalSource sourceById(List<AgentOpsSignalSource> sources, UUID sourceId) {
-        return sources.stream()
-                .filter(source -> sourceId != null && sourceId.equals(source.getId()))
-                .findFirst()
-                .orElse(null);
     }
 
     private List<AgentOpsRawSignal> rawSignalsForSource(List<AgentOpsRawSignal> rawSignals, UUID sourceId) {

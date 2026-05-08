@@ -85,7 +85,7 @@ class RunSignalValueServiceTest {
     }
 
     @Test
-    void shouldBuildFallbackSignalsWhenPersistedValuesAreAbsent() {
+    void shouldDeriveSignalsFromRunDataWhenPersistedValuesAreAbsent() {
         UUID runId = UUID.randomUUID();
         UUID scorecardId = UUID.randomUUID();
         OffsetDateTime startedAt = OffsetDateTime.parse("2026-04-28T10:00:00Z");

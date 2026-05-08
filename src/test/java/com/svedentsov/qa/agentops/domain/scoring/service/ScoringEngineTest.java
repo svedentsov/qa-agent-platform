@@ -81,6 +81,68 @@ class ScoringEngineTest {
     }
 
     @Test
+    void shouldReturnConditionalPassWhenOnlyConditionalGateFails() {
+        ScoringMetricRule coverageGate = ScoringMetricRule.builder()
+                .ruleId(UUID.randomUUID())
+                .metricId(UUID.randomUUID())
+                .metricCode("requirements_coverage")
+                .metricName("Покрытие требований")
+                .direction(MetricDirection.HIGHER_IS_BETTER)
+                .weightPercent(BigDecimal.valueOf(100))
+                .targetValue(BigDecimal.ONE)
+                .warnThreshold(BigDecimal.valueOf(0.70))
+                .failThreshold(BigDecimal.valueOf(0.70))
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(false)
+                .hardGate(true)
+                .gateMode("conditional")
+                .sortOrder(1)
+                .build();
+
+        ScoringResult result = scoringEngine.calculate(
+                UUID.randomUUID(),
+                List.of(coverageGate),
+                Map.of("requirements_coverage", BigDecimal.valueOf(0.65))
+        );
+
+        assertEquals(ScoreVerdict.CONDITIONAL_PASS, result.verdict());
+        assertEquals("conditional", result.hardGateResults().getFirst().gateMode());
+        assertEquals("conditional", result.hardGateResults().getFirst().status());
+    }
+
+    @Test
+    void shouldBlockWhenPolicyViolationFlagFails() {
+        ScoringMetricRule policyGate = ScoringMetricRule.builder()
+                .ruleId(UUID.randomUUID())
+                .metricId(UUID.randomUUID())
+                .metricCode("policy_violation_flag")
+                .metricName("Нарушение политики")
+                .direction(MetricDirection.LOWER_IS_BETTER)
+                .weightPercent(BigDecimal.valueOf(100))
+                .targetValue(BigDecimal.ZERO)
+                .warnThreshold(BigDecimal.ZERO)
+                .failThreshold(BigDecimal.ZERO)
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(false)
+                .hardGate(true)
+                .gateMode("blocking")
+                .sortOrder(1)
+                .build();
+
+        ScoringResult result = scoringEngine.calculate(
+                UUID.randomUUID(),
+                List.of(policyGate),
+                Map.of("policy_violation_flag", BigDecimal.ONE)
+        );
+
+        assertEquals(ScoreVerdict.BLOCKED, result.verdict());
+        assertEquals("blocking", result.hardGateResults().getFirst().gateMode());
+        assertFalse(result.hardGateResults().getFirst().passed());
+    }
+
+    @Test
     void shouldMarkMissingMetricAsNoDataAndZeroContribution() {
         ScoringResult result = scoringEngine.calculate(
                 UUID.randomUUID(),

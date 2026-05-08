@@ -21,6 +21,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  TrendingDown,
 } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
@@ -161,6 +162,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
         { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/trends-drift', label: 'Тренды и дрейф', icon: <TrendingDown size={18} /> },
         { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
         { href: '/agentops/raw-signals', label: 'Каталог сигналов', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/signal-anomalies', label: 'Аномалии сигналов', icon: <ShieldAlert size={18} /> },

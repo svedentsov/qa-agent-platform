@@ -109,7 +109,7 @@ public class ScheduleController {
 
     @PostMapping("/{id}/cancel")
     public Mono<Void> cancelJob(@PathVariable Long id) {
-        return Mono.fromRunnable(() -> jobExecutor.cancelJob(id));
+        return scheduleService.cancelRunningJob(id);
     }
 
     @GetMapping("/{id}/executions")
@@ -149,7 +149,12 @@ public class ScheduleController {
                 job.getTimeoutMs(),
                 job.isEnabled(),
                 job.getProjectId(),
-                job.getPipelineName()
+                job.getPipelineName(),
+                job.getRetryStrategy(),
+                job.getRetryInitialDelayMs(),
+                job.getRetryMultiplier(),
+                job.getRetryMaxDelayMs(),
+                job.getRetryDelaySequence()
         );
     }
 
@@ -170,7 +175,19 @@ public class ScheduleController {
                 execution.getFailureType(),
                 execution.getHandlerClass(),
                 execution.getTriggerSource(),
-                execution.getCost()
+                execution.getCost(),
+                execution.getStackTrace(),
+                execution.getFailureSignature(),
+                execution.getFailureClusterId(),
+                execution.getOwnerTeam(),
+                execution.getExternalService(),
+                execution.getExternalEndpoint(),
+                execution.getNextRetryAt(),
+                execution.getRetryState(),
+                execution.getRetryExhaustedAt(),
+                execution.getEnvironment(),
+                execution.getCodeVersion(),
+                execution.getGitSha()
         );
     }
 

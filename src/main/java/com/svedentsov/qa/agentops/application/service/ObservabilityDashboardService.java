@@ -65,11 +65,11 @@ public class ObservabilityDashboardService {
     private final AgentRegistryService agentRegistryService;
     private final DatabaseClient databaseClient;
 
-    @Value("${app.finops.quotas.costs.input:0.001}")
-    private double inputCostPer1kDefault = 0.001;
+    @Value("${app.finops.quotas.costs.input}")
+    private double inputCostPer1kDefault;
 
-    @Value("${app.finops.quotas.costs.output:0.003}")
-    private double outputCostPer1kDefault = 0.003;
+    @Value("${app.finops.quotas.costs.output}")
+    private double outputCostPer1kDefault;
 
     public Mono<CostPerformanceDashboardResponse> getCostPerformanceDashboard(CostPerformanceQuery query) {
         queryValidator.validate(query);
@@ -110,10 +110,10 @@ public class ObservabilityDashboardService {
                 .findRuns(enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.projectId(), RUN_ROWS_LIMIT * 4)
                 .collectList()
                 .timeout(SUBQUERY_TIMEOUT);
-        Mono<LlmUsageFallback> llmUsageFallbackMono = loadLlmUsageFallback(
+        Mono<LlmUsageDerivation> llmUsageDerivationMono = loadLlmUsageDerivation(
                         enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity())
                 .timeout(SUBQUERY_TIMEOUT);
-        Mono<LlmUsageFallback> compareLlmUsageFallbackMono = loadLlmUsageFallback(
+        Mono<LlmUsageDerivation> compareLlmUsageDerivationMono = loadLlmUsageDerivation(
                         enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity())
                 .timeout(SUBQUERY_TIMEOUT);
 
@@ -132,25 +132,25 @@ public class ObservabilityDashboardService {
         return Mono.zip(
                         Mono.zip(summaryMono, costMono, compareSummaryMono, compareCostMono, historyMono, alertsMono, anomaliesMono, runsReadModelMono),
                         compareRunsReadModelMono,
-                        llmUsageFallbackMono,
-                        compareLlmUsageFallbackMono
+                        llmUsageDerivationMono,
+                        compareLlmUsageDerivationMono
                 )
                 .map(combined -> {
                     var tuple = combined.getT1();
                     List<AgentRunReadModel> compareRunReadModels = enrichRunReadModelsWithRegistry(combined.getT2());
-                    LlmUsageFallback llmUsageFallback = combined.getT3();
-                    LlmUsageFallback compareLlmUsageFallback = combined.getT4();
+                    LlmUsageDerivation llmUsageDerivation = combined.getT3();
+                    LlmUsageDerivation compareLlmUsageDerivation = combined.getT4();
 
-                    AgentMetricsSummary summary = applySummaryFallback(tuple.getT1(), tuple.getT8());
-                    CostMetricsDto costMetrics = applyCostFallback(
+                    AgentMetricsSummary summary = applySummaryDerivation(tuple.getT1(), tuple.getT8());
+                    CostMetricsDto costMetrics = applyCostDerivation(
                             tuple.getT2(), tuple.getT8(), enrichedQuery.start(), enrichedQuery.end(), enrichedQuery.granularity());
-                    costMetrics = applyLlmUsageFallback(
-                            costMetrics, llmUsageFallback, tuple.getT8(), enrichedQuery.projectId(), enrichedQuery.granularity());
-                    AgentMetricsSummary compareSummary = applySummaryFallback(tuple.getT3(), compareRunReadModels);
-                    CostMetricsDto compareCost = applyCostFallback(
+                    costMetrics = applyLlmUsageDerivation(
+                            costMetrics, llmUsageDerivation, tuple.getT8(), enrichedQuery.projectId(), enrichedQuery.granularity());
+                    AgentMetricsSummary compareSummary = applySummaryDerivation(tuple.getT3(), compareRunReadModels);
+                    CostMetricsDto compareCost = applyCostDerivation(
                             tuple.getT4(), compareRunReadModels, enrichedQuery.compareStart(), enrichedQuery.compareEnd(), enrichedQuery.granularity());
-                    compareCost = applyLlmUsageFallback(
-                            compareCost, compareLlmUsageFallback, compareRunReadModels, enrichedQuery.projectId(), enrichedQuery.granularity());
+                    compareCost = applyLlmUsageDerivation(
+                            compareCost, compareLlmUsageDerivation, compareRunReadModels, enrichedQuery.projectId(), enrichedQuery.granularity());
                     List<AgentExecutionHistory> histories = tuple.getT5();
                     List<AlertDto> alerts = tuple.getT6();
                     List<AnomalyDetectionService.AnomalyResult> anomalies = tuple.getT7();
@@ -339,7 +339,7 @@ public class ObservabilityDashboardService {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 
-    private AgentMetricsSummary applySummaryFallback(AgentMetricsSummary summary, List<AgentRunReadModel> runs) {
+    private AgentMetricsSummary applySummaryDerivation(AgentMetricsSummary summary, List<AgentRunReadModel> runs) {
         AgentMetricsSummary result = summary != null ? summary : AgentMetricsSummary.builder().build();
         if (runs == null || runs.isEmpty()) {
             return result;
@@ -398,12 +398,12 @@ public class ObservabilityDashboardService {
             result.setTotalCostUsd(totalCostUsd);
         }
         if (result.getModelMetrics() == null || result.getModelMetrics().isEmpty()) {
-            result.setModelMetrics(buildModelMetricsFallback(runs));
+            result.setModelMetrics(buildModelMetricsDerivation(runs));
         }
         return result;
     }
 
-    private CostMetricsDto applyCostFallback(
+    private CostMetricsDto applyCostDerivation(
             CostMetricsDto costMetrics,
             List<AgentRunReadModel> runs,
             Instant start,
@@ -461,19 +461,19 @@ public class ObservabilityDashboardService {
             result.setPeriodEnd(end);
         }
         if (result.getCostByAgent() == null || result.getCostByAgent().isEmpty()) {
-            result.setCostByAgent(buildAgentCostBreakdownFallback(runs, result.getTotalCostUsd(), result.getTotalTokens()));
+            result.setCostByAgent(buildAgentCostBreakdownDerivation(runs, result.getTotalCostUsd(), result.getTotalTokens()));
         }
         if (result.getCostByModel() == null || result.getCostByModel().isEmpty()) {
-            result.setCostByModel(buildCostByModelFallback(runs));
+            result.setCostByModel(buildCostByModelDerivation(runs));
         }
         if (result.getDailyCosts() == null || result.getDailyCosts().isEmpty()
                 || shouldReplaceCostBuckets(result.getDailyCosts(), granularity)) {
-            result.setDailyCosts(buildDailyCostsFallback(runs, granularity));
+            result.setDailyCosts(buildDailyCostsDerivation(runs, granularity));
         }
         return result;
     }
 
-    private Map<String, AgentMetricsSummary.ModelMetrics> buildModelMetricsFallback(List<AgentRunReadModel> runs) {
+    private Map<String, AgentMetricsSummary.ModelMetrics> buildModelMetricsDerivation(List<AgentRunReadModel> runs) {
         Map<String, List<AgentRunReadModel>> byModel = runs.stream()
                 .collect(java.util.stream.Collectors.groupingBy(
                         run -> run.modelName() != null && !run.modelName().isBlank() ? run.modelName() : "unknown",
@@ -513,7 +513,7 @@ public class ObservabilityDashboardService {
         return result;
     }
 
-    private List<CostMetricsDto.AgentCostBreakdown> buildAgentCostBreakdownFallback(
+    private List<CostMetricsDto.AgentCostBreakdown> buildAgentCostBreakdownDerivation(
             List<AgentRunReadModel> runs,
             double totalCost,
             long totalTokens
@@ -553,7 +553,7 @@ public class ObservabilityDashboardService {
                 .toList();
     }
 
-    private Map<String, Double> buildCostByModelFallback(List<AgentRunReadModel> runs) {
+    private Map<String, Double> buildCostByModelDerivation(List<AgentRunReadModel> runs) {
         return runs.stream()
                 .collect(java.util.stream.Collectors.groupingBy(
                         run -> run.modelName() != null && !run.modelName().isBlank() ? run.modelName() : "unknown",
@@ -561,7 +561,7 @@ public class ObservabilityDashboardService {
                         java.util.stream.Collectors.summingDouble(run -> Optional.ofNullable(run.costUsd()).orElse(0.0))));
     }
 
-    private List<CostMetricsDto.DailyCost> buildDailyCostsFallback(List<AgentRunReadModel> runs, String granularity) {
+    private List<CostMetricsDto.DailyCost> buildDailyCostsDerivation(List<AgentRunReadModel> runs, String granularity) {
         Map<Instant, List<AgentRunReadModel>> byBucket = runs.stream()
                 .filter(run -> run.startedAt() != null)
                 .collect(java.util.stream.Collectors.groupingBy(
@@ -610,13 +610,13 @@ public class ObservabilityDashboardService {
         return Optional.ofNullable(run.inputTokens()).orElse(0) + Optional.ofNullable(run.outputTokens()).orElse(0);
     }
 
-    private Mono<LlmUsageFallback> loadLlmUsageFallback(Instant start, Instant end, String granularity) {
+    private Mono<LlmUsageDerivation> loadLlmUsageDerivation(Instant start, Instant end, String granularity) {
         if (databaseClient == null) {
-            return Mono.just(LlmUsageFallback.empty());
+            return Mono.just(LlmUsageDerivation.empty());
         }
         String bucketSql = sqlBucketGranularity(granularity);
 
-        Mono<LlmUsageFallback.TotalUsageRow> totalsMono = databaseClient.sql("""
+        Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""
                         SELECT
                             COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
                             COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
@@ -627,14 +627,14 @@ public class ObservabilityDashboardService {
                         """)
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
-                .map((row, metadata) -> new LlmUsageFallback.TotalUsageRow(
+                .map((row, metadata) -> new LlmUsageDerivation.TotalUsageRow(
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))
                 .one()
-                .defaultIfEmpty(new LlmUsageFallback.TotalUsageRow(0L, 0L, 0L));
+                .defaultIfEmpty(new LlmUsageDerivation.TotalUsageRow(0L, 0L, 0L));
 
-        Mono<List<LlmUsageFallback.DailyUsageRow>> dailyMono = databaseClient.sql("""
+        Mono<List<LlmUsageDerivation.DailyUsageRow>> dailyMono = databaseClient.sql("""
                         SELECT
                             date_trunc('%s', created_at) AS usage_bucket,
                             COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
@@ -648,7 +648,7 @@ public class ObservabilityDashboardService {
                         """.formatted(bucketSql))
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
-                .map((row, metadata) -> new LlmUsageFallback.DailyUsageRow(
+                .map((row, metadata) -> new LlmUsageDerivation.DailyUsageRow(
                         Optional.ofNullable(row.get("usage_bucket", OffsetDateTime.class)).map(OffsetDateTime::toInstant).orElse(start),
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
@@ -656,7 +656,7 @@ public class ObservabilityDashboardService {
                 .all()
                 .collectList();
 
-        Mono<List<LlmUsageFallback.ModelUsageRow>> modelMono = databaseClient.sql("""
+        Mono<List<LlmUsageDerivation.ModelUsageRow>> modelMono = databaseClient.sql("""
                         SELECT
                             model_name,
                             COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
@@ -670,7 +670,7 @@ public class ObservabilityDashboardService {
                         """)
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
-                .map((row, metadata) -> new LlmUsageFallback.ModelUsageRow(
+                .map((row, metadata) -> new LlmUsageDerivation.ModelUsageRow(
                         Optional.ofNullable(row.get("model_name", String.class)).orElse("unknown"),
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
@@ -679,7 +679,7 @@ public class ObservabilityDashboardService {
                 .collectList();
 
         return Mono.zip(totalsMono, dailyMono, modelMono)
-                .map(tuple -> new LlmUsageFallback(tuple.getT1(), tuple.getT2(), tuple.getT3()));
+                .map(tuple -> new LlmUsageDerivation(tuple.getT1(), tuple.getT2(), tuple.getT3()));
     }
 
     private String sqlBucketGranularity(String granularity) {
@@ -692,22 +692,22 @@ public class ObservabilityDashboardService {
         return "day";
     }
 
-    private CostMetricsDto applyLlmUsageFallback(
+    private CostMetricsDto applyLlmUsageDerivation(
             CostMetricsDto costMetrics,
-            LlmUsageFallback llmUsageFallback,
+            LlmUsageDerivation llmUsageDerivation,
             List<AgentRunReadModel> runs,
             UUID projectId,
             String granularity
     ) {
-        if (projectId != null || llmUsageFallback == null || llmUsageFallback.totalTokens() <= 0) {
+        if (projectId != null || llmUsageDerivation == null || llmUsageDerivation.totalTokens() <= 0) {
             return costMetrics;
         }
 
         CostMetricsDto result = costMetrics != null ? costMetrics : CostMetricsDto.builder().build();
         double inputRate = result.getInputCostPer1k() > 0 ? result.getInputCostPer1k() : inputCostPer1kDefault;
         double outputRate = result.getOutputCostPer1k() > 0 ? result.getOutputCostPer1k() : outputCostPer1kDefault;
-        double fallbackTotalCost = llmUsageFallback.totalPromptTokens() / 1000.0 * inputRate
-                + llmUsageFallback.totalCompletionTokens() / 1000.0 * outputRate;
+        double derivedTotalCost = llmUsageDerivation.totalPromptTokens() / 1000.0 * inputRate
+                + llmUsageDerivation.totalCompletionTokens() / 1000.0 * outputRate;
         if (result.getInputCostPer1k() <= 0) {
             result.setInputCostPer1k(inputRate);
         }
@@ -715,17 +715,17 @@ public class ObservabilityDashboardService {
             result.setOutputCostPer1k(outputRate);
         }
 
-        if (result.getInputTokens() <= 0 && llmUsageFallback.totalPromptTokens() > 0) {
-            result.setInputTokens(llmUsageFallback.totalPromptTokens());
+        if (result.getInputTokens() <= 0 && llmUsageDerivation.totalPromptTokens() > 0) {
+            result.setInputTokens(llmUsageDerivation.totalPromptTokens());
         }
-        if (result.getOutputTokens() <= 0 && llmUsageFallback.totalCompletionTokens() > 0) {
-            result.setOutputTokens(llmUsageFallback.totalCompletionTokens());
+        if (result.getOutputTokens() <= 0 && llmUsageDerivation.totalCompletionTokens() > 0) {
+            result.setOutputTokens(llmUsageDerivation.totalCompletionTokens());
         }
-        if (result.getTotalTokens() <= 0 && llmUsageFallback.totalTokens() > 0) {
-            result.setTotalTokens(llmUsageFallback.totalTokens());
+        if (result.getTotalTokens() <= 0 && llmUsageDerivation.totalTokens() > 0) {
+            result.setTotalTokens(llmUsageDerivation.totalTokens());
         }
-        if (result.getTotalCostUsd() <= 0 && fallbackTotalCost > 0) {
-            result.setTotalCostUsd(fallbackTotalCost);
+        if (result.getTotalCostUsd() <= 0 && derivedTotalCost > 0) {
+            result.setTotalCostUsd(derivedTotalCost);
         }
         if (result.getExecutionCount() <= 0 && runs != null && !runs.isEmpty()) {
             result.setExecutionCount(runs.size());
@@ -735,8 +735,8 @@ public class ObservabilityDashboardService {
         }
 
         if ((isEmptyOrZero(result.getDailyCosts()) || shouldReplaceCostBuckets(result.getDailyCosts(), granularity))
-                && !llmUsageFallback.dailyUsage().isEmpty()) {
-            result.setDailyCosts(llmUsageFallback.dailyUsage().stream()
+                && !llmUsageDerivation.dailyUsage().isEmpty()) {
+            result.setDailyCosts(llmUsageDerivation.dailyUsage().stream()
                     .map(day -> CostMetricsDto.DailyCost.builder()
                             .date(day.day())
                             .costUsd(day.promptTokens() / 1000.0 * inputRate + day.completionTokens() / 1000.0 * outputRate)
@@ -747,10 +747,10 @@ public class ObservabilityDashboardService {
         }
 
         if ((result.getCostByModel() == null || result.getCostByModel().values().stream().mapToDouble(Double::doubleValue).sum() <= 0)
-                && !llmUsageFallback.modelUsage().isEmpty()) {
-            result.setCostByModel(llmUsageFallback.modelUsage().stream()
+                && !llmUsageDerivation.modelUsage().isEmpty()) {
+            result.setCostByModel(llmUsageDerivation.modelUsage().stream()
                     .collect(Collectors.toMap(
-                            LlmUsageFallback.ModelUsageRow::modelName,
+                            LlmUsageDerivation.ModelUsageRow::modelName,
                             model -> model.promptTokens() / 1000.0 * inputRate + model.completionTokens() / 1000.0 * outputRate,
                             Double::sum,
                             LinkedHashMap::new)));
@@ -885,14 +885,14 @@ public class ObservabilityDashboardService {
                 .toList();
     }
 
-    private record LlmUsageFallback(
+    private record LlmUsageDerivation(
             long totalPromptTokens,
             long totalCompletionTokens,
             long totalTokens,
             List<DailyUsageRow> dailyUsage,
             List<ModelUsageRow> modelUsage
     ) {
-        private LlmUsageFallback(TotalUsageRow totals, List<DailyUsageRow> dailyUsage, List<ModelUsageRow> modelUsage) {
+        private LlmUsageDerivation(TotalUsageRow totals, List<DailyUsageRow> dailyUsage, List<ModelUsageRow> modelUsage) {
             this(
                     totals.promptTokens(),
                     totals.completionTokens(),
@@ -902,8 +902,8 @@ public class ObservabilityDashboardService {
             );
         }
 
-        private static LlmUsageFallback empty() {
-            return new LlmUsageFallback(0L, 0L, 0L, List.of(), List.of());
+        private static LlmUsageDerivation empty() {
+            return new LlmUsageDerivation(0L, 0L, 0L, List.of(), List.of());
         }
 
         private record TotalUsageRow(long promptTokens, long completionTokens, long totalTokens) {

@@ -110,7 +110,10 @@ public record CostPerformanceDashboardResponse(
             double usagePercent,
             long monthlyTokenBudget,
             long usedTokens,
-            double tokenUsagePercent
+            double tokenUsagePercent,
+            double warningThresholdPercent,
+            double criticalThresholdPercent,
+            String budgetSource
     ) {
     }
 

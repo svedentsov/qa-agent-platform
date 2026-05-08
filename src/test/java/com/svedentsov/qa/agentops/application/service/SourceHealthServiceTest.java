@@ -100,6 +100,9 @@ class SourceHealthServiceTest {
         when(snapshotRepository.findLatestForSources(any(UUID[].class), isNull(), isNull(), eq("all"))).thenReturn(Flux.just(snapshot(sourceWithSnapshot)));
         when(snapshotRepository.findPreviousForSources(any(UUID[].class), any(), eq("all"))).thenReturn(Flux.empty());
         when(snapshotRepository.findHistoryForSources(any(UUID[].class), isNull(), isNull(), eq("all"), eq(200))).thenReturn(Flux.just(snapshot(sourceWithSnapshot)));
+        when(recommendationRepository.findOpenBySourceIds(any(UUID[].class))).thenReturn(Flux.just(
+                recommendation(UUID.randomUUID(), sourceWithSnapshot, "Восстановить качество источника")
+        ));
         when(sourceLinkRepository.findBySourceIds(any())).thenReturn(Flux.just(metricSourceLink(sourceWithSnapshot, metricId)));
         when(metricDefinitionRepository.findAllById(org.mockito.ArgumentMatchers.<Iterable<UUID>>any())).thenReturn(Flux.just(metricDefinition(metricId, groupId)));
         when(metricGroupRepository.findAllById(org.mockito.ArgumentMatchers.<Iterable<UUID>>any())).thenReturn(Flux.just(metricGroup(groupId)));
@@ -164,6 +167,9 @@ class SourceHealthServiceTest {
                     assertEquals("safety", response.metricsUnderThreat().getFirst().groupCode());
                     assertEquals("medium", response.metricsUnderThreat().getFirst().riskLevel());
                     assertEquals(1, response.selectedSourceImpact().metricImpacts().size());
+                    assertEquals(1, response.selectedSourceImpact().recommendedActions().size());
+                    assertEquals("Восстановить качество источника", response.selectedSourceImpact().recommendedActions().getFirst().label());
+                    assertEquals("stored_recommendation", response.selectedSourceImpact().recommendedActions().getFirst().type());
                     assertEquals(sourceWithSnapshot, response.summary().selectedSourceId());
                 })
                 .verifyComplete();
@@ -194,10 +200,11 @@ class SourceHealthServiceTest {
                 .verifyComplete();
 
         verify(snapshotRepository, never()).findLatestForSources(any(UUID[].class), any(), any(), any());
+        verify(recommendationRepository, never()).findOpenBySourceIds(any(UUID[].class));
     }
 
     @Test
-    void shouldRecalculateSnapshotsFromEventsAndCreateRecommendationForHighRiskSource() {
+    void shouldRecalculateSnapshotsFromEventsWithoutAutoCreatingRecommendations() {
         UUID sourceId = UUID.randomUUID();
         AgentOpsSignalSource source = source(sourceId, "security_events", "Security Events", "v1");
         when(sourceRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(source));
@@ -214,16 +221,12 @@ class SourceHealthServiceTest {
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
         when(snapshotRepository.save(any(AgentOpsSourceHealthSnapshot.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(recommendationRepository.findOpenBySourceIdAndTitle(eq(sourceId), eq("Восстановить здоровье источника сигналов: security_events")))
-                .thenReturn(Mono.empty());
-        when(recommendationRepository.save(any(AgentOpsRecommendation.class)))
-                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         StepVerifier.create(service.recalculateSnapshots())
                 .expectNext(1)
                 .verifyComplete();
 
-        verify(recommendationRepository).save(any(AgentOpsRecommendation.class));
+        verify(recommendationRepository, never()).save(any(AgentOpsRecommendation.class));
     }
 
     private AgentOpsSignalSource source(UUID id, String code, String name, String schemaVersion) {
@@ -308,6 +311,17 @@ class SourceHealthServiceTest {
                 .title("Freshness degraded")
                 .description("P95 freshness crossed the threshold")
                 .detectedAt(OffsetDateTime.parse("2026-04-24T10:00:00Z"))
+                .build();
+    }
+
+    private AgentOpsRecommendation recommendation(UUID recommendationId, UUID sourceId, String title) {
+        return AgentOpsRecommendation.builder()
+                .id(recommendationId)
+                .sourceId(sourceId)
+                .title(title)
+                .description("Открытая рекомендация из agentops_recommendations")
+                .priority("high")
+                .status("open")
                 .build();
     }
 }

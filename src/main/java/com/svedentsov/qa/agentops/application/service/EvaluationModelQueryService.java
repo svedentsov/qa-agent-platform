@@ -184,6 +184,7 @@ public class EvaluationModelQueryService {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
+                .gateMode(gateMode(rule.getGateMode()))
                 .included(rule.isIncluded())
                 .sortOrder(rule.getSortOrder())
                 .build();
@@ -215,6 +216,7 @@ public class EvaluationModelQueryService {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
+                .gateMode(gateMode(rule.getGateMode()))
                 .included(rule.isIncluded())
                 .sortOrder(rule.getSortOrder())
                 .build();
@@ -228,5 +230,16 @@ public class EvaluationModelQueryService {
             return group.getDisplayNameEn();
         }
         return group.getName();
+    }
+
+    private String gateMode(String value) {
+        if (value == null || value.isBlank()) {
+            return "blocking";
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("conditional".equals(normalized) || "warning".equals(normalized)) {
+            return normalized;
+        }
+        return "blocking";
     }
 }

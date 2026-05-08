@@ -847,7 +847,7 @@ public class ScheduleReliabilityLoadService {
     }
 
     private boolean successful(JobExecution execution) {
-        return JobStatus.COMPLETED.equals(execution.getStatus());
+        return JobStatus.COMPLETED.equals(execution.getStatus()) || JobStatus.WARNING.equals(execution.getStatus());
     }
 
     private boolean failed(JobExecution execution) {

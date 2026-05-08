@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -86,6 +87,10 @@ class EvaluationModelCommandServiceTest {
                 ),
                 new ScoringSettingsResolver(jsonService)
         );
+        ReflectionTestUtils.setField(service, "defaultScoringFormula", "weighted_sum");
+        ReflectionTestUtils.setField(service, "defaultPassThreshold", BigDecimal.valueOf(80));
+        ReflectionTestUtils.setField(service, "defaultWarnThreshold", BigDecimal.valueOf(60));
+        ReflectionTestUtils.setField(service, "defaultFailThreshold", BigDecimal.valueOf(40));
     }
 
     @Test

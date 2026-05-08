@@ -118,7 +118,7 @@ public class AgentMetricsScenarioCoverageService {
                         LinkedHashMap::new,
                         Collectors.collectingAndThen(Collectors.toList(), this::averageCoverage)
                 ));
-        return new CoverageSnapshot(averageCoverage(runCoverages), byLevel, byAgent, true);
+        return new CoverageSnapshot(averageCoverage(runCoverages), byLevel, byAgent, true, runCoverages);
     }
 
     private Optional<RunCoverage> runCoverage(
@@ -137,6 +137,7 @@ public class AgentMetricsScenarioCoverageService {
         return Optional.of(new RunCoverage(
                 run.getAgentName(),
                 run.getAgentLevel(),
+                firstNonNull(run.getCompletedAt(), run.getStartedAt(), run.getCreatedAt(), run.getUpdatedAt()),
                 percent(covered, activeScenarios.size())
         ));
     }
@@ -188,18 +189,32 @@ public class AgentMetricsScenarioCoverageService {
             BigDecimal overallCoverage,
             Map<String, BigDecimal> coverageByLevel,
             Map<String, BigDecimal> coverageByAgent,
-            boolean hasCoverageData
+            boolean hasCoverageData,
+            List<RunCoverage> runCoverages
     ) {
         static CoverageSnapshot empty() {
-            return new CoverageSnapshot(null, Map.of(), Map.of(), false);
+            return new CoverageSnapshot(null, Map.of(), Map.of(), false, List.of());
         }
     }
 
-    private record RunCoverage(
+    public record RunCoverage(
             String agentName,
             String agentLevel,
+            OffsetDateTime measuredAt,
             BigDecimal coveragePercent
     ) {
     }
-}
 
+    @SafeVarargs
+    private <T> T firstNonNull(T... values) {
+        if (values == null) {
+            return null;
+        }
+        for (T value : values) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+}

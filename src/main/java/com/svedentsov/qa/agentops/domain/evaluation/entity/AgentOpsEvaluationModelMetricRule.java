@@ -76,6 +76,10 @@ public class AgentOpsEvaluationModelMetricRule {
     private boolean hardGate = false;
 
     @Builder.Default
+    @Column("hard_gate_mode")
+    private String gateMode = "blocking";
+
+    @Builder.Default
     @Column("is_included")
     private boolean included = true;
 

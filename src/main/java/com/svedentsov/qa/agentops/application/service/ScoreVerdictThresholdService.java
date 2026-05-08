@@ -12,35 +12,39 @@ import java.util.Map;
 public class ScoreVerdictThresholdService {
 
     private final AgentOpsJsonService jsonService;
-    private final ScoreVerdictThresholds fallbackThresholds;
+    private final ScoreVerdictThresholds defaultThresholds;
 
     public ScoreVerdictThresholdService(
             AgentOpsJsonService jsonService,
-            @Value("${agentops.scoring.default-pass-threshold:80}") BigDecimal passThreshold,
-            @Value("${agentops.scoring.default-warn-threshold:60}") BigDecimal warnThreshold,
-            @Value("${agentops.scoring.default-fail-threshold:40}") BigDecimal failThreshold
+            @Value("${agentops.scoring.default-pass-threshold}") BigDecimal passThreshold,
+            @Value("${agentops.scoring.default-warn-threshold}") BigDecimal warnThreshold,
+            @Value("${agentops.scoring.default-fail-threshold}") BigDecimal failThreshold
     ) {
         this.jsonService = jsonService;
-        this.fallbackThresholds = new ScoreVerdictThresholds(passThreshold, warnThreshold, failThreshold);
+        this.defaultThresholds = new ScoreVerdictThresholds(passThreshold, warnThreshold, failThreshold);
+    }
+
+    public ScoreVerdictThresholds defaults() {
+        return defaultThresholds;
     }
 
     public ScoreVerdictThresholds resolve(Json verdictThresholds) {
         if (verdictThresholds == null) {
-            return fallbackThresholds;
+            return defaultThresholds;
         }
         try {
             Map<String, Object> payload = jsonService.toMap(verdictThresholds);
             return new ScoreVerdictThresholds(
-                    numberOrFallback(payload.get("pass"), fallbackThresholds.passThreshold()),
-                    numberOrFallback(payload.get("warn"), fallbackThresholds.warnThreshold()),
-                    numberOrFallback(payload.get("fail"), fallbackThresholds.failThreshold())
+                    numberOrDefault(payload.get("pass"), defaultThresholds.passThreshold()),
+                    numberOrDefault(payload.get("warn"), defaultThresholds.warnThreshold()),
+                    numberOrDefault(payload.get("fail"), defaultThresholds.failThreshold())
             );
         } catch (RuntimeException ignored) {
-            return fallbackThresholds;
+            return defaultThresholds;
         }
     }
 
-    private BigDecimal numberOrFallback(Object value, BigDecimal fallback) {
+    private BigDecimal numberOrDefault(Object value, BigDecimal defaultValue) {
         if (value instanceof BigDecimal decimal) {
             return decimal;
         }
@@ -51,9 +55,9 @@ public class ScoreVerdictThresholdService {
             try {
                 return new BigDecimal(text.trim());
             } catch (NumberFormatException ignored) {
-                return fallback;
+                return defaultValue;
             }
         }
-        return fallback;
+        return defaultValue;
     }
 }

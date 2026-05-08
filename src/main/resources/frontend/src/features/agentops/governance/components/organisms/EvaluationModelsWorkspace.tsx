@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FlaskConical,
   Plus,
+  RotateCcw,
   Rocket,
   Save,
   Search,
@@ -101,6 +102,7 @@ interface EvaluationModelsWorkspaceProps {
   onCollectMissingSimulationValuesChange?: (value: boolean) => void;
   whatIfSignalInputs?: Record<string, string>;
   onWhatIfSignalValueChange?: (signalCode: string, value: string) => void;
+  onResetWhatIfChanges?: () => void;
   whatIfScenarioName?: string;
   onWhatIfScenarioNameChange?: (value: string) => void;
   saveWhatIfScenario?: boolean;
@@ -160,6 +162,7 @@ const STATUS_LABELS: Record<string, string> = {
   valid: 'Валидно',
   invalid: 'Невалидно',
   pass: 'Пройдено',
+  conditional_pass: 'Условно пройдено',
   warn: 'Предупреждение',
   fail: 'Провалено',
   blocked: 'Заблокировано',
@@ -201,9 +204,28 @@ const WHAT_IF_UNIT_LABELS: Record<string, string> = {
 };
 const WHAT_IF_BASELINE_STATUS_LABELS: Record<string, string> = {
   found: 'найдена',
+  available: 'найдена',
+  available_without_signals: 'оценка без сигналов',
+  signals_only: 'только сигналы',
   no_data: 'нет данных',
   missing: 'нет данных',
   unavailable: 'недоступна',
+};
+const MODEL_NAME_LABELS: Record<string, string> = {
+  'Prod · Customer Support': 'Прод · Поддержка клиентов',
+  'Prod · Customer Support v2': 'Прод · Поддержка клиентов v2',
+};
+const PRIORITY_LABELS: Record<string, string> = {
+  critical: 'Критично',
+  high: 'Высокий',
+  medium: 'Средний',
+  low: 'Низкий',
+  none: 'Нет',
+};
+const HARD_GATE_REASON_LABELS: Record<string, string> = {
+  'Hard gate passed': 'Жесткий порог пройден',
+  'Hard gate threshold failed': 'Жесткий порог не выполнен',
+  'No data for hard gate metric': 'Нет данных для метрики жесткого порога',
 };
 
 const byMetricId = (metrics: MetricDefinitionResponse[]): Record<string, MetricDefinitionResponse> =>
@@ -227,6 +249,9 @@ const directionLabel = (direction?: string | null): string => {
 const numberValue = (value?: number | null): number | '' => (value === undefined || value === null ? '' : value);
 const localizedValue = (value?: string | null, labels: Record<string, string> = STATUS_LABELS): string =>
   value ? labels[value.toLowerCase()] ?? value : '-';
+const localizedModelName = (name?: string | null): string => (name ? MODEL_NAME_LABELS[name] ?? name : '-');
+const localizedPriority = (priority?: string | null): string => (priority ? PRIORITY_LABELS[priority.toLowerCase()] ?? priority : '-');
+const localizedHardGateReason = (reason?: string | null): string | null => (reason ? HARD_GATE_REASON_LABELS[reason] ?? reason : null);
 const localizedWhatIfSignal = (code?: string | null, fallback?: string | null): string => {
   if (!code && !fallback) {
     return '-';
@@ -291,6 +316,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   onCollectMissingSimulationValuesChange = () => undefined,
   whatIfSignalInputs = {},
   onWhatIfSignalValueChange = () => undefined,
+  onResetWhatIfChanges = () => undefined,
   whatIfScenarioName = '',
   onWhatIfScenarioNameChange = () => undefined,
   saveWhatIfScenario = false,
@@ -677,12 +703,30 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
       code: signal.code,
       label: localizedWhatIfSignal(signal.code, signal.displayName),
       unit: localizedWhatIfUnit(signal.unit) ?? '',
+      minValue: 0,
+      maxValue: signal.code.includes('latency') ? 20000 : signal.code.includes('token') ? 10000 : signal.code.includes('count') ? 20 : 1,
+      step: signal.code.endsWith('_flag') ? 1 : signal.code.includes('count') || signal.code.includes('token') ? 1 : 0.01,
+      precision: signal.code.includes('count') || signal.code.includes('token') || signal.code.endsWith('_flag') ? 0 : 2,
+      inputType: signal.code.endsWith('_flag') ? 'segmented' : 'slider',
+      options: signal.code.endsWith('_flag') ? [{ value: '0', label: 'Нет' }, { value: '1', label: 'Да' }] : [],
+      description: signal.description ?? null,
+      currentValue: null,
+      simulatedValue: null,
     }));
   const whatIfSignalRows = whatIfEditableSignals.length
     ? whatIfEditableSignals.map((signal) => ({
         code: signal.signalCode,
         label: localizedWhatIfSignal(signal.signalCode, signal.displayName),
         unit: localizedWhatIfUnit(signal.unit) ?? '',
+        minValue: signal.minValue ?? 0,
+        maxValue: signal.maxValue ?? undefined,
+        step: signal.step ?? undefined,
+        precision: signal.precision ?? undefined,
+        inputType: signal.inputType ?? 'slider',
+        options: signal.options ?? [],
+        description: signal.description ?? null,
+        currentValue: signal.currentValue ?? null,
+        simulatedValue: signal.simulatedValue ?? null,
       }))
     : whatIfCatalogRows;
   const whatIfScore = whatIfSimulation?.totalScore ?? null;
@@ -738,7 +782,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             {modelForPreview ? (
               <>
                 <ChevronRight size={14} />
-                <strong>{modelForPreview.name}</strong>
+                <strong>{localizedModelName(modelForPreview.name)}</strong>
               </>
             ) : null}
           </div>
@@ -777,7 +821,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           <select value={selectedModel?.id ?? ''} onChange={(event) => onSelectModel(event.target.value)}>
             {models.map((model) => (
               <option key={model.id} value={model.id}>
-                {model.name}
+                {localizedModelName(model.name)}
               </option>
             ))}
           </select>
@@ -792,7 +836,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             <option value="">Выберите версию</option>
             {versions.map((version) => (
               <option key={version.id} value={version.id}>
-                {version.version} / {version.status}
+                {version.version} / {localizedValue(version.status)}
               </option>
             ))}
           </select>
@@ -2029,7 +2073,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <span className={styles.insightTitle}>Жесткие правила</span>
                 {simulation.hardGateResults.slice(0, 5).map((gate) => (
                   <div className={styles.contributorRow} key={`${gate.scope ?? 'metric'}-${gate.groupId ?? gate.metricId ?? gate.reason}`}>
-                    <span>{gate.groupName ?? gate.metricName ?? gate.reason ?? 'Правило'}</span>
+                    <span>{gate.groupName ?? gate.metricName ?? localizedHardGateReason(gate.reason) ?? 'Правило'}</span>
                     <strong>{gate.passed ? 'Пройдено' : 'Провалено'}</strong>
                   </div>
                 ))}
@@ -2050,10 +2094,15 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           <section className={styles.previewBlock}>
             <div className={styles.previewTitleRow}>
               <h3>Что-если анализ сигналов</h3>
-              <button type="button" className={styles.ghostButton} onClick={onRunWhatIf} disabled={!versionForPreview || !canRunWhatIf || isMutating}>
-                <FlaskConical size={15} />
-                Пересчитать
-              </button>
+              <div className={styles.inlineActions}>
+                <button type="button" className={styles.iconButton} onClick={onResetWhatIfChanges} disabled={isMutating} title="Сбросить изменения" aria-label="Сбросить изменения">
+                  <RotateCcw size={15} />
+                </button>
+                <button type="button" className={styles.ghostButton} onClick={onRunWhatIf} disabled={!versionForPreview || !canRunWhatIf || isMutating}>
+                  <FlaskConical size={15} />
+                  Пересчитать
+                </button>
+              </div>
             </div>
 
             <div className={styles.simulationInputsGrid}>
@@ -2089,20 +2138,56 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               </div>
 
               <div className={styles.simulationInputsGrid}>
-                {whatIfSignalRows.length ? whatIfSignalRows.map((signal) => (
-                  <label className={styles.compactMetricInput} key={signal.code}>
-                    <span title={signal.label}>{signal.label}</span>
-                    <input
-                      className={styles.input}
-                      type="number"
-                    step="any"
-                    inputMode="decimal"
-                    value={whatIfSignalInputs[signal.code] ?? ''}
-                    placeholder={signal.unit}
-                      onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
-                    />
-                  </label>
-                )) : (
+                {whatIfSignalRows.length ? whatIfSignalRows.map((signal) => {
+                  const value = whatIfSignalInputs[signal.code] ?? (
+                    signal.simulatedValue !== undefined && signal.simulatedValue !== null ? String(signal.simulatedValue) : ''
+                  );
+                  const rangeValue = value || String(signal.currentValue ?? signal.minValue ?? 0);
+                  return (
+                    <label className={styles.compactMetricInput} key={signal.code}>
+                      <span title={signal.description ?? signal.label}>{signal.label}</span>
+                      {signal.inputType === 'segmented' && signal.options?.length ? (
+                        <select
+                          className={styles.input}
+                          value={value || '0'}
+                          onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
+                        >
+                          {signal.options.map((option) => (
+                            <option key={`${signal.code}-${option.value}`} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <>
+                          {signal.inputType === 'slider' && signal.maxValue !== undefined && signal.maxValue !== null ? (
+                            <input
+                              className={styles.rangeInput}
+                              type="range"
+                              min={signal.minValue ?? 0}
+                              max={signal.maxValue}
+                              step={signal.step ?? 'any'}
+                              value={rangeValue}
+                              onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
+                            />
+                          ) : null}
+                          <input
+                            className={styles.input}
+                            type="number"
+                            min={signal.minValue ?? undefined}
+                            max={signal.maxValue ?? undefined}
+                            step={signal.step ?? 'any'}
+                            inputMode="decimal"
+                            value={value}
+                            placeholder={signal.unit}
+                            onChange={(event) => onWhatIfSignalValueChange(signal.code, event.target.value)}
+                          />
+                        </>
+                      )}
+                      {signal.currentValue !== undefined && signal.currentValue !== null ? (
+                        <small>Было: {formatWhatIfValue(signal.currentValue, signal.unit)}</small>
+                      ) : null}
+                    </label>
+                  );
+                }) : (
                   <p className={styles.smallText}>
                     {isWhatIfSignalCatalogLoading ? 'Сигналы загружаются из реестра.' : 'В реестре нет активных исходных сигналов для сценария.'}
                   </p>
@@ -2144,7 +2229,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <span className={styles.insightTitle}>Сигналы → метрики</span>
                 {whatIfSimulation.metricMappings.slice(0, 5).map((mapping) => (
                   <div className={styles.contributorRow} key={`${mapping.signalCode ?? 'metric'}-${mapping.metricCode}`}>
-                    <span>{localizedWhatIfSignal(mapping.signalCode)} → {mapping.metricName ?? mapping.metricCode}</span>
+                    <span title={mapping.formulaDescription ?? mapping.formula ?? undefined}>
+                      {(mapping.sourceSignalCodes?.length ? mapping.sourceSignalCodes.map((code) => localizedWhatIfSignal(code)).join(', ') : localizedWhatIfSignal(mapping.signalCode))} → {mapping.metricName ?? mapping.metricCode}
+                    </span>
                     <strong>{formatWhatIfValue(mapping.metricValue)}</strong>
                   </div>
                 ))}
@@ -2156,8 +2243,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <span className={styles.insightTitle}>Жесткие пороги</span>
                 {whatIfSimulation.hardGateResults.slice(0, 5).map((gate) => (
                   <div className={styles.contributorRow} key={`${gate.scope ?? 'gate'}-${gate.groupId ?? gate.metricId ?? gate.reason}`}>
-                    <span>{gate.groupName ?? gate.metricName ?? gate.reason ?? 'Правило'}</span>
-                    <strong>{gate.passed ? 'Пройдено' : 'Не пройдено'}</strong>
+                    <span title={gate.thresholdLabel ?? localizedHardGateReason(gate.reason) ?? undefined}>
+                      {gate.groupName ?? gate.metricName ?? localizedHardGateReason(gate.reason) ?? 'Правило'}
+                    </span>
+                    <strong>{gate.statusLabel ?? (gate.passed ? 'Пройдено' : 'Не пройдено')}</strong>
                   </div>
                 ))}
               </div>
@@ -2181,7 +2270,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 {whatIfSimulation.recommendations.slice(0, 3).map((recommendation, index) => (
                   <div className={styles.contributorRow} key={`${recommendation.signalCode ?? recommendation.metricCode ?? 'rec'}-${index}`}>
                     <span>{recommendation.message ?? recommendation.reason ?? 'Рекомендация'}</span>
-                    <strong>{recommendation.priority ?? '-'}</strong>
+                    <strong>{localizedPriority(recommendation.priority)}</strong>
                   </div>
                 ))}
               </div>

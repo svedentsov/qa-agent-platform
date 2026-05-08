@@ -6,6 +6,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
+import com.svedentsov.qa.agentops.api.dto.response.WhatIfScenarioResponse;
 import com.svedentsov.qa.agentops.api.dto.response.WhatIfSimulationResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandService;
@@ -27,6 +28,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -173,6 +175,97 @@ class EvaluationModelControllerTest {
                 .jsonPath("$.totalScore").isEqualTo(64.9)
                 .jsonPath("$.scoreDelta").isEqualTo(-7.4)
                 .jsonPath("$.verdict").isEqualTo("blocked");
+    }
+
+    @Test
+    void shouldSaveWhatIfScenario() {
+        UUID versionId = UUID.randomUUID();
+        UUID scenarioId = UUID.randomUUID();
+        WhatIfScenarioResponse response = WhatIfScenarioResponse.builder()
+                .id(scenarioId)
+                .modelVersionId(versionId)
+                .name("Coverage gate investigation")
+                .totalScore(BigDecimal.valueOf(64.9))
+                .verdict("conditional_pass")
+                .createdBy("qa-owner")
+                .createdAt(OffsetDateTime.parse("2026-05-07T20:00:00Z"))
+                .build();
+
+        when(whatIfScenarioService.save(eq(versionId), any())).thenReturn(Mono.just(response));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/what-if/scenarios", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "name": "Coverage gate investigation",
+                          "createdBy": "qa-owner",
+                          "simulation": {
+                            "signalValues": {
+                              "requirement_link_count": 2
+                            }
+                          }
+                        }
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(scenarioId.toString())
+                .jsonPath("$.name").isEqualTo("Coverage gate investigation")
+                .jsonPath("$.verdict").isEqualTo("conditional_pass");
+    }
+
+    @Test
+    void shouldListWhatIfScenarios() {
+        UUID versionId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID scenarioId = UUID.randomUUID();
+        when(whatIfScenarioService.list(eq(versionId), eq(projectId), eq("support-agent"), eq("qa-owner"), eq(25)))
+                .thenReturn(Flux.just(WhatIfScenarioResponse.builder()
+                        .id(scenarioId)
+                        .modelVersionId(versionId)
+                        .projectId(projectId)
+                        .agentName("support-agent")
+                        .name("Saved scenario")
+                        .verdict("pass")
+                        .createdBy("qa-owner")
+                        .build()));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/what-if/scenarios")
+                        .queryParam("projectId", projectId)
+                        .queryParam("agentName", "support-agent")
+                        .queryParam("createdBy", "qa-owner")
+                        .queryParam("limit", 25)
+                        .build(versionId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].id").isEqualTo(scenarioId.toString())
+                .jsonPath("$[0].name").isEqualTo("Saved scenario");
+    }
+
+    @Test
+    void shouldGetWhatIfScenario() {
+        UUID scenarioId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        when(whatIfScenarioService.get(scenarioId)).thenReturn(Mono.just(WhatIfScenarioResponse.builder()
+                .id(scenarioId)
+                .modelVersionId(versionId)
+                .name("Saved scenario")
+                .totalScore(BigDecimal.valueOf(72.3))
+                .verdict("pass")
+                .build()));
+
+        webTestClient.get()
+                .uri("/api/v1/agentops/evaluation-models/what-if/scenarios/{scenarioId}", scenarioId)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(scenarioId.toString())
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.totalScore").isEqualTo(72.3);
     }
 
     @Test

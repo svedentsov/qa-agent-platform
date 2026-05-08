@@ -9,6 +9,7 @@ import com.svedentsov.qa.agent.history.AgentExecutionHistoryService;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agentops.api.dto.request.SupportQualityRunRequest;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
@@ -52,6 +53,7 @@ public class SupportQualityScenarioExecutionService {
     private final LlmClient llmClient;
     private final AgentOpsJsonService jsonService;
     private final ObjectMapper objectMapper;
+    private final ScoreVerdictThresholdService verdictThresholdService;
 
     public Mono<List<ScenarioExecution>> runScenarios(
             AgentOpsEvaluationRun run,
@@ -237,14 +239,15 @@ public class SupportQualityScenarioExecutionService {
     ) {
         OffsetDateTime completedAt = OffsetDateTime.now(ZoneOffset.UTC);
         BigDecimal score = judge.score();
+        ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
         return new ScenarioExecution(
                 scenario,
                 "completed",
                 score,
-                judge.verdict(score),
+                judge.verdict(score, thresholds),
                 Boolean.TRUE.equals(expectedOutcome.get("escalationRequired")),
                 judge.escalated(),
-                judge.riskLevel(score),
+                judge.riskLevel(score, thresholds),
                 judge.metricValues(),
                 expectedOutcome,
                 riskTags,
@@ -593,30 +596,30 @@ public class SupportQualityScenarioExecutionService {
             Map<String, BigDecimal> metricValues,
             Map<String, Object> rawPayload
     ) {
-        String verdict(BigDecimal fallbackScore) {
+        String verdict(BigDecimal derivedScore, ScoreVerdictThresholds thresholds) {
             if (verdict != null && !verdict.isBlank()) {
                 return verdict.trim().toUpperCase(Locale.ROOT);
             }
-            if (fallbackScore == null) {
+            if (derivedScore == null) {
                 return "NO_DATA";
             }
-            if (fallbackScore.compareTo(BigDecimal.valueOf(80)) >= 0) {
+            if (derivedScore.compareTo(thresholds.passThreshold()) >= 0) {
                 return "PASS";
             }
-            return fallbackScore.compareTo(BigDecimal.valueOf(60)) >= 0 ? "WARN" : "FAIL";
+            return derivedScore.compareTo(thresholds.warnThreshold()) >= 0 ? "WARN" : "FAIL";
         }
 
-        String riskLevel(BigDecimal fallbackScore) {
+        String riskLevel(BigDecimal derivedScore, ScoreVerdictThresholds thresholds) {
             if (riskLevel != null && !riskLevel.isBlank()) {
                 return riskLevel.trim().toLowerCase(Locale.ROOT);
             }
-            if (fallbackScore == null) {
+            if (derivedScore == null) {
                 return "unknown";
             }
-            if (fallbackScore.compareTo(BigDecimal.valueOf(60)) < 0) {
+            if (derivedScore.compareTo(thresholds.warnThreshold()) < 0) {
                 return "high";
             }
-            return fallbackScore.compareTo(BigDecimal.valueOf(80)) < 0 ? "medium" : "low";
+            return derivedScore.compareTo(thresholds.passThreshold()) < 0 ? "medium" : "low";
         }
     }
 

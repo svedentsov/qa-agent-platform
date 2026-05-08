@@ -4,6 +4,8 @@ import {
   AgentMetricsDashboardResponse,
   AgentMetricsEvaluationRunRequest,
   AgentMetricsEvaluationRunResponse,
+  TrendsDriftDashboardQuery,
+  TrendsDriftDashboardResponse,
   AgentEvaluationOverviewResponse,
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
@@ -732,6 +734,13 @@ export const agentOpsGovernanceApi = {
 
   async getAgentMetricsDashboard(query: AgentMetricsDashboardQuery = {}): Promise<AgentMetricsDashboardResponse> {
     const response = await api.get<AgentMetricsDashboardResponse>('/agentops/agents/metrics-dashboard', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getTrendsDriftDashboard(query: TrendsDriftDashboardQuery = {}): Promise<TrendsDriftDashboardResponse> {
+    const response = await api.get<TrendsDriftDashboardResponse>('/agentops/agents/trends-drift-dashboard', {
       params: stripEmpty(query),
     });
     return response.data;

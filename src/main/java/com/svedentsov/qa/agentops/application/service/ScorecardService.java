@@ -2,11 +2,14 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
+import com.svedentsov.qa.agentops.api.dto.response.RunInspectorResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMapper;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
@@ -18,6 +21,7 @@ import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -28,6 +32,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -57,6 +62,9 @@ public class ScorecardService {
     private final ScoringSettingsResolver scoringSettingsResolver;
     private final RunLineagePersistenceService runLineagePersistenceService;
     private final SignalQualityCheckService signalQualityCheckService;
+    private final AgentOpsRunReadModelRepository runReadModelRepository;
+    private final RunSignalValueService runSignalValueService;
+    private final RunInspectorRuntimePersistenceService runtimePersistenceService;
 
     public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
         if (request == null) {
@@ -109,6 +117,7 @@ public class ScorecardService {
                                             simulation.metricScores(),
                                             collection.provenanceByMetric()
                                     ))
+                                    .then(persistRuntimeSignals(saved))
                                     .thenReturn(saved))
                             .map(this::mapScorecard);
                 });
@@ -248,6 +257,61 @@ public class ScorecardService {
             return Map.of();
         }
         return provenance.provenance();
+    }
+
+    private Mono<Void> persistRuntimeSignals(AgentOpsScorecard scorecard) {
+        if (scorecard == null || scorecard.getRunId() == null) {
+            return Mono.empty();
+        }
+        Mono<Optional<AgentRunReadModel>> runMono = runReadModelRepository.findRunById(scorecard.getRunId(), scorecard.getProjectId())
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        return runMono.flatMap(run -> {
+            if (run.isEmpty()) {
+                return Mono.empty();
+            }
+            return runSignalValueService.getSignalValues(
+                            scorecard.getRunId(),
+                            scorecard.getId(),
+                            run,
+                            List.of(),
+                            List.of(),
+                            null
+                    )
+                    .flatMapMany(Flux::fromIterable)
+                    .filter(signal -> signal.id() == null)
+                    .filter(signal -> signal.numericValue() != null)
+                    .map(signal -> signalValueCommand(scorecard, signal))
+                    .concatMap(runtimePersistenceService::recordSignalValue)
+                    .then();
+        });
+    }
+
+    private RunInspectorRuntimePersistenceService.SignalValueCommand signalValueCommand(
+            AgentOpsScorecard scorecard,
+            RunInspectorResponse.SignalValueDto signal
+    ) {
+        Map<String, Object> provenance = new LinkedHashMap<>(signal.provenance() == null ? Map.of() : signal.provenance());
+        provenance.putIfAbsent("source", "scorecard_runtime_derivation");
+        provenance.putIfAbsent("runId", scorecard.getRunId().toString());
+        if (scorecard.getId() != null) {
+            provenance.putIfAbsent("scorecardId", scorecard.getId().toString());
+        }
+        return RunInspectorRuntimePersistenceService.SignalValueCommand.builder()
+                .runId(scorecard.getRunId())
+                .scorecardId(scorecard.getId())
+                .signalCode(signal.code())
+                .signalType(signal.signalType())
+                .value(signal.value())
+                .numericValue(signal.numericValue())
+                .unit(signal.unit())
+                .source(signal.source())
+                .qualityStatus(signal.qualityStatus())
+                .usedMetricCodes(signal.usedMetricCodes())
+                .formula(signal.formula())
+                .provenance(provenance)
+                .observedAt(signal.observedAt())
+                .build();
     }
 
     public record MetricsHubMetricRow(

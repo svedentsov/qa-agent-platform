@@ -5,7 +5,18 @@ import {
   CreateScheduledJobRequest,
   JobStatsResponse,
   SchedulePreviewResponse,
-  ScheduleReliabilityLoadDashboardResponse
+  ScheduleReliabilityLoadDashboardResponse,
+  ScheduleFailureActionResponse,
+  ScheduleFailureDashboardResponse,
+  ScheduledJobFailureDetail,
+  ScheduledJobSummaryResponse,
+  JobExecutionHistoryResponse,
+  JobExecutionDetailResponse,
+  ExecutionAttemptTimelineItem,
+  JobExecutionArtifactResponse,
+  JobExecutionLogResponse,
+  ScheduleAuditResponse,
+  ScheduleParameterCopyResponse
 } from '../types/schedule.types';
 
 const BASE_URL = '/schedule';
@@ -20,11 +31,33 @@ export interface ExecutionsParams {
   size?: number;
 }
 
+export interface ExecutionHistoryParams {
+  from?: string;
+  to?: string;
+  status?: string;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
 export interface ReliabilityLoadParams {
   window?: string;
   from?: string;
   to?: string;
   limit?: number;
+}
+
+export interface FailureDashboardParams {
+  window?: string;
+  from?: string;
+  to?: string;
+  status?: string;
+  handler?: string;
+  owner?: string;
+  failureType?: string;
+  query?: string;
+  limit?: number;
+  offset?: number;
 }
 
 export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse[]> => {
@@ -38,6 +71,11 @@ export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse
 
 export const getJob = async (id: number): Promise<ScheduledJobResponse> => {
   const response = await api.get(`${BASE_URL}/${id}`);
+  return response.data;
+};
+
+export const getJobSummary = async (id: number): Promise<ScheduledJobSummaryResponse> => {
+  const response = await api.get(`${BASE_URL}/${id}/summary`);
   return response.data;
 };
 
@@ -88,6 +126,66 @@ export const getJobExecutions = async (jobId: number, params?: ExecutionsParams)
   return response.data;
 };
 
+export const getJobExecutionHistory = async (
+  jobId: number,
+  params?: ExecutionHistoryParams
+): Promise<JobExecutionHistoryResponse> => {
+  const queryParams = new URLSearchParams();
+  if (params?.from) queryParams.set('from', params.from);
+  if (params?.to) queryParams.set('to', params.to);
+  if (params?.status) queryParams.set('status', params.status);
+  if (params?.page !== undefined) queryParams.set('page', String(params.page));
+  if (params?.size !== undefined) queryParams.set('size', String(params.size));
+  if (params?.sort) queryParams.set('sort', params.sort);
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/${jobId}/executions/history${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const getExecutionDetail = async (executionId: number): Promise<JobExecutionDetailResponse> => {
+  const response = await api.get(`${BASE_URL}/executions/${executionId}`);
+  return response.data;
+};
+
+export const getExecutionAttempts = async (executionId: number): Promise<ExecutionAttemptTimelineItem[]> => {
+  const response = await api.get(`${BASE_URL}/executions/${executionId}/attempts`);
+  return response.data;
+};
+
+export const getExecutionArtifacts = async (executionId: number): Promise<JobExecutionArtifactResponse[]> => {
+  const response = await api.get(`${BASE_URL}/executions/${executionId}/artifacts`);
+  return response.data;
+};
+
+export const getExecutionLogs = async (
+  executionId: number,
+  params?: Pick<ExecutionsParams, 'page' | 'size'>
+): Promise<JobExecutionLogResponse> => {
+  const queryParams = new URLSearchParams();
+  if (params?.page !== undefined) queryParams.set('page', String(params.page));
+  if (params?.size !== undefined) queryParams.set('size', String(params.size));
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/executions/${executionId}/logs${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const getScheduleAudit = async (
+  jobId: number,
+  params?: Pick<ExecutionsParams, 'page' | 'size'>
+): Promise<ScheduleAuditResponse> => {
+  const queryParams = new URLSearchParams();
+  if (params?.page !== undefined) queryParams.set('page', String(params.page));
+  if (params?.size !== undefined) queryParams.set('size', String(params.size));
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/${jobId}/audit${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const copyScheduleParameters = async (jobId: number): Promise<ScheduleParameterCopyResponse> => {
+  const response = await api.post(`${BASE_URL}/${jobId}/parameters/copy`);
+  return response.data;
+};
+
 export const getStats = async (): Promise<JobStatsResponse> => {
   const response = await api.get(`${BASE_URL}/stats`);
   return response.data;
@@ -104,4 +202,64 @@ export const getReliabilityLoadDashboard = async (
   const query = queryParams.toString();
   const response = await api.get(`${BASE_URL}/reliability-load${query ? '?' + query : ''}`);
   return response.data;
+};
+
+export const getFailureDashboard = async (
+  params?: FailureDashboardParams
+): Promise<ScheduleFailureDashboardResponse> => {
+  const queryParams = failureQueryParams(params);
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/failures${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const getFailureDetail = async (
+  executionId: number,
+  params?: Pick<FailureDashboardParams, 'window' | 'from' | 'to'>
+): Promise<ScheduledJobFailureDetail> => {
+  const queryParams = failureQueryParams(params);
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/failures/${executionId}${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const retryFailureNow = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
+  const response = await api.post(`${BASE_URL}/failures/${executionId}/retry-now`);
+  return response.data;
+};
+
+export const cancelFailure = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
+  const response = await api.post(`${BASE_URL}/failures/${executionId}/cancel`);
+  return response.data;
+};
+
+export const escalateFailure = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
+  const response = await api.post(`${BASE_URL}/failures/${executionId}/escalate`);
+  return response.data;
+};
+
+export const createFailureIssue = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
+  const response = await api.post(`${BASE_URL}/failures/${executionId}/issue`);
+  return response.data;
+};
+
+export const updateJobTimeout = async (jobId: number, timeoutMs: number): Promise<ScheduleFailureActionResponse> => {
+  const response = await api.patch(`${BASE_URL}/jobs/${jobId}/timeout`, { timeoutMs });
+  return response.data;
+};
+
+const failureQueryParams = (params?: FailureDashboardParams | Pick<FailureDashboardParams, 'window' | 'from' | 'to'>) => {
+  const queryParams = new URLSearchParams();
+  if (!params) return queryParams;
+  if (params.window) queryParams.set('window', params.window);
+  if (params.from) queryParams.set('from', params.from);
+  if (params.to) queryParams.set('to', params.to);
+  if ('status' in params && params.status) queryParams.set('status', params.status);
+  if ('handler' in params && params.handler) queryParams.set('handler', params.handler);
+  if ('owner' in params && params.owner) queryParams.set('owner', params.owner);
+  if ('failureType' in params && params.failureType) queryParams.set('failureType', params.failureType);
+  if ('query' in params && params.query) queryParams.set('query', params.query);
+  if ('limit' in params && params.limit !== undefined) queryParams.set('limit', String(params.limit));
+  if ('offset' in params && params.offset !== undefined) queryParams.set('offset', String(params.offset));
+  return queryParams;
 };

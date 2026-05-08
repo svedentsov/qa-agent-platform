@@ -1,6 +1,7 @@
 package com.svedentsov.qa.schedule.entity;
 
 import com.svedentsov.qa.schedule.model.JobStatus;
+import com.svedentsov.qa.schedule.model.RetryState;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -26,6 +27,18 @@ public class JobExecution {
     private String handlerClass;
     private String triggerSource;
     private Double cost;
+    private String stackTrace;
+    private String failureSignature;
+    private String failureClusterId;
+    private String ownerTeam;
+    private String externalService;
+    private String externalEndpoint;
+    private Instant nextRetryAt;
+    private RetryState retryState;
+    private Instant retryExhaustedAt;
+    private String environment;
+    private String codeVersion;
+    private String gitSha;
 
     public JobExecution() {
     }
@@ -63,4 +76,28 @@ public class JobExecution {
     public void setTriggerSource(String triggerSource) { this.triggerSource = triggerSource; }
     public Double getCost() { return cost; }
     public void setCost(Double cost) { this.cost = cost; }
+    public String getStackTrace() { return stackTrace; }
+    public void setStackTrace(String stackTrace) { this.stackTrace = stackTrace; }
+    public String getFailureSignature() { return failureSignature; }
+    public void setFailureSignature(String failureSignature) { this.failureSignature = failureSignature; }
+    public String getFailureClusterId() { return failureClusterId; }
+    public void setFailureClusterId(String failureClusterId) { this.failureClusterId = failureClusterId; }
+    public String getOwnerTeam() { return ownerTeam; }
+    public void setOwnerTeam(String ownerTeam) { this.ownerTeam = ownerTeam; }
+    public String getExternalService() { return externalService; }
+    public void setExternalService(String externalService) { this.externalService = externalService; }
+    public String getExternalEndpoint() { return externalEndpoint; }
+    public void setExternalEndpoint(String externalEndpoint) { this.externalEndpoint = externalEndpoint; }
+    public Instant getNextRetryAt() { return nextRetryAt; }
+    public void setNextRetryAt(Instant nextRetryAt) { this.nextRetryAt = nextRetryAt; }
+    public RetryState getRetryState() { return retryState; }
+    public void setRetryState(RetryState retryState) { this.retryState = retryState; }
+    public Instant getRetryExhaustedAt() { return retryExhaustedAt; }
+    public void setRetryExhaustedAt(Instant retryExhaustedAt) { this.retryExhaustedAt = retryExhaustedAt; }
+    public String getEnvironment() { return environment; }
+    public void setEnvironment(String environment) { this.environment = environment; }
+    public String getCodeVersion() { return codeVersion; }
+    public void setCodeVersion(String codeVersion) { this.codeVersion = codeVersion; }
+    public String getGitSha() { return gitSha; }
+    public void setGitSha(String gitSha) { this.gitSha = gitSha; }
 }

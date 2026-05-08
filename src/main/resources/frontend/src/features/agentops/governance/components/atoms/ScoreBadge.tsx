@@ -17,6 +17,8 @@ const SCORE_LABELS: Record<string, string> = {
   low: 'Низкий',
   warn: 'Предупреждение',
   warning: 'Предупреждение',
+  conditional_pass: 'Условно пройдено',
+  conditional: 'Условно пройдено',
   draft: 'Черновик',
   medium: 'Средний',
   fail: 'Провалено',
@@ -36,7 +38,7 @@ const getToneClass = (value: string): string => {
   if (normalized.includes('pass') || normalized.includes('accept') || normalized.includes('success') || normalized.includes('valid') || normalized.includes('published') || normalized.includes('low')) {
     return styles.scoreGood;
   }
-  if (normalized.includes('warn') || normalized.includes('draft') || normalized.includes('medium')) {
+  if (normalized.includes('warn') || normalized.includes('conditional') || normalized.includes('draft') || normalized.includes('medium')) {
     return styles.scoreWarn;
   }
   if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject') || normalized.includes('block') || normalized.includes('critical') || normalized.includes('high')) {

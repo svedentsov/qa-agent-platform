@@ -519,13 +519,23 @@ app:
         output: 0.003
     observability:
       budget:
-        min-monthly-usd: 5000
-        min-monthly-tokens: 1000000
-        autoscale-multiplier: 1.5
+        monthly-usd: 5000
+        monthly-tokens: 1000000
+        warning-threshold-percent: 85
+        critical-threshold-percent: 95
 
   agentops:
     source-health:
       default-environment: "prod"
+
+agentops:
+  scoring:
+    default-formula: "weighted_sum"
+    default-pass-threshold: 80
+    default-warn-threshold: 60
+    default-fail-threshold: 40
+  support-quality:
+    default-metric-profile: "support-eval"
 
 jira:
   enabled: true

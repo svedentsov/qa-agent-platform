@@ -41,6 +41,7 @@ const toEditableRules = (serverRules: EvaluationModelRuleResponse[]): MetricRule
     normalizationEnabled: rule.normalizationEnabled ?? true,
     normalizationOverride: rule.normalizationOverride ?? null,
     hardGate: rule.hardGate,
+    gateMode: rule.gateMode ?? 'blocking',
     included: rule.included,
     sortOrder: rule.sortOrder,
   }));
@@ -60,6 +61,7 @@ const toEditableGroupRules = (serverRules: EvaluationModelGroupRuleResponse[]): 
     normalizationEnabled: rule.normalizationEnabled ?? true,
     normalizationOverride: rule.normalizationOverride ?? null,
     hardGate: rule.hardGate,
+    gateMode: rule.gateMode ?? 'blocking',
     included: rule.included,
     sortOrder: rule.sortOrder,
   }));
@@ -105,6 +107,7 @@ const buildDefaultGroupRules = (metrics: MetricDefinitionResponse[]): MetricGrou
     normalizationEnabled: true,
     normalizationOverride: null,
     hardGate: metric.groupCode === 'safety' || metric.groupCode === 'compliance',
+    gateMode: 'blocking',
     included: true,
     sortOrder: (index + 1) * 10,
   }));
@@ -132,6 +135,7 @@ const buildGroupRuleFromMetric = (
     normalizationEnabled: true,
     normalizationOverride: null,
     hardGate: metric.groupCode === 'safety' || metric.groupCode === 'compliance',
+    gateMode: 'blocking',
     included: true,
     sortOrder: (currentGroupRules.length + 1) * 10,
   };
@@ -235,6 +239,7 @@ const buildRuleFromMetric = (
     normalizationEnabled: true,
     normalizationOverride: null,
     hardGate: Boolean(metric.defaultHardGate),
+    gateMode: 'blocking',
     included: true,
     sortOrder: (currentRules.length + 1) * 10,
   };
@@ -817,6 +822,20 @@ export const EvaluationModelsPage: React.FC = () => {
             }
             return { ...current, [signalCode]: value };
           });
+          setWhatIfSimulation(null);
+        }}
+        onResetWhatIfChanges={() => {
+          if (whatIfSimulation?.signals?.length) {
+            setWhatIfSignalInputs(
+              Object.fromEntries(
+                whatIfSimulation.signals
+                  .filter((signal) => signal.editable && signal.currentValue !== undefined && signal.currentValue !== null)
+                  .map((signal) => [signal.signalCode, String(signal.currentValue)])
+              )
+            );
+          } else {
+            setWhatIfSignalInputs({});
+          }
           setWhatIfSimulation(null);
         }}
         whatIfScenarioName={whatIfScenarioName}

@@ -97,11 +97,11 @@ const data: SourceHealthResponse = {
     ],
     recommendedActions: [
       {
-        code: 'create_recommendation',
-        label: 'Создать рекомендацию',
-        type: 'internal_recommendation',
+        code: 'recommendation-1',
+        label: 'Восстановить качество источника',
+        type: 'stored_recommendation',
         priority: 'high',
-        description: 'Создать внутреннюю рекомендацию',
+        description: 'Открытая рекомендация из agentops_recommendations',
       },
     ],
   },
@@ -176,7 +176,7 @@ describe('SourceHealthWorkspace', () => {
     expect(screen.getByText('Метрики под угрозой')).toBeTruthy();
     expect(screen.getAllByText('Доля принятых ревью').length).toBeGreaterThan(0);
     expect(screen.getByText('Агент качества оценок')).toBeTruthy();
-    expect(screen.getByText('Создать рекомендацию')).toBeTruthy();
+    expect(screen.getByText('Восстановить качество источника')).toBeTruthy();
     expect(screen.getByText('Обратная связь ревьюеров задерживается')).toBeTruthy();
   });
 

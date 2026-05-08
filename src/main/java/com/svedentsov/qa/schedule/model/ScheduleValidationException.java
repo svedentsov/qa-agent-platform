@@ -7,7 +7,7 @@ public class ScheduleValidationException extends RuntimeException {
     private final SchedulePreviewResponse response;
 
     public ScheduleValidationException(SchedulePreviewResponse response) {
-        super("Scheduled job validation failed");
+        super("Валидация запланированной задачи не пройдена");
         this.response = response;
     }
 

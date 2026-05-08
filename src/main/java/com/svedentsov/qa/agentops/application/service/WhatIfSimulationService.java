@@ -8,6 +8,8 @@ import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMa
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.runinspector.entity.AgentOpsRunSignalValue;
 import com.svedentsov.qa.agentops.domain.runinspector.repository.AgentOpsRunSignalValueRepository;
@@ -19,6 +21,8 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoringResult;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringSettings;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
+import com.svedentsov.qa.agentops.domain.whatif.entity.AgentOpsWhatIfScenario;
+import com.svedentsov.qa.agentops.domain.whatif.repository.AgentOpsWhatIfScenarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -26,6 +30,8 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -48,6 +54,8 @@ public class WhatIfSimulationService {
     private final AgentOpsScorecardRepository scorecardRepository;
     private final AgentOpsMetricResultRepository metricResultRepository;
     private final AgentOpsRunSignalValueRepository runSignalValueRepository;
+    private final AgentOpsRunReadModelRepository runReadModelRepository;
+    private final AgentOpsWhatIfScenarioRepository scenarioRepository;
     private final ScoringRuleResolver scoringRuleResolver;
     private final ScoringEngine scoringEngine;
     private final ScoringSimulationResponseMapper responseMapper;
@@ -55,13 +63,14 @@ public class WhatIfSimulationService {
     private final ScoringSettingsResolver scoringSettingsResolver;
     private final SignalValueDerivationService derivationService;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsAuditService auditService;
 
     public Mono<WhatIfSimulationResponse> simulate(UUID modelVersionId, WhatIfSimulationRequest request) {
         if (request == null) {
-            return Mono.error(new IllegalArgumentException("what-if simulation request is required"));
+            return Mono.error(new IllegalArgumentException("Запрос симуляции \"что-если\" обязателен"));
         }
         if (isEmpty(request.signalValues()) && isEmpty(request.metricValues()) && request.runId() == null) {
-            return Mono.error(new IllegalArgumentException("Provide signalValues, metricValues or runId for what-if simulation"));
+            return Mono.error(new IllegalArgumentException("Передайте signalValues, metricValues или runId для симуляции \"что-если\""));
         }
 
         Mono<AgentOpsEvaluationModelVersion> versionMono = versionRepository.findById(modelVersionId)
@@ -98,11 +107,12 @@ public class WhatIfSimulationService {
                     ScoringSimulationResponse scoring = responseMapper.map(version, scoringResult, request.runId());
                     WhatIfSimulationResponse partial = response(version, request, baseline, derivation, scoring, null, null);
                     if (Boolean.FALSE.equals(request.includeSensitivity())) {
-                        return Mono.just(partial);
+                        return maybeSaveScenario(modelVersionId, request, partial);
                     }
                     return sensitivity(modelVersionId, version, groupRules, metricRules, baseline, request, derivation, scoring.totalScore())
                             .map(items -> response(version, request, baseline, derivation, scoring, items,
-                                    recommendations(derivation, scoring, items)));
+                                    recommendations(derivation, scoring, items)))
+                            .flatMap(response -> maybeSaveScenario(modelVersionId, request, response));
                 });
     }
 
@@ -148,11 +158,126 @@ public class WhatIfSimulationService {
                 .build();
     }
 
+    private Mono<WhatIfSimulationResponse> maybeSaveScenario(
+            UUID modelVersionId,
+            WhatIfSimulationRequest request,
+            WhatIfSimulationResponse response
+    ) {
+        if (!Boolean.TRUE.equals(request.saveScenario())) {
+            return Mono.just(response);
+        }
+        String name = firstNonBlank(request.scenarioName(), "What-if scenario");
+        String createdBy = firstNonBlank(request.createdBy(), "system");
+        AgentOpsWhatIfScenario scenario = AgentOpsWhatIfScenario.builder()
+                .modelVersionId(modelVersionId)
+                .projectId(request.projectId())
+                .agentName(request.agentName())
+                .agentLevel(request.agentLevel())
+                .sourceRunId(request.runId())
+                .name(name)
+                .requestPayload(jsonService.toJson(request))
+                .responseSummary(jsonService.toJson(scenarioSummary(response)))
+                .totalScore(response.totalScore())
+                .verdict(response.verdict())
+                .createdBy(createdBy)
+                .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
+                .build();
+        return saveScenario(scenario, response, createdBy)
+                .map(saved -> response.toBuilder().savedScenarioId(saved.getId()).build());
+    }
+
+    private Mono<AgentOpsWhatIfScenario> saveScenario(
+            AgentOpsWhatIfScenario scenario,
+            WhatIfSimulationResponse response,
+            String actor
+    ) {
+        return scenarioRepository.findReusableScenario(
+                        scenario.getModelVersionId(),
+                        scenario.getProjectId(),
+                        scenario.getAgentName(),
+                        scenario.getName(),
+                        scenario.getCreatedBy()
+                )
+                .map(existing -> mergeScenario(existing, scenario))
+                .defaultIfEmpty(scenario)
+                .flatMap(candidate -> {
+                    boolean update = candidate.getId() != null;
+                    return scenarioRepository.save(candidate)
+                            .flatMap(saved -> auditService.record(
+                                            saved.getProjectId(),
+                                            "what_if_scenario",
+                                            saved.getId(),
+                                            update ? "update" : "create",
+                                            actor,
+                                            scenarioAuditDetails(saved, response)
+                                    )
+                                    .thenReturn(saved));
+                });
+    }
+
+    private AgentOpsWhatIfScenario mergeScenario(AgentOpsWhatIfScenario existing, AgentOpsWhatIfScenario source) {
+        existing.setAgentLevel(source.getAgentLevel());
+        existing.setSourceRunId(source.getSourceRunId());
+        existing.setRequestPayload(source.getRequestPayload());
+        existing.setResponseSummary(source.getResponseSummary());
+        existing.setTotalScore(source.getTotalScore());
+        existing.setVerdict(source.getVerdict());
+        return existing;
+    }
+
+    private Map<String, Object> scenarioAuditDetails(AgentOpsWhatIfScenario scenario, WhatIfSimulationResponse response) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("name", scenario.getName());
+        details.put("modelVersionId", scenario.getModelVersionId());
+        details.put("sourceRunId", scenario.getSourceRunId());
+        details.put("totalScore", scenario.getTotalScore());
+        details.put("baselineTotalScore", response.baselineTotalScore());
+        details.put("scoreDelta", response.scoreDelta());
+        details.put("verdict", scenario.getVerdict());
+        details.put("baselineStatus", response.baselineStatus());
+        details.put("failedGateCodes", gateCodes(response, this::isBlockingGate));
+        details.put("conditionalGateCodes", gateCodes(response, this::isConditionalGate));
+        return details;
+    }
+
+    private Map<String, Object> scenarioSummary(WhatIfSimulationResponse response) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("totalScore", response.totalScore());
+        payload.put("baselineTotalScore", response.baselineTotalScore());
+        payload.put("scoreDelta", response.scoreDelta());
+        payload.put("verdict", response.verdict());
+        payload.put("baselineVerdict", response.baselineVerdict());
+        payload.put("baselineStatus", response.baselineStatus());
+        payload.put("decisionSummary", response.decisionSummary());
+        payload.put("failedGateCodes", gateCodes(response, this::isBlockingGate));
+        payload.put("conditionalGateCodes", gateCodes(response, this::isConditionalGate));
+        payload.put("topRecommendations", safeList(response.recommendations()).stream().limit(3).toList());
+        return payload;
+    }
+
+    private List<String> gateCodes(WhatIfSimulationResponse response, java.util.function.Predicate<String> modePredicate) {
+        return safeList(response.hardGateResults()).stream()
+                .filter(gate -> !gate.passed())
+                .filter(gate -> modePredicate.test(gate.gateMode()))
+                .map(gate -> firstNonBlank(gate.metricCode(), gate.groupCode()))
+                .filter(code -> code != null && !code.isBlank())
+                .toList();
+    }
+
     private WhatIfSimulationResponse.DecisionSummaryDto decisionSummary(ScoringSimulationResponse scoring) {
         List<String> failedGates = scoring.hardGateResults() == null
                 ? List.of()
                 : scoring.hardGateResults().stream()
                 .filter(gate -> !gate.passed())
+                .filter(gate -> isBlockingGate(gate.gateMode()))
+                .map(gate -> gate.metricCode() == null ? gate.groupCode() : gate.metricCode())
+                .filter(code -> code != null && !code.isBlank())
+                .toList();
+        List<String> conditionalGates = scoring.hardGateResults() == null
+                ? List.of()
+                : scoring.hardGateResults().stream()
+                .filter(gate -> !gate.passed())
+                .filter(gate -> isConditionalGate(gate.gateMode()))
                 .map(gate -> gate.metricCode() == null ? gate.groupCode() : gate.metricCode())
                 .filter(code -> code != null && !code.isBlank())
                 .toList();
@@ -162,7 +287,18 @@ public class WhatIfSimulationService {
                     .title("Жесткий порог не пройден")
                     .message("Сценарий заблокирован как минимум одним жестким порогом.")
                     .blockingReason(failedGates.isEmpty() ? "Жесткий порог не выполнен" : "Проваленные пороги: " + String.join(", ", failedGates))
+                    .conditionalGateCodes(conditionalGates)
                     .failedGateCodes(failedGates)
+                    .build();
+        }
+        if (!conditionalGates.isEmpty() || "conditional_pass".equalsIgnoreCase(scoring.verdict())) {
+            return WhatIfSimulationResponse.DecisionSummaryDto.builder()
+                    .status("conditional_pass")
+                    .title("Условно пройдено")
+                    .message("Итоговый балл приемлем, но часть неблокирующих порогов требует внимания.")
+                    .blockingReason("Условные пороги: " + String.join(", ", conditionalGates))
+                    .conditionalGateCodes(conditionalGates)
+                    .failedGateCodes(List.of())
                     .build();
         }
         if ("pass".equalsIgnoreCase(scoring.verdict())) {
@@ -170,6 +306,7 @@ public class WhatIfSimulationService {
                     .status("pass")
                     .title("Сценарий пройден")
                     .message("Итоговый балл проходит настроенный порог.")
+                    .conditionalGateCodes(List.of())
                     .failedGateCodes(List.of())
                     .build();
         }
@@ -177,6 +314,7 @@ public class WhatIfSimulationService {
                 .status(scoring.verdict())
                 .title("Сценарий требует внимания")
                 .message("Итоговый балл ниже проходного порога или содержит метрики со статусом предупреждения/провала.")
+                .conditionalGateCodes(List.of())
                 .failedGateCodes(List.of())
                 .build();
     }
@@ -212,14 +350,17 @@ public class WhatIfSimulationService {
                 .forEach(gate -> {
                     WhatIfSimulationResponse.MetricMappingDto mapping = mappingForGate(gate, mappings);
                     String signalCode = mapping == null ? null : mapping.signalCode();
+                    boolean conditional = isConditionalGate(gate.gateMode());
                     result.add(WhatIfSimulationResponse.RecommendationDto.builder()
-                            .priority("critical")
+                            .priority(conditional ? "high" : "critical")
                             .signalCode(signalCode)
                             .metricCode(firstNonBlank(gate.metricCode(), gate.groupCode()))
                             .currentValue(gate.rawValue())
                             .targetValue(gate.failThreshold())
                             .expectedScoreDelta(expectedDelta(sensitivity, signalCode))
-                            .message("Устраните провал жесткого порога перед принятием сценария.")
+                            .message(conditional
+                                    ? "Поднимите условный порог, чтобы сценарий прошел без оговорок."
+                                    : "Устраните провал жесткого порога перед принятием сценария.")
                             .reason(firstNonBlank(gate.reason(), "Порог не выполнен для " + gateLabel(gate)))
                             .build());
                 });
@@ -442,6 +583,25 @@ public class WhatIfSimulationService {
                 && (BigDecimal.ZERO.compareTo(value) == 0 || BigDecimal.ONE.compareTo(value) == 0);
     }
 
+    private boolean isBlockingGate(String gateMode) {
+        return "blocking".equalsIgnoreCase(gateMode(gateMode));
+    }
+
+    private boolean isConditionalGate(String gateMode) {
+        return "conditional".equalsIgnoreCase(gateMode(gateMode));
+    }
+
+    private String gateMode(String value) {
+        if (value == null || value.isBlank()) {
+            return "blocking";
+        }
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if ("conditional".equals(normalized) || "warning".equals(normalized)) {
+            return normalized;
+        }
+        return "blocking";
+    }
+
     private BigDecimal expectedDelta(List<WhatIfSimulationResponse.SensitivityDto> sensitivity, String signalCode) {
         if (sensitivity == null || signalCode == null) {
             return null;
@@ -510,11 +670,16 @@ public class WhatIfSimulationService {
             return Mono.just(BaselineData.empty("no_data"));
         }
         Mono<AgentOpsScorecard> scorecardMono = scorecardRepository.findLatestByRunId(request.runId());
+        Mono<Map<String, BigDecimal>> readModelSignalsMono = runReadModelRepository.findRunById(request.runId(), request.projectId())
+                .map(this::signalsFromRunReadModel)
+                .defaultIfEmpty(Map.of());
         Mono<Map<String, BigDecimal>> signalsMono = runSignalValueRepository.findByRunIdOrderByObservedAtAsc(request.runId())
                 .filter(signal -> signal.getSignalCode() != null && signal.getNumericValue() != null)
                 .collectMap(signal -> normalize(signal.getSignalCode()), AgentOpsRunSignalValue::getNumericValue)
                 .map(this::withoutNullValues)
-                .defaultIfEmpty(Map.of());
+                .defaultIfEmpty(Map.of())
+                .zipWith(readModelSignalsMono)
+                .map(tuple -> mergeSignals(tuple.getT2(), tuple.getT1()));
         return scorecardMono
                 .flatMap(scorecard -> metricResultRepository.findByScorecardId(scorecard.getId())
                         .collectList()
@@ -524,9 +689,40 @@ public class WhatIfSimulationService {
                                 tuple.getT2(),
                                 scorecard.getTotalScore(),
                                 scorecard.getVerdict(),
-                                "available"
+                                tuple.getT2().isEmpty() ? "available_without_signals" : "available"
                         )))
                 .switchIfEmpty(signalsMono.map(signals -> new BaselineData(Map.of(), signals, null, null, signals.isEmpty() ? "no_data" : "signals_only")));
+    }
+
+    private Map<String, BigDecimal> mergeSignals(Map<String, BigDecimal> fallback, Map<String, BigDecimal> persisted) {
+        Map<String, BigDecimal> result = new LinkedHashMap<>();
+        withoutNullValues(fallback).forEach((key, value) -> putValue(result, key, value));
+        withoutNullValues(persisted).forEach((key, value) -> putValue(result, key, value));
+        return result;
+    }
+
+    private Map<String, BigDecimal> signalsFromRunReadModel(AgentRunReadModel run) {
+        Map<String, BigDecimal> signals = new LinkedHashMap<>();
+        if (run == null) {
+            return signals;
+        }
+        putValue(signals, "latency_ms", number(run.durationMs()));
+        putValue(signals, "prompt_tokens", number(run.inputTokens()));
+        putValue(signals, "completion_tokens", number(run.outputTokens()));
+        putValue(signals, "total_tokens", number(run.totalTokens()));
+        putValue(signals, "retry_count", number(run.retryCount()));
+        Map<String, Object> merged = new LinkedHashMap<>(jsonService.toMap(run.inputPayload()));
+        merged.putAll(jsonService.toMap(run.outputResult()));
+        List.of(
+                "tool_error_count",
+                "unsupported_claim_count",
+                "citation_count",
+                "requirement_link_count",
+                "policy_violation_flag",
+                "baseline_diff_score",
+                "rerun_variance"
+        ).forEach(code -> putValue(signals, code, number(firstPayloadValue(merged, code))));
+        return signals;
     }
 
     private Map<String, BigDecimal> metricValuesFromMetricResults(List<AgentOpsMetricResult> results, AgentOpsScorecard scorecard) {
@@ -551,6 +747,52 @@ public class WhatIfSimulationService {
         }
         target.put(key, value);
         target.putIfAbsent(normalize(key), value);
+    }
+
+    private Object firstPayloadValue(Map<String, Object> payload, String signalCode) {
+        if (payload == null || signalCode == null) {
+            return null;
+        }
+        Object direct = payload.get(signalCode);
+        if (direct != null) {
+            return direct;
+        }
+        return payload.get(snakeToCamel(signalCode));
+    }
+
+    private BigDecimal number(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(value.toString().replace(",", "").trim());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private String snakeToCamel(String value) {
+        if (value == null) {
+            return "";
+        }
+        String[] parts = value.toLowerCase(Locale.ROOT).split("[_-]+");
+        if (parts.length == 0) {
+            return value;
+        }
+        StringBuilder builder = new StringBuilder(parts[0]);
+        for (int i = 1; i < parts.length; i++) {
+            if (!parts[i].isBlank()) {
+                builder.append(parts[i].substring(0, 1).toUpperCase(Locale.ROOT));
+                builder.append(parts[i].substring(1));
+            }
+        }
+        return builder.toString();
     }
 
     private Map<String, BigDecimal> withoutNullValues(Map<String, BigDecimal> values) {

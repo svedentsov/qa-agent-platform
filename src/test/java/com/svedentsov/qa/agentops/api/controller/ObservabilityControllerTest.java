@@ -107,6 +107,9 @@ class ObservabilityControllerTest {
                         .monthlyTokenBudget(10000)
                         .usedTokens(1000)
                         .tokenUsagePercent(10)
+                        .warningThresholdPercent(85)
+                        .criticalThresholdPercent(95)
+                        .budgetSource("configured")
                         .build())
                 .tokenCompliance(CostPerformanceDashboardResponse.TokenComplianceDto.builder()
                         .inLimitPercent(96)
@@ -136,6 +139,8 @@ class ObservabilityControllerTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.budget.monthlyBudgetUsd").isEqualTo(1000)
+                .jsonPath("$.budget.warningThresholdPercent").isEqualTo(85)
+                .jsonPath("$.budget.budgetSource").isEqualTo("configured")
                 .jsonPath("$.tokenCompliance.inLimitPercent").isEqualTo(96)
                 .jsonPath("$.efficiencyIndex.totalScore").isEqualTo(80);
     }

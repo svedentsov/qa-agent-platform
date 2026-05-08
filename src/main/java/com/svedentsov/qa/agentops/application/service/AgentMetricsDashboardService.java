@@ -104,12 +104,12 @@ public class AgentMetricsDashboardService {
                 .map(tuple -> new CoveragePair(tuple.getT1(), tuple.getT2()));
 
         return Mono.zip(currentScorecards, trendScorecards, baselineScorecards, currentRuns, baselineRuns, observability, recommendationPair, coverage)
-                .flatMap(tuple -> {
+                .map(tuple -> {
                     Map<String, String> registryLevels = registryLevelsByAgentName();
                     List<AgentRunReadModel> resolvedCurrentRuns = resolveRunLevels(tuple.getT4(), registryLevels);
                     List<AgentRunReadModel> resolvedBaselineRuns = resolveRunLevels(tuple.getT5(), registryLevels);
                     RecommendationPair resolvedRecommendations = tuple.getT7();
-                    AgentMetricsDashboardResponse response = buildResponse(
+                    return buildResponse(
                             projectId,
                             modelVersionId,
                             periods,
@@ -131,8 +131,6 @@ public class AgentMetricsDashboardService {
                             resolvedOffset,
                             resolvedLimit
                     );
-                    return recommendationService.ensureAutoRecommendations(projectId, response.recommendedActions())
-                            .thenReturn(response);
                 });
     }
 

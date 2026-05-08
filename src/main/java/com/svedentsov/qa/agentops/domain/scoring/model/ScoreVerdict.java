@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.domain.scoring.model;
 
 public enum ScoreVerdict {
     PASS("pass"),
+    CONDITIONAL_PASS("conditional_pass"),
     WARN("warn"),
     FAIL("fail"),
     BLOCKED("blocked"),

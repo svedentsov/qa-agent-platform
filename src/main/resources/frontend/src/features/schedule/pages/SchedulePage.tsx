@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { 
     Plus, Play, Trash2, 
-    Clock, Calendar, Activity, AlertTriangle, Gauge
+    Clock, Calendar, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus
 } from 'lucide-react';
 import {
     Bar,
@@ -19,16 +19,33 @@ import {
     YAxis,
 } from 'recharts';
 import { useScheduleStore } from '../store/useScheduleStore';
-import { useScheduleJobs, useJobExecutions, useScheduleReliabilityLoadDashboard } from '../hooks/useScheduleJobs';
+import {
+    useScheduleJobs,
+    useJobExecutions,
+    useScheduleReliabilityLoadDashboard,
+    useScheduleFailureActions,
+    useScheduleFailureDashboard,
+    useScheduleFailureDetail
+} from '../hooks/useScheduleJobs';
 import { CreateJobModal } from '../components/CreateJobModal';
 import { JobDetailPanel } from '../components/JobDetailPanel';
-import { DashboardKpi, JobTriggerType, JobStatus, ScheduleReliabilityLoadDashboardResponse } from '../types/schedule.types';
+import {
+    DashboardKpi,
+    FailedScheduledJobRow,
+    FailureKpi,
+    JobTriggerType,
+    JobStatus,
+    ScheduleFailureDashboardResponse,
+    ScheduleReliabilityLoadDashboardResponse,
+    ScheduledJobFailureDetail
+} from '../types/schedule.types';
 import styles from './SchedulePage.module.css';
 
 const statusLabels: Record<JobStatus, string> = {
     PENDING: 'Ожидание',
     RUNNING: 'Выполняется',
     COMPLETED: 'Завершено',
+    WARNING: 'Предупреждение',
     FAILED: 'Ошибка',
     CANCELLED: 'Отменено',
 };
@@ -59,6 +76,23 @@ const kpiLabels: Record<string, string> = {
     runCost: 'Стоимость',
 };
 
+const failureKpiLabels: Record<string, string> = {
+    failuresToday: 'Сбоев',
+    retryQueueSize: 'В очереди повторов',
+    timeouts: 'Таймаутов',
+    cancelledJobs: 'Отменено',
+    stuckRunning: 'Зависло',
+    criticalHandlers: 'Критичных обработчиков',
+};
+
+const failureActionLabels: Record<string, string> = {
+    retry_now: 'Повторить сейчас',
+    cancel: 'Отменить',
+    increase_timeout: 'Увеличить таймаут',
+    escalate: 'Эскалировать',
+    create_issue: 'Создать задачу',
+};
+
 const chartColors = {
     success: '#22c55e',
     failed: '#ef4444',
@@ -79,17 +113,37 @@ const getTriggerBadge = (type: JobTriggerType) => {
 
 export const SchedulePage: React.FC = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [activeView, setActiveView] = useState<'reliability' | 'list'>('reliability');
+    const [activeView, setActiveView] = useState<'failures' | 'reliability' | 'list'>('failures');
     const [dashboardWindow, setDashboardWindow] = useState('24h');
+    const [failureQuery, setFailureQuery] = useState('');
+    const [failureStatus, setFailureStatus] = useState('');
+    const [failureType, setFailureType] = useState('');
+    const [selectedFailureId, setSelectedFailureId] = useState<number | null>(null);
+    const [timeoutDialog, setTimeoutDialog] = useState<TimeoutDialogState | null>(null);
+    const [timeoutDraft, setTimeoutDraft] = useState('');
     const { selectedJobId, setSelectedJobId, searchTerm, setSearchTerm, statusFilter, setStatusFilter } = useScheduleStore();
     
     const { jobs, isLoading, stats, deleteMutation, executeMutation } = useScheduleJobs();
     const { data: executions = [] } = useJobExecutions(selectedJobId);
+    const failureActions = useScheduleFailureActions();
     const {
         data: reliabilityDashboard,
         isLoading: isDashboardLoading,
         isError: isDashboardError,
     } = useScheduleReliabilityLoadDashboard(dashboardWindow);
+    const {
+        data: failureDashboard,
+        isLoading: isFailureDashboardLoading,
+        isError: isFailureDashboardError,
+    } = useScheduleFailureDashboard({
+        window: dashboardWindow,
+        status: failureStatus || undefined,
+        failureType: failureType || undefined,
+        query: failureQuery || undefined,
+        limit: 25,
+    });
+    const { data: selectedFailureDetail } = useScheduleFailureDetail(selectedFailureId, dashboardWindow);
+    const selectedFailure = selectedFailureDetail ?? failureDashboard?.selectedFailure ?? null;
 
     const handleDelete = (id: number, name: string) => {
         if (confirm(`Удалить задачу "${name}"?`)) {
@@ -110,6 +164,68 @@ export const SchedulePage: React.FC = () => {
                 toast.error(`Ошибка: ${error.message}`);
             },
         });
+    };
+
+    const handleFailureAction = (
+        actionId: string,
+        executionId: number,
+        scheduledJobId?: number | null,
+        currentTimeoutMs?: number | null
+    ) => {
+        const mutationOptions = {
+            onSuccess: () => toast.success('Действие выполнено'),
+            onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+        };
+        if (actionId === 'retry_now') {
+            failureActions.retryNowMutation.mutate(executionId, mutationOptions);
+            return;
+        }
+        if (actionId === 'cancel') {
+            failureActions.cancelMutation.mutate(executionId, mutationOptions);
+            return;
+        }
+        if (actionId === 'escalate') {
+            failureActions.escalateMutation.mutate(executionId, mutationOptions);
+            return;
+        }
+        if (actionId === 'create_issue') {
+            failureActions.issueMutation.mutate(executionId, mutationOptions);
+            return;
+        }
+        if (actionId === 'increase_timeout') {
+            if (!scheduledJobId) {
+                toast.error('Не удалось определить задачу для изменения таймаута');
+                return;
+            }
+            const timeoutMs = currentTimeoutMs ?? selectedFailure?.timeoutMs ?? 300000;
+            setTimeoutDialog({ executionId, scheduledJobId, timeoutMs });
+            setTimeoutDraft(String(timeoutMs));
+        }
+    };
+
+    const submitTimeoutDialog = () => {
+        if (!timeoutDialog) return;
+        const timeoutMs = Number(timeoutDraft);
+        if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+            toast.error('Таймаут должен быть положительным числом');
+            return;
+        }
+        failureActions.timeoutMutation.mutate(
+            { jobId: timeoutDialog.scheduledJobId, timeoutMs },
+            {
+                onSuccess: () => {
+                    toast.success('Действие выполнено');
+                    setTimeoutDialog(null);
+                    setTimeoutDraft('');
+                },
+                onError: (error: Error) => toast.error(`Ошибка: ${error.message}`),
+            }
+        );
+    };
+
+    const handleTimeoutSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        submitTimeoutDialog();
     };
 
     const selectedJob = jobs.find(j => j.id === selectedJobId);
@@ -152,6 +268,14 @@ export const SchedulePage: React.FC = () => {
                     <div className={styles.viewTabs}>
                         <button
                             type="button"
+                            className={`${styles.viewTab} ${activeView === 'failures' ? styles.activeViewTab : ''}`}
+                            onClick={() => setActiveView('failures')}
+                        >
+                            <AlertTriangle size={15} />
+                            Сбои
+                        </button>
+                        <button
+                            type="button"
                             className={`${styles.viewTab} ${activeView === 'reliability' ? styles.activeViewTab : ''}`}
                             onClick={() => setActiveView('reliability')}
                         >
@@ -185,6 +309,7 @@ export const SchedulePage: React.FC = () => {
                             <option value="PENDING">Ожидание</option>
                             <option value="RUNNING">Выполняется</option>
                             <option value="COMPLETED">Завершено</option>
+                            <option value="WARNING">Предупреждение</option>
                             <option value="FAILED">Ошибка</option>
                             <option value="CANCELLED">Отменено</option>
                         </select>
@@ -200,7 +325,30 @@ export const SchedulePage: React.FC = () => {
 
             <div className={styles.layout}>
                 <div className={styles.content}>
-                    {activeView === 'reliability' ? (
+                    {activeView === 'failures' ? (
+                        <FailureDashboard
+                            dashboard={failureDashboard}
+                            selectedFailure={selectedFailure}
+                            isLoading={isFailureDashboardLoading}
+                            isError={isFailureDashboardError}
+                            window={dashboardWindow}
+                            query={failureQuery}
+                            status={failureStatus}
+                            failureType={failureType}
+                            selectedFailureId={selectedFailureId}
+                            actionPending={failureActions.retryNowMutation.isPending
+                                || failureActions.cancelMutation.isPending
+                                || failureActions.timeoutMutation.isPending
+                                || failureActions.escalateMutation.isPending
+                                || failureActions.issueMutation.isPending}
+                            onWindowChange={setDashboardWindow}
+                            onQueryChange={setFailureQuery}
+                            onStatusChange={setFailureStatus}
+                            onFailureTypeChange={setFailureType}
+                            onSelectFailure={setSelectedFailureId}
+                            onAction={handleFailureAction}
+                        />
+                    ) : activeView === 'reliability' ? (
                         <ReliabilityDashboard
                             dashboard={reliabilityDashboard}
                             isLoading={isDashboardLoading}
@@ -301,9 +449,60 @@ export const SchedulePage: React.FC = () => {
                     // Handled by React Query invalidation
                 }}
             />
+            {timeoutDialog && (
+                <div className={styles.modalBackdrop} role="presentation">
+                    <form className={styles.timeoutDialog} onSubmit={handleTimeoutSubmit}>
+                        <div className={styles.timeoutDialogHeader}>
+                            <h3>Увеличить таймаут</h3>
+                            <button
+                                type="button"
+                                className={styles.iconButton}
+                                title="Закрыть"
+                                onClick={() => setTimeoutDialog(null)}
+                            >
+                                <Ban size={16} />
+                            </button>
+                        </div>
+                        <label className={styles.timeoutField}>
+                            <span>Таймаут, мс</span>
+                            <input
+                                type="number"
+                                min={1}
+                                step={1000}
+                                value={timeoutDraft}
+                                onChange={(event) => setTimeoutDraft(event.target.value)}
+                                autoFocus
+                            />
+                        </label>
+                        <div className={styles.timeoutDialogActions}>
+                            <button
+                                type="button"
+                                className={styles.secondaryButton}
+                                onClick={() => setTimeoutDialog(null)}
+                            >
+                                Отмена
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.primaryButton}
+                                disabled={failureActions.timeoutMutation.isPending}
+                                onClick={submitTimeoutDialog}
+                            >
+                                Сохранить
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </div>
     );
 };
+
+interface TimeoutDialogState {
+    executionId: number;
+    scheduledJobId: number;
+    timeoutMs: number | null;
+}
 
 interface ReliabilityDashboardProps {
     dashboard?: ScheduleReliabilityLoadDashboardResponse;
@@ -312,6 +511,333 @@ interface ReliabilityDashboardProps {
     window: string;
     onWindowChange: (value: string) => void;
 }
+
+interface FailureDashboardProps {
+    dashboard?: ScheduleFailureDashboardResponse;
+    selectedFailure: ScheduledJobFailureDetail | null;
+    isLoading: boolean;
+    isError: boolean;
+    window: string;
+    query: string;
+    status: string;
+    failureType: string;
+    selectedFailureId: number | null;
+    actionPending: boolean;
+    onWindowChange: (value: string) => void;
+    onQueryChange: (value: string) => void;
+    onStatusChange: (value: string) => void;
+    onFailureTypeChange: (value: string) => void;
+    onSelectFailure: (value: number | null) => void;
+    onAction: (actionId: string, executionId: number, scheduledJobId?: number | null, timeoutMs?: number | null) => void;
+}
+
+const FailureDashboard: React.FC<FailureDashboardProps> = ({
+    dashboard,
+    selectedFailure,
+    isLoading,
+    isError,
+    window,
+    query,
+    status,
+    failureType,
+    selectedFailureId,
+    actionPending,
+    onWindowChange,
+    onQueryChange,
+    onStatusChange,
+    onFailureTypeChange,
+    onSelectFailure,
+    onAction,
+}) => {
+    if (isLoading) {
+        return (
+            <div className={styles.loadingState}>
+                <Clock className={styles.spinner} size={32} />
+                <span>Загрузка сбоев...</span>
+            </div>
+        );
+    }
+
+    if (isError || !dashboard) {
+        return (
+            <div className={styles.emptyState}>
+                <AlertTriangle className={styles.emptyIcon} size={42} />
+                <span className={styles.emptyTitle}>Сбои недоступны</span>
+                <span className={styles.emptyText}>Проверьте серверный эндпоинт мониторинга сбоев расписаний.</span>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles.failureWorkspace}>
+            <div className={styles.failureMain}>
+                <div className={styles.dashboardToolbar}>
+                    <div>
+                        <h2 className={styles.dashboardTitle}>Сбои запланированных задач</h2>
+                        <span className={styles.dashboardMeta}>
+                            {formatDateTime(dashboard.windowStart)} - {formatDateTime(dashboard.windowEnd)}
+                        </span>
+                    </div>
+                    <div className={styles.failureToolbar}>
+                        <input
+                            className={styles.failureSearch}
+                            value={query}
+                            onChange={(event) => onQueryChange(event.target.value)}
+                            placeholder="Поиск по задачам, ошибкам, владельцам..."
+                        />
+                        <select className={styles.filterSelect} value={status} onChange={(event) => onStatusChange(event.target.value)}>
+                            <option value="">Все статусы</option>
+                            <option value="FAILED">Сбой</option>
+                            <option value="RUNNING">Зависло</option>
+                            <option value="CANCELLED">Отменено</option>
+                        </select>
+                        <select className={styles.filterSelect} value={failureType} onChange={(event) => onFailureTypeChange(event.target.value)}>
+                            <option value="">Все ошибки</option>
+                            <option value="TIMEOUT">Таймаут</option>
+                            <option value="HANDLER_ERROR">Ошибка обработчика</option>
+                            <option value="SYSTEM_ERROR">Системная ошибка</option>
+                            <option value="CANCELLED">Отмена</option>
+                        </select>
+                        <select className={styles.filterSelect} value={window} onChange={(event) => onWindowChange(event.target.value)}>
+                            {windowOptions.map(option => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className={styles.kpiGrid}>
+                    {dashboard.kpis.map(kpi => (
+                        <FailureKpiTile key={kpi.id} kpi={kpi} />
+                    ))}
+                </div>
+
+                <section className={styles.tablePanel}>
+                    <div className={styles.panelHeading}>
+                        <h3>Сбойные задачи ({dashboard.page.totalRows})</h3>
+                    </div>
+                    {dashboard.rows.length === 0 ? (
+                        <div className={styles.compactEmpty}>Нет сбоев за выбранный период</div>
+                    ) : (
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>Задача</th>
+                                    <th>Обработчик</th>
+                                    <th>Статус</th>
+                                    <th>Ошибка</th>
+                                    <th>Повторы</th>
+                                    <th>Таймаут</th>
+                                    <th>След. повтор</th>
+                                    <th>Владелец</th>
+                                    <th>Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {dashboard.rows.map(row => (
+                                    <FailureRow
+                                        key={row.executionId}
+                                        row={row}
+                                        selected={selectedFailureId === row.executionId || (!selectedFailureId && selectedFailure?.executionId === row.executionId)}
+                                        actionPending={actionPending}
+                                        onSelect={() => onSelectFailure(row.executionId)}
+                                        onAction={onAction}
+                                    />
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </section>
+            </div>
+
+            <FailureDetailPanel
+                failure={selectedFailure}
+                actionPending={actionPending}
+                onClose={() => onSelectFailure(null)}
+                onAction={onAction}
+            />
+        </div>
+    );
+};
+
+const FailureKpiTile: React.FC<{ kpi: FailureKpi }> = ({ kpi }) => (
+    <div className={`${styles.kpiTile} ${styles[`kpi_${kpi.severity}`] ?? ''}`}>
+        <div className={styles.kpiHeader}>
+            <span>{failureKpiLabels[kpi.id] ?? kpi.title}</span>
+            {kpi.severity === 'critical' || kpi.severity === 'warning' ? <AlertTriangle size={15} /> : <Gauge size={15} />}
+        </div>
+        <div className={styles.kpiValue}>{formatFailureKpiValue(kpi)}</div>
+        <div className={`${styles.kpiDelta} ${styles[kpi.direction] ?? ''}`}>
+            {formatDelta(kpi.delta, kpi.unit)}
+        </div>
+    </div>
+);
+
+const FailureRow: React.FC<{
+    row: FailedScheduledJobRow;
+    selected: boolean;
+    actionPending: boolean;
+    onSelect: () => void;
+    onAction: FailureDashboardProps['onAction'];
+}> = ({ row, selected, actionPending, onSelect, onAction }) => (
+    <tr className={selected ? styles.selected : ''} onClick={onSelect}>
+        <td>
+            <div className={styles.jobName}>{row.jobName}</div>
+            <div className={styles.jobDescription}>{row.failureClusterId ?? 'кластер не определен'}</div>
+        </td>
+        <td>{shortClassName(row.handlerClass)}</td>
+        <td>
+            <span className={`${styles.badge} ${styles[row.status.toLowerCase()]}`}>{failureStatusLabel(row)}</span>
+        </td>
+        <td>
+            <div className={styles.failureError}>{row.failureType ?? '-'}</div>
+            <div className={styles.failureSubtle}>{row.lastError ?? '-'}</div>
+        </td>
+        <td>
+            <span className={`${styles.reliabilityPill} ${row.retryExhausted ? styles.reliabilityCritical : styles.reliabilityWarning}`}>
+                {row.retryAttempts ?? 0}/{row.maxRetries ?? 0}
+            </span>
+        </td>
+        <td>{formatDuration(row.timeoutMs)}</td>
+        <td>{row.nextRetryAt ? formatDateTime(row.nextRetryAt) : '-'}</td>
+        <td>{row.ownerTeam ?? '-'}</td>
+        <td>
+            <FailureActionButtons
+                actions={row.availableActions}
+                executionId={row.executionId}
+                scheduledJobId={row.scheduledJobId}
+                timeoutMs={row.timeoutMs}
+                disabled={actionPending}
+                onAction={onAction}
+            />
+        </td>
+    </tr>
+);
+
+const FailureDetailPanel: React.FC<{
+    failure: ScheduledJobFailureDetail | null;
+    actionPending: boolean;
+    onClose: () => void;
+    onAction: FailureDashboardProps['onAction'];
+}> = ({ failure, actionPending, onClose, onAction }) => (
+    <aside className={styles.failurePanel}>
+        <div className={styles.panelHeader}>
+            <h3 className={styles.panelTitle}>{failure ? failure.jobName : 'Сбой не выбран'}</h3>
+            {failure && (
+                <button className={styles.iconButton} onClick={onClose} title="Сбросить выбор">
+                    <Ban size={16} />
+                </button>
+            )}
+        </div>
+        {!failure ? (
+            <div className={styles.emptyState}>
+                <AlertTriangle className={styles.emptyIcon} size={36} />
+                <span className={styles.emptyText}>Выберите строку сбоя, чтобы увидеть детали.</span>
+            </div>
+        ) : (
+            <div className={styles.panelContent}>
+                <div className={styles.panelSection}>
+                    <h4 className={styles.panelSectionTitle}>Кластер сбоя</h4>
+                    <div className={styles.infoGrid}>
+                        <InfoRow label="Кластер" value={failure.failureClusterId ?? '-'} />
+                        <InfoRow label="Похожих" value={String(failure.similarFailuresCount)} />
+                        <InfoRow label="Частота" value={String(failure.frequency)} />
+                        <InfoRow label="Владелец" value={failure.ownerTeam ?? '-'} />
+                        <InfoRow label="Первый сбой" value={failure.firstSeenAt ? formatDateTime(failure.firstSeenAt) : '-'} />
+                        <InfoRow label="Последний сбой" value={failure.lastSeenAt ? formatDateTime(failure.lastSeenAt) : '-'} />
+                    </div>
+                </div>
+
+                <div className={styles.panelSection}>
+                    <h4 className={styles.panelSectionTitle}>Последняя ошибка</h4>
+                    <div className={styles.failureErrorBox}>{failure.errorMessage ?? failure.lastError ?? '-'}</div>
+                    <div className={styles.infoGrid}>
+                        <InfoRow label="Тип" value={failure.failureType ?? '-'} />
+                        <InfoRow label="Сервис" value={failure.externalService ?? '-'} />
+                        <InfoRow label="Эндпоинт" value={failure.externalEndpoint ?? '-'} />
+                    </div>
+                </div>
+
+                <div className={styles.panelSection}>
+                    <h4 className={styles.panelSectionTitle}>История повторов</h4>
+                    <div className={styles.retryTimeline}>
+                        {failure.retryHistory.map(item => (
+                            <div key={`${item.attemptNumber}-${item.startedAt}`} className={styles.retryItem}>
+                                <span className={`${styles.severityDot} ${item.status === 'FAILED' ? styles.severity_critical : styles.severity_success}`} />
+                                <div>
+                                    <div className={styles.diagnosticLabel}>
+                                        Попытка {item.attemptNumber ?? '-'} · {statusLabels[item.status] ?? item.status}
+                                    </div>
+                                    <div className={styles.diagnosticValue}>
+                                        {item.startedAt ? formatDateTime(item.startedAt) : '-'} · {formatDuration(item.durationMs)}
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className={styles.panelSection}>
+                    <h4 className={styles.panelSectionTitle}>Действия</h4>
+                    <FailureActionButtons
+                        actions={failure.availableActions}
+                        executionId={failure.executionId}
+                        scheduledJobId={failure.scheduledJobId}
+                        timeoutMs={failure.timeoutMs}
+                        disabled={actionPending}
+                        onAction={onAction}
+                    />
+                </div>
+
+                <FailureCodeBlock title="Результат выполнения" value={failure.resultData} />
+                <FailureCodeBlock title="Стек вызовов" value={failure.stackTrace} />
+            </div>
+        )}
+    </aside>
+);
+
+const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+    <div className={styles.infoRow}>
+        <span className={styles.infoLabel}>{label}</span>
+        <span className={styles.infoValue}>{value}</span>
+    </div>
+);
+
+const FailureCodeBlock: React.FC<{ title: string; value: string | null }> = ({ title, value }) => {
+    if (!value) return null;
+    return (
+        <div className={styles.panelSection}>
+            <h4 className={styles.panelSectionTitle}>{title}</h4>
+            <pre className={styles.failureCode}>{value}</pre>
+        </div>
+    );
+};
+
+const FailureActionButtons: React.FC<{
+    actions: FailedScheduledJobRow['availableActions'];
+    executionId: number;
+    scheduledJobId?: number | null;
+    timeoutMs?: number | null;
+    disabled: boolean;
+    onAction: FailureDashboardProps['onAction'];
+}> = ({ actions, executionId, scheduledJobId, timeoutMs, disabled, onAction }) => (
+    <div className={styles.actionButtons}>
+        {actions.map(action => (
+            <button
+                key={action.id}
+                className={styles.iconButton}
+                disabled={disabled || !action.enabled}
+                title={action.reason ?? failureActionLabels[action.id] ?? action.label}
+                onClick={(event) => {
+                    event.stopPropagation();
+                    onAction(action.id, executionId, scheduledJobId, timeoutMs);
+                }}
+            >
+                {failureActionIcon(action.id)}
+            </button>
+        ))}
+    </div>
+);
 
 const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
     dashboard,
@@ -598,6 +1124,29 @@ const DiagnosticList: React.FC<{ title: string; items: DiagnosticItem[] }> = ({ 
         )}
     </section>
 );
+
+const formatFailureKpiValue = (kpi: FailureKpi) => {
+    if (kpi.value === null || kpi.dataQuality === 'no_data') {
+        return '0';
+    }
+    return formatNumber(kpi.value);
+};
+
+const failureStatusLabel = (row: FailedScheduledJobRow) => {
+    if (row.retryState === 'QUEUED') return 'Повтор';
+    if (row.retryState === 'EXHAUSTED') return 'Сбой';
+    if (row.status === 'RUNNING') return 'Зависло';
+    return statusLabels[row.status] || row.status;
+};
+
+const failureActionIcon = (actionId: string) => {
+    if (actionId === 'retry_now') return <RefreshCw size={16} />;
+    if (actionId === 'cancel') return <Ban size={16} />;
+    if (actionId === 'increase_timeout') return <TimerReset size={16} />;
+    if (actionId === 'escalate') return <Bell size={16} />;
+    if (actionId === 'create_issue') return <FilePlus size={16} />;
+    return <Play size={16} />;
+};
 
 const formatKpiValue = (kpi: DashboardKpi) => {
     if (kpi.value === null || kpi.dataQuality === 'no_data') {

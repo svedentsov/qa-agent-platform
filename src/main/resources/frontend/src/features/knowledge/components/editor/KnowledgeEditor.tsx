@@ -50,6 +50,7 @@ import theme from './theme';
 // Импортируем глобальные стили для темы редактора
 import './editor-theme.css';
 import EditorToolbar from './EditorToolbar';
+import { ScrollOverlay } from '../../../../components/scroll';
 import styles from './KnowledgeEditor.module.css';
 
 // Новые плагины
@@ -294,7 +295,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
       <div className={`${styles.editorWrapper} ${className || ''}`}>
         <EditorToolbar />
         <div className={styles.editorContainer}>
-          <div className={styles.editorInner} ref={onRef}>
+          <ScrollOverlay className={styles.editorInner} ref={onRef}>
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
@@ -321,7 +322,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <MarkdownShortcutsPlugin />
             <FloatingTextFormatToolbarPlugin />
             <ComponentPickerPlugin />
-            </div>
+          </ScrollOverlay>
         </div>
       </div>
     </LexicalComposer>

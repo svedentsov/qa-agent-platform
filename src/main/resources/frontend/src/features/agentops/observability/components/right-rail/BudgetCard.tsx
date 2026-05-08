@@ -5,12 +5,37 @@ import { ProgressBar } from '../atoms/ProgressBar';
 import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
+type ProgressTone = 'default' | 'success' | 'warning' | 'danger';
+
 interface BudgetCardProps {
   budget: BudgetDto;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
 }
+
+const formatLimit = (value: number, formatter: (value: number) => string): string =>
+  value > 0 ? formatter(value) : 'Не настроен';
+
+const formatThreshold = (value: number): string => `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1)}%`;
+
+const getUsageTone = (
+  usagePercent: number,
+  warningThreshold: number,
+  criticalThreshold: number,
+  isConfigured: boolean
+): ProgressTone => {
+  if (!isConfigured) {
+    return 'default';
+  }
+  if (usagePercent >= criticalThreshold) {
+    return 'danger';
+  }
+  if (usagePercent >= warningThreshold) {
+    return 'warning';
+  }
+  return 'success';
+};
 
 export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = false, errorMessage, onRetry }) => {
   const [showDetails, setShowDetails] = React.useState(false);
@@ -38,6 +63,12 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = fals
     );
   }
 
+  const warningThreshold = budget.warningThresholdPercent;
+  const criticalThreshold = budget.criticalThresholdPercent;
+  const isUsdBudgetConfigured = budget.monthlyBudgetUsd > 0;
+  const isTokenBudgetConfigured = budget.monthlyTokenBudget > 0;
+  const sourceLabel = budget.budgetSource === 'configured' ? 'конфигурация' : 'лимит не задан';
+
   return (
     <Panel
       title="Бюджеты"
@@ -45,36 +76,43 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = fals
         <button
           type="button"
           className={styles.linkButton}
-          aria-label={showDetails ? 'Скрыть настройки бюджетов' : 'Настроить бюджеты'}
+          aria-label={showDetails ? 'Скрыть настройки бюджетов' : 'Показать настройки бюджетов'}
           onClick={() => setShowDetails((prev) => !prev)}
         >
-          {showDetails ? 'Скрыть' : 'Настроить'}
+          {showDetails ? 'Скрыть' : 'Подробнее'}
         </button>
       }
     >
       <div className={styles.stack}>
         <div>
-          <div className={styles.metricLabel}>Общий бюджет (месяц)</div>
+          <div className={styles.metricLabel}>Общий бюджет за месяц</div>
           <div className={styles.metricRow}>
             <span>{formatCurrency(budget.usedBudgetUsd)}</span>
-            <span>{formatCurrency(budget.monthlyBudgetUsd)}</span>
+            <span>{formatLimit(budget.monthlyBudgetUsd, formatCurrency)}</span>
           </div>
-          <ProgressBar percent={budget.usagePercent} tone={budget.usagePercent > 85 ? 'warning' : 'success'} />
+          <ProgressBar
+            percent={budget.usagePercent}
+            tone={getUsageTone(budget.usagePercent, warningThreshold, criticalThreshold, isUsdBudgetConfigured)}
+          />
         </div>
 
         <div>
-          <div className={styles.metricLabel}>Бюджет токенов (месяц)</div>
+          <div className={styles.metricLabel}>Бюджет токенов за месяц</div>
           <div className={styles.metricRow}>
             <span>{formatNumber(budget.usedTokens)}</span>
-            <span>{formatNumber(budget.monthlyTokenBudget)}</span>
+            <span>{formatLimit(budget.monthlyTokenBudget, formatNumber)}</span>
           </div>
-          <ProgressBar percent={budget.tokenUsagePercent} tone={budget.tokenUsagePercent > 85 ? 'warning' : 'success'} />
+          <ProgressBar
+            percent={budget.tokenUsagePercent}
+            tone={getUsageTone(budget.tokenUsagePercent, warningThreshold, criticalThreshold, isTokenBudgetConfigured)}
+          />
         </div>
 
         {showDetails ? (
           <div className={styles.metricHint}>
-            <span>Порог предупреждения: 85%</span>
-            <span>Порог критичности: 95%</span>
+            <span>Источник бюджета: {sourceLabel}</span>
+            <span>Порог предупреждения: {formatThreshold(warningThreshold)}</span>
+            <span>Порог критичности: {formatThreshold(criticalThreshold)}</span>
           </div>
         ) : null}
       </div>

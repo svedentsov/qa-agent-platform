@@ -16,8 +16,8 @@ const models: EvaluationModelSummaryResponse[] = [
   {
     id: 'model-1',
     projectId: null,
-    name: 'Enterprise Model',
-    description: 'Default enterprise scorecard',
+    name: 'Корпоративная модель',
+    description: 'Базовая корпоративная карточка оценки',
     status: 'DRAFT',
     draftVersionId: 'version-1',
     publishedVersionId: null,
@@ -42,10 +42,10 @@ const metrics: MetricDefinitionResponse[] = [
   {
     id: 'metric-1',
     code: 'accuracy',
-    name: 'Accuracy',
+    name: 'Точность',
     groupId: 'group-1',
     groupCode: 'quality',
-    groupName: 'Quality',
+    groupName: 'Качество',
     unit: 'percent',
     valueType: 'number',
     direction: 'HIGHER_IS_BETTER',
@@ -56,10 +56,10 @@ const metrics: MetricDefinitionResponse[] = [
   {
     id: 'metric-2',
     code: 'relevance',
-    name: 'Relevance',
+    name: 'Релевантность',
     groupId: 'group-1',
     groupCode: 'quality',
-    groupName: 'Quality',
+    groupName: 'Качество',
     unit: 'percent',
     valueType: 'number',
     direction: 'HIGHER_IS_BETTER',
@@ -74,10 +74,10 @@ const metricsWithSecondGroup: MetricDefinitionResponse[] = [
   {
     id: 'metric-3',
     code: 'policy',
-    name: 'Policy',
+    name: 'Политики',
     groupId: 'group-2',
     groupCode: 'safety',
-    groupName: 'Safety',
+    groupName: 'Безопасность',
     unit: 'ratio',
     valueType: 'number',
     direction: 'HIGHER_IS_BETTER',
@@ -167,8 +167,8 @@ const whatIfSimulation: WhatIfSimulationResponse = {
   baselineStatus: 'found',
   decisionSummary: {
     status: 'warning',
-    title: 'РЈСЃР»РѕРІРЅРѕ РїСЂРѕР№РґРµРЅРѕ',
-    message: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№ РЅРёР¶Рµ РїРѕСЂРѕРіР°.',
+    title: 'Условно пройдено',
+    message: 'Покрытие требований ниже порога.',
     failedGateCodes: ['requirements_coverage'],
   },
   signals: [
@@ -211,7 +211,7 @@ const whatIfSimulation: WhatIfSimulationResponse = {
   metricMappings: [
     {
       metricCode: 'requirements_coverage',
-      metricName: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№',
+      metricName: 'Покрытие требований',
       signalCode: 'requirements_coverage',
       signalValue: 0.4,
       metricValue: 0.4,
@@ -225,7 +225,7 @@ const whatIfSimulation: WhatIfSimulationResponse = {
   hardGateResults: [
     {
       metricCode: 'requirements_coverage',
-      metricName: 'РџРѕРєСЂС‹С‚РёРµ С‚СЂРµР±РѕРІР°РЅРёР№',
+      metricName: 'Покрытие требований',
       scope: 'metric',
       rawValue: 0.4,
       failThreshold: 0.6,
@@ -256,7 +256,7 @@ const whatIfSimulation: WhatIfSimulationResponse = {
       currentValue: 2,
       targetValue: 3,
       expectedScoreDelta: 1.52,
-      message: 'Р”РѕР±Р°РІСЊС‚Рµ СЃСЃС‹Р»РєСѓ РЅР° С‚СЂРµР±РѕРІР°РЅРёРµ.',
+      message: 'Добавьте ссылку на требование.',
       reason: 'failed_hard_gate',
     },
   ],
@@ -295,8 +295,8 @@ describe('EvaluationModelsWorkspace', () => {
       />
     );
 
-    expect(screen.getAllByText('Enterprise Model')[0]).toBeTruthy();
-    expect(screen.getAllByText('Accuracy')[0]).toBeTruthy();
+    expect(screen.getAllByText('Корпоративная модель')[0]).toBeTruthy();
+    expect(screen.getAllByText('Точность')[0]).toBeTruthy();
     expect(screen.getAllByText('Итоговый балл = сумма(вес * балл)')[0]).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /Сохранить/ }));
@@ -346,7 +346,7 @@ describe('EvaluationModelsWorkspace', () => {
     expect(screen.getAllByText('Покрытие требований').length).toBeGreaterThan(0);
     expect(screen.getByText('Не пройдено')).toBeTruthy();
     expect(screen.getAllByText('Неподтвержденные утверждения').length).toBeGreaterThan(0);
-    expect(screen.getByText('Р”РѕР±Р°РІСЊС‚Рµ СЃСЃС‹Р»РєСѓ РЅР° С‚СЂРµР±РѕРІР°РЅРёРµ.')).toBeTruthy();
+    expect(screen.getByText('Добавьте ссылку на требование.')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /Пересчитать/ }));
     expect(onRunWhatIf).toHaveBeenCalledTimes(1);
@@ -448,11 +448,11 @@ describe('EvaluationModelsWorkspace', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: /Переместить Accuracy ниже/ }));
-    fireEvent.mouseDown(screen.getByRole('row', { name: /Accuracy/ }), { button: 0 });
-    fireEvent.mouseEnter(screen.getByRole('row', { name: /Relevance/ }));
-    fireEvent.mouseUp(screen.getByRole('row', { name: /Relevance/ }));
-    await user.click(screen.getByRole('button', { name: /Удалить Relevance/ }));
+    await user.click(screen.getByRole('button', { name: /Переместить Точность ниже/ }));
+    fireEvent.mouseDown(screen.getByRole('row', { name: /Точность/ }), { button: 0 });
+    fireEvent.mouseEnter(screen.getByRole('row', { name: /Релевантность/ }));
+    fireEvent.mouseUp(screen.getByRole('row', { name: /Релевантность/ }));
+    await user.click(screen.getByRole('button', { name: /Удалить Релевантность/ }));
 
     expect(onMoveRule).toHaveBeenCalledWith(0, 1);
     expect(onReorderRule).toHaveBeenCalledWith(0, 1);
@@ -490,17 +490,17 @@ describe('EvaluationModelsWorkspace', () => {
     );
 
     expect(screen.getByText('Группы метрик')).toBeTruthy();
-    const groupRow = screen.getByRole('row', { name: /Quality .* 2 метрик/ });
+    const groupRow = screen.getByRole('row', { name: /Качество .* 2 метрик/ });
     fireEvent.change(within(groupRow).getAllByRole('spinbutton')[0], { target: { value: '75' } });
     expect(onGroupRuleChange).toHaveBeenCalledWith(0, { weightPercent: 75 });
 
     await user.click(groupRow);
     expect(screen.getByText('Вес внутри (%)')).toBeTruthy();
-    expect(screen.getByRole('list', { name: /Включенные метрики группы Quality/ })).toBeTruthy();
+    expect(screen.getByRole('list', { name: /Включенные метрики группы Качество/ })).toBeTruthy();
     expect(screen.getAllByRole('columnheader', { name: 'Нормализация' }).length).toBeGreaterThan(0);
-    fireEvent.mouseDown(screen.getByRole('listitem', { name: /Accuracy в группе Quality/ }), { button: 0 });
-    fireEvent.mouseEnter(screen.getByRole('listitem', { name: /Relevance в группе Quality/ }));
-    fireEvent.mouseUp(screen.getByRole('listitem', { name: /Relevance в группе Quality/ }));
+    fireEvent.mouseDown(screen.getByRole('listitem', { name: /Точность в группе Качество/ }), { button: 0 });
+    fireEvent.mouseEnter(screen.getByRole('listitem', { name: /Релевантность в группе Качество/ }));
+    fireEvent.mouseUp(screen.getByRole('listitem', { name: /Релевантность в группе Качество/ }));
     expect(onReorderRule).toHaveBeenCalledWith(0, 1);
 
     await user.click(screen.getByRole('button', { name: /Добавить группу метрик/ }));

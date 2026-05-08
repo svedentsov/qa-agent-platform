@@ -63,7 +63,7 @@ public class RunSignalValueService {
                                 .map(signal -> mapPersisted(signal, catalog.get(normalize(signal.getSignalCode()))))
                                 .toList();
                     }
-                    return buildFallback(runId, scorecardId, run, metricResults, lineageEvents, mappings, catalog);
+                    return deriveFromAvailableRunData(runId, scorecardId, run, metricResults, lineageEvents, mappings, catalog);
                 });
     }
 
@@ -88,7 +88,7 @@ public class RunSignalValueService {
                 .build();
     }
 
-    private List<RunInspectorResponse.SignalValueDto> buildFallback(
+    private List<RunInspectorResponse.SignalValueDto> deriveFromAvailableRunData(
             UUID runId,
             UUID scorecardId,
             Optional<AgentRunReadModel> run,

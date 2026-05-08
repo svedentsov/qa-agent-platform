@@ -39,7 +39,7 @@ public class RunTraceEventService {
                                 .map(event -> mapPersisted(event, run, includeTracePayload))
                                 .toList();
                     }
-                    return buildFallback(runId, run, lineageEvents, includeTracePayload);
+                    return deriveFromLineage(lineageEvents, run, includeTracePayload);
                 });
     }
 
@@ -70,19 +70,15 @@ public class RunTraceEventService {
                 .build();
     }
 
-    private List<RunInspectorResponse.TraceEventDto> buildFallback(
-            UUID runId,
-            Optional<AgentRunReadModel> run,
+    private List<RunInspectorResponse.TraceEventDto> deriveFromLineage(
             List<AgentOpsRunLineageEvent> lineageEvents,
+            Optional<AgentRunReadModel> run,
             boolean includeTracePayload
     ) {
         if (lineageEvents != null && !lineageEvents.isEmpty()) {
             return lineageEvents.stream()
                     .map(event -> mapLineageEvent(event, run, includeTracePayload))
                     .toList();
-        }
-        if (run.isPresent()) {
-            return List.of(runLifecycleEvent(runId, run.get(), includeTracePayload));
         }
         return List.of();
     }
@@ -113,23 +109,6 @@ public class RunTraceEventService {
                 .offsetMs(resolveOffset(null, run, startedAt))
                 .durationMs(durationMs)
                 .payload(includeTracePayload ? payload : compactPayload(payload))
-                .build();
-    }
-
-    private RunInspectorResponse.TraceEventDto runLifecycleEvent(UUID runId, AgentRunReadModel run, boolean includeTracePayload) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("runId", runId == null ? null : runId.toString());
-        payload.put("agentName", run.agentName());
-        payload.put("status", run.status());
-        return RunInspectorResponse.TraceEventDto.builder()
-                .eventType("run")
-                .name("Жизненный цикл запуска")
-                .status(run.status())
-                .startedAt(run.startedAt())
-                .completedAt(run.startedAt() == null || run.durationMs() == null ? null : run.startedAt().plus(Duration.ofMillis(run.durationMs())))
-                .offsetMs(0L)
-                .durationMs(run.durationMs())
-                .payload(includeTracePayload ? payload : Map.of())
                 .build();
     }
 

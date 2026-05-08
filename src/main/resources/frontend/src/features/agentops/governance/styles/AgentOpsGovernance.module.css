@@ -313,6 +313,10 @@
   padding: 12px;
 }
 
+button.kpiTile {
+  text-align: left;
+}
+
 .kpiTileInteractive {
   cursor: pointer;
 }
@@ -334,6 +338,9 @@
   color: #64748b;
   font-size: 12px;
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -497,6 +504,251 @@
 
 .dataTable tbody tr:hover {
   background: #f8fafc;
+}
+
+.trendsDriftLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  align-items: start;
+}
+
+.trendsDriftLayout .mainColumn,
+.trendsDriftLayout .sideColumn {
+  min-width: 0;
+}
+
+.metricToggleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.trendChart {
+  width: 100%;
+  height: 320px;
+  min-height: 320px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.heatmapWrap {
+  overflow: auto;
+}
+
+.heatmapTable {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.heatmapTable th,
+.heatmapTable td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 7px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.heatmapTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.heatmapTable tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 160px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.heatmapTable tbody th span,
+.heatmapTable tbody th small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heatmapTable tbody th small {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.heatmapCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 82px;
+  height: 46px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.heatmapCell strong {
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.heatmapCell span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.heatmapCellCritical {
+  color: #7f1d1d;
+  background: #fecaca;
+  border-color: #ef4444;
+}
+
+.heatmapCellHigh {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.heatmapCellMedium {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+.heatmapCellLow {
+  color: #1e40af;
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.heatmapCellNone {
+  color: #334155;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.deltaPositive {
+  color: #15803d;
+}
+
+.deltaNegative {
+  color: #dc2626;
+}
+
+.deltaNeutral {
+  color: #64748b;
+}
+
+.selectedDriftPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.selectedDriftHeader,
+.sideActionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.driftStatGrid {
+  display: grid;
+  gap: 8px;
+}
+
+.driftStatGrid div,
+.sideListItem,
+.recommendationItem {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 9px;
+}
+
+.driftStatGrid span,
+.sideListItem span,
+.recommendationItem span {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.driftStatGrid strong,
+.sideListItem strong,
+.recommendationItem strong {
+  display: block;
+  margin-top: 3px;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.sideList {
+  display: grid;
+  gap: 8px;
+}
+
+.sideList h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 740;
+}
+
+.sideListItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.sideListItem strong {
+  margin-top: 0;
+  text-align: right;
+}
+
+.recommendationItem {
+  display: grid;
+  gap: 4px;
+}
+
+.warningList {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.warningList span {
+  border-radius: 8px;
+  padding: 8px;
+  color: #92400e;
+  background: #fef3c7;
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .inlineSparkline {
@@ -1292,6 +1544,12 @@
   font-weight: 720;
 }
 
+.inlineActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .formulaCode {
   margin-top: 10px;
   border: 1px solid #dbe3f5;
@@ -1360,7 +1618,7 @@
 
 .compactMetricInput {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px;
+  grid-template-columns: minmax(0, 1fr) minmax(88px, 150px) 88px;
   align-items: center;
   gap: 8px;
   color: #334155;
@@ -1371,6 +1629,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.compactMetricInput small {
+  grid-column: 1 / -1;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.rangeInput {
+  width: 100%;
+  accent-color: #2563eb;
 }
 
 .simulationCard {
@@ -3457,7 +3726,8 @@
 
   .metricRiskGrid,
   .metricRiskHero,
-  .signalAnomalyLayout {
+  .signalAnomalyLayout,
+  .trendsDriftLayout {
     grid-template-columns: minmax(0, 1fr);
   }
 

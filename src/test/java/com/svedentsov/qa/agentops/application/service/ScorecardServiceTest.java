@@ -6,6 +6,7 @@ import com.svedentsov.qa.agentops.api.dto.response.SignalQualityCheckResponse;
 import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMapper;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.model.MetricScore;
@@ -69,6 +70,15 @@ class ScorecardServiceTest {
     @Mock
     private SignalQualityCheckService signalQualityCheckService;
 
+    @Mock
+    private AgentOpsRunReadModelRepository runReadModelRepository;
+
+    @Mock
+    private RunSignalValueService runSignalValueService;
+
+    @Mock
+    private RunInspectorRuntimePersistenceService runtimePersistenceService;
+
     private ScorecardService service;
 
     @BeforeEach
@@ -91,7 +101,10 @@ class ScorecardServiceTest {
                 ),
                 new ScoringSettingsResolver(jsonService),
                 runLineagePersistenceService,
-                signalQualityCheckService
+                signalQualityCheckService,
+                runReadModelRepository,
+                runSignalValueService,
+                runtimePersistenceService
         );
     }
 

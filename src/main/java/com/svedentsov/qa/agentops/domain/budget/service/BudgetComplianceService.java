@@ -8,35 +8,53 @@ import org.springframework.stereotype.Service;
 @Service
 public class BudgetComplianceService {
 
-    @Value("${app.finops.observability.budget.min-monthly-usd:5000}")
-    private double minMonthlyBudgetUsd = 5000.0;
+    private static final String BUDGET_SOURCE_CONFIGURED = "configured";
+    private static final String BUDGET_SOURCE_NOT_CONFIGURED = "not_configured";
 
-    @Value("${app.finops.observability.budget.min-monthly-tokens:1000000}")
-    private long minMonthlyTokenBudget = 1_000_000L;
+    private final double monthlyBudgetUsd;
+    private final long monthlyTokenBudget;
+    private final double warningThresholdPercent;
+    private final double criticalThresholdPercent;
 
-    @Value("${app.finops.observability.budget.autoscale-multiplier:1.5}")
-    private double autoscaleMultiplier = 1.5;
+    public BudgetComplianceService(
+            @Value("${app.finops.observability.budget.monthly-usd}")
+            double monthlyBudgetUsd,
+            @Value("${app.finops.observability.budget.monthly-tokens}")
+            long monthlyTokenBudget,
+            @Value("${app.finops.observability.budget.warning-threshold-percent}")
+            double warningThresholdPercent,
+            @Value("${app.finops.observability.budget.critical-threshold-percent}")
+            double criticalThresholdPercent
+    ) {
+        this.monthlyBudgetUsd = Math.max(0.0, monthlyBudgetUsd);
+        this.monthlyTokenBudget = Math.max(0L, monthlyTokenBudget);
+        this.warningThresholdPercent = clampPercent(warningThresholdPercent);
+        this.criticalThresholdPercent = Math.max(this.warningThresholdPercent, clampPercent(criticalThresholdPercent));
+    }
 
     public CostPerformanceDashboardResponse.BudgetDto buildBudget(CostMetricsDto costMetrics) {
-        double usedUsd = costMetrics.getTotalCostUsd();
-        double monthlyBudgetUsd = Math.max(usedUsd * autoscaleMultiplier, minMonthlyBudgetUsd);
-        long usedTokens = costMetrics.getTotalTokens();
-        long monthlyTokenBudget = Math.max((long) (usedTokens * autoscaleMultiplier), minMonthlyTokenBudget);
+        double usedUsd = Math.max(0.0, costMetrics.getTotalCostUsd());
+        long usedTokens = Math.max(0L, costMetrics.getTotalTokens());
 
         return CostPerformanceDashboardResponse.BudgetDto.builder()
                 .monthlyBudgetUsd(monthlyBudgetUsd)
                 .usedBudgetUsd(usedUsd)
-                .usagePercent(monthlyBudgetUsd > 0 ? (usedUsd / monthlyBudgetUsd) * 100 : 0.0)
+                .usagePercent(usagePercent(usedUsd, monthlyBudgetUsd))
                 .monthlyTokenBudget(monthlyTokenBudget)
                 .usedTokens(usedTokens)
-                .tokenUsagePercent(monthlyTokenBudget > 0 ? (double) usedTokens / monthlyTokenBudget * 100 : 0.0)
+                .tokenUsagePercent(usagePercent(usedTokens, monthlyTokenBudget))
+                .warningThresholdPercent(warningThresholdPercent)
+                .criticalThresholdPercent(criticalThresholdPercent)
+                .budgetSource(isBudgetConfigured() ? BUDGET_SOURCE_CONFIGURED : BUDGET_SOURCE_NOT_CONFIGURED)
                 .build();
     }
 
     public CostPerformanceDashboardResponse.TokenComplianceDto buildTokenCompliance(
             CostPerformanceDashboardResponse.BudgetDto budget
     ) {
-        long overLimit = Math.max(0, budget.usedTokens() - budget.monthlyTokenBudget());
+        long overLimit = budget.monthlyTokenBudget() > 0
+                ? Math.max(0, budget.usedTokens() - budget.monthlyTokenBudget())
+                : 0;
         long inLimit = Math.max(0, budget.usedTokens() - overLimit);
         double inLimitPercent = budget.usedTokens() > 0 ? (double) inLimit / budget.usedTokens() * 100 : 100.0;
 
@@ -45,5 +63,17 @@ public class BudgetComplianceService {
                 .inLimitTokens(inLimit)
                 .overLimitTokens(overLimit)
                 .build();
+    }
+
+    private boolean isBudgetConfigured() {
+        return monthlyBudgetUsd > 0 || monthlyTokenBudget > 0;
+    }
+
+    private static double usagePercent(double used, double budget) {
+        return budget > 0 ? (used / budget) * 100 : 0.0;
+    }
+
+    private static double clampPercent(double value) {
+        return Math.max(0.0, Math.min(100.0, value));
     }
 }

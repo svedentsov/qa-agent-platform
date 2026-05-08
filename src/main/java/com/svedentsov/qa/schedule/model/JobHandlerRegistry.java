@@ -53,7 +53,7 @@ public class JobHandlerRegistry {
                 targetClass.getSimpleName(),
                 targetClass.getName(),
                 metadata == null ? targetClass.getSimpleName() : metadata.displayName(),
-                metadata == null ? "Scheduled job handler" : metadata.description(),
+                metadata == null ? "Обработчик запланированной задачи" : metadata.description(),
                 metadata == null ? "job-handler" : metadata.category(),
                 metadata == null || metadata.enabled(),
                 metadata == null || metadata.allowAdditionalParameters(),

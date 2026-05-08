@@ -49,17 +49,17 @@ public class EvaluationModelCommandService {
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final ScoringSettingsResolver scoringSettingsResolver;
 
-    @Value("${agentops.scoring.default-formula:weighted_sum}")
-    private String defaultScoringFormula = "weighted_sum";
+    @Value("${agentops.scoring.default-formula}")
+    private String defaultScoringFormula;
 
-    @Value("${agentops.scoring.default-pass-threshold:80}")
-    private BigDecimal defaultPassThreshold = BigDecimal.valueOf(80);
+    @Value("${agentops.scoring.default-pass-threshold}")
+    private BigDecimal defaultPassThreshold;
 
-    @Value("${agentops.scoring.default-warn-threshold:60}")
-    private BigDecimal defaultWarnThreshold = BigDecimal.valueOf(60);
+    @Value("${agentops.scoring.default-warn-threshold}")
+    private BigDecimal defaultWarnThreshold;
 
-    @Value("${agentops.scoring.default-fail-threshold:40}")
-    private BigDecimal defaultFailThreshold = BigDecimal.valueOf(40);
+    @Value("${agentops.scoring.default-fail-threshold}")
+    private BigDecimal defaultFailThreshold;
 
     public Mono<EvaluationModelSummaryResponse> createModel(EvaluationModelRequest request) {
         if (request.name() == null || request.name().isBlank()) {
@@ -446,6 +446,7 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(blankToNull(request.normalizationOverride()))
                 .hardGate(request.hardGate())
+                .gateMode(gateMode(request.gateMode()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -470,6 +471,7 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(blankToNull(request.normalizationOverride()))
                 .hardGate(request.hardGate())
+                .gateMode(gateMode(request.gateMode()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -492,6 +494,7 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(source.isNormalizationEnabled())
                 .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
+                .gateMode(gateMode(source.getGateMode()))
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
                 .build();
@@ -513,6 +516,7 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(source.isNormalizationEnabled())
                 .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
+                .gateMode(gateMode(source.getGateMode()))
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
                 .build();
@@ -646,6 +650,17 @@ public class EvaluationModelCommandService {
 
     private String defaultString(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    private String gateMode(String value) {
+        if (value == null || value.isBlank()) {
+            return "blocking";
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("conditional".equals(normalized) || "warning".equals(normalized)) {
+            return normalized;
+        }
+        return "blocking";
     }
 
     private String blankToNull(String value) {

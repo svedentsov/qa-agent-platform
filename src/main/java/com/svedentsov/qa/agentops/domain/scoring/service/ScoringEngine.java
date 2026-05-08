@@ -136,14 +136,17 @@ public class ScoringEngine {
                     .build());
         }
 
-        boolean hardGateFailed = hardGateResults.stream().anyMatch(result -> !result.passed());
+        boolean hardGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isBlockingGate(result.gateMode()));
+        boolean conditionalGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isConditionalGate(result.gateMode()));
         boolean hasMetricData = metricScores.stream().anyMatch(score -> score.rawValue() != null);
         BigDecimal finalScore = totalScore.min(ONE_HUNDRED).setScale(settings.safeRoundingScale(), RoundingMode.HALF_UP);
 
         return ScoringResult.builder()
                 .modelVersionId(modelVersionId)
                 .totalScore(finalScore)
-                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, hasMetricData, verdictThresholds))
+                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
                 .groupScores(List.of())
                 .metricScores(List.copyOf(metricScores))
                 .hardGateResults(List.copyOf(hardGateResults))
@@ -239,14 +242,17 @@ public class ScoringEngine {
             ));
         }
 
-        boolean hardGateFailed = hardGateResults.stream().anyMatch(result -> !result.passed());
+        boolean hardGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isBlockingGate(result.gateMode()));
+        boolean conditionalGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isConditionalGate(result.gateMode()));
         boolean hasMetricData = metricScores.stream().anyMatch(score -> score.rawValue() != null);
         BigDecimal finalScore = totalScore.min(ONE_HUNDRED).setScale(settings.safeRoundingScale(), RoundingMode.HALF_UP);
 
         return ScoringResult.builder()
                 .modelVersionId(modelVersionId)
                 .totalScore(finalScore)
-                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, hasMetricData, verdictThresholds))
+                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
                 .groupScores(List.copyOf(groupScores))
                 .metricScores(List.copyOf(metricScores))
                 .hardGateResults(List.copyOf(hardGateResults))
@@ -602,8 +608,66 @@ public class ScoringEngine {
                 .rawValue(rawValue)
                 .failThreshold(group.failThreshold())
                 .passed(passed)
+                .gateMode(gateMode(group.gateMode()))
+                .operator(">=")
+                .thresholdLabel(thresholdLabel(">=", group.failThreshold()))
+                .actualValue(rawValue)
+                .status(status(passed, gateMode(group.gateMode())))
+                .statusLabel(statusLabel(passed, gateMode(group.gateMode())))
                 .reason(reason)
                 .build();
+    }
+
+    private boolean isBlockingGate(String gateMode) {
+        return "blocking".equalsIgnoreCase(gateMode(gateMode));
+    }
+
+    private boolean isConditionalGate(String gateMode) {
+        return "conditional".equalsIgnoreCase(gateMode(gateMode));
+    }
+
+    private String gateMode(String value) {
+        if (value == null || value.isBlank()) {
+            return "blocking";
+        }
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        if ("conditional".equals(normalized) || "warning".equals(normalized)) {
+            return normalized;
+        }
+        return "blocking";
+    }
+
+    private String thresholdLabel(String operator, BigDecimal threshold) {
+        if (threshold == null) {
+            return null;
+        }
+        return operator + " " + threshold.stripTrailingZeros().toPlainString();
+    }
+
+    private String status(boolean passed, String gateMode) {
+        if (passed) {
+            return "passed";
+        }
+        if ("conditional".equalsIgnoreCase(gateMode)) {
+            return "conditional";
+        }
+        if ("warning".equalsIgnoreCase(gateMode)) {
+            return "warning";
+        }
+        return "failed";
+    }
+
+    private String statusLabel(boolean passed, String gateMode) {
+        if (passed) {
+            return "Пройдено";
+        }
+        if ("conditional".equalsIgnoreCase(gateMode)) {
+            return "Условно";
+        }
+        if ("warning".equalsIgnoreCase(gateMode)) {
+            return "Предупреждение";
+        }
+        return "Не пройдено";
     }
 
     private MetricScoreStatus resolveGroupStatus(

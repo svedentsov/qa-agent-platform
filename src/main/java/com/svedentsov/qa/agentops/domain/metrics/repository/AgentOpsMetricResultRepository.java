@@ -99,4 +99,27 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
             OffsetDateTime periodEnd,
             int limit
     );
+
+    @Query("""
+            SELECT *
+            FROM agentops_metric_results
+            WHERE metric_code = ANY(:metricCodes)
+              AND agent_name IS NOT NULL
+              AND (:projectId IS NULL OR project_id = :projectId)
+              AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
+              AND (:agentName IS NULL OR LOWER(agent_name) LIKE LOWER(CONCAT('%', :agentName, '%')))
+              AND (:periodStart IS NULL OR calculated_at >= :periodStart OR period_end >= :periodStart)
+              AND (:periodEnd IS NULL OR calculated_at <= :periodEnd OR period_start <= :periodEnd)
+            ORDER BY calculated_at ASC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsMetricResult> findForTrendsDrift(
+            String[] metricCodes,
+            UUID projectId,
+            UUID modelVersionId,
+            String agentName,
+            OffsetDateTime periodStart,
+            OffsetDateTime periodEnd,
+            int limit
+    );
 }

@@ -27,6 +27,9 @@ const dashboardFixture: CostPerformanceDashboardResponse = {
     monthlyTokenBudget: 100000,
     usedTokens: 1000,
     tokenUsagePercent: 1,
+    warningThresholdPercent: 85,
+    criticalThresholdPercent: 95,
+    budgetSource: 'configured',
   },
   tokenCompliance: { inLimitPercent: 98, inLimitTokens: 980, overLimitTokens: 20 },
   costAnomalies: [],
@@ -56,4 +59,3 @@ describe('buildDrillDownFilter', () => {
     expect(filter.text).toBe('Generic optimization idea');
   });
 });
-

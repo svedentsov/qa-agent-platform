@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Builder
+@Builder(toBuilder = true)
 public record WhatIfSimulationResponse(
         UUID modelVersionId,
         String modelVersion,
@@ -40,6 +40,7 @@ public record WhatIfSimulationResponse(
             String title,
             String message,
             String blockingReason,
+            List<String> conditionalGateCodes,
             List<String> failedGateCodes
     ) {
     }
@@ -55,6 +56,11 @@ public record WhatIfSimulationResponse(
             String unit,
             BigDecimal minValue,
             BigDecimal maxValue,
+            BigDecimal step,
+            Integer precision,
+            String inputType,
+            List<OptionDto> options,
+            String description,
             boolean editable,
             String source,
             String status,
@@ -88,6 +94,8 @@ public record WhatIfSimulationResponse(
             BigDecimal baselineMetricValue,
             BigDecimal rawDelta,
             String formula,
+            String formulaDescription,
+            List<String> sourceSignalCodes,
             String status,
             String missingReason,
             Map<String, Object> provenance
@@ -119,6 +127,13 @@ public record WhatIfSimulationResponse(
             BigDecimal expectedScoreDelta,
             String message,
             String reason
+    ) {
+    }
+
+    @Builder
+    public record OptionDto(
+            String value,
+            String label
     ) {
     }
 }

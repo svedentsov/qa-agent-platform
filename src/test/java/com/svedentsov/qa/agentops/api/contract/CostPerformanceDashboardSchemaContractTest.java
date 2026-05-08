@@ -65,6 +65,9 @@ class CostPerformanceDashboardSchemaContractTest {
                         .monthlyTokenBudget(50000)
                         .usedTokens(1000)
                         .tokenUsagePercent(2)
+                        .warningThresholdPercent(85)
+                        .criticalThresholdPercent(95)
+                        .budgetSource("configured")
                         .build())
                 .tokenCompliance(CostPerformanceDashboardResponse.TokenComplianceDto.builder()
                         .inLimitPercent(96)
@@ -108,6 +111,9 @@ class CostPerformanceDashboardSchemaContractTest {
         assertHas(root.path("budget"), "monthlyTokenBudget");
         assertHas(root.path("budget"), "usedTokens");
         assertHas(root.path("budget"), "tokenUsagePercent");
+        assertHas(root.path("budget"), "warningThresholdPercent");
+        assertHas(root.path("budget"), "criticalThresholdPercent");
+        assertHas(root.path("budget"), "budgetSource");
 
         assertHas(root.path("tokenCompliance"), "inLimitPercent");
         assertHas(root.path("tokenCompliance"), "inLimitTokens");

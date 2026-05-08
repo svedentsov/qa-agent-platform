@@ -27,6 +27,7 @@ public record EvaluationModelGroupRulesUpdateRequest(
             Boolean normalizationEnabled,
             String normalizationOverride,
             boolean hardGate,
+            String gateMode,
             Boolean included,
             int sortOrder
     ) {

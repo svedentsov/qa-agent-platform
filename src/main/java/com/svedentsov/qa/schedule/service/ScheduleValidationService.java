@@ -110,20 +110,20 @@ public class ScheduleValidationService {
         try {
             return calculationService.resolveZone(request.timeZone());
         } catch (DateTimeException | IllegalArgumentException e) {
-            errors.add(new FieldValidationError("timeZone", "invalid_timezone", "Unknown time zone: " + request.timeZone()));
+            errors.add(new FieldValidationError("timeZone", "invalid_timezone", "Неизвестный часовой пояс: " + request.timeZone()));
             return ZoneId.of(ScheduleCalculationService.DEFAULT_TIME_ZONE);
         }
     }
 
     private void validateRequired(CreateScheduledJobRequest request, List<FieldValidationError> errors) {
         if (request.name() == null || request.name().isBlank()) {
-            errors.add(new FieldValidationError("name", "required", "Name must not be empty"));
+            errors.add(new FieldValidationError("name", "required", "Название не должно быть пустым"));
         }
         if (request.triggerType() == null) {
-            errors.add(new FieldValidationError("triggerType", "required", "Trigger type is required"));
+            errors.add(new FieldValidationError("triggerType", "required", "Тип триггера обязателен"));
         }
         if (request.handlerClass() == null || request.handlerClass().isBlank()) {
-            errors.add(new FieldValidationError("handlerClass", "required", "Handler class must not be empty"));
+            errors.add(new FieldValidationError("handlerClass", "required", "Класс обработчика не должен быть пустым"));
         }
     }
 
@@ -147,33 +147,33 @@ public class ScheduleValidationService {
 
         if (JobTriggerType.INTERVAL.equals(request.triggerType())) {
             if (request.intervalMs() == null || request.intervalMs() <= 0) {
-                errors.add(new FieldValidationError("intervalMs", "invalid_interval", "Interval must be greater than 0 milliseconds"));
+                errors.add(new FieldValidationError("intervalMs", "invalid_interval", "Интервал должен быть больше 0 миллисекунд"));
             } else if (request.intervalMs() < 1_000) {
-                errors.add(new FieldValidationError("intervalMs", "interval_too_small", "Interval must be at least 1000 milliseconds"));
+                errors.add(new FieldValidationError("intervalMs", "interval_too_small", "Интервал должен быть не меньше 1000 миллисекунд"));
             } else if (request.intervalMs() < 60_000) {
                 warnings.add(new ScheduleWarning(
                         "frequent_schedule",
                         "medium",
-                        "Frequent schedule",
-                        "Frequent interval can create scheduler pressure",
-                        "The interval is below one minute.",
+                        "Частое расписание",
+                        "Частый интервал может увеличить нагрузку на планировщик",
+                        "Интервал меньше одной минуты.",
                         "intervalMs=" + request.intervalMs(),
-                        "Use an interval of at least 60000 ms for routine background jobs."
+                        "Для регулярных фоновых задач используйте интервал не меньше 60000 мс."
                 ));
             }
         }
 
         if (JobTriggerType.ONE_TIME.equals(request.triggerType())) {
             if (request.executeAt() == null || request.executeAt().isBlank()) {
-                errors.add(new FieldValidationError("executeAt", "required", "ExecuteAt timestamp is required for one-time job"));
+                errors.add(new FieldValidationError("executeAt", "required", "Метка времени executeAt обязательна для одноразовой задачи"));
             } else {
                 try {
                     Instant executeAt = calculationService.parseExecuteAt(request.executeAt(), zone);
                     if (executeAt == null || !executeAt.isAfter(now)) {
-                        errors.add(new FieldValidationError("executeAt", "date_in_past", "One-time execution date must be in the future"));
+                        errors.add(new FieldValidationError("executeAt", "date_in_past", "Дата одноразового запуска должна быть в будущем"));
                     }
                 } catch (DateTimeParseException e) {
-                    errors.add(new FieldValidationError("executeAt", "invalid_datetime", "ExecuteAt timestamp is invalid"));
+                    errors.add(new FieldValidationError("executeAt", "invalid_datetime", "Метка времени executeAt некорректна"));
                 }
             }
         }
@@ -198,11 +198,11 @@ public class ScheduleValidationService {
                     warnings.add(new ScheduleWarning(
                             "frequent_schedule",
                             "medium",
-                            "Frequent schedule",
-                            "Frequent CRON schedule can create scheduler pressure",
-                            "The first two CRON runs are less than one minute apart.",
+                            "Частое расписание",
+                            "Частое CRON-расписание может увеличить нагрузку на планировщик",
+                            "Первые два CRON-запуска находятся ближе чем на одну минуту.",
                             "distanceMs=" + distanceMs,
-                            "Relax the CRON expression or move high-volume work to a less frequent schedule."
+                            "Ослабьте CRON-выражение или перенесите объемную работу на более редкое расписание."
                     ));
                 }
             }
@@ -218,7 +218,7 @@ public class ScheduleValidationService {
         try {
             return objectMapper.readTree(request.parameters());
         } catch (JsonProcessingException e) {
-            errors.add(new FieldValidationError("parameters", "invalid_json", "Invalid JSON parameters: " + e.getOriginalMessage()));
+            errors.add(new FieldValidationError("parameters", "invalid_json", "Некорректные JSON-параметры: " + e.getOriginalMessage()));
             return null;
         }
     }
@@ -227,32 +227,44 @@ public class ScheduleValidationService {
                                      List<FieldValidationError> errors,
                                      List<ScheduleWarning> warnings) {
         if (request.maxRetries() != null && request.maxRetries() < 0) {
-            errors.add(new FieldValidationError("maxRetries", "invalid_retries", "Max retries must be greater than or equal to 0"));
+            errors.add(new FieldValidationError("maxRetries", "invalid_retries", "Максимум повторов должен быть больше или равен 0"));
         }
         if (request.maxRetries() != null && request.maxRetries() > 5) {
             warnings.add(new ScheduleWarning(
                     "high_retry_count",
                     "medium",
-                    "High retry count",
-                    "High retry count can increase total execution time",
-                    "The configured retry count is above the recommended operational limit.",
+                    "Много повторов",
+                    "Большое число повторов может увеличить общее время выполнения",
+                    "Настроенное число повторов выше рекомендуемого операционного лимита.",
                     "maxRetries=" + request.maxRetries(),
-                    "Keep retries at 5 or below unless the handler is idempotent and cheap to run."
+                    "Оставляйте не больше 5 повторов, если обработчик не идемпотентен или дорог в запуске."
             ));
         }
         if (request.timeoutMs() != null && request.timeoutMs() <= 0) {
-            errors.add(new FieldValidationError("timeoutMs", "invalid_timeout", "Timeout must be greater than 0 milliseconds"));
+            errors.add(new FieldValidationError("timeoutMs", "invalid_timeout", "Таймаут должен быть больше 0 миллисекунд"));
         }
         if (request.timeoutMs() != null && request.timeoutMs() > 600_000) {
             warnings.add(new ScheduleWarning(
                     "high_timeout",
                     "medium",
-                    "Long timeout",
-                    "Long timeout can keep scheduler capacity occupied",
-                    "The configured timeout is above ten minutes.",
+                    "Долгий таймаут",
+                    "Долгий таймаут может занять емкость планировщика",
+                    "Настроенный таймаут больше десяти минут.",
                     "timeoutMs=" + request.timeoutMs(),
-                    "Reduce timeout or move the task to a dedicated worker pool if long execution is expected."
+                    "Сократите таймаут или перенесите задачу в выделенный пул воркеров, если ожидается долгий запуск."
             ));
+        }
+        if (request.retryInitialDelayMs() != null && request.retryInitialDelayMs() <= 0) {
+            errors.add(new FieldValidationError("retryInitialDelayMs", "invalid_retry_delay", "Начальная задержка повтора должна быть больше 0 миллисекунд"));
+        }
+        if (request.retryMultiplier() != null && request.retryMultiplier() < 1.0D) {
+            errors.add(new FieldValidationError("retryMultiplier", "invalid_retry_multiplier", "Множитель повторов должен быть больше или равен 1"));
+        }
+        if (request.retryMaxDelayMs() != null && request.retryMaxDelayMs() <= 0) {
+            errors.add(new FieldValidationError("retryMaxDelayMs", "invalid_retry_max_delay", "Максимальная задержка повтора должна быть больше 0 миллисекунд"));
+        }
+        if (request.retryDelaySequence() != null && !request.retryDelaySequence().isBlank()) {
+            validateRetryDelaySequence(request.retryDelaySequence(), errors);
         }
     }
 
@@ -262,11 +274,11 @@ public class ScheduleValidationService {
             warnings.add(new ScheduleWarning(
                     "high_batch_size",
                     "medium",
-                    "Large batch size",
-                    "Large batchSize can increase storage and network load",
-                    "The submitted parameters request a batch larger than the default safe range.",
+                    "Большой размер пакета",
+                    "Большой batchSize может увеличить нагрузку на хранилище и сеть",
+                    "Переданные параметры запрашивают пакет больше стандартного безопасного диапазона.",
                     "batchSize=" + batchSize.asLong(),
-                    "Use batchSize <= 1000 unless the handler has dedicated capacity."
+                    "Используйте batchSize <= 1000, если у обработчика нет выделенной емкости."
             ));
         }
 
@@ -275,11 +287,11 @@ public class ScheduleValidationService {
             warnings.add(new ScheduleWarning(
                     "external_source",
                     "low",
-                    "External source",
-                    "Task depends on an external source: " + source.asText(),
-                    "The parameter source is not marked as internal.",
+                    "Внешний источник",
+                    "Задача зависит от внешнего источника: " + source.asText(),
+                    "Параметр source не помечен как internal.",
                     "source=" + source.asText(),
-                    "Check credentials, network access and external rate limits before enabling the schedule."
+                    "Проверьте учетные данные, сетевой доступ и внешние лимиты перед включением расписания."
             ));
         }
     }
@@ -296,7 +308,7 @@ public class ScheduleValidationService {
             errors.add(new FieldValidationError(
                     "nextRuns",
                     "preview_in_past",
-                    "Schedule preview must contain only future executions"
+                    "Предпросмотр расписания должен содержать только будущие выполнения"
             ));
         }
     }
@@ -326,9 +338,9 @@ public class ScheduleValidationService {
                 && "*".equals(dayOfMonth)
                 && "*".equals(month)
                 && "*".equals(dayOfWeek)) {
-            return "Every day at " + twoDigits(hours) + ":" + twoDigits(minutes) + " " + zone.getId();
+            return "Каждый день в " + twoDigits(hours) + ":" + twoDigits(minutes) + " " + zone.getId();
         }
-        return "CRON " + cronExpression.trim() + " in " + zone.getId();
+        return "Cron-выражение " + cronExpression.trim() + " в " + zone.getId();
     }
 
     private boolean isNumber(String value) {
@@ -366,11 +378,11 @@ public class ScheduleValidationService {
             warnings.add(new ScheduleWarning(
                     "overlap_risk",
                     "medium",
-                    "Possible overlapping runs",
-                    "Estimated maximum execution time can exceed the distance between scheduled runs",
-                    "Timeout and retry policy allow a run to stay active longer than the schedule interval.",
+                    "Возможное наложение запусков",
+                    "Оценочное максимальное время выполнения может превысить интервал между запусками",
+                    "Политика таймаута и повторов позволяет запуску оставаться активным дольше интервала расписания.",
                     "maxDurationMs=" + maxDurationMs + ", distanceMs=" + distanceMs,
-                    "Reduce timeout/retries, increase the interval or make the handler explicitly non-overlapping."
+                    "Сократите таймаут/повторы, увеличьте интервал или явно запретите параллельные запуски обработчика."
             ));
         }
     }
@@ -393,11 +405,11 @@ public class ScheduleValidationService {
             warnings.add(new ScheduleWarning(
                     "peak_window_load",
                     "medium",
-                    "Batch load window",
-                    "This run can coincide with common nightly batch load windows",
-                    "The first preview run is scheduled between 01:00 and 03:59 and batchSize is at least 1000.",
+                    "Окно пакетной нагрузки",
+                    "Этот запуск может совпасть с типичными ночными окнами пакетной нагрузки",
+                    "Первый запуск в предпросмотре назначен между 01:00 и 03:59, а batchSize не меньше 1000.",
                     "localTime=" + firstRun.toLocalTime() + ", batchSize=" + batchSize.asLong(),
-                    "Consider moving the job outside the nightly batch window or lowering batchSize."
+                    "Рассмотрите перенос задачи за пределы ночного окна или уменьшение batchSize."
             ));
         }
     }
@@ -432,7 +444,7 @@ public class ScheduleValidationService {
                     errors.add(new FieldValidationError(
                             "parameters." + field.name(),
                             "required",
-                            "Parameter is required"
+                            "Параметр обязателен"
                     ));
                 }
                 continue;
@@ -448,11 +460,11 @@ public class ScheduleValidationService {
                     warnings.add(new ScheduleWarning(
                             "unknown_parameter",
                             "low",
-                            "Unknown parameter",
-                            "Parameter is not declared by the selected handler schema: " + fieldName,
-                            "The handler descriptor does not list this parameter.",
+                            "Неизвестный параметр",
+                            "Параметр не объявлен схемой выбранного обработчика: " + fieldName,
+                            "Дескриптор обработчика не содержит этот параметр.",
                             "parameter=" + fieldName,
-                            "Remove the parameter or add it to the handler schema if it is supported."
+                            "Удалите параметр или добавьте его в схему обработчика, если он поддерживается."
                     ));
                 }
             });
@@ -478,29 +490,29 @@ public class ScheduleValidationService {
             errors.add(new FieldValidationError(
                     "parameters." + field.name(),
                     "invalid_type",
-                    "Expected parameter type " + type + " but got " + describeJsonType(value)
+                    "Ожидался тип параметра " + type + ", получен " + describeJsonType(value)
             ));
         }
     }
 
     private String describeJsonType(JsonNode value) {
         if (value.isTextual()) {
-            return "string";
+            return "строка";
         }
         if (value.isBoolean()) {
-            return "boolean";
+            return "логический";
         }
         if (value.isIntegralNumber()) {
-            return "integer";
+            return "целое число";
         }
         if (value.isNumber()) {
-            return "number";
+            return "число";
         }
         if (value.isObject()) {
-            return "object";
+            return "объект";
         }
         if (value.isArray()) {
-            return "array";
+            return "массив";
         }
         if (value.isNull()) {
             return "null";
@@ -519,14 +531,14 @@ public class ScheduleValidationService {
             errors.add(new FieldValidationError(
                     "parameters." + field.name(),
                     "below_min",
-                    "Parameter must be >= " + field.min()
+                    "Параметр должен быть >= " + field.min()
             ));
         }
         if (field.max() != null && numeric > field.max()) {
             errors.add(new FieldValidationError(
                     "parameters." + field.name(),
                     "above_max",
-                    "Parameter must be <= " + field.max()
+                    "Параметр должен быть <= " + field.max()
             ));
         }
     }
@@ -542,7 +554,7 @@ public class ScheduleValidationService {
             errors.add(new FieldValidationError(
                     "parameters." + field.name(),
                     "not_allowed",
-                    "Parameter value must be one of " + field.allowedValues()
+                    "Значение параметра должно быть одним из " + field.allowedValues()
             ));
         }
     }
@@ -559,5 +571,23 @@ public class ScheduleValidationService {
 
     private Long effectiveTimeoutMs(CreateScheduledJobRequest request) {
         return request.timeoutMs() == null ? ScheduleDefaults.DEFAULT_TIMEOUT_MS : request.timeoutMs();
+    }
+
+    private void validateRetryDelaySequence(String retryDelaySequence, List<FieldValidationError> errors) {
+        for (String token : retryDelaySequence.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                if (Long.parseLong(trimmed) <= 0) {
+                    errors.add(new FieldValidationError("retryDelaySequence", "invalid_retry_delay_sequence", "Все задержки повторов должны быть больше 0 миллисекунд"));
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                errors.add(new FieldValidationError("retryDelaySequence", "invalid_retry_delay_sequence", "Задержки повторов должны быть числами в миллисекундах через запятую"));
+                return;
+            }
+        }
     }
 }
