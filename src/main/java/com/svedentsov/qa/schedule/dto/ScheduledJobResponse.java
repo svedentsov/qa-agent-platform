@@ -3,6 +3,9 @@ package com.svedentsov.qa.schedule.dto;
 import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
+import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
+import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.schedule.model.ScheduleValidationStatus;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -29,6 +32,14 @@ public record ScheduledJobResponse(
         boolean enabled,
         UUID projectId,
         String pipelineName,
+        ScheduleTargetType targetType,
+        String targetName,
+        ScheduleMappingLevel mappingLevel,
+        String owner,
+        String parameterSchemaId,
+        Instant lastValidationAt,
+        ScheduleValidationStatus lastValidationStatus,
+        String lastValidationMessage,
         RetryStrategy retryStrategy,
         Long retryInitialDelayMs,
         Double retryMultiplier,
@@ -56,7 +67,8 @@ public record ScheduledJobResponse(
                                 boolean enabled) {
         this(id, name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, nextExecutionAt,
                 handlerClass, parameters, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
-                timeoutMs, enabled, null, null, null, null, null, null, null);
+                timeoutMs, enabled, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null);
     }
 
     public ScheduledJobResponse(Long id,
@@ -82,6 +94,7 @@ public record ScheduledJobResponse(
                                 String pipelineName) {
         this(id, name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, nextExecutionAt,
                 handlerClass, parameters, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
-                timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null);
+                timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null, null, null, null,
+                null, null, null, null, null);
     }
 }

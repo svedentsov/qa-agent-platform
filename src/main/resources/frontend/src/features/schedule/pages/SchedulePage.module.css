@@ -744,6 +744,7 @@
 .badge {
     display: inline-flex;
     align-items: center;
+    gap: 0.25rem;
     padding: 0.25rem 0.5rem;
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -776,6 +777,23 @@
 }
 
 .badge.cancelled {
+    background-color: hsl(var(--muted) / 0.5);
+    color: hsl(var(--muted-foreground));
+}
+
+.badge.success,
+.badge.info {
+    background-color: hsl(var(--success) / 0.2);
+    color: hsl(var(--success));
+}
+
+.badge.error {
+    background-color: hsl(var(--destructive) / 0.2);
+    color: hsl(var(--destructive));
+}
+
+.badge.warn,
+.badge.unknown {
     background-color: hsl(var(--muted) / 0.5);
     color: hsl(var(--muted-foreground));
 }
@@ -947,6 +965,79 @@
     color: hsl(var(--foreground));
 }
 
+.mappingWorkspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
+    gap: 1rem;
+    min-height: 100%;
+}
+
+.mappingMain {
+    min-width: 0;
+    overflow: auto;
+}
+
+.mappingPanel {
+    min-width: 0;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--card));
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 128px);
+}
+
+.mappingTable {
+    min-width: 1120px;
+    table-layout: auto;
+}
+
+.mappingTable th,
+.mappingTable td {
+    width: auto;
+}
+
+.mappingCode {
+    max-height: 220px;
+    overflow: auto;
+    padding: 0.75rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--muted) / 0.28);
+    color: hsl(var(--foreground));
+    font-size: 0.75rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.mappingPills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.mappingPill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.5rem;
+    padding: 0 0.5rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 9999px;
+    background: hsl(var(--muted) / 0.35);
+    color: hsl(var(--foreground));
+    font-size: 0.75rem;
+}
+
+.mappingWarning {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.75rem;
+    color: hsl(var(--destructive));
+    font-size: 0.8125rem;
+}
+
 .checkboxLabel {
     display: flex;
     align-items: center;
@@ -1013,6 +1104,14 @@
         grid-column: 1 / -1;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .mappingWorkspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mappingPanel {
+        max-height: none;
     }
 }
 

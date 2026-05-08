@@ -6,6 +6,12 @@ export type RetryState = 'NONE' | 'QUEUED' | 'RUNNING_RETRY' | 'EXHAUSTED';
 
 export type RetryStrategy = 'EXPONENTIAL' | 'FIXED' | 'CUSTOM';
 
+export type ScheduleTargetType = 'AGENT' | 'PIPELINE';
+
+export type ScheduleMappingLevel = 'INFO' | 'WARN' | 'ERROR';
+
+export type ScheduleValidationStatus = 'UNKNOWN' | 'SUCCESS' | 'WARNING' | 'ERROR';
+
 export interface ScheduledJobResponse {
     id: number;
     name: string;
@@ -28,6 +34,14 @@ export interface ScheduledJobResponse {
     enabled: boolean;
     projectId?: string | null;
     pipelineName?: string | null;
+    targetType?: ScheduleTargetType | null;
+    targetName?: string | null;
+    mappingLevel?: ScheduleMappingLevel | null;
+    owner?: string | null;
+    parameterSchemaId?: string | null;
+    lastValidationAt?: string | null;
+    lastValidationStatus?: ScheduleValidationStatus | null;
+    lastValidationMessage?: string | null;
     retryStrategy?: RetryStrategy | null;
     retryInitialDelayMs?: number | null;
     retryMultiplier?: number | null;
@@ -81,6 +95,11 @@ export interface CreateScheduledJobRequest {
     enabled: boolean;
     projectId?: string | null;
     pipelineName?: string | null;
+    targetType?: ScheduleTargetType | null;
+    targetName?: string | null;
+    mappingLevel?: ScheduleMappingLevel | null;
+    owner?: string | null;
+    parameterSchemaId?: string | null;
     retryStrategy?: RetryStrategy | null;
     retryInitialDelayMs?: number | null;
     retryMultiplier?: number | null;
@@ -560,4 +579,92 @@ export interface ScheduleFailureActionResponse {
     executionId: number | null;
     scheduledJobId: number | null;
     updatedAt: string;
+}
+
+export interface ParameterSchemaField {
+    name: string;
+    type: string;
+    required: boolean;
+    description: string | null;
+    defaultValue: unknown;
+    allowedValues: string[];
+    min: number | null;
+    max: number | null;
+}
+
+export interface ScheduledJobHandlerDescriptor {
+    id: string;
+    className: string;
+    displayName: string;
+    description: string;
+    category: string;
+    enabled: boolean;
+    allowAdditionalParameters: boolean;
+    parameterSchema: ParameterSchemaField[];
+    targetType: ScheduleTargetType | null;
+    targetName: string | null;
+    level: ScheduleMappingLevel | null;
+    owner: string | null;
+    schemaId: string | null;
+    schemaVersion: string | null;
+    jsonSchema: string | null;
+    samplePayload: string | null;
+    requiredInputs: string[];
+}
+
+export interface ScheduleMappingRow {
+    jobId: number;
+    jobName: string;
+    description: string | null;
+    handlerClass: string;
+    targetType: ScheduleTargetType | null;
+    targetName: string | null;
+    targetDisplayName: string | null;
+    level: ScheduleMappingLevel | null;
+    parameterSchemaId: string | null;
+    requiredInputsCount: number;
+    lastValidationAt: string | null;
+    lastValidationStatus: ScheduleValidationStatus | null;
+    lastValidationMessage: string | null;
+    owner: string | null;
+    enabled: boolean;
+    status: JobStatus;
+}
+
+export interface ScheduleMappingExecution {
+    executionId: number;
+    status: JobStatus;
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    triggerSource: string | null;
+    errorMessage: string | null;
+}
+
+export interface RelatedScheduleMapping {
+    jobId: number;
+    jobName: string;
+    cronExpression: string | null;
+    timeZone: string | null;
+    enabled: boolean;
+    status: JobStatus;
+}
+
+export interface ScheduleMappingDetail {
+    mapping: ScheduleMappingRow;
+    handlerContract: ScheduledJobHandlerDescriptor | null;
+    jsonSchema: string | null;
+    samplePayload: string | null;
+    requiredInputs: string[];
+    missingInputs: string[];
+    relatedSchedules: RelatedScheduleMapping[];
+    recentExecutions: ScheduleMappingExecution[];
+}
+
+export interface ScheduleMappingValidationResponse {
+    jobId: number;
+    status: ScheduleValidationStatus;
+    message: string;
+    validatedAt: string;
+    missingInputs: string[];
 }

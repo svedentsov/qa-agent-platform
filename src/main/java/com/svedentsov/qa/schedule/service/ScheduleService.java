@@ -16,6 +16,7 @@ import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryState;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.model.ScheduleDefaults;
+import com.svedentsov.qa.schedule.model.ScheduleTargetType;
 import com.svedentsov.qa.schedule.model.ScheduleValidationException;
 import com.svedentsov.qa.schedule.repository.JobExecutionAttemptRepository;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
@@ -134,6 +135,11 @@ public class ScheduleService {
                     job.setEnabled(request.enabled());
                     job.setProjectId(preview.binding() == null ? null : preview.binding().projectId());
                     job.setPipelineName(preview.binding() == null ? null : preview.binding().pipelineName());
+                    job.setTargetType(effectiveTargetType(request));
+                    job.setTargetName(effectiveTargetName(request, preview));
+                    job.setMappingLevel(request.mappingLevel());
+                    job.setOwner(trimToNull(request.owner()));
+                    job.setParameterSchemaId(trimToNull(request.parameterSchemaId()));
                     job.setStatus(JobStatus.PENDING);
                     job.setCreatedAt(now);
                     job.setUpdatedAt(now);
@@ -535,6 +541,37 @@ public class ScheduleService {
                 ? ScheduleDefaults.DEFAULT_RETRY_MAX_DELAY_MS
                 : request.retryMaxDelayMs());
         job.setRetryDelaySequence(request.retryDelaySequence());
+    }
+
+    private ScheduleTargetType effectiveTargetType(CreateScheduledJobRequest request) {
+        if (request.targetType() != null) {
+            return request.targetType();
+        }
+        if (request.pipelineName() != null && !request.pipelineName().isBlank()) {
+            return ScheduleTargetType.PIPELINE;
+        }
+        return null;
+    }
+
+    private String effectiveTargetName(CreateScheduledJobRequest request, SchedulePreviewResponse preview) {
+        String targetName = trimToNull(request.targetName());
+        if (targetName != null) {
+            return targetName;
+        }
+        if (request.targetType() == ScheduleTargetType.PIPELINE || effectiveTargetType(request) == ScheduleTargetType.PIPELINE) {
+            if (preview.binding() != null && preview.binding().pipelineName() != null) {
+                return preview.binding().pipelineName();
+            }
+            return trimToNull(request.pipelineName());
+        }
+        return null;
+    }
+
+    private String trimToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private Mono<Void> recordCompletionEvent(JobExecution execution, JobExecutionResult result, long attemptNumber) {

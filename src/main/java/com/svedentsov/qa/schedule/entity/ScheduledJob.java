@@ -3,6 +3,9 @@ package com.svedentsov.qa.schedule.entity;
 import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
+import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
+import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.schedule.model.ScheduleValidationStatus;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -39,6 +42,14 @@ public class ScheduledJob {
     private boolean enabled;
     private UUID projectId;
     private String pipelineName;
+    private ScheduleTargetType targetType;
+    private String targetName;
+    private ScheduleMappingLevel mappingLevel;
+    private String owner;
+    private String parameterSchemaId;
+    private Instant lastValidationAt;
+    private ScheduleValidationStatus lastValidationStatus;
+    private String lastValidationMessage;
 
     public ScheduledJob() {
     }
@@ -96,4 +107,20 @@ public class ScheduledJob {
     public void setProjectId(UUID projectId) { this.projectId = projectId; }
     public String getPipelineName() { return pipelineName; }
     public void setPipelineName(String pipelineName) { this.pipelineName = pipelineName; }
+    public ScheduleTargetType getTargetType() { return targetType; }
+    public void setTargetType(ScheduleTargetType targetType) { this.targetType = targetType; }
+    public String getTargetName() { return targetName; }
+    public void setTargetName(String targetName) { this.targetName = targetName; }
+    public ScheduleMappingLevel getMappingLevel() { return mappingLevel; }
+    public void setMappingLevel(ScheduleMappingLevel mappingLevel) { this.mappingLevel = mappingLevel; }
+    public String getOwner() { return owner; }
+    public void setOwner(String owner) { this.owner = owner; }
+    public String getParameterSchemaId() { return parameterSchemaId; }
+    public void setParameterSchemaId(String parameterSchemaId) { this.parameterSchemaId = parameterSchemaId; }
+    public Instant getLastValidationAt() { return lastValidationAt; }
+    public void setLastValidationAt(Instant lastValidationAt) { this.lastValidationAt = lastValidationAt; }
+    public ScheduleValidationStatus getLastValidationStatus() { return lastValidationStatus; }
+    public void setLastValidationStatus(ScheduleValidationStatus lastValidationStatus) { this.lastValidationStatus = lastValidationStatus; }
+    public String getLastValidationMessage() { return lastValidationMessage; }
+    public void setLastValidationMessage(String lastValidationMessage) { this.lastValidationMessage = lastValidationMessage; }
 }

@@ -50,7 +50,7 @@ public class ScheduleReferenceResolver {
         try {
             return UUID.fromString(projectId.trim());
         } catch (IllegalArgumentException e) {
-            errors.add(new FieldValidationError("projectId", "invalid_uuid", "Project id must be a valid UUID"));
+            errors.add(new FieldValidationError("projectId", "invalid_uuid", "ID проекта должен быть корректным UUID"));
             return null;
         }
     }
@@ -63,7 +63,7 @@ public class ScheduleReferenceResolver {
         return projectRepository.findById(projectId)
                 .map(project -> new ProjectReference(project.getId(), project.getName()))
                 .switchIfEmpty(Mono.fromSupplier(() -> {
-                    errors.add(new FieldValidationError("projectId", "project_not_found", "Project was not found"));
+                    errors.add(new FieldValidationError("projectId", "project_not_found", "Проект не найден"));
                     return new ProjectReference(projectId, null);
                 }));
     }
@@ -81,7 +81,7 @@ public class ScheduleReferenceResolver {
     }
 
     private PipelineReference pipelineNotFound(String pipelineName, List<FieldValidationError> errors) {
-        errors.add(new FieldValidationError("pipelineName", "pipeline_not_found", "Pipeline was not found"));
+        errors.add(new FieldValidationError("pipelineName", "pipeline_not_found", "Пайплайн не найден"));
         return new PipelineReference(pipelineName, null);
     }
 

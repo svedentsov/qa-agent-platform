@@ -165,7 +165,7 @@ public class ScheduleValidationService {
 
         if (JobTriggerType.ONE_TIME.equals(request.triggerType())) {
             if (request.executeAt() == null || request.executeAt().isBlank()) {
-                errors.add(new FieldValidationError("executeAt", "required", "Метка времени executeAt обязательна для одноразовой задачи"));
+                errors.add(new FieldValidationError("executeAt", "required", "Метка времени запуска обязательна для одноразовой задачи"));
             } else {
                 try {
                     Instant executeAt = calculationService.parseExecuteAt(request.executeAt(), zone);
@@ -173,7 +173,7 @@ public class ScheduleValidationService {
                         errors.add(new FieldValidationError("executeAt", "date_in_past", "Дата одноразового запуска должна быть в будущем"));
                     }
                 } catch (DateTimeParseException e) {
-                    errors.add(new FieldValidationError("executeAt", "invalid_datetime", "Метка времени executeAt некорректна"));
+                    errors.add(new FieldValidationError("executeAt", "invalid_datetime", "Метка времени запуска некорректна"));
                 }
             }
         }
@@ -275,10 +275,10 @@ public class ScheduleValidationService {
                     "high_batch_size",
                     "medium",
                     "Большой размер пакета",
-                    "Большой batchSize может увеличить нагрузку на хранилище и сеть",
+                    "Большой размер пакета (batchSize) может увеличить нагрузку на хранилище и сеть",
                     "Переданные параметры запрашивают пакет больше стандартного безопасного диапазона.",
                     "batchSize=" + batchSize.asLong(),
-                    "Используйте batchSize <= 1000, если у обработчика нет выделенной емкости."
+                    "Используйте значение batchSize <= 1000, если у обработчика нет выделенной емкости."
             ));
         }
 
@@ -289,7 +289,7 @@ public class ScheduleValidationService {
                     "low",
                     "Внешний источник",
                     "Задача зависит от внешнего источника: " + source.asText(),
-                    "Параметр source не помечен как internal.",
+                    "Параметр source не равен internal.",
                     "source=" + source.asText(),
                     "Проверьте учетные данные, сетевой доступ и внешние лимиты перед включением расписания."
             ));
@@ -407,7 +407,7 @@ public class ScheduleValidationService {
                     "medium",
                     "Окно пакетной нагрузки",
                     "Этот запуск может совпасть с типичными ночными окнами пакетной нагрузки",
-                    "Первый запуск в предпросмотре назначен между 01:00 и 03:59, а batchSize не меньше 1000.",
+                    "Первый запуск в предпросмотре назначен между 01:00 и 03:59, а размер пакета (batchSize) не меньше 1000.",
                     "localTime=" + firstRun.toLocalTime() + ", batchSize=" + batchSize.asLong(),
                     "Рассмотрите перенос задачи за пределы ночного окна или уменьшение batchSize."
             ));

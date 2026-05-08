@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { 
     Plus, Play, Trash2, 
-    Clock, Calendar, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus
+    Clock, Calendar, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus, Network
 } from 'lucide-react';
 import {
     Bar,
@@ -29,6 +29,7 @@ import {
 } from '../hooks/useScheduleJobs';
 import { CreateJobModal } from '../components/CreateJobModal';
 import { JobDetailPanel } from '../components/JobDetailPanel';
+import { ScheduleMappingView } from '../components/ScheduleMappingView';
 import {
     DashboardKpi,
     FailedScheduledJobRow,
@@ -113,7 +114,7 @@ const getTriggerBadge = (type: JobTriggerType) => {
 
 export const SchedulePage: React.FC = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [activeView, setActiveView] = useState<'failures' | 'reliability' | 'list'>('failures');
+    const [activeView, setActiveView] = useState<'failures' | 'reliability' | 'mappings' | 'list'>('failures');
     const [dashboardWindow, setDashboardWindow] = useState('24h');
     const [failureQuery, setFailureQuery] = useState('');
     const [failureStatus, setFailureStatus] = useState('');
@@ -284,6 +285,14 @@ export const SchedulePage: React.FC = () => {
                         </button>
                         <button
                             type="button"
+                            className={`${styles.viewTab} ${activeView === 'mappings' ? styles.activeViewTab : ''}`}
+                            onClick={() => setActiveView('mappings')}
+                        >
+                            <Network size={15} />
+                            Сопоставления
+                        </button>
+                        <button
+                            type="button"
                             className={`${styles.viewTab} ${activeView === 'list' ? styles.activeViewTab : ''}`}
                             onClick={() => setActiveView('list')}
                         >
@@ -318,7 +327,7 @@ export const SchedulePage: React.FC = () => {
                 <div className={styles.actions}>
                     <button className={styles.primaryButton} onClick={() => setIsCreateModalOpen(true)}>
                         <Plus size={18} />
-                        Создать задачу
+                        {activeView === 'mappings' ? 'Создать сопоставление' : 'Создать задачу'}
                     </button>
                 </div>
             </div>
@@ -356,6 +365,8 @@ export const SchedulePage: React.FC = () => {
                             window={dashboardWindow}
                             onWindowChange={setDashboardWindow}
                         />
+                    ) : activeView === 'mappings' ? (
+                        <ScheduleMappingView />
                     ) : jobs.length === 0 ? (
                         <div className={styles.emptyState}>
                             <Calendar className={styles.emptyIcon} size={48} />
@@ -448,6 +459,7 @@ export const SchedulePage: React.FC = () => {
                 onSuccess={() => {
                     // Handled by React Query invalidation
                 }}
+                title={activeView === 'mappings' ? 'Создание сопоставления расписания' : 'Создание задачи расписания'}
             />
             {timeoutDialog && (
                 <div className={styles.modalBackdrop} role="presentation">

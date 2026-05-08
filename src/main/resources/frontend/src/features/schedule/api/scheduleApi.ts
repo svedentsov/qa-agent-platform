@@ -16,7 +16,14 @@ import {
   JobExecutionArtifactResponse,
   JobExecutionLogResponse,
   ScheduleAuditResponse,
-  ScheduleParameterCopyResponse
+  ScheduleParameterCopyResponse,
+  ScheduleMappingDetail,
+  ScheduleMappingLevel,
+  ScheduleMappingRow,
+  ScheduleMappingValidationResponse,
+  ScheduleTargetType,
+  ScheduleValidationStatus,
+  JobStatus
 } from '../types/schedule.types';
 
 const BASE_URL = '/schedule';
@@ -58,6 +65,19 @@ export interface FailureDashboardParams {
   query?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface ScheduleMappingsParams {
+  query?: string;
+  targetType?: ScheduleTargetType;
+  level?: ScheduleMappingLevel;
+  enabled?: boolean;
+  status?: JobStatus;
+  validationStatus?: ScheduleValidationStatus;
+  owner?: string;
+  page?: number;
+  size?: number;
+  sort?: string;
 }
 
 export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse[]> => {
@@ -188,6 +208,43 @@ export const copyScheduleParameters = async (jobId: number): Promise<SchedulePar
 
 export const getStats = async (): Promise<JobStatsResponse> => {
   const response = await api.get(`${BASE_URL}/stats`);
+  return response.data;
+};
+
+export const getScheduleMappings = async (params?: ScheduleMappingsParams): Promise<ScheduleMappingRow[]> => {
+  const queryParams = new URLSearchParams();
+  if (params?.query) queryParams.set('query', params.query);
+  if (params?.targetType) queryParams.set('targetType', params.targetType);
+  if (params?.level) queryParams.set('level', params.level);
+  if (params?.enabled !== undefined) queryParams.set('enabled', String(params.enabled));
+  if (params?.status) queryParams.set('status', params.status);
+  if (params?.validationStatus) queryParams.set('validationStatus', params.validationStatus);
+  if (params?.owner) queryParams.set('owner', params.owner);
+  if (params?.page !== undefined) queryParams.set('page', String(params.page));
+  if (params?.size !== undefined) queryParams.set('size', String(params.size));
+  if (params?.sort) queryParams.set('sort', params.sort);
+  const query = queryParams.toString();
+  const response = await api.get(`${BASE_URL}/mappings${query ? '?' + query : ''}`);
+  return response.data;
+};
+
+export const getScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
+  const response = await api.get(`${BASE_URL}/mappings/${jobId}`);
+  return response.data;
+};
+
+export const validateScheduleMapping = async (jobId: number): Promise<ScheduleMappingValidationResponse> => {
+  const response = await api.post(`${BASE_URL}/mappings/${jobId}/validate`);
+  return response.data;
+};
+
+export const enableScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
+  const response = await api.patch(`${BASE_URL}/mappings/${jobId}/enable`);
+  return response.data;
+};
+
+export const disableScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
+  const response = await api.patch(`${BASE_URL}/mappings/${jobId}/disable`);
   return response.data;
 };
 

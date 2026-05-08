@@ -6,7 +6,9 @@ import {
     CreateScheduledJobRequest,
     FieldValidationError,
     JobTriggerType,
+    ScheduleMappingLevel,
     SchedulePreviewResponse,
+    ScheduleTargetType,
     ScheduleWarning
 } from '../types/schedule.types';
 import { FormField, FormFieldsGrid, Modal } from '../../../components';
@@ -18,6 +20,7 @@ interface CreateJobModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    title?: string;
 }
 
 interface FormData {
@@ -29,6 +32,12 @@ interface FormData {
     executeAt: string;
     timeZone: string;
     handlerClass: string;
+    targetType: ScheduleTargetType | '';
+    targetName: string;
+    mappingLevel: ScheduleMappingLevel;
+    owner: string;
+    parameterSchemaId: string;
+    projectId: string;
     parameters: string;
     maxRetries: number;
     timeoutMs: number;
@@ -44,6 +53,12 @@ const initialFormData: FormData = {
     executeAt: '',
     timeZone: 'Europe/Moscow',
     handlerClass: '',
+    targetType: '',
+    targetName: '',
+    mappingLevel: 'INFO',
+    owner: '',
+    parameterSchemaId: '',
+    projectId: '',
     parameters: '{\n  "source": "crm_system",\n  "target": "data_warehouse",\n  "batchSize": 1000\n}',
     maxRetries: 3,
     timeoutMs: 300000,
@@ -54,6 +69,17 @@ const triggerLabels: Record<JobTriggerType, string> = {
     CRON: 'Расписание',
     INTERVAL: 'Интервал',
     ONE_TIME: 'Один раз',
+};
+
+const targetTypeLabels: Record<ScheduleTargetType, string> = {
+    AGENT: 'Агент',
+    PIPELINE: 'Пайплайн',
+};
+
+const mappingLevelLabels: Record<ScheduleMappingLevel, string> = {
+    INFO: 'Информация',
+    WARN: 'Предупреждение',
+    ERROR: 'Ошибка',
 };
 
 const errorTextByCode: Record<string, string> = {
@@ -68,6 +94,9 @@ const errorTextByCode: Record<string, string> = {
     invalid_json: 'Некорректный JSON',
     invalid_retries: 'Количество попыток не может быть отрицательным',
     invalid_timeout: 'Таймаут должен быть больше 0',
+    invalid_uuid: 'ID проекта должен быть корректным UUID',
+    project_not_found: 'Проект не найден',
+    pipeline_not_found: 'Пайплайн не найден',
     preview_failed: 'Не удалось построить предпросмотр',
     preview_in_past: 'Предпросмотр должен содержать только будущие запуски',
     invalid_type: 'Некорректный тип параметра',
@@ -83,7 +112,7 @@ const warningText = (warning: ScheduleWarning) => {
         case 'high_timeout':
             return 'Большой таймаут может надолго занять ресурсы планировщика';
         case 'high_batch_size':
-            return 'Большой batchSize может создать повышенную нагрузку';
+            return 'Большой размер пакета может создать повышенную нагрузку';
         case 'frequent_schedule':
             return 'Частое расписание может создать нагрузку на планировщик';
         case 'external_source':
@@ -123,7 +152,7 @@ const getFieldError = (errors: FieldValidationError[], field: string) => {
     return errorTextByCode[error.code] || error.message;
 };
 
-export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose, onSuccess, title = 'Создание задачи расписания' }) => {
     const queryClient = useQueryClient();
     const [formData, setFormData] = useState<FormData>(initialFormData);
     const [preview, setPreview] = useState<SchedulePreviewResponse | null>(null);
@@ -143,6 +172,13 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             : null,
         timeZone: formData.timeZone,
         handlerClass: formData.handlerClass,
+        projectId: formData.projectId || null,
+        pipelineName: formData.targetType === 'PIPELINE' && formData.targetName ? formData.targetName : null,
+        targetType: formData.targetType || null,
+        targetName: formData.targetName || null,
+        mappingLevel: formData.mappingLevel || null,
+        owner: formData.owner || null,
+        parameterSchemaId: formData.parameterSchemaId || null,
         parameters: formData.parameters || null,
         maxRetries: formData.maxRetries,
         timeoutMs: formData.timeoutMs,
@@ -202,6 +238,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             }
             await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            await queryClient.invalidateQueries({ queryKey: ['scheduleMappings'] });
             toast.success(submitMode === 'saveAndRun' ? 'Задача создана и запущена' : 'Задача создана');
             onSuccess();
             onClose();
@@ -303,7 +340,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Создание задачи расписания"
+            title={title}
             footer={footer}
             maxWidth="1120px"
             noPadding
@@ -379,6 +416,68 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                 placeholder="com.svedentsov.qa.schedule.handlers.MyJobHandler"
                             />
                             {renderFieldError('handlerClass')}
+                        </FormField>
+                        <FormFieldsGrid>
+                            <FormField label="Тип цели">
+                                <select
+                                    className={styles.select}
+                                    value={formData.targetType}
+                                    onChange={(e) => setFormData({ ...formData, targetType: e.target.value as ScheduleTargetType | '' })}
+                                >
+                                    <option value="">Только обработчик</option>
+                                    <option value="AGENT">{targetTypeLabels.AGENT}</option>
+                                    <option value="PIPELINE">{targetTypeLabels.PIPELINE}</option>
+                                </select>
+                            </FormField>
+                            <FormField label="Уровень">
+                                <select
+                                    className={styles.select}
+                                    value={formData.mappingLevel}
+                                    onChange={(e) => setFormData({ ...formData, mappingLevel: e.target.value as ScheduleMappingLevel })}
+                                >
+                                    <option value="INFO">{mappingLevelLabels.INFO}</option>
+                                    <option value="WARN">{mappingLevelLabels.WARN}</option>
+                                    <option value="ERROR">{mappingLevelLabels.ERROR}</option>
+                                </select>
+                            </FormField>
+                        </FormFieldsGrid>
+                        <FormField label="Имя агента или пайплайна">
+                            <input
+                                type="text"
+                                className={styles.input}
+                                value={formData.targetName}
+                                onChange={(e) => setFormData({ ...formData, targetName: e.target.value })}
+                                placeholder="test-metrics-collector"
+                            />
+                        </FormField>
+                        <FormFieldsGrid>
+                            <FormField label="ID проекта">
+                                <input
+                                    type="text"
+                                    className={styles.input}
+                                    value={formData.projectId}
+                                    onChange={(e) => setFormData({ ...formData, projectId: e.target.value })}
+                                    placeholder="00000000-0000-0000-0000-000000000000"
+                                />
+                            </FormField>
+                            <FormField label="Владелец">
+                                <input
+                                    type="text"
+                                    className={styles.input}
+                                    value={formData.owner}
+                                    onChange={(e) => setFormData({ ...formData, owner: e.target.value })}
+                                    placeholder="platform-bot"
+                                />
+                            </FormField>
+                        </FormFieldsGrid>
+                        <FormField label="ID схемы">
+                            <input
+                                type="text"
+                                className={styles.input}
+                                value={formData.parameterSchemaId}
+                                onChange={(e) => setFormData({ ...formData, parameterSchemaId: e.target.value })}
+                                placeholder="test_metrics_collector_v1"
+                            />
                         </FormField>
                     </section>
 

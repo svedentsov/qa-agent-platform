@@ -42,20 +42,20 @@ class ScheduleReferenceResolverTest {
         UUID projectId = UUID.randomUUID();
         TestCaseProject project = new TestCaseProject();
         project.setId(projectId);
-        project.setName("Default Project");
+        project.setName("Проект по умолчанию");
         when(projectRepository.findById(projectId)).thenReturn(Mono.just(project));
         when(pipelineRegistryService.getPipelineDefinitions()).thenReturn(Map.of(
                 "sync-pipeline",
-                new PipelineRegistryService.PipelineDefinition("sync-pipeline", "Sync Pipeline", List.of())
+                new PipelineRegistryService.PipelineDefinition("sync-pipeline", "Пайплайн синхронизации", List.of())
         ));
 
         StepVerifier.create(resolver.resolve(request(projectId.toString(), "sync-pipeline")))
                 .assertNext(resolution -> {
                     assertTrue(resolution.errors().isEmpty());
                     assertEquals(projectId, resolution.binding().projectId());
-                    assertEquals("Default Project", resolution.binding().projectName());
+                    assertEquals("Проект по умолчанию", resolution.binding().projectName());
                     assertEquals("sync-pipeline", resolution.binding().pipelineName());
-                    assertEquals("Sync Pipeline", resolution.binding().pipelineDescription());
+                    assertEquals("Пайплайн синхронизации", resolution.binding().pipelineDescription());
                 })
                 .verifyComplete();
     }
@@ -87,8 +87,8 @@ class ScheduleReferenceResolverTest {
 
     private CreateScheduledJobRequest request(String projectId, String pipelineName) {
         return new CreateScheduledJobRequest(
-                "Sync",
-                "Description",
+                "Синхронизация",
+                "Описание",
                 JobTriggerType.CRON,
                 "0 2 * * *",
                 null,

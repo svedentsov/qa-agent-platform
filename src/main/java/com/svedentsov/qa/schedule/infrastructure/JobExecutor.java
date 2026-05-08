@@ -4,6 +4,7 @@ import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
 import com.svedentsov.qa.schedule.model.JobHandler;
 import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
+import com.svedentsov.qa.schedule.model.ResultProducingJobHandler;
 import com.svedentsov.qa.schedule.model.ScheduleDefaults;
 import org.reactivestreams.Subscription;
 import org.slf4j.Logger;
@@ -40,7 +41,20 @@ public class JobExecutor {
                     log.debug("Начало выполнения задачи: {}", job.getName());
                     Object handler = resolveHandler(job);
 
-                    if (handler instanceof JobHandler jobHandler) {
+                    if (handler instanceof ResultProducingJobHandler resultProducingJobHandler) {
+                        JobExecutionResult result = resultProducingJobHandler.executeWithResult(job);
+                        long duration = System.currentTimeMillis() - startTime;
+                        return new JobExecutionResult(
+                                result.success(),
+                                result.message(),
+                                result.data(),
+                                duration,
+                                attempts.get(),
+                                result.timedOut(),
+                                result.failureType(),
+                                result.warnings()
+                        );
+                    } else if (handler instanceof JobHandler jobHandler) {
                         jobHandler.execute(job);
                     } else if (handler instanceof Runnable runnable) {
                         runnable.run();

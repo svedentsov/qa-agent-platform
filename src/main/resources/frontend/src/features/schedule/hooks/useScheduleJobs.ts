@@ -176,3 +176,50 @@ export const useScheduleFailureActions = () => {
         }),
     };
 };
+
+export const useScheduleMappings = (params: api.ScheduleMappingsParams) => {
+    return useQuery({
+        queryKey: ['scheduleMappings', params],
+        queryFn: () => api.getScheduleMappings(params),
+        refetchInterval: 30_000,
+    });
+};
+
+export const useScheduleMappingDetail = (jobId: number | null) => {
+    return useQuery({
+        queryKey: ['scheduleMappingDetail', jobId],
+        queryFn: () => jobId ? api.getScheduleMapping(jobId) : Promise.resolve(null),
+        enabled: !!jobId,
+        refetchInterval: 30_000,
+    });
+};
+
+export const useScheduleMappingActions = () => {
+    const queryClient = useQueryClient();
+
+    const invalidate = async (jobId?: number) => {
+        await queryClient.invalidateQueries({ queryKey: ['scheduleMappings'] });
+        await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+        await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+        if (jobId) {
+            await queryClient.invalidateQueries({ queryKey: ['scheduleMappingDetail', jobId] });
+            await queryClient.invalidateQueries({ queryKey: ['scheduleExecutions', jobId] });
+        }
+    };
+
+    return {
+        validateMutation: useMutation({
+            mutationFn: (jobId: number) => api.validateScheduleMapping(jobId),
+            onSuccess: (_, jobId) => invalidate(jobId),
+        }),
+        toggleMutation: useMutation({
+            mutationFn: ({ jobId, enabled }: { jobId: number; enabled: boolean }) =>
+                enabled ? api.disableScheduleMapping(jobId) : api.enableScheduleMapping(jobId),
+            onSuccess: (_, variables) => invalidate(variables.jobId),
+        }),
+        executeMutation: useMutation({
+            mutationFn: (jobId: number) => api.executeJob(jobId),
+            onSuccess: (_, jobId) => invalidate(jobId),
+        }),
+    };
+};
