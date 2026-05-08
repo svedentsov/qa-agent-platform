@@ -14,8 +14,10 @@ import {
   MetricsHubQuery,
   RecommendationQuery,
   RawSignalRegistryQuery,
+  ReviewerInputRequest,
   RunInspectorQuery,
   RunLineageQuery,
+  SignalCoverageMatrixQuery,
   SignalMetricMappingQuery,
   SignalQualityRuleQuery,
   SourceHealthQuery,
@@ -333,6 +335,25 @@ export const useSourceHealth = (query: SourceHealthQuery) =>
     queryKey: ['agentops', 'governance', 'source-health', query],
     queryFn: () => agentOpsGovernanceApi.getSourceHealth(query),
   });
+
+export const useSignalCoverageMatrix = (query: SignalCoverageMatrixQuery) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-coverage-matrix', query],
+    queryFn: () => agentOpsGovernanceApi.getSignalCoverageMatrix(query),
+  });
+
+export const useRecordReviewerInput = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: ReviewerInputRequest }) =>
+      agentOpsGovernanceApi.recordReviewerInput(runId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-coverage-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-inspector'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'source-health'] });
+    },
+  });
+};
 
 export const useAgentOpsRecommendations = (query: RecommendationQuery) =>
   useQuery({

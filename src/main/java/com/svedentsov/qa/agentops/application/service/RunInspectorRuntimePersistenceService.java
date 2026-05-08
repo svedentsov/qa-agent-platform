@@ -36,6 +36,7 @@ public class RunInspectorRuntimePersistenceService {
             OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
             AgentOpsRunSignalValue signalValue = AgentOpsRunSignalValue.builder()
                     .id(UUID.randomUUID())
+                    .newEntity(true)
                     .runId(command.runId())
                     .scorecardId(command.scorecardId())
                     .signalCode(command.signalCode().trim())
@@ -61,6 +62,7 @@ public class RunInspectorRuntimePersistenceService {
             OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
             AgentOpsRunTraceEvent traceEvent = AgentOpsRunTraceEvent.builder()
                     .id(UUID.randomUUID())
+                    .newEntity(true)
                     .runId(command.runId())
                     .parentEventId(command.parentEventId())
                     .eventType(command.eventType().trim())

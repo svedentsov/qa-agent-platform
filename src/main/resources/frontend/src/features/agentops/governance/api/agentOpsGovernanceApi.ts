@@ -38,6 +38,8 @@ import {
   MetricsHubResponse,
   RecommendationQuery,
   RecommendationResponse,
+  ReviewerInputRequest,
+  ReviewerInputResponse,
   RawSignalDetailResponse,
   RawSignalFiltersResponse,
   RawSignalHistoryEventDto,
@@ -54,6 +56,8 @@ import {
   SignalMetricMappingQuery,
   SignalMetricMappingResponse,
   SignalMetricMappingSelectedChainDto,
+  SignalCoverageMatrixQuery,
+  SignalCoverageMatrixResponse,
   SignalQualityCheckPayload,
   SignalQualityCheckResponse,
   SignalQualityHistoryResponse,
@@ -758,6 +762,18 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<SourceHealthResponse>('/agentops/source-health', {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async getSignalCoverageMatrix(query: SignalCoverageMatrixQuery = {}): Promise<SignalCoverageMatrixResponse> {
+    const response = await api.get<SignalCoverageMatrixResponse>('/agentops/signal-coverage-matrix', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async recordReviewerInput(runId: string, payload: ReviewerInputRequest): Promise<ReviewerInputResponse> {
+    const response = await api.post<ReviewerInputResponse>(`/agentops/runs/${runId}/reviewer-input`, payload);
     return response.data;
   },
 

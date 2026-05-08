@@ -20,6 +20,7 @@ import {
   Shapes,
   ShieldAlert,
   ShieldCheck,
+  Table2,
   Terminal,
   TrendingDown,
 } from 'lucide-react';
@@ -164,6 +165,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
         { href: '/agentops/trends-drift', label: 'Тренды и дрейф', icon: <TrendingDown size={18} /> },
         { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
+        { href: '/agentops/signal-coverage-matrix', label: 'Матрица покрытия', icon: <Table2 size={18} /> },
         { href: '/agentops/raw-signals', label: 'Каталог сигналов', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/signal-anomalies', label: 'Аномалии сигналов', icon: <ShieldAlert size={18} /> },
         { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },

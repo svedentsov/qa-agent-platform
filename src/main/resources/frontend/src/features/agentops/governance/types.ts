@@ -2465,6 +2465,148 @@ export interface SourceHealthQuery {
   problemOnly?: boolean;
 }
 
+export interface SignalCoverageMatrixQuery {
+  projectId?: string;
+  modelVersionId?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  environment?: string;
+  profile?: string;
+  agentLevel?: string;
+  agentName?: string;
+  grouping?: string;
+  problemOnly?: boolean;
+  selectedGapId?: string;
+  limit?: number;
+}
+
+export interface SignalCoverageMatrixResponse {
+  summary?: {
+    periodStart?: string | null;
+    periodEnd?: string | null;
+    updatedAt?: string | null;
+    environment?: string | null;
+    profile?: string | null;
+    grouping?: string | null;
+    problemOnly: boolean;
+    totalRuns: number;
+    totalAgents: number;
+    totalRows: number;
+    problemRows: number;
+    warningCells: number;
+    dangerCells: number;
+    averageCoveragePercent?: number | null;
+  } | null;
+  filters?: {
+    environments: string[];
+    profiles: string[];
+    agentLevels: string[];
+    agents: string[];
+    groupings: string[];
+    statuses: string[];
+  } | null;
+  columns: Array<{
+    key: string;
+    label: string;
+    description?: string | null;
+    thresholdPercent: number;
+    signalCodes: string[];
+    affectedMetricCodes: string[];
+  }>;
+  rows: SignalCoverageMatrixRowDto[];
+  selectedGap?: SignalCoverageSelectedGapDto | null;
+}
+
+export interface SignalCoverageMatrixRowDto {
+  rowId: string;
+  parentRowId?: string | null;
+  rowType: 'level' | 'group' | 'agent' | string;
+  name: string;
+  displayName: string;
+  agentLevel?: string | null;
+  groupName?: string | null;
+  depth: number;
+  childCount: number;
+  totalRuns: number;
+  problem: boolean;
+  cells: SignalCoverageMatrixCellDto[];
+}
+
+export interface SignalCoverageMatrixCellDto {
+  gapId: string;
+  rowId: string;
+  categoryKey: string;
+  coveragePercent: number;
+  status: 'good' | 'warning' | 'danger' | 'no_data' | string;
+  lastSeenAt?: string | null;
+  freshnessSeconds?: number | null;
+  totalRuns: number;
+  runsWithSignal: number;
+  thresholdPercent: number;
+  gapPercentPoints: number;
+  signalCodes: string[];
+  affectedMetricCodes: string[];
+  affectedProfiles: string[];
+}
+
+export interface SignalCoverageSelectedGapDto {
+  gapId: string;
+  rowId: string;
+  rowType: string;
+  rowName: string;
+  categoryKey: string;
+  categoryLabel: string;
+  coveragePercent: number;
+  thresholdPercent: number;
+  gapPercentPoints: number;
+  status: string;
+  lastSeenAt?: string | null;
+  freshnessSeconds?: number | null;
+  signalCodes: string[];
+  affectedMetricCodes: string[];
+  affectedProfiles: string[];
+  relatedRuns: Array<{
+    runId: string;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    status?: string | null;
+    startedAt?: string | null;
+    inspectorPath?: string | null;
+  }>;
+  recommendations: Array<{
+    code: string;
+    title: string;
+    description?: string | null;
+    priority?: string | null;
+    actionType?: string | null;
+    target?: string | null;
+  }>;
+}
+
+export interface ReviewerInputRequest {
+  projectId?: string;
+  decision: 'accepted' | 'rejected' | 'needs_changes' | 'overridden';
+  comment?: string;
+  score?: number;
+  reviewerId?: string;
+  reviewedAt?: string;
+  qualityStatus?: string;
+  usedMetricCodes?: string[];
+  provenance?: Record<string, unknown>;
+  createdBy?: string;
+}
+
+export interface ReviewerInputResponse {
+  runId: string;
+  decision: string;
+  score?: number | null;
+  reviewerId?: string | null;
+  reviewedAt?: string | null;
+  qualityStatus?: string | null;
+  recordedSignals: string[];
+  recordedAt?: string | null;
+}
+
 export interface RecommendationQuery {
   projectId?: string;
   agentName?: string;

@@ -3698,6 +3698,244 @@ button.kpiTile {
   font-size: 18px;
 }
 
+.signalCoverageLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+
+.signalCoverageMain,
+.signalCoverageRail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.signalCoverageTableWrap {
+  overflow: auto;
+  max-height: calc(100vh - 330px);
+  min-height: 320px;
+}
+
+.signalCoverageMatrix {
+  width: 100%;
+  min-width: 1220px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.signalCoverageMatrix th,
+.signalCoverageMatrix td {
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #edf2f7;
+  padding: 0;
+  text-align: left;
+  vertical-align: middle;
+  background: #ffffff;
+}
+
+.signalCoverageMatrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 108px;
+  padding: 10px 8px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.signalCoverageMatrix thead th:first-child,
+.signalCoverageMatrix tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 260px;
+  min-width: 260px;
+}
+
+.signalCoverageMatrix thead th:first-child {
+  z-index: 4;
+}
+
+.signalCoverageMatrix thead th span,
+.signalCoverageMatrix thead th small {
+  display: block;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.signalCoverageMatrix thead th small {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.signalCoverageRowLabel {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 58px;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.signalCoverageRowLabel strong,
+.signalCoverageRowLabel small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signalCoverageRowLabel strong {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.signalCoverageRowLabel small {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.signalCoverageSpacer {
+  width: 15px;
+  height: 15px;
+}
+
+.signalCoverageCellButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 108px;
+  height: 58px;
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 5px;
+  color: #334155;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.signalCoverageCellButton strong {
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.signalCoverageCellButton span,
+.signalCoverageCellButton small {
+  overflow: hidden;
+  max-width: 100%;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signalCoverageCellGood {
+  color: #166534;
+  background: #ecfdf5;
+}
+
+.signalCoverageCellWarning {
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.signalCoverageCellDanger {
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.signalCoverageCellNoData {
+  color: #475569;
+  background: #f8fafc;
+}
+
+.signalCoverageCellSelected {
+  border-color: #2563eb;
+  box-shadow: inset 0 0 0 1px #2563eb;
+}
+
+.signalCoverageGapHero {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fff7f7;
+  padding: 12px;
+  color: #dc2626;
+}
+
+.signalCoverageGapHero strong,
+.signalCoverageGapHero small {
+  display: block;
+}
+
+.signalCoverageGapHero strong {
+  color: #991b1b;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.signalCoverageGapHero small {
+  margin-top: 4px;
+  color: #7f1d1d;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.signalCoverageTagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.signalCoverageReviewerForm {
+  display: grid;
+  gap: 10px;
+}
+
+.signalCoverageReviewerForm .filterControl {
+  min-width: 0;
+}
+
+.signalCoverageCommentControl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #334155;
+  font-size: 12px;
+}
+
+.signalCoverageCommentControl textarea {
+  border: 1px solid #dbe3f5;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
 @media (max-width: 1320px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -3727,6 +3965,7 @@ button.kpiTile {
   .metricRiskGrid,
   .metricRiskHero,
   .signalAnomalyLayout,
+  .signalCoverageLayout,
   .trendsDriftLayout {
     grid-template-columns: minmax(0, 1fr);
   }
