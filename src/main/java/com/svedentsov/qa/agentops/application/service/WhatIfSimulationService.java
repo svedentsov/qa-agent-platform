@@ -64,6 +64,7 @@ public class WhatIfSimulationService {
     private final SignalValueDerivationService derivationService;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<WhatIfSimulationResponse> simulate(UUID modelVersionId, WhatIfSimulationRequest request) {
         if (request == null) {
@@ -167,23 +168,25 @@ public class WhatIfSimulationService {
             return Mono.just(response);
         }
         String name = firstNonBlank(request.scenarioName(), "What-if scenario");
-        String createdBy = firstNonBlank(request.createdBy(), "system");
-        AgentOpsWhatIfScenario scenario = AgentOpsWhatIfScenario.builder()
-                .modelVersionId(modelVersionId)
-                .projectId(request.projectId())
-                .agentName(request.agentName())
-                .agentLevel(request.agentLevel())
-                .sourceRunId(request.runId())
-                .name(name)
-                .requestPayload(jsonService.toJson(request))
-                .responseSummary(jsonService.toJson(scenarioSummary(response)))
-                .totalScore(response.totalScore())
-                .verdict(response.verdict())
-                .createdBy(createdBy)
-                .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
-                .build();
-        return saveScenario(scenario, response, createdBy)
-                .map(saved -> response.toBuilder().savedScenarioId(saved.getId()).build());
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(createdBy -> {
+                    AgentOpsWhatIfScenario scenario = AgentOpsWhatIfScenario.builder()
+                            .modelVersionId(modelVersionId)
+                            .projectId(request.projectId())
+                            .agentName(request.agentName())
+                            .agentLevel(request.agentLevel())
+                            .sourceRunId(request.runId())
+                            .name(name)
+                            .requestPayload(jsonService.toJson(request))
+                            .responseSummary(jsonService.toJson(scenarioSummary(response)))
+                            .totalScore(response.totalScore())
+                            .verdict(response.verdict())
+                            .createdBy(createdBy)
+                            .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
+                            .build();
+                    return saveScenario(scenario, response, createdBy)
+                            .map(saved -> response.toBuilder().savedScenarioId(saved.getId()).build());
+                });
     }
 
     private Mono<AgentOpsWhatIfScenario> saveScenario(

@@ -76,6 +76,7 @@ const devApiMutationProxy = () => ({
 
 export default defineConfig({
   root: __dirname,
+  base: '/assets/',
   plugins: [react(), devApiMutationProxy()],
   test: {
     environment: 'jsdom',

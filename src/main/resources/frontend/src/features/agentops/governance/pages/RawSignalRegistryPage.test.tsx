@@ -426,7 +426,7 @@ describe('RawSignalRegistryPage', () => {
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {
         status: 'archived',
-        changedBy: 'frontend',
+        changedBy: 'svedentsov@gmail.com',
       });
     });
   });
@@ -482,7 +482,7 @@ describe('RawSignalRegistryPage', () => {
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {
         status: 'active',
-        changedBy: 'frontend',
+        changedBy: 'svedentsov@gmail.com',
       });
     });
   });

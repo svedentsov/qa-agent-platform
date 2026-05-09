@@ -379,7 +379,7 @@ describe('MetricCatalogPage', () => {
           }),
           domains: [],
           profiles: [],
-          changedBy: 'frontend',
+          changedBy: 'svedentsov@gmail.com',
         })
       );
     });

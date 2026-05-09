@@ -24,13 +24,15 @@ public class WhatIfScenarioService {
     private final WhatIfSimulationService simulationService;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<WhatIfScenarioResponse> save(UUID modelVersionId, WhatIfScenarioRequest request) {
         if (request == null || request.simulation() == null) {
             return Mono.error(new IllegalArgumentException("what-if scenario request and simulation payload are required"));
         }
         return simulationService.simulate(modelVersionId, request.simulation())
-                .flatMap(response -> saveScenario(entity(modelVersionId, request, response), response))
+                .flatMap(response -> actorResolver.resolve(firstNonBlank(request.createdBy(), request.simulation().createdBy(), null))
+                        .flatMap(actor -> saveScenario(entity(modelVersionId, request, response, actor), response)))
                 .map(this::map);
     }
 
@@ -55,7 +57,8 @@ public class WhatIfScenarioService {
     private AgentOpsWhatIfScenario entity(
             UUID modelVersionId,
             WhatIfScenarioRequest request,
-            WhatIfSimulationResponse response
+            WhatIfSimulationResponse response,
+            String actor
     ) {
         String name = firstNonBlank(request.name(), response.scenarioName(), "What-if scenario");
         return AgentOpsWhatIfScenario.builder()
@@ -69,7 +72,7 @@ public class WhatIfScenarioService {
                 .responseSummary(jsonService.toJson(summary(response)))
                 .totalScore(response.totalScore())
                 .verdict(response.verdict())
-                .createdBy(firstNonBlank(request.createdBy(), request.simulation().createdBy(), "system"))
+                .createdBy(actor)
                 .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                 .build();
     }

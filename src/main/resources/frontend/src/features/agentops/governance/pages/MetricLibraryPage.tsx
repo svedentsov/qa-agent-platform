@@ -7,6 +7,7 @@ import { MetricLibraryWorkspace } from '../components/organisms/MetricLibraryWor
 import { useMetricLibraryTemplates } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { MetricLibraryTemplateComparisonResponse, MetricLibraryTemplateResponse } from '../types';
+import { withCreatedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type LibraryDialogMode = 'apply' | 'clone' | 'compare' | null;
@@ -54,12 +55,11 @@ export const MetricLibraryPage: React.FC = () => {
 
   const applyMutation = useMutation({
     mutationFn: (payload: { templateId: string; modelName: string; projectId?: string | null; publish: boolean }) =>
-      agentOpsGovernanceApi.applyMetricLibraryTemplate(payload.templateId, {
+      agentOpsGovernanceApi.applyMetricLibraryTemplate(payload.templateId, withCreatedBy({
         modelName: payload.modelName,
         projectId: payload.projectId ?? null,
-        createdBy: 'frontend',
         publish: payload.publish,
-      }),
+      })),
     onSuccess: async () => {
       toast.success('Шаблон применен к проекту');
       closeDialog();
@@ -72,10 +72,9 @@ export const MetricLibraryPage: React.FC = () => {
 
   const cloneMutation = useMutation({
     mutationFn: (payload: { templateId: string; name: string }) =>
-      agentOpsGovernanceApi.cloneMetricLibraryTemplate(payload.templateId, {
+      agentOpsGovernanceApi.cloneMetricLibraryTemplate(payload.templateId, withCreatedBy({
         name: payload.name,
-        createdBy: 'frontend',
-      }),
+      })),
     onSuccess: async (template) => {
       toast.success('Шаблон склонирован');
       closeDialog();

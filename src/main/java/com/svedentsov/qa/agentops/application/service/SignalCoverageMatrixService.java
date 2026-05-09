@@ -83,6 +83,7 @@ public class SignalCoverageMatrixService {
     private final SourceHealthService sourceHealthService;
     private final AgentOpsJsonService jsonService;
     private final AgentRegistryService agentRegistryService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<SignalCoverageMatrixResponse> getMatrix(SignalCoverageMatrixQuery query) {
         NormalizedQuery normalized = normalizeQuery(query);
@@ -204,7 +205,8 @@ public class SignalCoverageMatrixService {
                     : safeRequest.reviewedAt();
             return readRepository.findRun(runId)
                     .switchIfEmpty(Mono.error(new IllegalArgumentException("Запуск не найден: " + runId)))
-                    .flatMap(run -> persistReviewerInput(run, safeRequest, decision, reviewedAt));
+                    .flatMap(run -> actorResolver.resolve(firstNonBlank(safeRequest.reviewerId(), safeRequest.createdBy(), null))
+                            .flatMap(actor -> persistReviewerInput(run, safeRequest, decision, reviewedAt, actor)));
         });
     }
 
@@ -212,9 +214,9 @@ public class SignalCoverageMatrixService {
             RunRow run,
             ReviewerInputRequest request,
             String decision,
-            OffsetDateTime reviewedAt
+            OffsetDateTime reviewedAt,
+            String actor
     ) {
-        String actor = firstNonBlank(request.reviewerId(), request.createdBy(), "reviewer-input-api");
         String qualityStatus = firstNonBlank(request.qualityStatus(), "high");
         List<String> usedMetricCodes = request.usedMetricCodes() == null || request.usedMetricCodes().isEmpty()
                 ? List.of("review_acceptance_rate", "human_override_rate")

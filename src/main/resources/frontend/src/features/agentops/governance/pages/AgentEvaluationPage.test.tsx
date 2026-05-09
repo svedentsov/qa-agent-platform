@@ -240,7 +240,7 @@ describe('Пользовательские сценарии страницы м�
           sortBy: 'lastRunAt',
           sortDirection: 'desc',
           limit: 50,
-          createdBy: 'agent_metrics_dashboard',
+          createdBy: 'svedentsov@gmail.com',
         })
       );
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('periodStart');
@@ -288,7 +288,7 @@ describe('Пользовательские сценарии страницы м�
           agentLevel: 'L3',
           start: expect.any(String),
           end: expect.any(String),
-          createdBy: 'agent_metrics_dashboard',
+          createdBy: 'svedentsov@gmail.com',
         })
       );
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('agentName');

@@ -124,6 +124,9 @@ public class TestCaseWorkflowService {
                         if (request.priority() != null && !request.priority().isBlank()) {
                             payload.put(TmsDraftAgent.PRIORITY_KEY, request.priority());
                         }
+                        if (request.additionalContext() != null && !request.additionalContext().isBlank()) {
+                            payload.put("additionalContext", request.additionalContext());
+                        }
 
                         AgentContext context = new AgentContext(payload);
                         context = context.withSessionId(finalWorkflowId);

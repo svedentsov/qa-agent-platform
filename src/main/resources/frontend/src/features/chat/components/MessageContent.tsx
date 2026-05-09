@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { Message, SourceCitation } from '../../../types';
 import { CodeBlock } from './CodeBlock';
 import { MessageEditor } from './MessageEditor';
+import { MarkdownSurface } from '../../../components/shared/atoms';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { cleanLlmResponse } from '../../../utils/formatters';
 import styles from './ChatMessage.module.css';
@@ -19,7 +20,7 @@ interface MessageContentProps {
 
 const InlineCode: FC<{ children: React.ReactNode, highlightTerm: string }> = React.memo(({ children, highlightTerm }) => {
     return (
-        <code className={styles.inlineCode}>
+        <code>
             <TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter>
         </code>
     );
@@ -122,13 +123,13 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({ message, is
       h1: ({ children }) => <h1><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h1>,
       h2: ({ children }) => <h2><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h2>,
       h3: ({ children }) => <h3><TextHighlighter highlight={highlightTerm}>{children}</TextHighlighter></h3>,
+      pre: ({ children }) => <>{children}</>,
       code: ({ className, children, ...props }) => {
         const match = /language-(\w+)/.exec(className || '');
         return match
             ? <CodeBlock language={match[1]} highlightTerm={highlightTerm}>{String(children).replace(/\n$/, '')}</CodeBlock>
             : <InlineCode highlightTerm={highlightTerm}>{children}</InlineCode>;
       },
-      table: (props) => <table className={styles.markdownTable} {...props} />,
   }), [highlightTerm, message.sources, onViewSource]);
 
   if (isEditing) {
@@ -139,11 +140,11 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({ message, is
   const errorClass = message.error ? styles.isError : '';
 
   return (
-      <div className={`${styles.bubble} ${contentBubbleClass} ${errorClass}`}>
+      <MarkdownSurface className={`${styles.bubble} ${contentBubbleClass} ${errorClass}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
           {displayContent || (message.error ? `**Ошибка:** ${message.error}` : '')}
         </ReactMarkdown>
-      </div>
+      </MarkdownSurface>
   );
 }, (prevProps, nextProps) => {
     return (

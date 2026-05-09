@@ -3,6 +3,7 @@ import { ScrollBar } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
 const SCROLLBAR_SIZE = 10;
+const PIXELS_PER_LINE = 16;
 
 interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -35,6 +36,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   hidden = false,
   hideVerticalScrollbar = false,
   verticalOverlayScope = 'self',
+  onWheel,
   ...props
 }, forwardedRef) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -220,6 +222,51 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     }
   }, [getHorizontalScrollHost, updateScrollState]);
 
+  const normalizeWheelDelta = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    const baseDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+
+    if (event.deltaMode === 1) {
+      return baseDelta * PIXELS_PER_LINE;
+    }
+
+    if (event.deltaMode === 2) {
+      return baseDelta * (containerRef.current?.clientWidth ?? window.innerWidth);
+    }
+
+    return baseDelta;
+  }, []);
+
+  const handleWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    if (!event.shiftKey) {
+      onWheel?.(event);
+      return;
+    }
+
+    const horizontalHost = getHorizontalScrollHost();
+    if (!horizontalHost || horizontalHost.scrollWidth <= horizontalHost.clientWidth) {
+      onWheel?.(event);
+      return;
+    }
+
+    const delta = normalizeWheelDelta(event);
+    if (delta === 0) {
+      onWheel?.(event);
+      return;
+    }
+
+    const maxScrollLeft = horizontalHost.scrollWidth - horizontalHost.clientWidth;
+    const nextScrollLeft = Math.max(0, Math.min(horizontalHost.scrollLeft + delta, maxScrollLeft));
+    if (nextScrollLeft === horizontalHost.scrollLeft) {
+      onWheel?.(event);
+      return;
+    }
+
+    event.preventDefault();
+    horizontalHost.scrollLeft = nextScrollLeft;
+    updateScrollState();
+    onWheel?.(event);
+  }, [getHorizontalScrollHost, normalizeWheelDelta, onWheel, updateScrollState]);
+
   const hasScroll = scrollState.scrollHeight > scrollState.clientHeight;
   const hasHorizontalScroll = scrollState.scrollWidth > scrollState.clientWidth;
 
@@ -230,6 +277,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       {...props}
+      onWheel={handleWheel}
     >
       {children}
 

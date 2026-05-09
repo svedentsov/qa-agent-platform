@@ -30,8 +30,12 @@ import {
     SystemMetricsResponse,
     PromptUsage
 } from './types';
+import { useUserStore } from './state/useUserStore';
 
 const API_BASE_URL = '/api/v1';
+const AGENTOPS_PERMISSIONS_STORAGE_KEY = 'agentops.permissions';
+const USER_PERMISSIONS_STORAGE_KEY = 'user.permissions';
+const USER_ROLES_STORAGE_KEY = 'user.roles';
 
 export type SystemSettingsMap = Record<string, string>;
 
@@ -59,12 +63,61 @@ class ApiError extends Error {
     }
 }
 
+function splitIdentityValues(value?: string | string[] | null): string[] {
+    if (Array.isArray(value)) {
+        return value.flatMap((item) => splitIdentityValues(item));
+    }
+    if (!value) {
+        return [];
+    }
+    return value
+        .split(/[,;\s]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
+function readStoredList(key: string): string[] {
+    if (typeof window === 'undefined') {
+        return [];
+    }
+    return splitIdentityValues(window.localStorage.getItem(key));
+}
+
+function buildIdentityHeaders(endpoint: string): Record<string, string> {
+    const user = useUserStore.getState().user;
+    const headers: Record<string, string> = {};
+    if (user) {
+        headers['X-User-Id'] = user.id;
+        headers['X-User-Name'] = user.email || user.name || user.id;
+    }
+
+    const roles = splitIdentityValues(user?.roles).concat(readStoredList(USER_ROLES_STORAGE_KEY));
+    if (roles.length > 0) {
+        headers['X-User-Roles'] = Array.from(new Set(roles)).join(',');
+    }
+
+    const permissions = splitIdentityValues(user?.permissions).concat(readStoredList(USER_PERMISSIONS_STORAGE_KEY));
+    if (permissions.length > 0) {
+        headers['X-User-Permissions'] = Array.from(new Set(permissions)).join(',');
+    }
+
+    const agentOpsPermissions = endpoint.startsWith('/agentops')
+        ? readStoredList(AGENTOPS_PERMISSIONS_STORAGE_KEY)
+        : [];
+    if (agentOpsPermissions.length > 0) {
+        headers['X-AgentOps-Permissions'] = Array.from(new Set(agentOpsPermissions)).join(',');
+    }
+
+    return headers;
+}
+
 async function baseApiClient(endpoint: string, options?: RequestInit): Promise<Response> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
+            ...buildIdentityHeaders(endpoint),
             ...options?.headers,
         },
     });

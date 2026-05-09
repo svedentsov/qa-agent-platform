@@ -4,7 +4,21 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { $getSelection, $isRangeSelection, $createParagraphNode } from 'lexical';
-import { $createCodeNode, $isCodeNode, CodeNode, CodeHighlightNode } from '@lexical/code';
+import {
+  $createCodeNode,
+  $isCodeNode,
+  CodeNode,
+  getLanguageFriendlyName,
+  registerCodeHighlighting,
+} from '@lexical/code';
+import Prism from 'prismjs';
+import 'prismjs/components/prism-bash';
+import 'prismjs/components/prism-docker';
+import 'prismjs/components/prism-go';
+import 'prismjs/components/prism-json';
+import 'prismjs/components/prism-kotlin';
+import 'prismjs/components/prism-sql';
+import 'prismjs/components/prism-yaml';
 import { $setBlocksType } from '@lexical/selection';
 import { mergeRegister } from '@lexical/utils';
 import {
@@ -134,6 +148,138 @@ export function normalizeLanguage(language: string): Language {
   return 'plaintext';
 }
 
+function inferCodeLanguage(code: string): Language {
+  const trimmedCode = code.trim();
+
+  if (!trimmedCode) {
+    return 'plaintext';
+  }
+
+  if (/^[\[{]/.test(trimmedCode)) {
+    try {
+      JSON.parse(trimmedCode);
+      return 'json';
+    } catch {
+      // Fall through to the remaining lightweight checks.
+    }
+  }
+
+  if (/\b(interface|type)\s+[A-Z_a-z]\w*\b/.test(trimmedCode)) {
+    return 'typescript';
+  }
+
+  if (/^\s*(def|class)\s+\w+\s*\(/m.test(trimmedCode) || /^\s*(from\s+\w+\s+import|import\s+\w+)/m.test(trimmedCode)) {
+    return 'python';
+  }
+
+  if (/\b(const|let|var|function)\s+\w+|=>|console\.log|export\s+default|import\s+.+\s+from\b/.test(trimmedCode)) {
+    return 'javascript';
+  }
+
+  const yamlKeyLines = trimmedCode.match(/^\s*[A-Za-z_][\w.-]*:\s*(?:$|["'\[{]|\S)/gm) ?? [];
+  if (yamlKeyLines.length >= 2 && /(?:^|\n)\s{2,}[A-Za-z_][\w.-]*:\s*/.test(trimmedCode)) {
+    return 'yaml';
+  }
+
+  if (/^(npm|yarn|pnpm|docker|git|cd|mkdir|curl|ssh)\b/m.test(trimmedCode)) {
+    return 'bash';
+  }
+
+  return 'plaintext';
+}
+
+const PRISM_LANGUAGE_ALIASES: Record<string, string | null> = {
+  bash: 'bash',
+  dockerfile: 'docker',
+  go: 'go',
+  html: 'markup',
+  javascript: 'javascript',
+  js: 'javascript',
+  json: 'json',
+  kotlin: 'kotlin',
+  kt: 'kotlin',
+  markdown: 'markdown',
+  md: 'markdown',
+  plaintext: null,
+  py: 'python',
+  python: 'python',
+  shell: 'bash',
+  sh: 'bash',
+  sql: 'sql',
+  ts: 'typescript',
+  typescript: 'typescript',
+  xml: 'markup',
+  yaml: 'yaml',
+  yml: 'yaml',
+};
+
+function getPrismLanguage(language: string | null | undefined): string | null {
+  if (!language) {
+    return null;
+  }
+
+  const normalizedLanguage = normalizeLanguage(language);
+  const lowerLanguage = language.toLowerCase();
+  const prismLanguage = PRISM_LANGUAGE_ALIASES[lowerLanguage] ?? PRISM_LANGUAGE_ALIASES[normalizedLanguage];
+
+  if (prismLanguage === null) {
+    return null;
+  }
+
+  if (prismLanguage && Object.prototype.hasOwnProperty.call(Prism.languages, prismLanguage)) {
+    return prismLanguage;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(Prism.languages, normalizedLanguage)) {
+    return normalizedLanguage;
+  }
+
+  return null;
+}
+
+const markdownCodeTokenizer: NonNullable<Parameters<typeof registerCodeHighlighting>[1]> = {
+  defaultLanguage: 'plaintext',
+  tokenize(code, language) {
+    const prismLanguage = getPrismLanguage(language);
+
+    if (!prismLanguage) {
+      return [code];
+    }
+
+    return Prism.tokenize(code, Prism.languages[prismLanguage]);
+  },
+};
+
+const DEFAULT_CODE_LABEL = 'Code';
+
+function getCodeLanguageLabel(language: string | null): string {
+  if (!language) {
+    return DEFAULT_CODE_LABEL;
+  }
+
+  const normalized = normalizeLanguage(language);
+
+  if (normalized === 'plaintext') {
+    return 'Plain Text';
+  }
+
+  const supportedLanguage = SUPPORTED_LANGUAGES.find((lang) => lang.value === normalized);
+  if (supportedLanguage) {
+    return supportedLanguage.label;
+  }
+
+  return getLanguageFriendlyName(normalized);
+}
+
+function syncCodeBlockLanguageLabels(rootElement: HTMLElement | null): void {
+  if (!rootElement) return;
+
+  rootElement.querySelectorAll<HTMLElement>('.editor-code').forEach((codeElement) => {
+    const language = codeElement.getAttribute('data-language');
+    codeElement.setAttribute('data-language-label', getCodeLanguageLabel(language));
+  });
+}
+
 /**
  * Плагин подсветки кода
  */
@@ -141,7 +287,25 @@ export function CodeHighlightPlugin(): null {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
+    const syncLabels = () => {
+      syncCodeBlockLanguageLabels(editor.getRootElement());
+    };
+
     return mergeRegister(
+      registerCodeHighlighting(editor, markdownCodeTokenizer),
+      editor.registerNodeTransform(CodeNode, (codeNode) => {
+        const language = codeNode.getLanguage();
+        const normalizedLanguage = normalizeLanguage(language || 'plaintext');
+        const nextLanguage =
+          normalizedLanguage === 'plaintext'
+            ? inferCodeLanguage(codeNode.getTextContent())
+            : normalizedLanguage;
+
+        if (language !== nextLanguage) {
+          codeNode.setLanguage(nextLanguage);
+        }
+      }),
+      editor.registerUpdateListener(syncLabels),
       // Обработка вставки блока кода
       editor.registerCommand(
         INSERT_CODE_BLOCK_COMMAND,
@@ -168,6 +332,7 @@ export function CodeHighlightPlugin(): null {
               codeNode.setLanguage(normalizeLanguage(language));
             }
           });
+          syncLabels();
           return true;
         },
         COMMAND_PRIORITY_LOW,

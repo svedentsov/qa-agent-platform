@@ -9,6 +9,7 @@ import { useMetricCatalogSearch, useMetricDetail } from '../hooks/useAgentOpsGov
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { StatusPill } from '../components/atoms/StatusPill';
 import { formatDateTime, formatScore } from '../utils';
+import { withChangedBy } from '../utils/currentActor';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
@@ -276,7 +277,7 @@ export const MetricCatalogPage: React.FC = () => {
       return;
     }
 
-    const payload = {
+    const payload = withChangedBy({
       code: metricForm.code.trim(),
       name: metricForm.name.trim(),
       groupCode: metricForm.groupCode.trim(),
@@ -297,19 +298,17 @@ export const MetricCatalogPage: React.FC = () => {
       domains: csvToList(metricForm.domains),
       profiles: csvToList(metricForm.profiles),
       tags: csvToList(metricForm.tags || metricForm.code),
-      changedBy: 'frontend',
       active: metricForm.status !== 'archived',
-    };
+    });
 
     setSavingMetric(true);
     try {
       const metric = metricModalMode === 'edit' && selectedMetric
-        ? (await agentOpsGovernanceApi.updateMetricDetail(selectedMetric.id, {
+        ? (await agentOpsGovernanceApi.updateMetricDetail(selectedMetric.id, withChangedBy({
           metric: payload,
           domains: csvToList(metricForm.domains).map((code) => ({ code, name: displayCatalogTag(code, DOMAIN_LABELS) })),
           profiles: csvToList(metricForm.profiles).map((code) => ({ code, name: displayCatalogTag(code, PROFILE_LABELS) })),
-          changedBy: 'frontend',
-        })).metric
+        }))).metric
         : await agentOpsGovernanceApi.createMetricDefinition(payload);
       setGroupCode(metric.groupCode || metricForm.groupCode.trim());
       setSelectedMetricId(metric.id);
@@ -328,10 +327,9 @@ export const MetricCatalogPage: React.FC = () => {
       return;
     }
     try {
-      const metric = await agentOpsGovernanceApi.updateMetricStatus(selectedMetric.id, {
+      const metric = await agentOpsGovernanceApi.updateMetricStatus(selectedMetric.id, withChangedBy({
         status: nextStatus,
-        changedBy: 'frontend',
-      });
+      }));
       setSelectedMetricId(metric.id);
       await invalidateMetricCatalog();
       toast.success('Статус метрики обновлен');

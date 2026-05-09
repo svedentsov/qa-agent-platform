@@ -1,8 +1,10 @@
 import React, { FC, useEffect, useState } from 'react';
-import { AlertCircle, BarChart3, BookOpen, Code2, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
+import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AgentDefinition, AgentExecutionHistoryDto } from '../../../types';
 import { api } from '../../../api';
+import { useRouter } from '../../../hooks/useRouter';
+import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from '../testbench/navigation';
 import styles from './AgentDetailsDrawer.module.css';
 
 export type DrawerTab = 'prompt' | 'stats' | 'tools' | 'knowledge' | 'run';
@@ -333,6 +335,7 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   onTabChange,
   onResize,
 }) => {
+  const { navigate } = useRouter();
   const detailsQuery = useQuery({
     queryKey: ['agent-drawer-details', agent?.name],
     queryFn: () => api.getAgent(agent!.name),
@@ -343,6 +346,7 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   if (!isOpen || !agent) return null;
 
   const effectiveAgent = detailsQuery.data ?? agent;
+  const showDraftTestbenchAction = hasDraftTestbench(effectiveAgent.name);
 
   const handleResizeStart = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -384,6 +388,16 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
             <div className={styles.titleBlock}>
               <h3 className={styles.agentName}>{effectiveAgent.name}</h3>
               <p className={styles.shortDescription}>{buildDescription(effectiveAgent)}</p>
+              {showDraftTestbenchAction ? (
+                <button
+                  type="button"
+                  className={styles.testbenchButton}
+                  onClick={() => navigate(DRAFT_TESTBENCH_PATH)}
+                >
+                  <FlaskConical size={15} />
+                  Открыть стенд
+                </button>
+              ) : null}
             </div>
             <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close drawer">
               <X size={16} />

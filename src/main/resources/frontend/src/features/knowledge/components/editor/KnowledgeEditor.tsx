@@ -30,12 +30,14 @@ import {
   $convertFromMarkdownString, 
   $convertToMarkdownString, 
   TRANSFORMERS,
+  CODE,
   CHECK_LIST,
   ELEMENT_TRANSFORMERS,
   MULTILINE_ELEMENT_TRANSFORMERS,
   TEXT_FORMAT_TRANSFORMERS,
   TEXT_MATCH_TRANSFORMERS,
   Transformer,
+  MultilineElementTransformer,
 } from '@lexical/markdown';
 import { TableNode, TableCellNode, TableRowNode } from '@lexical/table';
 import { CodeNode, CodeHighlightNode } from '@lexical/code';
@@ -47,14 +49,13 @@ import { LinkNode, AutoLinkNode } from '@lexical/link';
 import { HorizontalRuleNode, ImageNode } from './nodes';
 
 import theme from './theme';
-// Импортируем глобальные стили для темы редактора
-import './editor-theme.css';
 import EditorToolbar from './EditorToolbar';
 import { ScrollOverlay } from '../../../../components/scroll';
+import { MARKDOWN_SURFACE_CLASS } from '../../../../components/shared/atoms';
 import styles from './KnowledgeEditor.module.css';
 
 // Новые плагины
-import { CodeHighlightPlugin } from './plugins/CodeHighlightPlugin';
+import { CodeHighlightPlugin, normalizeLanguage } from './plugins/CodeHighlightPlugin';
 import { MarkdownShortcutsPlugin } from './plugins/MarkdownShortcutsPlugin';
 import { FloatingTextFormatToolbarPlugin } from './plugins/FloatingTextFormatToolbarPlugin';
 import { ComponentPickerPlugin } from './plugins/ComponentPickerPlugin';
@@ -66,11 +67,32 @@ import { TABLE } from './transformers/tableTransformer';
 import { HR } from './transformers/hrTransformer';
 import { IMAGE } from './transformers/imageTransformer';
 
+function normalizeCodeFenceStartMatch(startMatch: Array<string>): Array<string> {
+  const normalizedStartMatch = [...startMatch];
+  normalizedStartMatch[1] = normalizeLanguage(startMatch[1] || 'plaintext');
+  return normalizedStartMatch;
+}
+
+const CODE_WITH_LANGUAGE_NORMALIZATION: MultilineElementTransformer = {
+  ...CODE,
+  regExpStart: /^[ \t]*```([^\s`]*)?/,
+  replace: (rootNode, children, startMatch, endMatch, linesInBetween, isImport) =>
+    CODE.replace(
+      rootNode,
+      children,
+      normalizeCodeFenceStartMatch(startMatch),
+      endMatch,
+      linesInBetween,
+      isImport,
+    ),
+};
+
 // Расширенные трансформеры для Markdown (включая таблицы, HR, изображения)
 const MARKDOWN_TRANSFORMERS: Array<Transformer> = [
   TABLE,
   HR,
   IMAGE,
+  CODE_WITH_LANGUAGE_NORMALIZATION,
   CHECK_LIST,
   ...ELEMENT_TRANSFORMERS,
   ...MULTILINE_ELEMENT_TRANSFORMERS,
@@ -299,7 +321,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
-                  className={styles.contentEditable}
+                  className={`${styles.contentEditable} ${MARKDOWN_SURFACE_CLASS}`}
                 />
               }
               ErrorBoundary={LexicalErrorBoundary}

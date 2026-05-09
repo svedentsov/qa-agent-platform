@@ -12,6 +12,7 @@ import {
   SignalMetricMappingRowDto,
   SignalMetricMappingSelectedChainDto,
 } from '../types';
+import { withChangedBy } from '../utils/currentActor';
 import {
   useEvaluationModels,
   useMetricCatalogSearch,
@@ -274,10 +275,9 @@ export const SignalMetricMappingPage: React.FC = () => {
         role: mappingRole,
         confidence: Number.isFinite(confidence) ? Math.min(Math.max(confidence, 0), 1) : 0.95,
       });
-      await agentOpsGovernanceApi.updateSignalMetricLinks(selectedSignalId, {
+      await agentOpsGovernanceApi.updateSignalMetricLinks(selectedSignalId, withChangedBy({
         links,
-        changedBy: 'agentops-ui',
-      });
+      }));
     },
     onSuccess: async () => {
       toast.success(modalMode === 'edit' ? 'Маппинг обновлен' : 'Маппинг добавлен');

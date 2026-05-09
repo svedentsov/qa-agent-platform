@@ -173,6 +173,7 @@ export interface GenerateDraftsFromRequirementsRequest {
   testTypes?: string[];
   count?: number;
   priority?: 'AUTO' | 'HIGH' | 'MEDIUM' | 'LOW';
+  additionalContext?: string;
 }
 
 export interface ChecklistDraftResponse {

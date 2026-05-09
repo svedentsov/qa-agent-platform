@@ -1,14 +1,16 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { Layers } from 'lucide-react';
+import { FlaskConical, Layers } from 'lucide-react';
 import { AgentCategory, AgentDefinition, AgentLevel } from '../../types';
 import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
 import { useThemeStore } from '../../state/useThemeStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
+import { useRouter } from '../../hooks/useRouter';
 import { AgentLevelIndicator } from './components/AgentLevelIndicator';
 import { CategoryCell } from './components/CategoryCell';
 import { DescriptionCell } from './components/DescriptionCell';
 import { TagsCountCell } from './components/TagsCountCell';
 import { AgentDetailsDrawer, DrawerTab } from './components/AgentDetailsDrawer';
+import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from './testbench/navigation';
 import { FilterSidebar, Heading, SearchInput, SectionHeader, ToggleGroup, ToggleOption } from '../../components';
 import {
   CHECKBOX_COLUMN_WIDTH,
@@ -67,6 +69,7 @@ export const AgentsPage: FC = () => {
   const [drawerWidth, setDrawerWidth] = useState(440);
   const setTitle = usePageTitleStore((state) => state.setTitle);
   const contentLayout = useThemeStore((state) => state.contentLayout);
+  const { navigate } = useRouter();
 
   useEffect(() => {
     fetchAgents();
@@ -337,7 +340,22 @@ export const AgentsPage: FC = () => {
                   isLoading={isLoading || !isColumnsLoaded}
                   sortState={sortState}
                   onSort={handleSort}
-                  renderActions={() => null}
+                  renderActions={(agent) =>
+                    hasDraftTestbench(agent.name) ? (
+                      <button
+                        type="button"
+                        className={tableStyles.iconBtn}
+                        title="Открыть стенд"
+                        aria-label="Открыть стенд генерации черновиков"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          navigate(DRAFT_TESTBENCH_PATH);
+                        }}
+                      >
+                        <FlaskConical size={16} />
+                      </button>
+                    ) : null
+                  }
                   columnSettings={columnSettings}
                   onRowClick={(agent) => {
                     selectAgent(agent);

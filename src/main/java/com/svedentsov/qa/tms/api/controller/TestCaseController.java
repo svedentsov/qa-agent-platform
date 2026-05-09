@@ -59,6 +59,13 @@ public class TestCaseController {
                 .map(ResponseEntity::ok);
     }
 
+    @GetMapping("/test-cases/{id}/exists")
+    @Operation(summary = "Проверить существование тест-кейса по ID")
+    public Mono<ResponseEntity<Boolean>> testCaseExists(@PathVariable UUID id) {
+        return testCaseCrudService.testCaseExists(id)
+                .map(ResponseEntity::ok);
+    }
+
     @GetMapping("/projects/{projectId}/test-cases")
     @Operation(summary = "Получить тест-кейсы проекта")
     public Flux<TestCaseResponse> getTestCasesByProject(

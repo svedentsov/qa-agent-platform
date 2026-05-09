@@ -98,6 +98,33 @@
   overflow: hidden;
 }
 
+.testbenchButton {
+  width: fit-content;
+  min-height: 30px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.testbenchButton:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.testbenchButton:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+
 .closeButton {
   width: 32px;
   height: 32px;

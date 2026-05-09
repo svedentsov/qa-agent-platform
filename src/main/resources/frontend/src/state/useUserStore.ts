@@ -6,6 +6,8 @@ export interface UserProfile {
   email: string;
   initials: string;
   avatarUrl?: string;
+  roles?: string[];
+  permissions?: string[];
 }
 
 interface UserState {

@@ -10,6 +10,7 @@ import {
   useSupportQuality,
   useStartAgentMetricsEvaluationRuns,
 } from '../hooks/useAgentOpsGovernanceQueries';
+import { withCreatedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -119,7 +120,7 @@ export const AgentEvaluationPage: React.FC = () => {
     try {
       const resolvedAgentName = agentName.trim();
       const resolvedModelName = evaluationModelName.trim();
-      const result = await startRunMutation.mutateAsync({
+      const result = await startRunMutation.mutateAsync(withCreatedBy({
         packageCode: resolvedPackageCode,
         environment: resolvedEnvironment,
         projectId: effectiveProjectId ?? null,
@@ -133,8 +134,7 @@ export const AgentEvaluationPage: React.FC = () => {
         sortBy,
         sortDirection,
         limit,
-        createdBy: 'agent_metrics_dashboard',
-      });
+      }));
       toast.success(`Оценка запущена: ${result.createdRuns}; пропущено: ${result.skippedAgents}; ошибок: ${result.failedAgents}`);
       void dashboardQuery.refetch();
     } catch (error) {

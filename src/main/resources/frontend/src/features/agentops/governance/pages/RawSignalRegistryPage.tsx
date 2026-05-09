@@ -20,6 +20,7 @@ import {
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { StatusPill } from '../components/atoms/StatusPill';
 import { formatCompactNumber, formatDateTime, formatSeconds } from '../utils';
+import { withChangedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const filterValue = (value: string): string | undefined => {
@@ -726,7 +727,7 @@ export const RawSignalRegistryPage: React.FC = () => {
       formula: signalForm.formula.trim() || undefined,
       formulaConfig: jsonObjectOrUndefined(signalForm.formulaConfig, 'Конфигурация формулы'),
       qualityThresholds: jsonObjectOrUndefined(signalForm.qualityThresholds, 'Пороги качества'),
-      changedBy: 'frontend',
+      ...withChangedBy({}),
     };
   };
 
@@ -765,7 +766,7 @@ export const RawSignalRegistryPage: React.FC = () => {
     try {
       const detail = await agentOpsGovernanceApi.updateSignalStatus(selectedSignal.id, {
         status: nextStatus,
-        changedBy: 'frontend',
+        ...withChangedBy({}),
       });
       setSelectedSignalId(detail.signal.id);
       await invalidateSignalRegistry();

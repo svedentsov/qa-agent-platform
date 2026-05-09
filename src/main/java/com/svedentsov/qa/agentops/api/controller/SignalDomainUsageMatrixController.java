@@ -5,6 +5,7 @@ import com.svedentsov.qa.agentops.api.dto.request.SignalDomainUsageUpdateRequest
 import com.svedentsov.qa.agentops.api.dto.response.SignalDomainUsageMatrixResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.SignalDomainUsageMatrixService;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +57,7 @@ public class SignalDomainUsageMatrixController {
     @Operation(summary = "Update a signal domain usage cell")
     public Mono<SignalDomainUsageMatrixResponse.CellDto> updateCell(@RequestBody SignalDomainUsageUpdateRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
-                .onErrorResume(SecurityException.class, ignored -> permissionService.require("AGENTOPS_MANAGE"))
+                .onErrorResume(AccessDeniedException.class, ignored -> permissionService.require("AGENTOPS_MANAGE"))
                 .then(matrixService.updateCell(request));
     }
 

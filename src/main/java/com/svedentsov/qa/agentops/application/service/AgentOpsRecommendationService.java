@@ -67,7 +67,7 @@ public class AgentOpsRecommendationService {
                                 "recommendation",
                                 saved.getId(),
                                 "create",
-                                "system",
+                                null,
                                 Map.of("status", saved.getStatus(), "priority", saved.getPriority())
                         )
                         .thenReturn(saved))

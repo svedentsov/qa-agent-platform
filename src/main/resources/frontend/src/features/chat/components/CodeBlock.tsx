@@ -7,6 +7,33 @@ import { TextHighlighter } from '../../../components/TextHighlighter';
 import { useThemeStore } from '../../../state/useThemeStore';
 import styles from './CodeBlock.module.css';
 
+const LANGUAGE_LABELS: Record<string, string> = {
+  bash: 'Bash/Shell',
+  css: 'CSS',
+  dockerfile: 'Dockerfile',
+  go: 'Go',
+  html: 'HTML',
+  java: 'Java',
+  javascript: 'JavaScript',
+  js: 'JavaScript',
+  json: 'JSON',
+  kotlin: 'Kotlin',
+  markdown: 'Markdown',
+  md: 'Markdown',
+  plaintext: 'Plain Text',
+  py: 'Python',
+  python: 'Python',
+  rust: 'Rust',
+  sql: 'SQL',
+  text: 'Plain Text',
+  ts: 'TypeScript',
+  tsx: 'TSX',
+  typescript: 'TypeScript',
+  xml: 'XML',
+  yaml: 'YAML',
+  yml: 'YAML',
+};
+
 interface CodeBlockProps {
   language: string;
   children: string;
@@ -14,9 +41,20 @@ interface CodeBlockProps {
   highlightTerm?: string;
 }
 
+function normalizeLanguageId(language: string): string {
+  const normalized = language.trim().toLowerCase();
+  return normalized || 'plaintext';
+}
+
+function getLanguageLabel(language: string): string {
+  return LANGUAGE_LABELS[language] ?? language.toUpperCase();
+}
+
 export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePath, highlightTerm = '' }) => {
   const [isCopied, setIsCopied] = useState(false);
   const colorMode = useThemeStore(state => state.colorMode);
+  const normalizedLanguage = normalizeLanguageId(language);
+  const languageLabel = getLanguageLabel(normalizedLanguage);
 
   const codeStyle = colorMode === 'dark' ? darcula : oneLight;
 
@@ -41,16 +79,21 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
   );
 
   return (
-    <div className={styles.codeBlockWrapper}>
+    <div
+      className={styles.codeBlockWrapper}
+      data-language={normalizedLanguage}
+      data-language-label={languageLabel}
+    >
       <div className={styles.codeHeader}>
         <div className={styles.headerLeft}>
+          <span className={styles.codeGlyph} aria-hidden="true">&lt;&gt;</span>
           {filePath && (
             <div className={styles.filePath} title={filePath}>
                 <FileCode2 size={14} />
                 <span>{filePath.split('/').pop()}</span>
             </div>
           )}
-          <span>{language}</span>
+          <span className={styles.languageLabel}>{languageLabel}</span>
         </div>
         <button
           className={styles.btnCopy}
@@ -59,12 +102,12 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
           aria-label={isCopied ? "Код скопирован" : "Скопировать код"}
           aria-live="polite"
         >
-          <Icon size={14} /> {isCopied ? 'Скопировано!' : 'Копировать'}
+          <Icon size={14} />
         </button>
       </div>
       <SyntaxHighlighter
         style={codeStyle}
-        language={language}
+        language={normalizedLanguage}
         PreTag="div"
         className={styles.syntaxHighlighter}
         codeTagProps={{ component: CodeTag } as any}

@@ -238,7 +238,8 @@ public class RequirementController {
                 request.assignedTo(),
                 request.testTypes(),
                 request.count(),
-                request.priority()
+                request.priority(),
+                request.additionalContext()
         );
         return requirementService.generateDraftsFromRequirements(
                         request.projectId(),
@@ -352,7 +353,8 @@ public class RequirementController {
             String assignedTo,
             List<String> testTypes,
             Integer count,
-            String priority
+            String priority,
+            String additionalContext
     ) {
     }
 

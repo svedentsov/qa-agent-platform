@@ -81,7 +81,8 @@ class SignalDomainUsageMatrixServiceTest {
                 signalSourceRepository,
                 new SignalDomainUsageValidationService(),
                 auditService,
-                jsonService
+                jsonService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("system"))
         );
     }
 

@@ -57,6 +57,10 @@ public class TestCaseCrudService {
                 .map(mapper::toTestCaseResponse);
     }
 
+    public Mono<Boolean> testCaseExists(UUID id) {
+        return testCaseRepository.existsById(id);
+    }
+
     public Flux<TestCaseResponse> getTestCasesByProject(UUID projectId) {
         return testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
                 .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)

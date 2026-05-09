@@ -57,6 +57,7 @@ public class SignalDomainUsageMatrixService {
     private final SignalDomainUsageValidationService validationService;
     private final AgentOpsAuditService auditService;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<SignalDomainUsageMatrixResponse> getMatrix(SignalDomainUsageMatrixQuery query) {
         SignalDomainUsageMatrixQuery safeQuery = query == null ? SignalDomainUsageMatrixQuery.builder().build() : query;
@@ -88,39 +89,39 @@ public class SignalDomainUsageMatrixService {
         String signalCode = requireText(safeRequest.signalCode(), "signalCode");
         String domainCode = normalizeCode(requireText(safeRequest.domainCode(), "domainCode"));
         String usageStatus = normalizeStatus(requireText(safeRequest.usageStatus(), "usageStatus"));
-        String actor = hasText(safeRequest.changedBy()) ? safeRequest.changedBy().trim() : "agentops-ui";
 
-        return Mono.zip(
-                        rawSignalRepository.findByCode(signalCode).switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalCode))),
-                        domainRepository.findByCode(domainCode).switchIfEmpty(Mono.error(new IllegalArgumentException("Domain not found: " + domainCode)))
-                )
-                .flatMap(tuple -> usageRuleRepository.findBySignalIdAndDomainCode(tuple.getT1().getId(), domainCode)
-                        .defaultIfEmpty(AgentOpsSignalDomainUsageRule.builder()
-                                .signalId(tuple.getT1().getId())
-                                .domainCode(domainCode)
-                                .build())
-                        .flatMap(rule -> {
-                            rule.setUsageStatus(usageStatus);
-                            rule.setPriority(safeRequest.priority() == null ? 100 : safeRequest.priority());
-                            rule.setOverrideReason(trimToNull(safeRequest.overrideReason()));
-                            rule.setChangedBy(actor);
-                            rule.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-                            return usageRuleRepository.save(rule)
-                                    .flatMap(saved -> auditService.record(
-                                                    null,
-                                                    "signal_domain_usage_rule",
-                                                    tuple.getT1().getId(),
-                                                    "signal_domain_usage_updated",
-                                                    actor,
-                                                    Map.of(
-                                                            "signalCode", tuple.getT1().getCode(),
-                                                            "domainCode", domainCode,
-                                                            "usageStatus", usageStatus,
-                                                            "overrideReason", Objects.toString(saved.getOverrideReason(), "")
+        return actorResolver.resolve(safeRequest.changedBy())
+                .flatMap(actor -> Mono.zip(
+                                rawSignalRepository.findByCode(signalCode).switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalCode))),
+                                domainRepository.findByCode(domainCode).switchIfEmpty(Mono.error(new IllegalArgumentException("Domain not found: " + domainCode)))
+                        )
+                        .flatMap(tuple -> usageRuleRepository.findBySignalIdAndDomainCode(tuple.getT1().getId(), domainCode)
+                                .defaultIfEmpty(AgentOpsSignalDomainUsageRule.builder()
+                                        .signalId(tuple.getT1().getId())
+                                        .domainCode(domainCode)
+                                        .build())
+                                .flatMap(rule -> {
+                                    rule.setUsageStatus(usageStatus);
+                                    rule.setPriority(safeRequest.priority() == null ? 100 : safeRequest.priority());
+                                    rule.setOverrideReason(trimToNull(safeRequest.overrideReason()));
+                                    rule.setChangedBy(actor);
+                                    rule.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+                                    return usageRuleRepository.save(rule)
+                                            .flatMap(saved -> auditService.record(
+                                                            null,
+                                                            "signal_domain_usage_rule",
+                                                            tuple.getT1().getId(),
+                                                            "signal_domain_usage_updated",
+                                                            actor,
+                                                            Map.of(
+                                                                    "signalCode", tuple.getT1().getCode(),
+                                                                    "domainCode", domainCode,
+                                                                    "usageStatus", usageStatus,
+                                                                    "overrideReason", Objects.toString(saved.getOverrideReason(), "")
+                                                            )
                                                     )
-                                            )
-                                            .thenReturn(toUpdatedCell(tuple.getT1(), saved)));
-                        }));
+                                                    .thenReturn(toUpdatedCell(tuple.getT1(), saved)));
+                                })));
     }
 
     private SignalDomainUsageMatrixResponse buildResponse(

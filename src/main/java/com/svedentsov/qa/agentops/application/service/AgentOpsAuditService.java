@@ -17,6 +17,7 @@ public class AgentOpsAuditService {
 
     private final AgentOpsAuditEventRepository auditEventRepository;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<Void> record(
             UUID projectId,
@@ -26,15 +27,18 @@ public class AgentOpsAuditService {
             String actor,
             Map<String, Object> details
     ) {
-        AgentOpsAuditEvent event = AgentOpsAuditEvent.builder()
-                .projectId(projectId)
-                .entityType(entityType)
-                .entityId(entityId)
-                .action(action)
-                .actor(defaultUser(actor))
-                .details(jsonService.toJson(details == null ? Map.of() : details))
-                .build();
-        return auditEventRepository.save(event).then();
+        return actorResolver.resolve(actor)
+                .flatMap(resolvedActor -> {
+                    AgentOpsAuditEvent event = AgentOpsAuditEvent.builder()
+                            .projectId(projectId)
+                            .entityType(entityType)
+                            .entityId(entityId)
+                            .action(action)
+                            .actor(resolvedActor)
+                            .details(jsonService.toJson(details == null ? Map.of() : details))
+                            .build();
+                    return auditEventRepository.save(event).then();
+                });
     }
 
     public Flux<AgentOpsAuditEventResponse> getAuditEvents(String entityType, UUID entityId, int limit) {
@@ -55,7 +59,4 @@ public class AgentOpsAuditService {
                 .build();
     }
 
-    private String defaultUser(String user) {
-        return user == null || user.isBlank() ? "system" : user.trim();
-    }
 }

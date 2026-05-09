@@ -10,10 +10,10 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: hsl(var(--background));
-    border: 1px solid hsl(var(--border-subtle));
+    background: #ffffff;
+    border: 1px solid #ececf1;
     border-top: none;
-    border-radius: 0 0 var(--radius) var(--radius);
+    border-radius: 0 0 12px 12px;
     min-height: 0;
     overflow: hidden;
     height: 100%;
@@ -25,7 +25,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: hsl(var(--background));
+    background: #ffffff;
     overflow-x: hidden;
     overflow-y: auto;
     min-height: 0;
@@ -34,16 +34,20 @@
 
 .contentEditable {
     flex: 1 0 auto;
-    padding: 16px;
-    padding-left: 32px;
+    width: 100%;
+    padding: 32px 16px 80px 32px;
+    box-sizing: border-box;
     min-height: 100%;
     outline: none;
     overflow: visible;
-    font-size: 14px;
-    line-height: 1.6;
-    color: hsl(var(--foreground));
-    background: transparent;
+    font-family: -apple-system-body, ui-sans-serif, -apple-system, "system-ui", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+    font-size: 16px;
+    line-height: 1.625;
+    color: #0d0d0d;
+    background: #ffffff;
     position: relative;
+    overflow-wrap: break-word;
+    letter-spacing: 0;
 }
 
 .contentEditable:focus {
@@ -52,12 +56,44 @@
 
 .placeholder {
     position: absolute;
-    top: 16px;
-    left: 16px;
-    color: hsl(var(--muted-foreground));
+    top: 32px;
+    left: 32px;
+    width: calc(100% - 48px);
+    color: #8f8f8f;
     pointer-events: none;
-    font-size: 14px;
-    opacity: 0.6;
+    font-size: 16px;
+    line-height: 1.625;
+    opacity: 0.72;
+}
+
+@media (max-width: 768px) {
+    .contentEditable {
+        padding: 20px 16px 64px;
+    }
+
+    .placeholder {
+        top: 20px;
+        left: 16px;
+        width: calc(100% - 32px);
+    }
+}
+
+:global(:root[data-color-mode="dark"]) .editorContainer,
+:global(:root[data-color-mode="dark"]) .editorInner,
+:global(:root[data-color-mode="dark"]) .contentEditable {
+    background: #212121;
+}
+
+:global(:root[data-color-mode="dark"]) .editorContainer {
+    border-color: #3a3a3a;
+}
+
+:global(:root[data-color-mode="dark"]) .contentEditable {
+    color: #ececec;
+}
+
+:global(:root[data-color-mode="dark"]) .placeholder {
+    color: #9b9b9b;
 }
 
 /* Стили для контента редактора */

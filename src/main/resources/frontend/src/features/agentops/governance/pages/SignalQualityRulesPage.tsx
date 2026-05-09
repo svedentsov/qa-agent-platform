@@ -22,6 +22,7 @@ import {
   useSignalQualityRules,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
+import { withChangedBy, withCreatedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type RulesTab = 'rules' | 'groups' | 'profiles' | 'history';
@@ -193,7 +194,7 @@ const buildPayload = (form: RuleFormState): SignalQualityRulePayload => {
       .map((item) => item.trim())
       .filter(Boolean),
     enabled: form.enabled,
-    changedBy: 'frontend',
+    ...withChangedBy({}),
   };
 };
 
@@ -264,7 +265,7 @@ export const SignalQualityRulesPage: React.FC = () => {
     mutationFn: (payload: { rule: SignalQualityRuleResponse; enabled: boolean }) =>
       agentOpsGovernanceApi.updateSignalQualityRuleEnabled(payload.rule.id, {
         enabled: payload.enabled,
-        changedBy: 'frontend',
+        ...withChangedBy({}),
       }),
     onSuccess: () => {
       toast.success('Статус правила обновлен');
@@ -275,10 +276,9 @@ export const SignalQualityRulesPage: React.FC = () => {
 
   const runCheckMutation = useMutation({
     mutationFn: () =>
-      agentOpsGovernanceApi.runSignalQualityCheck(runId.trim(), {
+      agentOpsGovernanceApi.runSignalQualityCheck(runId.trim(), withCreatedBy({
         profileCode: filterValue(profileCode),
-        createdBy: 'frontend',
-      }),
+      })),
     onSuccess: (response) => {
       setLatestCheck(response);
       toast.success('Проверка завершена');

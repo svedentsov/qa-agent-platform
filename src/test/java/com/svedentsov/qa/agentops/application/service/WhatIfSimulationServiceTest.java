@@ -92,7 +92,8 @@ class WhatIfSimulationServiceTest {
                 new ScoringSettingsResolver(jsonService),
                 derivationService,
                 jsonService,
-                auditService
+                auditService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("system"))
         );
     }
 

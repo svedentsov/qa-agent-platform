@@ -1,43 +1,71 @@
 .codeBlockWrapper {
     position: relative;
-    border-radius: var(--radius);
+    width: 100%;
+    max-width: 100%;
+    margin: 1rem 0 0.25rem;
     overflow: hidden;
-    background-color: hsl(var(--secondary));
-    margin: 1rem 0;
-    border: 1px solid hsl(var(--border-subtle));
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    color: var(--chatgpt-fg-default, hsl(var(--foreground)));
+    background-color: var(--chatgpt-bg-soft, #f9f9f9);
+    border: 1px solid var(--chatgpt-border-subtle, rgb(13 13 13 / 0.05));
+    border-radius: 24px;
+    box-shadow: none;
 }
 
 .codeHeader {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 0.5rem 0.75rem;
-    background-color: hsl(var(--muted));
-    color: hsl(var(--muted-foreground));
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-xs);
-    border-bottom: 1px solid hsl(var(--border));
+    justify-content: space-between;
+    height: var(--chatgpt-code-header-height, 48px);
+    padding: 0 1.25rem;
+    color: var(--chatgpt-fg-default, hsl(var(--foreground)));
+    background: transparent;
+    border-bottom: 0;
+    font-family: var(--chatgpt-font-sans, var(--font-family-sans));
+    font-size: 0.875rem;
+    line-height: 1.25rem;
 }
 
 .headerLeft {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
     min-width: 0;
+    gap: 0.625rem;
+    font-weight: 600;
+}
+
+.codeGlyph {
+    flex: 0 0 auto;
+    color: currentColor;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.languageLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .filePath {
-    display: flex;
+    display: inline-flex;
     align-items: center;
+    min-width: 0;
+    max-width: min(32vw, 360px);
     gap: 0.375rem;
-    font-family: var(--font-family-mono);
-    color: hsl(var(--foreground));
-    background-color: hsl(var(--background));
-    padding: 0.1rem 0.5rem;
-    border-radius: var(--radius);
-    border: 1px solid hsl(var(--border-subtle));
+    padding: 0;
+    overflow: hidden;
+    color: var(--chatgpt-fg-muted, hsl(var(--muted-foreground)));
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    font-family: var(--chatgpt-font-mono, var(--font-family-mono));
+    font-size: 0.8125rem;
+    font-weight: 500;
     white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.filePath span {
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -45,32 +73,42 @@
 .btnCopy {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    font-size: var(--font-size-xs);
-    font-family: var(--font-family-sans);
-    padding: 0.25rem 0.5rem;
-    opacity: 0.7;
-    transition: opacity 0.2s, background-color 0.2s;
-    background-color: transparent;
-    border: none;
-    color: hsl(var(--muted-foreground));
-    border-radius: var(--radius);
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--chatgpt-code-icon, hsl(var(--foreground)));
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
     cursor: pointer;
+    opacity: 0.9;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 
 .btnCopy:hover {
     opacity: 1;
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+    background-color: var(--chatgpt-bg-inline-code, hsl(var(--muted)));
+}
+
+.btnCopy:focus-visible {
+    outline: 2px solid var(--chatgpt-accent, hsl(var(--ring)));
+    outline-offset: 2px;
 }
 
 .syntaxHighlighter {
     margin: 0 !important;
-    padding: 1rem !important;
-    border-radius: 0 !important;
-    font-family: var(--font-family-mono) !important;
-    font-size: var(--font-size-sm) !important;
-    white-space: pre-wrap !important;
-    word-break: break-all !important;
+    padding: 0.75rem 1.25rem 1rem !important;
+    overflow-x: auto !important;
+    color: var(--chatgpt-fg-default, hsl(var(--foreground))) !important;
     background-color: transparent !important;
+    border-radius: 0 !important;
+    font-family: var(--chatgpt-font-mono, var(--font-family-mono)) !important;
+    font-size: 0.875em !important;
+    line-height: 1.5 !important;
+    white-space: pre !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+    tab-size: 4;
 }

@@ -20,6 +20,7 @@ import {
   SignalCoverageMatrixRowDto,
   SignalCoverageSelectedGapDto,
 } from '../types';
+import { getCurrentActor } from '../utils/currentActor';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
@@ -254,7 +255,7 @@ const ReviewerInputForm: React.FC<{ gap: SignalCoverageSelectedGapDto }> = ({ ga
   const [runId, setRunId] = useState(gap.relatedRuns[0]?.runId ?? '');
   const [decision, setDecision] = useState<ReviewerInputRequest['decision']>('accepted');
   const [score, setScore] = useState('1');
-  const [reviewerId, setReviewerId] = useState('agentops-reviewer');
+  const [reviewerId, setReviewerId] = useState(() => getCurrentActor() ?? '');
   const [comment, setComment] = useState('');
   const mutation = useRecordReviewerInput();
 

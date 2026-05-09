@@ -1,6 +1,8 @@
 package com.svedentsov.qa.tms.agent.api.controller;
 
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.shared.exception.NotFoundException;
+import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,8 +23,8 @@ public class AgentExceptionHandler {
     /**
      * Обрабатывает ошибки отсутствия сущности.
      */
-    @ExceptionHandler(NoSuchElementException.class)
-    public Mono<ResponseEntity<AgentResult>> handleNotFound(NoSuchElementException e) {
+    @ExceptionHandler({NoSuchElementException.class, NotFoundException.class, ResourceNotFoundException.class})
+    public Mono<ResponseEntity<AgentResult>> handleNotFound(Exception e) {
         log.warn("Entity not found: {}", e.getMessage());
         return Mono.just(ResponseEntity
                 .status(HttpStatus.NOT_FOUND)

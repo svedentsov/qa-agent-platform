@@ -10,6 +10,7 @@ import {
   SignalDomainUsageMatrixQuery,
   SignalDomainUsageStatus,
 } from '../types';
+import { withChangedBy } from '../utils/currentActor';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const STATUS_OPTIONS: SignalDomainUsageStatus[] = [
@@ -120,13 +121,12 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
     if (!selectedCell) {
       return;
     }
-    mutation.mutate({
+    mutation.mutate(withChangedBy({
       signalCode: selectedCell.signalCode,
       domainCode: selectedCell.domainCode,
       usageStatus: draftStatus,
       overrideReason: overrideReason.trim() || undefined,
-      changedBy: 'agentops-ui',
-    }, {
+    }), {
       onSuccess: () => {
         toast.success('Статус ячейки сохранен');
         setSelectedCell(null);

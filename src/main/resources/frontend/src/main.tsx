@@ -7,6 +7,7 @@ import { Toaster } from 'react-hot-toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
+import { AgentDraftTestbenchPage } from './features/agents/testbench';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -117,6 +118,10 @@ const PageRouter = () => {
     if (pathname === '/agentops') {
         navigate('/agentops/observability');
         return null;
+    }
+
+    if (pathname === '/agents/test-case-draft-generator/testbench') {
+        return <AgentDraftTestbenchPage />;
     }
 
     // Редактор страниц Базы знаний

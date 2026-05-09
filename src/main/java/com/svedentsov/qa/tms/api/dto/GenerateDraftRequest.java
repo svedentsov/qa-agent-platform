@@ -8,6 +8,7 @@ public record GenerateDraftRequest(
         String assignedTo,
         List<String> testTypes,
         Integer count,
-        String priority
+        String priority,
+        String additionalContext
 ) {
 }
