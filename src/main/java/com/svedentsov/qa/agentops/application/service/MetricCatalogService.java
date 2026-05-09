@@ -65,6 +65,9 @@ public class MetricCatalogService {
     private static final int MAX_PAGE_SIZE = 10_000;
     private static final TypeReference<List<Map<String, Object>>> EXAMPLES_TYPE = new TypeReference<>() {
     };
+    private static final List<String> SEED_EXAMPLE_MARKERS = List.of(
+            "sample evaluation request for"
+    );
     private static final Set<String> ALLOWED_DIRECTIONS = Set.of("higher_is_better", "lower_is_better");
     private static final Set<String> ALLOWED_METRIC_STATUSES = Set.of("draft", "active", "deprecated", "archived");
 
@@ -82,6 +85,7 @@ public class MetricCatalogService {
     private final AgentOpsEvaluationModelMetricRuleRepository metricRuleRepository;
     private final AgentOpsEvaluationModelVersionRepository modelVersionRepository;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
 
     public Flux<MetricGroupResponse> getGroups() {
@@ -173,44 +177,46 @@ public class MetricCatalogService {
         validateRequired(request);
         validateMetricRules(request);
         String code = normalizeCode(request.code());
-        return ensureMetricCodeAvailable(code, null)
-                .then(resolveGroupId(request).map(groupId -> applyRequest(AgentOpsMetricDefinition.builder()
-                        .code(code)
-                        .active(true)
-                        .build(), request, groupId)))
-                .flatMap(metricDefinitionRepository::save)
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "metric_definition",
-                                saved.getId(),
-                                "create",
-                                request.changedBy(),
-                                Map.of("code", saved.getCode())
-                        )
-                        .then(mapMetricMono(saved)));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureMetricCodeAvailable(code, null)
+                        .then(resolveGroupId(request).map(groupId -> applyRequest(AgentOpsMetricDefinition.builder()
+                                .code(code)
+                                .active(true)
+                                .build(), request, groupId, actor)))
+                        .flatMap(metricDefinitionRepository::save)
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "metric_definition",
+                                        saved.getId(),
+                                        "create",
+                                        actor,
+                                        Map.of("code", saved.getCode())
+                                )
+                                .then(mapMetricMono(saved))));
     }
 
     public Mono<MetricDefinitionResponse> updateMetric(UUID metricId, MetricDefinitionUpsertRequest request) {
         validateRequired(request);
         validateMetricRules(request);
         String code = normalizeCode(request.code());
-        return ensureMetricCodeAvailable(code, metricId)
-                .then(metricDefinitionRepository.findById(metricId))
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
-                .zipWith(resolveGroupId(request))
-                .flatMap(tuple -> {
-                    AgentOpsMetricDefinition metric = applyRequest(tuple.getT1(), request, tuple.getT2());
-                    return metricDefinitionRepository.save(metric);
-                })
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "metric_definition",
-                                saved.getId(),
-                                "update",
-                                request.changedBy(),
-                                Map.of("code", saved.getCode())
-                        )
-                        .then(mapMetricMono(saved)));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureMetricCodeAvailable(code, metricId)
+                        .then(metricDefinitionRepository.findById(metricId))
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
+                        .zipWith(resolveGroupId(request))
+                        .flatMap(tuple -> {
+                            AgentOpsMetricDefinition metric = applyRequest(tuple.getT1(), request, tuple.getT2(), actor);
+                            return metricDefinitionRepository.save(metric);
+                        })
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "metric_definition",
+                                        saved.getId(),
+                                        "update",
+                                        actor,
+                                        Map.of("code", saved.getCode())
+                                )
+                                .then(mapMetricMono(saved))));
     }
 
     public Mono<MetricDefinitionResponse> updateMetricStatus(UUID metricId, MetricStatusUpdateRequest request) {
@@ -221,23 +227,24 @@ public class MetricCatalogService {
         if (!ALLOWED_METRIC_STATUSES.contains(status)) {
             return Mono.error(new IllegalArgumentException("Unsupported metric status: " + request.status()));
         }
-        return metricDefinitionRepository.findById(metricId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
-                .flatMap(metric -> {
-                    metric.setStatus(status);
-                    metric.setActive(!"archived".equals(status));
-                    metric.setChangedBy(defaultUser(request.changedBy()));
-                    return metricDefinitionRepository.save(metric);
-                })
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "metric_definition",
-                                saved.getId(),
-                                "status_update",
-                                request.changedBy(),
-                                Map.of("status", status)
-                        )
-                        .then(mapMetricMono(saved)));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> metricDefinitionRepository.findById(metricId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
+                        .flatMap(metric -> {
+                            metric.setStatus(status);
+                            metric.setActive(!"archived".equals(status));
+                            metric.setChangedBy(actor);
+                            return metricDefinitionRepository.save(metric);
+                        })
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "metric_definition",
+                                        saved.getId(),
+                                        "status_update",
+                                        actor,
+                                        Map.of("status", status)
+                                )
+                                .then(mapMetricMono(saved))));
     }
 
     public Mono<MetricCatalogResponse> searchMetrics(
@@ -382,33 +389,35 @@ public class MetricCatalogService {
         if (request == null) {
             return Mono.error(new IllegalArgumentException("Metric detail payload is required"));
         }
-        return metricDefinitionRepository.findById(metricId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
-                .flatMap(existing -> {
-                    Map<String, Object> before = snapshotMetric(existing);
-                    Mono<AgentOpsMetricDefinition> savedMono;
-                    if (request.metric() == null) {
-                        savedMono = Mono.just(existing);
-                    } else {
-                        validateRequired(request.metric());
-                        validateMetricRules(request.metric());
-                        String code = normalizeCode(request.metric().code());
-                        savedMono = ensureMetricCodeAvailable(code, metricId)
-                                .then(resolveGroupId(request.metric()))
-                                .map(groupId -> applyRequest(existing, request.metric(), groupId))
-                                .flatMap(metricDefinitionRepository::save);
-                    }
-                    return savedMono.flatMap(saved -> replaceNestedMetricData(saved, request)
-                            .then(auditService.record(
-                                    null,
-                                    "metric_definition",
-                                    saved.getId(),
-                                    "detail_update",
-                                    defaultUser(request.changedBy() != null ? request.changedBy() : request.metric() == null ? null : request.metric().changedBy()),
-                                    buildDetailAudit(before, saved, request)
-                            ))
-                            .then(getMetricDetail(saved.getId())));
-                });
+        String requestedActor = request.changedBy() != null ? request.changedBy() : request.metric() == null ? null : request.metric().changedBy();
+        return actorResolver.resolve(requestedActor)
+                .flatMap(actor -> metricDefinitionRepository.findById(metricId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
+                        .flatMap(existing -> {
+                            Map<String, Object> before = snapshotMetric(existing);
+                            Mono<AgentOpsMetricDefinition> savedMono;
+                            if (request.metric() == null) {
+                                savedMono = Mono.just(existing);
+                            } else {
+                                validateRequired(request.metric());
+                                validateMetricRules(request.metric());
+                                String code = normalizeCode(request.metric().code());
+                                savedMono = ensureMetricCodeAvailable(code, metricId)
+                                        .then(resolveGroupId(request.metric()))
+                                        .map(groupId -> applyRequest(existing, request.metric(), groupId, actor))
+                                        .flatMap(metricDefinitionRepository::save);
+                            }
+                            return savedMono.flatMap(saved -> replaceNestedMetricData(saved, request)
+                                    .then(auditService.record(
+                                            null,
+                                            "metric_definition",
+                                            saved.getId(),
+                                            "detail_update",
+                                            actor,
+                                            buildDetailAudit(before, saved, request)
+                                    ))
+                                    .then(getMetricDetail(saved.getId())));
+                        }));
     }
 
     public Flux<AgentOpsAuditEventResponse> getMetricHistory(UUID metricId, int limit) {
@@ -685,7 +694,8 @@ public class MetricCatalogService {
     private AgentOpsMetricDefinition applyRequest(
             AgentOpsMetricDefinition metric,
             MetricDefinitionUpsertRequest request,
-            UUID groupId
+            UUID groupId,
+            String changedBy
     ) {
         metric.setCode(normalizeCode(request.code()));
         metric.setName(request.name().trim());
@@ -715,7 +725,7 @@ public class MetricCatalogService {
         metric.setProfiles(jsonService.toJson(request.profiles() == null ? List.of() : request.profiles()));
         metric.setExamples(jsonService.toJson(request.examples() == null ? List.of() : request.examples()));
         metric.setSourceConfidence(request.sourceConfidence());
-        metric.setChangedBy(defaultUser(request.changedBy()));
+        metric.setChangedBy(changedBy);
         metric.setActive(request.active() == null ? !"archived".equals(metric.getStatus()) : request.active());
         return metric;
     }
@@ -739,10 +749,6 @@ public class MetricCatalogService {
 
     private String defaultString(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private String defaultUser(String value) {
-        return value == null || value.isBlank() ? "system" : value.trim();
     }
 
     private MetricCatalogResponse.FacetsDto buildFacets(List<AgentOpsMetricDefinition> metrics) {
@@ -914,7 +920,19 @@ public class MetricCatalogService {
     }
 
     private List<Map<String, Object>> metricExamples(AgentOpsMetricDefinition metric) {
-        return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of());
+        return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of()).stream()
+                .filter(example -> !isSeedPlaceholderExample(example))
+                .toList();
+    }
+
+    private boolean isSeedPlaceholderExample(Map<String, Object> example) {
+        if (example == null || example.isEmpty()) {
+            return false;
+        }
+        return example.values().stream()
+                .filter(Objects::nonNull)
+                .map(value -> value.toString().toLowerCase(Locale.ROOT))
+                .anyMatch(text -> SEED_EXAMPLE_MARKERS.stream().anyMatch(text::contains));
     }
 
     private List<MetricDetailResponse.MetricScenarioDto> mapScenarios(

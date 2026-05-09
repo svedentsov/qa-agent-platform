@@ -51,7 +51,6 @@ import java.util.stream.Collectors;
 public class DraftGenerationRunService {
 
     private static final String AGENT_NAME = "test-case-draft-generator";
-    private static final String RAW_RESPONSE_FALLBACK = "Сырой ответ модели не сохраняется текущим навыком генерации черновиков. Структурированный результат восстановлен из сохраненных черновиков тест-кейсов.";
 
     private final DraftGenerationRunRepository runRepository;
     private final RequirementRepository requirementRepository;
@@ -218,13 +217,21 @@ public class DraftGenerationRunService {
                     Map<String, Object> extractedJson = buildExtractedJson(draftItems, traceabilityLinks, requirements);
                     MetricsDto metrics = buildMetrics(testCases, run.getStartedAt(), OffsetDateTime.now());
                     Map<String, Object> summary = buildSummary(draftItems, requirements, qualityReport.checks());
+                    String rawAuditSnapshot = buildRawAuditSnapshot(
+                            run,
+                            requirements,
+                            extractedJson,
+                            metrics,
+                            qualityReport.verdict(),
+                            summary
+                    );
 
                     run.setStatus(RunStatus.COMPLETED);
                     run.setVerdict(RunVerdict.valueOf(qualityReport.verdict()));
                     run.setProgress(100);
                     run.setCurrentStage("FINALIZE");
                     run.setCompletedAt(OffsetDateTime.now());
-                    run.setRawLlmResponse(RAW_RESPONSE_FALLBACK);
+                    run.setRawLlmResponse(rawAuditSnapshot);
                     run.setExtractedJson(toJson(extractedJson));
                     run.setQualityReportJson(toJson(qualityReport.checks()));
                     run.setMetricsJson(toJson(metrics));
@@ -373,6 +380,64 @@ public class DraftGenerationRunService {
         );
     }
 
+    private String buildRawAuditSnapshot(
+            DraftGenerationRun run,
+            List<Requirement> requirements,
+            Map<String, Object> extractedJson,
+            MetricsDto metrics,
+            String verdict,
+            Map<String, Object> summary
+    ) {
+        StringBuilder snapshot = new StringBuilder();
+        snapshot.append("Audit snapshot прогона генерации черновиков тест-кейсов\n");
+        snapshot.append("Настоящий сырой ответ LLM текущим skill не сохраняется в доменной модели. ");
+        snapshot.append("Ниже зафиксирован проверяемый снимок результата, построенный из сохраненных данных прогона.\n\n");
+        snapshot.append("Run ID: ").append(run.getId()).append('\n');
+        snapshot.append("Agent: ").append(run.getAgentName()).append('\n');
+        snapshot.append("Project ID: ").append(run.getProjectId()).append('\n');
+        snapshot.append("Started at: ").append(run.getStartedAt()).append('\n');
+        snapshot.append("Created by: ").append(run.getCreatedBy()).append("\n\n");
+
+        snapshot.append("Настройки генерации:\n");
+        snapshot.append(prettyJson(parseMap(run.getSettingsJson()))).append("\n\n");
+
+        if (hasText(run.getAdditionalContext())) {
+            snapshot.append("Дополнительный контекст:\n");
+            snapshot.append(run.getAdditionalContext()).append("\n\n");
+        }
+
+        snapshot.append("Скомпилированный источник:\n");
+        snapshot.append(hasText(run.getCompiledSource()) ? run.getCompiledSource() : "Источник не сохранен.").append("\n\n");
+
+        snapshot.append("Выбранные требования:\n");
+        for (int i = 0; i < requirements.size(); i++) {
+            Requirement requirement = requirements.get(i);
+            snapshot.append(i + 1)
+                    .append(". ")
+                    .append(requirement.getId())
+                    .append(" | ")
+                    .append(safe(requirement.getTitle()))
+                    .append(" | ")
+                    .append(requirement.getPriority())
+                    .append('\n');
+            if (hasText(requirement.getDescription())) {
+                snapshot.append("   ").append(requirement.getDescription()).append('\n');
+            }
+        }
+
+        snapshot.append("\nИзвлеченный JSON:\n");
+        snapshot.append(prettyJson(extractedJson)).append("\n\n");
+
+        snapshot.append("Метрики:\n");
+        snapshot.append(prettyJson(metrics)).append("\n\n");
+
+        snapshot.append("Сводка:\n");
+        snapshot.append(prettyJson(summary)).append("\n\n");
+
+        snapshot.append("Итоговый вердикт: ").append(verdict);
+        return snapshot.toString();
+    }
+
     private MetricsDto buildMetrics(List<TestCase> testCases, OffsetDateTime startedAt, OffsetDateTime completedAt) {
         long inputTokens = testCases.stream().map(TestCase::getInputTokens).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
         long outputTokens = testCases.stream().map(TestCase::getOutputTokens).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
@@ -507,6 +572,14 @@ public class DraftGenerationRunService {
             return Json.of(objectMapper.writeValueAsBytes(value));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Не удалось сериализовать значение JSON", e);
+        }
+    }
+
+    private String prettyJson(Object value) {
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            return String.valueOf(value);
         }
     }
 

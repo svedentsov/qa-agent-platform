@@ -139,7 +139,7 @@ export const MetricLibraryWorkspace: React.FC<MetricLibraryWorkspaceProps> = ({
   return (
     <div className={styles.layout}>
       <div className={styles.mainColumn}>
-        <SectionPanel title="Шаблоны метрик" subtitle="Готовые наборы весов и порогов для разных типов AI-агентов.">
+        <SectionPanel title="Шаблоны метрик" subtitle="Готовые наборы весов и порогов для разных типов ИИ-агентов.">
           <div className={styles.templateGrid}>
             {templates.map((template) => (
               <button

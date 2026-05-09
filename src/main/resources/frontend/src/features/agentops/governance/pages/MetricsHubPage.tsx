@@ -57,7 +57,7 @@ export const MetricsHubPage: React.FC = () => {
   return (
     <AgentOpsGovernanceTemplate
       title="Центр метрик"
-      subtitle="Единый центр метрик оценки, жестких правил, вкладов и рекомендаций по AI-агентам."
+      subtitle="Единый центр метрик оценки, жестких правил, вкладов и рекомендаций по ИИ-агентам."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
         <label className={styles.filterControl}>

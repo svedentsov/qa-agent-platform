@@ -8,8 +8,10 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock3,
+  Copy,
   ExternalLink,
   FileText,
+  GitCompare,
   HelpCircle,
   Loader2,
   Play,
@@ -44,6 +46,8 @@ const AGENT_NAME = 'test-case-draft-generator';
 const TEST_TYPES: DraftTestType[] = ['POSITIVE', 'NEGATIVE', 'EDGE_CASE'];
 const PRIORITIES: DraftPriority[] = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 const HISTORY_LIMIT = 8;
+const INITIAL_REQUIREMENTS_LIMIT = 6;
+const INITIAL_DRAFTS_LIMIT = 5;
 
 const typeLabels: Record<string, string> = {
   POSITIVE: 'Позитивный',
@@ -57,19 +61,19 @@ const priorityLabels: Record<string, string> = {
   MEDIUM: 'Средний',
   LOW: 'Низкий',
   CRITICAL: 'Критический',
-  OPTIONAL: 'Необязательный',
+  OPTIONAL: 'Опциональный',
 };
 
 const verdictLabels: Record<string, string> = {
-  PASS: 'Пройдено',
-  WARNING: 'Предупреждение',
-  FAIL: 'Ошибка',
+  PASS: 'ПРОЙДЕН',
+  WARNING: 'ПРЕДУПРЕЖДЕНИЕ',
+  FAIL: 'ПРОВАЛЕН',
 };
 
 const qualityStatusLabels: Record<string, string> = {
-  PASS: 'Пройдено',
-  WARNING: 'Предупреждение',
-  FAIL: 'Ошибка',
+  PASS: 'ПРОЙДЕНО',
+  WARNING: 'ВНИМАНИЕ',
+  FAIL: 'ОШИБКА',
 };
 
 const statusLabels: Record<string, string> = {
@@ -185,7 +189,7 @@ function buildCompiledPreview(requirements: RequirementDto[]): string {
     .map((requirement, index) => {
       const title = requirement.title || 'Без названия';
       const description = requirement.description || 'Описание отсутствует.';
-      return `${index + 1}  ${title}\n   ${description}`;
+      return `${index + 1}  ${requirementCode(index)}: ${title}\n   ${description}`;
     })
     .join('\n\n');
 }
@@ -214,7 +218,7 @@ function getRunTitle(run?: DraftGenerationRunResponse): string {
   if (!run) {
     return 'Прогон не выбран';
   }
-  return `Прогон: ${run.runId.slice(0, 8)}`;
+  return `Прогон: ${run.runId.slice(0, 13)}`;
 }
 
 function getProgress(run?: DraftGenerationRunResponse, eventProgress?: number): number {
@@ -223,7 +227,7 @@ function getProgress(run?: DraftGenerationRunResponse, eventProgress?: number): 
 
 function verdictDescription(verdict?: string): string {
   if (verdict === 'PASS') {
-    return 'Качество ответа удовлетворяет обязательным критериям.';
+    return 'Качество ответа удовлетворяет всем обязательным критериям.';
   }
   if (verdict === 'WARNING') {
     return 'Обязательные критерии пройдены, но есть предупреждения для ревью.';
@@ -232,6 +236,17 @@ function verdictDescription(verdict?: string): string {
     return 'Есть блокирующие проблемы, требуется повторная генерация или корректировка входных данных.';
   }
   return 'Вердикт появится после проверок качества.';
+}
+
+function localizeMessage(message?: string): string | undefined {
+  if (!message) {
+    return undefined;
+  }
+  const messages: Record<string, string> = {
+    'LLM unavailable': 'Модель недоступна',
+    'Unknown error': 'Неизвестная ошибка',
+  };
+  return messages[message] || message;
 }
 
 function metricCards(run?: DraftGenerationRunResponse) {
@@ -245,6 +260,23 @@ function metricCards(run?: DraftGenerationRunResponse) {
     { label: 'Сгенерировано', value: numberFormatter.format(metrics?.generated ?? 0) },
     { label: 'Отфильтровано', value: numberFormatter.format(metrics?.filtered ?? 0) },
   ];
+}
+
+async function copyText(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(`${label} скопирован`);
+  } catch {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    copied ? toast.success(`${label} скопирован`) : toast.error('Не удалось скопировать');
+  }
 }
 
 function EmptyState({ text }: { text: string }) {
@@ -274,62 +306,77 @@ function TypeBadge({ type }: { type: string }) {
 
 function DraftsTable({
   drafts,
+  visibleCount,
   openingDraftId,
   onOpenDraft,
+  onShowMore,
 }: {
   drafts: DraftItemResultDto[];
+  visibleCount: number;
   openingDraftId: string | null;
   onOpenDraft: (id: string) => void;
+  onShowMore: () => void;
 }) {
   if (drafts.length === 0) {
     return <EmptyState text="Черновики появятся после завершения прогона." />;
   }
 
+  const visibleDrafts = drafts.slice(0, visibleCount);
+  const hiddenCount = Math.max(0, drafts.length - visibleDrafts.length);
+
   return (
-    <div className={styles.tableShell}>
-      <table className={styles.draftsTable}>
-        <thead>
-          <tr>
-            <th>Название</th>
-            <th>Описание</th>
-            <th>Тип</th>
-            <th>Приоритет</th>
-            <th>ID тест-кейса</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {drafts.slice(0, 8).map((draft, index) => (
-            <tr key={draft.id || draft.testCaseId || index}>
-              <td>
-                <span className={styles.rowIndex}>{index + 1}</span>
-                {draft.title || 'Без названия'}
-              </td>
-              <td>{draft.description || 'Описание отсутствует'}</td>
-              <td>
-                <TypeBadge type={draft.type} />
-              </td>
-              <td>
-                <PriorityBadge priority={draft.priority} />
-              </td>
-              <td className={styles.monoCell}>{draft.id || draft.testCaseId}</td>
-              <td>
-                {draft.testCaseId && (
-                  <button
-                    className={styles.iconButton}
-                    onClick={() => onOpenDraft(draft.testCaseId as string)}
-                    disabled={openingDraftId === draft.testCaseId}
-                    title="Открыть черновик"
-                  >
-                    {openingDraftId === draft.testCaseId ? <Loader2 size={15} className={styles.spinner} /> : <ExternalLink size={15} />}
-                  </button>
-                )}
-              </td>
+    <>
+      <div className={styles.tableShell}>
+        <table className={styles.draftsTable}>
+          <thead>
+            <tr>
+              <th>Название</th>
+              <th>Описание</th>
+              <th>Тип</th>
+              <th>Приоритет</th>
+              <th>testCaseId</th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {visibleDrafts.map((draft, index) => (
+              <tr key={draft.id || draft.testCaseId || index}>
+                <td>
+                  <span className={styles.rowIndex}>{index + 1}</span>
+                  {draft.title || 'Без названия'}
+                </td>
+                <td>{draft.description || 'Описание отсутствует'}</td>
+                <td>
+                  <TypeBadge type={draft.type} />
+                </td>
+                <td>
+                  <PriorityBadge priority={draft.priority} />
+                </td>
+                <td className={styles.monoCell}>{draft.testCaseId || draft.id}</td>
+                <td>
+                  {draft.testCaseId && (
+                    <button
+                      className={styles.iconButton}
+                      onClick={() => onOpenDraft(draft.testCaseId as string)}
+                      disabled={openingDraftId === draft.testCaseId}
+                      title="Открыть черновик"
+                      type="button"
+                    >
+                      {openingDraftId === draft.testCaseId ? <Loader2 size={15} className={styles.spinner} /> : <ExternalLink size={15} />}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hiddenCount > 0 && (
+        <button className={styles.linkButton} type="button" onClick={onShowMore}>
+          Показать еще {hiddenCount} из {drafts.length}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -422,8 +469,19 @@ function TraceabilityGraph({
   drafts: DraftItemResultDto[];
   links: TraceabilityLinkResultDto[];
 }) {
-  const visibleRequirements = requirements.slice(0, 4);
-  const visibleDrafts = drafts.slice(0, 4);
+  const linkedRequirementIds = new Set(links.map((link) => link.requirementId));
+  const linkedTestCaseIds = new Set(links.map((link) => link.testCaseId));
+  const orderedRequirements = [
+    ...requirements.filter((requirement) => linkedRequirementIds.has(requirement.id)),
+    ...requirements.filter((requirement) => !linkedRequirementIds.has(requirement.id)),
+  ];
+  const orderedDrafts = [
+    ...drafts.filter((draft) => draft.testCaseId && linkedTestCaseIds.has(draft.testCaseId)),
+    ...drafts.filter((draft) => !draft.testCaseId || !linkedTestCaseIds.has(draft.testCaseId)),
+  ];
+  const visibleRequirements = orderedRequirements.slice(0, 4);
+  const visibleDrafts = orderedDrafts.slice(0, 4);
+  const requirementIndexById = new Map(requirements.map((requirement, index) => [requirement.id, index]));
 
   if (visibleRequirements.length === 0 || visibleDrafts.length === 0) {
     return <EmptyState text="Граф трассируемости появится после создания связей." />;
@@ -433,14 +491,19 @@ function TraceabilityGraph({
     <div className={styles.traceGraph}>
       <div className={styles.traceColumn}>
         <span className={styles.traceTitle}>Требования ({requirements.length})</span>
-        {visibleRequirements.map((requirement) => (
-          <div className={styles.traceNode} key={requirement.id}>{requirement.title}</div>
+        {visibleRequirements.map((requirement, index) => (
+          <div className={styles.traceNode} key={requirement.id} title={requirement.title}>
+            {requirementCode(requirementIndexById.get(requirement.id) ?? index)}
+          </div>
         ))}
       </div>
       <svg className={styles.traceLines} viewBox="0 0 160 128" preserveAspectRatio="none" aria-hidden="true">
         {links.slice(0, 8).map((link, index) => {
-          const leftIndex = Math.max(0, visibleRequirements.findIndex((item) => item.id === link.requirementId));
-          const rightIndex = Math.max(0, visibleDrafts.findIndex((item) => item.testCaseId === link.testCaseId));
+          const leftIndex = visibleRequirements.findIndex((item) => item.id === link.requirementId);
+          const rightIndex = visibleDrafts.findIndex((item) => item.testCaseId === link.testCaseId);
+          if (leftIndex < 0 || rightIndex < 0) {
+            return null;
+          }
           const y1 = 18 + leftIndex * 28;
           const y2 = 18 + rightIndex * 28;
           return <path key={`${link.requirementId}-${link.testCaseId}-${index}`} d={`M0 ${y1} C54 ${y1}, 106 ${y2}, 160 ${y2}`} />;
@@ -449,7 +512,9 @@ function TraceabilityGraph({
       <div className={styles.traceColumn}>
         <span className={styles.traceTitle}>Черновики ({drafts.length})</span>
         {visibleDrafts.map((draft) => (
-          <div className={styles.traceNode} key={draft.id}>{draft.title}</div>
+          <div className={styles.traceNode} key={draft.id} title={draft.title}>
+            {draft.testCaseId || draft.id}
+          </div>
         ))}
       </div>
     </div>
@@ -471,6 +536,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'raw' | 'json' | 'drafts'>('json');
   const [openingDraftId, setOpeningDraftId] = useState<string | null>(null);
+  const [visibleRequirementCount, setVisibleRequirementCount] = useState(INITIAL_REQUIREMENTS_LIMIT);
+  const [visibleDraftCount, setVisibleDraftCount] = useState(INITIAL_DRAFTS_LIMIT);
 
   const projectsQuery = useQuery({
     queryKey: ['testCaseProjects'],
@@ -489,7 +556,16 @@ export const AgentDraftTestbenchPage: React.FC = () => {
   useEffect(() => {
     setSelectedRequirementIds([]);
     setActiveRunId(null);
+    setVisibleRequirementCount(INITIAL_REQUIREMENTS_LIMIT);
   }, [selectedProjectId]);
+
+  useEffect(() => {
+    setVisibleRequirementCount(INITIAL_REQUIREMENTS_LIMIT);
+  }, [requirementSearch]);
+
+  useEffect(() => {
+    setVisibleDraftCount(INITIAL_DRAFTS_LIMIT);
+  }, [activeRunId]);
 
   const requirementsQuery = useQuery({
     queryKey: ['requirements', selectedProjectId],
@@ -517,6 +593,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
   const progress = getProgress(activeRun, runQuery.progressEvent?.progress);
   const currentStage = runQuery.progressEvent?.stage || activeRun?.currentStage || 'QUEUED';
   const currentStageLabel = stageLabels[currentStage] || currentStage;
+  const progressMessage = localizeMessage(runQuery.progressEvent?.message);
+  const runError = localizeMessage(activeRun?.errorMessage || (runQuery.error instanceof Error ? runQuery.error.message : undefined));
 
   const requirements = requirementsQuery.data ?? [];
   const filteredRequirements = useMemo(() => {
@@ -529,6 +607,9 @@ export const AgentDraftTestbenchPage: React.FC = () => {
       return text.includes(term);
     });
   }, [requirementSearch, requirements]);
+
+  const visibleRequirements = filteredRequirements.slice(0, visibleRequirementCount);
+  const hiddenRequirements = Math.max(0, filteredRequirements.length - visibleRequirements.length);
 
   const selectedRequirements = useMemo(
     () => requirements.filter((requirement) => selectedRequirementIds.includes(requirement.id)),
@@ -548,7 +629,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
   const drafts = result?.draftItems ?? [];
   const qualityChecks = result?.qualityChecks ?? [];
   const traceabilityLinks = result?.traceabilityLinks ?? [];
-  const rawResponse = result?.rawLlmResponse || 'Сырой ответ появится после выполнения прогона.';
+  const rawResponse = result?.rawLlmResponse || (runError ? `Ошибка выполнения прогона:\n${runError}` : 'Сырой ответ появится после выполнения прогона.');
   const extractedJson = stringifyJson(result?.extractedJson);
   const isRunActive = activeRun?.status === 'RUNNING' || activeRun?.status === 'QUEUED';
 
@@ -571,8 +652,6 @@ export const AgentDraftTestbenchPage: React.FC = () => {
     onError: (error: Error) => toast.error(`Не удалось запустить прогон: ${error.message}`),
   });
 
-  const canRun = !!selectedProjectId && selectedRequirementIds.length > 0 && testTypes.length > 0 && !createRunMutation.isPending;
-
   const retryMutation = useMutation({
     mutationFn: (runId: string) => retryDraftGenerationRun(runId),
     onSuccess: (run) => {
@@ -589,6 +668,9 @@ export const AgentDraftTestbenchPage: React.FC = () => {
     onError: (error: Error) => toast.error(`Не удалось сравнить прогоны: ${error.message}`),
   });
 
+  const canRun = !!selectedProjectId && selectedRequirementIds.length > 0 && testTypes.length > 0 && !createRunMutation.isPending;
+  const canCompare = historyRuns.length >= 2 && !compareMutation.isPending;
+
   const toggleRequirement = (id: string) => {
     setSelectedRequirementIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
@@ -596,7 +678,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
   };
 
   const toggleAllVisibleRequirements = () => {
-    const visibleIds = filteredRequirements.map((requirement) => requirement.id);
+    const visibleIds = visibleRequirements.map((requirement) => requirement.id);
     const allVisibleSelected = visibleIds.every((id) => selectedRequirementIds.includes(id));
     setSelectedRequirementIds((current) =>
       allVisibleSelected ? current.filter((id) => !visibleIds.includes(id)) : Array.from(new Set([...current, ...visibleIds]))
@@ -640,7 +722,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
     <div className={styles.root}>
       <header className={styles.topBar}>
         <div className={styles.brandArea}>
-          <div className={styles.logoMark}>ТК</div>
+          <div className={styles.logoMark}>АИ</div>
           <div>
             <div className={styles.brandName}>АГЕНТЫ</div>
             <div className={styles.brandSubtitle}>Платформа ИИ-агентов</div>
@@ -654,10 +736,10 @@ export const AgentDraftTestbenchPage: React.FC = () => {
           <strong>Стенд</strong>
         </nav>
         <div className={styles.topActions}>
-          <button className={styles.iconButton} title="Справка">
+          <button className={styles.iconButton} title="Справка" type="button">
             <HelpCircle size={17} />
           </button>
-          <button className={styles.iconButton} title="Уведомления">
+          <button className={styles.iconButton} title="Уведомления" type="button">
             <Bell size={17} />
           </button>
           <div className={styles.avatar}><UserCircle size={18} /></div>
@@ -693,8 +775,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               />
             </label>
 
-            <button className={styles.linkButton} onClick={toggleAllVisibleRequirements} disabled={filteredRequirements.length === 0}>
-              {filteredRequirements.every((requirement) => selectedRequirementIds.includes(requirement.id))
+            <button className={styles.linkButton} onClick={toggleAllVisibleRequirements} disabled={visibleRequirements.length === 0} type="button">
+              {visibleRequirements.every((requirement) => selectedRequirementIds.includes(requirement.id))
                 ? 'Снять выбор'
                 : 'Выбрать видимые'}
             </button>
@@ -702,7 +784,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
             <div className={styles.requirementList}>
               {requirementsQuery.isLoading && <EmptyState text="Загрузка требований..." />}
               {!requirementsQuery.isLoading && filteredRequirements.length === 0 && <EmptyState text="Требования не найдены." />}
-              {filteredRequirements.slice(0, 8).map((requirement, index) => (
+              {visibleRequirements.map((requirement, index) => (
                 <label className={styles.requirementRow} key={requirement.id}>
                   <input
                     type="checkbox"
@@ -715,11 +797,20 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                 </label>
               ))}
             </div>
+            {hiddenRequirements > 0 && (
+              <button
+                className={styles.linkButton}
+                type="button"
+                onClick={() => setVisibleRequirementCount((count) => Math.min(filteredRequirements.length, count + INITIAL_REQUIREMENTS_LIMIT))}
+              >
+                Показать больше требований ({hiddenRequirements})
+              </button>
+            )}
           </section>
 
           <section className={styles.panelSection}>
             <div className={styles.sectionHeader}>
-              <h3>Скомпилированный источник</h3>
+              <h3>Скомпилированный источник (превью)</h3>
               <span>Из {selectedRequirements.length} требований</span>
             </div>
             <pre className={styles.previewBox}>{compiledPreview}</pre>
@@ -732,7 +823,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               maxLength={1000}
               value={additionalContext}
               onChange={(event) => setAdditionalContext(event.target.value)}
-              placeholder="Фокус на веб-приложении. Роли: администратор, пользователь."
+              placeholder="Фокус на веб-приложении. Роли: Admin, User. Язык интерфейса: русский."
             />
             <div className={styles.charCount}>{additionalContext.length} / 1000</div>
           </section>
@@ -746,6 +837,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                   key={type}
                   className={`${styles.chip} ${testTypes.includes(type) ? styles.chipActive : ''}`}
                   onClick={() => toggleTestType(type)}
+                  type="button"
                 >
                   {typeLabels[type] || type}
                 </button>
@@ -769,6 +861,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                   key={item}
                   className={priority === item ? styles.segmentActive : undefined}
                   onClick={() => setPriority(item)}
+                  type="button"
                 >
                   {priorityLabels[item] || item}
                 </button>
@@ -780,6 +873,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                 className={styles.primaryButton}
                 disabled={!canRun || createRunMutation.isPending}
                 onClick={() => createRunMutation.mutate()}
+                type="button"
               >
                 {createRunMutation.isPending ? <Loader2 className={styles.spin} size={15} /> : <Play size={15} />}
                 Запустить
@@ -788,9 +882,19 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                 className={styles.secondaryButton}
                 disabled={!activeRunId || retryMutation.isPending}
                 onClick={() => activeRunId && retryMutation.mutate(activeRunId)}
+                type="button"
               >
                 <RefreshCw size={15} />
                 Повторить
+              </button>
+              <button
+                className={styles.secondaryButton}
+                disabled={!canCompare}
+                onClick={() => compareMutation.mutate()}
+                type="button"
+              >
+                <GitCompare size={15} />
+                Сравнить
               </button>
             </div>
           </section>
@@ -804,7 +908,8 @@ export const AgentDraftTestbenchPage: React.FC = () => {
                 {activeRun && <span className={`${styles.statusBadge} ${statusClass(activeRun.status)}`}>{statusLabels[activeRun.status] || activeRun.status}</span>}
               </div>
               <div className={styles.runMeta}>
-                {activeProject?.name || 'Проект не выбран'} · {currentStageLabel}
+                <span>{activeProject?.name || 'Проект не выбран'} · {currentStageLabel} · {progress}%</span>
+                {progressMessage && <span className={styles.runMessage}>{progressMessage}</span>}
               </div>
             </div>
             <div className={styles.runTiming}>
@@ -817,26 +922,47 @@ export const AgentDraftTestbenchPage: React.FC = () => {
           </div>
 
           <div className={styles.tabs}>
-            <button className={activeTab === 'raw' ? styles.tabActive : undefined} onClick={() => setActiveTab('raw')}>
+            <button className={activeTab === 'raw' ? styles.tabActive : undefined} onClick={() => setActiveTab('raw')} type="button">
               <FileText size={14} />
               Сырой ответ модели
             </button>
-            <button className={activeTab === 'json' ? styles.tabActive : undefined} onClick={() => setActiveTab('json')}>
+            <button className={activeTab === 'json' ? styles.tabActive : undefined} onClick={() => setActiveTab('json')} type="button">
               <Braces size={14} />
               Извлеченный JSON
             </button>
-            <button className={activeTab === 'drafts' ? styles.tabActive : undefined} onClick={() => setActiveTab('drafts')}>
+            <button className={activeTab === 'drafts' ? styles.tabActive : undefined} onClick={() => setActiveTab('drafts')} type="button">
               <FileText size={14} />
               Черновики
             </button>
           </div>
 
           <div className={styles.resultArea}>
+            <div className={styles.resultToolbar}>
+              <span>{activeTab === 'raw' ? 'Сырой ответ модели' : activeTab === 'json' ? 'Извлеченный JSON' : 'Черновики'}</span>
+              {activeTab === 'json' && (
+                <button className={styles.smallButton} type="button" onClick={() => copyText(extractedJson, 'JSON')}>
+                  <Copy size={14} />
+                  Копировать
+                </button>
+              )}
+            </div>
+            {runError && (
+              <div className={styles.runError}>
+                <AlertTriangle size={14} />
+                <span>{runError}</span>
+              </div>
+            )}
             {runQuery.isLoading && <EmptyState text="Загрузка прогона..." />}
             {!runQuery.isLoading && activeTab === 'raw' && <CodePanel text={rawResponse} />}
             {!runQuery.isLoading && activeTab === 'json' && <CodePanel text={extractedJson} />}
             {!runQuery.isLoading && activeTab === 'drafts' && (
-              <DraftsTable drafts={drafts} openingDraftId={openingDraftId} onOpenDraft={openDraft} />
+              <DraftsTable
+                drafts={drafts}
+                visibleCount={visibleDraftCount}
+                openingDraftId={openingDraftId}
+                onOpenDraft={openDraft}
+                onShowMore={() => setVisibleDraftCount((count) => Math.min(drafts.length, count + INITIAL_DRAFTS_LIMIT))}
+              />
             )}
           </div>
 
@@ -845,7 +971,13 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               <h3>Извлеченные черновики тест-кейсов ({drafts.length})</h3>
               {isRunActive && <span className={styles.liveHint}>обновляется</span>}
             </div>
-            <DraftsTable drafts={drafts} openingDraftId={openingDraftId} onOpenDraft={openDraft} />
+            <DraftsTable
+              drafts={drafts}
+              visibleCount={visibleDraftCount}
+              openingDraftId={openingDraftId}
+              onOpenDraft={openDraft}
+              onShowMore={() => setVisibleDraftCount((count) => Math.min(drafts.length, count + INITIAL_DRAFTS_LIMIT))}
+            />
           </div>
         </section>
 
@@ -864,8 +996,9 @@ export const AgentDraftTestbenchPage: React.FC = () => {
               <h3>История прогонов</h3>
               <button
                 className={styles.smallButton}
-                disabled={historyRuns.length < 2 || compareMutation.isPending}
+                disabled={!canCompare}
                 onClick={() => compareMutation.mutate()}
+                type="button"
               >
                 Сравнить
               </button>
@@ -878,7 +1011,7 @@ export const AgentDraftTestbenchPage: React.FC = () => {
 
           <section className={styles.panelSection}>
             <div className={styles.sectionHeader}>
-              <h3>Трейсируемость</h3>
+              <h3>Трассируемость</h3>
               <span>{traceabilityLinks.length} связей</span>
             </div>
             <TraceabilityGraph requirements={selectedRequirements.length ? selectedRequirements : requirements} drafts={drafts} links={traceabilityLinks} />

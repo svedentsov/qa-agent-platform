@@ -11,14 +11,16 @@ public class SecurityContextAccessor {
 
     private final String defaultUsername;
 
-    public SecurityContextAccessor(@Value("${app.security.identity.fallback-username:system}") String defaultUsername) {
-        this.defaultUsername = hasText(defaultUsername) ? defaultUsername.trim() : "system";
+    public SecurityContextAccessor(@Value("${app.security.identity.fallback-username:}") String defaultUsername) {
+        this.defaultUsername = hasText(defaultUsername) ? defaultUsername.trim() : null;
     }
 
     public Mono<String> getCurrentUsername() {
         return currentIdentity()
-                .map(RequestIdentity::username)
-                .defaultIfEmpty(defaultUsername);
+                .flatMap(identity -> hasText(identity.username())
+                        ? Mono.just(identity.username())
+                        : configuredDefaultUsername())
+                .switchIfEmpty(configuredDefaultUsername());
     }
 
     public Mono<List<String>> getCurrentRoles() {
@@ -44,6 +46,13 @@ public class SecurityContextAccessor {
             return Mono.just(explicitActor.trim());
         }
         return getCurrentUsername();
+    }
+
+    private Mono<String> configuredDefaultUsername() {
+        if (hasText(defaultUsername)) {
+            return Mono.just(defaultUsername);
+        }
+        return Mono.error(new IllegalStateException("Current user identity is required"));
     }
 
     private Mono<RequestIdentity> currentIdentity() {

@@ -25,14 +25,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/recommendations")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Recommendations", description = "AgentOps recommendations")
+@Tag(name = "Рекомендации AgentOps", description = "Рекомендации AgentOps")
 public class AgentOpsRecommendationController {
 
     private final AgentOpsRecommendationService recommendationService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get AgentOps recommendations")
+    @Operation(summary = "Получить рекомендации AgentOps")
     public Flux<RecommendationResponse> getRecommendations(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String agentName,
@@ -44,7 +44,7 @@ public class AgentOpsRecommendationController {
     }
 
     @PostMapping
-    @Operation(summary = "Create AgentOps recommendation")
+    @Operation(summary = "Создать рекомендацию AgentOps")
     public Mono<ResponseEntity<RecommendationResponse>> createRecommendation(@RequestBody RecommendationRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(recommendationService.createRecommendation(request))
@@ -53,7 +53,7 @@ public class AgentOpsRecommendationController {
     }
 
     @PatchMapping("/{recommendationId}/status")
-    @Operation(summary = "Update AgentOps recommendation lifecycle status")
+    @Operation(summary = "Обновить статус жизненного цикла рекомендации AgentOps")
     public Mono<ResponseEntity<RecommendationResponse>> updateStatus(
             @PathVariable UUID recommendationId,
             @RequestBody RecommendationStatusUpdateRequest request

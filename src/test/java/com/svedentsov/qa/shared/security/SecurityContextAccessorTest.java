@@ -7,7 +7,7 @@ import java.util.List;
 
 class SecurityContextAccessorTest {
 
-    private final SecurityContextAccessor accessor = new SecurityContextAccessor("system");
+    private final SecurityContextAccessor accessor = new SecurityContextAccessor("fallback-user");
 
     @Test
     void shouldReadIdentityFromReactorContext() {
@@ -32,11 +32,21 @@ class SecurityContextAccessorTest {
     @Test
     void shouldReturnNeutralFallbackWithoutRolesWhenContextIsMissing() {
         StepVerifier.create(accessor.getCurrentUsername())
-                .expectNext("system")
+                .expectNext("fallback-user")
                 .verifyComplete();
 
         StepVerifier.create(accessor.getCurrentRoles())
                 .expectNext(List.of())
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldFailUsernameResolutionWhenIdentityAndFallbackAreMissing() {
+        SecurityContextAccessor strictAccessor = new SecurityContextAccessor("");
+
+        StepVerifier.create(strictAccessor.getCurrentUsername())
+                .expectErrorMatches(error -> error instanceof IllegalStateException
+                        && error.getMessage().contains("Current user identity is required"))
+                .verify();
     }
 }

@@ -57,8 +57,7 @@ public class SignalCoverageMatrixReadRepositoryImpl implements SignalCoverageMat
                             NULLIF(aeh.output_result->>'environment', ''),
                             NULLIF(aeh.output_result->>'env', ''),
                             NULLIF(aeh.output_result#>>'{data,environment}', ''),
-                            NULLIF(aeh.output_result#>>'{metrics,environment}', ''),
-                            'prod'
+                            NULLIF(aeh.output_result#>>'{metrics,environment}', '')
                         ) AS environment,
                         COALESCE(
                             NULLIF(aeh.input_payload->>'profile', ''),
@@ -67,8 +66,7 @@ public class SignalCoverageMatrixReadRepositoryImpl implements SignalCoverageMat
                             NULLIF(aeh.output_result->>'profile', ''),
                             NULLIF(aeh.output_result->>'profileCode', ''),
                             NULLIF(aeh.output_result#>>'{data,profile}', ''),
-                            NULLIF(aeh.output_result#>>'{metrics,profile}', ''),
-                            'default'
+                            NULLIF(aeh.output_result#>>'{metrics,profile}', '')
                         ) AS profile,
                         aeh.status,
                         aeh.duration_ms,
@@ -177,8 +175,8 @@ public class SignalCoverageMatrixReadRepositoryImpl implements SignalCoverageMat
                             NULLIF(aeh.output_result->>'agentGroup', ''),
                             NULLIF(aeh.output_result->>'agent_group', '')
                         ) AS agent_group,
-                        COALESCE(NULLIF(aeh.input_payload->>'environment', ''), NULLIF(aeh.output_result->>'environment', ''), 'prod') AS environment,
-                        COALESCE(NULLIF(aeh.input_payload->>'profile', ''), NULLIF(aeh.output_result->>'profile', ''), 'default') AS profile,
+                        COALESCE(NULLIF(aeh.input_payload->>'environment', ''), NULLIF(aeh.output_result->>'environment', '')) AS environment,
+                        COALESCE(NULLIF(aeh.input_payload->>'profile', ''), NULLIF(aeh.output_result->>'profile', '')) AS profile,
                         aeh.status,
                         aeh.duration_ms,
                         aeh.started_at,

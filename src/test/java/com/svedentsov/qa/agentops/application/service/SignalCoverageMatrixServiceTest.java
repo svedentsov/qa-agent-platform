@@ -75,7 +75,7 @@ class SignalCoverageMatrixServiceTest {
                 sourceHealthService,
                 jsonService,
                 agentRegistryService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("system"))
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test"))
         );
     }
 

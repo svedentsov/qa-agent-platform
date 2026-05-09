@@ -70,6 +70,7 @@ public class RawSignalRegistryService {
     private final AgentOpsMetricGroupRepository metricGroupRepository;
     private final AgentOpsRunReadModelRepository runReadModelRepository;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
 
     public Mono<RawSignalRegistryResponse> searchSignals(
@@ -238,55 +239,58 @@ public class RawSignalRegistryService {
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> createSignal(SignalUpsertRequest request) {
         validateSignalRequest(request);
         String code = normalizeCode(request.code());
-        return ensureSignalCodeAvailable(code, null)
-                .then(sourceRepository.findById(request.sourceId()))
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal source not found: " + request.sourceId())))
-                .flatMap(source -> {
-                    AgentOpsRawSignal signal = applySignalRequest(
-                            AgentOpsRawSignal.builder()
-                                    .id(UUID.randomUUID())
-                                    .code(code)
-                                    .createdAt(now())
-                                    .updatedAt(now())
-                                    .build(),
-                            request,
-                            code
-                    );
-                    return rawSignalRepository.save(signal);
-                })
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "raw_signal",
-                                saved.getId(),
-                                "create",
-                                request.changedBy(),
-                                Map.of("code", saved.getCode(), "signalType", signalTypeOf(saved))
-                        )
-                        .then(getSignalDetail(saved.getId())));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureSignalCodeAvailable(code, null)
+                        .then(sourceRepository.findById(request.sourceId()))
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal source not found: " + request.sourceId())))
+                        .flatMap(source -> {
+                            AgentOpsRawSignal signal = applySignalRequest(
+                                    AgentOpsRawSignal.builder()
+                                            .id(UUID.randomUUID())
+                                            .code(code)
+                                            .createdAt(now())
+                                            .updatedAt(now())
+                                            .build(),
+                                    request,
+                                    code,
+                                    actor
+                            );
+                            return rawSignalRepository.save(signal);
+                        })
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "raw_signal",
+                                        saved.getId(),
+                                        "create",
+                                        actor,
+                                        Map.of("code", saved.getCode(), "signalType", signalTypeOf(saved))
+                                )
+                                .then(getSignalDetail(saved.getId()))));
     }
 
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignal(UUID signalId, SignalUpsertRequest request) {
         validateSignalRequest(request);
         String code = normalizeCode(request.code());
-        return ensureSignalCodeAvailable(code, signalId)
-                .then(sourceRepository.findById(request.sourceId()))
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal source not found: " + request.sourceId())))
-                .then(rawSignalRepository.findById(signalId))
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
-                .flatMap(signal -> {
-                    AgentOpsRawSignal updated = applySignalRequest(signal, request, code);
-                    updated.setUpdatedAt(now());
-                    return rawSignalRepository.save(updated);
-                })
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "raw_signal",
-                                saved.getId(),
-                                "update",
-                                request.changedBy(),
-                                Map.of("code", saved.getCode(), "signalType", signalTypeOf(saved))
-                        )
-                        .then(getSignalDetail(saved.getId())));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureSignalCodeAvailable(code, signalId)
+                        .then(sourceRepository.findById(request.sourceId()))
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal source not found: " + request.sourceId())))
+                        .then(rawSignalRepository.findById(signalId))
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
+                        .flatMap(signal -> {
+                            AgentOpsRawSignal updated = applySignalRequest(signal, request, code, actor);
+                            updated.setUpdatedAt(now());
+                            return rawSignalRepository.save(updated);
+                        })
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "raw_signal",
+                                        saved.getId(),
+                                        "update",
+                                        actor,
+                                        Map.of("code", saved.getCode(), "signalType", signalTypeOf(saved))
+                                )
+                                .then(getSignalDetail(saved.getId()))));
     }
 
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignalStatus(UUID signalId, SignalStatusUpdateRequest request) {
@@ -297,43 +301,46 @@ public class RawSignalRegistryService {
         if (!ALLOWED_SIGNAL_STATUSES.contains(status)) {
             return Mono.error(new IllegalArgumentException("Unsupported signal status: " + request.status()));
         }
-        return rawSignalRepository.findById(signalId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
-                .flatMap(signal -> {
-                    signal.setStatus(status);
-                    signal.setChangedBy(defaultUser(request.changedBy()));
-                    signal.setUpdatedAt(now());
-                    return rawSignalRepository.save(signal);
-                })
-                .flatMap(saved -> auditService.record(
-                                null,
-                                "raw_signal",
-                                saved.getId(),
-                                "status_update",
-                                request.changedBy(),
-                                Map.of("status", status)
-                        )
-                        .then(getSignalDetail(saved.getId())));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> rawSignalRepository.findById(signalId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
+                        .flatMap(signal -> {
+                            signal.setStatus(status);
+                            signal.setChangedBy(actor);
+                            signal.setUpdatedAt(now());
+                            return rawSignalRepository.save(signal);
+                        })
+                        .flatMap(saved -> auditService.record(
+                                        null,
+                                        "raw_signal",
+                                        saved.getId(),
+                                        "status_update",
+                                        actor,
+                                        Map.of("status", status)
+                                )
+                                .then(getSignalDetail(saved.getId()))));
     }
 
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignalMetricLinks(UUID signalId, SignalMetricLinksUpdateRequest request) {
         List<SignalMetricLinksUpdateRequest.SignalMetricLinkRequest> requestedLinks = request == null || request.links() == null
                 ? List.of()
                 : request.links();
-        return rawSignalRepository.findById(signalId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
-                .flatMap(signal -> resolveMetricLinks(signal.getId(), requestedLinks)
-                        .flatMap(links -> rawSignalMetricLinkRepository.deleteBySignalId(signal.getId())
-                                .thenMany(Flux.fromIterable(links).flatMap(rawSignalMetricLinkRepository::save))
-                                .then(auditService.record(
-                                        null,
-                                        "raw_signal",
-                                        signal.getId(),
-                                        "metric_links_update",
-                                        request == null ? null : request.changedBy(),
-                                        Map.of("linkCount", links.size())
-                                ))
-                                .then(getSignalDetail(signal.getId()))));
+        String requestedActor = request == null ? null : request.changedBy();
+        return actorResolver.resolve(requestedActor)
+                .flatMap(actor -> rawSignalRepository.findById(signalId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal not found: " + signalId)))
+                        .flatMap(signal -> resolveMetricLinks(signal.getId(), requestedLinks)
+                                .flatMap(links -> rawSignalMetricLinkRepository.deleteBySignalId(signal.getId())
+                                        .thenMany(Flux.fromIterable(links).flatMap(rawSignalMetricLinkRepository::save))
+                                        .then(auditService.record(
+                                                null,
+                                                "raw_signal",
+                                                signal.getId(),
+                                                "metric_links_update",
+                                                actor,
+                                                Map.of("linkCount", links.size())
+                                        ))
+                                        .then(getSignalDetail(signal.getId())))));
     }
 
     private Mono<List<AgentOpsRawSignalMetricLink>> resolveMetricLinks(
@@ -1132,10 +1139,6 @@ public class RawSignalRegistryService {
         return value == null || value.isBlank() ? fallback : value.trim();
     }
 
-    private String defaultUser(String value) {
-        return defaultString(value, "system");
-    }
-
     private String normalizeCode(String value) {
         return value.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_");
     }
@@ -1218,7 +1221,12 @@ public class RawSignalRegistryService {
                 .then();
     }
 
-    private AgentOpsRawSignal applySignalRequest(AgentOpsRawSignal signal, SignalUpsertRequest request, String code) {
+    private AgentOpsRawSignal applySignalRequest(
+            AgentOpsRawSignal signal,
+            SignalUpsertRequest request,
+            String code,
+            String changedBy
+    ) {
         String signalType = defaultString(request.signalType(), "raw").toLowerCase(Locale.ROOT);
         String status = defaultString(request.status(), "active").toLowerCase(Locale.ROOT);
         signal.setCode(code);
@@ -1243,7 +1251,7 @@ public class RawSignalRegistryService {
         signal.setFormulaConfig(jsonService.toJson(request.formulaConfig() == null ? Map.of() : request.formulaConfig()));
         signal.setQualityThresholds(jsonService.toJson(request.qualityThresholds() == null ? defaultThresholds() : request.qualityThresholds()));
         applyObservedMetricDefaults(signal);
-        signal.setChangedBy(defaultUser(request.changedBy()));
+        signal.setChangedBy(changedBy);
         signal.setLastSeenAt(signal.getLastSeenAt() == null ? now() : signal.getLastSeenAt());
         signal.setUpdatedAt(now());
         return signal;

@@ -26,25 +26,33 @@ public record RequestIdentity(
     private static final String AGENTOPS_PERMISSIONS_HEADER = "X-AgentOps-Permissions";
 
     public RequestIdentity {
-        username = hasText(username) ? username.trim() : "system";
+        username = hasText(username) ? username.trim() : null;
         userId = hasText(userId) ? userId.trim() : username;
         roles = List.copyOf(roles == null ? List.of() : roles);
         permissions = List.copyOf(permissions == null ? List.of() : permissions);
     }
 
     public static RequestIdentity fromHeaders(HttpHeaders headers, String defaultUsername) {
+        return fromHeaders(headers, defaultUsername, List.of());
+    }
+
+    public static RequestIdentity fromHeaders(HttpHeaders headers, String defaultUsername, List<String> fallbackPermissions) {
         String username = firstText(
                 firstHeader(headers, USER_NAME_HEADER),
                 firstHeader(headers, USER_ID_HEADER),
-                defaultUsername,
-                "system"
+                defaultUsername
         );
         String userId = firstText(firstHeader(headers, USER_ID_HEADER), username);
+        List<String> rawRoles = headerValues(headers, USER_ROLES_HEADER, USER_ROLE_HEADER);
+        List<String> rawPermissions = headerValues(headers, USER_PERMISSIONS_HEADER, USER_PERMISSION_HEADER, AGENTOPS_PERMISSIONS_HEADER);
+        List<String> effectivePermissions = split(rawPermissions).isEmpty()
+                ? (fallbackPermissions == null ? List.of() : fallbackPermissions)
+                : rawPermissions;
         return new RequestIdentity(
                 username,
                 userId,
-                normalizeRoles(headerValues(headers, USER_ROLES_HEADER, USER_ROLE_HEADER)),
-                normalizePermissions(headerValues(headers, USER_PERMISSIONS_HEADER, USER_PERMISSION_HEADER, AGENTOPS_PERMISSIONS_HEADER))
+                normalizeRoles(rawRoles),
+                normalizePermissions(effectivePermissions)
         );
     }
 
@@ -106,7 +114,7 @@ public record RequestIdentity(
                 return value.trim();
             }
         }
-        return "system";
+        return null;
     }
 
     private static boolean hasText(String value) {

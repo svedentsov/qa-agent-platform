@@ -65,6 +65,7 @@ class MetricLibraryServiceTest {
                 ruleRepository,
                 jsonService,
                 auditService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
                 new ScoreVerdictThresholdService(
                         jsonService,
                         BigDecimal.valueOf(80),

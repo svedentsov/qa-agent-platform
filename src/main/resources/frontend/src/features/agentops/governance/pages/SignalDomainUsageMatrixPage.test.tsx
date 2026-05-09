@@ -263,7 +263,6 @@ describe('Страница матрицы использования сигна�
         domainCode: 'security',
         usageStatus: 'REQUIRED',
         overrideReason: 'Повышено до релизного шлюза',
-        changedBy: 'svedentsov@gmail.com',
       },
       expect.objectContaining({
         onSuccess: expect.any(Function),

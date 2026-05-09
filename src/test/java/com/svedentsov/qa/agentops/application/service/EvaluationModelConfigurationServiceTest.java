@@ -129,7 +129,7 @@ class EvaluationModelConfigurationServiceTest {
                 .verdict("warn")
                 .issues(List.of())
                 .details(Map.of("metricCount", 2))
-                .createdBy("system")
+                .createdBy("legacy-unattributed")
                 .createdAt(now)
                 .build();
         EvaluationModelHistoryResponse history = EvaluationModelHistoryResponse.builder()

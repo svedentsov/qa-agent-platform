@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { api } from '../api';
 import { useAgentsPageStore } from '../features/agents/useAgentsPageStore';
 
 export const usePrefetchPages = () => {
@@ -17,35 +18,19 @@ export const usePrefetchPages = () => {
                 await Promise.allSettled([
                     queryClient.prefetchQuery({
                         queryKey: ['testCaseProjects'],
-                        queryFn: async () => {
-                            const res = await fetch('/api/v1/tms/projects');
-                            if (!res.ok) throw new Error('Failed to fetch projects');
-                            return res.json();
-                        },
+                        queryFn: async () => (await api.get('/tms/projects')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['integrations'],
-                        queryFn: async () => {
-                            const res = await fetch('/api/v1/integrations-config');
-                            if (!res.ok) throw new Error('Failed to fetch integrations');
-                            return res.json();
-                        },
+                        queryFn: async () => (await api.get('/integrations-config')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['pipelines'],
-                        queryFn: async () => {
-                            const res = await fetch('/api/v1/pipelines');
-                            if (!res.ok) throw new Error('Failed to fetch pipelines');
-                            return res.json();
-                        },
+                        queryFn: async () => (await api.get('/pipelines')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['knowledgePages'],
-                        queryFn: async () => {
-                            const res = await fetch('/api/v1/knowledge-base');
-                            if (!res.ok) throw new Error('Failed to fetch knowledge pages');
-                            return res.json();
-                        },
+                        queryFn: async () => (await api.get('/knowledge-base')).data,
                     }),
                     fetchAgents(),
                     fetchCategories(),

@@ -31,10 +31,20 @@ export const UserMenu: FC = memo(() => {
     const triggerRef = useRef<HTMLButtonElement>(null);
     const { user, logout } = useUserStore();
     const { navigate } = useRouter();
+    const displayUser = user ?? {
+        name: 'Пользователь не указан',
+        email: 'Профиль не настроен',
+        initials: 'U',
+        avatarUrl: undefined,
+    };
 
-    if (!user) return null;
 
     const handleLogout = () => {
+        if (!user) {
+            setIsOpen(false);
+            return;
+        }
+
         if (window.confirm('Вы уверены, что хотите выйти?')) {
             logout();
             setIsOpen(false);
@@ -51,16 +61,16 @@ export const UserMenu: FC = memo(() => {
             aria-haspopup="menu"
         >
             <div className={styles.userAvatar}>
-                {user.avatarUrl ? (
-                    <img src={user.avatarUrl} alt={user.name} style={{ borderRadius: 'inherit' }} />
+                {displayUser.avatarUrl ? (
+                    <img src={displayUser.avatarUrl} alt={displayUser.name} style={{ borderRadius: 'inherit' }} />
                 ) : (
-                    user.initials
+                    displayUser.initials
                 )}
             </div>
             <div className={`${styles.userInfo} userInfo`}>
                 <div className={`${styles.userInfoContent} userInfoContent`}>
-                    <span className={styles.userName}>{user.name}</span>
-                    <span className={styles.userEmail}>{user.email}</span>
+                    <span className={styles.userName}>{displayUser.name}</span>
+                    <span className={styles.userEmail}>{displayUser.email}</span>
                 </div>
             </div>
         </button>
@@ -79,9 +89,11 @@ export const UserMenu: FC = memo(() => {
                 <MenuItem icon={BookText} label="Документация" onClick={() => { navigate('/docs'); setIsOpen(false); }} />
             </div>
             <div className={styles.menuSeparator} />
-            <div role="group">
-                <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
-            </div>
+            {user && (
+                <div role="group">
+                    <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
+                </div>
+            )}
         </div>
     );
 

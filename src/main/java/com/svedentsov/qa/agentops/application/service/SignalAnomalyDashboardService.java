@@ -642,8 +642,8 @@ public class SignalAnomalyDashboardService {
                     priorityFor(bundle.detection().severity()),
                     "drill_down",
                     "Связанные запуски показывают, какие агенты и сценарии сформировали всплеск.",
-                    Map.of("linkedRunCount", linkedRuns, "zScore", firstNonBlank(formatPlain(bundle.detection().zScore()), "")),
-                    Map.of("signalCode", bundle.profile().signalCode())
+                    objectMap("linkedRunCount", linkedRuns, "zScore", formatPlain(bundle.detection().zScore())),
+                    stringMap("signalCode", bundle.profile().signalCode())
             ));
         }
         for (String metricCode : bundle.profile().affectedMetricCodes().stream().limit(3).toList()) {
@@ -656,12 +656,12 @@ public class SignalAnomalyDashboardService {
                     priorityFor(bundle.detection().severity()),
                     "metric_risk_dashboard",
                     "Связь сигнал-метрика взята из каталога сигналов и метрик.",
-                    Map.of(
+                    objectMap(
                             "metricCode", metricCode,
-                            "groupCode", firstNonBlank(group == null ? null : group.getCode(), ""),
+                            "groupCode", firstNonBlank(group == null ? null : group.getCode()),
                             "signalCode", bundle.profile().signalCode()
                     ),
-                    Map.of("signalCode", bundle.profile().signalCode(), "metricCode", metricCode)
+                    stringMap("signalCode", bundle.profile().signalCode(), "metricCode", metricCode)
             ));
         }
         long brokenQuality = bundle.currentRows().stream().filter(row -> isBrokenQuality(row.qualityStatus())).count();
@@ -673,8 +673,8 @@ public class SignalAnomalyDashboardService {
                     "high",
                     "signal_quality",
                     "Рекомендация основана на фактических статусах качества наблюдений.",
-                    Map.of("brokenSignalValues", brokenQuality, "signalCode", bundle.profile().signalCode()),
-                    Map.of("signalCode", bundle.profile().signalCode())
+                    objectMap("brokenSignalValues", brokenQuality, "signalCode", bundle.profile().signalCode()),
+                    stringMap("signalCode", bundle.profile().signalCode())
             ));
         }
         if (!"normal".equals(bundle.detection().status()) && !"none".equals(bundle.detection().severity())) {
@@ -685,11 +685,35 @@ public class SignalAnomalyDashboardService {
                     priorityFor(bundle.detection().severity()),
                     "evaluation_run",
                     "Повторная оценка использует реальное окно аномалии и снижает риск реакции на единичный выброс.",
-                    Map.of("windowCount", bundle.detection().windows().size(), "signalCode", bundle.profile().signalCode()),
-                    Map.of("signalCode", bundle.profile().signalCode())
+                    objectMap("windowCount", bundle.detection().windows().size(), "signalCode", bundle.profile().signalCode()),
+                    stringMap("signalCode", bundle.profile().signalCode())
             ));
         }
         return actions;
+    }
+
+    private Map<String, Object> objectMap(Object... entries) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int index = 0; index + 1 < entries.length; index += 2) {
+            Object key = entries[index];
+            Object value = entries[index + 1];
+            if (key != null && value != null) {
+                result.put(String.valueOf(key), value);
+            }
+        }
+        return result;
+    }
+
+    private Map<String, String> stringMap(String... entries) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (int index = 0; index + 1 < entries.length; index += 2) {
+            String key = entries[index];
+            String value = entries[index + 1];
+            if (key != null && value != null) {
+                result.put(key, value);
+            }
+        }
+        return result;
     }
 
     private SignalAnomalyDashboardResponse.SignalAnomalyRecommendedActionDto action(

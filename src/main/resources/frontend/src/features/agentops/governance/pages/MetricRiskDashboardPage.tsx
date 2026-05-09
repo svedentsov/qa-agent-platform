@@ -481,7 +481,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
         </label>
         <label className={styles.filterControl}>
           Среда
-          <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="продакшен" />
+          <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="любое" />
         </label>
         <label className={styles.filterControl}>
           Модель

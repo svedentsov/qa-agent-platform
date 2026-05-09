@@ -4168,6 +4168,187 @@ button.kpiTile {
   resize: vertical;
 }
 
+.complianceDashboardLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+
+.complianceMainColumn,
+.complianceSideColumn {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.complianceSideColumn {
+  position: sticky;
+  top: 12px;
+}
+
+.complianceTopGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.38fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.complianceTrendChart {
+  width: 100%;
+  height: 300px;
+  min-height: 300px;
+  min-width: 0;
+}
+
+.complianceKpiDetails {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.complianceCompactTable {
+  min-width: 520px;
+}
+
+.complianceScoreCell {
+  min-width: 120px;
+  display: grid;
+  gap: 6px;
+}
+
+.complianceScoreCell span {
+  color: #0f172a;
+  font-weight: 720;
+}
+
+.complianceMatrixTable {
+  min-width: 980px;
+}
+
+.complianceMatrixCell {
+  width: 100%;
+  min-width: 118px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.complianceMatrixCell:disabled {
+  cursor: default;
+}
+
+.complianceCellPassed {
+  color: #166534;
+  background: #dcfce7;
+  border-color: #bbf7d0;
+}
+
+.complianceCellPartial {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #fde68a;
+}
+
+.complianceCellFailed {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.complianceCellMuted {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.complianceCellUnknown {
+  color: #334155;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.complianceCheckStatus {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.complianceDonut {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: #e2e8f0;
+  position: relative;
+  overflow: hidden;
+}
+
+.complianceDonut::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: inherit;
+  background: #ffffff;
+}
+
+.complianceDonut span,
+.complianceDonut small {
+  position: relative;
+  z-index: 1;
+}
+
+.complianceDonut span {
+  color: #0f172a;
+  font-size: 24px;
+  font-weight: 780;
+  line-height: 1;
+}
+
+.complianceDonut small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.complianceCheckRows {
+  display: grid;
+  gap: 8px;
+}
+
+.complianceCheckRows div {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.complianceCheckRows strong {
+  color: #0f172a;
+  font-weight: 720;
+}
+
+.complianceStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
 @media (max-width: 1320px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -4198,11 +4379,14 @@ button.kpiTile {
   .metricRiskHero,
   .signalAnomalyLayout,
   .signalCoverageLayout,
-  .trendsDriftLayout {
+  .trendsDriftLayout,
+  .complianceDashboardLayout,
+  .complianceTopGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .metricRiskRail {
+  .metricRiskRail,
+  .complianceSideColumn {
     position: static;
   }
 
@@ -4257,7 +4441,8 @@ button.kpiTile {
   .modelGrid,
   .templateGrid,
   .sideColumn,
-  .metricRiskBreakdowns {
+  .metricRiskBreakdowns,
+  .complianceCheckStatus {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -4686,4 +4871,46 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .ruleSignalCardActive {
   background: hsl(var(--destructive) / 0.12);
   border-color: hsl(var(--destructive) / 0.35);
+}
+
+:global(html[data-color-mode="dark"]) .complianceDonut::before {
+  background: hsl(var(--card));
+}
+
+:global(html[data-color-mode="dark"]) .complianceDonut span,
+:global(html[data-color-mode="dark"]) .complianceScoreCell span,
+:global(html[data-color-mode="dark"]) .complianceCheckRows strong {
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-color-mode="dark"]) .complianceKpiDetails,
+:global(html[data-color-mode="dark"]) .complianceDonut small,
+:global(html[data-color-mode="dark"]) .complianceCheckRows div {
+  color: hsl(var(--muted-foreground));
+}
+
+:global(html[data-color-mode="dark"]) .complianceCellPassed {
+  color: hsl(var(--success));
+  background: hsl(var(--success) / 0.14);
+  border-color: hsl(var(--success) / 0.28);
+}
+
+:global(html[data-color-mode="dark"]) .complianceCellPartial {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 0.14);
+  border-color: hsl(var(--warning) / 0.28);
+}
+
+:global(html[data-color-mode="dark"]) .complianceCellFailed {
+  color: hsl(var(--destructive));
+  background: hsl(var(--destructive) / 0.14);
+  border-color: hsl(var(--destructive) / 0.28);
+}
+
+:global(html[data-color-mode="dark"]) .complianceCellMuted,
+:global(html[data-color-mode="dark"]) .complianceCellUnknown,
+:global(html[data-color-mode="dark"]) .complianceDonut {
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border));
 }

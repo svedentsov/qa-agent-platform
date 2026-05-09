@@ -76,6 +76,7 @@ class EvaluationModelCommandServiceTest {
                 ruleRepository,
                 validationService,
                 auditService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
                 validationRunService,
                 metricsHubSnapshotService,
                 jsonService,

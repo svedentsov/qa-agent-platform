@@ -21,6 +21,7 @@ public class ModelValidationRunService {
 
     private final AgentOpsModelValidationRunRepository runRepository;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<Void> recordValidation(EvaluationModelValidationResponse validation, String createdBy) {
         List<String> issues = new ArrayList<>();
@@ -30,36 +31,42 @@ public class ModelValidationRunService {
         if (validation.warnings() != null) {
             issues.addAll(validation.warnings());
         }
-        AgentOpsModelValidationRun run = AgentOpsModelValidationRun.builder()
-                .modelVersionId(validation.modelVersionId())
-                .runType("validation")
-                .status(validation.valid() ? "valid" : "invalid")
-                .totalWeightPercent(validation.totalWeightPercent())
-                .issues(jsonService.toJson(issues))
-                .details(jsonService.toJson(Map.of(
-                        "errors", validation.errors() == null ? List.of() : validation.errors(),
-                        "warnings", validation.warnings() == null ? List.of() : validation.warnings()
-                )))
-                .createdBy(defaultUser(createdBy))
-                .build();
-        return runRepository.save(run).then();
+        return actorResolver.resolve(createdBy)
+                .flatMap(actor -> {
+                    AgentOpsModelValidationRun run = AgentOpsModelValidationRun.builder()
+                            .modelVersionId(validation.modelVersionId())
+                            .runType("validation")
+                            .status(validation.valid() ? "valid" : "invalid")
+                            .totalWeightPercent(validation.totalWeightPercent())
+                            .issues(jsonService.toJson(issues))
+                            .details(jsonService.toJson(Map.of(
+                                    "errors", validation.errors() == null ? List.of() : validation.errors(),
+                                    "warnings", validation.warnings() == null ? List.of() : validation.warnings()
+                            )))
+                            .createdBy(actor)
+                            .build();
+                    return runRepository.save(run).then();
+                });
     }
 
     public Mono<Void> recordSimulation(UUID modelVersionId, ScoringSimulationResponse simulation, String createdBy) {
-        AgentOpsModelValidationRun run = AgentOpsModelValidationRun.builder()
-                .modelVersionId(modelVersionId)
-                .runType("simulation")
-                .status("completed")
-                .totalScore(simulation.totalScore())
-                .verdict(simulation.verdict())
-                .issues(jsonService.toJson(List.of()))
-                .details(jsonService.toJson(Map.of(
-                        "agentMetricCount", simulation.metricScores() == null ? 0 : simulation.metricScores().size(),
-                        "hardGateCount", simulation.hardGateResults() == null ? 0 : simulation.hardGateResults().size()
-                )))
-                .createdBy(defaultUser(createdBy))
-                .build();
-        return runRepository.save(run).then();
+        return actorResolver.resolve(createdBy)
+                .flatMap(actor -> {
+                    AgentOpsModelValidationRun run = AgentOpsModelValidationRun.builder()
+                            .modelVersionId(modelVersionId)
+                            .runType("simulation")
+                            .status("completed")
+                            .totalScore(simulation.totalScore())
+                            .verdict(simulation.verdict())
+                            .issues(jsonService.toJson(List.of()))
+                            .details(jsonService.toJson(Map.of(
+                                    "agentMetricCount", simulation.metricScores() == null ? 0 : simulation.metricScores().size(),
+                                    "hardGateCount", simulation.hardGateResults() == null ? 0 : simulation.hardGateResults().size()
+                            )))
+                            .createdBy(actor)
+                            .build();
+                    return runRepository.save(run).then();
+                });
     }
 
     public Flux<EvaluationModelHistoryResponse.ModelRunDto> getRuns(UUID modelVersionId) {
@@ -83,7 +90,4 @@ public class ModelValidationRunService {
                 .build();
     }
 
-    private String defaultUser(String user) {
-        return user == null || user.isBlank() ? "system" : user.trim();
-    }
 }

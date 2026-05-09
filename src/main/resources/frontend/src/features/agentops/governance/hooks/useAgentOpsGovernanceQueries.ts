@@ -18,6 +18,7 @@ import {
   RunInspectorQuery,
   RunLineageQuery,
   SignalCoverageMatrixQuery,
+  SecurityComplianceDashboardQuery,
   SignalDomainUsageMatrixQuery,
   SignalDomainUsageUpdateRequest,
   SignalMetricMappingQuery,
@@ -39,6 +40,12 @@ export const useMetricCatalog = () =>
       ]);
       return { groups, metrics };
     },
+  });
+
+export const useSecurityComplianceDashboard = (query: SecurityComplianceDashboardQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'security-compliance-dashboard', query],
+    queryFn: () => agentOpsGovernanceApi.getSecurityComplianceDashboard(query),
   });
 
 export const useMetricCatalogSearch = (query: MetricCatalogQuery) =>

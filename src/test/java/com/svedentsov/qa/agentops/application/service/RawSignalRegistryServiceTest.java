@@ -92,6 +92,7 @@ class RawSignalRegistryServiceTest {
                 metricGroupRepository,
                 runReadModelRepository,
                 auditService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
                 jsonService
         );
     }

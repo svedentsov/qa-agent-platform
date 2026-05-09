@@ -63,6 +63,7 @@ public class SignalQualityCheckService {
     private final RunSignalValueService runSignalValueService;
     private final SignalQualityRuleEngine ruleEngine;
     private final SignalQualityResponseMapper responseMapper;
+    private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
 
     @Transactional
@@ -120,7 +121,6 @@ public class SignalQualityCheckService {
                 .projectId(request.projectId())
                 .agentName(request.agentName())
                 .agentLevel(request.agentLevel())
-                .createdBy("scorecard_precheck")
                 .build();
         return runCheck(request.runId(), checkRequest);
     }
@@ -229,25 +229,28 @@ public class SignalQualityCheckService {
                 context
         );
         Map<String, Object> severityCounts = severityCounts(drafts);
-        AgentOpsSignalQualityCheck check = AgentOpsSignalQualityCheck.builder()
-                .id(UUID.randomUUID())
-                .runId(runId)
-                .scorecardId(scorecard.map(AgentOpsScorecard::getId).orElse(null))
-                .newEntity(true)
-                .profileCode(resolvedRules.profileCode())
-                .status(drafts.isEmpty() ? STATUS_PASSED : STATUS_FAILED)
-                .metricCalculationStatus(metricCalculationStatus(drafts))
-                .severityCounts(jsonService.toJson(severityCounts))
-                .context(jsonService.toJson(context))
-                .startedAt(startedAt)
-                .completedAt(completedAt)
-                .createdBy(defaultUser(request.createdBy()))
-                .build();
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> {
+                    AgentOpsSignalQualityCheck check = AgentOpsSignalQualityCheck.builder()
+                            .id(UUID.randomUUID())
+                            .runId(runId)
+                            .scorecardId(scorecard.map(AgentOpsScorecard::getId).orElse(null))
+                            .newEntity(true)
+                            .profileCode(resolvedRules.profileCode())
+                            .status(drafts.isEmpty() ? STATUS_PASSED : STATUS_FAILED)
+                            .metricCalculationStatus(metricCalculationStatus(drafts))
+                            .severityCounts(jsonService.toJson(severityCounts))
+                            .context(jsonService.toJson(context))
+                            .startedAt(startedAt)
+                            .completedAt(completedAt)
+                            .createdBy(actor)
+                            .build();
 
-        return checkRepository.save(check)
-                .flatMap(saved -> saveViolations(saved, drafts, completedAt)
-                        .flatMap(violations -> updateTriggeredRules(drafts, completedAt)
-                                .thenReturn(responseMapper.mapCheck(saved, violations))));
+                    return checkRepository.save(check)
+                            .flatMap(saved -> saveViolations(saved, drafts, completedAt)
+                                    .flatMap(violations -> updateTriggeredRules(drafts, completedAt)
+                                            .thenReturn(responseMapper.mapCheck(saved, violations))));
+                });
     }
 
     private Mono<List<AgentOpsSignalQualityViolation>> saveViolations(
@@ -513,10 +516,6 @@ public class SignalQualityCheckService {
         if (value != null) {
             target.put(key, value);
         }
-    }
-
-    private String defaultUser(String value) {
-        return value == null || value.isBlank() ? "system" : value.trim();
     }
 
     private OffsetDateTime now() {

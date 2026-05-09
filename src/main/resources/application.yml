@@ -257,6 +257,7 @@ app:
 
   prompt:
     rag-template-path: "rag-prompt.ftl"
+    anonymous-user-id: "${APP_PROMPT_ANONYMOUS_USER_ID:anonymous_user}"
 
   reranking:
     enabled: true
@@ -443,6 +444,9 @@ app:
       password: "password"
 
   security:
+    identity:
+      fallback-username: "${APP_SECURITY_IDENTITY_FALLBACK_USERNAME:}"
+      fallback-permissions: "${APP_SECURITY_IDENTITY_FALLBACK_PERMISSIONS:AGENTOPS_VIEW,AGENTOPS_SOURCE_HEALTH_VIEW}"
     pii-redaction:
       enabled: true
       patterns:
@@ -526,7 +530,7 @@ app:
 
   agentops:
     source-health:
-      default-environment: "prod"
+      default-environment: "unknown"
 
 agentops:
   scoring:

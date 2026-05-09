@@ -119,6 +119,7 @@ class MetricCatalogServiceTest {
                 metricRuleRepository,
                 modelVersionRepository,
                 auditService,
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
                 new AgentOpsJsonService(new ObjectMapper())
         );
     }
@@ -163,7 +164,7 @@ class MetricCatalogServiceTest {
     }
 
     @Test
-    void shouldReturnStoredMetricExamplesWithoutRuntimeSeedFiltering() {
+    void shouldFilterSeedMetricExamplesAndKeepCuratedExamples() {
         UUID groupId = UUID.randomUUID();
         AgentOpsMetricDefinition metric = metric(UUID.randomUUID(), groupId, "accuracy", true);
         metric.setExamples(Json.of("""
@@ -177,9 +178,8 @@ class MetricCatalogServiceTest {
 
         StepVerifier.create(service.searchMetrics(null, null, null, null, null, null, null, 0, 25, "name"))
                 .assertNext(catalog -> {
-                    assertEquals(2, catalog.items().getFirst().examples().size());
-                    assertEquals("Sample evaluation request for accuracy", catalog.items().getFirst().examples().getFirst().get("request"));
-                    assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().get(1).get("request"));
+                    assertEquals(1, catalog.items().getFirst().examples().size());
+                    assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().getFirst().get("request"));
                 })
                 .verifyComplete();
     }

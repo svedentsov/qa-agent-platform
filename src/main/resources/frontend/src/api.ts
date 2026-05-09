@@ -83,7 +83,7 @@ function readStoredList(key: string): string[] {
     return splitIdentityValues(window.localStorage.getItem(key));
 }
 
-function buildIdentityHeaders(endpoint: string): Record<string, string> {
+export function buildIdentityHeaders(endpoint: string): Record<string, string> {
     const user = useUserStore.getState().user;
     const headers: Record<string, string> = {};
     if (user) {
@@ -148,7 +148,11 @@ async function apiClientVoid(endpoint: string, options?: RequestInit): Promise<v
 async function apiClientText(endpoint: string, options?: RequestInit): Promise<string> {
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
-        headers: {'Accept': 'text/plain', ...options?.headers},
+        headers: {
+            'Accept': 'text/plain',
+            ...buildIdentityHeaders(endpoint),
+            ...options?.headers,
+        },
     });
     if (!response.ok) {
         const errorBody = await response.text();
@@ -158,7 +162,14 @@ async function apiClientText(endpoint: string, options?: RequestInit): Promise<s
 }
 
 async function apiClientMultipart<T>(endpoint: string, formData: FormData): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {method: 'POST', body: formData});
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        method: 'POST',
+        headers: {
+            'Accept': 'application/json',
+            ...buildIdentityHeaders(endpoint),
+        },
+        body: formData,
+    });
     if (!response.ok) {
         const errorBody = await response.json();
         throw new ApiError(response.status, errorBody, `Ошибка HTTP при запросе ${endpoint}`);
@@ -447,8 +458,12 @@ export const api = {
     })),
 
     trackTaskStream: async function* (taskId: string): AsyncGenerator<UniversalStreamResponse, void, undefined> {
+        const endpoint = `/models/tasks/${taskId}/stream`;
         const response = await fetch(`${API_BASE_URL}/models/tasks/${taskId}/stream`, {
-            headers: {'Accept': 'text/event-stream'},
+            headers: {
+                'Accept': 'text/event-stream',
+                ...buildIdentityHeaders(endpoint),
+            },
         });
         yield* processSSEResponse(response);
     },
@@ -575,7 +590,11 @@ export async function* streamChatResponse(
 
     const response = await fetch('/api/v1/orchestrator/ask-stream', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json', 'Accept': 'text/event-stream'},
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'text/event-stream',
+            ...buildIdentityHeaders('/orchestrator/ask-stream'),
+        },
         body: JSON.stringify({
             query,
             sessionId,

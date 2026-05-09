@@ -24,6 +24,7 @@ describe('RootSidebar keyboard navigation', () => {
   });
 
   beforeEach(() => {
+    window.localStorage.clear();
     window.history.pushState({}, '', '/chat');
   });
 
@@ -57,5 +58,16 @@ describe('RootSidebar keyboard navigation', () => {
 
     await user.keyboard('{ArrowUp}');
     expect(document.activeElement).toBe(navButtons[0]);
+  });
+
+  it('shows the default local user profile in the sidebar footer', () => {
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    expect(screen.queryByText('Игорь Сведенцов')).not.toBeNull();
+    expect(screen.queryByText('svedentsov@gmail.com')).not.toBeNull();
   });
 });

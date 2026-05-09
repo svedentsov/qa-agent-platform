@@ -36,90 +36,96 @@ public class SignalQualityRuleCommandService {
     private final AgentOpsSignalQualityRuleRepository ruleRepository;
     private final AgentOpsSignalQualityRuleGroupRepository groupRepository;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
     private final SignalQualityResponseMapper responseMapper;
 
     public Mono<SignalQualityRuleResponse> createRule(SignalQualityRuleUpsertRequest request) {
         validate(request);
         String code = normalizeCode(request.code());
-        return ensureCodeAvailable(code, null)
-                .then(resolveGroup(request.groupId()))
-                .flatMap(group -> {
-                    OffsetDateTime now = now();
-                    AgentOpsSignalQualityRule rule = applyRequest(
-                            AgentOpsSignalQualityRule.builder()
-                                    .id(UUID.randomUUID())
-                                    .createdAt(now)
-                                    .newEntity(true)
-                                    .build(),
-                            request,
-                            code,
-                            now
-                    );
-                    return ruleRepository.save(rule)
-                            .flatMap(saved -> auditService.record(
-                                            null,
-                                            "signal_quality_rule",
-                                            saved.getId(),
-                                            "create",
-                                            request.changedBy(),
-                                            Map.of("code", saved.getCode())
-                                    )
-                                    .thenReturn(responseMapper.mapRule(saved, group)));
-                });
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureCodeAvailable(code, null)
+                        .then(resolveGroup(request.groupId()))
+                        .flatMap(group -> {
+                            OffsetDateTime now = now();
+                            AgentOpsSignalQualityRule rule = applyRequest(
+                                    AgentOpsSignalQualityRule.builder()
+                                            .id(UUID.randomUUID())
+                                            .createdAt(now)
+                                            .newEntity(true)
+                                            .build(),
+                                    request,
+                                    code,
+                                    now,
+                                    actor
+                            );
+                            return ruleRepository.save(rule)
+                                    .flatMap(saved -> auditService.record(
+                                                    null,
+                                                    "signal_quality_rule",
+                                                    saved.getId(),
+                                                    "create",
+                                                    actor,
+                                                    Map.of("code", saved.getCode())
+                                            )
+                                            .thenReturn(responseMapper.mapRule(saved, group)));
+                        }));
     }
 
     public Mono<SignalQualityRuleResponse> updateRule(UUID ruleId, SignalQualityRuleUpsertRequest request) {
         validate(request);
         String code = normalizeCode(request.code());
-        return ensureCodeAvailable(code, ruleId)
-                .then(resolveGroup(request.groupId()))
-                .flatMap(group -> ruleRepository.findById(ruleId)
-                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
-                        .flatMap(existing -> {
-                            AgentOpsSignalQualityRule updated = applyRequest(existing, request, code, now());
-                            return ruleRepository.save(updated);
-                        })
-                        .flatMap(saved -> auditService.record(
-                                        null,
-                                        "signal_quality_rule",
-                                        saved.getId(),
-                                        "update",
-                                        request.changedBy(),
-                                        Map.of("code", saved.getCode())
-                                )
-                                .thenReturn(responseMapper.mapRule(saved, group))));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureCodeAvailable(code, ruleId)
+                        .then(resolveGroup(request.groupId()))
+                        .flatMap(group -> ruleRepository.findById(ruleId)
+                                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
+                                .flatMap(existing -> {
+                                    AgentOpsSignalQualityRule updated = applyRequest(existing, request, code, now(), actor);
+                                    return ruleRepository.save(updated);
+                                })
+                                .flatMap(saved -> auditService.record(
+                                                null,
+                                                "signal_quality_rule",
+                                                saved.getId(),
+                                                "update",
+                                                actor,
+                                                Map.of("code", saved.getCode())
+                                        )
+                                        .thenReturn(responseMapper.mapRule(saved, group)))));
     }
 
     public Mono<SignalQualityRuleResponse> updateEnabled(UUID ruleId, SignalQualityRuleEnabledRequest request) {
         if (request == null || request.enabled() == null) {
             return Mono.error(new IllegalArgumentException("enabled is required"));
         }
-        return ruleRepository.findById(ruleId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
-                .flatMap(rule -> {
-                    rule.setEnabled(request.enabled());
-                    rule.setChangedBy(defaultUser(request.changedBy()));
-                    rule.setUpdatedAt(now());
-                    return ruleRepository.save(rule);
-                })
-                .flatMap(saved -> resolveGroup(saved.getGroupId())
-                        .flatMap(group -> auditService.record(
-                                        null,
-                                        "signal_quality_rule",
-                                        saved.getId(),
-                                        "enabled_update",
-                                        request.changedBy(),
-                                        Map.of("enabled", request.enabled())
-                                )
-                                .thenReturn(responseMapper.mapRule(saved, group))));
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ruleRepository.findById(ruleId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
+                        .flatMap(rule -> {
+                            rule.setEnabled(request.enabled());
+                            rule.setChangedBy(actor);
+                            rule.setUpdatedAt(now());
+                            return ruleRepository.save(rule);
+                        })
+                        .flatMap(saved -> resolveGroup(saved.getGroupId())
+                                .flatMap(group -> auditService.record(
+                                                null,
+                                                "signal_quality_rule",
+                                                saved.getId(),
+                                                "enabled_update",
+                                                actor,
+                                                Map.of("enabled", request.enabled())
+                                        )
+                                        .thenReturn(responseMapper.mapRule(saved, group)))));
     }
 
     private AgentOpsSignalQualityRule applyRequest(
             AgentOpsSignalQualityRule rule,
             SignalQualityRuleUpsertRequest request,
             String code,
-            OffsetDateTime now
+            OffsetDateTime now,
+            String changedBy
     ) {
         rule.setCode(code);
         rule.setName(request.name().trim());
@@ -133,7 +139,7 @@ public class SignalQualityRuleCommandService {
         rule.setGroupId(request.groupId());
         rule.setMetricCodes(jsonService.toJson(request.metricCodes() == null ? List.of() : request.metricCodes()));
         rule.setEnabled(request.enabled() == null || request.enabled());
-        rule.setChangedBy(defaultUser(request.changedBy()));
+        rule.setChangedBy(changedBy);
         rule.setUpdatedAt(now);
         return rule;
     }
@@ -199,10 +205,6 @@ public class SignalQualityRuleCommandService {
 
     private String defaultString(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private String defaultUser(String value) {
-        return defaultString(value, "system");
     }
 
     private OffsetDateTime now() {

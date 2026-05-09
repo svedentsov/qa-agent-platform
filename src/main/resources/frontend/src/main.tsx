@@ -7,7 +7,7 @@ import { Toaster } from 'react-hot-toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
-import { AgentDraftTestbenchPage } from './features/agents/testbench';
+import { AgentDraftTestbenchPage, AgentTestbenchPage } from './features/agents/testbench';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -39,6 +39,7 @@ import {
     MetricRiskDashboardPage,
     SignalAnomalyCenterPage,
     TrendsDriftPage,
+    SecurityCompliancePage,
 } from './features/agentops/governance';
 
 import { ChatPage } from './features/chat/ChatPage';
@@ -94,6 +95,7 @@ const routes = [
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
     { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
     { path: '/agentops/source-health', PageComponent: SourceHealthPage, ToolbarComponent: null },
+    { path: '/agentops/security-compliance', PageComponent: SecurityCompliancePage, ToolbarComponent: null },
     { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
 ];
 
@@ -122,6 +124,11 @@ const PageRouter = () => {
 
     if (pathname === '/agents/test-case-draft-generator/testbench') {
         return <AgentDraftTestbenchPage />;
+    }
+
+    if (pathname.startsWith('/agents/') && pathname.endsWith('/testbench')) {
+        const agentName = pathname.replace('/agents/', '').replace('/testbench', '');
+        return <AgentTestbenchPage agentName={decodeURIComponent(agentName)} />;
     }
 
     // Редактор страниц Базы знаний
@@ -212,6 +219,12 @@ const AppLayout = () => {
     );
 };
 
+const AppShell = () => {
+    const { pathname } = useRouter();
+    const isFullScreenWorkbench = pathname.startsWith('/agents/') && pathname.endsWith('/testbench');
+    return isFullScreenWorkbench ? <PageRouter /> : <AppLayout />;
+};
+
 const AppRoot = () => {
     return (
         <QueryClientProvider client={queryClient}>
@@ -228,7 +241,7 @@ const AppRoot = () => {
                     }}
                 />
                 <RouterProvider>
-                    <AppLayout />
+                    <AppShell />
                 </RouterProvider>
             </SettingsProvider>
         </QueryClientProvider>

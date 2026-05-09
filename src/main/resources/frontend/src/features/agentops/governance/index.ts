@@ -16,3 +16,4 @@ export { RunInspectorPage } from './pages/RunInspectorPage';
 export { MetricRiskDashboardPage } from './pages/MetricRiskDashboardPage';
 export { SignalAnomalyCenterPage } from './pages/SignalAnomalyCenterPage';
 export { TrendsDriftPage } from './pages/TrendsDriftPage';
+export { SecurityCompliancePage } from './pages/SecurityCompliancePage';

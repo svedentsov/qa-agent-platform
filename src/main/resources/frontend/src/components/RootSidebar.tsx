@@ -176,6 +176,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/signal-metric-mappings', label: 'Маппинг сигналов', icon: <GitBranch size={18} /> },
         { href: '/agentops/signal-quality-rules', label: 'Правила качества сигналов', icon: <ShieldAlert size={18} /> },
         { href: '/agentops/source-health', label: 'Здоровье источников', icon: <DatabaseZap size={18} /> },
+        { href: '/agentops/security-compliance', label: 'Безопасность и соответствие', icon: <ShieldCheck size={18} /> },
       ],
     },
     { href: '/integrations', label: 'Интеграции', icon: <Plug size={20} /> },

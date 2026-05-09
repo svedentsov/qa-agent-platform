@@ -43,6 +43,7 @@ public class EvaluationModelCommandService {
     private final AgentOpsEvaluationModelMetricRuleRepository ruleRepository;
     private final EvaluationModelValidationService validationService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
     private final ModelValidationRunService validationRunService;
     private final MetricsHubSnapshotService metricsHubSnapshotService;
     private final AgentOpsJsonService jsonService;
@@ -66,61 +67,65 @@ public class EvaluationModelCommandService {
             return Mono.error(new IllegalArgumentException("Название модели обязательно"));
         }
 
-        AgentOpsEvaluationModel model = AgentOpsEvaluationModel.builder()
-                .projectId(request.projectId())
-                .name(request.name().trim())
-                .description(request.description())
-                .status("draft")
-                .createdBy(defaultUser(request.createdBy()))
-                .build();
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> {
+                    AgentOpsEvaluationModel model = AgentOpsEvaluationModel.builder()
+                            .projectId(request.projectId())
+                            .name(request.name().trim())
+                            .description(request.description())
+                            .status("draft")
+                            .createdBy(actor)
+                            .build();
 
-        return modelRepository.save(model)
-                .flatMap(saved -> {
-                    AgentOpsEvaluationModelVersion version = draftVersion(saved.getId(), "0.1.0", request.createdBy());
-                    return versionRepository.save(version)
-                            .flatMap(savedVersion -> {
-                                saved.setDraftVersionId(savedVersion.getId());
-                                return modelRepository.save(saved);
-                            });
-                })
-                .map(this::mapModel)
-                .flatMap(response -> auditService.record(
-                                response.projectId(),
-                                "evaluation_model",
-                                response.id(),
-                                "create",
-                                request.createdBy(),
-                                java.util.Map.of("name", response.name())
-                        )
-                        .thenReturn(response));
+                    return modelRepository.save(model)
+                            .flatMap(saved -> {
+                                AgentOpsEvaluationModelVersion version = draftVersion(saved.getId(), "0.1.0", actor);
+                                return versionRepository.save(version)
+                                        .flatMap(savedVersion -> {
+                                            saved.setDraftVersionId(savedVersion.getId());
+                                            return modelRepository.save(saved);
+                                        });
+                            })
+                            .map(this::mapModel)
+                            .flatMap(response -> auditService.record(
+                                            response.projectId(),
+                                            "evaluation_model",
+                                            response.id(),
+                                            "create",
+                                            actor,
+                                            java.util.Map.of("name", response.name())
+                                    )
+                                    .thenReturn(response));
+                });
     }
 
     public Mono<EvaluationModelVersionResponse> createVersion(UUID modelId, EvaluationModelVersionRequest request) {
-        return modelRepository.findById(modelId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Модель оценки не найдена: " + modelId)))
-                .flatMap(model -> {
-                    String versionName = request.version() == null || request.version().isBlank()
-                            ? nextDraftVersionName()
-                            : request.version().trim();
-                    AgentOpsEvaluationModelVersion version = draftVersion(modelId, versionName, request.createdBy());
-                    return versionRepository.save(version)
-                            .flatMap(savedVersion -> copyRulesIfRequested(request.sourceVersionId(), savedVersion.getId())
-                                    .then(Mono.defer(() -> {
-                                        model.setDraftVersionId(savedVersion.getId());
-                                        model.setStatus("draft");
-                                        return modelRepository.save(model).thenReturn(savedVersion);
-                                    })));
-                })
-                .map(this::mapVersion)
-                .flatMap(response -> auditService.record(
-                                null,
-                                "evaluation_model_version",
-                                response.id(),
-                                "create_version",
-                                request.createdBy(),
-                                java.util.Map.of("modelId", modelId.toString(), "version", response.version())
-                        )
-                        .thenReturn(response));
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> modelRepository.findById(modelId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Модель оценки не найдена: " + modelId)))
+                        .flatMap(model -> {
+                            String versionName = request.version() == null || request.version().isBlank()
+                                    ? nextDraftVersionName()
+                                    : request.version().trim();
+                            AgentOpsEvaluationModelVersion version = draftVersion(modelId, versionName, actor);
+                            return versionRepository.save(version)
+                                    .flatMap(savedVersion -> copyRulesIfRequested(request.sourceVersionId(), savedVersion.getId())
+                                            .then(Mono.defer(() -> {
+                                                model.setDraftVersionId(savedVersion.getId());
+                                                model.setStatus("draft");
+                                                return modelRepository.save(model).thenReturn(savedVersion);
+                                            })));
+                        })
+                        .map(this::mapVersion)
+                        .flatMap(response -> auditService.record(
+                                        null,
+                                        "evaluation_model_version",
+                                        response.id(),
+                                        "create_version",
+                                        actor,
+                                        java.util.Map.of("modelId", modelId.toString(), "version", response.version())
+                                )
+                                .thenReturn(response)));
     }
 
     public Mono<EvaluationModelVersionResponse> updateVersion(UUID modelVersionId, EvaluationModelVersionUpdateRequest request) {
@@ -149,23 +154,23 @@ public class EvaluationModelCommandService {
                         version.setNormalizationConfig(jsonService.toJson(updateRequest.normalizationConfig()));
                     }
 
-                    String actor = defaultUser(updateRequest.updatedBy());
-                    return versionRepository.save(version)
-                            .flatMap(savedVersion -> auditService.record(
-                                            null,
-                                            "evaluation_model_version",
-                                            savedVersion.getId(),
-                                            "update_parameters",
-                                            actor,
-                                            Map.of(
-                                                    "formula", savedVersion.getFormula(),
-                                                    "pass", thresholds.passThreshold(),
-                                                    "warn", thresholds.warnThreshold(),
-                                                    "fail", thresholds.failThreshold()
+                    return actorResolver.resolve(updateRequest.updatedBy())
+                            .flatMap(actor -> versionRepository.save(version)
+                                    .flatMap(savedVersion -> auditService.record(
+                                                    null,
+                                                    "evaluation_model_version",
+                                                    savedVersion.getId(),
+                                                    "update_parameters",
+                                                    actor,
+                                                    Map.of(
+                                                            "formula", savedVersion.getFormula(),
+                                                            "pass", thresholds.passThreshold(),
+                                                            "warn", thresholds.warnThreshold(),
+                                                            "fail", thresholds.failThreshold()
+                                                    )
                                             )
-                                    )
-                                    .then(metricsHubSnapshotService.invalidateAll())
-                                    .thenReturn(savedVersion));
+                                            .then(metricsHubSnapshotService.invalidateAll())
+                                            .thenReturn(savedVersion)));
                 })
                 .map(this::mapVersion);
     }
@@ -385,7 +390,7 @@ public class EvaluationModelCommandService {
                         "warn", defaultWarnThreshold,
                         "fail", defaultFailThreshold
                 )))
-                .createdBy(defaultUser(createdBy))
+                .createdBy(createdBy)
                 .build();
     }
 
@@ -642,10 +647,6 @@ public class EvaluationModelCommandService {
         if (request.weightPercent() != null) {
             rule.setWeightPercent(request.weightPercent());
         }
-    }
-
-    private String defaultUser(String user) {
-        return user == null || user.isBlank() ? "system" : user.trim();
     }
 
     private String defaultString(String value, String fallback) {

@@ -240,7 +240,6 @@ describe('Пользовательские сценарии страницы м�
           sortBy: 'lastRunAt',
           sortDirection: 'desc',
           limit: 50,
-          createdBy: 'svedentsov@gmail.com',
         })
       );
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('periodStart');
@@ -248,6 +247,7 @@ describe('Пользовательские сценарии страницы м�
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('language');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('temperature');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
     });
   });
 
@@ -288,11 +288,11 @@ describe('Пользовательские сценарии страницы м�
           agentLevel: 'L3',
           start: expect.any(String),
           end: expect.any(String),
-          createdBy: 'svedentsov@gmail.com',
         })
       );
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('agentName');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
+      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
     });
   });
 });

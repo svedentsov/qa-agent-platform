@@ -791,7 +791,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             {versionForPreview ? <StatusPill value={versionForPreview.status} /> : null}
           </div>
           <p className={styles.pageSubtitle}>
-          Настройка весов, порогов, нормализации и жестких правил для итоговой оценки AI-агента.
+          Настройка весов, порогов, нормализации и жестких правил для итоговой оценки ИИ-агента.
           </p>
         </div>
 

@@ -43,6 +43,7 @@ public class MetricLibraryService {
     private final AgentOpsEvaluationModelMetricRuleRepository ruleRepository;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
     private final ScoreVerdictThresholdService verdictThresholdService;
 
     @Value("${agentops.scoring.default-formula}")
@@ -70,31 +71,32 @@ public class MetricLibraryService {
     }
 
     public Mono<MetricLibraryTemplateResponse> cloneTemplate(UUID templateId, MetricTemplateCloneRequest request) {
-        return templateRepository.findById(templateId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric library template not found: " + templateId)))
-                .flatMap(source -> {
-                    AgentOpsMetricLibraryTemplate clone = AgentOpsMetricLibraryTemplate.builder()
-                            .code(defaultCloneCode(source, request.code()))
-                            .name(defaultCloneName(source, request.name()))
-                            .description(defaultCloneDescription(source, request.description()))
-                            .status("active")
-                            .version(nextPatchVersion(source.getVersion()))
-                            .recommended(false)
-                            .supportedAgentTypes(source.getSupportedAgentTypes())
-                            .templateConfig(source.getTemplateConfig())
-                            .build();
-                    return templateRepository.save(clone)
-                            .flatMap(saved -> auditService.record(
-                                            null,
-                                            "metric_library_template",
-                                            saved.getId(),
-                                            "clone",
-                                            request.createdBy(),
-                                            Map.of("sourceTemplateId", templateId.toString())
-                                    )
-                                    .thenReturn(saved));
-                })
-                .map(this::mapTemplate);
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> templateRepository.findById(templateId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric library template not found: " + templateId)))
+                        .flatMap(source -> {
+                            AgentOpsMetricLibraryTemplate clone = AgentOpsMetricLibraryTemplate.builder()
+                                    .code(defaultCloneCode(source, request.code()))
+                                    .name(defaultCloneName(source, request.name()))
+                                    .description(defaultCloneDescription(source, request.description()))
+                                    .status("active")
+                                    .version(nextPatchVersion(source.getVersion()))
+                                    .recommended(false)
+                                    .supportedAgentTypes(source.getSupportedAgentTypes())
+                                    .templateConfig(source.getTemplateConfig())
+                                    .build();
+                            return templateRepository.save(clone)
+                                    .flatMap(saved -> auditService.record(
+                                                    null,
+                                                    "metric_library_template",
+                                                    saved.getId(),
+                                                    "clone",
+                                                    actor,
+                                                    Map.of("sourceTemplateId", templateId.toString())
+                                            )
+                                            .thenReturn(saved));
+                        })
+                        .map(this::mapTemplate));
     }
 
     public Mono<MetricLibraryTemplateComparisonResponse> compareTemplates(UUID leftTemplateId, UUID rightTemplateId) {
@@ -115,55 +117,58 @@ public class MetricLibraryService {
                 : request.modelName().trim();
         String status = request.publish() ? "active" : "draft";
 
-        AgentOpsEvaluationModel model = AgentOpsEvaluationModel.builder()
-                .projectId(request.projectId())
-                .name(modelName)
-                .description(template.getDescription())
-                .status(status)
-                .createdBy(defaultUser(request.createdBy()))
-                .build();
-
-        return modelRepository.save(model)
-                .flatMap(savedModel -> {
-                    ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
-                    AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
-                            .modelId(savedModel.getId())
-                            .version(template.getVersion())
-                            .status(request.publish() ? "published" : "draft")
-                            .formula(defaultScoringFormula)
-                            .normalizationConfig(Json.of("{}"))
-                            .verdictThresholds(jsonService.toJson(Map.of(
-                                    "pass", thresholds.passThreshold(),
-                                    "warn", thresholds.warnThreshold(),
-                                    "fail", thresholds.failThreshold()
-                            )))
-                            .createdBy(defaultUser(request.createdBy()))
-                            .publishedAt(request.publish() ? OffsetDateTime.now(ZoneOffset.UTC) : null)
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> {
+                    AgentOpsEvaluationModel model = AgentOpsEvaluationModel.builder()
+                            .projectId(request.projectId())
+                            .name(modelName)
+                            .description(template.getDescription())
+                            .status(status)
+                            .createdBy(actor)
                             .build();
-                    return versionRepository.save(version)
-                            .flatMap(savedVersion -> copyRules(sourceVersionId, savedVersion.getId())
-                                    .then(Mono.defer(() -> {
-                                        if (request.publish()) {
-                                            savedModel.setPublishedVersionId(savedVersion.getId());
-                                        } else {
-                                            savedModel.setDraftVersionId(savedVersion.getId());
-                                        }
-                                        return modelRepository.save(savedModel);
-                                    })));
-                })
-                .map(this::mapModel)
-                .flatMap(response -> auditService.record(
-                                response.projectId(),
-                                "metric_library_template",
-                                template.getId(),
-                                "apply",
-                                request.createdBy(),
-                                Map.of(
-                                        "modelId", response.id().toString(),
-                                        "publish", request.publish()
-                                )
-                        )
-                        .thenReturn(response));
+
+                    return modelRepository.save(model)
+                            .flatMap(savedModel -> {
+                                ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
+                                AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
+                                        .modelId(savedModel.getId())
+                                        .version(template.getVersion())
+                                        .status(request.publish() ? "published" : "draft")
+                                        .formula(defaultScoringFormula)
+                                        .normalizationConfig(Json.of("{}"))
+                                        .verdictThresholds(jsonService.toJson(Map.of(
+                                                "pass", thresholds.passThreshold(),
+                                                "warn", thresholds.warnThreshold(),
+                                                "fail", thresholds.failThreshold()
+                                        )))
+                                        .createdBy(actor)
+                                        .publishedAt(request.publish() ? OffsetDateTime.now(ZoneOffset.UTC) : null)
+                                        .build();
+                                return versionRepository.save(version)
+                                        .flatMap(savedVersion -> copyRules(sourceVersionId, savedVersion.getId())
+                                                .then(Mono.defer(() -> {
+                                                    if (request.publish()) {
+                                                        savedModel.setPublishedVersionId(savedVersion.getId());
+                                                    } else {
+                                                        savedModel.setDraftVersionId(savedVersion.getId());
+                                                    }
+                                                    return modelRepository.save(savedModel);
+                                                })));
+                            })
+                            .map(this::mapModel)
+                            .flatMap(response -> auditService.record(
+                                            response.projectId(),
+                                            "metric_library_template",
+                                            template.getId(),
+                                            "apply",
+                                            actor,
+                                            Map.of(
+                                                    "modelId", response.id().toString(),
+                                                    "publish", request.publish()
+                                            )
+                                    )
+                                    .thenReturn(response));
+                });
     }
 
     private Mono<Void> copyRules(UUID sourceVersionId, UUID targetVersionId) {
@@ -224,10 +229,6 @@ public class MetricLibraryService {
                 .createdAt(model.getCreatedAt())
                 .updatedAt(model.getUpdatedAt())
                 .build();
-    }
-
-    private String defaultUser(String user) {
-        return user == null || user.isBlank() ? "system" : user.trim();
     }
 
     private MetricLibraryTemplateComparisonResponse compare(

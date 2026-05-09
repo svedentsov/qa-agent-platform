@@ -51,6 +51,8 @@ import {
   RunLineageQuery,
   RunLineageResponse,
   ScoringSimulationResponse,
+  SecurityComplianceDashboardQuery,
+  SecurityComplianceDashboardResponse,
   SignalMetricLinksUpdatePayload,
   SignalMetricMappingExplainPayload,
   SignalMetricMappingQuery,
@@ -91,6 +93,15 @@ const stripEmpty = (params: object): Record<string, unknown> =>
   );
 
 export const agentOpsGovernanceApi = {
+  async getSecurityComplianceDashboard(
+    query: SecurityComplianceDashboardQuery = {}
+  ): Promise<SecurityComplianceDashboardResponse> {
+    const response = await api.get<SecurityComplianceDashboardResponse>('/agentops/compliance/dashboard', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
   async getMetricsHub(query: MetricsHubQuery = {}): Promise<MetricsHubResponse> {
     const response = await api.get<MetricsHubResponse>('/agentops/metrics-hub', { params: stripEmpty(query) });
     return response.data;

@@ -93,7 +93,7 @@ class WhatIfSimulationServiceTest {
                 derivationService,
                 jsonService,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("system"))
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test"))
         );
     }
 

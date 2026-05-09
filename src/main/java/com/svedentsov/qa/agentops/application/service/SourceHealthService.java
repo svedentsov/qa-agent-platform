@@ -1582,7 +1582,7 @@ public class SourceHealthService {
     }
 
     private String defaultSourceHealthEnvironment() {
-        return defaultString(defaultSourceHealthEnvironment, "prod").toLowerCase(Locale.ROOT);
+        return defaultString(defaultSourceHealthEnvironment, "unknown").toLowerCase(Locale.ROOT);
     }
 
     private int defaultNumber(Integer value) {

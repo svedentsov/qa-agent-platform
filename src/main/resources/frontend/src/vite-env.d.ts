@@ -7,3 +7,8 @@ declare module '*.svg?react' {
 
   export default ReactComponent;
 }
+
+declare module '*.module.css' {
+  const classes: { readonly [key: string]: string };
+  export default classes;
+}

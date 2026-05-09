@@ -379,9 +379,9 @@ describe('MetricCatalogPage', () => {
           }),
           domains: [],
           profiles: [],
-          changedBy: 'svedentsov@gmail.com',
         })
       );
+      expect(vi.mocked(agentOpsGovernanceApi.updateMetricDetail).mock.calls[0][1]).not.toHaveProperty('changedBy');
     });
     expect(agentOpsGovernanceApi.updateMetricDefinition).not.toHaveBeenCalled();
   });

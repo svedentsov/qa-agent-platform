@@ -9,8 +9,25 @@ import {
     UserPromptUpdateRequest,
     PromptCategoryRequest 
 } from '../types';
+import { buildIdentityHeaders } from '../../../api';
 
 const API_BASE = '/api/v1';
+
+function mergeHeaders(endpoint: string, headers?: HeadersInit): Headers {
+    const merged = new Headers(headers);
+    Object.entries(buildIdentityHeaders(endpoint)).forEach(([key, value]) => {
+        merged.set(key, value);
+    });
+    return merged;
+}
+
+function apiFetch(endpoint: string, options?: RequestInit): Promise<Response> {
+    const { headers, ...rest } = options ?? {};
+    return fetch(`${API_BASE}${endpoint}`, {
+        ...rest,
+        headers: mergeHeaders(endpoint, headers),
+    });
+}
 
 // === Prompts API ===
 
@@ -18,11 +35,11 @@ const API_BASE = '/api/v1';
  * Получить все промпты пользователя
  */
 export async function getAllPrompts(categoryId?: string): Promise<UserPrompt[]> {
-    const url = categoryId 
-        ? `${API_BASE}/prompts?categoryId=${categoryId}`
-        : `${API_BASE}/prompts`;
+    const endpoint = categoryId
+        ? `/prompts?categoryId=${categoryId}`
+        : '/prompts';
     
-    const response = await fetch(url);
+    const response = await apiFetch(endpoint);
     if (!response.ok) {
         throw new Error('Failed to fetch prompts');
     }
@@ -33,7 +50,7 @@ export async function getAllPrompts(categoryId?: string): Promise<UserPrompt[]> 
  * Получить популярные промпты
  */
 export async function getPopularPrompts(): Promise<UserPrompt[]> {
-    const response = await fetch(`${API_BASE}/prompts/popular`);
+    const response = await apiFetch('/prompts/popular');
     if (!response.ok) {
         throw new Error('Failed to fetch popular prompts');
     }
@@ -44,7 +61,7 @@ export async function getPopularPrompts(): Promise<UserPrompt[]> {
  * Поиск промптов по названию
  */
 export async function searchPrompts(query: string): Promise<UserPrompt[]> {
-    const response = await fetch(`${API_BASE}/prompts/search?query=${encodeURIComponent(query)}`);
+    const response = await apiFetch(`/prompts/search?query=${encodeURIComponent(query)}`);
     if (!response.ok) {
         throw new Error('Failed to search prompts');
     }
@@ -55,7 +72,7 @@ export async function searchPrompts(query: string): Promise<UserPrompt[]> {
  * Получить промпт по ID
  */
 export async function getPromptById(id: string): Promise<UserPrompt> {
-    const response = await fetch(`${API_BASE}/prompts/${id}`);
+    const response = await apiFetch(`/prompts/${id}`);
     if (!response.ok) {
         throw new Error('Failed to fetch prompt');
     }
@@ -66,7 +83,7 @@ export async function getPromptById(id: string): Promise<UserPrompt> {
  * Создать новый промпт
  */
 export async function createPrompt(request: UserPromptCreateRequest): Promise<UserPrompt> {
-    const response = await fetch(`${API_BASE}/prompts`, {
+    const response = await apiFetch('/prompts', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -83,7 +100,7 @@ export async function createPrompt(request: UserPromptCreateRequest): Promise<Us
  * Обновить промпт
  */
 export async function updatePrompt(id: string, request: UserPromptUpdateRequest): Promise<UserPrompt> {
-    const response = await fetch(`${API_BASE}/prompts/${id}`, {
+    const response = await apiFetch(`/prompts/${id}`, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
@@ -100,7 +117,7 @@ export async function updatePrompt(id: string, request: UserPromptUpdateRequest)
  * Удалить промпт
  */
 export async function deletePrompt(id: string): Promise<void> {
-    const response = await fetch(`${API_BASE}/prompts/${id}`, {
+    const response = await apiFetch(`/prompts/${id}`, {
         method: 'DELETE',
     });
     if (!response.ok) {
@@ -112,7 +129,7 @@ export async function deletePrompt(id: string): Promise<void> {
  * Рендерить промпт с переменными
  */
 export async function renderPrompt(id: string, variables?: Record<string, unknown>): Promise<string> {
-    const response = await fetch(`${API_BASE}/prompts/${id}/render`, {
+    const response = await apiFetch(`/prompts/${id}/render`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -129,7 +146,7 @@ export async function renderPrompt(id: string, variables?: Record<string, unknow
  * Увеличить счётчик использования
  */
 export async function incrementUsage(id: string): Promise<void> {
-    const response = await fetch(`${API_BASE}/prompts/${id}/increment-usage`, {
+    const response = await apiFetch(`/prompts/${id}/increment-usage`, {
         method: 'POST',
     });
     if (!response.ok) {
@@ -141,7 +158,7 @@ export async function incrementUsage(id: string): Promise<void> {
  * Извлечь переменные из текста
  */
 export async function extractVariables(content: string): Promise<string[]> {
-    const response = await fetch(`${API_BASE}/prompts/extract-variables`, {
+    const response = await apiFetch('/prompts/extract-variables', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -160,7 +177,7 @@ export async function extractVariables(content: string): Promise<string[]> {
  * Получить все категории
  */
 export async function getAllCategories(): Promise<PromptCategory[]> {
-    const response = await fetch(`${API_BASE}/prompt-categories`);
+    const response = await apiFetch('/prompt-categories');
     if (!response.ok) {
         throw new Error('Failed to fetch categories');
     }
@@ -171,7 +188,7 @@ export async function getAllCategories(): Promise<PromptCategory[]> {
  * Получить категорию по ID
  */
 export async function getCategoryById(id: string): Promise<PromptCategory> {
-    const response = await fetch(`${API_BASE}/prompt-categories/${id}`);
+    const response = await apiFetch(`/prompt-categories/${id}`);
     if (!response.ok) {
         throw new Error('Failed to fetch category');
     }
@@ -182,7 +199,7 @@ export async function getCategoryById(id: string): Promise<PromptCategory> {
  * Создать категорию
  */
 export async function createCategory(request: PromptCategoryRequest): Promise<PromptCategory> {
-    const response = await fetch(`${API_BASE}/prompt-categories`, {
+    const response = await apiFetch('/prompt-categories', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -199,7 +216,7 @@ export async function createCategory(request: PromptCategoryRequest): Promise<Pr
  * Обновить категорию
  */
 export async function updateCategory(id: string, request: PromptCategoryRequest): Promise<PromptCategory> {
-    const response = await fetch(`${API_BASE}/prompt-categories/${id}`, {
+    const response = await apiFetch(`/prompt-categories/${id}`, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
@@ -216,7 +233,7 @@ export async function updateCategory(id: string, request: PromptCategoryRequest)
  * Удалить категорию
  */
 export async function deleteCategory(id: string): Promise<void> {
-    const response = await fetch(`${API_BASE}/prompt-categories/${id}`, {
+    const response = await apiFetch(`/prompt-categories/${id}`, {
         method: 'DELETE',
     });
     if (!response.ok) {

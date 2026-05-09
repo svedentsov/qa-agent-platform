@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,7 +46,7 @@ class MetricValueCollectionServiceTest {
                 List.of(
                         new FormulaMetricValueCollector(new MetricFormulaEvaluator(), jsonService),
                         new BillingMetricValueCollector(metricResultRepository),
-                        new ConfiguredMetricValueCollector(jsonService)
+                        new ConfiguredMetricValueCollector()
                 )
         );
     }
@@ -80,7 +81,7 @@ class MetricValueCollectionServiceTest {
     }
 
     @Test
-    void shouldUseTypedBillingCollectorBeforeConfiguredFallback() {
+    void shouldUseTypedBillingCollectorWhenLegacyFormulaConfigContainsStaticValue() {
         UUID metricId = UUID.randomUUID();
         AgentOpsMetricDefinition metric = AgentOpsMetricDefinition.builder()
                 .id(metricId)
@@ -121,6 +122,34 @@ class MetricValueCollectionServiceTest {
         assertEquals(new BigDecimal("12.50"), outcome.metricValues().get("cost_per_run"));
         assertEquals("billing", provenance.collectorType());
         assertEquals(BigDecimal.valueOf(0.82), provenance.sourceConfidence());
+    }
+
+    @Test
+    void shouldNotCollectHardcodedConfiguredValueFromFormulaConfig() {
+        UUID metricId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = AgentOpsMetricDefinition.builder()
+                .id(metricId)
+                .code("manual_quality_score")
+                .sourceType("manual")
+                .formulaConfig(jsonService.toJson(Map.of("value", "88")))
+                .sourceConfidence(BigDecimal.valueOf(0.70))
+                .build();
+        when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.just(metric));
+
+        MetricCollectionOutcome outcome = service.collect(
+                UUID.randomUUID(),
+                List.of(ScoringMetricRule.builder().metricId(metricId).metricCode("manual_quality_score").build()),
+                ScorecardCalculationRequest.builder()
+                        .periodStart(Instant.parse("2026-04-01T00:00:00Z"))
+                        .periodEnd(Instant.parse("2026-04-02T00:00:00Z"))
+                        .metricValues(Map.of())
+                        .build()
+        ).block();
+
+        CollectedMetricValue provenance = outcome.provenanceByMetric().get("manual_quality_score");
+        assertFalse(outcome.metricValues().containsKey("manual_quality_score"));
+        assertEquals("configured", provenance.collectorType());
+        assertTrue(provenance.missingDataReason().contains("request.metricValues"));
     }
 
     private Iterable<UUID> anyMetricIds() {

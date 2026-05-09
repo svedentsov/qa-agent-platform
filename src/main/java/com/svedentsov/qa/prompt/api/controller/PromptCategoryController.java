@@ -3,7 +3,7 @@ package com.svedentsov.qa.prompt.api.controller;
 import com.svedentsov.qa.prompt.application.dto.PromptCategoryRequest;
 import com.svedentsov.qa.prompt.application.dto.PromptCategoryResponse;
 import com.svedentsov.qa.prompt.application.service.PromptCategoryService;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.prompt.application.service.PromptUserResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,7 +25,7 @@ import java.util.UUID;
 public class PromptCategoryController {
 
     private final PromptCategoryService categoryService;
-    private final SecurityContextAccessor securityContext;
+    private final PromptUserResolver promptUserResolver;
 
     /**
      * Получает все доступные категории.
@@ -33,7 +33,7 @@ public class PromptCategoryController {
     @GetMapping
     @Operation(summary = "Получить все доступные категории")
     public Flux<PromptCategoryResponse> getAllCategories() {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMapMany(categoryService::getAllCategories);
     }
 
@@ -43,7 +43,7 @@ public class PromptCategoryController {
     @GetMapping("/{id}")
     @Operation(summary = "Получить категорию по ID")
     public Mono<PromptCategoryResponse> getCategoryById(@PathVariable UUID id) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> categoryService.getCategoryById(id, userId));
     }
 
@@ -55,7 +55,7 @@ public class PromptCategoryController {
     @Operation(summary = "Создать новую категорию")
     public Mono<PromptCategoryResponse> createCategory(
             @Valid @RequestBody PromptCategoryRequest request) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> categoryService.createCategory(request, userId));
     }
 
@@ -67,7 +67,7 @@ public class PromptCategoryController {
     public Mono<PromptCategoryResponse> updateCategory(
             @PathVariable UUID id,
             @Valid @RequestBody PromptCategoryRequest request) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> categoryService.updateCategory(id, request, userId));
     }
 
@@ -78,7 +78,7 @@ public class PromptCategoryController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Удалить категорию")
     public Mono<Void> deleteCategory(@PathVariable UUID id) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> categoryService.deleteCategory(id, userId));
     }
 }

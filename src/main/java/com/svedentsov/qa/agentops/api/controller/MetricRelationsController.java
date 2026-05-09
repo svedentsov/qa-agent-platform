@@ -19,14 +19,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metric-relations")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metric Relations", description = "Metric dependency graph and relation matrix")
+@Tag(name = "Связи метрик AgentOps", description = "Граф зависимостей метрик и матрица связей")
 public class MetricRelationsController {
 
     private final MetricRelationsService metricRelationsService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get AgentOps metric relation graph")
+    @Operation(summary = "Получить граф связей метрик AgentOps")
     public Mono<MetricRelationsResponse> getMetricRelations(
             @RequestParam(required = false) UUID modelVersionId,
             @RequestParam(required = false) UUID projectId,

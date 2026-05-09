@@ -135,7 +135,7 @@ class SignalAnomalyDashboardServiceTest {
     private AgentOpsMetricGroup group(UUID groupId) {
         return AgentOpsMetricGroup.builder()
                 .id(groupId)
-                .code("safety")
+                .code(null)
                 .name("Безопасность")
                 .build();
     }

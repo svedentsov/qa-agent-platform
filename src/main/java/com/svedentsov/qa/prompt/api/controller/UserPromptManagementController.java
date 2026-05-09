@@ -4,8 +4,8 @@ import com.svedentsov.qa.prompt.application.dto.RenderPromptRequest;
 import com.svedentsov.qa.prompt.application.dto.UserPromptCreateRequest;
 import com.svedentsov.qa.prompt.application.dto.UserPromptResponse;
 import com.svedentsov.qa.prompt.application.dto.UserPromptUpdateRequest;
+import com.svedentsov.qa.prompt.application.service.PromptUserResolver;
 import com.svedentsov.qa.prompt.application.service.UserPromptService;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,7 +31,7 @@ import java.util.UUID;
 public class UserPromptManagementController {
 
     private final UserPromptService userPromptService;
-    private final SecurityContextAccessor securityContext;
+    private final PromptUserResolver promptUserResolver;
 
     /**
      * Получить список всех пользовательских промптов.
@@ -41,7 +41,7 @@ public class UserPromptManagementController {
     public Flux<UserPromptResponse> getAllPrompts(
             @Parameter(description = "Фильтр по категории")
             @RequestParam(required = false) UUID categoryId) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMapMany(userId -> {
                     if (categoryId != null) {
                         return userPromptService.getPromptsByCategory(userId, categoryId);
@@ -56,7 +56,7 @@ public class UserPromptManagementController {
     @GetMapping(value = "/popular", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Получить топ-10 популярных промптов")
     public Flux<UserPromptResponse> getPopularPrompts() {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMapMany(userPromptService::getPopularPrompts);
     }
 
@@ -68,7 +68,7 @@ public class UserPromptManagementController {
     public Flux<UserPromptResponse> searchPrompts(
             @Parameter(description = "Поисковый запрос")
             @RequestParam String query) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMapMany(userId -> userPromptService.searchPrompts(userId, query));
     }
 
@@ -78,7 +78,7 @@ public class UserPromptManagementController {
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Получить промпт по ID")
     public Mono<UserPromptResponse> getPromptById(@PathVariable UUID id) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.getPromptById(id, userId));
     }
 
@@ -90,7 +90,7 @@ public class UserPromptManagementController {
     @Operation(summary = "Создать новый пользовательский промпт")
     public Mono<UserPromptResponse> createPrompt(
             @Valid @RequestBody UserPromptCreateRequest request) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.createPrompt(request, userId));
     }
 
@@ -102,7 +102,7 @@ public class UserPromptManagementController {
     public Mono<UserPromptResponse> updatePrompt(
             @PathVariable UUID id,
             @Valid @RequestBody UserPromptUpdateRequest request) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.updatePrompt(id, request, userId));
     }
 
@@ -113,7 +113,7 @@ public class UserPromptManagementController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Удалить пользовательский промпт")
     public Mono<Void> deletePrompt(@PathVariable UUID id) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.deletePrompt(id, userId));
     }
 
@@ -130,7 +130,7 @@ public class UserPromptManagementController {
                 ? request.variables()
                 : java.util.Collections.emptyMap();
 
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.renderPrompt(id, userId, variables))
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> Mono.just(ResponseEntity.badRequest().body(e.getMessage())));
@@ -143,7 +143,7 @@ public class UserPromptManagementController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Увеличить счётчик использования промпта")
     public Mono<Void> incrementUsage(@PathVariable UUID id) {
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMap(userId -> userPromptService.incrementUsage(id, userId));
     }
 

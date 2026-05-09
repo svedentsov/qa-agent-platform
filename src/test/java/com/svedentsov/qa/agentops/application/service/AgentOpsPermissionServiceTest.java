@@ -10,7 +10,7 @@ import java.util.List;
 
 class AgentOpsPermissionServiceTest {
 
-    private final AgentOpsPermissionService service = new AgentOpsPermissionService(new SecurityContextAccessor("system"));
+    private final AgentOpsPermissionService service = new AgentOpsPermissionService(new SecurityContextAccessor("qa-test"));
 
     @Test
     void shouldDenyPermissionWhenIdentityHasNoAuthorities() {

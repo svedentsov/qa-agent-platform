@@ -35,6 +35,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -227,6 +228,7 @@ class SourceHealthServiceTest {
                 .verifyComplete();
 
         verify(recommendationRepository, never()).save(any(AgentOpsRecommendation.class));
+        verify(snapshotRepository).save(argThat(snapshot -> "unknown".equals(snapshot.getEnvironment())));
     }
 
     private AgentOpsSignalSource source(UUID id, String code, String name, String schemaVersion) {

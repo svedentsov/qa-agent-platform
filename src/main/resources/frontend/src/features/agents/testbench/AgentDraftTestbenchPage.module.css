@@ -213,6 +213,15 @@
   margin-bottom: 8px;
 }
 
+.smallButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 2px;
+}
+
 .linkButton:disabled,
 .smallButton:disabled {
   color: #a3adba;
@@ -332,7 +341,7 @@
 
 .actionRow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 18px;
 }
@@ -348,6 +357,7 @@
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .primaryButton {
@@ -422,6 +432,18 @@
   margin-top: 4px;
   color: #68758a;
   font-size: 12px;
+}
+
+.runMeta span {
+  display: block;
+}
+
+.runMessage {
+  margin-top: 2px;
+  color: #245bc7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .runTiming {
@@ -501,12 +523,48 @@
 .resultArea {
   min-height: 0;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px;
   overflow: hidden;
 }
 
+.resultToolbar {
+  height: 30px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #28354d;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.runError {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid #ffd4d4;
+  border-radius: 4px;
+  background: #fff1f1;
+  color: #b42323;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.runError span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .codePanel {
-  height: 100%;
+  flex: 1;
   min-height: 360px;
   overflow: auto;
   border-radius: 4px;
@@ -931,6 +989,10 @@
 
   .metricsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actionRow {
+    grid-template-columns: 1fr;
   }
 
   .traceGraph {
