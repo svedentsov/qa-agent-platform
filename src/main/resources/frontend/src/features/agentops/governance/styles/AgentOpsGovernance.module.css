@@ -3382,6 +3382,18 @@ button.kpiTile {
   min-width: 0;
 }
 
+.metricRiskScatter {
+  height: 280px;
+  min-width: 0;
+}
+
+.metricRiskNote {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .metricRiskHistogram {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3452,6 +3464,8 @@ button.kpiTile {
 .metricRiskDetailList,
 .metricRiskRelatedList,
 .metricRiskSignalList,
+.metricRiskAffectedList,
+.metricRiskLinkList,
 .metricRiskList {
   display: grid;
   gap: 10px;
@@ -3459,6 +3473,8 @@ button.kpiTile {
 
 .metricRiskDetailList div,
 .metricRiskRelatedList div,
+.metricRiskAffectedList button,
+.metricRiskLinkList button,
 .metricRiskList article {
   min-width: 0;
   border: 1px solid #e2e8f0;
@@ -3475,6 +3491,8 @@ button.kpiTile {
 .metricRiskDetailList span,
 .metricRiskRelatedList small,
 .metricRiskList small,
+.metricRiskAffectedList small,
+.metricRiskLinkList small,
 .metricRiskSignalList small {
   color: #64748b;
   font-size: 12px;
@@ -3483,10 +3501,25 @@ button.kpiTile {
 .metricRiskDetailList strong,
 .metricRiskRelatedList strong,
 .metricRiskList strong,
+.metricRiskAffectedList strong,
+.metricRiskLinkList strong,
 .metricRiskSignalList strong {
   min-width: 0;
   color: #0f172a;
   overflow-wrap: anywhere;
+}
+
+.metricRiskAnalysisHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.metricRiskAnalysisHeader svg {
+  color: #2563eb;
 }
 
 .metricRiskSignalList button {
@@ -3511,6 +3544,36 @@ button.kpiTile {
   min-width: 0;
   display: grid;
   gap: 3px;
+}
+
+.metricRiskAffectedList button,
+.metricRiskLinkList button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  color: #334155;
+  text-align: left;
+  cursor: pointer;
+}
+
+.metricRiskAffectedList button:hover,
+.metricRiskLinkList button:hover {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.metricRiskAffectedList button > span,
+.metricRiskLinkList button > span {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.metricRiskLinkList button > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .metricRiskContribution {
@@ -3915,6 +3978,175 @@ button.kpiTile {
 
 .signalCoverageReviewerForm .filterControl {
   min-width: 0;
+}
+
+.domainUsageSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.domainUsageSearch svg {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+
+.domainUsageMatrix {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.domainUsageMatrix th,
+.domainUsageMatrix td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.domainUsageMatrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 142px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.domainUsageMatrix thead th:first-child,
+.domainUsageMatrix tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 260px;
+  max-width: 320px;
+  background: #ffffff;
+}
+
+.domainUsageSignal {
+  display: grid;
+  gap: 4px;
+}
+
+.domainUsageSignal strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.domainUsageSignal small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.domainUsageCell {
+  display: grid;
+  width: 132px;
+  min-height: 72px;
+  gap: 4px;
+  justify-items: start;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  padding: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.domainUsageCell strong {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.domainUsageCell span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.domainUsageCellREQUIRED {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.domainUsageCellOPTIONAL {
+  border-color: #bae6fd;
+  background: #f0f9ff;
+  color: #075985;
+}
+
+.domainUsageCellHARDGATESOURCE {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.domainUsageCellINHERITED {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.domainUsageCellOVERRIDDEN {
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.domainUsageCellNOTUSED {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.domainUsageCellIssue {
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.domainUsageCellSelected {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.domainUsageEditor {
+  display: grid;
+  gap: 12px;
+}
+
+.domainUsageEditor > div {
+  display: grid;
+  gap: 4px;
+}
+
+.domainUsageEditor strong {
+  color: #0f172a;
+}
+
+.domainUsageEditor small {
+  color: #64748b;
+}
+
+.textarea {
+  min-height: 86px;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.textarea:focus {
+  border-color: #2563eb;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .signalCoverageCommentControl {
@@ -4372,6 +4604,8 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .histogramBucket,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList div,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList div,
+:global(html[data-color-mode="dark"]) .metricRiskAffectedList button,
+:global(html[data-color-mode="dark"]) .metricRiskLinkList button,
 :global(html[data-color-mode="dark"]) .metricRiskList article,
 :global(html[data-color-mode="dark"]) .metricRiskSignalList button {
   background: hsl(var(--card));
@@ -4393,6 +4627,8 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .histogramBucket strong,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList strong,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList strong,
+:global(html[data-color-mode="dark"]) .metricRiskAffectedList strong,
+:global(html[data-color-mode="dark"]) .metricRiskLinkList strong,
 :global(html[data-color-mode="dark"]) .metricRiskList strong,
 :global(html[data-color-mode="dark"]) .metricRiskSignalList strong,
 :global(html[data-color-mode="dark"]) .metricRiskContribution strong {
@@ -4424,9 +4660,15 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .metricRiskDelta,
 :global(html[data-color-mode="dark"]) .metricRiskReasons,
 :global(html[data-color-mode="dark"]) .metricRiskGate,
+:global(html[data-color-mode="dark"]) .metricRiskAnalysisHeader,
+:global(html[data-color-mode="dark"]) .metricRiskNote,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList span,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList span,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList small,
+:global(html[data-color-mode="dark"]) .metricRiskAffectedList,
+:global(html[data-color-mode="dark"]) .metricRiskAffectedList small,
+:global(html[data-color-mode="dark"]) .metricRiskLinkList,
+:global(html[data-color-mode="dark"]) .metricRiskLinkList small,
 :global(html[data-color-mode="dark"]) .metricRiskList p,
 :global(html[data-color-mode="dark"]) .metricRiskList small,
 :global(html[data-color-mode="dark"]) .metricRiskSignalList small,

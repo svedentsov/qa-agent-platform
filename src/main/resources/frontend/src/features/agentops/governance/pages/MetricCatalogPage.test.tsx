@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricCatalogPage } from './MetricCatalogPage';
+import { RouterProvider } from '../../../../hooks/useRouter';
 
 vi.mock('../api/agentOpsGovernanceApi', () => ({
   agentOpsGovernanceApi: {
@@ -75,6 +76,7 @@ const catalog = {
 };
 
 const renderPage = () => {
+  window.history.pushState({}, '', '/agentops/metric-catalog');
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false },
@@ -83,7 +85,9 @@ const renderPage = () => {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MetricCatalogPage />
+      <RouterProvider>
+        <MetricCatalogPage />
+      </RouterProvider>
     </QueryClientProvider>
   );
 };
@@ -300,6 +304,26 @@ describe('MetricCatalogPage', () => {
 
     expect(screen.queryByText(/Import/i)).toBeNull();
     expect(screen.queryByText(/Export/i)).toBeNull();
+  });
+
+  it('opens metric risk dashboard from catalog actions', async () => {
+    const user = userEvent.setup();
+    vi.mocked(agentOpsGovernanceApi.searchMetricCatalog).mockResolvedValue(catalog);
+    vi.mocked(agentOpsGovernanceApi.getMetricDetail).mockResolvedValue({
+      metric,
+      group: catalog.groups[0],
+      scenarios: [],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+
+    renderPage();
+
+    expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Открыть дашборд риска' }));
+
+    expect(window.location.pathname).toBe('/agentops/metrics/accuracy/risk-dashboard');
   });
 
   it('edits existing metric through full detail endpoint', async () => {

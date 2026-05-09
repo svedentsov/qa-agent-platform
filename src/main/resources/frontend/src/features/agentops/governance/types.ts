@@ -1892,6 +1892,7 @@ export interface MetricRiskDashboardQuery {
   agentLevel?: string;
   scenarioPackageCode?: string;
   environment?: string;
+  modelName?: string;
   limit?: number;
 }
 
@@ -1926,6 +1927,8 @@ export interface MetricRiskDashboardResponse {
     baselineValue?: number | null;
     delta?: number | null;
     formattedDelta?: string | null;
+    deltaPercent?: number | null;
+    formattedDeltaPercent?: string | null;
     deltaDirection?: string | null;
     status?: string | null;
     statusReasons?: string[];
@@ -1972,11 +1975,41 @@ export interface MetricRiskDashboardResponse {
     currentValue?: number | null;
     formattedCurrentValue?: string | null;
     baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
     delta?: number | null;
     formattedDelta?: string | null;
+    deltaPercent?: number | null;
+    formattedDeltaPercent?: string | null;
     deltaDirection?: string | null;
     status?: string | null;
     runCount?: number | null;
+    runSharePercent?: number | null;
+    formattedRunSharePercent?: string | null;
+    totalTokens?: number | null;
+    tokenSharePercent?: number | null;
+    formattedTokenSharePercent?: string | null;
+    drillDownParams?: Record<string, string> | null;
+  }>;
+  modelBreakdown?: Array<{
+    entityType?: string | null;
+    code?: string | null;
+    name?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaPercent?: number | null;
+    formattedDeltaPercent?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    runCount?: number | null;
+    runSharePercent?: number | null;
+    formattedRunSharePercent?: string | null;
+    totalTokens?: number | null;
+    tokenSharePercent?: number | null;
+    formattedTokenSharePercent?: string | null;
     drillDownParams?: Record<string, string> | null;
   }>;
   scenarioPackageBreakdown: Array<{
@@ -1986,11 +2019,19 @@ export interface MetricRiskDashboardResponse {
     currentValue?: number | null;
     formattedCurrentValue?: string | null;
     baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
     delta?: number | null;
     formattedDelta?: string | null;
+    deltaPercent?: number | null;
+    formattedDeltaPercent?: string | null;
     deltaDirection?: string | null;
     status?: string | null;
     runCount?: number | null;
+    runSharePercent?: number | null;
+    formattedRunSharePercent?: string | null;
+    totalTokens?: number | null;
+    tokenSharePercent?: number | null;
+    formattedTokenSharePercent?: string | null;
     drillDownParams?: Record<string, string> | null;
   }>;
   baselineComparison: Array<{
@@ -2015,6 +2056,10 @@ export interface MetricRiskDashboardResponse {
     modelVersionId?: string | null;
     agentName?: string | null;
     agentLevel?: string | null;
+    modelName?: string | null;
+    totalTokens?: number | null;
+    inputTokens?: number | null;
+    outputTokens?: number | null;
     scenarioPackageCode?: string | null;
     scenarioPackageName?: string | null;
     scenarioName?: string | null;
@@ -2022,6 +2067,7 @@ export interface MetricRiskDashboardResponse {
     formattedMetricValue?: string | null;
     status?: string | null;
     verdict?: string | null;
+    tags?: string[];
     comment?: string | null;
     inspectorPath?: string | null;
   }>;
@@ -2101,6 +2147,88 @@ export interface MetricRiskDashboardResponse {
     formattedThresholdValue?: string | null;
     explanation?: string | null;
   }>;
+  tokenCorrelation?: {
+    coefficientType?: string | null;
+    coefficient?: number | null;
+    formattedCoefficient?: string | null;
+    sampleSize: number;
+    sufficientData: boolean;
+    explanation?: string | null;
+    points: Array<{
+      runId?: string | null;
+      timestamp?: string | null;
+      agentName?: string | null;
+      modelName?: string | null;
+      latencyValue?: number | null;
+      formattedLatencyValue?: string | null;
+      totalTokens?: number | null;
+      inputTokens?: number | null;
+      outputTokens?: number | null;
+      status?: string | null;
+      inspectorPath?: string | null;
+    }>;
+  } | null;
+  analysisPanel?: {
+    detectedAnomalies: Array<{
+      code?: string | null;
+      title?: string | null;
+      description?: string | null;
+      severity?: string | null;
+      context?: Record<string, unknown> | null;
+    }>;
+    affectedAgents: Array<{
+      entityType?: string | null;
+      code?: string | null;
+      name?: string | null;
+      impactValue?: number | null;
+      formattedImpactValue?: string | null;
+      delta?: number | null;
+      formattedDelta?: string | null;
+      runCount?: number | null;
+      sharePercent?: number | null;
+      formattedSharePercent?: string | null;
+      status?: string | null;
+      drillDownParams?: Record<string, string> | null;
+    }>;
+    affectedModels: Array<{
+      entityType?: string | null;
+      code?: string | null;
+      name?: string | null;
+      impactValue?: number | null;
+      formattedImpactValue?: string | null;
+      delta?: number | null;
+      formattedDelta?: string | null;
+      runCount?: number | null;
+      sharePercent?: number | null;
+      formattedSharePercent?: string | null;
+      status?: string | null;
+      drillDownParams?: Record<string, string> | null;
+    }>;
+    possibleCauses: Array<{
+      code?: string | null;
+      title?: string | null;
+      description?: string | null;
+      severity?: string | null;
+      context?: Record<string, unknown> | null;
+    }>;
+    recommendedActions: Array<{
+      code?: string | null;
+      title?: string | null;
+      description?: string | null;
+      priority?: string | null;
+      metricCode?: string | null;
+      segmentType?: string | null;
+      segmentName?: string | null;
+      sourceAnomalyCode?: string | null;
+      expectedImpact?: Record<string, unknown> | null;
+    }>;
+    relatedLinks: Array<{
+      code?: string | null;
+      title?: string | null;
+      type?: string | null;
+      path?: string | null;
+    }>;
+  } | null;
   recommendedActions: Array<{
     code?: string | null;
     title?: string | null;
@@ -2580,6 +2708,117 @@ export interface SignalCoverageSelectedGapDto {
     priority?: string | null;
     actionType?: string | null;
     target?: string | null;
+  }>;
+}
+
+export interface SignalDomainUsageMatrixQuery {
+  query?: string;
+  signalType?: string;
+  status?: string;
+  source?: string;
+  domain?: string;
+  differencesOnly?: boolean;
+}
+
+export type SignalDomainUsageStatus =
+  | 'REQUIRED'
+  | 'OPTIONAL'
+  | 'HARD_GATE_SOURCE'
+  | 'INHERITED'
+  | 'OVERRIDDEN'
+  | 'NOT_USED'
+  | string;
+
+export interface SignalDomainUsageUpdateRequest {
+  signalCode: string;
+  domainCode: string;
+  usageStatus: SignalDomainUsageStatus;
+  overrideReason?: string | null;
+  priority?: number;
+  changedBy?: string;
+}
+
+export interface SignalDomainUsageMatrixResponse {
+  summary?: {
+    totalSignals: number;
+    totalDomains: number;
+    requiredCells: number;
+    optionalCells: number;
+    hardGateCells: number;
+    inheritedCells: number;
+    overriddenCells: number;
+    notUsedCells: number;
+    inconsistencyCount: number;
+    updatedAt?: string | null;
+  } | null;
+  filters?: {
+    signalTypes: string[];
+    statuses: string[];
+    sources: string[];
+    domains: string[];
+  } | null;
+  domains: SignalDomainUsageDomainDto[];
+  rows: SignalDomainUsageRowDto[];
+  selectedDomain?: SignalDomainUsageDomainPanelDto | null;
+}
+
+export interface SignalDomainUsageDomainDto {
+  code: string;
+  name: string;
+  description?: string | null;
+  parentDomainCode?: string | null;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface SignalDomainUsageRowDto {
+  signalId: string;
+  signalCode: string;
+  displayName: string;
+  category?: string | null;
+  signalType?: string | null;
+  source?: string | null;
+  required: boolean;
+  metricCodes: string[];
+  cells: SignalDomainUsageCellDto[];
+}
+
+export interface SignalDomainUsageCellDto {
+  signalCode: string;
+  domainCode: string;
+  usageStatus: SignalDomainUsageStatus;
+  computedStatus?: string | null;
+  explicitStatus?: string | null;
+  inherited: boolean;
+  overridden: boolean;
+  hardGate: boolean;
+  editable: boolean;
+  overrideReason?: string | null;
+  changedBy?: string | null;
+  updatedAt?: string | null;
+  metricCodes: string[];
+  inconsistencyCodes: string[];
+}
+
+export interface SignalDomainUsageDomainPanelDto {
+  domain?: SignalDomainUsageDomainDto | null;
+  evaluationModel?: string | null;
+  hardGateSignals: number;
+  parentDomainCode?: string | null;
+  overrideCount: number;
+  criticalSignals: Array<{
+    signalCode: string;
+    displayName: string;
+    usageStatus: SignalDomainUsageStatus;
+    metricCodes: string[];
+  }>;
+  inconsistencies: Array<{
+    code: string;
+    severity: string;
+    domainCode: string;
+    signalCode: string;
+    title: string;
+    recommendation: string;
   }>;
 }
 

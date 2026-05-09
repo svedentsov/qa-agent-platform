@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -29,7 +29,6 @@ import styles from '../styles/AgentOpsGovernance.module.css';
 type HeatmapCell = TrendsDriftDashboardResponse['driftHeatmap']['rows'][number]['cells'][number];
 type TrendSeries = TrendsDriftDashboardResponse['metricTrends'][number];
 
-const DEFAULT_METRICS = ['success_rate', 'reliability', 'policy_compliance', 'p95_latency_sec', 'baseline_drift'];
 const TREND_COLORS = ['#2563eb', '#16a34a', '#dc2626', '#7c3aed', '#f97316', '#0891b2', '#b91c1c'];
 const METRIC_LABELS: Record<string, string> = {
   success_rate: 'Доля успешных запусков',
@@ -290,9 +289,9 @@ export const TrendsDriftPage: React.FC = () => {
   const [severity, setSeverity] = useState('all');
   const [status, setStatus] = useState('all');
   const [interval, setInterval] = useState<'day' | 'hour'>('day');
-  const [selectedMetricCode, setSelectedMetricCode] = useState('success_rate');
+  const [selectedMetricCode, setSelectedMetricCode] = useState('');
   const [selectedAgentName, setSelectedAgentName] = useState('');
-  const [metricCodes, setMetricCodes] = useState<string[]>(DEFAULT_METRICS);
+  const [metricCodes, setMetricCodes] = useState<string[]>([]);
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() - 7);
@@ -308,12 +307,12 @@ export const TrendsDriftPage: React.FC = () => {
     compareEnd: dateRangeValid ? comparison.compareEnd : undefined,
     agentName: agentName || undefined,
     agentLevel: agentLevel === 'all' ? undefined : agentLevel,
-    metricCodes,
+    metricCodes: metricCodes.length ? metricCodes : undefined,
     severity: severity === 'all' ? undefined : severity,
     status: status === 'all' ? undefined : status,
     groupBy: 'agent',
     interval,
-    selectedMetricCode: selectedMetricCode || metricCodes[0],
+    selectedMetricCode: selectedMetricCode || metricCodes[0] || undefined,
     selectedAgentName: selectedAgentName || undefined,
     sortBy: 'severity',
     sortDirection: 'desc',
@@ -321,10 +320,22 @@ export const TrendsDriftPage: React.FC = () => {
   }), [agentLevel, agentName, comparison.compareEnd, comparison.compareStart, dateRangeValid, endDate, interval, metricCodes, selectedAgentName, selectedMetricCode, severity, startDate, status]);
   const { data, isLoading, isFetching, error } = useTrendsDriftDashboard(query);
 
-  const availableMetrics = data?.filters?.availableMetricCodes?.length ? data.filters.availableMetricCodes : DEFAULT_METRICS;
-  const availableLevels = data?.filters?.availableAgentLevels?.length ? data.filters.availableAgentLevels : ['L6', 'L5', 'L4', 'L3', 'L2'];
+  const availableMetrics = useMemo(() => data?.filters?.availableMetricCodes ?? [], [data?.filters?.availableMetricCodes]);
+  const availableMetricKey = availableMetrics.join('|');
+  const availableLevels = data?.filters?.availableAgentLevels ?? [];
   const trendRows = useMemo(() => chartData(data?.metricTrends ?? []), [data?.metricTrends]);
   const selectedDrift = data?.selectedDrift;
+
+  useEffect(() => {
+    if (!availableMetrics.length) {
+      return;
+    }
+    setMetricCodes((current) => {
+      const supported = current.filter((code) => availableMetrics.includes(code));
+      return supported.length ? supported : availableMetrics.slice(0, 7);
+    });
+    setSelectedMetricCode((current) => (current && availableMetrics.includes(current) ? current : availableMetrics[0]));
+  }, [availableMetricKey, availableMetrics]);
 
   const toggleMetric = (metricCode: string) => {
     setMetricCodes((current) => {
@@ -543,8 +554,8 @@ export const TrendsDriftPage: React.FC = () => {
                     {(data.driftHeatmap.metricGroups ?? []).length ? (
                       <tr>
                         <th />
-                        {data.driftHeatmap.metricGroups?.map((group) => (
-                          <th key={group.groupCode ?? group.groupName} colSpan={Math.max(group.span ?? group.metricCodes?.length ?? 1, 1)}>
+                        {data.driftHeatmap.metricGroups?.map((group, index) => (
+                          <th key={`${group.groupCode ?? group.groupName ?? 'group'}-${index}`} colSpan={Math.max(group.span ?? group.metricCodes?.length ?? 1, 1)}>
                             {readLabel(group.groupName)}
                           </th>
                         ))}

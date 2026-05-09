@@ -93,6 +93,75 @@ public class MetricRiskDashboardReadRepositoryImpl implements MetricRiskDashboar
                         NULLIF(aeh.output_result#>>'{data,scenario_name}', ''),
                         NULLIF(aeh.output_result#>>'{data,scenario}', '')
                     ) AS scenario_name,
+                    COALESCE(
+                        NULLIF(aeh.input_payload->>'model', ''),
+                        NULLIF(aeh.input_payload->>'modelName', ''),
+                        NULLIF(aeh.input_payload->>'model_name', ''),
+                        NULLIF(aeh.input_payload#>>'{llm,model}', ''),
+                        NULLIF(aeh.input_payload#>>'{model,name}', ''),
+                        NULLIF(aeh.output_result->>'model', ''),
+                        NULLIF(aeh.output_result->>'modelName', ''),
+                        NULLIF(aeh.output_result->>'model_name', ''),
+                        NULLIF(aeh.output_result#>>'{data,model}', ''),
+                        NULLIF(aeh.output_result#>>'{data,modelName}', ''),
+                        NULLIF(aeh.output_result#>>'{data,model_name}', ''),
+                        NULLIF(aeh.output_result#>>'{metrics,model}', ''),
+                        NULLIF(aeh.output_result#>>'{metrics,modelName}', ''),
+                        NULLIF(aeh.output_result#>>'{metrics,model_name}', ''),
+                        NULLIF(aeh.output_result#>>'{usage,model}', ''),
+                        NULLIF(aeh.output_result#>>'{usage,modelName}', ''),
+                        NULLIF(aeh.output_result#>>'{usage,model_name}', ''),
+                        NULLIF(usage_stats.model_name, '')
+                    ) AS model_name,
+                    COALESCE(
+                        NULLIF(aeh.output_result->>'totalTokens', '')::integer,
+                        NULLIF(aeh.output_result->>'total_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,totalTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,total_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,totalTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,total_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,totalTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,total_tokens}', '')::integer,
+                        CASE
+                            WHEN NULLIF(aeh.output_result->>'inputTokens', '') IS NOT NULL OR NULLIF(aeh.output_result->>'outputTokens', '') IS NOT NULL
+                                THEN COALESCE(NULLIF(aeh.output_result->>'inputTokens', '')::integer, 0)
+                                     + COALESCE(NULLIF(aeh.output_result->>'outputTokens', '')::integer, 0)
+                            WHEN NULLIF(aeh.output_result#>>'{usage,inputTokens}', '') IS NOT NULL OR NULLIF(aeh.output_result#>>'{usage,outputTokens}', '') IS NOT NULL
+                                THEN COALESCE(NULLIF(aeh.output_result#>>'{usage,inputTokens}', '')::integer, 0)
+                                     + COALESCE(NULLIF(aeh.output_result#>>'{usage,outputTokens}', '')::integer, 0)
+                        END,
+                        usage_stats.total_tokens
+                    ) AS total_tokens,
+                    COALESCE(
+                        NULLIF(aeh.output_result->>'inputTokens', '')::integer,
+                        NULLIF(aeh.output_result->>'input_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,inputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,input_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,inputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,input_tokens}', '')::integer,
+                        NULLIF(aeh.output_result->>'promptTokens', '')::integer,
+                        NULLIF(aeh.output_result->>'prompt_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,inputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,input_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,promptTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,prompt_tokens}', '')::integer,
+                        usage_stats.input_tokens
+                    ) AS input_tokens,
+                    COALESCE(
+                        NULLIF(aeh.output_result->>'outputTokens', '')::integer,
+                        NULLIF(aeh.output_result->>'output_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,outputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{data,output_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,outputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{metrics,output_tokens}', '')::integer,
+                        NULLIF(aeh.output_result->>'completionTokens', '')::integer,
+                        NULLIF(aeh.output_result->>'completion_tokens', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,outputTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,output_tokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,completionTokens}', '')::integer,
+                        NULLIF(aeh.output_result#>>'{usage,completion_tokens}', '')::integer,
+                        usage_stats.output_tokens
+                    ) AS output_tokens,
                     aeh.input_payload,
                     aeh.output_result
                 FROM agentops_metric_results mr
@@ -108,6 +177,16 @@ public class MetricRiskDashboardReadRepositoryImpl implements MetricRiskDashboar
                     LIMIT 1
                 ) scenario ON TRUE
                 LEFT JOIN agent_execution_history aeh ON aeh.id = sc.run_id
+                LEFT JOIN LATERAL (
+                    SELECT
+                        MAX(atu.model_name) AS model_name,
+                        SUM(atu.total_tokens)::integer AS total_tokens,
+                        SUM(atu.prompt_tokens)::integer AS input_tokens,
+                        SUM(atu.completion_tokens)::integer AS output_tokens
+                    FROM agent_token_usage atu
+                    WHERE atu.execution_id = sc.run_id::text
+                       OR (aeh.execution_id IS NOT NULL AND atu.execution_id = aeh.execution_id::text)
+                ) usage_stats ON TRUE
                 WHERE mr.metric_code = :metricCode
                   AND (:projectId IS NULL OR COALESCE(mr.project_id, sc.project_id) = :projectId)
                   AND (:modelVersionId IS NULL OR COALESCE(mr.model_version_id, sc.model_version_id) = :modelVersionId)
@@ -213,6 +292,10 @@ public class MetricRiskDashboardReadRepositoryImpl implements MetricRiskDashboar
                 row.get("scenario_package_code", String.class),
                 row.get("scenario_package_name", String.class),
                 row.get("scenario_name", String.class),
+                row.get("model_name", String.class),
+                row.get("total_tokens", Integer.class),
+                row.get("input_tokens", Integer.class),
+                row.get("output_tokens", Integer.class),
                 row.get("input_payload", Json.class),
                 row.get("output_result", Json.class)
         );

@@ -5,6 +5,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.TrendsDriftDashboardResponse;
 import com.svedentsov.qa.agentops.application.query.TrendsDriftDashboardQuery;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
@@ -36,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -96,6 +98,83 @@ class TrendsDriftDashboardServiceTest {
         lenient().when(recommendationService.getRecommendations(any(), any(), any(), eq(100))).thenReturn(Flux.empty());
         lenient().when(anomalyReadRepository.findRelevantAnomalies(any(), any(), any(), any(String[].class), any(), any(), eq(10_000)))
                 .thenReturn(Flux.empty());
+    }
+
+    @Test
+    void shouldUseCatalogMetricsWhenQueryDoesNotSpecifyMetricCodes() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(
+                metricDefinition("custom_quality", "Пользовательское качество", "percent", "higher_is_better")
+        ));
+        when(runReadModelRepository.findRuns(START, END, projectId, 10_000)).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 10_000)).thenReturn(Flux.empty());
+        when(metricResultRepository.findForTrendsDrift(
+                argThat(codes -> codes != null && codes.length == 1 && "custom_quality".equals(codes[0])),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                eq(offset(START)),
+                eq(offset(END)),
+                eq(10_000)
+        )).thenReturn(Flux.just(metricResult(
+                projectId,
+                modelVersionId,
+                "support-agent",
+                "custom_quality",
+                "Пользовательское качество",
+                BigDecimal.valueOf(80),
+                "2026-05-06T10:30:00Z"
+        )));
+        when(metricResultRepository.findForTrendsDrift(
+                argThat(codes -> codes != null && codes.length == 1 && "custom_quality".equals(codes[0])),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                eq(offset(COMPARE_START)),
+                eq(offset(COMPARE_END)),
+                eq(10_000)
+        )).thenReturn(Flux.just(metricResult(
+                projectId,
+                modelVersionId,
+                "support-agent",
+                "custom_quality",
+                "Пользовательское качество",
+                BigDecimal.valueOf(70),
+                "2026-04-29T10:30:00Z"
+        )));
+
+        TrendsDriftDashboardQuery query = new TrendsDriftDashboardQuery(
+                projectId,
+                modelVersionId,
+                START,
+                END,
+                COMPARE_START,
+                COMPARE_END,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "agent",
+                "day",
+                null,
+                "support-agent",
+                "severity",
+                "desc",
+                0,
+                25
+        );
+
+        StepVerifier.create(service.getDashboard(query))
+                .assertNext(response -> {
+                    assertEquals(List.of("custom_quality"), response.filters().availableMetricCodes());
+                    assertEquals(List.of("custom_quality"), response.filters().metricCodes());
+                    assertEquals("custom_quality", response.kpis().get(0).key());
+                    assertEquals("Пользовательское качество", response.kpis().get(0).title());
+                    assertTrue(response.kpis().stream().noneMatch(kpi -> "success_rate".equals(kpi.key())));
+                })
+                .verifyComplete();
     }
 
     @Test
@@ -601,6 +680,17 @@ class TrendsDriftDashboardServiceTest {
     private AgentOpsScorecard scorecardEntity() {
         return AgentOpsScorecard.builder()
                 .id(UUID.randomUUID())
+                .build();
+    }
+
+    private AgentOpsMetricDefinition metricDefinition(String code, String name, String unit, String direction) {
+        return AgentOpsMetricDefinition.builder()
+                .id(UUID.randomUUID())
+                .code(code)
+                .name(name)
+                .unit(unit)
+                .direction(direction)
+                .active(true)
                 .build();
     }
 

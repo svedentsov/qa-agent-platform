@@ -18,7 +18,7 @@ import { SidebarInsights } from '../components/organisms/SidebarInsights';
 import styles from '../styles/ObservabilityDashboard.module.css';
 
 interface ObservabilityDashboardTemplateProps {
-  dashboard: CostPerformanceDashboardResponse;
+  dashboard?: CostPerformanceDashboardResponse | null;
   periodLabel: string;
   freshnessLabel: string;
   periodPreset: PeriodPreset;
@@ -78,6 +78,15 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
   onAnomalyDrillDown,
   onRecommendationDrillDown,
 }) => {
+  const kpis = dashboard?.kpis ?? [];
+  const costTrend = dashboard?.costTrend ?? [];
+  const latencyTrend = dashboard?.latencyTrend ?? [];
+  const agentGroupCost = dashboard?.agentGroupCost ?? [];
+  const agentGroupCostTrend = dashboard?.agentGroupCostTrend ?? [];
+  const modelComparison = dashboard?.modelComparison ?? [];
+  const runs = dashboard?.runs ?? [];
+  const anomalies = dashboard?.costAnomalies ?? [];
+  const recommendations = dashboard?.efficiencyRecommendations ?? [];
   const kpiDeltaContextLabel =
     compareMode === 'none'
       ? null
@@ -128,15 +137,15 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
           <KpiSection
-            kpis={dashboard.kpis}
+            kpis={kpis}
             deltaContextLabel={kpiDeltaContextLabel}
             isLoading={widgetsLoading}
             errorMessage={widgetsErrorMessage}
             onRetry={onRetryWidgets}
           />
           <TrendsSection
-            costTrend={dashboard.costTrend}
-            latencyTrend={dashboard.latencyTrend}
+            costTrend={costTrend}
+            latencyTrend={latencyTrend}
             granularity={granularity}
             onGranularityChange={onGranularityChange}
             isLoading={widgetsLoading}
@@ -144,9 +153,9 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
             onRetry={onRetryWidgets}
           />
           <AgentGroupsAndModelsSection
-            agentGroupCost={dashboard.agentGroupCost}
-            agentGroupCostTrend={dashboard.agentGroupCostTrend ?? []}
-            modelComparison={dashboard.modelComparison}
+            agentGroupCost={agentGroupCost}
+            agentGroupCostTrend={agentGroupCostTrend}
+            modelComparison={modelComparison}
             granularity={granularity}
             onGranularityChange={onGranularityChange}
             isLoading={widgetsLoading}
@@ -154,7 +163,7 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
             onRetry={onRetryWidgets}
           />
           <RunsTableSection
-            runs={dashboard.runs}
+            runs={runs}
             isLoading={widgetsLoading}
             errorMessage={widgetsErrorMessage}
             filter={runsFilter}
@@ -164,11 +173,11 @@ export const ObservabilityDashboardTemplate: React.FC<ObservabilityDashboardTemp
         </div>
 
         <SidebarInsights
-          budget={dashboard.budget}
-          tokenCompliance={dashboard.tokenCompliance}
-          anomalies={dashboard.costAnomalies}
-          recommendations={dashboard.efficiencyRecommendations}
-          efficiencyIndex={dashboard.efficiencyIndex}
+          budget={dashboard?.budget}
+          tokenCompliance={dashboard?.tokenCompliance}
+          anomalies={anomalies}
+          recommendations={recommendations}
+          efficiencyIndex={dashboard?.efficiencyIndex}
           isLoading={widgetsLoading}
           errorMessage={widgetsErrorMessage}
           onRetry={onRetryWidgets}

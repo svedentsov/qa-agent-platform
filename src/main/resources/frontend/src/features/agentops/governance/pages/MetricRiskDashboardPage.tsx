@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
+  BrainCircuit,
   CheckCircle2,
   Gauge,
+  Link2,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -15,6 +17,8 @@ import {
   LineChart,
   ReferenceLine,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -32,6 +36,7 @@ type DistributionBucket = NonNullable<MetricRiskDashboardResponse['distribution'
 type BreakdownRow = MetricRiskDashboardResponse['agentBreakdown'][number];
 type LatestRun = MetricRiskDashboardResponse['latestRuns'][number];
 type SourceSignal = MetricRiskDashboardResponse['sourceSignals'][number];
+type AnalysisEntity = NonNullable<MetricRiskDashboardResponse['analysisPanel']>['affectedAgents'][number];
 
 const metricCodeFromPath = (pathname: string): string | undefined => {
   const match = pathname.match(/\/agentops\/metrics\/([^/]+)\/risk-dashboard/);
@@ -92,13 +97,27 @@ const roleLabel = (value?: string | number | null): string => labelFromMap(value
   supporting: 'Поддерживающий',
 });
 
+const correlationTypeLabel = (value?: string | number | null): string => labelFromMap(value, {
+  spearman: 'Спирмен',
+  pearson: 'Пирсон',
+  correlation: 'Корреляция',
+});
+
 const segmentLabel = (value?: string | number | null): string => labelFromMap(value, {
   bucket: 'Диапазон',
   period: 'Период',
   agent: 'Агент',
+  model: 'Модель',
   scenario_package: 'Пакет сценариев',
   source_signal: 'Исходный сигнал',
   policy: 'Политика',
+  dashboard: 'Дашборд',
+  trace: 'Трейсы',
+  metric: 'Метрика',
+  token_correlation: 'Корреляция токенов',
+  total_tokens: 'Всего токенов',
+  critical_tail: 'Критический хвост',
+  latency: 'Задержка',
   above_critical: 'выше критического порога',
   below_critical: 'ниже критического порога',
   current_period: 'текущий период',
@@ -113,6 +132,7 @@ const metricDetailValueLabel = (value?: string | number | null): string => label
   min: 'Минимум',
   sum: 'Сумма',
   average: 'Среднее',
+  p95: 'p95',
   min_max: 'Мин-макс',
   min_max_inverse: 'Обратный мин-макс',
 });
@@ -141,6 +161,45 @@ const toPercent = (value?: number | null): number | null => {
   return Math.abs(value) <= 1 ? value * 100 : value;
 };
 
+const isPercentUnit = (unit?: string | null): boolean => {
+  const normalized = normalizeKey(unit);
+  return normalized === 'ratio' || normalized === 'percent' || normalized === 'percentage';
+};
+
+const toChartValue = (value?: number | null, unit?: string | null): number | null => {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  return isPercentUnit(unit) ? toPercent(value) : value;
+};
+
+const chartUnitLabel = (unit?: string | null): string => {
+  if (isPercentUnit(unit)) {
+    return '%';
+  }
+  const normalized = normalizeKey(unit);
+  if (normalized === 'sec' || normalized === 's' || normalized === 'seconds') {
+    return 's';
+  }
+  return '';
+};
+
+const formatChartValue = (value?: number | null, unit?: string | null): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '-';
+  }
+  const suffix = chartUnitLabel(unit);
+  const digits = suffix === 's' ? 2 : 1;
+  return `${Number(value).toFixed(digits)}${suffix}`;
+};
+
+const formatCompactNumber = (value?: number | null): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return '-';
+  }
+  return new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+};
+
 const formatDateTime = (value?: string | null): string => {
   if (!value) {
     return '-';
@@ -151,6 +210,15 @@ const formatDateTime = (value?: string | null): string => {
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(value));
+};
+
+const localizedMetricName = (name?: string | null, code?: string | null): string => {
+  const normalizedCode = normalizeKey(code);
+  const normalizedName = normalizeKey(name);
+  if (normalizedCode === 'p95_latency_sec' || normalizedName === 'p95_latency') {
+    return 'p95-задержка ответа';
+  }
+  return readLabel(name, 'Дашборд риска');
 };
 
 const buildSearch = (params: Record<string, string | undefined | null>): string => {
@@ -213,6 +281,7 @@ const BreakdownTable: React.FC<{
               <th>Базовая линия</th>
               <th>Изменение</th>
               <th>Запуски</th>
+              <th>Доля</th>
               <th>Статус</th>
               <th />
             </tr>
@@ -222,9 +291,10 @@ const BreakdownTable: React.FC<{
               <tr key={`${row.entityType}-${row.code ?? row.name}`}>
                 <td>{readLabel(row.name)}</td>
                 <td>{readLabel(row.formattedCurrentValue)}</td>
-                <td>{row.baselineValue === null || row.baselineValue === undefined ? '-' : readLabel(row.baselineValue)}</td>
-                <td>{readLabel(row.formattedDelta)}</td>
+                <td>{readLabel(row.formattedBaselineValue ?? row.baselineValue)}</td>
+                <td>{readLabel(row.formattedDeltaPercent ?? row.formattedDelta)}</td>
                 <td>{row.runCount ?? 0}</td>
+                <td>{readLabel(row.formattedRunSharePercent)}</td>
                 <td>{row.status ? <StatusPill value={row.status} /> : '-'}</td>
                 <td>
                   <button className={styles.iconButton} type="button" onClick={() => onDrillDown(row)} title="Детализация">
@@ -249,6 +319,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
   const [agentLevel, setAgentLevel] = useState('all');
   const [scenarioPackageCode, setScenarioPackageCode] = useState('');
   const [environment, setEnvironment] = useState('');
+  const [modelName, setModelName] = useState('');
   const [selectedBucket, setSelectedBucket] = useState<DistributionBucket | null>(null);
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
@@ -269,9 +340,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
       agentLevel: agentLevel === 'all' ? undefined : agentLevel,
       scenarioPackageCode,
       environment,
+      modelName,
       limit: 20,
     };
-  }, [agentLevel, agentName, dateRangeValid, endDate, environment, scenarioPackageCode, startDate]);
+  }, [agentLevel, agentName, dateRangeValid, endDate, environment, modelName, scenarioPackageCode, startDate]);
 
   const runsQueryParams = useMemo(() => {
     const params = selectedBucket?.drillDownParams ?? {};
@@ -282,6 +354,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
       agentLevel: query.agentLevel,
       scenarioPackageCode: query.scenarioPackageCode,
       environment: query.environment,
+      modelName: query.modelName,
       minValue: params.minValue,
       maxValue: params.maxValue,
       includeMin: params.includeMin,
@@ -289,7 +362,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
       criticalOnly: params.criticalOnly,
       limit: 50,
     };
-  }, [environment, query.agentLevel, query.agentName, query.end, query.scenarioPackageCode, query.start, selectedBucket]);
+  }, [query.agentLevel, query.agentName, query.end, query.environment, query.modelName, query.scenarioPackageCode, query.start, selectedBucket]);
 
   const dashboardQuery = useMetricRiskDashboard(metricCode, query);
   const bucketRunsQuery = useMetricRiskDashboardRuns(metricCode, runsQueryParams, Boolean(selectedBucket));
@@ -297,18 +370,33 @@ export const MetricRiskDashboardPage: React.FC = () => {
   const bucketRuns = selectedBucket ? bucketRunsQuery.data ?? [] : [];
   const dateRangeError = 'Дата окончания не может быть раньше даты начала';
 
+  const chartUnit = chartUnitLabel(data?.thresholds?.unit);
+  const metricName = localizedMetricName(data?.summary?.metricName, metricCode);
+
   const trendData = useMemo(
     () => (data?.trend ?? []).map((point) => ({
       label: point.timestamp ? new Date(point.timestamp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '-',
-      value: toPercent(point.value),
-      movingAverage: toPercent(point.movingAverageValue),
+      value: toChartValue(point.value, data?.thresholds?.unit),
+      movingAverage: toChartValue(point.movingAverageValue, data?.thresholds?.unit),
+      formattedValue: point.formattedValue,
+      formattedMovingAverageValue: point.formattedMovingAverageValue,
       status: point.status,
     })),
-    [data?.trend]
+    [data?.thresholds?.unit, data?.trend]
   );
 
   const maxBucketCount = Math.max(1, ...(data?.distribution?.buckets ?? []).map((bucket) => bucket.count));
   const dashboardStatus = data?.status ?? data?.summary?.status ?? 'unknown';
+  const tokenCorrelationPoints = useMemo(
+    () => (data?.tokenCorrelation?.points ?? [])
+      .filter((point) => point.totalTokens !== null && point.totalTokens !== undefined && point.latencyValue !== null && point.latencyValue !== undefined)
+      .map((point) => ({
+        ...point,
+        totalTokens: point.totalTokens ?? 0,
+        latencyValue: toChartValue(point.latencyValue, data?.thresholds?.unit) ?? 0,
+      })),
+    [data?.thresholds?.unit, data?.tokenCorrelation?.points]
+  );
 
   const applyBreakdownFilter = (row: BreakdownRow) => {
     if (row.entityType === 'agent') {
@@ -316,6 +404,18 @@ export const MetricRiskDashboardPage: React.FC = () => {
     }
     if (row.entityType === 'scenario_package') {
       setScenarioPackageCode(row.code ?? '');
+    }
+    if (row.entityType === 'model') {
+      setModelName(row.name ?? '');
+    }
+  };
+
+  const applyAnalysisEntityFilter = (entity: AnalysisEntity) => {
+    if (entity.entityType === 'agent') {
+      setAgentName(entity.name ?? '');
+    }
+    if (entity.entityType === 'model') {
+      setModelName(entity.name ?? '');
     }
   };
 
@@ -335,7 +435,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
 
   return (
     <AgentOpsGovernanceTemplate
-      title={`${data?.summary?.metricName ?? 'Дашборд риска'}: ${metricCode ?? '-'}`}
+      title={`${metricName}: ${metricCode ?? '-'}`}
       subtitle="Операционный разбор текущего риска, базовой линии, запусков, сигналов и действий."
     >
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
@@ -383,6 +483,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
           Среда
           <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="продакшен" />
         </label>
+        <label className={styles.filterControl}>
+          Модель
+          <input className={styles.input} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="gpt-4o" />
+        </label>
       </FilterBar>
 
       {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем дашборд...</div> : null}
@@ -402,7 +506,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
               </div>
               <strong>{readLabel(data.summary?.formattedValue)}</strong>
               <div className={styles.metricRiskDelta}>
-                <span>{readLabel(data.summary?.formattedDelta, '0%')}</span>
+                <span>{readLabel(data.summary?.formattedDeltaPercent ?? data.summary?.formattedDelta, '0%')}</span>
                 <span>{deltaDirectionLabel(data.summary?.deltaDirection)}</span>
                 <span>Базовая линия {readLabel(data.summary?.baselineValue)}</span>
               </div>
@@ -445,11 +549,11 @@ export const MetricRiskDashboardPage: React.FC = () => {
                       <LineChart data={trendData} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                        <YAxis tickLine={false} axisLine={false} width={42} unit="%" />
-                        <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, '']} />
-                        {toPercent(data.thresholds?.target) !== null ? <ReferenceLine y={toPercent(data.thresholds?.target) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
-                        {toPercent(data.thresholds?.warning) !== null ? <ReferenceLine y={toPercent(data.thresholds?.warning) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
-                        {toPercent(data.thresholds?.critical) !== null ? <ReferenceLine y={toPercent(data.thresholds?.critical) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
+                        <YAxis tickLine={false} axisLine={false} width={42} unit={chartUnit} />
+                        <Tooltip formatter={(value) => [formatChartValue(Number(value), data.thresholds?.unit), '']} />
+                        {toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
+                        {toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
+                        {toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
                         <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls />
                         <Line type="monotone" dataKey="movingAverage" stroke="#0f766e" strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls />
                       </LineChart>
@@ -500,6 +604,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                           <tr>
                             <th>Запуск</th>
                             <th>Агент</th>
+                            <th>Модель</th>
+                            <th>Токены</th>
                             <th>Пакет сценариев</th>
                             <th>Риск</th>
                             <th>Статус</th>
@@ -511,6 +617,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                             <tr key={`${run.runId ?? index}`}>
                               <td>{formatDateTime(run.startedAt ?? run.calculatedAt)}</td>
                               <td>{readLabel(run.agentName)}</td>
+                              <td>{readLabel(run.modelName)}</td>
+                              <td>{formatCompactNumber(run.totalTokens)}</td>
                               <td>{readLabel(run.scenarioPackageName ?? run.scenarioPackageCode)}</td>
                               <td>{readLabel(run.formattedMetricValue)}</td>
                               <td>{run.status ? <StatusPill value={run.status} /> : '-'}</td>
@@ -530,8 +638,57 @@ export const MetricRiskDashboardPage: React.FC = () => {
                 </SectionPanel>
               ) : null}
 
+              <SectionPanel
+                title="Корреляция с токенами"
+                subtitle={data.tokenCorrelation?.formattedCoefficient
+                  ? `${correlationTypeLabel(data.tokenCorrelation.coefficientType ?? 'correlation')}: ${data.tokenCorrelation.formattedCoefficient}`
+                  : data.tokenCorrelation?.explanation ?? undefined}
+              >
+                {tokenCorrelationPoints.length ? (
+                  <div className={styles.metricRiskScatter}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ScatterChart margin={{ top: 12, right: 18, bottom: 8, left: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis
+                          dataKey="totalTokens"
+                          name="Токены"
+                          tickLine={false}
+                          axisLine={false}
+                          tickFormatter={(value) => formatCompactNumber(Number(value))}
+                        />
+                        <YAxis
+                          dataKey="latencyValue"
+                          name="Задержка"
+                          tickLine={false}
+                          axisLine={false}
+                          width={48}
+                          unit={chartUnit}
+                        />
+                        <Tooltip
+                          formatter={(value, name) => [
+                            name === 'Задержка' ? formatChartValue(Number(value), data.thresholds?.unit) : formatCompactNumber(Number(value)),
+                            name,
+                          ]}
+                          labelFormatter={(_, payload) => {
+                            const point = payload?.[0]?.payload;
+                            return point ? `${readLabel(point.agentName)} · ${readLabel(point.modelName)}` : '';
+                          }}
+                        />
+                        <Scatter data={tokenCorrelationPoints} fill="#2563eb" />
+                      </ScatterChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className={styles.emptyState}>{data.tokenCorrelation?.explanation ?? 'Нет данных по токенам для корреляции'}</div>
+                )}
+                {data.tokenCorrelation?.explanation ? (
+                  <p className={styles.metricRiskNote}>{data.tokenCorrelation.explanation}</p>
+                ) : null}
+              </SectionPanel>
+
               <div className={styles.metricRiskBreakdowns}>
                 <BreakdownTable rows={data.agentBreakdown} title="Агенты с наибольшим риском" onDrillDown={applyBreakdownFilter} />
+                <BreakdownTable rows={data.modelBreakdown ?? []} title="Модели с наибольшей задержкой" onDrillDown={applyBreakdownFilter} />
                 <BreakdownTable rows={data.scenarioPackageBreakdown} title="Пакеты сценариев с наибольшим риском" onDrillDown={applyBreakdownFilter} />
               </div>
 
@@ -569,6 +726,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                       <tr>
                         <th>Время</th>
                         <th>Агент</th>
+                        <th>Модель</th>
+                        <th>Токены</th>
                         <th>Сценарий</th>
                         <th>Пакет сценариев</th>
                         <th>Риск</th>
@@ -581,6 +740,8 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         <tr key={`${run.runId ?? index}`}>
                           <td>{formatDateTime(run.startedAt ?? run.calculatedAt)}</td>
                           <td>{readLabel(run.agentName)}</td>
+                          <td>{readLabel(run.modelName)}</td>
+                          <td>{formatCompactNumber(run.totalTokens)}</td>
                           <td>{readLabel(run.scenarioName)}</td>
                           <td>{readLabel(run.scenarioPackageName ?? run.scenarioPackageCode)}</td>
                           <td>{readLabel(run.formattedMetricValue)}</td>
@@ -599,6 +760,49 @@ export const MetricRiskDashboardPage: React.FC = () => {
             </main>
 
             <aside className={styles.metricRiskRail}>
+              <SectionPanel title="Анализ метрики">
+                <div className={styles.metricRiskAnalysisHeader}>
+                  <BrainCircuit size={18} />
+                  <span>{data.analysisPanel?.detectedAnomalies?.length ?? data.anomalies.length} аномалий · {data.analysisPanel?.possibleCauses?.length ?? 0} гипотез</span>
+                </div>
+                <div className={styles.metricRiskList}>
+                  {(data.analysisPanel?.possibleCauses ?? []).map((cause) => (
+                    <article key={cause.code ?? cause.title}>
+                      <div>
+                        <strong>{readLabel(cause.title)}</strong>
+                        {cause.severity ? <StatusPill value={cause.severity} /> : null}
+                      </div>
+                      <p>{readLabel(cause.description)}</p>
+                    </article>
+                  ))}
+                  {!(data.analysisPanel?.possibleCauses ?? []).length ? <div className={styles.emptyState}>Причины не определены</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Затронутые агенты и модели">
+                <div className={styles.metricRiskAffectedList}>
+                  {[...(data.analysisPanel?.affectedAgents ?? []), ...(data.analysisPanel?.affectedModels ?? [])].map((entity) => (
+                    <button
+                      type="button"
+                      key={`${entity.entityType}-${entity.code ?? entity.name}`}
+                      onClick={() => applyAnalysisEntityFilter(entity)}
+                    >
+                      <span>
+                        <strong>{readLabel(entity.name)}</strong>
+                        <small>{segmentLabel(entity.entityType)} · {entity.runCount ?? 0} запусков · {readLabel(entity.formattedSharePercent)}</small>
+                      </span>
+                      <span>
+                        <strong>{readLabel(entity.formattedImpactValue)}</strong>
+                        {entity.status ? <StatusPill value={entity.status} /> : null}
+                      </span>
+                    </button>
+                  ))}
+                  {!(data.analysisPanel?.affectedAgents?.length || data.analysisPanel?.affectedModels?.length) ? (
+                    <div className={styles.emptyState}>Нет проблемных агентов или моделей</div>
+                  ) : null}
+                </div>
+              </SectionPanel>
+
               <SectionPanel title="Детали метрики">
                 <div className={styles.metricRiskDetailList}>
                   {detailRows(data).map(([label, value]) => (
@@ -649,6 +853,21 @@ export const MetricRiskDashboardPage: React.FC = () => {
                     </div>
                   ))}
                   {!data.relatedMetrics.length ? <div className={styles.emptyState}>Связанные метрики не найдены</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Связанные переходы">
+                <div className={styles.metricRiskLinkList}>
+                  {(data.analysisPanel?.relatedLinks ?? []).map((link) => (
+                    <button key={link.code ?? link.path} type="button" onClick={() => link.path && navigate(link.path)}>
+                      <span>
+                        <Link2 size={15} />
+                        {readLabel(link.title)}
+                      </span>
+                      <small>{segmentLabel(link.type)}</small>
+                    </button>
+                  ))}
+                  {!(data.analysisPanel?.relatedLinks ?? []).length ? <div className={styles.emptyState}>Связанные переходы не найдены</div> : null}
                 </div>
               </SectionPanel>
 

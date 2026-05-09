@@ -39,11 +39,27 @@ interface KnowledgeDataTableProps {
 const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(150px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'size', label: 'Размер', width: '100px', sortable: true, visible: true, order: 2, align: 'right' },
-  { key: 'date', label: 'Изменен', width: '120px', sortable: true, visible: true, order: 3, align: 'right' },
-  { key: 'status', label: 'Статус', width: '110px', sortable: false, visible: true, order: 4, align: 'right' },
-  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 5, align: 'right' },
+  { key: 'fileType', label: 'Тип файла', width: '110px', sortable: false, visible: true, order: 2 },
+  { key: 'size', label: 'Размер', width: '100px', sortable: true, visible: true, order: 3, align: 'right' },
+  { key: 'date', label: 'Изменен', width: '120px', sortable: true, visible: true, order: 4, align: 'right' },
+  { key: 'status', label: 'Статус', width: '110px', sortable: false, visible: true, order: 5, align: 'right' },
+  { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
 ];
+
+const getFileTypeLabel = (item: UnifiedItem): string => {
+  if (item.type === 'page') {
+    return 'Страница';
+  }
+
+  const fileName = item.fileName || item.title;
+  const extension = fileName.includes('.') ? fileName.split('.').pop()?.trim() : '';
+
+  if (extension) {
+    return extension.toUpperCase();
+  }
+
+  return item.mimeType?.split('/').pop()?.toUpperCase() || 'Файл';
+};
 
 export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   items,
@@ -140,13 +156,19 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
               return (
                 <KnowledgeTitleCell
                   title={item.title}
-                  type={item.type}
                   onClick={() => onView(item)}
                 />
               );
 
             case 'size':
               return <SizeCell size={item.size} />;
+
+            case 'fileType':
+              return (
+                <div className={styles.tableTextMuted}>
+                  {getFileTypeLabel(item)}
+                </div>
+              );
 
             case 'date':
               return (

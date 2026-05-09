@@ -6,7 +6,7 @@ import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface EfficiencyIndexCardProps {
-  efficiencyIndex: EfficiencyIndexDto;
+  efficiencyIndex?: EfficiencyIndexDto | null;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -58,6 +58,14 @@ export const EfficiencyIndexCard: React.FC<EfficiencyIndexCardProps> = ({
             </button>
           )}
         </div>
+      </Panel>
+    );
+  }
+
+  if (!efficiencyIndex) {
+    return (
+      <Panel title="Итоговый индекс эффективности">
+        <div className={styles.emptyState}>Индекс появится после получения данных.</div>
       </Panel>
     );
   }

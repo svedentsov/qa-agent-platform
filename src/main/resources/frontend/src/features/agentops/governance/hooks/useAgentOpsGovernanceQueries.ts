@@ -18,6 +18,8 @@ import {
   RunInspectorQuery,
   RunLineageQuery,
   SignalCoverageMatrixQuery,
+  SignalDomainUsageMatrixQuery,
+  SignalDomainUsageUpdateRequest,
   SignalMetricMappingQuery,
   SignalQualityRuleQuery,
   SourceHealthQuery,
@@ -341,6 +343,22 @@ export const useSignalCoverageMatrix = (query: SignalCoverageMatrixQuery) =>
     queryKey: ['agentops', 'governance', 'signal-coverage-matrix', query],
     queryFn: () => agentOpsGovernanceApi.getSignalCoverageMatrix(query),
   });
+
+export const useSignalDomainUsageMatrix = (query: SignalDomainUsageMatrixQuery) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-domain-usage-matrix', query],
+    queryFn: () => agentOpsGovernanceApi.getSignalDomainUsageMatrix(query),
+  });
+
+export const useUpdateSignalDomainUsageCell = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: SignalDomainUsageUpdateRequest) => agentOpsGovernanceApi.updateSignalDomainUsageCell(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-domain-usage-matrix'] });
+    },
+  });
+};
 
 export const useRecordReviewerInput = () => {
   const queryClient = useQueryClient();

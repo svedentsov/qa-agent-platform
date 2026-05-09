@@ -58,6 +58,9 @@ import {
   SignalMetricMappingSelectedChainDto,
   SignalCoverageMatrixQuery,
   SignalCoverageMatrixResponse,
+  SignalDomainUsageMatrixQuery,
+  SignalDomainUsageMatrixResponse,
+  SignalDomainUsageUpdateRequest,
   SignalQualityCheckPayload,
   SignalQualityCheckResponse,
   SignalQualityHistoryResponse,
@@ -769,6 +772,21 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<SignalCoverageMatrixResponse>('/agentops/signal-coverage-matrix', {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async getSignalDomainUsageMatrix(query: SignalDomainUsageMatrixQuery = {}): Promise<SignalDomainUsageMatrixResponse> {
+    const response = await api.get<SignalDomainUsageMatrixResponse>('/agentops/signal-domain-usage-matrix', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async updateSignalDomainUsageCell(payload: SignalDomainUsageUpdateRequest): Promise<SignalDomainUsageMatrixResponse['rows'][number]['cells'][number]> {
+    const response = await api.put<SignalDomainUsageMatrixResponse['rows'][number]['cells'][number]>(
+      '/agentops/signal-domain-usage-matrix/cells',
+      payload
+    );
     return response.data;
   },
 

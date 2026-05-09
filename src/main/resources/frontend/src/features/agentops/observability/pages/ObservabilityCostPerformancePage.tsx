@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useRouter } from '../../../../hooks/useRouter';
 import { useObservabilityDashboard } from '../hooks/useObservabilityDashboard';
@@ -9,50 +9,9 @@ import { ObservabilityDashboardTemplate } from '../templates/ObservabilityDashbo
 import { buildDrillDownFilter } from '../utils/drillDown';
 import {
   CostAnomalyDto,
-  CostPerformanceDashboardResponse,
   EfficiencyRecommendationDto,
   RunsDrillDownFilter,
 } from '../types';
-
-const EMPTY_DASHBOARD: CostPerformanceDashboardResponse = {
-  headerMeta: {
-    generatedAt: new Date(0).toISOString(),
-    autoRefreshSeconds: 60,
-    dataFreshness: 'ожидание данных',
-  },
-  kpis: [],
-  costTrend: [],
-  latencyTrend: [],
-  agentGroupCost: [],
-  agentGroupCostTrend: [],
-  modelComparison: [],
-  runs: [],
-  budget: {
-    monthlyBudgetUsd: 0,
-    usedBudgetUsd: 0,
-    usagePercent: 0,
-    monthlyTokenBudget: 0,
-    usedTokens: 0,
-    tokenUsagePercent: 0,
-    warningThresholdPercent: 0,
-    criticalThresholdPercent: 0,
-    budgetSource: 'not_configured',
-  },
-  tokenCompliance: {
-    inLimitPercent: 0,
-    inLimitTokens: 0,
-    overLimitTokens: 0,
-  },
-  costAnomalies: [],
-  efficiencyRecommendations: [],
-  efficiencyIndex: {
-    totalScore: 0,
-    costScore: 0,
-    performanceScore: 0,
-    reliabilityScore: 0,
-    verdict: 'Нет данных',
-  },
-};
 
 const formatPeriod = (
   startIso: string,
@@ -101,15 +60,16 @@ export const ObservabilityCostPerformancePage: React.FC = () => {
   const { data, isLoading, isError, error, refetch, isFetching } = useObservabilityDashboard(query);
   const [runsFilter, setRunsFilter] = useState<RunsDrillDownFilter | null>(null);
 
-  const dashboard = useMemo(() => data ?? EMPTY_DASHBOARD, [data]);
-
   const handleRetryWidgets = () => {
     void refetch();
   };
 
   const handleAnomalyDrillDown = (anomaly: CostAnomalyDto) => {
+    if (!data) {
+      return;
+    }
     const sourceText = `${anomaly.title} ${anomaly.metricName}`;
-    const filter = buildDrillDownFilter(sourceText, dashboard, 'anomaly');
+    const filter = buildDrillDownFilter(sourceText, data, 'anomaly');
     filter.label = anomaly.title;
     setRunsFilter(filter);
     scrollToRunsTable();
@@ -117,8 +77,11 @@ export const ObservabilityCostPerformancePage: React.FC = () => {
   };
 
   const handleRecommendationDrillDown = (recommendation: EfficiencyRecommendationDto) => {
+    if (!data) {
+      return;
+    }
     const sourceText = `${recommendation.title} ${recommendation.type} ${recommendation.description}`;
-    const filter = buildDrillDownFilter(sourceText, dashboard, 'recommendation');
+    const filter = buildDrillDownFilter(sourceText, data, 'recommendation');
     filter.label = recommendation.title;
     setRunsFilter(filter);
     scrollToRunsTable();
@@ -130,9 +93,9 @@ export const ObservabilityCostPerformancePage: React.FC = () => {
 
   return (
     <ObservabilityDashboardTemplate
-      dashboard={dashboard}
+      dashboard={data}
       periodLabel={formatPeriod(query.start, query.end, state.compareMode, state.periodPreset)}
-      freshnessLabel={`Автообновление: ${dashboard.headerMeta.dataFreshness}`}
+      freshnessLabel={`Автообновление: ${data?.headerMeta.dataFreshness ?? (isLoading ? 'загрузка данных' : 'данные не получены')}`}
       periodPreset={state.periodPreset}
       customStartDate={state.customStartDate}
       customEndDate={state.customEndDate}

@@ -24,7 +24,6 @@ public class RunInspectorRuntimePersistenceService {
 
     private static final String DEFAULT_SIGNAL_TYPE = "raw";
     private static final String DEFAULT_SIGNAL_QUALITY = "unknown";
-    private static final String DEFAULT_TRACE_STATUS = "success";
 
     private final AgentOpsRunSignalValueRepository signalValueRepository;
     private final AgentOpsRunTraceEventRepository traceEventRepository;
@@ -67,7 +66,7 @@ public class RunInspectorRuntimePersistenceService {
                     .parentEventId(command.parentEventId())
                     .eventType(command.eventType().trim())
                     .name(firstNonBlank(command.name(), command.eventType()))
-                    .status(firstNonBlank(command.status(), DEFAULT_TRACE_STATUS))
+                    .status(command.status().trim())
                     .startedAt(command.startedAt())
                     .completedAt(command.completedAt())
                     .offsetMs(command.offsetMs())
@@ -140,6 +139,9 @@ public class RunInspectorRuntimePersistenceService {
         }
         if (!hasText(command.eventType())) {
             throw new IllegalArgumentException("Trace event eventType is required");
+        }
+        if (!hasText(command.status())) {
+            throw new IllegalArgumentException("Trace event status is required");
         }
     }
 

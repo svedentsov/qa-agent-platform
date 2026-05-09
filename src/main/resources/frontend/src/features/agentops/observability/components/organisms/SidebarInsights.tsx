@@ -14,11 +14,11 @@ import { EfficiencyIndexCard } from '../right-rail/EfficiencyIndexCard';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface SidebarInsightsProps {
-  budget: BudgetDto;
-  tokenCompliance: TokenComplianceDto;
+  budget?: BudgetDto | null;
+  tokenCompliance?: TokenComplianceDto | null;
   anomalies: CostAnomalyDto[];
   recommendations: EfficiencyRecommendationDto[];
-  efficiencyIndex: EfficiencyIndexDto;
+  efficiencyIndex?: EfficiencyIndexDto | null;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;

@@ -88,3 +88,5 @@ replay_pid*
 /package.json
 /package-lock.json
 /node_modules/
+.codex/
+.codex-chrome-agentops/

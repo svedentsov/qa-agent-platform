@@ -55,6 +55,10 @@ public interface MetricRiskDashboardReadRepository {
             String scenarioPackageCode,
             String scenarioPackageName,
             String scenarioName,
+            String modelName,
+            Integer totalTokens,
+            Integer inputTokens,
+            Integer outputTokens,
             Json inputPayload,
             Json outputResult
     ) {

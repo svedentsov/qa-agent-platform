@@ -101,6 +101,7 @@ class RunInspectorRuntimePersistenceServiceTest {
                 .parentEventId(parentEventId)
                 .eventType(" tool_call ")
                 .name("Search knowledge base")
+                .status("success")
                 .startedAt(startedAt)
                 .completedAt(completedAt)
                 .offsetMs(500L)
@@ -144,6 +145,7 @@ class RunInspectorRuntimePersistenceServiceTest {
                         List.of(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
                                 .runId(runId)
                                 .eventType("self_eval")
+                                .status("success")
                                 .payload(Map.of("confidence", 0.82))
                                 .build())
                 ))
@@ -158,6 +160,18 @@ class RunInspectorRuntimePersistenceServiceTest {
         StepVerifier.create(service.recordSignalValue(RunInspectorRuntimePersistenceService.SignalValueCommand.builder()
                         .signalCode("response_time")
                         .value(1450)
+                        .build()))
+                .expectErrorSatisfies(error -> assertInstanceOf(IllegalArgumentException.class, error))
+                .verify();
+
+        verifyNoInteractions(signalValueRepository, traceEventRepository);
+    }
+
+    @Test
+    void shouldRejectTraceEventWithoutStatus() {
+        StepVerifier.create(service.recordTraceEvent(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
+                        .runId(UUID.randomUUID())
+                        .eventType("tool_call")
                         .build()))
                 .expectErrorSatisfies(error -> assertInstanceOf(IllegalArgumentException.class, error))
                 .verify();

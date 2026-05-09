@@ -81,10 +81,13 @@ const dashboard: MetricRiskDashboardResponse = {
     ],
   },
   agentBreakdown: [
-    { entityType: 'agent', code: 'SupportAgent', name: 'SupportAgent', currentValue: 0.12, formattedCurrentValue: '12%', baselineValue: 0.04, delta: 0.08, formattedDelta: '+8%', deltaDirection: 'degraded', status: 'warning', runCount: 4, drillDownParams: { agentName: 'SupportAgent' } },
+    { entityType: 'agent', code: 'SupportAgent', name: 'SupportAgent', currentValue: 0.12, formattedCurrentValue: '12%', baselineValue: 0.04, formattedBaselineValue: '4%', delta: 0.08, formattedDelta: '+8%', deltaPercent: 200, formattedDeltaPercent: '+200%', deltaDirection: 'degraded', status: 'warning', runCount: 4, formattedRunSharePercent: '80%', drillDownParams: { agentName: 'SupportAgent' } },
+  ],
+  modelBreakdown: [
+    { entityType: 'model', code: 'gpt-4o', name: 'gpt-4o', currentValue: 0.13, formattedCurrentValue: '13%', baselineValue: 0.05, formattedBaselineValue: '5%', delta: 0.08, formattedDelta: '+8%', deltaPercent: 160, formattedDeltaPercent: '+160%', deltaDirection: 'degraded', status: 'warning', runCount: 3, formattedRunSharePercent: '60%', totalTokens: 12000, formattedTokenSharePercent: '75%', drillDownParams: { modelName: 'gpt-4o' } },
   ],
   scenarioPackageBreakdown: [
-    { entityType: 'scenario_package', code: 'enterprise_faq', name: 'Enterprise FAQ', currentValue: 0.18, formattedCurrentValue: '18%', baselineValue: 0.03, delta: 0.15, formattedDelta: '+15%', deltaDirection: 'degraded', status: 'critical', runCount: 2, drillDownParams: { scenarioPackageCode: 'enterprise_faq' } },
+    { entityType: 'scenario_package', code: 'enterprise_faq', name: 'Корпоративная база FAQ', currentValue: 0.18, formattedCurrentValue: '18%', baselineValue: 0.03, formattedBaselineValue: '3%', delta: 0.15, formattedDelta: '+15%', deltaPercent: 500, formattedDeltaPercent: '+500%', deltaDirection: 'degraded', status: 'critical', runCount: 2, formattedRunSharePercent: '40%', drillDownParams: { scenarioPackageCode: 'enterprise_faq' } },
   ],
   baselineComparison: [
     { metricCode: 'hallucination_risk', metricName: 'Риск галлюцинаций', formattedCurrentValue: '12%', formattedBaselineValue: '4%', formattedDelta: '+8%', status: 'warning' },
@@ -97,9 +100,13 @@ const dashboard: MetricRiskDashboardResponse = {
       projectId: 'project-1',
       startedAt: '2026-05-07T09:00:00Z',
       agentName: 'SupportAgent',
-      scenarioName: 'Refund',
+      modelName: 'gpt-4o',
+      totalTokens: 12000,
+      inputTokens: 9000,
+      outputTokens: 3000,
+      scenarioName: 'Возврат средств',
       scenarioPackageCode: 'enterprise_faq',
-      scenarioPackageName: 'Enterprise FAQ',
+      scenarioPackageName: 'Корпоративная база FAQ',
       metricValue: 0.18,
       formattedMetricValue: '18%',
       status: 'critical',
@@ -115,7 +122,7 @@ const dashboard: MetricRiskDashboardResponse = {
     defaultAggregation: 'max',
   },
   sourceSignals: [
-    { code: 'source_attribution_score', displayName: 'Точность атрибуции источников', role: 'supporting', sourceName: 'Model Response', qualityStatus: 'unknown', drillDownParams: { selectedSignalCode: 'source_attribution_score' } },
+    { code: 'source_attribution_score', displayName: 'Точность атрибуции источников', role: 'supporting', sourceName: 'Ответ модели', qualityStatus: 'unknown', drillDownParams: { selectedSignalCode: 'source_attribution_score' } },
   ],
   affectedProfiles: ['prod-quality'],
   scoreContribution: { formattedWeightPercent: '25%', formattedContribution: '-4.0' },
@@ -125,6 +132,39 @@ const dashboard: MetricRiskDashboardResponse = {
   anomalies: [
     { code: 'critical_tail_runs', title: 'Запуски выше критического порога', severity: 'high', segmentType: 'bucket', segmentName: 'above_critical', formattedActualValue: '18%', explanation: 'Найдено 1 запусков выше критического порога.' },
   ],
+  tokenCorrelation: {
+    coefficientType: 'spearman',
+    coefficient: 0.68,
+    formattedCoefficient: '0.68',
+    sampleSize: 3,
+    sufficientData: true,
+    explanation: 'Есть заметная связь между объемом токенов и задержкой.',
+    points: [
+      { runId: 'run-1', timestamp: '2026-05-07T09:00:00Z', agentName: 'SupportAgent', modelName: 'gpt-4o', latencyValue: 0.18, formattedLatencyValue: '18%', totalTokens: 12000, status: 'critical' },
+      { runId: 'run-2', timestamp: '2026-05-07T08:00:00Z', agentName: 'SupportAgent', modelName: 'gpt-4o', latencyValue: 0.12, formattedLatencyValue: '12%', totalTokens: 9000, status: 'warning' },
+      { runId: 'run-3', timestamp: '2026-05-07T07:00:00Z', agentName: 'DataAgent', modelName: 'claude-3-5-sonnet', latencyValue: 0.04, formattedLatencyValue: '4%', totalTokens: 2000, status: 'pass' },
+    ],
+  },
+  analysisPanel: {
+    detectedAnomalies: [
+      { code: 'critical_tail_runs', title: 'Запуски выше критического порога', description: 'Найдено 1 запусков выше критического порога.', severity: 'high' },
+    ],
+    affectedAgents: [
+      { entityType: 'agent', code: 'SupportAgent', name: 'SupportAgent', formattedImpactValue: '12%', formattedSharePercent: '80%', runCount: 4, status: 'warning', drillDownParams: { agentName: 'SupportAgent' } },
+    ],
+    affectedModels: [
+      { entityType: 'model', code: 'gpt-4o', name: 'gpt-4o', formattedImpactValue: '13%', formattedSharePercent: '60%', runCount: 3, status: 'warning', drillDownParams: { modelName: 'gpt-4o' } },
+    ],
+    possibleCauses: [
+      { code: 'token_latency_correlation', title: 'Задержка растет вместе с количеством токенов', description: 'Оптимизируйте контекст извлечения.', severity: 'medium' },
+    ],
+    recommendedActions: [
+      { code: 'optimize_prompt_context_tokens', title: 'Оптимизировать промпт и объем контекста', description: 'Проверьте контекст.', priority: 'medium', metricCode: 'hallucination_risk', segmentType: 'token_correlation', segmentName: 'total_tokens' },
+    ],
+    relatedLinks: [
+      { code: 'observability_cost_performance', title: 'Дашборд производительности', type: 'dashboard', path: '/agentops/observability/cost-performance' },
+    ],
+  },
   recommendedActions: [
     { code: 'improve_grounding', title: 'Усилить привязку к базе знаний', description: 'Проверьте извлеченный контекст.', priority: 'high', metricCode: 'hallucination_risk', segmentType: 'bucket', segmentName: 'above_critical', sourceAnomalyCode: 'critical_tail_runs', expectedImpact: { risk_reduction_pp: '2-5' } },
   ],
@@ -169,8 +209,14 @@ describe('Страница дашборда риска метрики', () => {
     expect(screen.getAllByText('12%').length).toBeGreaterThan(0);
     expect(screen.getByText('Распределение')).toBeTruthy();
     expect(screen.getByText('Исходные сигналы')).toBeTruthy();
+    expect(screen.getByText('Корреляция с токенами')).toBeTruthy();
+    expect(screen.getByText('Модели с наибольшей задержкой')).toBeTruthy();
+    expect(screen.getByText('Анализ метрики')).toBeTruthy();
+    expect(screen.getAllByText('gpt-4o').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Покрытие цитатами').length).toBeGreaterThan(0);
     expect(screen.getByText('Запуски выше критического порога')).toBeTruthy();
+    expect(screen.queryByText('Экспорт')).toBeNull();
+    expect(screen.queryByText('Импорт')).toBeNull();
 
     fireEvent.click(screen.getAllByTitle('Инспектор запуска')[0]);
     expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-1&selectedMetricCode=hallucination_risk');
@@ -203,6 +249,12 @@ describe('Страница дашборда риска метрики', () => {
     expect(vi.mocked(useMetricRiskDashboard)).toHaveBeenLastCalledWith(
       'hallucination_risk',
       expect.objectContaining({ agentName: 'SupportAgent' })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /gpt-4o/ }));
+    expect(vi.mocked(useMetricRiskDashboard)).toHaveBeenLastCalledWith(
+      'hallucination_risk',
+      expect.objectContaining({ modelName: 'gpt-4o' })
     );
 
     const dateInputs = view.container.querySelectorAll<HTMLInputElement>('input[type="date"]');

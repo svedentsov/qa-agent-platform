@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Edit3, Filter, Layers, Plus, Search, ShieldAlert, X } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Edit3, Filter, Layers, Plus, Search, ShieldAlert, X } from 'lucide-react';
 import { FilterSidebar } from '../../../../components';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricCatalogQuery, MetricDefinitionResponse, MetricDetailResponse } from '../types';
@@ -9,6 +9,7 @@ import { useMetricCatalogSearch, useMetricDetail } from '../hooks/useAgentOpsGov
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { StatusPill } from '../components/atoms/StatusPill';
 import { formatDateTime, formatScore } from '../utils';
+import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const threshold = (value?: number | null, digits = 2): string => {
@@ -160,6 +161,7 @@ const metricToForm = (metric: MetricDefinitionResponse): MetricFormState => ({
 
 export const MetricCatalogPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const { navigate } = useRouter();
   const [search, setSearch] = useState('');
   const [groupCode, setGroupCode] = useState('all');
   const [status, setStatus] = useState('active');
@@ -338,6 +340,13 @@ export const MetricCatalogPage: React.FC = () => {
     }
   };
 
+  const openRiskDashboard = (metricCode?: string | null) => {
+    if (!metricCode) {
+      return;
+    }
+    navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`);
+  };
+
   return (
     <AgentOpsGovernanceTemplate
       title="Каталог метрик"
@@ -446,6 +455,7 @@ export const MetricCatalogPage: React.FC = () => {
                     <th>Крит.</th>
                     <th>Жестк.</th>
                     <th>Статус</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -477,11 +487,25 @@ export const MetricCatalogPage: React.FC = () => {
                       <td>
                         <StatusPill value={metric.status || (metric.active ? 'active' : 'archived')} />
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.iconButton}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openRiskDashboard(metric.code);
+                          }}
+                          title="Открыть дашборд риска"
+                          aria-label={`Открыть дашборд риска для ${metric.code}`}
+                        >
+                          <ArrowUpRight size={16} />
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {!metrics.length ? (
                     <tr>
-                      <td colSpan={13}>
+                      <td colSpan={14}>
                         <div className={styles.emptyState}>Метрики не найдены.</div>
                       </td>
                     </tr>
@@ -504,6 +528,15 @@ export const MetricCatalogPage: React.FC = () => {
                   </div>
                 </div>
                 <div className={styles.drawerActions}>
+                  <button
+                    type="button"
+                    className={styles.iconButton}
+                    onClick={() => openRiskDashboard(selectedMetric.code)}
+                    title="Открыть дашборд риска"
+                    aria-label="Открыть дашборд риска"
+                  >
+                    <ArrowUpRight size={16} />
+                  </button>
                   <button type="button" className={styles.iconButton} onClick={openEditMetric} title="Редактировать" aria-label="Edit metric">
                     <Edit3 size={16} />
                   </button>

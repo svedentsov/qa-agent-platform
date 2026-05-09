@@ -310,6 +310,93 @@ class MetricRiskDashboardServiceTest {
     }
 
     @Test
+    void shouldUseP95AggregationAndBuildLatencySpecificBlocks() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = latencyMetric(groupId);
+        AgentOpsMetricGroup group = AgentOpsMetricGroup.builder()
+                .id(groupId)
+                .code("performance")
+                .name("Performance")
+                .displayNameRu("Производительность")
+                .build();
+
+        when(metricDefinitionRepository.findByCode("p95_latency_sec")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group));
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(
+                eq("p95_latency_sec"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 1.0, 1000, "2026-04-21T10:00:00Z"),
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 2.0, 2000, "2026-04-21T11:00:00Z"),
+                latencyRow(projectId, modelVersionId, "DataAnalystAgent", "gpt-4o", 3.0, 3000, "2026-04-21T12:00:00Z"),
+                latencyRow(projectId, modelVersionId, "DataAnalystAgent", "gpt-4o", 4.1, 4100, "2026-04-21T13:00:00Z"),
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 5.2, 5200, "2026-04-21T14:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("p95_latency_sec"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 2.2, 1200, "2026-04-14T10:00:00Z"),
+                latencyRow(projectId, modelVersionId, "DataAnalystAgent", "gpt-4o", 2.5, 1300, "2026-04-14T11:00:00Z")
+        ));
+        when(readRepository.findSourceSignals("p95_latency_sec")).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "p95_latency_sec",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        20
+                ))
+                .assertNext(response -> {
+                    assertEquals(0, response.summary().currentValue().compareTo(new BigDecimal("5.2")));
+                    assertEquals("critical", response.status());
+                    assertEquals("+108%", response.summary().formattedDeltaPercent());
+                    assertEquals(8, response.distribution().buckets().size());
+                    assertTrue(response.distribution().buckets().stream()
+                            .anyMatch(bucket -> "latency_5_6s".equals(bucket.code()) && bucket.count() == 1));
+                    assertFalse(response.modelBreakdown().isEmpty());
+                    assertEquals("gpt-4o", response.modelBreakdown().getFirst().name());
+                    assertEquals(5, response.tokenCorrelation().sampleSize());
+                    assertTrue(response.tokenCorrelation().sufficientData());
+                    assertEquals("spearman", response.tokenCorrelation().coefficientType());
+                    assertFalse(response.analysisPanel().possibleCauses().isEmpty());
+                    assertFalse(response.analysisPanel().recommendedActions().isEmpty());
+                    assertEquals("gpt-4o", response.latestRuns().getFirst().modelName());
+                    assertEquals(5200, response.latestRuns().getFirst().totalTokens());
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldReturnFilteredRunsForCriticalBucketDrillDown() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
@@ -421,6 +508,32 @@ class MetricRiskDashboardServiceTest {
                 .build();
     }
 
+    private AgentOpsMetricDefinition latencyMetric(UUID groupId) {
+        return AgentOpsMetricDefinition.builder()
+                .id(UUID.randomUUID())
+                .code("p95_latency_sec")
+                .name("Задержка p95")
+                .description("95-й перцентиль времени ответа агента.")
+                .whatMeasures("Хвостовую задержку пользовательского или системного сценария.")
+                .groupId(groupId)
+                .unit("sec")
+                .valueType("decimal")
+                .direction("lower_is_better")
+                .defaultAggregation("p95")
+                .sourceType("telemetry")
+                .signalSource("APM, execution history, tracing")
+                .formula("percentile(latency_sec, 95)")
+                .formulaConfig(jsonService.toJson(Map.of("expression", "percentile(latency_sec, 95)")))
+                .normalization("log_inverse")
+                .passThreshold(new BigDecimal("3.0"))
+                .warnThreshold(new BigDecimal("3.5"))
+                .failThreshold(new BigDecimal("5.0"))
+                .defaultHardGate(true)
+                .owner("ops@example.com")
+                .profiles(jsonService.toJson(List.of("prod-quality")))
+                .build();
+    }
+
     private AgentOpsMetricDefinition relatedMetric(UUID groupId, String code, String name) {
         return AgentOpsMetricDefinition.builder()
                 .id(UUID.randomUUID())
@@ -484,6 +597,60 @@ class MetricRiskDashboardServiceTest {
                 scenarioPackageCode,
                 scenarioPackageName,
                 scenarioName,
+                "gpt-4o",
+                1200,
+                800,
+                400,
+                Json.of("{}"),
+                Json.of("{}")
+        );
+    }
+
+    private MetricResultRow latencyRow(
+            UUID projectId,
+            UUID modelVersionId,
+            String agentName,
+            String modelName,
+            double rawValue,
+            int totalTokens,
+            String startedAt
+    ) {
+        OffsetDateTime timestamp = OffsetDateTime.parse(startedAt);
+        return new MetricResultRow(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                modelVersionId,
+                projectId,
+                UUID.randomUUID(),
+                agentName,
+                "L4",
+                "p95_latency_sec",
+                "Задержка p95",
+                "performance",
+                "Производительность",
+                BigDecimal.valueOf(rawValue),
+                BigDecimal.valueOf(100 - rawValue * 10),
+                BigDecimal.valueOf(20),
+                BigDecimal.valueOf(-rawValue),
+                rawValue > 5.0 ? "FAIL" : rawValue >= 3.5 ? "WARN" : "PASS",
+                false,
+                "telemetry",
+                new BigDecimal("0.98"),
+                null,
+                Json.of("{}"),
+                timestamp.minusMinutes(10),
+                timestamp,
+                timestamp.plusMinutes(1),
+                timestamp,
+                rawValue > 5.0 ? "FAIL" : "PASS",
+                "production",
+                "latency_suite",
+                "Latency Suite",
+                "Latency Scenario",
+                modelName,
+                totalTokens,
+                Math.round(totalTokens * 0.7f),
+                Math.round(totalTokens * 0.3f),
                 Json.of("{}"),
                 Json.of("{}")
         );

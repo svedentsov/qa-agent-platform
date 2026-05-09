@@ -20,6 +20,7 @@ public record MetricRiskDashboardResponse(
         List<TrendPointDto> trend,
         DistributionDto distribution,
         List<BreakdownRowDto> agentBreakdown,
+        List<BreakdownRowDto> modelBreakdown,
         List<BreakdownRowDto> scenarioPackageBreakdown,
         List<BaselineComparisonRowDto> baselineComparison,
         List<LatestRunDto> latestRuns,
@@ -29,6 +30,8 @@ public record MetricRiskDashboardResponse(
         ScoreContributionDto scoreContribution,
         List<RelatedMetricDto> relatedMetrics,
         List<MetricAnomalyDto> anomalies,
+        TokenCorrelationDto tokenCorrelation,
+        AnalysisPanelDto analysisPanel,
         List<RecommendedActionDto> recommendedActions,
         PageMetaDto pageMeta
 ) {
@@ -59,6 +62,8 @@ public record MetricRiskDashboardResponse(
             BigDecimal baselineValue,
             BigDecimal delta,
             String formattedDelta,
+            BigDecimal deltaPercent,
+            String formattedDeltaPercent,
             String deltaDirection,
             String status,
             List<String> statusReasons
@@ -139,11 +144,19 @@ public record MetricRiskDashboardResponse(
             BigDecimal currentValue,
             String formattedCurrentValue,
             BigDecimal baselineValue,
+            String formattedBaselineValue,
             BigDecimal delta,
             String formattedDelta,
+            BigDecimal deltaPercent,
+            String formattedDeltaPercent,
             String deltaDirection,
             String status,
             long runCount,
+            BigDecimal runSharePercent,
+            String formattedRunSharePercent,
+            Long totalTokens,
+            BigDecimal tokenSharePercent,
+            String formattedTokenSharePercent,
             Map<String, String> drillDownParams
     ) {
     }
@@ -174,6 +187,10 @@ public record MetricRiskDashboardResponse(
             OffsetDateTime calculatedAt,
             String agentName,
             String agentLevel,
+            String modelName,
+            Integer totalTokens,
+            Integer inputTokens,
+            Integer outputTokens,
             String scenarioPackageCode,
             String scenarioPackageName,
             String scenarioName,
@@ -181,6 +198,7 @@ public record MetricRiskDashboardResponse(
             String formattedMetricValue,
             String status,
             String verdict,
+            List<String> tags,
             String comment,
             String inspectorPath
     ) {
@@ -260,6 +278,81 @@ public record MetricRiskDashboardResponse(
             BigDecimal thresholdValue,
             String formattedThresholdValue,
             String explanation
+    ) {
+    }
+
+    @Builder
+    public record TokenCorrelationDto(
+            String coefficientType,
+            BigDecimal coefficient,
+            String formattedCoefficient,
+            int sampleSize,
+            boolean sufficientData,
+            String explanation,
+            List<TokenCorrelationPointDto> points
+    ) {
+    }
+
+    @Builder
+    public record TokenCorrelationPointDto(
+            UUID runId,
+            OffsetDateTime timestamp,
+            String agentName,
+            String modelName,
+            BigDecimal latencyValue,
+            String formattedLatencyValue,
+            Integer totalTokens,
+            Integer inputTokens,
+            Integer outputTokens,
+            String status,
+            String inspectorPath
+    ) {
+    }
+
+    @Builder
+    public record AnalysisPanelDto(
+            List<AnalysisInsightDto> detectedAnomalies,
+            List<AffectedEntityDto> affectedAgents,
+            List<AffectedEntityDto> affectedModels,
+            List<AnalysisInsightDto> possibleCauses,
+            List<RecommendedActionDto> recommendedActions,
+            List<RelatedLinkDto> relatedLinks
+    ) {
+    }
+
+    @Builder
+    public record AnalysisInsightDto(
+            String code,
+            String title,
+            String description,
+            String severity,
+            Map<String, Object> context
+    ) {
+    }
+
+    @Builder
+    public record AffectedEntityDto(
+            String entityType,
+            String code,
+            String name,
+            BigDecimal impactValue,
+            String formattedImpactValue,
+            BigDecimal delta,
+            String formattedDelta,
+            long runCount,
+            BigDecimal sharePercent,
+            String formattedSharePercent,
+            String status,
+            Map<String, String> drillDownParams
+    ) {
+    }
+
+    @Builder
+    public record RelatedLinkDto(
+            String code,
+            String title,
+            String type,
+            String path
     ) {
     }
 

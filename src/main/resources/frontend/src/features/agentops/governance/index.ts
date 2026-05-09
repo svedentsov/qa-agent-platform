@@ -5,6 +5,7 @@ export { SignalQualityRulesPage } from './pages/SignalQualityRulesPage';
 export { MetricCatalogPage } from './pages/MetricCatalogPage';
 export { RawSignalRegistryPage } from './pages/RawSignalRegistryPage';
 export { SignalCoverageMatrixPage } from './pages/SignalCoverageMatrixPage';
+export { SignalDomainUsageMatrixPage } from './pages/SignalDomainUsageMatrixPage';
 export { EvaluationModelsPage } from './pages/EvaluationModelsPage';
 export { MetricLibraryPage } from './pages/MetricLibraryPage';
 export { AgentEvaluationPage } from './pages/AgentEvaluationPage';

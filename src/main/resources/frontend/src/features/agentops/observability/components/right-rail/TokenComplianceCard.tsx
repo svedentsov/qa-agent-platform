@@ -6,7 +6,7 @@ import { Panel } from '../molecules/Panel';
 import styles from '../../styles/ObservabilityDashboard.module.css';
 
 interface TokenComplianceCardProps {
-  tokenCompliance: TokenComplianceDto;
+  tokenCompliance?: TokenComplianceDto | null;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -39,6 +39,14 @@ export const TokenComplianceCard: React.FC<TokenComplianceCardProps> = ({
             </button>
           )}
         </div>
+      </Panel>
+    );
+  }
+
+  if (!tokenCompliance) {
+    return (
+      <Panel title="Соответствие токенов">
+        <div className={styles.emptyState}>Данные по токенам пока не получены.</div>
       </Panel>
     );
   }

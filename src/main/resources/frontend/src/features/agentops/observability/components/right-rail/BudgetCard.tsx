@@ -8,7 +8,7 @@ import styles from '../../styles/ObservabilityDashboard.module.css';
 type ProgressTone = 'default' | 'success' | 'warning' | 'danger';
 
 interface BudgetCardProps {
-  budget: BudgetDto;
+  budget?: BudgetDto | null;
   isLoading?: boolean;
   errorMessage?: string | null;
   onRetry?: () => void;
@@ -59,6 +59,14 @@ export const BudgetCard: React.FC<BudgetCardProps> = ({ budget, isLoading = fals
             </button>
           )}
         </div>
+      </Panel>
+    );
+  }
+
+  if (!budget) {
+    return (
+      <Panel title="Бюджеты">
+        <div className={styles.emptyState}>Данные бюджета пока не получены.</div>
       </Panel>
     );
   }

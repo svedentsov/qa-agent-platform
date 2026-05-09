@@ -46,19 +46,6 @@ public class TrendsDriftDashboardService {
 
     private static final int LOAD_LIMIT = 10_000;
     private static final int DEFAULT_TABLE_LIMIT = 50;
-    private static final List<String> DEFAULT_METRIC_CODES = List.of(
-            "success_rate",
-            "reliability",
-            "hallucination_risk",
-            "policy_compliance",
-            "p95_latency_sec",
-            "cost_per_run_usd",
-            "total_tokens",
-            "tool_error_rate",
-            "traceability_completeness",
-            "scenario_coverage",
-            "baseline_drift"
-    );
     private static final List<String> LEVELS = List.of("L6", "L5", "L4", "L3", "L2");
     private static final Set<String> SUCCESS_STATUSES = Set.of(
             "success", "succeeded", "completed", "done", "ok", "pass", "passed", "accept", "accepted"
@@ -141,24 +128,28 @@ public class TrendsDriftDashboardService {
                     );
                     Mono<List<AgentRunReadModel>> currentRuns = loadRuns(normalizedQuery.projectId(), periods.start(), periods.end());
                     Mono<List<AgentRunReadModel>> baselineRuns = loadRuns(normalizedQuery.projectId(), periods.compareStart(), periods.compareEnd());
-                    Mono<List<AgentOpsMetricResult>> currentMetricResults = metricResultRepository.findForTrendsDrift(
-                            metricCodeArray,
-                            normalizedQuery.projectId(),
-                            normalizedQuery.modelVersionId(),
-                            blankToNull(normalizedQuery.agentName()),
-                            toOffset(periods.start()),
-                            toOffset(periods.end()),
-                            LOAD_LIMIT
-                    ).collectList();
-                    Mono<List<AgentOpsMetricResult>> baselineMetricResults = metricResultRepository.findForTrendsDrift(
-                            metricCodeArray,
-                            normalizedQuery.projectId(),
-                            normalizedQuery.modelVersionId(),
-                            blankToNull(normalizedQuery.agentName()),
-                            toOffset(periods.compareStart()),
-                            toOffset(periods.compareEnd()),
-                            LOAD_LIMIT
-                    ).collectList();
+                    Mono<List<AgentOpsMetricResult>> currentMetricResults = metricCodeArray.length == 0
+                            ? Mono.just(List.of())
+                            : metricResultRepository.findForTrendsDrift(
+                                    metricCodeArray,
+                                    normalizedQuery.projectId(),
+                                    normalizedQuery.modelVersionId(),
+                                    blankToNull(normalizedQuery.agentName()),
+                                    toOffset(periods.start()),
+                                    toOffset(periods.end()),
+                                    LOAD_LIMIT
+                            ).collectList();
+                    Mono<List<AgentOpsMetricResult>> baselineMetricResults = metricCodeArray.length == 0
+                            ? Mono.just(List.of())
+                            : metricResultRepository.findForTrendsDrift(
+                                    metricCodeArray,
+                                    normalizedQuery.projectId(),
+                                    normalizedQuery.modelVersionId(),
+                                    blankToNull(normalizedQuery.agentName()),
+                                    toOffset(periods.compareStart()),
+                                    toOffset(periods.compareEnd()),
+                                    LOAD_LIMIT
+                            ).collectList();
                     Mono<CoveragePair> coverage = Mono.zip(
                                     coverageService.calculate(normalizedQuery.projectId(), normalizedQuery.modelVersionId(), periods.start(), periods.end()),
                                     coverageService.calculate(normalizedQuery.projectId(), normalizedQuery.modelVersionId(), periods.compareStart(), periods.compareEnd())
@@ -167,15 +158,17 @@ public class TrendsDriftDashboardService {
                     Mono<List<RecommendationResponse>> recommendations = recommendationService
                             .getRecommendations(normalizedQuery.projectId(), blankToNull(normalizedQuery.agentName()), null, 100)
                             .collectList();
-                    Mono<List<DriftAnomalyRow>> anomalyRows = anomalyReadRepository.findRelevantAnomalies(
-                            normalizedQuery.projectId(),
-                            normalizedQuery.modelVersionId(),
-                            blankToNull(normalizedQuery.agentName()),
-                            metricCodeArray,
-                            toOffset(periods.start()),
-                            toOffset(periods.end()),
-                            LOAD_LIMIT
-                    ).collectList();
+                    Mono<List<DriftAnomalyRow>> anomalyRows = metricCodeArray.length == 0
+                            ? Mono.just(List.of())
+                            : anomalyReadRepository.findRelevantAnomalies(
+                                    normalizedQuery.projectId(),
+                                    normalizedQuery.modelVersionId(),
+                                    blankToNull(normalizedQuery.agentName()),
+                                    metricCodeArray,
+                                    toOffset(periods.start()),
+                                    toOffset(periods.end()),
+                                    LOAD_LIMIT
+                            ).collectList();
 
                     return Mono.zip(
                                     Mono.zip(
@@ -584,8 +577,10 @@ public class TrendsDriftDashboardService {
             List<MetricSample> baselineSamples,
             boolean baselineFound
     ) {
-        List<String> kpiCodes = metricCodes.stream()
-                .filter(metricCode -> DEFAULT_METRIC_CODES.contains(metricCode) || DRIFT_ALIASES.contains(metricCode))
+        List<String> kpiCodes = Optional.ofNullable(metricCodes).orElse(List.of()).stream()
+                .filter(Objects::nonNull)
+                .filter(metricCode -> !metricCode.isBlank())
+                .distinct()
                 .toList();
         return kpiCodes.stream()
                 .map(metricCode -> {
@@ -1003,9 +998,6 @@ public class TrendsDriftDashboardService {
             return null;
         }
         List<String> channels = parseStringArray(anomaly.channelsJson());
-        if (channels.isEmpty()) {
-            channels = List.of("webhook");
-        }
         OffsetDateTime openedAt = firstNonNull(anomaly.firstDetectedAt(), selected.lastSeenAt(), toOffset(periods.start()));
         OffsetDateTime lastTriggeredAt = firstNonNull(anomaly.lastDetectedAt(), selected.lastSeenAt(), openedAt);
         return TrendsDriftDashboardResponse.AlertStatusDto.builder()
@@ -1015,7 +1007,7 @@ public class TrendsDriftDashboardService {
                 .openedAt(openedAt)
                 .lastTriggeredAt(lastTriggeredAt)
                 .frequency(alertFrequency(openedAt, lastTriggeredAt))
-                .channel(String.join(", ", channels))
+                .channel(channels.isEmpty() ? null : String.join(", ", channels))
                 .channels(channels)
                 .status(firstNonBlank(normalizeAlertStatus(anomaly.status()), selected.status()))
                 .build();
@@ -1383,10 +1375,6 @@ public class TrendsDriftDashboardService {
             } else if (!normalized.isBlank()) {
                 resolved.add(normalized);
             }
-        }
-        if (resolved.isEmpty()) {
-            resolved.addAll(availableMetricCodes());
-            resolved.addAll(DRIFT_ALIASES);
         }
         return resolved.toArray(String[]::new);
     }
@@ -1921,8 +1909,7 @@ public class TrendsDriftDashboardService {
     }
 
     private List<String> availableMetricCodes() {
-        LinkedHashSet<String> codes = new LinkedHashSet<>(DEFAULT_METRIC_CODES);
-        codes.addAll(catalogMetricProfiles.keySet());
+        LinkedHashSet<String> codes = new LinkedHashSet<>(catalogMetricProfiles.keySet());
         return new ArrayList<>(codes);
     }
 

@@ -63,6 +63,38 @@ public class MetricRiskDashboardService {
             String environment,
             int limit
     ) {
+        return getDashboard(
+                metricCode,
+                projectId,
+                modelVersionId,
+                start,
+                end,
+                compareStart,
+                compareEnd,
+                agentName,
+                agentLevel,
+                scenarioPackageCode,
+                environment,
+                null,
+                limit
+        );
+    }
+
+    public Mono<MetricRiskDashboardResponse> getDashboard(
+            String metricCode,
+            UUID projectId,
+            UUID modelVersionId,
+            Instant start,
+            Instant end,
+            Instant compareStart,
+            Instant compareEnd,
+            String agentName,
+            String agentLevel,
+            String scenarioPackageCode,
+            String environment,
+            String modelName,
+            int limit
+    ) {
         if (metricCode == null || metricCode.isBlank()) {
             return Mono.error(new IllegalArgumentException("Код метрики обязателен"));
         }
@@ -147,6 +179,7 @@ public class MetricRiskDashboardService {
                                     projectId,
                                     modelVersionId,
                                     periods,
+                                    modelName,
                                     resolvedLimit
                             ));
                 });
@@ -162,6 +195,44 @@ public class MetricRiskDashboardService {
             String agentLevel,
             String scenarioPackageCode,
             String environment,
+            BigDecimal minValue,
+            BigDecimal maxValue,
+            boolean includeMin,
+            boolean includeMax,
+            boolean criticalOnly,
+            int limit
+    ) {
+        return getDashboardRuns(
+                metricCode,
+                projectId,
+                modelVersionId,
+                start,
+                end,
+                agentName,
+                agentLevel,
+                scenarioPackageCode,
+                environment,
+                null,
+                minValue,
+                maxValue,
+                includeMin,
+                includeMax,
+                criticalOnly,
+                limit
+        );
+    }
+
+    public Mono<List<MetricRiskDashboardResponse.LatestRunDto>> getDashboardRuns(
+            String metricCode,
+            UUID projectId,
+            UUID modelVersionId,
+            Instant start,
+            Instant end,
+            String agentName,
+            String agentLevel,
+            String scenarioPackageCode,
+            String environment,
+            String modelName,
             BigDecimal minValue,
             BigDecimal maxValue,
             boolean includeMin,
@@ -192,7 +263,7 @@ public class MetricRiskDashboardService {
         return Mono.zip(metricMono, rowsMono)
                 .map(data -> {
                     AgentOpsMetricDefinition metric = data.getT1();
-                    List<MetricResultRow> rows = data.getT2().stream()
+                    List<MetricResultRow> rows = filterRowsByModel(data.getT2(), modelName).stream()
                             .filter(row -> !criticalOnly || isFail(metric, row.rawValue()))
                             .filter(row -> minValue == null && maxValue == null
                                     || inRange(row.rawValue(), minValue, maxValue, includeMin, includeMax))
@@ -215,15 +286,19 @@ public class MetricRiskDashboardService {
             UUID projectId,
             UUID modelVersionId,
             Periods periods,
+            String modelName,
             int limit
     ) {
         AgentOpsMetricGroup group = groups.get(metric.getGroupId());
-        boolean baselineFound = baselineRows != null && !baselineRows.isEmpty();
-        List<MetricResultRow> safeCurrent = currentRows == null ? List.of() : currentRows;
-        List<MetricResultRow> safeBaseline = baselineRows == null ? List.of() : baselineRows;
+        List<MetricResultRow> safeCurrent = filterRowsByModel(currentRows == null ? List.of() : currentRows, modelName);
+        List<MetricResultRow> safeBaseline = filterRowsByModel(baselineRows == null ? List.of() : baselineRows, modelName);
+        Map<String, List<MetricResultRow>> filteredCurrentRelatedRows = filterRowsByModel(currentRelatedRows, modelName);
+        Map<String, List<MetricResultRow>> filteredBaselineRelatedRows = filterRowsByModel(baselineRelatedRows, modelName);
+        boolean baselineFound = !safeBaseline.isEmpty();
         BigDecimal currentValue = aggregate(metric, safeCurrent);
         BigDecimal baselineValue = aggregate(metric, safeBaseline);
         BigDecimal delta = delta(currentValue, baselineValue);
+        BigDecimal deltaPercent = deltaPercent(currentValue, baselineValue);
         String status = status(metric, currentValue);
         MetricRiskDashboardResponse.DistributionDto distribution = buildDistribution(metric, safeCurrent);
         List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown = buildBreakdown(
@@ -233,6 +308,14 @@ public class MetricRiskDashboardService {
                 safeBaseline,
                 MetricResultRow::agentName,
                 MetricResultRow::agentName
+        );
+        List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown = buildBreakdown(
+                metric,
+                "model",
+                safeCurrent,
+                safeBaseline,
+                this::modelName,
+                this::modelName
         );
         List<MetricRiskDashboardResponse.BreakdownRowDto> scenarioPackageBreakdown = buildBreakdown(
                 metric,
@@ -248,18 +331,30 @@ public class MetricRiskDashboardService {
                 safeBaseline,
                 distribution,
                 agentBreakdown,
+                modelBreakdown,
                 scenarioPackageBreakdown
         );
         List<String> statusReasons = statusReasons(metric, currentValue, baselineValue, anomalies);
         List<MetricRiskDashboardResponse.SourceSignalDto> sourceSignalDtos = sourceSignals(sourceSignals);
-        List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(
-                recommendedActions
-        );
         List<MetricRiskDashboardResponse.RelatedMetricDto> relatedMetricDtos = relatedMetrics(
                 allMetrics,
                 relatedMetricCodes,
-                currentRelatedRows,
-                baselineRelatedRows
+                filteredCurrentRelatedRows,
+                filteredBaselineRelatedRows
+        );
+        MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation = buildTokenCorrelation(metric, safeCurrent);
+        List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(
+                recommendedActions,
+                generatedRecommendedActions(metric, currentValue, anomalies, agentBreakdown, modelBreakdown, tokenCorrelation)
+        );
+        MetricRiskDashboardResponse.AnalysisPanelDto analysisPanel = buildAnalysisPanel(
+                metric,
+                anomalies,
+                agentBreakdown,
+                modelBreakdown,
+                tokenCorrelation,
+                actionDtos,
+                relatedMetricDtos
         );
 
         return MetricRiskDashboardResponse.builder()
@@ -277,7 +372,7 @@ public class MetricRiskDashboardService {
                         .build())
                 .summary(MetricRiskDashboardResponse.MetricSummaryDto.builder()
                         .metricCode(metric.getCode())
-                        .metricName(metric.getName())
+                        .metricName(displayMetricName(metric))
                         .groupCode(group == null ? null : group.getCode())
                         .groupName(displayGroupName(group))
                         .currentValue(scale(currentValue, 6))
@@ -285,6 +380,8 @@ public class MetricRiskDashboardService {
                         .baselineValue(scale(baselineValue, 6))
                         .delta(scale(delta, 6))
                         .formattedDelta(formatDelta(delta, metric))
+                        .deltaPercent(scale(deltaPercent, 2))
+                        .formattedDeltaPercent(formatSignedPercent(deltaPercent))
                         .deltaDirection(deltaDirection(delta, lowerIsBetter(metric)))
                         .status(status)
                         .statusReasons(statusReasons)
@@ -296,6 +393,7 @@ public class MetricRiskDashboardService {
                 .trend(buildTrend(metric, safeCurrent))
                 .distribution(distribution)
                 .agentBreakdown(agentBreakdown)
+                .modelBreakdown(modelBreakdown)
                 .scenarioPackageBreakdown(scenarioPackageBreakdown)
                 .baselineComparison(buildBaselineComparison(metric, currentValue, baselineValue, delta, status, relatedMetricDtos))
                 .latestRuns(buildLatestRuns(metric, safeCurrent, limit))
@@ -305,6 +403,8 @@ public class MetricRiskDashboardService {
                 .scoreContribution(scoreContribution(metric, safeCurrent))
                 .relatedMetrics(relatedMetricDtos)
                 .anomalies(anomalies)
+                .tokenCorrelation(tokenCorrelation)
+                .analysisPanel(analysisPanel)
                 .recommendedActions(actionDtos)
                 .pageMeta(MetricRiskDashboardResponse.PageMetaDto.builder()
                         .limit(limit)
@@ -333,7 +433,22 @@ public class MetricRiskDashboardService {
         if ("sum".equals(aggregation)) {
             return scale(values.stream().reduce(BigDecimal.ZERO, BigDecimal::add), 6);
         }
+        if ("p95".equals(aggregation) || "percentile_95".equals(aggregation) || "percentile95".equals(aggregation)) {
+            return percentile(values, 0.95d);
+        }
         return average(values);
+    }
+
+    private BigDecimal percentile(List<BigDecimal> values, double percentile) {
+        List<BigDecimal> safeValues = values == null ? List.<BigDecimal>of() : values.stream()
+                .filter(Objects::nonNull)
+                .sorted()
+                .toList();
+        if (safeValues.isEmpty()) {
+            return null;
+        }
+        int index = Math.max(0, (int) Math.ceil(safeValues.size() * percentile) - 1);
+        return scale(safeValues.get(index), 6);
     }
 
     private Mono<Map<String, List<MetricResultRow>>> findRowsByMetricCode(
@@ -420,7 +535,7 @@ public class MetricRiskDashboardService {
                     BigDecimal delta = delta(current, baseline);
                     return MetricRiskDashboardResponse.RelatedMetricDto.builder()
                             .metricCode(metric.getCode())
-                            .metricName(metric.getName())
+                            .metricName(displayMetricName(metric))
                             .currentValue(scale(current, 6))
                             .formattedCurrentValue(formatMetricValue(current, metric))
                             .baselineValue(scale(baseline, 6))
@@ -471,7 +586,9 @@ public class MetricRiskDashboardService {
         List<MetricResultRow> rowsWithValues = rows.stream()
                 .filter(row -> row.rawValue() != null)
                 .toList();
-        List<MetricRiskDashboardResponse.DistributionBucketDto> buckets = lowerIsBetter(metric)
+        List<MetricRiskDashboardResponse.DistributionBucketDto> buckets = isLatencyMetric(metric)
+                ? latencyBuckets(metric, rowsWithValues)
+                : lowerIsBetter(metric)
                 ? lowerIsBetterBuckets(metric, rowsWithValues)
                 : higherIsBetterBuckets(metric, rowsWithValues);
         return MetricRiskDashboardResponse.DistributionDto.builder()
@@ -480,6 +597,55 @@ public class MetricRiskDashboardService {
                 .warning(metric.getWarnThreshold())
                 .critical(metric.getFailThreshold())
                 .build();
+    }
+
+    private List<MetricRiskDashboardResponse.DistributionBucketDto> latencyBuckets(
+            AgentOpsMetricDefinition metric,
+            List<MetricResultRow> rows
+    ) {
+        List<MetricRiskDashboardResponse.DistributionBucketDto> buckets = new ArrayList<>();
+        BigDecimal one = BigDecimal.ONE;
+        for (int index = 0; index < 7; index++) {
+            BigDecimal min = BigDecimal.valueOf(index);
+            BigDecimal max = min.add(one);
+            buckets.add(bucket(
+                    "latency_" + index + "_" + (index + 1) + "s",
+                    index + "-" + (index + 1) + "s",
+                    min,
+                    max,
+                    true,
+                    false,
+                    rows,
+                    metric,
+                    bucketStatus(metric, min, max)
+            ));
+        }
+        buckets.add(bucket(
+                "latency_7s_plus",
+                "7s+",
+                BigDecimal.valueOf(7),
+                null,
+                true,
+                false,
+                rows,
+                metric,
+                bucketStatus(metric, BigDecimal.valueOf(7), null)
+        ));
+        return buckets;
+    }
+
+    private String bucketStatus(AgentOpsMetricDefinition metric, BigDecimal min, BigDecimal max) {
+        BigDecimal representative = max == null ? min : max;
+        if (representative == null) {
+            return "pass";
+        }
+        if (isFail(metric, representative) || (min != null && isFail(metric, min))) {
+            return "critical";
+        }
+        if (isWarning(metric, representative) || (min != null && isWarning(metric, min))) {
+            return "warning";
+        }
+        return "pass";
     }
 
     private List<MetricRiskDashboardResponse.DistributionBucketDto> lowerIsBetterBuckets(
@@ -582,6 +748,12 @@ public class MetricRiskDashboardService {
             Function<MetricResultRow, String> keyClassifier,
             Function<MetricResultRow, String> nameClassifier
     ) {
+        long totalRuns = currentRows.size();
+        long totalTokens = currentRows.stream()
+                .map(this::totalTokens)
+                .filter(Objects::nonNull)
+                .mapToLong(Integer::longValue)
+                .sum();
         Map<String, List<MetricResultRow>> baselineByKey = baselineRows.stream()
                 .collect(Collectors.groupingBy(row -> breakdownKey(keyClassifier.apply(row)), LinkedHashMap::new, Collectors.toList()));
         Comparator<BigDecimal> valueComparator = lowerIsBetter(metric)
@@ -595,6 +767,12 @@ public class MetricRiskDashboardService {
                     BigDecimal current = aggregate(metric, entry.getValue());
                     BigDecimal baseline = aggregate(metric, baselineByKey.getOrDefault(entry.getKey(), List.of()));
                     BigDecimal delta = delta(current, baseline);
+                    BigDecimal deltaPercent = deltaPercent(current, baseline);
+                    long rowTokens = entry.getValue().stream()
+                            .map(this::totalTokens)
+                            .filter(Objects::nonNull)
+                            .mapToLong(Integer::longValue)
+                            .sum();
                     String name = entry.getValue().stream()
                             .map(nameClassifier)
                             .filter(value -> value != null && !value.isBlank())
@@ -607,11 +785,19 @@ public class MetricRiskDashboardService {
                             .currentValue(scale(current, 6))
                             .formattedCurrentValue(formatMetricValue(current, metric))
                             .baselineValue(scale(baseline, 6))
+                            .formattedBaselineValue(formatMetricValue(baseline, metric))
                             .delta(scale(delta, 6))
                             .formattedDelta(formatDelta(delta, metric))
+                            .deltaPercent(scale(deltaPercent, 2))
+                            .formattedDeltaPercent(formatSignedPercent(deltaPercent))
                             .deltaDirection(deltaDirection(delta, lowerIsBetter(metric)))
                             .status(status(metric, current))
                             .runCount(entry.getValue().size())
+                            .runSharePercent(percent(entry.getValue().size(), totalRuns))
+                            .formattedRunSharePercent(formatPercentValue(percent(entry.getValue().size(), totalRuns)))
+                            .totalTokens(rowTokens)
+                            .tokenSharePercent(percent(rowTokens, totalTokens))
+                            .formattedTokenSharePercent(formatPercentValue(percent(rowTokens, totalTokens)))
                             .drillDownParams(breakdownDrillDownParams(metric, entityType, entry.getKey(), name))
                             .build();
                 })
@@ -633,6 +819,8 @@ public class MetricRiskDashboardService {
         params.put("entityType", entityType);
         if ("agent".equals(entityType)) {
             params.put("agentName", name);
+        } else if ("model".equals(entityType)) {
+            params.put("modelName", name);
         } else if ("scenario_package".equals(entityType)) {
             params.put("scenarioPackageCode", code);
         } else {
@@ -699,6 +887,10 @@ public class MetricRiskDashboardService {
                         .calculatedAt(row.calculatedAt())
                         .agentName(row.agentName())
                         .agentLevel(row.agentLevel())
+                        .modelName(modelName(row))
+                        .totalTokens(totalTokens(row))
+                        .inputTokens(inputTokens(row))
+                        .outputTokens(outputTokens(row))
                         .scenarioPackageCode(defaultString(row.scenarioPackageCode(), "unknown"))
                         .scenarioPackageName(scenarioPackageName(row))
                         .scenarioName(defaultString(row.scenarioName(), "unknown"))
@@ -706,6 +898,7 @@ public class MetricRiskDashboardService {
                         .formattedMetricValue(formatMetricValue(row.rawValue(), metric))
                         .status(normalizedRunStatus(row))
                         .verdict(row.verdict())
+                        .tags(runTags(row))
                         .comment(runComment(metric, row))
                         .inspectorPath(runInspectorPath(row, metric.getCode(), null))
                         .build())
@@ -761,13 +954,344 @@ public class MetricRiskDashboardService {
     }
 
     private List<MetricRiskDashboardResponse.RecommendedActionDto> recommendedActions(
-            List<MetricRiskDashboardResponse.RecommendedActionDto> storedActions
+            List<MetricRiskDashboardResponse.RecommendedActionDto> storedActions,
+            List<MetricRiskDashboardResponse.RecommendedActionDto> generatedActions
     ) {
         Map<String, MetricRiskDashboardResponse.RecommendedActionDto> unique = new LinkedHashMap<>();
         for (MetricRiskDashboardResponse.RecommendedActionDto action : storedActions == null ? List.<MetricRiskDashboardResponse.RecommendedActionDto>of() : storedActions) {
             unique.put(recommendationKey(action), action);
         }
+        for (MetricRiskDashboardResponse.RecommendedActionDto action : generatedActions == null ? List.<MetricRiskDashboardResponse.RecommendedActionDto>of() : generatedActions) {
+            unique.putIfAbsent(recommendationKey(action), action);
+        }
         return new ArrayList<>(unique.values());
+    }
+
+    private List<MetricRiskDashboardResponse.RecommendedActionDto> generatedRecommendedActions(
+            AgentOpsMetricDefinition metric,
+            BigDecimal currentValue,
+            List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown,
+            MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation
+    ) {
+        if (!isLatencyMetric(metric) || currentValue == null || (!isWarning(metric, currentValue) && !isFail(metric, currentValue))) {
+            return List.of();
+        }
+        List<MetricRiskDashboardResponse.RecommendedActionDto> actions = new ArrayList<>();
+        Optional<MetricRiskDashboardResponse.BreakdownRowDto> hottestAgent = firstProblemBreakdown(agentBreakdown);
+        Optional<MetricRiskDashboardResponse.BreakdownRowDto> hottestModel = firstProblemBreakdown(modelBreakdown);
+        hottestAgent.ifPresent(row -> actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                .code("check_agent_changes_" + normalizedSegment(row.name()))
+                .title("Проверить последние изменения агента " + row.name())
+                .description("Сравните версию агента, промпт, контекст и входные данные для запусков с максимальной p95-задержкой.")
+                .priority(isFail(metric, row.currentValue()) ? "high" : "medium")
+                .metricCode(metric.getCode())
+                .segmentType("agent")
+                .segmentName(row.name())
+                .sourceAnomalyCode(anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().code())
+                .expectedImpact(Map.of("latency_reduction", "Снижение хвоста p95 после оптимизации контекста"))
+                .build()));
+        hottestModel.ifPresent(row -> actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                .code("review_model_limits_" + normalizedSegment(row.name()))
+                .title("Проверить квоты и задержку модели " + row.name())
+                .description("Проверьте задержку провайдера, лимиты и долю длинных запросов для модели с наибольшим вкладом в p95.")
+                .priority(isFail(metric, row.currentValue()) ? "high" : "medium")
+                .metricCode(metric.getCode())
+                .segmentType("model")
+                .segmentName(row.name())
+                .sourceAnomalyCode(anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().code())
+                .expectedImpact(Map.of("latency_reduction", "Снижение критического хвоста запусков"))
+                .build()));
+        if (tokenCorrelation != null && tokenCorrelation.coefficient() != null
+                && tokenCorrelation.coefficient().compareTo(new BigDecimal("0.45")) >= 0) {
+            actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                    .code("optimize_prompt_context_tokens")
+                    .title("Оптимизировать промпт и объем контекста")
+                    .description("Корреляция токенов и задержки заметная; проверьте размер входных данных, контекст извлечения и кеширование результатов.")
+                    .priority("medium")
+                    .metricCode(metric.getCode())
+                    .segmentType("token_correlation")
+                    .segmentName("total_tokens")
+                    .expectedImpact(Map.of("token_reduction", "Меньше входных токенов и ниже задержка на длинных запросах"))
+                    .build());
+        }
+        if (actions.isEmpty()) {
+            actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
+                    .code("inspect_slowest_traces")
+                    .title("Открыть самые медленные трейсы")
+                    .description("Проверьте инспектор запусков для критического диапазона и найдите этап, который формирует хвост задержки.")
+                    .priority("medium")
+                    .metricCode(metric.getCode())
+                    .segmentType("bucket")
+                    .segmentName("critical_tail")
+                    .expectedImpact(Map.of("evidence", "Локализация узкого места"))
+                    .build());
+        }
+        return actions;
+    }
+
+    private Optional<MetricRiskDashboardResponse.BreakdownRowDto> firstProblemBreakdown(
+            List<MetricRiskDashboardResponse.BreakdownRowDto> rows
+    ) {
+        return (rows == null ? List.<MetricRiskDashboardResponse.BreakdownRowDto>of() : rows).stream()
+                .filter(row -> row.currentValue() != null)
+                .filter(row -> "warning".equals(row.status()) || "critical".equals(row.status()))
+                .findFirst();
+    }
+
+    private MetricRiskDashboardResponse.TokenCorrelationDto buildTokenCorrelation(
+            AgentOpsMetricDefinition metric,
+            List<MetricResultRow> rows
+    ) {
+        List<MetricRiskDashboardResponse.TokenCorrelationPointDto> points = rows.stream()
+                .filter(row -> row.rawValue() != null)
+                .filter(row -> totalTokens(row) != null && totalTokens(row) > 0)
+                .sorted(Comparator.comparing(this::timestamp, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(row -> MetricRiskDashboardResponse.TokenCorrelationPointDto.builder()
+                        .runId(row.runId())
+                        .timestamp(timestamp(row))
+                        .agentName(row.agentName())
+                        .modelName(modelName(row))
+                        .latencyValue(scale(row.rawValue(), 6))
+                        .formattedLatencyValue(formatMetricValue(row.rawValue(), metric))
+                        .totalTokens(totalTokens(row))
+                        .inputTokens(inputTokens(row))
+                        .outputTokens(outputTokens(row))
+                        .status(status(metric, row.rawValue()))
+                        .inspectorPath(runInspectorPath(row, metric.getCode(), null))
+                        .build())
+                .limit(500)
+                .toList();
+        boolean sufficientData = points.size() >= 3;
+        BigDecimal coefficient = sufficientData ? spearmanCorrelation(points) : null;
+        String explanation;
+        if (!sufficientData) {
+            explanation = "Недостаточно запусков с токенами для надежной корреляции.";
+        } else if (coefficient == null) {
+            explanation = "Корреляция не рассчитана из-за одинаковых значений токенов или задержки.";
+        } else if (coefficient.abs().compareTo(new BigDecimal("0.45")) >= 0) {
+            explanation = "Есть заметная связь между объемом токенов и задержкой; это гипотеза для проверки, а не доказанная причина.";
+        } else {
+            explanation = "Сильной связи между токенами и задержкой в выбранном периоде не видно.";
+        }
+        return MetricRiskDashboardResponse.TokenCorrelationDto.builder()
+                .coefficientType("spearman")
+                .coefficient(scale(coefficient, 4))
+                .formattedCoefficient(coefficient == null ? null : scale(coefficient, 2).toPlainString())
+                .sampleSize(points.size())
+                .sufficientData(sufficientData)
+                .explanation(explanation)
+                .points(points)
+                .build();
+    }
+
+    private BigDecimal spearmanCorrelation(List<MetricRiskDashboardResponse.TokenCorrelationPointDto> points) {
+        List<BigDecimal> tokenValues = points.stream()
+                .map(point -> BigDecimal.valueOf(point.totalTokens()))
+                .toList();
+        List<BigDecimal> latencyValues = points.stream()
+                .map(MetricRiskDashboardResponse.TokenCorrelationPointDto::latencyValue)
+                .toList();
+        return pearson(ranks(tokenValues), ranks(latencyValues));
+    }
+
+    private List<BigDecimal> ranks(List<BigDecimal> values) {
+        List<Integer> order = new ArrayList<>();
+        for (int index = 0; index < values.size(); index++) {
+            order.add(index);
+        }
+        order.sort(Comparator.comparing(values::get));
+        BigDecimal[] ranks = new BigDecimal[values.size()];
+        int index = 0;
+        while (index < order.size()) {
+            int end = index + 1;
+            while (end < order.size() && values.get(order.get(end)).compareTo(values.get(order.get(index))) == 0) {
+                end++;
+            }
+            BigDecimal averageRank = BigDecimal.valueOf(index + end + 1)
+                    .divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP);
+            for (int cursor = index; cursor < end; cursor++) {
+                ranks[order.get(cursor)] = averageRank;
+            }
+            index = end;
+        }
+        return List.of(ranks);
+    }
+
+    private BigDecimal pearson(List<BigDecimal> left, List<BigDecimal> right) {
+        if (left.size() != right.size() || left.size() < 2) {
+            return null;
+        }
+        BigDecimal leftAverage = average(left);
+        BigDecimal rightAverage = average(right);
+        if (leftAverage == null || rightAverage == null) {
+            return null;
+        }
+        double numerator = 0.0d;
+        double leftDenominator = 0.0d;
+        double rightDenominator = 0.0d;
+        for (int index = 0; index < left.size(); index++) {
+            double leftDelta = left.get(index).subtract(leftAverage).doubleValue();
+            double rightDelta = right.get(index).subtract(rightAverage).doubleValue();
+            numerator += leftDelta * rightDelta;
+            leftDenominator += leftDelta * leftDelta;
+            rightDenominator += rightDelta * rightDelta;
+        }
+        double denominator = Math.sqrt(leftDenominator * rightDenominator);
+        if (denominator == 0.0d) {
+            return null;
+        }
+        return BigDecimal.valueOf(numerator / denominator);
+    }
+
+    private MetricRiskDashboardResponse.AnalysisPanelDto buildAnalysisPanel(
+            AgentOpsMetricDefinition metric,
+            List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown,
+            MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation,
+            List<MetricRiskDashboardResponse.RecommendedActionDto> actions,
+            List<MetricRiskDashboardResponse.RelatedMetricDto> relatedMetrics
+    ) {
+        return MetricRiskDashboardResponse.AnalysisPanelDto.builder()
+                .detectedAnomalies(analysisInsightsFromAnomalies(anomalies))
+                .affectedAgents(affectedEntities("agent", agentBreakdown))
+                .affectedModels(affectedEntities("model", modelBreakdown))
+                .possibleCauses(possibleCauses(metric, agentBreakdown, modelBreakdown, tokenCorrelation))
+                .recommendedActions(actions == null ? List.of() : actions)
+                .relatedLinks(relatedLinks(metric, relatedMetrics))
+                .build();
+    }
+
+    private List<MetricRiskDashboardResponse.AnalysisInsightDto> analysisInsightsFromAnomalies(
+            List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies
+    ) {
+        return (anomalies == null ? List.<MetricRiskDashboardResponse.MetricAnomalyDto>of() : anomalies).stream()
+                .map(anomaly -> MetricRiskDashboardResponse.AnalysisInsightDto.builder()
+                        .code(anomaly.code())
+                        .title(anomaly.title())
+                        .description(anomaly.explanation())
+                        .severity(anomaly.severity())
+                        .context(Map.of(
+                                "segmentType", defaultString(anomaly.segmentType(), "unknown"),
+                                "segmentName", defaultString(anomaly.segmentName(), "unknown")
+                        ))
+                        .build())
+                .toList();
+    }
+
+    private List<MetricRiskDashboardResponse.AffectedEntityDto> affectedEntities(
+            String entityType,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> rows
+    ) {
+        return (rows == null ? List.<MetricRiskDashboardResponse.BreakdownRowDto>of() : rows).stream()
+                .filter(row -> "warning".equals(row.status()) || "critical".equals(row.status()))
+                .limit(5)
+                .map(row -> MetricRiskDashboardResponse.AffectedEntityDto.builder()
+                        .entityType(entityType)
+                        .code(row.code())
+                        .name(row.name())
+                        .impactValue(row.currentValue())
+                        .formattedImpactValue(row.formattedCurrentValue())
+                        .delta(row.delta())
+                        .formattedDelta(row.formattedDeltaPercent() == null ? row.formattedDelta() : row.formattedDeltaPercent())
+                        .runCount(row.runCount())
+                        .sharePercent(row.runSharePercent())
+                        .formattedSharePercent(row.formattedRunSharePercent())
+                        .status(row.status())
+                        .drillDownParams(row.drillDownParams())
+                        .build())
+                .toList();
+    }
+
+    private List<MetricRiskDashboardResponse.AnalysisInsightDto> possibleCauses(
+            AgentOpsMetricDefinition metric,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown,
+            MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation
+    ) {
+        List<MetricRiskDashboardResponse.AnalysisInsightDto> causes = new ArrayList<>();
+        firstProblemBreakdown(agentBreakdown).ifPresent(row -> causes.add(analysisInsight(
+                "agent_hotspot",
+                "Медленные запуски концентрируются на агенте " + row.name(),
+                "Проверьте последние изменения версии, промпта и входного контекста агента.",
+                row.status(),
+                Map.of("agentName", row.name(), "runCount", row.runCount())
+        )));
+        firstProblemBreakdown(modelBreakdown).ifPresent(row -> causes.add(analysisInsight(
+                "model_hotspot",
+                "Медленные запуски концентрируются на модели " + row.name(),
+                "Проверьте задержку провайдера, лимиты и долю запросов этой модели в выбранном периоде.",
+                row.status(),
+                Map.of("modelName", row.name(), "runCount", row.runCount())
+        )));
+        if (tokenCorrelation != null && tokenCorrelation.coefficient() != null
+                && tokenCorrelation.coefficient().compareTo(new BigDecimal("0.45")) >= 0) {
+            causes.add(analysisInsight(
+                    "token_latency_correlation",
+                    "Задержка растет вместе с количеством токенов",
+                    "Оптимизируйте контекст извлечения, промпт и кеширование длинных ответов.",
+                    "medium",
+                    Map.of("coefficient", tokenCorrelation.formattedCoefficient(), "sampleSize", tokenCorrelation.sampleSize())
+            ));
+        }
+        if (isLatencyMetric(metric) && causes.isEmpty()) {
+            causes.add(analysisInsight(
+                    "trace_level_bottleneck",
+                    "Причину нужно уточнить по трейсам",
+                    "Откройте самые медленные запуски и проверьте длительность LLM-вызовов, вызовов инструментов и постобработки.",
+                    "low",
+                    Map.of("metricCode", metric.getCode())
+            ));
+        }
+        return causes;
+    }
+
+    private MetricRiskDashboardResponse.AnalysisInsightDto analysisInsight(
+            String code,
+            String title,
+            String description,
+            String severity,
+            Map<String, Object> context
+    ) {
+        return MetricRiskDashboardResponse.AnalysisInsightDto.builder()
+                .code(code)
+                .title(title)
+                .description(description)
+                .severity(severity)
+                .context(context)
+                .build();
+    }
+
+    private List<MetricRiskDashboardResponse.RelatedLinkDto> relatedLinks(
+            AgentOpsMetricDefinition metric,
+            List<MetricRiskDashboardResponse.RelatedMetricDto> relatedMetrics
+    ) {
+        List<MetricRiskDashboardResponse.RelatedLinkDto> links = new ArrayList<>();
+        links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
+                .code("observability_cost_performance")
+                .title("Дашборд производительности")
+                .type("dashboard")
+                .path("/agentops/observability/cost-performance")
+                .build());
+        links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
+                .code("slow_runs")
+                .title("Трейсы с высокой задержкой")
+                .type("trace")
+                .path("/agentops/metrics/" + urlEncode(metric.getCode()) + "/risk-dashboard?criticalOnly=true")
+                .build());
+        for (MetricRiskDashboardResponse.RelatedMetricDto relatedMetric : relatedMetrics == null ? List.<MetricRiskDashboardResponse.RelatedMetricDto>of() : relatedMetrics) {
+            if (relatedMetric.metricCode() != null) {
+                links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
+                        .code("metric_" + relatedMetric.metricCode())
+                        .title(defaultString(relatedMetric.metricName(), relatedMetric.metricCode()))
+                        .type("metric")
+                        .path("/agentops/metrics/" + urlEncode(relatedMetric.metricCode()) + "/risk-dashboard")
+                        .build());
+            }
+        }
+        return links;
     }
 
     private MetricRiskDashboardResponse.ScoreContributionDto scoreContribution(
@@ -791,6 +1315,7 @@ public class MetricRiskDashboardService {
             List<MetricResultRow> baselineRows,
             MetricRiskDashboardResponse.DistributionDto distribution,
             List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown,
+            List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown,
             List<MetricRiskDashboardResponse.BreakdownRowDto> scenarioPackageBreakdown
     ) {
         List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies = new ArrayList<>();
@@ -799,6 +1324,12 @@ public class MetricRiskDashboardService {
             if (isAnomalous(metric, row.currentValue(), row.baselineValue())) {
                 anomalies.add(anomaly(metric, "agent_spike_" + normalizedSegment(row.name()), "Рост риска по агенту",
                         "agent", row.name(), row.currentValue(), row.baselineValue(), metric.getWarnThreshold()));
+            }
+        }
+        for (MetricRiskDashboardResponse.BreakdownRowDto row : modelBreakdown) {
+            if (isAnomalous(metric, row.currentValue(), row.baselineValue())) {
+                anomalies.add(anomaly(metric, "model_spike_" + normalizedSegment(row.name()), "Рост риска по модели",
+                        "model", row.name(), row.currentValue(), row.baselineValue(), metric.getWarnThreshold()));
             }
         }
         for (MetricRiskDashboardResponse.BreakdownRowDto row : scenarioPackageBreakdown) {
@@ -813,12 +1344,42 @@ public class MetricRiskDashboardService {
         }
         criticalTailAnomaly(metric, currentRows).ifPresent(anomalies::add);
         bucketSpikeAnomaly(metric, currentRows, baselineRows, distribution).ifPresent(anomalies::add);
+        sustainedWarningAnomaly(metric, currentRows).ifPresent(anomalies::add);
         return anomalies.stream()
                 .sorted(Comparator
                         .comparingInt(this::anomalyRank)
                         .thenComparing(this::anomalyImpact, Comparator.reverseOrder()))
                 .limit(10)
                 .toList();
+    }
+
+    private Optional<MetricRiskDashboardResponse.MetricAnomalyDto> sustainedWarningAnomaly(
+            AgentOpsMetricDefinition metric,
+            List<MetricResultRow> currentRows
+    ) {
+        if (!isLatencyMetric(metric) || currentRows.size() < 3) {
+            return Optional.empty();
+        }
+        long warningRows = currentRows.stream()
+                .filter(row -> isBeyondWarningThreshold(metric, row.rawValue()) || isFail(metric, row.rawValue()))
+                .count();
+        if (warningRows < 3 || warningRows < Math.ceil(currentRows.size() * 0.25d)) {
+            return Optional.empty();
+        }
+        BigDecimal current = aggregate(metric, currentRows);
+        String explanation = "В периоде найден устойчивый хвост задержки: " + warningRows
+                + " запусков пересекли порог предупреждения " + formatMetricValue(metric.getWarnThreshold(), metric) + ".";
+        return Optional.of(anomaly(
+                metric,
+                "sustained_latency_warning",
+                "Устойчивый рост p95-задержки",
+                "period",
+                "current_period",
+                current,
+                metric.getWarnThreshold(),
+                metric.getWarnThreshold(),
+                explanation
+        ));
     }
 
     private Optional<MetricRiskDashboardResponse.MetricAnomalyDto> criticalTailAnomaly(
@@ -875,8 +1436,8 @@ public class MetricRiskDashboardService {
         if (baselineRate != null && currentRate.compareTo(baselineRate) <= 0) {
             return Optional.empty();
         }
-        String explanation = "Диапазон выше критического содержит " + formatMetricValue(currentRate, metric)
-                + " запусков периода против " + formatMetricValue(baselineRate, metric)
+        String explanation = "Диапазон выше критического содержит " + formatPercentValue(currentRate)
+                + " запусков периода против " + formatPercentValue(baselineRate)
                 + " на базовой линии.";
         return Optional.of(anomaly(
                 metric,
@@ -1072,6 +1633,15 @@ public class MetricRiskDashboardService {
         return LOWER_IS_BETTER_DIRECTIONS.contains(normalizeCode(metric.getDirection()));
     }
 
+    private boolean isLatencyMetric(AgentOpsMetricDefinition metric) {
+        if (metric == null) {
+            return false;
+        }
+        String code = normalizeCode(metric.getCode());
+        String unit = normalizeCode(metric.getUnit());
+        return code.contains("latency") && ("sec".equals(unit) || "s".equals(unit) || "seconds".equals(unit));
+    }
+
     private String severity(AgentOpsMetricDefinition metric, BigDecimal value) {
         if (isFail(metric, value)) {
             return "high";
@@ -1133,6 +1703,16 @@ public class MetricRiskDashboardService {
         return current == null || baseline == null ? null : current.subtract(baseline).stripTrailingZeros();
     }
 
+    private BigDecimal deltaPercent(BigDecimal current, BigDecimal baseline) {
+        if (current == null || baseline == null || baseline.compareTo(BigDecimal.ZERO) == 0) {
+            return null;
+        }
+        return current.subtract(baseline)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(baseline.abs(), 6, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
+    }
+
     private String deltaDirection(BigDecimal delta, boolean lowerIsBetter) {
         if (delta == null) {
             return null;
@@ -1187,6 +1767,17 @@ public class MetricRiskDashboardService {
                 ? value.multiply(BigDecimal.valueOf(100))
                 : value;
         return scale(percent, 1).toPlainString() + "%";
+    }
+
+    private String formatSignedPercent(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        String formatted = scale(value.abs(), 1).toPlainString() + "%";
+        if (value.compareTo(BigDecimal.ZERO) == 0) {
+            return formatted;
+        }
+        return (value.compareTo(BigDecimal.ZERO) > 0 ? "+" : "-") + formatted;
     }
 
     private String normalizedRunStatus(MetricResultRow row) {
@@ -1245,12 +1836,125 @@ public class MetricRiskDashboardService {
         return null;
     }
 
+    private String modelName(MetricResultRow row) {
+        if (row == null) {
+            return "unknown";
+        }
+        if (row.modelName() != null && !row.modelName().isBlank()) {
+            return row.modelName().trim();
+        }
+        return textField(row, "model", "modelName", "model_name")
+                .orElse("unknown");
+    }
+
+    private Integer totalTokens(MetricResultRow row) {
+        if (row == null) {
+            return null;
+        }
+        if (row.totalTokens() != null) {
+            return row.totalTokens();
+        }
+        Optional<BigDecimal> explicitTotal = numericField(row, "totalTokens", "total_tokens");
+        if (explicitTotal.isPresent()) {
+            return explicitTotal.get().intValue();
+        }
+        Integer input = inputTokens(row);
+        Integer output = outputTokens(row);
+        if (input != null || output != null) {
+            return (input == null ? 0 : input) + (output == null ? 0 : output);
+        }
+        return null;
+    }
+
+    private Integer inputTokens(MetricResultRow row) {
+        if (row == null) {
+            return null;
+        }
+        if (row.inputTokens() != null) {
+            return row.inputTokens();
+        }
+        return numericField(row, "inputTokens", "input_tokens", "promptTokens", "prompt_tokens")
+                .map(BigDecimal::intValue)
+                .orElse(null);
+    }
+
+    private Integer outputTokens(MetricResultRow row) {
+        if (row == null) {
+            return null;
+        }
+        if (row.outputTokens() != null) {
+            return row.outputTokens();
+        }
+        return numericField(row, "outputTokens", "output_tokens", "completionTokens", "completion_tokens")
+                .map(BigDecimal::intValue)
+                .orElse(null);
+    }
+
+    private List<String> runTags(MetricResultRow row) {
+        return jsonField(row, "tags", "labels")
+                .map(this::toStringList)
+                .orElse(List.of());
+    }
+
+    private List<String> toStringList(Object value) {
+        if (value instanceof Iterable<?> iterable) {
+            List<String> result = new ArrayList<>();
+            for (Object item : iterable) {
+                if (item != null && !item.toString().isBlank()) {
+                    result.add(item.toString());
+                }
+            }
+            return result;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return List.of(text.split(",")).stream()
+                    .map(String::trim)
+                    .filter(item -> !item.isBlank())
+                    .toList();
+        }
+        return List.of();
+    }
+
+    private List<MetricResultRow> filterRowsByModel(List<MetricResultRow> rows, String modelName) {
+        String filter = modelName == null ? "" : modelName.trim().toLowerCase(Locale.ROOT);
+        if (filter.isBlank()) {
+            return rows == null ? List.of() : rows;
+        }
+        return (rows == null ? List.<MetricResultRow>of() : rows).stream()
+                .filter(row -> modelName(row).toLowerCase(Locale.ROOT).contains(filter))
+                .toList();
+    }
+
+    private Map<String, List<MetricResultRow>> filterRowsByModel(Map<String, List<MetricResultRow>> rowsByMetric, String modelName) {
+        if (rowsByMetric == null || rowsByMetric.isEmpty()) {
+            return Map.of();
+        }
+        String filter = modelName == null ? "" : modelName.trim();
+        if (filter.isBlank()) {
+            return rowsByMetric;
+        }
+        return rowsByMetric.entrySet().stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        entry -> filterRowsByModel(entry.getValue(), filter),
+                        (left, right) -> left,
+                        LinkedHashMap::new
+                ));
+    }
+
     private Optional<BigDecimal> numericField(MetricResultRow row, String... keys) {
         return jsonField(row, keys).flatMap(this::toBigDecimal);
     }
 
     private Optional<Boolean> booleanField(MetricResultRow row, String... keys) {
         return jsonField(row, keys).flatMap(this::toBoolean);
+    }
+
+    private Optional<String> textField(MetricResultRow row, String... keys) {
+        return jsonField(row, keys)
+                .map(Object::toString)
+                .map(String::trim)
+                .filter(value -> !value.isBlank());
     }
 
     private Optional<Object> jsonField(MetricResultRow row, String... keys) {
@@ -1405,6 +2109,16 @@ public class MetricRiskDashboardService {
             return group.getDisplayNameRu();
         }
         return group.getName();
+    }
+
+    private String displayMetricName(AgentOpsMetricDefinition metric) {
+        if (metric == null) {
+            return null;
+        }
+        if ("p95_latency_sec".equals(normalizeCode(metric.getCode()))) {
+            return "p95-задержка ответа";
+        }
+        return metric.getName();
     }
 
     private String dataFreshness(List<MetricResultRow> rows, List<SourceSignalRow> signals) {

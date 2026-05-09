@@ -18,6 +18,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -56,6 +57,7 @@ class MetricRiskDashboardControllerTest {
                 eq("L3"),
                 eq("enterprise_faq"),
                 eq("production"),
+                isNull(String.class),
                 eq(10)
         )).thenReturn(Mono.just(response(projectId, modelVersionId)));
 
@@ -100,6 +102,7 @@ class MetricRiskDashboardControllerTest {
                 eq("L3"),
                 eq("enterprise_faq"),
                 eq("production"),
+                isNull(String.class),
                 eq(new BigDecimal("0.15")),
                 eq(null),
                 eq(false),

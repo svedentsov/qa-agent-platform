@@ -44,6 +44,7 @@ public class MetricRiskDashboardController {
             @RequestParam(required = false) String agentLevel,
             @RequestParam(required = false) String scenarioPackageCode,
             @RequestParam(required = false) String environment,
+            @RequestParam(required = false) String modelName,
             @RequestParam(defaultValue = "20") int limit
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -59,6 +60,7 @@ public class MetricRiskDashboardController {
                         agentLevel,
                         scenarioPackageCode,
                         environment,
+                        modelName,
                         limit
                 ));
     }
@@ -76,6 +78,7 @@ public class MetricRiskDashboardController {
             @RequestParam(required = false) String agentLevel,
             @RequestParam(required = false) String scenarioPackageCode,
             @RequestParam(required = false) String environment,
+            @RequestParam(required = false) String modelName,
             @RequestParam(required = false) BigDecimal minValue,
             @RequestParam(required = false) BigDecimal maxValue,
             @RequestParam(defaultValue = "true") boolean includeMin,
@@ -94,6 +97,7 @@ public class MetricRiskDashboardController {
                         agentLevel,
                         scenarioPackageCode,
                         environment,
+                        modelName,
                         minValue,
                         maxValue,
                         includeMin,
