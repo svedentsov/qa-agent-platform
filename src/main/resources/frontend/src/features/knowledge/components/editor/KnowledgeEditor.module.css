@@ -6,6 +6,143 @@
     gap: 0;
 }
 
+.markdownEditorShell {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    height: 100%;
+    margin: 0 16px 16px;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #ececf1;
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+}
+
+.markdownEditorShellRaw {
+    grid-template-columns: minmax(280px, 0.8fr) minmax(360px, 1fr);
+}
+
+.markdownEditorShellPreviewOnly {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.sourcePane,
+.previewPane {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.sourcePane {
+    border-right: 1px solid #ececf1;
+}
+
+.paneHeader {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    color: hsl(var(--muted-foreground));
+    background: #ffffff;
+    border-bottom: 1px solid #ececf1;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+}
+
+.markdownTextarea {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    padding: 24px;
+    resize: none;
+    border: 0;
+    outline: none;
+    color: #0d0d0d;
+    background: #ffffff;
+    font-family: var(--chatgpt-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+}
+
+.markdownTextarea:focus {
+    box-shadow: inset 0 0 0 2px hsl(var(--ring) / 0.22);
+}
+
+.previewScroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background: #ffffff;
+}
+
+.previewSurface {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 32px 28px 80px;
+}
+
+:global(.editor-mermaid) {
+    display: block;
+    margin: 16px 0;
+}
+
+.rawMarkdownPanel {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 180px;
+    max-height: 280px;
+    margin: 0 16px;
+    background: #ffffff;
+    border-right: 1px solid #ececf1;
+    border-bottom: 1px solid #ececf1;
+    border-left: 1px solid #ececf1;
+}
+
+.rawMarkdownHeader {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 16px;
+    color: hsl(var(--muted-foreground));
+    background: #ffffff;
+    border-bottom: 1px solid #ececf1;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+}
+
+.rawMarkdownTextarea {
+    flex: 1;
+    width: 100%;
+    min-height: 140px;
+    padding: 16px;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    color: #0d0d0d;
+    background: #ffffff;
+    font-family: var(--chatgpt-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+}
+
+.rawMarkdownTextarea:focus {
+    box-shadow: inset 0 0 0 2px hsl(var(--ring) / 0.22);
+}
+
 .editorContainer {
     flex: 1;
     display: flex;
@@ -67,6 +204,35 @@
 }
 
 @media (max-width: 768px) {
+    .markdownEditorShell {
+        grid-template-columns: minmax(0, 1fr);
+        margin: 0;
+        border-right: 0;
+        border-left: 0;
+        border-radius: 0;
+    }
+
+    .markdownEditorShellRaw {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sourcePane {
+        min-height: 36vh;
+        border-right: 0;
+        border-bottom: 1px solid #ececf1;
+    }
+
+    .previewSurface {
+        max-width: none;
+        padding: 20px 16px 64px;
+    }
+
+    .rawMarkdownPanel {
+        margin: 0;
+        border-right: 0;
+        border-left: 0;
+    }
+
     .contentEditable {
         padding: 20px 16px 64px;
     }
@@ -82,6 +248,31 @@
 :global(:root[data-color-mode="dark"]) .editorInner,
 :global(:root[data-color-mode="dark"]) .contentEditable {
     background: #212121;
+}
+
+:global(:root[data-color-mode="dark"]) .markdownEditorShell,
+:global(:root[data-color-mode="dark"]) .sourcePane,
+:global(:root[data-color-mode="dark"]) .previewPane,
+:global(:root[data-color-mode="dark"]) .paneHeader,
+:global(:root[data-color-mode="dark"]) .markdownTextarea,
+:global(:root[data-color-mode="dark"]) .previewScroll,
+:global(:root[data-color-mode="dark"]) .rawMarkdownPanel,
+:global(:root[data-color-mode="dark"]) .rawMarkdownHeader,
+:global(:root[data-color-mode="dark"]) .rawMarkdownTextarea {
+    background: #212121;
+}
+
+:global(:root[data-color-mode="dark"]) .markdownEditorShell,
+:global(:root[data-color-mode="dark"]) .sourcePane,
+:global(:root[data-color-mode="dark"]) .paneHeader,
+:global(:root[data-color-mode="dark"]) .rawMarkdownPanel,
+:global(:root[data-color-mode="dark"]) .rawMarkdownHeader {
+    border-color: #3a3a3a;
+}
+
+:global(:root[data-color-mode="dark"]) .markdownTextarea,
+:global(:root[data-color-mode="dark"]) .rawMarkdownTextarea {
+    color: #ececec;
 }
 
 :global(:root[data-color-mode="dark"]) .editorContainer {

@@ -17,3 +17,11 @@ export {
   $isImageNode,
 } from './ImageNode';
 export type { ImagePayload, SerializedImageNode } from './ImageNode';
+
+// MermaidNode
+export {
+  MermaidNode,
+  $createMermaidNode,
+  $isMermaidNode,
+} from './MermaidNode';
+export type { MermaidPayload, SerializedMermaidNode } from './MermaidNode';

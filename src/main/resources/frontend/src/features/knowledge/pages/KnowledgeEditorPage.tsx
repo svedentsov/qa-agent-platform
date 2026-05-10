@@ -49,9 +49,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     } = useKnowledgeEditor({ pageId, fileId, itemType, fileName });
     
     // Обработчик сохранения
-    const handleSave = useCallback(async () => {
+    const handleSave = useCallback(async (contentOverride?: string) => {
         if (pageId || fileId) {
-            await save();
+            await save(contentOverride);
             setShowSaveConfirmation(true);
             setTimeout(() => setShowSaveConfirmation(false), 2000);
         } else if (itemType === 'page') {
@@ -67,8 +67,8 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         setContent(newContent);
     }, [setContent]);
     
-    const handleEditorSave = useCallback(() => {
-        handleSave();
+    const handleEditorSave = useCallback((markdown: string) => {
+        handleSave(markdown);
     }, [handleSave]);
     
     // Обработчик возврата к списку
@@ -197,7 +197,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                     <Button
                                         variant="primary"
                                         icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
-                                        onClick={handleSave}
+                                        onClick={() => handleSave()}
                                         disabled={isSaving || (!isDirty && !!(pageId || fileId))}
                                     >
                                         {isSaving ? 'Сохранение...' : 'Сохранить'}

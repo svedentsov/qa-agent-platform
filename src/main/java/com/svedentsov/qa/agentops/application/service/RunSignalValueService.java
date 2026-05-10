@@ -58,12 +58,19 @@ public class RunSignalValueService {
                 .map(tuple -> {
                     Map<String, AgentOpsRawSignal> catalog = tuple.getT1();
                     List<AgentOpsRunSignalValue> persisted = tuple.getT2();
-                    if (!persisted.isEmpty()) {
-                        return persisted.stream()
-                                .map(signal -> mapPersisted(signal, catalog.get(normalize(signal.getSignalCode()))))
-                                .toList();
+                    List<RunInspectorResponse.SignalValueDto> derived = deriveFromAvailableRunData(
+                            runId,
+                            scorecardId,
+                            run,
+                            metricResults,
+                            lineageEvents,
+                            mappings,
+                            catalog
+                    );
+                    if (persisted.isEmpty()) {
+                        return derived;
                     }
-                    return deriveFromAvailableRunData(runId, scorecardId, run, metricResults, lineageEvents, mappings, catalog);
+                    return mergePersistedAndDerived(persisted, derived, catalog);
                 });
     }
 
@@ -84,8 +91,30 @@ public class RunSignalValueService {
                 .qualityStatus(firstNonBlank(signal.getQualityStatus(), catalog == null ? null : catalog.getQualityStatus(), "unknown"))
                 .usedMetricCodes(metricCodes)
                 .formula(firstNonBlank(signal.getFormula(), catalog == null ? null : catalog.getFormula()))
+                .qualityThresholds(safeMap(catalog == null ? null : catalog.getQualityThresholds()))
                 .provenance(safeMap(signal.getProvenance()))
                 .build();
+    }
+
+    private List<RunInspectorResponse.SignalValueDto> mergePersistedAndDerived(
+            List<AgentOpsRunSignalValue> persisted,
+            List<RunInspectorResponse.SignalValueDto> derived,
+            Map<String, AgentOpsRawSignal> catalog
+    ) {
+        Map<String, RunInspectorResponse.SignalValueDto> merged = new LinkedHashMap<>();
+        for (RunInspectorResponse.SignalValueDto signal : derived == null ? List.<RunInspectorResponse.SignalValueDto>of() : derived) {
+            merged.put(signalKey(signal.signalType(), signal.code()), signal);
+        }
+        for (AgentOpsRunSignalValue signal : persisted == null ? List.<AgentOpsRunSignalValue>of() : persisted) {
+            RunInspectorResponse.SignalValueDto dto = mapPersisted(signal, catalog.get(normalize(signal.getSignalCode())));
+            merged.put(signalKey(dto.signalType(), dto.code()), dto);
+        }
+        return merged.values().stream()
+                .sorted((left, right) -> {
+                    int type = typeRank(left.signalType()) - typeRank(right.signalType());
+                    return type != 0 ? type : normalize(left.code()).compareTo(normalize(right.code()));
+                })
+                .toList();
     }
 
     private List<RunInspectorResponse.SignalValueDto> deriveFromAvailableRunData(
@@ -127,6 +156,20 @@ public class RunSignalValueService {
         Map<String, Object> merged = new LinkedHashMap<>(input);
         merged.putAll(output);
 
+        Object prompt = firstObject(input, "prompt", "messages", "request", "userMessage", "user_message", "input");
+        if (prompt == null && !input.isEmpty()) {
+            prompt = input;
+        }
+        addSignal(signals, catalog, "prompt", "raw", prompt, null, "json",
+                "prompt_logs", "high", List.of("context_completeness"), null, Map.of("source", "input_payload"));
+
+        Object response = firstObject(output, "response", "answer", "content", "message", "text", "output");
+        if (response == null && !output.isEmpty()) {
+            response = output;
+        }
+        addSignal(signals, catalog, "response", "raw", response, null, "json",
+                "model_response", "high", List.of("usefulness"), null, Map.of("source", "output_result"));
+
         addSignal(signals, catalog, "response_time", "raw", model.durationMs(), number(model.durationMs()), "ms",
                 "agent_execution_history", "high", null, null, Map.of("source", "duration_ms"));
         addSignal(signals, catalog, "latency_ms", "raw", model.durationMs(), number(model.durationMs()), "ms",
@@ -141,9 +184,14 @@ public class RunSignalValueService {
                 "agent_execution_history", "high", null, null, Map.of("source", "output_tokens"));
         addSignal(signals, catalog, "total_tokens", "raw", model.totalTokens(), number(model.totalTokens()), "tokens",
                 "agent_execution_history", "high", null, null, Map.of("source", "total_tokens"));
+        Map<String, Object> tokenUsage = tokenUsage(model);
+        addSignal(signals, catalog, "token_usage", "raw", tokenUsage.isEmpty() ? null : tokenUsage, number(model.totalTokens()), "json",
+                "llm_telemetry", "high", List.of("cost"), null, Map.of("source", "agent_execution_history"));
         addSignal(signals, catalog, "cost_usd", "raw", model.costUsd(), number(model.costUsd()), "USD",
                 "agent_execution_history", "high", null, null, Map.of("source", "cost_usd"));
         addSignal(signals, catalog, "cost_per_run", "raw", model.costUsd(), number(model.costUsd()), "USD",
+                "agent_execution_history", "high", null, null, Map.of("source", "cost_usd"));
+        addSignal(signals, catalog, "total_cost_usd", "raw", model.costUsd(), number(model.costUsd()), "USD",
                 "agent_execution_history", "high", null, null, Map.of("source", "cost_usd"));
 
         Object confidence = firstObject(merged,
@@ -153,11 +201,14 @@ public class RunSignalValueService {
                     "agent_execution_history", "high", List.of("confidence"), null, Map.of("source", "payload"));
         }
 
-        Object toolCalls = firstObject(merged,
+        Object toolCallsValue = firstObject(merged,
                 "tool_calls_count", "toolCallsCount", "toolCallCount", "tool_calls", "toolCalls");
+        Object toolCalls = toolCallsValue;
         if (toolCalls instanceof Collection<?> collection) {
             toolCalls = collection.size();
         }
+        addSignal(signals, catalog, "tool_calls", "raw", toolCallsValue, number(toolCalls), "json",
+                "tool_execution_traces", "high", List.of("tool_efficiency"), null, Map.of("source", "payload"));
         if (toolCalls != null) {
             addSignal(signals, catalog, "tool_calls_count", "raw", toolCalls, number(toolCalls), "count",
                     "agent_execution_history", "high", List.of("tool_efficiency"), null, Map.of("source", "payload"));
@@ -165,6 +216,20 @@ public class RunSignalValueService {
                     "agent_execution_history", "high", List.of("tool_efficiency"), null, Map.of("source", "payload"));
         }
 
+        addPayloadSignal(signals, catalog, merged, "tool_results", "json");
+        addPayloadSignal(signals, catalog, merged, "citations", "json");
+        addPayloadSignal(signals, catalog, merged, "requirement_links", "json");
+        addPayloadSignal(signals, catalog, merged, "reviewer_flags", "json");
+        addPayloadSignal(signals, catalog, merged, "guardrail_results", "json");
+        addPayloadSignal(signals, catalog, merged, "structured_output", "bool");
+        addPayloadSignal(signals, catalog, merged, "long_answer", "bool");
+        addPayloadSignal(signals, catalog, merged, "language", "string");
+        addPayloadSignal(signals, catalog, merged, "intent", "string");
+        addPayloadSignal(signals, catalog, merged, "routing_decision", "string");
+        addPayloadSignal(signals, catalog, merged, "user_sentiment", "string");
+        addPayloadSignal(signals, catalog, merged, "session_id", "string");
+        addPayloadSignal(signals, catalog, merged, "customer_tier", "string");
+        addPayloadSignal(signals, catalog, merged, "ab_test_bucket", "string");
         addPayloadSignal(signals, catalog, merged, "citation_count", "count");
         addPayloadSignal(signals, catalog, merged, "answer_claim_count", "count");
         addPayloadSignal(signals, catalog, merged, "tool_error_count", "count");
@@ -181,6 +246,20 @@ public class RunSignalValueService {
             addSignal(signals, catalog, "resolution_status", "raw", resolution, null, "enum",
                     "agent_execution_history", qualityFromStatus(String.valueOf(resolution)), List.of("resolution_rate"), null, Map.of("source", "payload"));
         }
+    }
+
+    private Map<String, Object> tokenUsage(AgentRunReadModel model) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        if (model.inputTokens() != null) {
+            value.put("prompt_tokens", model.inputTokens());
+        }
+        if (model.outputTokens() != null) {
+            value.put("completion_tokens", model.outputTokens());
+        }
+        if (model.totalTokens() != null) {
+            value.put("total_tokens", model.totalTokens());
+        }
+        return value;
     }
 
     private void addPayloadSignal(
@@ -313,6 +392,7 @@ public class RunSignalValueService {
             signal.source = catalogSignal == null || catalogSignal.getSourceId() == null ? null : catalogSignal.getSourceId().toString();
             signal.qualityStatus = catalogSignal == null ? "unknown" : firstNonBlank(catalogSignal.getQualityStatus(), "unknown");
             signal.formula = catalogSignal == null ? null : catalogSignal.getFormula();
+            signal.qualityThresholds.putAll(safeMap(catalogSignal == null ? null : catalogSignal.getQualityThresholds()));
             return signal;
         });
     }
@@ -449,6 +529,10 @@ public class RunSignalValueService {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
+    private String signalKey(String signalType, String code) {
+        return normalize(signalType) + ":" + normalize(code);
+    }
+
     private String snakeToCamel(String value) {
         if (value == null) {
             return "";
@@ -481,6 +565,7 @@ public class RunSignalValueService {
         private String source;
         private String qualityStatus;
         private String formula;
+        private final Map<String, Object> qualityThresholds = new LinkedHashMap<>();
         private final Set<String> metricCodes = new LinkedHashSet<>();
         private final Map<String, Object> provenance = new LinkedHashMap<>();
 
@@ -515,6 +600,7 @@ public class RunSignalValueService {
                     .qualityStatus(firstNonBlank(qualityStatus, "unknown"))
                     .usedMetricCodes(new ArrayList<>(metricCodes))
                     .formula(formula)
+                    .qualityThresholds(new LinkedHashMap<>(qualityThresholds))
                     .provenance(provenancePayload)
                     .build();
         }

@@ -18,8 +18,12 @@ public record RunInspectorResponse(
         List<ToolCallDto> toolCalls,
         List<EvidenceDto> evidence,
         List<MetricImpactDto> metricsImpact,
+        List<ExtractedSignalRowDto> extractedSignals,
+        ScoreSummaryDto scoreSummary,
         List<RunAnomalyDto> anomalies,
+        List<SuspiciousValueDto> suspiciousValues,
         List<MissingSignalDto> missingSignals,
+        List<TriggeredCheckDto> triggeredChecks,
         ScoreImpactDto scoreImpact,
         ConfidenceImpactDto confidenceImpact,
         List<RunRecommendationDto> recommendations,
@@ -49,6 +53,7 @@ public record RunInspectorResponse(
             BigDecimal adjustedScore,
             BigDecimal confidence,
             String verdict,
+            String operationalStatus,
             OffsetDateTime calculatedAt
     ) {
     }
@@ -76,6 +81,7 @@ public record RunInspectorResponse(
             String qualityStatus,
             List<String> usedMetricCodes,
             String formula,
+            Map<String, Object> qualityThresholds,
             Map<String, Object> provenance
     ) {
     }
@@ -142,6 +148,50 @@ public record RunInspectorResponse(
     }
 
     @Builder
+    public record ExtractedSignalRowDto(
+            UUID id,
+            String signalCode,
+            String displayName,
+            Object rawValue,
+            String rawValuePreview,
+            String unit,
+            String sourceEvent,
+            UUID sourceTraceEventId,
+            String extractionRule,
+            BigDecimal quality,
+            String qualityStatus,
+            List<String> usedMetricCodes,
+            String usedMetricLabel,
+            BigDecimal contribution,
+            String contributionLabel,
+            Map<String, Object> payload,
+            Map<String, Object> provenance
+    ) {
+    }
+
+    @Builder
+    public record ScoreSummaryDto(
+            BigDecimal totalScore,
+            BigDecimal adjustedScore,
+            BigDecimal confidence,
+            String verdict,
+            String operationalStatus,
+            List<ScoreGroupDto> groups
+    ) {
+    }
+
+    @Builder
+    public record ScoreGroupDto(
+            String code,
+            String label,
+            BigDecimal value,
+            BigDecimal maxValue,
+            BigDecimal normalizedScore,
+            BigDecimal contribution
+    ) {
+    }
+
+    @Builder
     public record RunAnomalyDto(
             String code,
             String title,
@@ -158,6 +208,21 @@ public record RunInspectorResponse(
     }
 
     @Builder
+    public record SuspiciousValueDto(
+            String signalCode,
+            String displayName,
+            Object value,
+            String unit,
+            String severity,
+            String label,
+            BigDecimal threshold,
+            BigDecimal baseline,
+            String reason,
+            UUID traceEventId
+    ) {
+    }
+
+    @Builder
     public record MissingSignalDto(
             String signalCode,
             String displayName,
@@ -168,6 +233,25 @@ public record RunInspectorResponse(
             boolean delayed,
             String reason,
             String recommendation
+    ) {
+    }
+
+    @Builder
+    public record TriggeredCheckDto(
+            String code,
+            String name,
+            String source,
+            String severity,
+            String status,
+            String badgeLabel,
+            String description,
+            String signalCode,
+            String metricCode,
+            Object actualValue,
+            Object expectedValue,
+            BigDecimal scoreImpact,
+            UUID checkId,
+            UUID ruleId
     ) {
     }
 

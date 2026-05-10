@@ -1540,6 +1540,13 @@ export interface TrendsDriftDashboardResponse {
     severity?: string | null;
     sourceMetricCode?: string | null;
     sourceType?: string | null;
+    currentSampleCount?: number | null;
+    baselineSampleCount?: number | null;
+    currentStdDev?: number | null;
+    baselineStdDev?: number | null;
+    severityReason?: string | null;
+    periodLabel?: string | null;
+    comparePeriodLabel?: string | null;
   }>;
   metricTrends: Array<{
     metricCode: string;
@@ -1553,6 +1560,10 @@ export interface TrendsDriftDashboardResponse {
       baselineValue?: number | null;
       formattedBaselineValue?: string | null;
       severity?: string | null;
+      sampleCount?: number | null;
+      delta?: number | null;
+      formattedDelta?: string | null;
+      deltaDirection?: string | null;
     }>;
   }>;
   driftHeatmap: {
@@ -1591,6 +1602,13 @@ export interface TrendsDriftDashboardResponse {
         groupName?: string | null;
         sourceType?: string | null;
         lastSeenAt?: string | null;
+        currentSampleCount?: number | null;
+        baselineSampleCount?: number | null;
+        currentStdDev?: number | null;
+        baselineStdDev?: number | null;
+        severityReason?: string | null;
+        thresholdContext?: string | null;
+        tooltip?: string | null;
       }>;
     }>;
     minZScore?: number | null;
@@ -1619,6 +1637,12 @@ export interface TrendsDriftDashboardResponse {
     anomalyType?: string | null;
     relatedRunIds?: string[];
     drillDownParams?: Record<string, string> | null;
+    detectionModel?: string | null;
+    confidenceDeltaPct?: number | null;
+    confidenceLabel?: string | null;
+    baselineWindowLabel?: string | null;
+    currentWindowLabel?: string | null;
+    severityReason?: string | null;
   }>;
   selectedDrift?: {
     title?: string | null;
@@ -1696,6 +1720,26 @@ export interface TrendsDriftDashboardResponse {
       linkParams?: Record<string, string> | null;
     }>;
     drillDownParams?: Record<string, string> | null;
+    currentWindowLabel?: string | null;
+    baselineWindowLabel?: string | null;
+    comparePeriodLabel?: string | null;
+    severityReason?: string | null;
+    detectionModel?: string | null;
+    confidenceDeltaPct?: number | null;
+    relatedLinks?: Array<{
+      code?: string | null;
+      title?: string | null;
+      type?: string | null;
+      path?: string | null;
+    }>;
+    recentChanges?: Array<{
+      entityType?: string | null;
+      entityName?: string | null;
+      action?: string | null;
+      actor?: string | null;
+      changedAt?: string | null;
+      details?: Record<string, unknown> | null;
+    }>;
   } | null;
   dataQuality?: {
     status?: string | null;
@@ -3170,6 +3214,7 @@ export interface RunInspectorSignalValue {
   qualityStatus?: string | null;
   usedMetricCodes: string[];
   formula?: string | null;
+  qualityThresholds?: Record<string, unknown> | null;
   provenance?: Record<string, unknown> | null;
 }
 
@@ -3226,6 +3271,44 @@ export interface RunInspectorMetricImpact {
   provenance?: Record<string, unknown> | null;
 }
 
+export interface RunInspectorExtractedSignal {
+  id?: string | null;
+  signalCode: string;
+  displayName?: string | null;
+  rawValue?: unknown;
+  rawValuePreview?: string | null;
+  unit?: string | null;
+  sourceEvent?: string | null;
+  sourceTraceEventId?: string | null;
+  extractionRule?: string | null;
+  quality?: number | null;
+  qualityStatus?: string | null;
+  usedMetricCodes: string[];
+  usedMetricLabel?: string | null;
+  contribution?: number | null;
+  contributionLabel?: string | null;
+  payload?: Record<string, unknown> | null;
+  provenance?: Record<string, unknown> | null;
+}
+
+export interface RunInspectorScoreGroup {
+  code: string;
+  label?: string | null;
+  value?: number | null;
+  maxValue?: number | null;
+  normalizedScore?: number | null;
+  contribution?: number | null;
+}
+
+export interface RunInspectorScoreSummary {
+  totalScore?: number | null;
+  adjustedScore?: number | null;
+  confidence?: number | null;
+  verdict?: AgentOpsVerdict | string | null;
+  operationalStatus?: string | null;
+  groups: RunInspectorScoreGroup[];
+}
+
 export interface RunInspectorAnomaly {
   code: string;
   title: string;
@@ -3250,6 +3333,36 @@ export interface RunInspectorMissingSignal {
   delayed: boolean;
   reason?: string | null;
   recommendation?: string | null;
+}
+
+export interface RunInspectorSuspiciousValue {
+  signalCode: string;
+  displayName?: string | null;
+  value?: unknown;
+  unit?: string | null;
+  severity?: string | null;
+  label?: string | null;
+  threshold?: number | null;
+  baseline?: number | null;
+  reason?: string | null;
+  traceEventId?: string | null;
+}
+
+export interface RunInspectorTriggeredCheck {
+  code: string;
+  name?: string | null;
+  source?: string | null;
+  severity?: string | null;
+  status?: string | null;
+  badgeLabel?: string | null;
+  description?: string | null;
+  signalCode?: string | null;
+  metricCode?: string | null;
+  actualValue?: unknown;
+  expectedValue?: unknown;
+  scoreImpact?: number | null;
+  checkId?: string | null;
+  ruleId?: string | null;
 }
 
 export interface RunInspectorImpactItem {
@@ -3319,6 +3432,7 @@ export interface RunInspectorResponse {
     adjustedScore?: number | null;
     confidence?: number | null;
     verdict?: AgentOpsVerdict | null;
+    operationalStatus?: string | null;
     calculatedAt?: string | null;
   };
   tabs: RunInspectorTabSummary[];
@@ -3328,8 +3442,12 @@ export interface RunInspectorResponse {
   toolCalls: RunInspectorToolCall[];
   evidence: RunInspectorEvidence[];
   metricsImpact: RunInspectorMetricImpact[];
+  extractedSignals: RunInspectorExtractedSignal[];
+  scoreSummary?: RunInspectorScoreSummary | null;
   anomalies: RunInspectorAnomaly[];
+  suspiciousValues: RunInspectorSuspiciousValue[];
   missingSignals: RunInspectorMissingSignal[];
+  triggeredChecks: RunInspectorTriggeredCheck[];
   scoreImpact?: RunInspectorScoreImpact | null;
   confidenceImpact?: RunInspectorConfidenceImpact | null;
   recommendations: RunInspectorRecommendation[];

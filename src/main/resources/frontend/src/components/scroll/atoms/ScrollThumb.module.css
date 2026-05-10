@@ -1,13 +1,17 @@
 .thumb {
   position: absolute;
-  background: rgba(120, 120, 130, 0.4);
+  background: var(--scroll-thumb-color, rgba(120, 120, 130, 0.4));
   border-radius: 999px;
   cursor: default;
   transition: background 0.15s ease;
 }
 
 .thumb:hover {
-  background: rgba(120, 120, 130, 0.8);
+  --scroll-thumb-color: rgba(80, 80, 90, 0.82);
+}
+
+.thumb:active {
+  --scroll-thumb-color: rgba(54, 54, 64, 0.92);
 }
 
 .thumbVertical {

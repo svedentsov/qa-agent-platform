@@ -310,7 +310,7 @@ class MetricRiskDashboardServiceTest {
     }
 
     @Test
-    void shouldUseP95AggregationAndBuildLatencySpecificBlocks() {
+    void shouldUseP95AggregationAndBuildLatencySpecificBlocksWithoutGeneratedRecommendations() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
         UUID groupId = UUID.randomUUID();
@@ -389,7 +389,8 @@ class MetricRiskDashboardServiceTest {
                     assertTrue(response.tokenCorrelation().sufficientData());
                     assertEquals("spearman", response.tokenCorrelation().coefficientType());
                     assertFalse(response.analysisPanel().possibleCauses().isEmpty());
-                    assertFalse(response.analysisPanel().recommendedActions().isEmpty());
+                    assertTrue(response.recommendedActions().isEmpty());
+                    assertTrue(response.analysisPanel().recommendedActions().isEmpty());
                     assertEquals("gpt-4o", response.latestRuns().getFirst().modelName());
                     assertEquals(5200, response.latestRuns().getFirst().totalTokens());
                 })

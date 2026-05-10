@@ -1,0 +1,523 @@
+.mermaidWrapper {
+    --mermaid-bg: #ffffff;
+    --mermaid-soft-bg: #f7f7f8;
+    --mermaid-border: #e5e5e5;
+    --mermaid-border-strong: #c7c7c7;
+    --mermaid-text: #0d0d0d;
+    --mermaid-muted: #676767;
+    --mermaid-focus: #f4b400;
+    width: 100%;
+    max-width: 100%;
+    margin: 0.875rem 0 1.25rem;
+    color: var(--mermaid-text);
+    font-family: var(--chatgpt-font-sans, var(--font-family-sans));
+}
+
+.mermaidHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    gap: 0.75rem;
+    color: var(--mermaid-text);
+    background: transparent;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    padding: 0 0.75rem 0 1.25rem;
+}
+
+.headerLeft {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.5rem;
+    font-weight: 600;
+}
+
+.headerIcon {
+    flex: 0 0 auto;
+}
+
+.headerActions {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 0.375rem;
+}
+
+.iconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.iconButton:hover:not(:disabled) {
+    background: #ececec;
+}
+
+.iconButton:focus-visible {
+    outline: 2px solid var(--mermaid-focus);
+    outline-offset: 2px;
+}
+
+.iconButton:disabled {
+    color: #b4b4b4;
+    cursor: default;
+    opacity: 0.7;
+}
+
+.viewToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 2px;
+    gap: 1px;
+    background: #ececec;
+    border-radius: 999px;
+}
+
+.toggleButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toggleButton:hover {
+    background: #ffffff;
+}
+
+.toggleButton:focus-visible {
+    outline: 2px solid var(--mermaid-focus);
+    outline-offset: 1px;
+}
+
+.toggleButtonActive {
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.previewStage {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    height: 316px;
+    margin-top: 0.5rem;
+    overflow: hidden;
+    overscroll-behavior: auto;
+    background: #f7f7f8;
+    border: 1px solid #d9d9d9;
+    border-radius: 22px;
+    box-shadow: none;
+}
+
+.previewPanViewport {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.previewStagePannable .previewPanViewport {
+    cursor: grab;
+    touch-action: none;
+}
+
+.previewStagePanning .previewPanViewport {
+    cursor: grabbing;
+    user-select: none;
+}
+
+.previewStagePannable .diagramPanSurface {
+    pointer-events: none;
+}
+
+.diagramPanSurface {
+    box-sizing: border-box;
+    min-width: 100%;
+    min-height: 100%;
+}
+
+.diagramViewport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: calc(100% / var(--mermaid-diagram-zoom, 1));
+    height: calc(100% / var(--mermaid-diagram-zoom, 1));
+    min-width: calc(100% / var(--mermaid-diagram-zoom, 1));
+    min-height: calc(100% / var(--mermaid-diagram-zoom, 1));
+    padding: 32px;
+    transform-origin: top left;
+}
+
+.diagramViewport :global(svg) {
+    display: block;
+    max-width: min(100%, 980px);
+    height: auto;
+}
+
+.previewZoomControls {
+    position: absolute;
+    right: 14px;
+    bottom: 10px;
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid rgb(0 0 0 / 0.05);
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.previewZoomButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.previewZoomButton + .previewZoomButton {
+    border-top: 1px solid rgb(0 0 0 / 0.06);
+}
+
+.previewZoomButton:hover:not(:disabled) {
+    background: #f1f1f1;
+}
+
+.previewZoomButton:focus-visible {
+    outline: 2px solid var(--mermaid-focus);
+    outline-offset: -2px;
+}
+
+.previewZoomButton:disabled {
+    color: #c4c4c4;
+    cursor: default;
+}
+
+.codePanel {
+    margin: 0;
+    padding: 0.5rem 1.25rem 1rem;
+    overflow-x: auto;
+    color: var(--mermaid-text);
+    background: var(--mermaid-soft-bg);
+    border: 1px solid var(--mermaid-border);
+    border-radius: 22px;
+    font-family: var(--chatgpt-font-mono, var(--font-family-mono));
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    white-space: pre;
+    tab-size: 4;
+}
+
+.codeEditor {
+    display: block;
+    width: 100%;
+    min-height: 112px;
+    padding: 0.5rem 1.25rem 1rem;
+    resize: vertical;
+    color: var(--mermaid-text);
+    background: var(--mermaid-soft-bg);
+    border: 1px solid var(--mermaid-border);
+    border-radius: 22px;
+    outline: none;
+    font-family: var(--chatgpt-font-mono, var(--font-family-mono));
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    tab-size: 4;
+}
+
+.loadingState,
+.emptyState,
+.errorState {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 1rem;
+    text-align: center;
+    color: var(--mermaid-muted);
+}
+
+.errorState {
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.625rem;
+    text-align: left;
+    color: hsl(var(--destructive, 0 84.2% 60.2%));
+}
+
+.errorText {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.editorOverlay {
+    --mermaid-bg: #ffffff;
+    --mermaid-soft-bg: #f7f7f8;
+    --mermaid-border: #e5e5e5;
+    --mermaid-border-strong: #c7c7c7;
+    --mermaid-text: #0d0d0d;
+    --mermaid-muted: #676767;
+    --mermaid-focus: #f4b400;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    grid-template-rows: 52px minmax(0, 1fr);
+    color: var(--mermaid-text);
+    background: var(--mermaid-bg);
+}
+
+.editorTopbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 0 24px;
+    background: var(--mermaid-bg);
+}
+
+.editorTopbarLeft,
+.editorTopbarRight {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.5rem;
+}
+
+.topbarTextButton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    gap: 0.5rem;
+    padding: 0 0.5rem;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.topbarTextButton:hover {
+    background: #f1f1f1;
+}
+
+.editorBody {
+    display: grid;
+    grid-template-columns: minmax(260px, 28vw) minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.editorBodyCodeHidden {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.editorCodePane {
+    min-width: 0;
+    min-height: 0;
+    padding: 0.5rem 1.5rem;
+    background: var(--mermaid-bg);
+}
+
+.editorCodeTextarea {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-family: var(--chatgpt-font-mono, var(--font-family-mono));
+    font-size: 0.875rem;
+    line-height: 1.55;
+    tab-size: 4;
+}
+
+.editorCanvasPane {
+    min-width: 0;
+    min-height: 0;
+    padding: 0 24px 24px;
+    background: var(--mermaid-bg);
+}
+
+.editorCanvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    background: var(--mermaid-soft-bg);
+    border: 1px solid var(--mermaid-focus);
+    border-radius: 20px;
+}
+
+.editorCanvas .diagramViewport {
+    min-height: 100%;
+}
+
+.editorZoomControls {
+    position: absolute;
+    right: 14px;
+    bottom: 10px;
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid rgb(0 0 0 / 0.04);
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.editorZoomButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--mermaid-text);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.editorZoomButton + .editorZoomButton {
+    border-top: 1px solid rgb(0 0 0 / 0.06);
+}
+
+.editorZoomButton:hover:not(:disabled) {
+    background: #f1f1f1;
+}
+
+.editorZoomButton:focus-visible {
+    outline: 2px solid var(--mermaid-focus);
+    outline-offset: -2px;
+}
+
+.editorZoomButton:disabled {
+    color: #c4c4c4;
+    cursor: default;
+}
+
+:global(:root[data-color-mode="dark"]) .mermaidWrapper {
+    --mermaid-bg: #212121;
+    --mermaid-soft-bg: #2b2b2b;
+    --mermaid-border: #3a3a3a;
+    --mermaid-border-strong: #595959;
+    --mermaid-text: #ececec;
+    --mermaid-muted: #a3a3a3;
+}
+
+:global(:root[data-color-mode="dark"]) .editorOverlay {
+    --mermaid-bg: #212121;
+    --mermaid-soft-bg: #2b2b2b;
+    --mermaid-border: #3a3a3a;
+    --mermaid-border-strong: #595959;
+    --mermaid-text: #ececec;
+    --mermaid-muted: #a3a3a3;
+}
+
+:global(:root[data-color-mode="dark"]) .iconButton:hover:not(:disabled),
+:global(:root[data-color-mode="dark"]) .topbarTextButton:hover {
+    background: #333333;
+}
+
+:global(:root[data-color-mode="dark"]) .viewToggle {
+    background: #333333;
+}
+
+:global(:root[data-color-mode="dark"]) .toggleButton:hover,
+:global(:root[data-color-mode="dark"]) .toggleButtonActive {
+    background: #444444;
+}
+
+:global(:root[data-color-mode="dark"]) .editorZoomControls {
+    background: #333333;
+    border-color: #444444;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
+}
+
+:global(:root[data-color-mode="dark"]) .editorZoomButton + .editorZoomButton {
+    border-top-color: #444444;
+}
+
+:global(:root[data-color-mode="dark"]) .editorZoomButton:hover:not(:disabled) {
+    background: #3d3d3d;
+}
+
+:global(:root[data-color-mode="dark"]) .previewZoomControls {
+    background: #333333;
+    border-color: #444444;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
+}
+
+:global(:root[data-color-mode="dark"]) .previewZoomButton + .previewZoomButton {
+    border-top-color: #444444;
+}
+
+:global(:root[data-color-mode="dark"]) .previewZoomButton:hover:not(:disabled) {
+    background: #3d3d3d;
+}
+
+@media (max-width: 768px) {
+    .mermaidHeader {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .headerActions {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+
+    .previewStage {
+        height: 260px;
+    }
+
+    .editorBody {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(180px, 34vh) minmax(0, 1fr);
+    }
+
+    .editorTopbar {
+        padding: 0 12px;
+    }
+
+    .editorCanvasPane {
+        padding: 0 12px 12px;
+    }
+}

@@ -78,6 +78,13 @@ class TrendsDriftDashboardSchemaContractTest {
                         .severity("high")
                         .sourceMetricCode("success_rate")
                         .sourceType("runtime")
+                        .currentSampleCount(14)
+                        .baselineSampleCount(12)
+                        .currentStdDev(BigDecimal.valueOf(0.04))
+                        .baselineStdDev(BigDecimal.valueOf(0.02))
+                        .severityReason("Метрика ухудшилась относительно baseline.")
+                        .periodLabel("30 апр. 2026 - 6 мая 2026")
+                        .comparePeriodLabel("23 апр. 2026 - 29 апр. 2026")
                         .build()))
                 .metricTrends(List.of(TrendsDriftDashboardResponse.MetricTrendDto.builder()
                         .metricCode("success_rate")
@@ -91,6 +98,10 @@ class TrendsDriftDashboardSchemaContractTest {
                                 .baselineValue(BigDecimal.valueOf(94.8))
                                 .formattedBaselineValue("94.8%")
                                 .severity("high")
+                                .sampleCount(6)
+                                .delta(BigDecimal.valueOf(-8.7))
+                                .formattedDelta("-8.7 Рї.Рї.")
+                                .deltaDirection("degraded")
                                 .build()))
                         .build()))
                 .driftHeatmap(TrendsDriftDashboardResponse.DriftHeatmapDto.builder()
@@ -129,6 +140,13 @@ class TrendsDriftDashboardSchemaContractTest {
                                         .groupName("Качество ответов")
                                         .sourceType("runtime")
                                         .lastSeenAt(OffsetDateTime.parse("2026-05-07T09:00:00Z"))
+                                        .currentSampleCount(14)
+                                        .baselineSampleCount(12)
+                                        .currentStdDev(BigDecimal.valueOf(0.04))
+                                        .baselineStdDev(BigDecimal.valueOf(0.02))
+                                        .severityReason("Метрика ухудшилась относительно baseline.")
+                                        .thresholdContext("Пороги severity: low >= 3%.")
+                                        .tooltip("Success Rate / support-agent. n=14/12.")
                                         .build()))
                                 .build()))
                         .minZScore(BigDecimal.valueOf(-2.3))
@@ -157,6 +175,12 @@ class TrendsDriftDashboardSchemaContractTest {
                         .anomalyType("signal_anomaly")
                         .relatedRunIds(List.of(UUID.fromString("30000000-0000-0000-0000-000000000003")))
                         .drillDownParams(Map.of("metricCode", "success_rate"))
+                        .detectionModel("rolling_zscore_ewma")
+                        .confidenceDeltaPct(BigDecimal.valueOf(87.5))
+                        .confidenceLabel("high")
+                        .baselineWindowLabel("23 апр. 2026 - 29 апр. 2026")
+                        .currentWindowLabel("30 апр. 2026 - 6 мая 2026")
+                        .severityReason("Метрика ухудшилась относительно baseline.")
                         .build()))
                 .selectedDrift(TrendsDriftDashboardResponse.SelectedDriftDto.builder()
                         .title("Дрейф: доля успешных запусков")
@@ -260,6 +284,19 @@ class TrendsDriftDashboardSchemaContractTest {
                                 .linkParams(Map.of("metricCode", "success_rate"))
                                 .build()))
                         .drillDownParams(Map.of("metricCode", "success_rate"))
+                        .currentWindowLabel("30 апр. 2026 - 6 мая 2026")
+                        .baselineWindowLabel("23 апр. 2026 - 29 апр. 2026")
+                        .comparePeriodLabel("23 апр. 2026 - 29 апр. 2026")
+                        .severityReason("Метрика ухудшилась относительно baseline.")
+                        .detectionModel("rolling_zscore_ewma")
+                        .confidenceDeltaPct(BigDecimal.valueOf(87.5))
+                        .relatedLinks(List.of(TrendsDriftDashboardResponse.RelatedLinkDto.builder()
+                                .code("metric_risk")
+                                .title("Открыть risk dashboard метрики")
+                                .type("metric")
+                                .path("/agentops/metrics/success_rate/risk-dashboard")
+                                .build()))
+                        .recentChanges(List.of())
                         .build())
                 .dataQuality(TrendsDriftDashboardResponse.DataQualityDto.builder()
                         .status("full_data")
@@ -295,16 +332,30 @@ class TrendsDriftDashboardSchemaContractTest {
         assertHas(root.path("filters"), "metricCodes");
         assertHas(root.path("kpis").get(0), "deltaDirection");
         assertHas(root.path("kpis").get(0), "sourceType");
+        assertHas(root.path("kpis").get(0), "currentSampleCount");
+        assertHas(root.path("kpis").get(0), "baselineSampleCount");
+        assertHas(root.path("kpis").get(0), "severityReason");
+        assertHas(root.path("kpis").get(0), "periodLabel");
         assertHas(root.path("metricTrends").get(0).path("points").get(0), "baselineValue");
+        assertHas(root.path("metricTrends").get(0).path("points").get(0), "sampleCount");
+        assertHas(root.path("metricTrends").get(0).path("points").get(0), "formattedDelta");
         assertHas(root.path("driftHeatmap"), "metricGroups");
         assertHas(root.path("driftHeatmap").path("rows").get(0).path("cells").get(0), "driftScore");
         assertHas(root.path("driftHeatmap").path("rows").get(0).path("cells").get(0), "groupCode");
         assertHas(root.path("driftHeatmap").path("rows").get(0).path("cells").get(0), "sourceType");
+        assertHas(root.path("driftHeatmap").path("rows").get(0).path("cells").get(0), "thresholdContext");
+        assertHas(root.path("driftHeatmap").path("rows").get(0).path("cells").get(0), "tooltip");
         assertHas(root.path("regressions").get(0), "linkedRunCount");
         assertHas(root.path("regressions").get(0), "anomalyType");
         assertHas(root.path("regressions").get(0), "relatedRunIds");
+        assertHas(root.path("regressions").get(0), "detectionModel");
+        assertHas(root.path("regressions").get(0), "confidenceDeltaPct");
+        assertHas(root.path("regressions").get(0), "baselineWindowLabel");
         assertHas(root.path("selectedDrift"), "verdictDistribution");
         assertHas(root.path("selectedDrift"), "recommendedActions");
+        assertHas(root.path("selectedDrift"), "relatedLinks");
+        assertHas(root.path("selectedDrift"), "currentWindowLabel");
+        assertHas(root.path("selectedDrift"), "severityReason");
         assertHas(root.path("selectedDrift").path("alertStatus"), "sourceAlertId");
         assertHas(root.path("selectedDrift").path("alertStatus"), "level");
         assertHas(root.path("selectedDrift").path("alertStatus"), "channels");

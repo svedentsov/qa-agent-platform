@@ -7,32 +7,34 @@
  * - Контекстная адаптация (определение текущего блока)
  * - Динамическое включение/отключение кнопок
  */
-import React, { FC, useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import React, { FC, useCallback, useState, useRef, useEffect } from 'react';
+import { FileCode2 } from 'lucide-react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
     $getSelection,
     $isRangeSelection,
     UNDO_COMMAND,
     REDO_COMMAND,
+    CAN_UNDO_COMMAND,
+    CAN_REDO_COMMAND,
+    COMMAND_PRIORITY_LOW,
     $createParagraphNode,
     FORMAT_ELEMENT_COMMAND,
-    $isElementNode,
 } from 'lexical';
-import { $createHeadingNode, $createQuoteNode, HeadingTagType, $isHeadingNode } from '@lexical/rich-text';
+import { $createHeadingNode, $createQuoteNode, $isHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
 import {
     INSERT_ORDERED_LIST_COMMAND,
     INSERT_UNORDERED_LIST_COMMAND,
     INSERT_CHECK_LIST_COMMAND,
     $isListNode,
-    ListNode,
 } from '@lexical/list';
 import { INSERT_TABLE_COMMAND } from '@lexical/table';
 import { TOGGLE_LINK_COMMAND } from '@lexical/link';
 import { $createCodeNode, $isCodeNode } from '@lexical/code';
 import { $isQuoteNode } from '@lexical/rich-text';
 import { $createHorizontalRuleNode } from './nodes/HorizontalRuleNode';
-import { $insertNodeToNearestRoot } from '@lexical/utils';
+import { $insertNodeToNearestRoot, mergeRegister } from '@lexical/utils';
 
 // Импортируем константы
 import {
@@ -42,8 +44,6 @@ import {
     SPECIAL_BLOCK_COMMANDS,
     HISTORY_COMMANDS,
     ALIGNMENT_COMMANDS,
-    EXTENSIBLE_COMMANDS,
-    DEFAULT_EDITOR_CONFIG,
     type FormatCommand,
     type EditorConfig,
 } from './constants';
@@ -318,14 +318,19 @@ interface EditorToolbarProps {
     config?: EditorConfig;
     /** Callback при изменении блока */
     onBlockChange?: (blockType: BlockType) => void;
+    /** Показывается ли панель raw Markdown */
+    showRaw?: boolean;
+    /** Переключение панели raw Markdown */
+    onToggleRaw?: () => void;
 }
 
 /**
  * Основной компонент тулбара
  */
 const EditorToolbar: FC<EditorToolbarProps> = ({ 
-    config = DEFAULT_EDITOR_CONFIG,
     onBlockChange,
+    showRaw = false,
+    onToggleRaw,
 }) => {
     const [editor] = useLexicalComposerContext();
     
@@ -343,13 +348,6 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
     // Состояние для undo/redo
     const [canUndo, setCanUndo] = useState(false);
     const [canRedo, setCanRedo] = useState(false);
-
-    // Получаем включённые расширения из конфига
-    const enabledExtensions = useMemo(() => {
-        return config.enabledExtensions.filter(key => 
-            EXTENSIBLE_COMMANDS[key]?.enabled !== false
-        );
-    }, [config]);
 
     // Обновление состояния форматирования и контекста
     const updateFormatState = useCallback(() => {
@@ -372,17 +370,31 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
             setCurrentBlock(blockType);
             onBlockChange?.(blockType);
         });
-        
-        // Проверяем возможность undo/redo
-        setCanUndo(editor.hasNodes(editor.getEditorState().read(() => [])));
     }, [editor, onBlockChange]);
 
     // Регистрация слушателя изменений
     React.useEffect(() => {
-        const removeListener = editor.registerUpdateListener(() => {
-            updateFormatState();
-        });
-        return () => removeListener();
+        return mergeRegister(
+            editor.registerUpdateListener(() => {
+                updateFormatState();
+            }),
+            editor.registerCommand(
+                CAN_UNDO_COMMAND,
+                (payload) => {
+                    setCanUndo(payload);
+                    return false;
+                },
+                COMMAND_PRIORITY_LOW,
+            ),
+            editor.registerCommand(
+                CAN_REDO_COMMAND,
+                (payload) => {
+                    setCanRedo(payload);
+                    return false;
+                },
+                COMMAND_PRIORITY_LOW,
+            ),
+        );
     }, [editor, updateFormatState]);
 
     // Форматирование текста
@@ -594,6 +606,22 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
                 disabled={!canRedo}
                 command={HISTORY_COMMANDS.redo}
             />
+
+            {onToggleRaw && (
+                <>
+                    <ToolbarSeparator />
+                    <button
+                        type="button"
+                        onClick={onToggleRaw}
+                        title={showRaw ? 'Скрыть raw Markdown' : 'Показать raw Markdown'}
+                        className={`${styles.toolbarButton} ${showRaw ? styles.active : ''}`}
+                        aria-label={showRaw ? 'Скрыть raw Markdown' : 'Показать raw Markdown'}
+                        aria-pressed={showRaw}
+                    >
+                        <FileCode2 size={16} />
+                    </button>
+                </>
+            )}
 
         </div>
     );

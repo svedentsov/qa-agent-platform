@@ -103,6 +103,34 @@ class SignalQualityRuleEngineTest {
         assertEquals("reviewer_decision", violations.getFirst().rule().getSignalCode());
     }
 
+    @Test
+    void shouldValidateEqualsCondition() {
+        AgentOpsSignalQualityRule rule = rule(
+                "structured_output_required",
+                "structured_output",
+                "equals",
+                Map.of("expected", true)
+        );
+
+        List<SignalQualityRuleEngine.ViolationDraft> violations = engine.evaluate(
+                List.of(rule),
+                List.of(signal("structured_output", false)),
+                Map.of()
+        );
+
+        assertEquals(1, violations.size());
+        assertEquals(false, violations.getFirst().actualValue());
+        assertEquals(true, violations.getFirst().expectedValue());
+
+        List<SignalQualityRuleEngine.ViolationDraft> passed = engine.evaluate(
+                List.of(rule),
+                List.of(signal("structured_output", true)),
+                Map.of()
+        );
+
+        assertTrue(passed.isEmpty());
+    }
+
     private AgentOpsSignalQualityRule rule(
             String code,
             String signalCode,
@@ -129,6 +157,15 @@ class SignalQualityRuleEngineTest {
                 .signalType("raw")
                 .value(value)
                 .numericValue(value)
+                .usedMetricCodes(List.of())
+                .build();
+    }
+
+    private RunInspectorResponse.SignalValueDto signal(String code, Object value) {
+        return RunInspectorResponse.SignalValueDto.builder()
+                .code(code)
+                .signalType("raw")
+                .value(value)
                 .usedMetricCodes(List.of())
                 .build();
     }

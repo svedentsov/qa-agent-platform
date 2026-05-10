@@ -280,7 +280,7 @@ public class ScorecardService {
                     )
                     .flatMapMany(Flux::fromIterable)
                     .filter(signal -> signal.id() == null)
-                    .filter(signal -> signal.numericValue() != null)
+                    .filter(signal -> signal.value() != null || signal.numericValue() != null)
                     .map(signal -> signalValueCommand(scorecard, signal))
                     .concatMap(runtimePersistenceService::recordSignalValue)
                     .then();

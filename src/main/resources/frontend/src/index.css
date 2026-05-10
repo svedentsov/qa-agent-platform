@@ -149,7 +149,8 @@ main.page-content {
     background-color: hsl(var(--muted-foreground) / 0.3);
     border-radius: 0;
 }
-.customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground) / 0.5); }
+.customScrollbar:hover::-webkit-scrollbar-thumb { background-color: hsl(var(--muted-foreground) / 0.65); }
+.customScrollbar::-webkit-scrollbar-thumb:active { background-color: hsl(var(--muted-foreground) / 0.8); }
 
 /* Global custom scrollbar - hide default, show custom transparent */
 * {
@@ -205,7 +206,15 @@ main.page-content {
 .sidebarContent::-webkit-scrollbar-thumb:hover,
 .sidebarTop::-webkit-scrollbar-thumb:hover,
 .sidebarScrollable::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.4);
+    background: hsl(var(--muted-foreground) / 0.6);
+}
+
+.nav::-webkit-scrollbar-thumb:active,
+.sidebar::-webkit-scrollbar-thumb:active,
+.sidebarContent::-webkit-scrollbar-thumb:active,
+.sidebarTop::-webkit-scrollbar-thumb:active,
+.sidebarScrollable::-webkit-scrollbar-thumb:active {
+    background: hsl(var(--muted-foreground) / 0.75);
 }
 
 /* Common content scrollable areas */
@@ -299,7 +308,25 @@ main.page-content {
 .popoverInner::-webkit-scrollbar-thumb:hover,
 .scrollableContent::-webkit-scrollbar-thumb:hover,
 .scrollContainer::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.4);
+    background-color: hsl(var(--muted-foreground) / 0.6);
+}
+
+.main-content-area::-webkit-scrollbar-thumb:active,
+.page-content::-webkit-scrollbar-thumb:active,
+.scrollableContent::-webkit-scrollbar-thumb:active,
+.content::-webkit-scrollbar-thumb:active,
+.sidebarContent::-webkit-scrollbar-thumb:active,
+.list::-webkit-scrollbar-thumb:active,
+.grid::-webkit-scrollbar-thumb:active,
+.chatArea::-webkit-scrollbar-thumb:active,
+.messagesContainer::-webkit-scrollbar-thumb:active,
+.previewTable::-webkit-scrollbar-thumb:active,
+.activeFiltersCarousel::-webkit-scrollbar-thumb:active,
+.tableWrapper::-webkit-scrollbar-thumb:active,
+.popoverInner::-webkit-scrollbar-thumb:active,
+.scrollableContent::-webkit-scrollbar-thumb:active,
+.scrollContainer::-webkit-scrollbar-thumb:active {
+    background-color: hsl(var(--muted-foreground) / 0.75);
 }
 
 /* Modal and overlay scrollbars */
@@ -338,7 +365,14 @@ main.page-content {
 .overlayContent::-webkit-scrollbar-thumb:hover,
 .detailPanel::-webkit-scrollbar-thumb:hover,
 .dialogContent::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.4);
+    background-color: hsl(var(--muted-foreground) / 0.6);
+}
+
+.modalContent::-webkit-scrollbar-thumb:active,
+.overlayContent::-webkit-scrollbar-thumb:active,
+.detailPanel::-webkit-scrollbar-thumb:active,
+.dialogContent::-webkit-scrollbar-thumb:active {
+    background-color: hsl(var(--muted-foreground) / 0.75);
 }
 
 

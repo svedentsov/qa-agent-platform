@@ -52,11 +52,15 @@
 }
 
 .scrollableContent:hover::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
+  background: hsl(var(--muted-foreground) / 0.6);
 }
 
 .scrollableContent::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  background: hsl(var(--muted-foreground) / 0.7);
+}
+
+.scrollableContent::-webkit-scrollbar-thumb:active {
+  background: hsl(var(--muted-foreground) / 0.8);
 }
 
 /* Firefox - thin scrollbar */
@@ -66,7 +70,7 @@
 }
 
 .scrollableContent:hover {
-  scrollbar-color: hsl(var(--border)) transparent;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.6) transparent;
 }
 
 /* No selection state */

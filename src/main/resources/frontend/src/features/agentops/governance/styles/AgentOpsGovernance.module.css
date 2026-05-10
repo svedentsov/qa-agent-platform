@@ -299,18 +299,101 @@
   cursor: not-allowed;
 }
 
+.trendsHeaderControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.trendsCompactControl,
+.trendsDateControl,
+.trendsCompactSelect,
+.trendsComparePill {
+  min-height: 34px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.trendsCompactControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 172px;
+  padding: 0 10px;
+}
+
+.trendsCompactControl input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.trendsCompactSelect {
+  width: auto;
+  min-width: 104px;
+  padding: 0 30px 0 10px;
+}
+
+.trendsDateControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.trendsDateControl input {
+  width: 126px;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+
+.trendsComparePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  color: #334155;
+}
+
+.trendsFreshness {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: #64748b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .kpiGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 
+.trendsKpiGrid {
+  grid-template-columns: repeat(5, minmax(160px, 1fr));
+  gap: 12px;
+}
+
 .kpiTile {
   min-width: 0;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #ffffff;
   padding: 12px;
+  min-height: 132px;
 }
 
 button.kpiTile {
@@ -347,11 +430,25 @@ button.kpiTile {
 }
 
 .kpiValue {
-  margin-top: 8px;
   color: #0f172a;
   font-size: 26px;
   line-height: 1;
   font-weight: 760;
+}
+
+.kpiValueRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.kpiDelta {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
 }
 
 .kpiSparkline {
@@ -377,6 +474,10 @@ button.kpiTile {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.skeletonBlock {
+  opacity: 0.68;
 }
 
 .agentLevelGrid {
@@ -525,21 +626,143 @@ button.kpiTile {
   margin-top: 12px;
 }
 
+.trendControlDeck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  gap: 10px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.selectedMetricStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.metricLegendChip {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  padding: 7px 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.metricLegendChip i {
+  width: 8px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.metricLegendChip span {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricLegendChip strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 780;
+  white-space: nowrap;
+}
+
+.metricLegendChipActive {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.metricSearchControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
+  padding: 0 10px;
+}
+
+.metricSearchControl input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+}
+
+.metricOptionRail {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 10px 0 12px;
+}
+
+.metricOptionButton {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 220px;
+  min-height: 32px;
+  border: 1px solid #dbe3f5;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #475569;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.metricOptionButton .tabButtonLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metricOptionButtonActive {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 .trendChart {
   width: 100%;
-  height: 320px;
-  min-height: 320px;
+  height: 260px;
+  min-height: 260px;
   min-width: 0;
   overflow: hidden;
 }
 
 .heatmapWrap {
+  max-height: 520px;
   overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
 }
 
 .heatmapTable {
   width: 100%;
-  min-width: 820px;
+  min-width: 900px;
   border-collapse: separate;
   border-spacing: 0;
 }
@@ -555,22 +778,29 @@ button.kpiTile {
 .heatmapTable thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   background: #ffffff;
   color: #64748b;
   font-size: 11px;
   font-weight: 700;
 }
 
+.heatmapTable thead th:first-child {
+  left: 0;
+  z-index: 4;
+  min-width: 174px;
+}
+
 .heatmapTable tbody th {
   position: sticky;
   left: 0;
-  z-index: 1;
-  min-width: 160px;
+  z-index: 3;
+  min-width: 174px;
   background: #ffffff;
   color: #0f172a;
   font-size: 13px;
   font-weight: 700;
+  box-shadow: 8px 0 12px rgba(15, 23, 42, 0.05);
 }
 
 .heatmapTable tbody th span,
@@ -591,17 +821,23 @@ button.kpiTile {
 .heatmapCell {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: 2px;
   width: 100%;
-  min-width: 82px;
-  height: 46px;
+  min-width: 92px;
+  height: 52px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 4px;
+  border-radius: 7px;
+  padding: 6px 7px;
   font-size: 11px;
+  text-align: left;
   cursor: pointer;
+}
+
+.heatmapCellSelected {
+  outline: 2px solid #0f172a;
+  outline-offset: 1px;
 }
 
 .heatmapCell strong {
@@ -647,6 +883,82 @@ button.kpiTile {
   border-color: #e2e8f0;
 }
 
+.heatmapLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-top: 10px;
+  color: #64748b;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.heatmapLegendScale {
+  width: 360px;
+  max-width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb 0%, #dbeafe 28%, #f8fafc 50%, #fee2e2 72%, #ef4444 100%);
+  border: 1px solid #e2e8f0;
+}
+
+.heatmapLegend small {
+  color: #64748b;
+}
+
+.heatmapSummaryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 10px;
+  flex-wrap: wrap;
+}
+
+.heatmapScopeStats,
+.heatmapSeverityStack {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.heatmapScopeStats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.heatmapScopeStats strong {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.heatmapSeverityBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 720;
+  line-height: 1;
+}
+
+.heatmapSeverityBadge strong {
+  font-weight: 820;
+}
+
 .deltaPositive {
   color: #15803d;
 }
@@ -665,12 +977,144 @@ button.kpiTile {
   gap: 12px;
 }
 
+.selectedDriftRail {
+  position: sticky;
+  top: 20px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
 .selectedDriftHeader,
 .sideActionRow {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.selectedDriftHeader {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.selectedDriftHeader > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.selectedDriftHeader > div > span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.selectedDriftTitleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.selectedDriftTitleRow strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghostIconButton {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.ghostIconButton:hover,
+.ghostIconButton:focus-visible {
+  color: #0f172a;
+  background: #f1f5f9;
+  outline: none;
+}
+
+.driftDeltaGrid,
+.driftMetaGrid {
+  display: grid;
+  gap: 8px;
+}
+
+.driftDeltaGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.driftMetaGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.driftDeltaGrid div,
+.driftMetaGrid div {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 9px;
+}
+
+.driftDeltaGrid span,
+.driftMetaGrid span {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.driftDeltaGrid strong,
+.driftMetaGrid strong {
+  display: block;
+  margin-top: 3px;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.driftDeltaGrid strong {
+  font-size: 18px;
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0;
+}
+
+.collapsedRailButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 12px;
+  text-align: left;
 }
 
 .driftStatGrid {
@@ -694,6 +1138,11 @@ button.kpiTile {
   color: #64748b;
   font-size: 12px;
   line-height: 1.35;
+}
+
+.recommendationItem span svg {
+  margin-right: 4px;
+  vertical-align: -2px;
 }
 
 .driftStatGrid strong,
@@ -726,6 +1175,13 @@ button.kpiTile {
   align-items: center;
 }
 
+.sideListItem span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
 .sideListItem strong {
   margin-top: 0;
   text-align: right;
@@ -734,6 +1190,89 @@ button.kpiTile {
 .recommendationItem {
   display: grid;
   gap: 4px;
+}
+
+.verdictDistributionRow {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 46px 56px;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 12px;
+}
+
+.verdictDistributionRow strong,
+.verdictDistributionRow small {
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.verdictBarTrack {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+}
+
+.verdictBarTrack i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+}
+
+.verdictBarPositive {
+  background: #16a34a;
+}
+
+.verdictBarBorderline {
+  background: #f59e0b;
+}
+
+.verdictBarNegative {
+  background: #ef4444;
+}
+
+.verdictBarNeutral {
+  background: #64748b;
+}
+
+.channelList {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.channelList span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #334155;
+  background: #f1f5f9;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.regressionToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tablePagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  color: #64748b;
+  font-size: 12px;
 }
 
 .warningList {
@@ -4507,6 +5046,18 @@ button.kpiTile {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .trendControlDeck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .selectedMetricStrip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heatmapWrap {
+    max-height: 440px;
+  }
+
   .metricRiskHeroMain strong {
     font-size: 32px;
   }
@@ -4521,6 +5072,639 @@ button.kpiTile {
 
   .compactMetricInput {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.inspectorPage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+  overflow: auto;
+  padding: 20px 24px 24px;
+  background: hsl(var(--background));
+}
+
+.inspectorTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 44px;
+}
+
+.inspectorTitleBlock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inspectorTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+
+.inspectorTitleRow h1 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.inspectorBreadcrumbs {
+  overflow: hidden;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inspectorRunSearch,
+.inspectorSignalSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 0 10px;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+}
+
+.inspectorRunSearch input,
+.inspectorSignalSearch input {
+  width: 220px;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+}
+
+.inspectorEmptyState {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 360px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  text-align: center;
+}
+
+.inspectorEmptyState strong {
+  color: hsl(var(--foreground));
+  font-size: 16px;
+}
+
+.inspectorMetaStrip {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.35fr) repeat(7, minmax(112px, 1fr));
+  gap: 14px;
+  min-height: 82px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 18px 20px;
+  background: hsl(var(--card));
+}
+
+.inspectorMetaCell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.inspectorMetaCellWide {
+  min-width: 150px;
+}
+
+.inspectorMetaLabel {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.inspectorMetaValue {
+  overflow: hidden;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorGrid {
+  display: grid;
+  grid-template-columns: 280px minmax(620px, 1fr) 340px;
+  gap: 12px;
+  align-items: start;
+}
+
+.inspectorCenterColumn,
+.inspectorRightRail,
+.inspectorRailList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inspectorPanel {
+  min-width: 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+}
+
+.inspectorPanelHeader,
+.inspectorSignalsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.inspectorPanelHeader h2,
+.inspectorSignalsHeader h2 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.inspectorPanelHeader span,
+.inspectorSignalsHeader span {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.inspectorTimelinePanel {
+  position: sticky;
+  top: 0;
+}
+
+.inspectorTimelineList {
+  display: flex;
+  flex-direction: column;
+  max-height: 690px;
+  overflow: auto;
+  padding: 10px 12px 14px;
+}
+
+.inspectorTimelineItem {
+  display: grid;
+  grid-template-columns: 58px 22px minmax(0, 1fr);
+  gap: 8px;
+  position: relative;
+  min-height: 58px;
+  color: hsl(var(--foreground));
+}
+
+.inspectorTimelineItem:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 25px;
+  bottom: -4px;
+  left: 68px;
+  width: 1px;
+  background: hsl(var(--border));
+}
+
+.inspectorTimelineItem time {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 22px;
+}
+
+.inspectorTimelineMarker {
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.inspectorTimelineItem strong {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorTimelineItem small {
+  display: block;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.inspectorSignalSearch {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.inspectorSignalSearch input {
+  width: 100%;
+}
+
+.inspectorSegmentedControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 3px;
+  background: hsl(var(--secondary));
+}
+
+.inspectorSegmentedControl button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 9px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inspectorSegmentedControl .inspectorSegmentActive {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 0 0 1px hsl(var(--border));
+}
+
+.inspectorTableWrap {
+  overflow: auto;
+  max-height: 430px;
+}
+
+.inspectorSignalTable {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.inspectorSignalTable th,
+.inspectorSignalTable td {
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 9px 10px;
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.inspectorSignalTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.inspectorSignalTable tbody tr {
+  cursor: pointer;
+}
+
+.inspectorSignalTable tbody tr:hover,
+.inspectorSelectedRow {
+  background: hsl(var(--secondary));
+}
+
+.inspectorSignalNameButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inspectorSignalNameButton span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inspectorSignalNameButton strong,
+.inspectorSignalNameButton small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorSignalNameButton small {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+
+.inspectorMono {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorQualityBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 22px;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.inspectorPayloadPanel {
+  min-height: 210px;
+}
+
+.inspectorCodeBlock {
+  max-height: 230px;
+  overflow: auto;
+  margin: 0;
+  padding: 14px 16px;
+  background: hsl(var(--secondary));
+  color: hsl(var(--foreground));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+
+.inspectorScoreSummary {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px;
+}
+
+.inspectorScoreDonut {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+}
+
+.inspectorScoreDonut > div {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: hsl(var(--card));
+}
+
+.inspectorScoreDonut strong {
+  color: hsl(var(--foreground));
+  font-size: 24px;
+  line-height: 26px;
+}
+
+.inspectorScoreDonut span {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.inspectorScoreGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.inspectorScoreGroups div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+.inspectorScoreGroups strong {
+  color: hsl(var(--foreground));
+  font-size: 12px;
+}
+
+.inspectorRailRow,
+.inspectorCheckRow,
+.inspectorRecommendationRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 10px 12px;
+  background: transparent;
+  color: hsl(var(--foreground));
+  text-align: left;
+  cursor: pointer;
+}
+
+.inspectorRailRow:last-child,
+.inspectorCheckRow:last-child,
+.inspectorRecommendationRow:last-child {
+  border-bottom: 0;
+}
+
+.inspectorRailRow span:first-child,
+.inspectorCheckRow span:first-child,
+.inspectorRecommendationRow span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+}
+
+.inspectorRailRow strong,
+.inspectorCheckRow strong,
+.inspectorRecommendationRow strong {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspectorRailRow em {
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.inspectorCheckRow,
+.inspectorRecommendationRow {
+  grid-template-columns: 22px minmax(0, 1fr) 18px;
+}
+
+.inspectorCheckRow small,
+.inspectorRecommendationRow small {
+  grid-column: 2 / 4;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.inspectorCheckRow .statusPill {
+  grid-column: 2 / 4;
+  width: fit-content;
+}
+
+@media (max-width: 1439px) {
+  .inspectorGrid {
+    grid-template-columns: 260px minmax(520px, 1fr) 320px;
+  }
+
+  .inspectorMetaStrip {
+    grid-template-columns: repeat(4, minmax(120px, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .inspectorGrid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
+  .inspectorTimelinePanel {
+    position: static;
+    grid-column: 1 / -1;
+  }
+
+  .inspectorTimelineList {
+    max-height: 240px;
+  }
+}
+
+@media (max-width: 768px) {
+  .inspectorPage {
+    padding: 14px;
+  }
+
+  .inspectorTopBar,
+  .inspectorTitleRow,
+  .inspectorActions,
+  .inspectorSignalsHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inspectorGrid,
+  .inspectorMetaStrip {
+    grid-template-columns: 1fr;
+  }
+
+  .inspectorRunSearch input {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1439px) and (min-width: 1321px) {
+  .trendsDriftLayout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .trendsKpiGrid {
+    grid-template-columns: repeat(4, minmax(160px, 1fr));
+  }
+}
+
+@media (max-width: 1320px) {
+  .selectedDriftRail {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .trendsKpiGrid {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+  }
+
+  .trendsHeaderControls {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 980px) {
+  .trendsKpiGrid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+
+  .trendsHeaderControls {
+    align-items: stretch;
+  }
+
+  .trendsCompactControl,
+  .trendsDateControl,
+  .trendsCompactSelect,
+  .trendsComparePill {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .trendsKpiGrid,
+  .driftDeltaGrid,
+  .driftMetaGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trendsDateControl {
+    flex-wrap: wrap;
+  }
+
+  .trendsDateControl input {
+    width: 100%;
+  }
+
+  .trendsDateControl span {
+    display: none;
   }
 }
 
@@ -4612,6 +5796,11 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .simulationCard,
 :global(html[data-color-mode="dark"]) .supportFilterBar,
 :global(html[data-color-mode="dark"]) .tabButton,
+:global(html[data-color-mode="dark"]) .metricLegendChip,
+:global(html[data-color-mode="dark"]) .metricSearchControl,
+:global(html[data-color-mode="dark"]) .metricOptionButton,
+:global(html[data-color-mode="dark"]) .heatmapWrap,
+:global(html[data-color-mode="dark"]) .heatmapScopeStats span,
 :global(html[data-color-mode="dark"]) .kpiTile,
 :global(html[data-color-mode="dark"]) .levelCard,
 :global(html[data-color-mode="dark"]) .selectableCard,
@@ -4633,7 +5822,8 @@ button.kpiTile {
 :global(html[data-color-mode="dark"]) .compactSelect select,
 :global(html[data-color-mode="dark"]) .metricFormGrid input,
 :global(html[data-color-mode="dark"]) .metricFormGrid textarea,
-:global(html[data-color-mode="dark"]) .metricFormGrid select {
+:global(html[data-color-mode="dark"]) .metricFormGrid select,
+:global(html[data-color-mode="dark"]) .metricSearchControl input {
   background: hsl(var(--input));
   border-color: hsl(var(--border));
   color: hsl(var(--foreground));
@@ -4654,6 +5844,8 @@ button.kpiTile {
 }
 
 :global(html[data-color-mode="dark"]) .tabButtonActive,
+:global(html[data-color-mode="dark"]) .metricLegendChipActive,
+:global(html[data-color-mode="dark"]) .metricOptionButtonActive,
 :global(html[data-color-mode="dark"]) .selectableCardActive,
 :global(html[data-color-mode="dark"]) .scenarioPackageCardActive,
 :global(html[data-color-mode="dark"]) .kpiTileActive,
@@ -4695,6 +5887,8 @@ button.kpiTile {
 }
 
 :global(html[data-color-mode="dark"]) .dataTable th,
+:global(html[data-color-mode="dark"]) .heatmapTable thead th,
+:global(html[data-color-mode="dark"]) .heatmapTable tbody th,
 :global(html[data-color-mode="dark"]) .groupChildTable th,
 :global(html[data-color-mode="dark"]) .modalFooter {
   background: hsl(var(--card));

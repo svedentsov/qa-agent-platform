@@ -1,226 +1,221 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { CSSProperties, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  BarChart3,
   CheckCircle2,
+  ChevronRight,
   Circle,
-  FileText,
+  Clock3,
+  Copy,
+  Database,
+  ExternalLink,
+  Filter,
   GitBranch,
   Search,
+  ShieldAlert,
+  SlidersHorizontal,
   Wrench,
 } from 'lucide-react';
-import { ScoreBadge } from '../components/atoms/ScoreBadge';
-import { StatusPill } from '../components/atoms/StatusPill';
-import { FilterBar } from '../components/molecules/FilterBar';
-import { SectionPanel } from '../components/molecules/SectionPanel';
+import { useRouter } from '../../../../hooks/useRouter';
 import { useRunInspector } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import {
-  RunInspectorAnomaly,
-  RunInspectorEvidence,
-  RunInspectorMetricImpact,
+  RunInspectorExtractedSignal,
   RunInspectorMissingSignal,
   RunInspectorRecommendation,
   RunInspectorResponse,
   RunInspectorSignalValue,
-  RunInspectorToolCall,
+  RunInspectorSuspiciousValue,
   RunInspectorTraceEvent,
+  RunInspectorTriggeredCheck,
 } from '../types';
-import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
-type InspectorTab = 'raw_signals' | 'derived_signals' | 'trace_events' | 'tool_calls' | 'evidence' | 'metrics_impact';
+const statusLabels: Record<string, string> = {
+  success: 'Успешно',
+  successful: 'Успешно',
+  completed: 'Успешно',
+  pass: 'Пройдено',
+  passed: 'Пройдено',
+  warn: 'Предупреждение',
+  warning: 'Предупреждение',
+  blocked: 'Заблокировано',
+  violations: 'С нарушениями',
+  success_with_violations: 'Успешно с нарушениями',
+  failed: 'Ошибка',
+  failure: 'Ошибка',
+  error: 'Ошибка',
+  high: 'Высокое',
+  medium: 'Среднее',
+  low: 'Низкое',
+  critical: 'Критично',
+  no_data: 'Нет данных',
+  unknown: 'Неизвестно',
+  good: 'Хорошо',
+  attention: 'Требует внимания',
+};
 
-const tabLabels: Record<InspectorTab, string> = {
-  raw_signals: 'Сырые сигналы',
-  derived_signals: 'Производные сигналы',
-  trace_events: 'События трассировки',
+const signalLabels: Record<string, string> = {
+  prompt: 'Запрос',
+  response: 'Ответ',
   tool_calls: 'Вызовы инструментов',
-  evidence: 'Доказательства',
-  metrics_impact: 'Влияние метрик',
-};
-
-const severityLabels: Record<string, string> = {
-  high: 'Высокая',
-  medium: 'Средняя',
-  low: 'Низкая',
-  critical: 'Критичная',
-};
-
-const priorityLabels: Record<string, string> = {
-  high: 'Высокий',
-  medium: 'Средний',
-  low: 'Низкий',
-};
-
-const signalTypeLabels: Record<string, string> = {
-  raw: 'сырой',
-  derived: 'производный',
-};
-
-const traceEventTypeLabels: Record<string, string> = {
-  run: 'Запуск',
-  llm_request: 'Запрос к языковой модели',
-  retriever: 'Извлечение знаний',
-  tool_call: 'Вызов инструмента',
-  llm_response: 'Ответ языковой модели',
-  self_eval: 'Самооценка',
-  metric_result: 'Результат метрики',
-};
-
-const artifactTypeLabels: Record<string, string> = {
-  trace: 'Трасса',
-  traceability: 'Трассируемость',
-  json: 'JSON-артефакт',
-  requirement: 'Требование',
-  metric_result: 'Результат метрики',
-  audit_event: 'Аудит-событие',
+  tool_results: 'Результаты инструментов',
+  citations: 'Цитаты',
+  requirement_links: 'Связи с требованиями',
+  reviewer_flags: 'Флаги ревьюера',
+  guardrail_results: 'Результаты защитных правил',
+  token_usage: 'Использование токенов',
+  latency: 'Задержка',
+  latency_ms: 'Задержка',
+  response_time: 'Время ответа',
+  input_tokens: 'Входные токены',
+  prompt_tokens: 'Токены запроса',
+  output_tokens: 'Выходные токены',
+  completion_tokens: 'Токены ответа',
+  total_tokens: 'Всего токенов',
+  cost_usd: 'Стоимость',
+  total_cost_usd: 'Общая стоимость',
+  structured_output: 'Структурированный вывод',
+  long_answer: 'Длинный ответ',
+  language: 'Язык',
+  intent: 'Намерение',
+  routing_decision: 'Решение маршрутизации',
+  user_sentiment: 'Настроение пользователя',
+  session_id: 'ID сессии',
+  customer_tier: 'Уровень клиента',
+  ab_test_bucket: 'A/B сегмент',
+  user_satisfaction: 'Удовлетворённость пользователя',
 };
 
 const textLabels: Record<string, string> = {
-  'Raw Signals': 'Сырые сигналы',
-  'Derived Signals': 'Производные сигналы',
-  'Trace Events': 'События трассировки',
-  'Tool Calls': 'Вызовы инструментов',
-  Evidence: 'Доказательства',
-  'Metrics Impact': 'Влияние метрик',
-  'Run lifecycle': 'Жизненный цикл запуска',
-  'High response time': 'Высокое время ответа',
-  'Response time is above threshold': 'Время ответа выше порога',
-  'Response time is above threshold.': 'Время ответа выше порога.',
-  'Response time exceeded the configured operational threshold.': 'Время ответа превысило настроенный операционный порог.',
-  'Cost score is below threshold': 'Оценка стоимости ниже порога',
-  'Cost efficiency is below the expected score band.': 'Эффективность стоимости ниже ожидаемого диапазона.',
-  'Confidence score is below threshold': 'Уверенность ниже порога',
-  'Self-evaluation confidence is below the expected confidence band.': 'Самооценка уверенности ниже ожидаемого диапазона.',
-  'Tool efficiency is below threshold': 'Эффективность инструментов ниже порога',
-  'Tool usage looks less efficient than expected for this run.': 'Использование инструментов менее эффективно, чем ожидалось.',
-  'Tool call is slow': 'Вызов инструмента выполнялся медленно',
-  'A tool call took longer than the operational budget.': 'Вызов инструмента занял больше времени, чем допускает операционный бюджет.',
-  'Metric status requires attention': 'Статус метрики требует внимания',
-  'Optimize response time': 'Оптимизировать время ответа',
-  'Optimize run response time': 'Оптимизировать время ответа запуска',
-  'Check external API latency.': 'Проверьте задержки внешних API.',
-  'Check slow LLM, retriever and tool spans linked to this run.': 'Проверьте медленные обращения к языковой модели, извлекателю знаний и инструментам, связанные с этим запуском.',
-  'Reduce token and model cost': 'Снизить стоимость токенов и модели',
-  'Review prompt context size, retrieval payload and model selection for this run pattern.': 'Проверьте размер контекста промпта, объем данных извлечения и выбор модели для такого типа запусков.',
-  'Improve confidence inputs': 'Улучшить входные данные уверенности',
-  'Inspect grounding evidence and self-evaluation criteria for confidence loss.': 'Проверьте доказательства привязки к источникам и критерии самооценки.',
-  'Improve tool efficiency': 'Повысить эффективность инструментов',
-  'Reduce unnecessary tool calls and cache deterministic tool results where possible.': 'Сократите лишние вызовы инструментов и кешируйте детерминированные результаты там, где это возможно.',
-  'Review metric impact': 'Проверить влияние метрики',
-  'Configure delayed signal collection': 'Настроить сбор задержанного сигнала',
-  'Restore required signal collection': 'Восстановить сбор обязательного сигнала',
-  'Base score': 'Базовый балл',
-  'Anomaly penalty': 'Штраф за аномалии',
-  'Missing signal penalty': 'Штраф за отсутствующие сигналы',
-  'Adjusted score': 'Скорректированный балл',
-  'adjusted = base + penalties': 'скорректированный балл = базовый балл + штрафы',
-  'adjustedScore = baseScore - anomalyPenalty - missingSignalPenalty': 'скорректированный балл = базовый балл - штраф за аномалии - штраф за отсутствующие сигналы',
-  'finalConfidence = baseConfidence - anomalyPenalty - missingSignalPenalty': 'итоговая уверенность = базовая уверенность - штраф за аномалии - штраф за отсутствующие сигналы',
-  'Trace evidence': 'Доказательство трассировки',
-  'Trace Links': 'Связи трассировки',
-  'Trace Coverage': 'Покрытие трассировки',
-  Traceability: 'Трассируемость',
-  Quality: 'Качество',
+  'response time': 'Время ответа',
+  'input tokens': 'Входные токены',
+  'prompt tokens': 'Токены запроса',
+  'output tokens': 'Выходные токены',
+  'completion tokens': 'Токены ответа',
+  'total tokens': 'Всего токенов',
+  'structured output': 'Структурированный вывод',
+  'structured output flag': 'Флаг структурированного вывода',
+  'structured output required': 'Структурированный вывод обязателен',
+  'structured output is required.': 'Требуется структурированный вывод.',
+  'structured output is required before schema-sensitive quality metrics are trusted.':
+    'Структурированный вывод обязателен перед расчётом метрик, зависящих от схемы ответа.',
+  'optimize response time': 'Оптимизировать время ответа',
+  'check external api latency.': 'Проверьте задержку внешнего API.',
+  'responsiveness': 'Оперативность',
+  'quality': 'Качество',
+  'cost score': 'Оценка стоимости',
+  'user satisfaction': 'Удовлетворённость пользователя',
+  'survey response is delayed.': 'Ответ на опрос задерживается.',
+  'collect post-chat survey.': 'Соберите опрос после диалога.',
+  high: 'Высокое',
+  violation: 'Нарушение',
+  'hard gate': 'Жёсткая проверка',
+  'latency is above threshold.': 'Задержка выше порога.',
+  'latency is above the configured operational threshold.': 'Задержка выше настроенного операционного порога.',
+  'total token usage is above the configured budget for this run pattern.':
+    'Общее использование токенов выше бюджета для этого типа запуска.',
+  'run cost is above the configured attention threshold.': 'Стоимость запуска выше настроенного порога внимания.',
+  'tool call duration is above the operational budget.': 'Длительность вызова инструмента выше операционного бюджета.',
 };
 
-const display = (value?: string | null): string => (value && value.trim() ? value : '-');
-
-const normalizeKey = (value?: string | null): string => value?.trim().toLowerCase() ?? '';
-
-const localized = (dictionary: Record<string, string>, value?: string | null): string =>
-  dictionary[normalizeKey(value)] ?? display(value);
-
-const translateText = (value?: string | null): string => {
-  const text = display(value);
-  if (text === '-') {
-    return text;
-  }
-  const exact = textLabels[text.trim()];
-  if (exact) {
-    return exact;
-  }
-  const restoreMetric = text.match(/^Restore (.+) collection for metric (.+)\.$/);
-  if (restoreMetric) {
-    return `Восстановите сбор ${restoreMetric[1]} для метрики ${restoreMetric[2]}.`;
-  }
-  const restoreSignal = text.match(/^Restore (.+) collection\.$/);
-  if (restoreSignal) {
-    return `Восстановите сбор ${restoreSignal[1]}.`;
-  }
-  const postRun = text.match(/^Check post-run collection for (.+)\.$/);
-  if (postRun) {
-    return `Проверьте сбор послезапускового сигнала ${postRun[1]}.`;
-  }
-  const metricStatus = text.match(/^Metric status is (.+) for this run\.$/);
-  if (metricStatus) {
-    return `Статус метрики для этого запуска: ${metricStatus[1]}.`;
-  }
-  return text;
+const sourceEventLabels: Record<string, string> = {
+  runtime: 'Выполнение',
+  'agent.observer': 'Наблюдатель агента',
+  tool_call: 'Вызов инструмента',
+  tool_calls: 'Вызовы инструментов',
+  tool_result: 'Результат инструмента',
+  tool_results: 'Результаты инструментов',
+  llm_usage: 'Использование LLM',
+  llm_response: 'Ответ LLM',
+  model_response: 'Ответ модели',
+  prompt_logs: 'Логи запроса',
+  signal_quality: 'Проверка качества сигналов',
+  hard_gate: 'Жёсткая проверка',
+  get_order_info: 'Получение данных заказа',
 };
 
-const formatNumber = (value?: number | null, digits = 2): string =>
-  value === undefined || value === null || Number.isNaN(value)
-    ? '-'
-    : new Intl.NumberFormat('ru-RU', {
-      maximumFractionDigits: digits,
-      minimumFractionDigits: value % 1 === 0 ? 0 : Math.min(2, digits),
-    }).format(value);
-
-const formatPercent = (value?: number | null): string => {
-  if (value === undefined || value === null || Number.isNaN(value)) {
-    return '-';
-  }
-  const normalized = Math.abs(value) <= 1 ? value * 100 : value;
-  return `${formatNumber(normalized, 1)}%`;
+const extractionRuleLabels: Record<string, string> = {
+  'capture.prompt': 'Сбор запроса',
+  'capture.response': 'Сбор ответа',
+  'capture.tool_calls': 'Сбор вызовов инструментов',
+  'capture.tool_results': 'Сбор результатов инструментов',
+  'capture.input_tokens': 'Сбор входных токенов',
+  'capture.output_tokens': 'Сбор выходных токенов',
+  'capture.total_tokens': 'Сбор общего числа токенов',
+  'extract.citations': 'Извлечение цитат',
+  'extract.req_links': 'Извлечение связей с требованиями',
+  'capture.reviewer_flags': 'Сбор флагов ревьюера',
+  'capture.guardrails': 'Сбор защитных правил',
+  'capture.usage': 'Сбор использования',
+  'calc.latency': 'Расчёт задержки',
+  'validate.schema': 'Проверка схемы',
+  'derive.long_answer': 'Расчёт длины ответа',
+  'detect.language': 'Определение языка',
+  'nlp.sentiment': 'Определение настроения',
+  'classify.intent': 'Классификация намерения',
+  'routing.decision': 'Решение маршрутизации',
+  'capture.session_id': 'Сбор ID сессии',
+  'derive.signal': 'Расчёт производного сигнала',
 };
 
-const formatSigned = (value?: number | null, digits = 2): string => {
-  if (value === undefined || value === null || Number.isNaN(value)) {
-    return '-';
-  }
-  return `${value > 0 ? '+' : ''}${formatNumber(value, digits)}`;
+const unitLabels: Record<string, string> = {
+  ms: 'мс',
+  мс: 'мс',
+  tokens: 'токены',
+  token: 'токен',
+  bool: 'логический',
+  boolean: 'логический',
+  number: 'число',
+  string: 'строка',
+  json: 'JSON',
+  usd: 'USD',
 };
 
-const formatCurrency = (value?: number | null): string =>
-  value === undefined || value === null || Number.isNaN(value)
-    ? '-'
-    : new Intl.NumberFormat('ru-RU', {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 4,
-    }).format(value);
-
-const formatDateTime = (value?: string | null): string =>
-  value ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(value)) : '-';
-
-const formatDuration = (durationMs?: number | null): string => {
-  if (durationMs === undefined || durationMs === null) {
-    return '-';
-  }
-  if (durationMs < 1000) {
-    return `${Math.round(durationMs)} мс`;
-  }
-  const totalSeconds = Math.round(durationMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return minutes > 0 ? `${minutes} мин ${seconds} с` : `${seconds} с`;
+const recommendationTitleLabels: Record<string, string> = {
+  optimize_response_time: 'Оптимизировать время ответа',
+  fix_check_structured_output_required: 'Включить структурированный вывод',
+  review_suspicious_response_time: 'Проверить причины высокой задержки',
+  restore_signal_user_satisfaction: 'Восстановить сбор обязательного сигнала',
 };
 
-const stringifyValue = (value: unknown): string => {
-  if (value === undefined || value === null) {
-    return '-';
+const statusTone = (value?: string | null): string => {
+  const normalized = normalize(value);
+  if (
+    normalized.includes('fail')
+    || normalized.includes('error')
+    || normalized.includes('critical')
+    || normalized.includes('block')
+    || normalized.includes('high')
+    || normalized.includes('ошиб')
+    || normalized.includes('крит')
+    || normalized.includes('высок')
+  ) {
+    return styles.statusDanger;
   }
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
+  if (
+    normalized.includes('warn')
+    || normalized.includes('medium')
+    || normalized.includes('violation')
+    || normalized.includes('предуп')
+    || normalized.includes('сред')
+    || normalized.includes('наруш')
+    || normalized.includes('вниман')
+  ) {
+    return styles.statusWarning;
   }
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
+  if (
+    normalized.includes('success')
+    || normalized.includes('completed')
+    || normalized.includes('pass')
+    || normalized.includes('успеш')
+    || normalized.includes('пройден')
+  ) {
+    return styles.statusSuccess;
   }
+  return styles.statusNeutral;
 };
+
+const normalize = (value?: string | null): string => value?.trim().toLowerCase() ?? '';
 
 const buildSearch = (params: Record<string, string | undefined>): string => {
   const search = new URLSearchParams();
@@ -233,40 +228,127 @@ const buildSearch = (params: Record<string, string | undefined>): string => {
   return query ? `?${query}` : '';
 };
 
-const impactClass = (value?: number | null): string => {
-  if ((value ?? 0) < 0) {
-    return styles.lineageImpactNegative;
+const display = (value?: string | number | null): string => {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return '-';
   }
-  if ((value ?? 0) > 0) {
-    return styles.lineageImpactPositive;
-  }
-  return styles.lineageImpactNeutral;
+  return String(value);
 };
 
-const clampPercent = (value?: number | null): number => {
+const translateText = (value?: string | null): string => {
+  const raw = display(value);
+  if (raw === '-') {
+    return raw;
+  }
+  return textLabels[normalize(raw)] ?? raw;
+};
+
+const labelForStatus = (value?: string | null): string => statusLabels[normalize(value)] ?? translateText(value);
+const labelForUnit = (value?: string | null): string => unitLabels[normalize(value)] ?? display(value);
+const labelForSourceEvent = (value?: string | null): string => sourceEventLabels[normalize(value)] ?? translateText(value);
+const labelForExtractionRule = (value?: string | null): string => extractionRuleLabels[normalize(value)] ?? display(value);
+const labelForSignal = (code?: string | null, fallback?: string | null): string =>
+  signalLabels[normalize(code)] ?? translateText(fallback ?? code);
+
+const labelForRecommendationTitle = (recommendation: RunInspectorRecommendation): string =>
+  recommendationTitleLabels[normalize(recommendation.code)] ?? translateText(recommendation.title);
+
+const formatNumber = (value?: number | null, digits = 1): string =>
+  value === undefined || value === null || Number.isNaN(value)
+    ? '-'
+    : new Intl.NumberFormat('ru-RU', {
+      maximumFractionDigits: digits,
+      minimumFractionDigits: value % 1 === 0 ? 0 : Math.min(digits, 1),
+    }).format(value);
+
+const normalizeRatio = (value?: number | null): number | null => {
   if (value === undefined || value === null || Number.isNaN(value)) {
-    return 0;
+    return null;
   }
-  const normalized = Math.abs(value) <= 1 ? value * 100 : value;
-  return Math.max(0, Math.min(100, normalized));
+  return Math.abs(value) <= 1 ? value * 100 : value;
 };
 
-const statusIcon = (status?: string | null) => {
-  const normalized = normalizeKey(status);
-  if (normalized.includes('success') || normalized.includes('pass') || normalized.includes('resolved') || normalized.includes('completed')) {
-    return <CheckCircle2 size={16} />;
-  }
-  if (normalized.includes('warn') || normalized.includes('missing') || normalized.includes('medium')) {
-    return <AlertTriangle size={16} />;
-  }
-  return <Circle size={16} />;
+const formatPercent = (value?: number | null, digits = 1): string => {
+  const percent = normalizeRatio(value);
+  return percent === null ? '-' : `${formatNumber(percent, digits)}%`;
 };
 
-const selectedSignalMatches = (signal: RunInspectorSignalValue, selected?: string | null): boolean =>
-  Boolean(selected && signal.code.toLowerCase() === selected.toLowerCase());
+const formatSignedPercent = (value?: number | null): string => {
+  const percent = normalizeRatio(value);
+  if (percent === null) {
+    return '0%';
+  }
+  return `${percent > 0 ? '+' : ''}${formatNumber(percent, 1)}%`;
+};
 
-const selectedMetricMatches = (metric: RunInspectorMetricImpact, selected?: string | null): boolean =>
-  Boolean(selected && metric.metricCode.toLowerCase() === selected.toLowerCase());
+const formatCurrency = (value?: number | null): string =>
+  value === undefined || value === null || Number.isNaN(value)
+    ? '-'
+    : new Intl.NumberFormat('ru-RU', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 4,
+    }).format(value);
+
+const formatDuration = (durationMs?: number | null): string => {
+  if (durationMs === undefined || durationMs === null) {
+    return '-';
+  }
+  const totalSeconds = Math.max(0, Math.round(durationMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds].map((part) => part.toString().padStart(2, '0')).join(':');
+};
+
+const formatOffset = (offsetMs?: number | null): string => {
+  if (offsetMs === undefined || offsetMs === null) {
+    return '00:00.000';
+  }
+  const seconds = Math.floor(offsetMs / 1000);
+  const millis = Math.max(0, offsetMs % 1000);
+  return `00:${seconds.toString().padStart(2, '0')}.${millis.toString().padStart(3, '0')}`;
+};
+
+const stringifyValue = (value: unknown, pretty = false): string => {
+  if (value === undefined || value === null) {
+    return '-';
+  }
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  try {
+    return JSON.stringify(value, null, pretty ? 2 : 0);
+  } catch {
+    return String(value);
+  }
+};
+
+const isSelectedSignal = (row: RunInspectorExtractedSignal, selected?: string | null): boolean =>
+  Boolean(selected && row.signalCode.toLowerCase() === selected.toLowerCase());
+
+const toSignalRows = (signals: RunInspectorSignalValue[]): RunInspectorExtractedSignal[] =>
+  signals.map((signal) => ({
+    id: signal.id,
+    signalCode: signal.code,
+    displayName: signal.displayName ?? signal.code,
+    rawValue: signal.value ?? signal.numericValue,
+    rawValuePreview: stringifyValue(signal.value ?? signal.numericValue),
+    unit: signal.unit ?? signal.signalType,
+    sourceEvent: signal.source ?? 'runtime',
+    extractionRule: signal.formula ?? `capture.${signal.code}`,
+    quality: signal.qualityStatus === 'high' ? 0.98 : null,
+    qualityStatus: signal.qualityStatus,
+    usedMetricCodes: signal.usedMetricCodes ?? [],
+    usedMetricLabel: signal.usedMetricCodes?.[0],
+    contribution: null,
+    contributionLabel: '0%',
+    payload: {
+      value: signal.value ?? signal.numericValue,
+      provenance: signal.provenance ?? {},
+    },
+    provenance: signal.provenance ?? {},
+  }));
 
 export const RunInspectorPage: React.FC = () => {
   const { search, navigate } = useRouter();
@@ -278,745 +360,461 @@ export const RunInspectorPage: React.FC = () => {
   const appliedSelectedMetricCode = searchParams.get('selectedMetricCode')?.trim() ?? '';
 
   const [runIdInput, setRunIdInput] = useState(appliedRunId);
-  const [modelVersionIdInput, setModelVersionIdInput] = useState(appliedModelVersionId);
-  const [projectIdInput, setProjectIdInput] = useState(appliedProjectId);
-  const [selectedSignalInput, setSelectedSignalInput] = useState(appliedSelectedSignalCode);
-  const [selectedMetricInput, setSelectedMetricInput] = useState(appliedSelectedMetricCode);
-  const [activeTab, setActiveTab] = useState<InspectorTab>('raw_signals');
+  const [signalSearch, setSignalSearch] = useState('');
+  const [qualityFilter, setQualityFilter] = useState<'all' | 'used' | 'issues'>('all');
 
   useEffect(() => {
     setRunIdInput(appliedRunId);
-    setModelVersionIdInput(appliedModelVersionId);
-    setProjectIdInput(appliedProjectId);
-    setSelectedSignalInput(appliedSelectedSignalCode);
-    setSelectedMetricInput(appliedSelectedMetricCode);
-  }, [appliedRunId, appliedModelVersionId, appliedProjectId, appliedSelectedSignalCode, appliedSelectedMetricCode]);
+  }, [appliedRunId]);
 
-  const query = useMemo(
-    () => ({
-      modelVersionId: appliedModelVersionId || undefined,
-      projectId: appliedProjectId || undefined,
-      selectedSignalCode: appliedSelectedSignalCode || undefined,
-      selectedMetricCode: appliedSelectedMetricCode || undefined,
-      includeTracePayload: false,
-    }),
-    [appliedModelVersionId, appliedProjectId, appliedSelectedSignalCode, appliedSelectedMetricCode]
-  );
-
-  const inspectorQuery = useRunInspector(appliedRunId, query);
+  const inspectorQuery = useRunInspector(appliedRunId, {
+    modelVersionId: appliedModelVersionId || undefined,
+    projectId: appliedProjectId || undefined,
+    selectedSignalCode: appliedSelectedSignalCode || undefined,
+    selectedMetricCode: appliedSelectedMetricCode || undefined,
+    includeTracePayload: false,
+  });
   const inspector = inspectorQuery.data;
 
-  const applySearch = () => {
+  const signalRows = useMemo(() => {
+    if (!inspector) {
+      return [];
+    }
+    return inspector.extractedSignals?.length
+      ? inspector.extractedSignals
+      : toSignalRows([...(inspector.rawSignals ?? []), ...(inspector.derivedSignals ?? [])]);
+  }, [inspector]);
+
+  const selectedSignalCode = inspector?.selectedContext?.selectedSignalCode ?? appliedSelectedSignalCode;
+  const selectedMetricCode = inspector?.selectedContext?.selectedMetricCode ?? appliedSelectedMetricCode;
+  const selectedSignal = signalRows.find((row) => isSelectedSignal(row, selectedSignalCode)) ?? signalRows[0] ?? null;
+
+  const filteredSignals = useMemo(() => {
+    const query = signalSearch.trim().toLowerCase();
+    return signalRows.filter((row) => {
+      const haystack = [
+        row.signalCode,
+        labelForSignal(row.signalCode, row.displayName),
+        row.rawValuePreview,
+        labelForUnit(row.unit),
+        labelForSourceEvent(row.sourceEvent),
+        labelForExtractionRule(row.extractionRule),
+        translateText(row.usedMetricLabel ?? row.usedMetricCodes?.[0]),
+      ].join(' ').toLowerCase();
+      const matchesSearch = !query || haystack.includes(query);
+      const matchesFilter = qualityFilter === 'all'
+        || (qualityFilter === 'used' && (row.usedMetricCodes?.length ?? 0) > 0)
+        || (qualityFilter === 'issues' && (
+          normalize(row.qualityStatus).includes('low')
+          || normalize(row.qualityStatus).includes('fail')
+          || normalize(row.qualityStatus).includes('missing')
+        ));
+      return matchesSearch && matchesFilter;
+    });
+  }, [qualityFilter, signalRows, signalSearch]);
+
+  const openRun = () => {
     navigate(`/agentops/run-inspector${buildSearch({
       runId: runIdInput,
-      modelVersionId: modelVersionIdInput,
-      projectId: projectIdInput,
-      selectedSignalCode: selectedSignalInput,
-      selectedMetricCode: selectedMetricInput,
+      modelVersionId: appliedModelVersionId,
+      projectId: appliedProjectId,
+      selectedSignalCode: appliedSelectedSignalCode,
+      selectedMetricCode: appliedSelectedMetricCode,
+    })}`);
+  };
+
+  const selectSignal = (row: RunInspectorExtractedSignal) => {
+    navigate(`/agentops/run-inspector${buildSearch({
+      runId: appliedRunId,
+      modelVersionId: appliedModelVersionId,
+      projectId: appliedProjectId,
+      selectedSignalCode: row.signalCode,
+      selectedMetricCode: row.usedMetricCodes?.[0] ?? selectedMetricCode,
+    })}`);
+  };
+
+  const selectMetric = (metricCode?: string | null, signalCode?: string | null) => {
+    navigate(`/agentops/run-inspector${buildSearch({
+      runId: appliedRunId,
+      modelVersionId: appliedModelVersionId,
+      projectId: appliedProjectId,
+      selectedSignalCode: signalCode ?? selectedSignalCode,
+      selectedMetricCode: metricCode ?? selectedMetricCode,
     })}`);
   };
 
   const openLineage = () => {
     navigate(`/agentops/run-lineage${buildSearch({
       runId: appliedRunId || runIdInput,
-      modelVersionId: appliedModelVersionId || modelVersionIdInput,
-      projectId: appliedProjectId || projectIdInput,
-      selectedSignalCode: appliedSelectedSignalCode || selectedSignalInput,
-      selectedMetricCode: appliedSelectedMetricCode || selectedMetricInput,
-    })}`);
-  };
-
-  const selectContext = (params: { signalCode?: string | null; metricCode?: string | null; tab?: InspectorTab }) => {
-    if (params.tab) {
-      setActiveTab(params.tab);
-    }
-    navigate(`/agentops/run-inspector${buildSearch({
-      runId: appliedRunId,
       modelVersionId: appliedModelVersionId,
       projectId: appliedProjectId,
-      selectedSignalCode: params.signalCode ?? appliedSelectedSignalCode,
-      selectedMetricCode: params.metricCode ?? appliedSelectedMetricCode,
+      selectedSignalCode,
+      selectedMetricCode,
     })}`);
   };
 
-  const selectedSignalCode = inspector?.selectedContext.selectedSignalCode ?? appliedSelectedSignalCode;
-  const selectedMetricCode = inspector?.selectedContext.selectedMetricCode ?? appliedSelectedMetricCode;
-
   return (
-    <AgentOpsGovernanceTemplate
-      title="Инспектор запуска"
-      subtitle="Операционная диагностика сигналов времени выполнения, событий трассировки, доказательств и влияния на балл конкретного запуска."
-    >
-      <FilterBar isRefreshing={inspectorQuery.isFetching} onRefresh={() => void inspectorQuery.refetch()}>
-        <label className={styles.filterControl}>
-          Идентификатор запуска
-          <span className={styles.inputWithIcon}>
-            <Search size={16} />
-            <input
-              className={styles.input}
-              value={runIdInput}
-              onChange={(event) => setRunIdInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  applySearch();
-                }
-              }}
-              placeholder="UUID запуска"
-            />
-          </span>
-        </label>
-        <label className={styles.filterControl}>
-          Версия модели
-          <input
-            className={styles.input}
-            value={modelVersionIdInput}
-            onChange={(event) => setModelVersionIdInput(event.target.value)}
-            placeholder="опционально"
-          />
-        </label>
-        <label className={styles.filterControl}>
-          Проект
-          <input
-            className={styles.input}
-            value={projectIdInput}
-            onChange={(event) => setProjectIdInput(event.target.value)}
-            placeholder="опционально"
-          />
-        </label>
-        <label className={styles.filterControl}>
-          Сигнал
-          <input
-            className={styles.input}
-            value={selectedSignalInput}
-            onChange={(event) => setSelectedSignalInput(event.target.value)}
-            placeholder="код сигнала"
-          />
-        </label>
-        <label className={styles.filterControl}>
-          Метрика
-          <input
-            className={styles.input}
-            value={selectedMetricInput}
-            onChange={(event) => setSelectedMetricInput(event.target.value)}
-            placeholder="код метрики"
-          />
-        </label>
-        <button type="button" className={styles.primaryButton} onClick={applySearch}>
-          <Search size={16} />
-          Открыть
-        </button>
-        <button type="button" className={styles.secondaryButton} onClick={openLineage} disabled={!appliedRunId && !runIdInput.trim()}>
-          <GitBranch size={16} />
-          Линейка
-        </button>
-      </FilterBar>
-
-      {!appliedRunId ? (
-        <div className={styles.emptyState}>Укажите идентификатор запуска, чтобы открыть инспектор сигналов и влияния на итоговый балл.</div>
-      ) : null}
-
-      {appliedRunId && inspectorQuery.isLoading ? <div className={styles.loadingState}>Загрузка инспектора запуска...</div> : null}
-      {appliedRunId && inspectorQuery.error instanceof Error ? (
-        <div className={styles.errorState}>{inspectorQuery.error.message}</div>
-      ) : null}
-
-      {inspector ? (
-        <>
-          <RunHeaderStrip inspector={inspector} />
-
-          <div className={styles.tabs} role="tablist" aria-label="Разделы инспектора запуска">
-            {inspector.tabs.map((tab) => {
-              const tabCode = tab.code as InspectorTab;
-              return (
-                <button
-                  key={tab.code}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tabCode}
-                  className={`${styles.tabButton} ${activeTab === tabCode ? styles.tabButtonActive : ''}`}
-                  onClick={() => setActiveTab(tabCode)}
-                >
-                  {tabLabels[tabCode] ?? translateText(tab.label)}
-                  <span className={styles.groupPill}>{tab.count}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.layout}>
-            <div className={styles.mainColumn}>
-              {activeTab === 'raw_signals' ? (
-                <SignalsPanel
-                  title="Сырые сигналы"
-                  signals={inspector.rawSignals}
-                  selectedSignalCode={selectedSignalCode}
-                  onSelect={(signal) => selectContext({ signalCode: signal.code, metricCode: signal.usedMetricCodes[0], tab: 'raw_signals' })}
-                />
-              ) : null}
-
-              {activeTab === 'derived_signals' ? (
-                <SignalsPanel
-                  title="Производные сигналы"
-                  signals={inspector.derivedSignals}
-                  selectedSignalCode={selectedSignalCode}
-                  onSelect={(signal) => selectContext({ signalCode: signal.code, metricCode: signal.usedMetricCodes[0], tab: 'derived_signals' })}
-                />
-              ) : null}
-
-              {activeTab === 'trace_events' ? <TraceEventsPanel events={inspector.traceEvents} /> : null}
-
-              {activeTab === 'tool_calls' ? <ToolCallsPanel toolCalls={inspector.toolCalls} /> : null}
-
-              {activeTab === 'evidence' ? <EvidencePanel evidence={inspector.evidence} /> : null}
-
-              {activeTab === 'metrics_impact' ? (
-                <MetricsImpactPanel
-                  metrics={inspector.metricsImpact}
-                  selectedMetricCode={selectedMetricCode}
-                  onSelect={(metric) => selectContext({ metricCode: metric.metricCode, signalCode: metric.signalCodes[0], tab: 'raw_signals' })}
-                />
-              ) : null}
+    <AgentOpsGovernanceTemplate title="" subtitle="" hideHeader>
+      <div className={styles.inspectorPage}>
+        <header className={styles.inspectorTopBar}>
+          <div className={styles.inspectorTitleBlock}>
+            <div className={styles.inspectorTitleRow}>
+              <h1>Инспектор запуска</h1>
+              <span className={styles.inspectorBreadcrumbs}>Запуски / {display(appliedRunId || runIdInput)}</span>
             </div>
-
-            <aside className={styles.sideColumn}>
-              <SignalQualityPanel check={inspector.signalQualityCheck} />
-              <AnomaliesPanel
-                anomalies={inspector.anomalies}
-                onSelect={(anomaly) => selectContext({
-                  signalCode: anomaly.signalCode,
-                  metricCode: anomaly.metricCode,
-                  tab: anomaly.metricCode ? 'metrics_impact' : 'raw_signals',
-                })}
-              />
-              <MissingSignalsPanel
-                missingSignals={inspector.missingSignals}
-                onSelect={(missingSignal) => selectContext({ signalCode: missingSignal.signalCode, tab: 'raw_signals' })}
-              />
-              <ScoreImpactPanel scoreImpact={inspector.scoreImpact} />
-              <ConfidenceImpactPanel confidenceImpact={inspector.confidenceImpact} />
-              <SelectedContextPanel context={inspector.selectedContext} />
-              <RecommendationsPanel
-                recommendations={inspector.recommendations}
-                onSelect={(recommendation) => selectContext({
-                  signalCode: recommendation.signalCode,
-                  metricCode: recommendation.metricCode,
-                  tab: recommendation.metricCode ? 'metrics_impact' : 'raw_signals',
-                })}
-              />
-            </aside>
           </div>
-        </>
-      ) : null}
+          <div className={styles.inspectorActions}>
+            <label className={styles.inspectorRunSearch}>
+              <Search size={15} />
+              <input
+                value={runIdInput}
+                onChange={(event) => setRunIdInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    openRun();
+                  }
+                }}
+                placeholder="ID запуска"
+              />
+            </label>
+            <button type="button" className={styles.secondaryButton} onClick={openRun}>
+              <Search size={16} />
+              Открыть
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={openLineage} disabled={!appliedRunId && !runIdInput.trim()}>
+              <ExternalLink size={16} />
+              Открыть трассировку
+            </button>
+          </div>
+        </header>
+
+        {!appliedRunId ? (
+          <div className={styles.inspectorEmptyState}>
+            <Database size={28} />
+            <strong>Укажите ID запуска</strong>
+            <span>Инспектор откроет трассу, извлечённые сигналы, оценку и диагностические проверки конкретного запуска.</span>
+          </div>
+        ) : null}
+
+        {appliedRunId && inspectorQuery.isLoading ? (
+          <div className={styles.loadingState}>Загрузка инспектора запуска...</div>
+        ) : null}
+
+        {appliedRunId && inspectorQuery.error instanceof Error ? (
+          <div className={styles.errorState}>{inspectorQuery.error.message}</div>
+        ) : null}
+
+        {inspector ? (
+          <>
+            <RunMetadataStrip inspector={inspector} />
+            <main className={styles.inspectorGrid}>
+              <TraceTimeline events={inspector.traceEvents ?? []} />
+              <section className={styles.inspectorCenterColumn}>
+                <ExtractedSignalsPanel
+                  rows={filteredSignals}
+                  allCount={signalRows.length}
+                  selectedSignalCode={selectedSignal?.signalCode}
+                  search={signalSearch}
+                  qualityFilter={qualityFilter}
+                  onSearch={setSignalSearch}
+                  onQualityFilter={setQualityFilter}
+                  onSelect={selectSignal}
+                />
+                <SignalPayloadPanel row={selectedSignal} />
+              </section>
+              <aside className={styles.inspectorRightRail}>
+                <ScoreSummaryPanel inspector={inspector} />
+                <MissingSignalsPanel missingSignals={inspector.missingSignals ?? []} onSelect={(signal) => selectMetric(null, signal.signalCode)} />
+                <SuspiciousValuesPanel values={inspector.suspiciousValues ?? []} onSelect={(value) => selectMetric(null, value.signalCode)} />
+                <TriggeredChecksPanel checks={inspector.triggeredChecks ?? []} onSelect={(check) => selectMetric(check.metricCode, check.signalCode)} />
+                <RecommendationsPanel recommendations={inspector.recommendations ?? []} onSelect={(item) => selectMetric(item.metricCode, item.signalCode)} />
+              </aside>
+            </main>
+          </>
+        ) : null}
+      </div>
     </AgentOpsGovernanceTemplate>
   );
 };
 
-const RunHeaderStrip: React.FC<{ inspector: RunInspectorResponse }> = ({ inspector }) => (
-  <section className={styles.lineageHeaderStrip}>
-    <div>
-      <span className={styles.kpiTitle}>ID запуска</span>
-      <strong>{inspector.runHeader.runId}</strong>
+const StatusChip: React.FC<{ value?: string | null; children?: React.ReactNode }> = ({ value, children }) => (
+  <span className={`${styles.statusPill} ${statusTone(value)}`}>{children ?? labelForStatus(value)}</span>
+);
+
+const RunMetadataStrip: React.FC<{ inspector: RunInspectorResponse }> = ({ inspector }) => {
+  const header = inspector.runHeader;
+  return (
+    <section className={styles.inspectorMetaStrip}>
+      <MetaCell label="ID запуска" value={header.runId} wide />
+      <MetaCell label="Агент" value={header.agentName} />
+      <MetaCell label="Модель" value={header.modelName} />
+      <MetaCell label="Сценарий" value={header.scenario} wide />
+      <MetaCell label="Окружение" value={header.environment} />
+      <MetaCell label="Длительность" value={formatDuration(header.durationMs)} />
+      <MetaCell label="Стоимость" value={formatCurrency(header.costUsd)} />
+      <div className={styles.inspectorMetaCell}>
+        <span className={styles.inspectorMetaLabel}>Статус</span>
+        <StatusChip value={header.operationalStatus ?? header.status ?? header.verdict} />
+      </div>
+    </section>
+  );
+};
+
+const MetaCell: React.FC<{ label: string; value?: string | number | null; wide?: boolean }> = ({ label, value, wide }) => (
+  <div className={`${styles.inspectorMetaCell} ${wide ? styles.inspectorMetaCellWide : ''}`}>
+    <span className={styles.inspectorMetaLabel}>{label}</span>
+    <strong className={styles.inspectorMetaValue}>{display(value)}</strong>
+  </div>
+);
+
+const TraceTimeline: React.FC<{ events: RunInspectorTraceEvent[] }> = ({ events }) => (
+  <section className={`${styles.inspectorPanel} ${styles.inspectorTimelinePanel}`}>
+    <div className={styles.inspectorPanelHeader}>
+      <div>
+        <h2>Трассировка выполнения</h2>
+        <span>{events.length} шагов</span>
+      </div>
+      <GitBranch size={17} />
     </div>
-    <div>
-      <span className={styles.kpiTitle}>Агент</span>
-      <strong>{display(inspector.runHeader.agentName)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Уровень</span>
-      <strong>{display(inspector.runHeader.agentLevel)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Сценарий</span>
-      <strong>{display(inspector.runHeader.scenario)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Модель</span>
-      <strong>{display(inspector.runHeader.modelName)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Окружение</span>
-      <strong>{display(inspector.runHeader.environment)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Старт</span>
-      <strong>{formatDateTime(inspector.runHeader.startedAt ?? inspector.runHeader.calculatedAt)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Длительность</span>
-      <strong>{formatDuration(inspector.runHeader.durationMs)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Стоимость</span>
-      <strong>{formatCurrency(inspector.runHeader.costUsd)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Токены</span>
-      <strong>{formatNumber(inspector.runHeader.totalTokens, 0)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Уверенность</span>
-      <strong>{formatPercent(inspector.runHeader.confidence)}</strong>
-    </div>
-    <div>
-      <span className={styles.kpiTitle}>Вердикт</span>
-      <ScoreBadge value={inspector.runHeader.verdict ?? 'no_data'} />
+    <div className={styles.inspectorTimelineList}>
+      {events.map((event, index) => (
+        <article key={event.id ?? `${event.name}-${index}`} className={styles.inspectorTimelineItem}>
+          <time>{formatOffset(event.offsetMs)}</time>
+          <span className={`${styles.inspectorTimelineMarker} ${statusTone(event.status)}`}>
+            {normalize(event.status).includes('success') ? <CheckCircle2 size={13} /> : <Circle size={12} />}
+          </span>
+          <div>
+            <strong>{labelForSourceEvent(event.name ?? event.eventType)}</strong>
+            <small>{labelForSourceEvent(event.eventType)} · {formatDuration(event.durationMs)}</small>
+          </div>
+        </article>
+      ))}
+      {events.length === 0 ? <div className={styles.emptyState}>События трассировки не найдены.</div> : null}
     </div>
   </section>
 );
 
-const SignalsPanel: React.FC<{
-  title: string;
-  signals: RunInspectorSignalValue[];
+const ExtractedSignalsPanel: React.FC<{
+  rows: RunInspectorExtractedSignal[];
+  allCount: number;
   selectedSignalCode?: string | null;
-  onSelect: (signal: RunInspectorSignalValue) => void;
-}> = ({ title, signals, selectedSignalCode, onSelect }) => (
-  <SectionPanel title={title} subtitle={`${signals.length} значений`}>
-    <div className={styles.tableWrap}>
-      <table className={styles.dataTable}>
+  search: string;
+  qualityFilter: 'all' | 'used' | 'issues';
+  onSearch: (value: string) => void;
+  onQualityFilter: (value: 'all' | 'used' | 'issues') => void;
+  onSelect: (row: RunInspectorExtractedSignal) => void;
+}> = ({ rows, allCount, selectedSignalCode, search, qualityFilter, onSearch, onQualityFilter, onSelect }) => (
+  <section className={styles.inspectorPanel}>
+    <div className={styles.inspectorSignalsHeader}>
+      <div>
+        <h2>Извлечённые сигналы ({allCount})</h2>
+        <span>{rows.length} отображается</span>
+      </div>
+      <label className={styles.inspectorSignalSearch}>
+        <Search size={15} />
+        <input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Поиск сигнала..." />
+      </label>
+      <div className={styles.inspectorSegmentedControl} aria-label="Фильтр сигналов">
+        <button type="button" className={qualityFilter === 'all' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('all')}>
+          <Filter size={14} />
+          Все
+        </button>
+        <button type="button" className={qualityFilter === 'used' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('used')}>
+          <SlidersHorizontal size={14} />
+          В метриках
+        </button>
+        <button type="button" className={qualityFilter === 'issues' ? styles.inspectorSegmentActive : ''} onClick={() => onQualityFilter('issues')}>
+          <AlertTriangle size={14} />
+          Риски
+        </button>
+      </div>
+    </div>
+    <div className={styles.inspectorTableWrap}>
+      <table className={styles.inspectorSignalTable}>
         <thead>
           <tr>
             <th>Сигнал</th>
-            <th>Значение</th>
+            <th>Сырое значение</th>
             <th>Ед. изм.</th>
-            <th>Источник</th>
-            <th>Время</th>
+            <th>Событие-источник</th>
+            <th>Правило извлечения</th>
             <th>Качество</th>
-            <th>Метрики</th>
-          </tr>
-        </thead>
-        <tbody>
-          {signals.map((signal) => (
-            <tr
-              key={`${signal.signalType}-${signal.code}-${signal.id ?? signal.observedAt ?? ''}`}
-              className={selectedSignalMatches(signal, selectedSignalCode) ? styles.selectedTableRow : undefined}
-              onClick={() => onSelect(signal)}
-            >
-              <td>
-                <div className={styles.metricNameCell}>
-                  <strong className={styles.metricName}>{translateText(signal.displayName ?? signal.code)}</strong>
-                  <span className={styles.metricCode}>{signal.code}</span>
-                </div>
-              </td>
-              <td>{stringifyValue(signal.value ?? signal.numericValue)}</td>
-              <td>{display(signal.unit)}</td>
-              <td>{display(signal.source)}</td>
-              <td>{formatDateTime(signal.observedAt)}</td>
-              <td><StatusPill value={signal.qualityStatus ?? 'unknown'} /></td>
-              <td>{signal.usedMetricCodes.length > 0 ? signal.usedMetricCodes.join(', ') : '-'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {signals.length === 0 ? <span className={styles.emptyInline}>Нет сигналов для выбранного запуска.</span> : null}
-  </SectionPanel>
-);
-
-const TraceEventsPanel: React.FC<{ events: RunInspectorTraceEvent[] }> = ({ events }) => (
-  <SectionPanel title="События трассировки" subtitle={`${events.length} событий`}>
-    <div className={styles.tableWrap}>
-      <table className={styles.dataTable}>
-        <thead>
-          <tr>
-            <th>Событие</th>
-            <th>Тип</th>
-            <th>Статус</th>
-            <th>Смещение</th>
-            <th>Длительность</th>
-            <th>Начало</th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.map((event, index) => (
-            <tr key={event.id ?? `${event.eventType}-${index}`}>
-              <td>
-                <div className={styles.lineageEventCell}>
-                  <span className={styles.lineageStatusIcon}>{statusIcon(event.status)}</span>
-                  <span>
-                    <strong>{translateText(event.name)}</strong>
-                    <small>{event.id ?? '-'}</small>
-                  </span>
-                </div>
-              </td>
-              <td>{localized(traceEventTypeLabels, event.eventType)}</td>
-              <td><StatusPill value={event.status ?? 'unknown'} /></td>
-              <td>{formatDuration(event.offsetMs)}</td>
-              <td>{formatDuration(event.durationMs)}</td>
-              <td>{formatDateTime(event.startedAt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {events.length === 0 ? <span className={styles.emptyInline}>События трассировки пока не записаны; экран остается доступным без детальной трассировки.</span> : null}
-  </SectionPanel>
-);
-
-const ToolCallsPanel: React.FC<{ toolCalls: RunInspectorToolCall[] }> = ({ toolCalls }) => (
-  <SectionPanel title="Вызовы инструментов" subtitle={`${toolCalls.length} вызовов`}>
-    <div className={styles.tableWrap}>
-      <table className={styles.dataTable}>
-        <thead>
-          <tr>
-            <th>Инструмент</th>
-            <th>Статус</th>
-            <th>Смещение</th>
-            <th>Длительность</th>
-            <th>Вход</th>
-            <th>Выход</th>
-            <th>Ошибка</th>
-          </tr>
-        </thead>
-        <tbody>
-          {toolCalls.map((toolCall, index) => (
-            <tr key={toolCall.id ?? `${toolCall.name}-${index}`}>
-              <td>{display(toolCall.name)}</td>
-              <td><StatusPill value={toolCall.status ?? 'unknown'} /></td>
-              <td>{formatDuration(toolCall.offsetMs)}</td>
-              <td>{formatDuration(toolCall.durationMs)}</td>
-              <td>{display(toolCall.inputSummary)}</td>
-              <td>{display(toolCall.outputSummary)}</td>
-              <td>{display(toolCall.errorMessage)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {toolCalls.length === 0 ? <span className={styles.emptyInline}>В этом запуске нет отдельных событий вызова инструментов.</span> : null}
-  </SectionPanel>
-);
-
-const EvidencePanel: React.FC<{ evidence: RunInspectorEvidence[] }> = ({ evidence }) => (
-  <SectionPanel title="Доказательства" subtitle={`${evidence.length} артефактов`}>
-    <div className={styles.tableWrap}>
-      <table className={styles.dataTable}>
-        <thead>
-          <tr>
-            <th>Артефакт</th>
-            <th>Тип</th>
-            <th>URI</th>
-            <th>Хеш</th>
-            <th>Создан</th>
-          </tr>
-        </thead>
-        <tbody>
-          {evidence.map((artifact, index) => (
-            <tr key={artifact.id ?? `${artifact.name}-${index}`}>
-              <td>{translateText(artifact.name)}</td>
-              <td>{localized(artifactTypeLabels, artifact.artifactType)}</td>
-              <td>{display(artifact.uri)}</td>
-              <td>{display(artifact.contentHash)}</td>
-              <td>{formatDateTime(artifact.createdAt)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {evidence.length === 0 ? <span className={styles.emptyInline}>Связанные доказательства не найдены.</span> : null}
-  </SectionPanel>
-);
-
-const MetricsImpactPanel: React.FC<{
-  metrics: RunInspectorMetricImpact[];
-  selectedMetricCode?: string | null;
-  onSelect: (metric: RunInspectorMetricImpact) => void;
-}> = ({ metrics, selectedMetricCode, onSelect }) => (
-  <SectionPanel title="Влияние метрик" subtitle={`${metrics.length} метрик`}>
-    <div className={styles.tableWrap}>
-      <table className={styles.dataTable}>
-        <thead>
-          <tr>
-            <th>Метрика</th>
-            <th>Группа</th>
-            <th>Исходное значение</th>
-            <th>Балл</th>
-            <th>Вес</th>
+            <th>Используется в метрике</th>
             <th>Вклад</th>
-            <th>Статус</th>
-            <th>Сигналы</th>
           </tr>
         </thead>
         <tbody>
-          {metrics.map((metric) => (
+          {rows.map((row) => (
             <tr
-              key={metric.metricResultId ?? metric.metricCode}
-              className={selectedMetricMatches(metric, selectedMetricCode) ? styles.selectedTableRow : undefined}
-              onClick={() => onSelect(metric)}
+              key={row.id ?? row.signalCode}
+              className={isSelectedSignal(row, selectedSignalCode) ? styles.inspectorSelectedRow : ''}
+              onClick={() => onSelect(row)}
             >
               <td>
-                <div className={styles.metricNameCell}>
-                  <strong className={styles.metricName}>{translateText(metric.metricName ?? metric.metricCode)}</strong>
-                  <span className={styles.metricCode}>{metric.metricCode}</span>
-                </div>
+                <button type="button" className={styles.inspectorSignalNameButton}>
+                  <ChevronRight size={14} />
+                  <span>
+                    <strong>{labelForSignal(row.signalCode, row.displayName)}</strong>
+                    <small>{row.signalCode}</small>
+                  </span>
+                </button>
               </td>
-              <td>{translateText(metric.groupName ?? metric.groupCode)}</td>
-              <td>{formatNumber(metric.rawValue, 4)}</td>
-              <td>
-                <RatioBar value={metric.normalizedScore} />
-                <span className={styles.emptyInline}>{formatPercent(metric.normalizedScore)}</span>
+              <td className={styles.inspectorMono}>{display(row.rawValuePreview ?? stringifyValue(row.rawValue))}</td>
+              <td>{labelForUnit(row.unit)}</td>
+              <td>{labelForSourceEvent(row.sourceEvent)}</td>
+              <td className={styles.inspectorMono}>{labelForExtractionRule(row.extractionRule)}</td>
+              <td><QualityBadge value={row.quality} status={row.qualityStatus} /></td>
+              <td>{translateText(row.usedMetricLabel ?? row.usedMetricCodes?.[0])}</td>
+              <td className={Number(row.contribution ?? 0) < 0 ? styles.lineageImpactNegative : styles.lineageImpactPositive}>
+                {row.contributionLabel ?? formatSignedPercent(row.contribution)}
               </td>
-              <td>{formatPercent(metric.weightPercent)}</td>
-              <td className={impactClass(metric.contribution)}>{formatSigned(metric.contribution, 3)}</td>
-              <td><StatusPill value={metric.status ?? 'unknown'} /></td>
-              <td>{metric.signalCodes.length > 0 ? metric.signalCodes.join(', ') : '-'}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {rows.length === 0 ? <div className={styles.emptyState}>Сигналы не найдены.</div> : null}
     </div>
-    {metrics.length === 0 ? <span className={styles.emptyInline}>Для запуска еще нет рассчитанных результатов метрик.</span> : null}
-  </SectionPanel>
+  </section>
 );
 
-const AnomaliesPanel: React.FC<{
-  anomalies: RunInspectorAnomaly[];
-  onSelect: (anomaly: RunInspectorAnomaly) => void;
-}> = ({ anomalies, onSelect }) => (
-  <SectionPanel title={`Аномалии (${anomalies.length})`}>
-    <div className={styles.eventList}>
-      {anomalies.map((anomaly) => (
-        <button key={anomaly.code} type="button" className={styles.eventCard} onClick={() => onSelect(anomaly)}>
-          <span className={styles.eventHeader}>
-            <strong>{translateText(anomaly.title)}</strong>
-            <span className={styles.priorityPill}>{localized(severityLabels, anomaly.severity)}</span>
-          </span>
-          <span className={styles.emptyInline}>
-            {display(anomaly.signalCode ?? anomaly.metricCode)} · факт {formatNumber(anomaly.actualValue, 3)} · порог {formatNumber(anomaly.thresholdValue, 3)}
-          </span>
-          <span className={impactClass(anomaly.scoreImpact)}>{formatSigned(anomaly.scoreImpact, 3)} балла</span>
-          <span className={styles.emptyInline}>{translateText(anomaly.explanation)}</span>
-        </button>
-      ))}
-      {anomalies.length === 0 ? <span className={styles.emptyInline}>Аномалии для запуска не обнаружены.</span> : null}
+const QualityBadge: React.FC<{ value?: number | null; status?: string | null }> = ({ value, status }) => {
+  const percent = normalizeRatio(value);
+  return (
+    <span className={`${styles.inspectorQualityBadge} ${statusTone(status ?? (percent !== null && percent < 75 ? 'warning' : 'success'))}`}>
+      {percent === null ? labelForStatus(status ?? 'unknown') : `${formatNumber(percent, 0)}%`}
+    </span>
+  );
+};
+
+const SignalPayloadPanel: React.FC<{ row: RunInspectorExtractedSignal | null }> = ({ row }) => (
+  <section className={`${styles.inspectorPanel} ${styles.inspectorPayloadPanel}`}>
+    <div className={styles.inspectorPanelHeader}>
+      <div>
+        <h2>Содержимое сигнала: {display(row?.signalCode)}</h2>
+        <span>{labelForExtractionRule(row?.extractionRule)}</span>
+      </div>
+      <button type="button" className={styles.secondaryButton}>
+        <Copy size={15} />
+        Копировать
+      </button>
     </div>
-  </SectionPanel>
+    <pre className={styles.inspectorCodeBlock}>{stringifyValue(row?.payload ?? row?.rawValue ?? {}, true)}</pre>
+  </section>
 );
+
+const ScoreSummaryPanel: React.FC<{ inspector: RunInspectorResponse }> = ({ inspector }) => {
+  const summary = inspector.scoreSummary;
+  const score = normalizeRatio(summary?.adjustedScore ?? summary?.totalScore ?? inspector.runHeader.adjustedScore ?? inspector.runHeader.totalScore) ?? 0;
+  const donutStyle: CSSProperties = {
+    background: `conic-gradient(#10b981 ${score}%, #e5e7eb 0)`,
+  };
+  return (
+    <section className={styles.inspectorPanel}>
+      <div className={styles.inspectorPanelHeader}>
+        <div>
+          <h2>Итоговая оценка</h2>
+          <span>{labelForStatus(summary?.operationalStatus ?? inspector.runHeader.operationalStatus ?? inspector.runHeader.verdict)}</span>
+        </div>
+      </div>
+      <div className={styles.inspectorScoreSummary}>
+        <div className={styles.inspectorScoreDonut} style={donutStyle}>
+          <div>
+            <strong>{formatNumber(score, 1)}</strong>
+            <span>/100</span>
+          </div>
+        </div>
+        <div className={styles.inspectorScoreGroups}>
+          {(summary?.groups ?? []).slice(0, 5).map((group) => (
+            <div key={group.code}>
+              <span>{translateText(group.label ?? group.code)}</span>
+              <strong>{formatPercent(group.normalizedScore ?? group.value)}</strong>
+            </div>
+          ))}
+          {(summary?.groups ?? []).length === 0 ? (
+            <>
+              <div><span>Уверенность</span><strong>{formatPercent(inspector.runHeader.confidence)}</strong></div>
+              <div><span>Скорректировано</span><strong>{formatPercent(inspector.runHeader.adjustedScore)}</strong></div>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+};
 
 const MissingSignalsPanel: React.FC<{
   missingSignals: RunInspectorMissingSignal[];
   onSelect: (signal: RunInspectorMissingSignal) => void;
 }> = ({ missingSignals, onSelect }) => (
-  <SectionPanel title={`Отсутствующие сигналы (${missingSignals.length})`}>
-    <div className={styles.eventList}>
-      {missingSignals.map((signal) => (
-        <button key={signal.signalCode} type="button" className={styles.eventCard} onClick={() => onSelect(signal)}>
-          <span className={styles.eventHeader}>
-            <strong>{translateText(signal.displayName ?? signal.signalCode)}</strong>
-            <span className={styles.priorityPill}>{signal.delayed ? 'Задержан' : 'Нет данных'}</span>
-          </span>
-          <span className={styles.emptyInline}>
-            {signal.signalCode} · {display(signal.source)} · {display(signal.expectedFrequency)}
-          </span>
-          <span className={impactClass(signal.scoreImpact)}>{formatSigned(signal.scoreImpact, 3)} балла</span>
-          <span className={styles.emptyInline}>{translateText(signal.recommendation ?? signal.reason)}</span>
-        </button>
-      ))}
-      {missingSignals.length === 0 ? <span className={styles.emptyInline}>Обязательные сигналы присутствуют или не участвуют в активных метриках.</span> : null}
-    </div>
-  </SectionPanel>
+  <RailCard title={`Недостающие сигналы (${missingSignals.length})`} icon={<AlertTriangle size={17} />}>
+    {missingSignals.slice(0, 5).map((signal) => (
+      <button key={signal.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(signal)}>
+        <span><AlertTriangle size={14} /></span>
+        <strong>{labelForSignal(signal.signalCode, signal.displayName)}</strong>
+        <em>{signal.delayed ? 'Задержан' : 'Не извлечён'}</em>
+      </button>
+    ))}
+    {missingSignals.length === 0 ? <span className={styles.emptyInline}>Обязательные сигналы присутствуют.</span> : null}
+  </RailCard>
 );
 
-const SignalQualityPanel: React.FC<{ check?: RunInspectorResponse['signalQualityCheck'] }> = ({ check }) => (
-  <SectionPanel title="Качество сигналов">
-    {!check ? (
-      <div className={styles.emptyState}>Проверка качества сигналов для запуска еще не выполнялась</div>
-    ) : (
-      <div className={styles.stack}>
-        <div className={styles.scoreHero}>
-          {check.metricCalculationStatus === 'blocked' ? (
-            <AlertTriangle size={30} color="#dc2626" />
-          ) : (
-            <CheckCircle2 size={30} color="#16a34a" />
-          )}
-          <div>
-            <StatusPill value={check.metricCalculationStatus} />
-            <p className={styles.panelSubtitle}>{formatDateTime(check.completedAt)}</p>
-          </div>
-        </div>
-        <div className={styles.drawerThresholdGrid}>
-          <div>
-            <span>Critical</span>
-            <strong>{check.severityCounts.critical}</strong>
-          </div>
-          <div>
-            <span>Medium</span>
-            <strong>{check.severityCounts.medium}</strong>
-          </div>
-          <div>
-            <span>Low</span>
-            <strong>{check.severityCounts.low}</strong>
-          </div>
-        </div>
-        <div className={styles.eventList}>
-          {check.violations.slice(0, 3).map((violation) => (
-            <article key={violation.id} className={styles.eventCard}>
-              <div className={styles.eventHeader}>
-                <StatusPill value={violation.severity} />
-                <span className={styles.smallText}>{violation.signalCode}</span>
-              </div>
-              <div className={styles.metricNameCell}>
-                <strong className={styles.metricName}>{violation.ruleName}</strong>
-                <span className={styles.metricCode}>{violation.ruleCode}</span>
-              </div>
-              <p className={styles.insightDescription}>{violation.message}</p>
-              <div className={styles.detailRow}>
-                <span>Факт</span>
-                <strong>{stringifyValue(violation.actualValue)}</strong>
-              </div>
-              <div className={styles.detailRow}>
-                <span>Ожидание</span>
-                <strong>{stringifyValue(violation.expectedValue)}</strong>
-              </div>
-            </article>
-          ))}
-          {check.violations.length === 0 ? <div className={styles.emptyState}>Нарушений нет</div> : null}
-        </div>
-      </div>
-    )}
-  </SectionPanel>
+const SuspiciousValuesPanel: React.FC<{
+  values: RunInspectorSuspiciousValue[];
+  onSelect: (value: RunInspectorSuspiciousValue) => void;
+}> = ({ values, onSelect }) => (
+  <RailCard title={`Подозрительные значения (${values.length})`} icon={<ShieldAlert size={17} />}>
+    {values.slice(0, 5).map((value) => (
+      <button key={value.signalCode} type="button" className={styles.inspectorRailRow} onClick={() => onSelect(value)}>
+        <span><Clock3 size={14} /></span>
+        <strong>{labelForSignal(value.signalCode, value.displayName)}</strong>
+        <em>{stringifyValue(value.value)} {labelForUnit(value.unit)}</em>
+        <StatusChip value={value.severity}>{translateText(value.label ?? labelForStatus(value.severity))}</StatusChip>
+      </button>
+    ))}
+    {values.length === 0 ? <span className={styles.emptyInline}>Подозрительных значений нет.</span> : null}
+  </RailCard>
 );
 
-const ScoreImpactPanel: React.FC<{ scoreImpact?: RunInspectorResponse['scoreImpact'] }> = ({ scoreImpact }) => (
-  <SectionPanel title="Влияние на итоговый балл">
-    <div className={styles.drawerThresholdGrid}>
-      <div>
-        <span>Базовый балл</span>
-        <strong>{formatPercent(scoreImpact?.baseScore)}</strong>
-      </div>
-      <div>
-        <span>Штраф аномалий</span>
-        <strong className={impactClass(scoreImpact?.anomalyPenalty)}>{formatSigned(scoreImpact?.anomalyPenalty, 3)}</strong>
-      </div>
-      <div>
-        <span>Штраф отсутствий</span>
-        <strong className={impactClass(scoreImpact?.missingSignalPenalty)}>{formatSigned(scoreImpact?.missingSignalPenalty, 3)}</strong>
-      </div>
-      <div>
-        <span>Скорректированный</span>
-        <strong>{formatPercent(scoreImpact?.adjustedScore)}</strong>
-      </div>
-    </div>
-    <p className={styles.lineageExplanation}>{translateText(scoreImpact?.formula)}</p>
-    <div className={styles.lineageContributorBlock}>
-      {(scoreImpact?.items ?? []).map((item) => (
-        <div key={item.code} className={styles.lineageContributorRow}>
-          <span>
-            <strong>{translateText(item.label)}</strong>
-            <small>{item.code}</small>
-          </span>
-          <em className={impactClass(item.value)}>{formatSigned(item.value, 3)}</em>
-        </div>
-      ))}
-    </div>
-  </SectionPanel>
-);
-
-const ConfidenceImpactPanel: React.FC<{ confidenceImpact?: RunInspectorResponse['confidenceImpact'] }> = ({ confidenceImpact }) => (
-  <SectionPanel title="Влияние на уверенность">
-    <div className={styles.drawerThresholdGrid}>
-      <div>
-        <span>Базовая</span>
-        <strong>{formatPercent(confidenceImpact?.baseConfidence)}</strong>
-      </div>
-      <div>
-        <span>Аномалии</span>
-        <strong className={impactClass(confidenceImpact?.anomalyPenalty)}>{formatSigned(confidenceImpact?.anomalyPenalty, 3)}</strong>
-      </div>
-      <div>
-        <span>Отсутствия</span>
-        <strong className={impactClass(confidenceImpact?.missingSignalPenalty)}>{formatSigned(confidenceImpact?.missingSignalPenalty, 3)}</strong>
-      </div>
-      <div>
-        <span>Итоговая</span>
-        <strong>{formatPercent(confidenceImpact?.finalConfidence)}</strong>
-      </div>
-    </div>
-    <p className={styles.lineageExplanation}>{translateText(confidenceImpact?.formula)}</p>
-  </SectionPanel>
-);
-
-const SelectedContextPanel: React.FC<{ context: RunInspectorResponse['selectedContext'] }> = ({ context }) => (
-  <SectionPanel title="Выбранный контекст">
-    <div className={styles.lineageSelectedSummary}>
-      <strong>{display(context.selectedSignalCode ?? context.selectedMetricCode)}</strong>
-      <StatusPill value={context.signal?.qualityStatus ?? context.metric?.status ?? 'no_data'} />
-      <span>{context.signal ? stringifyValue(context.signal.value ?? context.signal.numericValue) : formatPercent(context.metric?.normalizedScore)}</span>
-      <span className={impactClass(context.metric?.contribution)}>{formatSigned(context.metric?.contribution, 3)}</span>
-    </div>
-    <div className={styles.lineageChain}>
-      {context.signal ? (
-        <div className={styles.lineageChainStep}>
-          <span><Circle size={14} /></span>
-          <div>
-            <strong>{translateText(context.signal.displayName ?? context.signal.code)}</strong>
-            <small>{context.signal.code} · {localized(signalTypeLabels, context.signal.signalType)}</small>
-          </div>
-          <em>{display(context.signal.unit)}</em>
-        </div>
-      ) : null}
-      {context.metric ? (
-        <div className={styles.lineageChainStep}>
-          <span><BarChart3 size={14} /></span>
-          <div>
-            <strong>{translateText(context.metric.metricName ?? context.metric.metricCode)}</strong>
-            <small>{context.metric.metricCode} · {translateText(context.metric.groupName)}</small>
-          </div>
-          <em>{formatPercent(context.metric.normalizedScore)}</em>
-        </div>
-      ) : null}
-      {context.traceEvents.slice(0, 3).map((event) => (
-        <div key={event.id ?? event.name} className={styles.lineageChainStep}>
-          <span><GitBranch size={14} /></span>
-          <div>
-            <strong>{translateText(event.name)}</strong>
-            <small>{localized(traceEventTypeLabels, event.eventType)} · {formatDuration(event.durationMs)}</small>
-          </div>
-        </div>
-      ))}
-      {context.evidence.slice(0, 3).map((artifact) => (
-        <div key={artifact.id ?? artifact.uri} className={styles.lineageChainStep}>
-          <span><FileText size={14} /></span>
-          <div>
-            <strong>{translateText(artifact.name)}</strong>
-            <small>{localized(artifactTypeLabels, artifact.artifactType)} · {display(artifact.uri)}</small>
-          </div>
-        </div>
-      ))}
-    </div>
-    {context.notes.length > 0 ? <span className={styles.emptyInline}>{context.notes.join(' ')}</span> : null}
-  </SectionPanel>
+const TriggeredChecksPanel: React.FC<{
+  checks: RunInspectorTriggeredCheck[];
+  onSelect: (check: RunInspectorTriggeredCheck) => void;
+}> = ({ checks, onSelect }) => (
+  <RailCard title={`Сработавшие проверки (${checks.length})`} icon={<ShieldAlert size={17} />}>
+    {checks.slice(0, 4).map((check) => (
+      <button key={`${check.source}-${check.code}`} type="button" className={styles.inspectorCheckRow} onClick={() => onSelect(check)}>
+        <span><ShieldAlert size={15} /></span>
+        <strong>{translateText(check.name ?? check.code)}</strong>
+        <small>{translateText(check.description)}</small>
+        <StatusChip value={check.severity}>{translateText(check.badgeLabel ?? labelForStatus(check.severity))}</StatusChip>
+      </button>
+    ))}
+    {checks.length === 0 ? <span className={styles.emptyInline}>Нарушений жёстких и signal-quality проверок нет.</span> : null}
+  </RailCard>
 );
 
 const RecommendationsPanel: React.FC<{
   recommendations: RunInspectorRecommendation[];
   onSelect: (recommendation: RunInspectorRecommendation) => void;
 }> = ({ recommendations, onSelect }) => (
-  <SectionPanel title="Рекомендации">
-    <div className={styles.ruleSignalList}>
-      {recommendations.map((recommendation) => (
-        <button key={recommendation.code} type="button" className={styles.recommendationCard} onClick={() => onSelect(recommendation)}>
-          <span className={styles.ruleSignalIcon}>
-            <Wrench size={16} />
-          </span>
-          <span>
-            <span className={styles.ruleSignalHeader}>
-              <strong>{translateText(recommendation.title)}</strong>
-              <span className={styles.priorityPill}>{localized(priorityLabels, recommendation.priority)}</span>
-            </span>
-            <span className={styles.emptyInline}>{translateText(recommendation.description)}</span>
-            <span className={styles.emptyInline}>
-              {display(recommendation.signalCode ?? recommendation.metricCode)} · ожидаемый эффект {formatSigned(recommendation.expectedImpact, 3)}
-            </span>
-          </span>
-        </button>
-      ))}
-      {recommendations.length === 0 ? <span className={styles.emptyInline}>Нет рекомендаций без фактических сигналов риска.</span> : null}
-    </div>
-  </SectionPanel>
+  <RailCard title="Рекомендуемые действия" icon={<Wrench size={17} />}>
+    {recommendations.slice(0, 6).map((recommendation) => (
+      <button key={recommendation.code} type="button" className={styles.inspectorRecommendationRow} onClick={() => onSelect(recommendation)}>
+        <span><Wrench size={15} /></span>
+        <strong>{labelForRecommendationTitle(recommendation)}</strong>
+        <small>{translateText(recommendation.description)}</small>
+        <ChevronRight size={15} />
+      </button>
+    ))}
+    {recommendations.length === 0 ? <span className={styles.emptyInline}>Рекомендаций нет.</span> : null}
+  </RailCard>
 );
 
-const RatioBar: React.FC<{ value?: number | null }> = ({ value }) => (
-  <div className={styles.progressTrack} aria-hidden="true">
-    <div className={styles.progressFill} style={{ width: `${clampPercent(value)}%` }} />
-  </div>
+const RailCard: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({ title, icon, children }) => (
+  <section className={styles.inspectorPanel}>
+    <div className={styles.inspectorPanelHeader}>
+      <h2>{title}</h2>
+      {icon}
+    </div>
+    <div className={styles.inspectorRailList}>{children}</div>
+  </section>
 );

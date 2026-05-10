@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=agent-evaluation-info-20260504">
-        <script type="module" defer src="/assets/main.js?v=agent-evaluation-info-20260504"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=agentops-trends-layout-20260510">
+        <script type="module" defer src="/assets/main.js?v=agentops-trends-layout-20260510"></script>
     </#if>
 </head>
 <body>

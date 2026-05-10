@@ -47,7 +47,9 @@ public class TrendsDriftAnomalyReadRepositoryImpl implements TrendsDriftAnomalyR
                         sae.last_detected_at,
                         sae.resolved_at,
                         sae.related_run_ids::text AS related_run_ids_json,
-                        '[]'::text AS channels_json
+                        '[]'::text AS channels_json,
+                        sae.detection_model,
+                        sae.confidence_delta_pct
                     FROM agentops_signal_anomaly_events sae
                     WHERE (:projectId IS NULL OR sae.project_id = :projectId)
                       AND (:modelVersionId IS NULL OR sae.model_version_id = :modelVersionId)
@@ -82,7 +84,9 @@ public class TrendsDriftAnomalyReadRepositoryImpl implements TrendsDriftAnomalyR
                             SELECT jsonb_agg(DISTINCT LOWER(an.channel))::text
                             FROM alert_notifications an
                             WHERE an.alert_id = aa.id
-                        ), '[]'::text) AS channels_json
+                        ), '[]'::text) AS channels_json,
+                        NULL::varchar AS detection_model,
+                        NULL::numeric AS confidence_delta_pct
                     FROM agent_alerts aa
                     WHERE (:agentName IS NULL OR LOWER(COALESCE(aa.agent_name, '')) = LOWER(:agentName))
                       AND (:periodStart IS NULL OR COALESCE(aa.updated_at, aa.triggered_at) >= :periodStart)
@@ -144,7 +148,9 @@ public class TrendsDriftAnomalyReadRepositoryImpl implements TrendsDriftAnomalyR
                 row.get("last_detected_at", OffsetDateTime.class),
                 row.get("resolved_at", OffsetDateTime.class),
                 row.get("related_run_ids_json", String.class),
-                row.get("channels_json", String.class)
+                row.get("channels_json", String.class),
+                row.get("detection_model", String.class),
+                row.get("confidence_delta_pct", java.math.BigDecimal.class)
         );
     }
 }

@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.agentops.api.dto.response.AgentOpsAuditEventResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
@@ -74,6 +75,9 @@ class TrendsDriftDashboardServiceTest {
     @Mock
     private AgentOpsMetricDefinitionRepository metricDefinitionRepository;
 
+    @Mock
+    private AgentOpsAuditService auditService;
+
     private TrendsDriftDashboardService service;
 
     @BeforeEach
@@ -87,7 +91,8 @@ class TrendsDriftDashboardServiceTest {
                 new AgentMetricsDriftRiskService(),
                 recommendationService,
                 anomalyReadRepository,
-                metricDefinitionRepository
+                metricDefinitionRepository,
+                auditService
         );
         lenient().when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.empty());
         lenient().when(scorecardRepository.findForTrend(any(), any(), any(), any(), eq(10_000))).thenReturn(Flux.empty());
@@ -98,6 +103,7 @@ class TrendsDriftDashboardServiceTest {
         lenient().when(recommendationService.getRecommendations(any(), any(), any(), eq(100))).thenReturn(Flux.empty());
         lenient().when(anomalyReadRepository.findRelevantAnomalies(any(), any(), any(), any(String[].class), any(), any(), eq(10_000)))
                 .thenReturn(Flux.empty());
+        lenient().when(auditService.getRecentProjectEvents(any(), any(), any(), eq(100))).thenReturn(Flux.empty());
     }
 
     @Test
@@ -222,12 +228,20 @@ class TrendsDriftDashboardServiceTest {
                     assertEquals(0, successRate.value().compareTo(BigDecimal.valueOf(50)));
                     assertEquals("degraded", successRate.deltaDirection());
                     assertEquals("critical", successRate.severity());
+                    assertNotNull(successRate.currentSampleCount());
+                    assertNotNull(successRate.baselineSampleCount());
+                    assertNotNull(successRate.severityReason());
+                    assertNotNull(successRate.periodLabel());
                     assertFalse(response.metricTrends().isEmpty());
-                    assertEquals("success_rate", response.driftHeatmap().rows().get(0).cells().get(0).metricCode());
-                    assertEquals("critical", response.driftHeatmap().rows().get(0).cells().get(0).severity());
+                    TrendsDriftDashboardResponse.DriftHeatmapCellDto selectedCell = response.driftHeatmap().rows().get(0).cells().get(0);
+                    assertEquals("success_rate", selectedCell.metricCode());
+                    assertEquals("critical", selectedCell.severity());
+                    assertNotNull(selectedCell.thresholdContext());
+                    assertNotNull(selectedCell.tooltip());
                     assertFalse(response.regressions().isEmpty());
                     assertNotNull(response.selectedDrift());
                     assertEquals("success_rate", response.selectedDrift().metricCode());
+                    assertFalse(response.selectedDrift().relatedLinks().isEmpty());
                     assertEquals(1, response.selectedDrift().recommendedActions().size());
                     assertEquals("Разобрать падение успешности", response.selectedDrift().recommendedActions().get(0).title());
                     assertNull(response.selectedDrift().alertStatus());
@@ -414,10 +428,18 @@ class TrendsDriftDashboardServiceTest {
                 offset("2026-05-06T10:15:00Z"),
                 null,
                 "[\"10000000-0000-0000-0000-000000000001\",\"10000000-0000-0000-0000-000000000002\"]",
-                "[\"email\",\"slack\"]"
+                "[\"email\",\"slack\"]",
+                "rolling_zscore_ewma",
+                BigDecimal.valueOf(87.5)
         );
         when(anomalyReadRepository.findRelevantAnomalies(eq(projectId), eq(modelVersionId), any(), any(String[].class), any(), any(), eq(10_000)))
                 .thenReturn(Flux.just(anomaly));
+        when(auditService.getRecentProjectEvents(eq(projectId), eq(offset(COMPARE_START)), eq(offset(END)), eq(100)))
+                .thenReturn(Flux.just(
+                        auditEvent(projectId, "metric_definition", UUID.randomUUID(), "update", "qa-owner", "2026-05-06T09:30:00Z", Map.of("code", "success_rate")),
+                        auditEvent(projectId, "evaluation_model_version", modelVersionId, "update_rules", "qa-owner", "2026-05-05T14:20:00Z", Map.of("rulesCount", 3)),
+                        auditEvent(projectId, "metric_definition", UUID.randomUUID(), "update", "qa-owner", "2026-05-06T09:45:00Z", Map.of("code", "cost_per_run_usd"))
+                ));
 
         TrendsDriftDashboardQuery query = new TrendsDriftDashboardQuery(
                 projectId,
@@ -448,16 +470,27 @@ class TrendsDriftDashboardServiceTest {
                     assertEquals("signal_anomaly", regression.anomalyType());
                     assertEquals(2, regression.linkedRunCount());
                     assertEquals(2, regression.relatedRunIds().size());
+                    assertEquals("rolling_zscore_ewma", regression.detectionModel());
+                    assertEquals(0, BigDecimal.valueOf(87.5).compareTo(regression.confidenceDeltaPct()));
+                    assertEquals("high", regression.confidenceLabel());
+                    assertNotNull(regression.baselineWindowLabel());
+                    assertNotNull(regression.severityReason());
                     assertEquals("run-inspector", regression.drillDownParams().get("runInspectorPath").split("/")[2].split("\\?")[0]);
 
                     TrendsDriftDashboardResponse.SelectedDriftDto selected = response.selectedDrift();
                     assertNotNull(selected);
+                    assertEquals("rolling_zscore_ewma", selected.detectionModel());
+                    assertEquals(0, BigDecimal.valueOf(87.5).compareTo(selected.confidenceDeltaPct()));
+                    assertFalse(selected.relatedLinks().isEmpty());
                     assertNotNull(selected.alertStatus());
                     assertEquals("anomaly-1", selected.alertStatus().sourceAlertId());
                     assertEquals("critical", selected.alertStatus().level());
                     assertEquals(List.of("email", "slack"), selected.alertStatus().channels());
                     assertTrue(selected.recommendedActions().isEmpty());
                     assertEquals(3, selected.verdictDistribution().size());
+                    assertEquals(2, selected.recentChanges().size());
+                    assertEquals("success_rate", selected.recentChanges().get(0).entityName());
+                    assertEquals("evaluation_model_version", selected.recentChanges().get(1).entityType());
                     assertEquals(1L, selected.verdictDistribution().stream()
                             .filter(item -> "negative".equals(item.category()))
                             .findFirst()
@@ -747,7 +780,9 @@ class TrendsDriftDashboardServiceTest {
                 offset(lastDetectedAt),
                 "resolved".equals(status) ? offset(lastDetectedAt) : null,
                 relatedRunIdsJson,
-                channelsJson
+                channelsJson,
+                "rolling_zscore_ewma",
+                BigDecimal.valueOf(64.2)
         );
     }
 
@@ -769,6 +804,27 @@ class TrendsDriftDashboardServiceTest {
                 .metricName(metricName)
                 .rawValue(rawValue)
                 .calculatedAt(offset(calculatedAt))
+                .build();
+    }
+
+    private AgentOpsAuditEventResponse auditEvent(
+            UUID projectId,
+            String entityType,
+            UUID entityId,
+            String action,
+            String actor,
+            String createdAt,
+            Map<String, Object> details
+    ) {
+        return AgentOpsAuditEventResponse.builder()
+                .id(UUID.randomUUID())
+                .projectId(projectId)
+                .entityType(entityType)
+                .entityId(entityId)
+                .action(action)
+                .actor(actor)
+                .details(details)
+                .createdAt(offset(createdAt))
                 .build();
     }
 

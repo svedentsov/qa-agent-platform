@@ -159,7 +159,7 @@ const dashboard: MetricRiskDashboardResponse = {
       { code: 'token_latency_correlation', title: 'Задержка растет вместе с количеством токенов', description: 'Оптимизируйте контекст извлечения.', severity: 'medium' },
     ],
     recommendedActions: [
-      { code: 'optimize_prompt_context_tokens', title: 'Оптимизировать промпт и объем контекста', description: 'Проверьте контекст.', priority: 'medium', metricCode: 'hallucination_risk', segmentType: 'token_correlation', segmentName: 'total_tokens' },
+      { code: 'improve_grounding', title: 'Усилить привязку к базе знаний', description: 'Проверьте извлеченный контекст.', priority: 'high', metricCode: 'hallucination_risk', segmentType: 'bucket', segmentName: 'above_critical', sourceAnomalyCode: 'critical_tail_runs', expectedImpact: { risk_reduction_pp: '2-5' } },
     ],
     relatedLinks: [
       { code: 'observability_cost_performance', title: 'Дашборд производительности', type: 'dashboard', path: '/agentops/observability/cost-performance' },

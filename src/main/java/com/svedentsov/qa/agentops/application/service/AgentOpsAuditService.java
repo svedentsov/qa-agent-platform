@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,6 +44,16 @@ public class AgentOpsAuditService {
 
     public Flux<AgentOpsAuditEventResponse> getAuditEvents(String entityType, UUID entityId, int limit) {
         return auditEventRepository.findAuditEvents(entityType, entityId, Math.max(limit, 1))
+                .map(this::mapEvent);
+    }
+
+    public Flux<AgentOpsAuditEventResponse> getRecentProjectEvents(
+            UUID projectId,
+            OffsetDateTime periodStart,
+            OffsetDateTime periodEnd,
+            int limit
+    ) {
+        return auditEventRepository.findRecentProjectEvents(projectId, periodStart, periodEnd, Math.max(limit, 1))
                 .map(this::mapEvent);
     }
 

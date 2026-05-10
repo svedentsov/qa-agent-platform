@@ -19,6 +19,7 @@ const inspectorResponse: RunInspectorResponse = {
     runId: 'run-1',
     scorecardId: 'scorecard-1',
     status: 'completed',
+    operationalStatus: 'success_with_violations',
     startedAt: '2026-04-28T10:00:00Z',
     durationMs: 138000,
     agentName: 'SupportAgent v2.3.1',
@@ -32,19 +33,12 @@ const inspectorResponse: RunInspectorResponse = {
     confidence: 0.63,
     verdict: 'WARN',
   },
-  tabs: [
-    { code: 'raw_signals', label: 'Raw Signals', count: 2, status: 'ready' },
-    { code: 'derived_signals', label: 'Derived Signals', count: 1, status: 'ready' },
-    { code: 'trace_events', label: 'Trace Events', count: 1, status: 'ready' },
-    { code: 'tool_calls', label: 'Tool Calls', count: 1, status: 'ready' },
-    { code: 'evidence', label: 'Evidence', count: 1, status: 'ready' },
-    { code: 'metrics_impact', label: 'Metrics Impact', count: 1, status: 'ready' },
-  ],
+  tabs: [],
   rawSignals: [
     {
       id: 'signal-1',
       code: 'response_time',
-      displayName: 'Response Time',
+      displayName: 'Время ответа',
       signalType: 'raw',
       value: 1450,
       numericValue: 1450,
@@ -54,36 +48,8 @@ const inspectorResponse: RunInspectorResponse = {
       qualityStatus: 'high',
       usedMetricCodes: ['responsiveness'],
     },
-    {
-      id: 'signal-2',
-      code: 'input_tokens',
-      displayName: 'Input Tokens',
-      signalType: 'raw',
-      value: 1243,
-      numericValue: 1243,
-      unit: 'tokens',
-      source: 'llm.usage',
-      observedAt: '2026-04-28T10:00:02Z',
-      qualityStatus: 'high',
-      usedMetricCodes: ['cost_score'],
-    },
   ],
-  derivedSignals: [
-    {
-      id: 'signal-3',
-      code: 'responsiveness_score',
-      displayName: 'Responsiveness Score',
-      signalType: 'derived',
-      value: 0.71,
-      numericValue: 0.71,
-      unit: 'score',
-      source: 'scoring',
-      observedAt: '2026-04-28T10:00:03Z',
-      qualityStatus: 'high',
-      usedMetricCodes: ['responsiveness'],
-      formula: '1 - min(response_time / 5000, 1)',
-    },
-  ],
+  derivedSignals: [],
   traceEvents: [
     {
       id: 'trace-1',
@@ -95,67 +61,114 @@ const inspectorResponse: RunInspectorResponse = {
       durationMs: 412,
     },
   ],
-  toolCalls: [
-    {
-      id: 'tool-1',
-      name: 'get_order_info',
-      status: 'success',
-      offsetMs: 924,
-      durationMs: 412,
-      inputSummary: 'order id',
-      outputSummary: 'order found',
-    },
-  ],
-  evidence: [
-    {
-      id: 'evidence-1',
-      runId: 'run-1',
-      artifactType: 'trace',
-      name: 'Trace evidence',
-      uri: 'agentops://trace/run-1',
-      createdAt: '2026-04-28T10:00:05Z',
-    },
-  ],
+  toolCalls: [],
+  evidence: [],
   metricsImpact: [
     {
       metricResultId: 'metric-1',
       metricCode: 'responsiveness',
-      metricName: 'Responsiveness',
+      metricName: 'Оперативность',
       groupCode: 'quality',
-      groupName: 'Quality',
+      groupName: 'Качество',
       rawValue: 1450,
       normalizedScore: 0.71,
       weightPercent: 0.2,
       contribution: 0.142,
       status: 'warn',
-      signalCodes: ['response_time', 'responsiveness_score'],
+      signalCodes: ['response_time'],
     },
   ],
-  anomalies: [
+  extractedSignals: [
     {
-      code: 'high_response_time',
-      title: 'High response time',
+      id: 'signal-1',
       signalCode: 'response_time',
-      metricCode: 'responsiveness',
+      displayName: 'Время ответа',
+      rawValue: 1450,
+      rawValuePreview: '1450',
+      unit: 'ms',
+      sourceEvent: 'tool_call',
+      extractionRule: 'calc.latency',
+      quality: 0.98,
+      qualityStatus: 'high',
+      usedMetricCodes: ['responsiveness'],
+      usedMetricLabel: 'Оперативность',
+      contribution: 0.142,
+      contributionLabel: '+14.2%',
+      payload: { value: 1450 },
+    },
+    {
+      id: 'signal-2',
+      signalCode: 'input_tokens',
+      displayName: 'Входные токены',
+      rawValue: 1243,
+      rawValuePreview: '1243',
+      unit: 'tokens',
+      sourceEvent: 'llm_usage',
+      extractionRule: 'capture.input_tokens',
+      quality: 0.98,
+      qualityStatus: 'high',
+      usedMetricCodes: ['cost_score'],
+      usedMetricLabel: 'Оценка стоимости',
+      contribution: 0,
+      contributionLabel: '0%',
+      payload: { value: 1243 },
+    },
+  ],
+  scoreSummary: {
+    totalScore: 0.78,
+    adjustedScore: 0.53,
+    confidence: 0.63,
+    verdict: 'WARN',
+    operationalStatus: 'success_with_violations',
+    groups: [
+      {
+        code: 'quality',
+        label: 'Качество',
+        value: 0.142,
+        maxValue: 0.2,
+        normalizedScore: 0.71,
+        contribution: 0.142,
+      },
+    ],
+  },
+  anomalies: [],
+  suspiciousValues: [
+    {
+      signalCode: 'response_time',
+      displayName: 'Время ответа',
+      value: 1450,
+      unit: 'ms',
       severity: 'high',
-      actualValue: 1450,
-      thresholdValue: 1200,
-      scoreImpact: -0.12,
-      confidenceImpact: -0.04,
-      explanation: 'Response time is above threshold.',
+      label: 'Высокое',
+      threshold: 1000,
+      reason: 'Задержка выше порога.',
     },
   ],
   missingSignals: [
     {
       signalCode: 'user_satisfaction',
-      displayName: 'User Satisfaction',
+      displayName: 'Удовлетворённость пользователя',
       source: 'post_interaction_survey',
-      expectedFrequency: 'after run',
+      expectedFrequency: 'после запуска',
       scoreImpact: -0.05,
       confidenceImpact: -0.05,
       delayed: true,
-      reason: 'Survey response is delayed.',
-      recommendation: 'Collect post-chat survey.',
+      reason: 'Ответ на опрос задерживается.',
+      recommendation: 'Соберите опрос после диалога.',
+    },
+  ],
+  triggeredChecks: [
+    {
+      code: 'structured_output_required',
+      name: 'Структурированный вывод обязателен',
+      source: 'signal_quality',
+      severity: 'critical',
+      status: 'failed',
+      badgeLabel: 'Нарушение',
+      description: 'Требуется структурированный вывод.',
+      signalCode: 'structured_output',
+      actualValue: false,
+      expectedValue: true,
     },
   ],
   scoreImpact: {
@@ -164,7 +177,7 @@ const inspectorResponse: RunInspectorResponse = {
     missingSignalPenalty: -0.05,
     adjustedScore: 0.53,
     formula: 'adjusted = base + penalties',
-    items: [{ code: 'high_response_time', label: 'High response time', value: -0.12, tone: 'negative' }],
+    items: [],
   },
   confidenceImpact: {
     baseConfidence: 0.78,
@@ -176,8 +189,8 @@ const inspectorResponse: RunInspectorResponse = {
   recommendations: [
     {
       code: 'optimize_response_time',
-      title: 'Optimize response time',
-      description: 'Check external API latency.',
+      title: 'Оптимизировать время ответа',
+      description: 'Проверьте задержку внешнего API.',
       priority: 'high',
       signalCode: 'response_time',
       metricCode: 'responsiveness',
@@ -187,29 +200,8 @@ const inspectorResponse: RunInspectorResponse = {
   selectedContext: {
     selectedSignalCode: 'response_time',
     selectedMetricCode: 'responsiveness',
-    signal: {
-      id: 'signal-1',
-      code: 'response_time',
-      displayName: 'Response Time',
-      signalType: 'raw',
-      value: 1450,
-      numericValue: 1450,
-      unit: 'ms',
-      source: 'agent.observer',
-      qualityStatus: 'high',
-      usedMetricCodes: ['responsiveness'],
-    },
-    metric: {
-      metricResultId: 'metric-1',
-      metricCode: 'responsiveness',
-      metricName: 'Responsiveness',
-      groupCode: 'quality',
-      groupName: 'Quality',
-      normalizedScore: 0.71,
-      contribution: 0.142,
-      status: 'warn',
-      signalCodes: ['response_time'],
-    },
+    signal: null,
+    metric: null,
     traceEvents: [],
     evidence: [],
     notes: [],
@@ -247,30 +239,31 @@ describe('RunInspectorPage', () => {
     expect(screen.getByText('SupportAgent v2.3.1')).toBeTruthy();
     expect(screen.getByText('Возврат товара')).toBeTruthy();
     expect(screen.getAllByText('response_time').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Высокое время ответа').length).toBeGreaterThan(0);
+    expect(screen.getByText('Итоговая оценка')).toBeTruthy();
+    expect(screen.getByText('Структурированный вывод обязателен')).toBeTruthy();
     expect(screen.getByText('Оптимизировать время ответа')).toBeTruthy();
     expect(screen.queryByText(/Export|Import|Download|Скачать|Экспорт|Импорт/i)).toBeNull();
   });
 
-  it('switches inspector tabs', async () => {
+  it('filters extracted signals', async () => {
     const user = userEvent.setup();
     mockPage();
 
     render(<RunInspectorPage />);
 
-    await user.click(screen.getByRole('tab', { name: /Вызовы инструментов/i }));
+    await user.type(screen.getByPlaceholderText('Поиск сигнала...'), 'входные');
 
-    expect(screen.getByText('get_order_info')).toBeTruthy();
-    expect(screen.getByText('order found')).toBeTruthy();
+    expect(screen.getByText('input_tokens')).toBeTruthy();
+    expect(screen.queryByText('response_time')).toBeNull();
   });
 
-  it('updates selected signal and metric when an anomaly is clicked', async () => {
+  it('updates selected signal and metric when a recommendation is clicked', async () => {
     const user = userEvent.setup();
     const navigate = mockPage();
 
     render(<RunInspectorPage />);
 
-    await user.click(screen.getByRole('button', { name: /Высокое время ответа/i }));
+    await user.click(screen.getByRole('button', { name: /Оптимизировать время ответа/i }));
 
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining('/agentops/run-inspector?'));
     expect(navigate).toHaveBeenCalledWith(expect.stringContaining('runId=run-1'));

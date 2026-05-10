@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.agentops.api.dto.response.AgentOpsAuditEventResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RecommendationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
@@ -20,10 +21,13 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -47,6 +51,15 @@ public class TrendsDriftDashboardService {
     private static final int LOAD_LIMIT = 10_000;
     private static final int DEFAULT_TABLE_LIMIT = 50;
     private static final List<String> LEVELS = List.of("L6", "L5", "L4", "L3", "L2");
+    private static final List<String> DEFAULT_METRIC_CODES = List.of(
+            "success_rate",
+            "reliability",
+            "hallucination_risk",
+            "policy_compliance",
+            "p95_latency_sec",
+            "cost_per_run_usd",
+            "total_tokens"
+    );
     private static final Set<String> SUCCESS_STATUSES = Set.of(
             "success", "succeeded", "completed", "done", "ok", "pass", "passed", "accept", "accepted"
     );
@@ -78,6 +91,17 @@ public class TrendsDriftDashboardService {
     private static final Set<String> BORDERLINE_STATUSES = Set.of(
             "warn", "warning", "review", "needs_review", "manual_review", "borderline", "partial"
     );
+    private static final Set<String> RECENT_CHANGE_ENTITY_TYPES = Set.of(
+            "evaluation_model",
+            "evaluation_model_version",
+            "metric_definition",
+            "metric_threshold",
+            "signal_quality_rule",
+            "policy"
+    );
+    private static final DateTimeFormatter PERIOD_DATE_FORMATTER = DateTimeFormatter
+            .ofPattern("d MMM yyyy", Locale.forLanguageTag("ru-RU"))
+            .withZone(ZoneOffset.UTC);
     private static final Map<String, MetricProfile> METRIC_PROFILES = Map.ofEntries(
             Map.entry("success_rate", new MetricProfile("success_rate", "Доля успешных запусков", "%", "higher_is_better")),
             Map.entry("reliability", new MetricProfile("reliability", "Надежность", "%", "higher_is_better")),
@@ -102,6 +126,7 @@ public class TrendsDriftDashboardService {
     private final AgentOpsRecommendationService recommendationService;
     private final TrendsDriftAnomalyReadRepository anomalyReadRepository;
     private final AgentOpsMetricDefinitionRepository metricDefinitionRepository;
+    private final AgentOpsAuditService auditService;
     private volatile Map<String, MetricProfile> catalogMetricProfiles = Map.of();
 
     public Mono<TrendsDriftDashboardResponse> getDashboard(TrendsDriftDashboardQuery query) {
@@ -158,6 +183,14 @@ public class TrendsDriftDashboardService {
                     Mono<List<RecommendationResponse>> recommendations = recommendationService
                             .getRecommendations(normalizedQuery.projectId(), blankToNull(normalizedQuery.agentName()), null, 100)
                             .collectList();
+                    Mono<List<AgentOpsAuditEventResponse>> recentAuditEvents = auditService
+                            .getRecentProjectEvents(
+                                    normalizedQuery.projectId(),
+                                    toOffset(periods.compareStart()),
+                                    toOffset(periods.end()),
+                                    100
+                            )
+                            .collectList();
                     Mono<List<DriftAnomalyRow>> anomalyRows = metricCodeArray.length == 0
                             ? Mono.just(List.of())
                             : anomalyReadRepository.findRelevantAnomalies(
@@ -181,7 +214,8 @@ public class TrendsDriftDashboardService {
                                             coverage,
                                             recommendations
                                     ),
-                                    anomalyRows
+                                    anomalyRows,
+                                    recentAuditEvents
                             )
                             .map(tuple -> {
                                 var dashboardData = tuple.getT1();
@@ -197,6 +231,7 @@ public class TrendsDriftDashboardService {
                                         dashboardData.getT6(),
                                         dashboardData.getT7(),
                                         dashboardData.getT8(),
+                                        tuple.getT3(),
                                         tuple.getT2()
                                 );
                             });
@@ -215,6 +250,7 @@ public class TrendsDriftDashboardService {
             List<AgentOpsMetricResult> baselineMetricResults,
             CoveragePair coverage,
             List<RecommendationResponse> storedRecommendations,
+            List<AgentOpsAuditEventResponse> recentAuditEvents,
             List<DriftAnomalyRow> anomalyRows
     ) {
         Map<String, AgentContext> contexts = agentContexts(
@@ -258,7 +294,7 @@ public class TrendsDriftDashboardService {
         }
 
         boolean baselineFound = !baselineSamples.isEmpty() || !baselineScorecards.isEmpty() || !baselineRuns.isEmpty();
-        List<TrendsDriftDashboardResponse.KpiDto> kpis = buildKpis(metricCodes, currentSamples, baselineSamples, baselineFound);
+        List<TrendsDriftDashboardResponse.KpiDto> kpis = buildKpis(metricCodes, currentSamples, baselineSamples, baselineFound, periods);
         List<TrendsDriftDashboardResponse.MetricTrendDto> trends = buildMetricTrends(
                 metricCodes,
                 currentSamples,
@@ -305,6 +341,7 @@ public class TrendsDriftDashboardService {
                 currentRuns,
                 baselineRuns,
                 storedRecommendations,
+                recentAuditEvents,
                 anomalyRows
         );
         TrendsDriftDashboardResponse.DataQualityDto dataQuality = dataQuality(
@@ -575,7 +612,8 @@ public class TrendsDriftDashboardService {
             List<String> metricCodes,
             List<MetricSample> currentSamples,
             List<MetricSample> baselineSamples,
-            boolean baselineFound
+            boolean baselineFound,
+            Periods periods
     ) {
         List<String> kpiCodes = Optional.ofNullable(metricCodes).orElse(List.of()).stream()
                 .filter(Objects::nonNull)
@@ -593,10 +631,13 @@ public class TrendsDriftDashboardService {
                     BigDecimal delta = baselineFound && value != null && baselineValue != null
                             ? value.subtract(baselineValue).stripTrailingZeros()
                             : null;
+                    BigDecimal zScore = current.zScoreAgainst(baseline);
+                    BigDecimal relativeDelta = relativeDelta(delta, baselineValue);
+                    SeverityExplanation explanation = explainSeverity(metricCode, value, baselineValue, relativeDelta, zScore);
                     String deltaDirection = deltaDirection(metricCode, value, baselineValue);
                     String severity = delta == null
                             ? (value == null ? "no_data" : "good")
-                            : severity(metricCode, value, baselineValue, current.zScoreAgainst(baseline));
+                            : explanation.severity();
                     return TrendsDriftDashboardResponse.KpiDto.builder()
                             .key(metricCode)
                             .title(profile.metricName())
@@ -610,6 +651,13 @@ public class TrendsDriftDashboardService {
                             .severity(severity)
                             .sourceMetricCode(metricCode)
                             .sourceType(sourceType)
+                            .currentSampleCount(current.sampleCount())
+                            .baselineSampleCount(baseline.sampleCount())
+                            .currentStdDev(current.stdDev())
+                            .baselineStdDev(baseline.stdDev())
+                            .severityReason(explanation.reason())
+                            .periodLabel(periodLabel(periods.start(), periods.end()))
+                            .comparePeriodLabel(periodLabel(periods.compareStart(), periods.compareEnd()))
                             .build();
                 })
                 .toList();
@@ -631,7 +679,11 @@ public class TrendsDriftDashboardService {
                     List<TrendsDriftDashboardResponse.TrendPointDto> points = currentByBucket.entrySet().stream()
                             .sorted(Map.Entry.comparingByKey())
                             .map(entry -> {
-                                BigDecimal value = stats(metricCode, entry.getValue()).value();
+                                SampleStats pointStats = stats(metricCode, entry.getValue());
+                                BigDecimal value = pointStats.value();
+                                BigDecimal delta = value == null || baselineValue == null
+                                        ? null
+                                        : value.subtract(baselineValue).stripTrailingZeros();
                                 String pointSeverity = severity(metricCode, value, baselineValue, null);
                                 return TrendsDriftDashboardResponse.TrendPointDto.builder()
                                         .timestamp(entry.getKey())
@@ -640,6 +692,10 @@ public class TrendsDriftDashboardService {
                                         .baselineValue(roundValue(metricCode, baselineValue))
                                         .formattedBaselineValue(formatValue(metricCode, baselineValue))
                                         .severity(pointSeverity)
+                                        .sampleCount(pointStats.sampleCount())
+                                        .delta(roundDelta(delta))
+                                        .formattedDelta(formatDelta(metricCode, delta))
+                                        .deltaDirection(deltaDirection(metricCode, value, baselineValue))
                                         .build();
                             })
                             .toList();
@@ -729,20 +785,24 @@ public class TrendsDriftDashboardService {
                 : currentValue.subtract(baselineValue).stripTrailingZeros();
         BigDecimal relativeDelta = relativeDelta(delta, baselineValue);
         BigDecimal zScore = current.zScoreAgainst(baseline);
-        String severity = severity(metricCode, currentValue, baselineValue, zScore);
+        SeverityExplanation explanation = explainSeverity(metricCode, currentValue, baselineValue, relativeDelta, zScore);
+        String severity = explanation.severity();
         String status = cellStatus(currentValue, baselineValue, severity);
         String sourceType = dominantSourceType(currentSamples);
+        String formattedCurrentValue = formatValue(metricCode, currentValue);
+        String formattedBaselineValue = formatValue(metricCode, baselineValue);
+        String formattedDelta = formatDelta(metricCode, delta);
         return TrendsDriftDashboardResponse.DriftHeatmapCellDto.builder()
                 .agentName(context.agentName())
                 .agentLevel(context.agentLevel())
                 .metricCode(metricCode)
                 .metricName(profile.metricName())
                 .currentValue(roundValue(metricCode, currentValue))
-                .formattedCurrentValue(formatValue(metricCode, currentValue))
+                .formattedCurrentValue(formattedCurrentValue)
                 .baselineValue(roundValue(metricCode, baselineValue))
-                .formattedBaselineValue(formatValue(metricCode, baselineValue))
+                .formattedBaselineValue(formattedBaselineValue)
                 .delta(roundDelta(delta))
-                .formattedDelta(formatDelta(metricCode, delta))
+                .formattedDelta(formattedDelta)
                 .relativeDeltaPercent(relativeDelta)
                 .zScore(zScore)
                 .driftScore(driftScore(relativeDelta, zScore, severity))
@@ -754,6 +814,14 @@ public class TrendsDriftDashboardService {
                 .groupName(groupName(metricCode))
                 .sourceType(sourceType)
                 .lastSeenAt(current.latestTimestamp())
+                .currentSampleCount(current.sampleCount())
+                .baselineSampleCount(baseline.sampleCount())
+                .currentStdDev(current.stdDev())
+                .baselineStdDev(baseline.stdDev())
+                .severityReason(explanation.reason())
+                .thresholdContext(explanation.thresholdContext())
+                .tooltip(heatmapTooltip(profile.metricName(), context.agentName(), formattedCurrentValue, formattedBaselineValue,
+                        formattedDelta, relativeDelta, zScore, current.sampleCount(), baseline.sampleCount(), explanation.reason()))
                 .build();
     }
 
@@ -799,6 +867,12 @@ public class TrendsDriftDashboardService {
                             .anomalyType(anomaly == null ? "regression" : anomaly.sourceType())
                             .relatedRunIds(relatedRunIds)
                             .drillDownParams(drillDownParams(cell.metricCode(), cell.agentName(), periods, relatedRunIds))
+                            .detectionModel(anomaly == null ? null : anomaly.detectionModel())
+                            .confidenceDeltaPct(anomaly == null ? null : anomaly.confidenceDeltaPct())
+                            .confidenceLabel(confidenceLabel(anomaly == null ? null : anomaly.confidenceDeltaPct()))
+                            .baselineWindowLabel(periodLabel(periods.compareStart(), periods.compareEnd()))
+                            .currentWindowLabel(periodLabel(periods.start(), periods.end()))
+                            .severityReason(cell.severityReason())
                             .build();
                 })
                 .toList();
@@ -814,6 +888,7 @@ public class TrendsDriftDashboardService {
             List<AgentRunReadModel> currentRuns,
             List<AgentRunReadModel> baselineRuns,
             List<RecommendationResponse> storedRecommendations,
+            List<AgentOpsAuditEventResponse> recentAuditEvents,
             List<DriftAnomalyRow> anomalyRows
     ) {
         Optional<TrendsDriftDashboardResponse.DriftHeatmapCellDto> explicit = heatmap.rows().stream()
@@ -867,6 +942,13 @@ public class TrendsDriftDashboardService {
                 periods
         );
         DriftAnomalyRow selectedAnomaly = matchingAnomaly(selected.metricCode(), selected.agentName(), anomalyRows).orElse(null);
+        List<UUID> selectedRelatedRunIds = selectedAnomaly == null ? List.of() : parseUuidArray(selectedAnomaly.relatedRunIdsJson());
+        Map<String, String> selectedDrillDownParams = drillDownParams(
+                selected.metricCode(),
+                selected.agentName(),
+                periods,
+                selectedRelatedRunIds
+        );
 
         return TrendsDriftDashboardResponse.SelectedDriftDto.builder()
                 .title("Дрейф: " + selected.metricName())
@@ -893,13 +975,107 @@ public class TrendsDriftDashboardService {
                 .verdictDistribution(verdictDistribution(currentScorecards, baselineScorecards, currentRuns, baselineRuns, selected.agentName()))
                 .alertStatus(alertStatus(selectedAnomaly, selected, periods))
                 .recommendedActions(recommendations)
-                .drillDownParams(drillDownParams(
-                        selected.metricCode(),
-                        selected.agentName(),
-                        periods,
-                        selectedAnomaly == null ? List.of() : parseUuidArray(selectedAnomaly.relatedRunIdsJson())
-                ))
+                .drillDownParams(selectedDrillDownParams)
+                .currentWindowLabel(periodLabel(periods.start(), periods.end()))
+                .baselineWindowLabel(periodLabel(periods.compareStart(), periods.compareEnd()))
+                .comparePeriodLabel(periodLabel(periods.compareStart(), periods.compareEnd()))
+                .severityReason(selected.severityReason())
+                .detectionModel(selectedAnomaly == null ? null : selectedAnomaly.detectionModel())
+                .confidenceDeltaPct(selectedAnomaly == null ? null : selectedAnomaly.confidenceDeltaPct())
+                .relatedLinks(relatedLinks(selected.metricCode(), selected.agentName(), periods, selectedDrillDownParams))
+                .recentChanges(recentChanges(query, selected, recentAuditEvents))
                 .build();
+    }
+
+    private List<TrendsDriftDashboardResponse.RecentChangeDto> recentChanges(
+            TrendsDriftDashboardQuery query,
+            TrendsDriftDashboardResponse.DriftHeatmapCellDto selected,
+            List<AgentOpsAuditEventResponse> auditEvents
+    ) {
+        return Optional.ofNullable(auditEvents).orElse(List.of()).stream()
+                .filter(event -> relevantRecentChange(query, selected, event))
+                .sorted(Comparator.comparing(
+                        AgentOpsAuditEventResponse::createdAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .limit(5)
+                .map(event -> TrendsDriftDashboardResponse.RecentChangeDto.builder()
+                        .entityType(event.entityType())
+                        .entityName(recentChangeEntityName(event))
+                        .action(event.action())
+                        .actor(event.actor())
+                        .changedAt(event.createdAt())
+                        .details(event.details() == null ? Map.of() : event.details())
+                        .build())
+                .toList();
+    }
+
+    private boolean relevantRecentChange(
+            TrendsDriftDashboardQuery query,
+            TrendsDriftDashboardResponse.DriftHeatmapCellDto selected,
+            AgentOpsAuditEventResponse event
+    ) {
+        if (event == null || !RECENT_CHANGE_ENTITY_TYPES.contains(normalizeText(event.entityType()))) {
+            return false;
+        }
+        if (query.projectId() != null && event.projectId() != null && !query.projectId().equals(event.projectId())) {
+            return false;
+        }
+        String entityType = normalizeText(event.entityType());
+        if ("evaluation_model_version".equals(entityType)
+                && query.modelVersionId() != null
+                && event.entityId() != null
+                && !query.modelVersionId().equals(event.entityId())) {
+            return false;
+        }
+        if ("metric_definition".equals(entityType) || "metric_threshold".equals(entityType)) {
+            return auditDetailsMatchMetric(selected.metricCode(), event.details());
+        }
+        if ("signal_quality_rule".equals(entityType) || "policy".equals(entityType)) {
+            return auditDetailsMatchMetric(selected.metricCode(), event.details()) || policyRelatedMetric(selected.metricCode());
+        }
+        return true;
+    }
+
+    private boolean auditDetailsMatchMetric(String metricCode, Map<String, Object> details) {
+        String normalizedMetric = normalizeCode(metricCode);
+        if (normalizedMetric.isBlank() || details == null || details.isEmpty()) {
+            return true;
+        }
+        return details.entrySet().stream()
+                .filter(entry -> entry.getKey() != null && likelyMetricContextKey(entry.getKey()))
+                .map(entry -> normalizeCode(String.valueOf(entry.getValue())))
+                .anyMatch(value -> value.contains(normalizedMetric) || normalizedMetric.contains(value));
+    }
+
+    private boolean likelyMetricContextKey(String key) {
+        String normalizedKey = normalizeText(key);
+        return normalizedKey.contains("metric")
+                || normalizedKey.contains("signal")
+                || "code".equals(normalizedKey)
+                || "name".equals(normalizedKey);
+    }
+
+    private boolean policyRelatedMetric(String metricCode) {
+        String normalized = normalizeCode(metricCode);
+        return "policy_compliance".equals(normalized)
+                || "hallucination_risk".equals(normalized)
+                || "traceability_completeness".equals(normalized)
+                || "tool_error_rate".equals(normalized)
+                || "baseline_drift".equals(normalized);
+    }
+
+    private String recentChangeEntityName(AgentOpsAuditEventResponse event) {
+        Map<String, Object> details = event.details() == null ? Map.of() : event.details();
+        return firstNonBlank(
+                stringValue(details.get("name")),
+                stringValue(details.get("code")),
+                stringValue(details.get("metricCode")),
+                stringValue(details.get("signalCode")),
+                stringValue(details.get("version")),
+                stringValue(details.get("modelId")),
+                event.entityId() == null ? null : event.entityId().toString()
+        );
     }
 
     private List<TrendsDriftDashboardResponse.RecommendedActionDto> recommendations(
@@ -1359,7 +1535,11 @@ public class TrendsDriftDashboardService {
                 .distinct()
                 .toList();
         if (requested.isEmpty()) {
-            return availableMetricCodes();
+            List<String> available = availableMetricCodes();
+            List<String> defaults = DEFAULT_METRIC_CODES.stream()
+                    .filter(available::contains)
+                    .toList();
+            return defaults.isEmpty() ? available.stream().limit(7).toList() : defaults;
         }
         LinkedHashSet<String> resolved = new LinkedHashSet<>();
         requested.forEach(code -> resolved.add(profileExists(code) ? code : normalizeCode(code)));
@@ -1488,6 +1668,43 @@ public class TrendsDriftDashboardService {
             return null;
         }
         return BigDecimal.valueOf(stdDev).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private SeverityExplanation explainSeverity(
+            String metricCode,
+            BigDecimal current,
+            BigDecimal baseline,
+            BigDecimal relativeDelta,
+            BigDecimal zScore
+    ) {
+        if (current == null || baseline == null) {
+            return new SeverityExplanation(
+                    "none",
+                    "Недостаточно текущих данных или данных базовой линии для надежной оценки дрейфа.",
+                    "Для оценки нужны текущие и базовые значения."
+            );
+        }
+        String severity = severity(metricCode, current, baseline, zScore);
+        BigDecimal delta = current.subtract(baseline).stripTrailingZeros();
+        String formattedRelative = relativeDelta == null ? "нет данных" : relativeDelta.abs().setScale(1, RoundingMode.HALF_UP).stripTrailingZeros() + "%";
+        String formattedZScore = zScore == null ? "нет данных" : zScore.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        String thresholdContext = "Пороги уровня: низкий >= 3%, средний >= 8% или |z| >= 1.5, высокий >= 15% или |z| >= 2.0, критический >= 25% или |z| >= 3.0.";
+        if ("none".equals(severity)) {
+            return new SeverityExplanation(
+                    severity,
+                    "Изменение не является регрессией для направления метрики. Текущее отклонение: "
+                            + formatDelta(metricCode, delta) + ", относительное: " + formattedRelative
+                            + ", z-score: " + formattedZScore + ".",
+                    thresholdContext
+            );
+        }
+        return new SeverityExplanation(
+                severity,
+                "Метрика ухудшилась относительно базовой линии. Отклонение: "
+                        + formatDelta(metricCode, delta) + ", относительное: " + formattedRelative
+                        + ", z-score: " + formattedZScore + ".",
+                thresholdContext
+        );
     }
 
     private String severity(String metricCode, BigDecimal current, BigDecimal baseline, BigDecimal zScore) {
@@ -1696,14 +1913,106 @@ public class TrendsDriftDashboardService {
         putString(params, "agentName", agentName);
         putString(params, "start", periods.start() == null ? null : periods.start().toString());
         putString(params, "end", periods.end() == null ? null : periods.end().toString());
+        putString(params, "compareStart", periods.compareStart() == null ? null : periods.compareStart().toString());
+        putString(params, "compareEnd", periods.compareEnd() == null ? null : periods.compareEnd().toString());
         putString(params, "metricRiskPath", metricCode == null ? null : "/agentops/metrics/" + metricCode + "/risk-dashboard");
         putString(params, "signalAnomaliesPath", metricCode == null ? null : "/agentops/signal-anomalies?signalCode=" + metricCode);
+        putString(params, "securityCompliancePath", "/agentops/security-compliance");
         if (relatedRunIds != null && !relatedRunIds.isEmpty()) {
             UUID runId = relatedRunIds.get(0);
             putString(params, "runId", runId.toString());
             putString(params, "runInspectorPath", "/agentops/run-inspector?runId=" + runId + "&selectedMetricCode=" + metricCode);
         }
         return params;
+    }
+
+    private List<TrendsDriftDashboardResponse.RelatedLinkDto> relatedLinks(
+            String metricCode,
+            String agentName,
+            Periods periods,
+            Map<String, String> drillDownParams
+    ) {
+        List<TrendsDriftDashboardResponse.RelatedLinkDto> links = new ArrayList<>();
+        String commonQuery = linkQuery(agentName, periods);
+        String metricRiskPath = drillDownParams.get("metricRiskPath");
+        if (metricRiskPath != null) {
+            links.add(TrendsDriftDashboardResponse.RelatedLinkDto.builder()
+                    .code("metric_risk")
+                    .title("Открыть risk dashboard метрики")
+                    .type("metric")
+                    .path(metricRiskPath + commonQuery)
+                    .build());
+        }
+        String signalAnomaliesPath = drillDownParams.get("signalAnomaliesPath");
+        if (signalAnomaliesPath != null) {
+            links.add(TrendsDriftDashboardResponse.RelatedLinkDto.builder()
+                    .code("signal_anomalies")
+                    .title("Открыть аномалии сигналов")
+                    .type("signal")
+                    .path(signalAnomaliesPath + (signalAnomaliesPath.contains("?") ? "&" : "?") + trimQuestionMark(commonQuery))
+                    .build());
+        }
+        String runInspectorPath = drillDownParams.get("runInspectorPath");
+        if (runInspectorPath != null) {
+            links.add(TrendsDriftDashboardResponse.RelatedLinkDto.builder()
+                    .code("run_inspector")
+                    .title("Открыть инспектор запуска")
+                    .type("run")
+                    .path(runInspectorPath)
+                    .build());
+        }
+        if ("policy_compliance".equals(normalizeCode(metricCode)) || "baseline_drift".equals(normalizeCode(metricCode))) {
+            links.add(TrendsDriftDashboardResponse.RelatedLinkDto.builder()
+                    .code("security_compliance")
+                    .title("Открыть безопасность и соответствие")
+                    .type("compliance")
+                    .path("/agentops/security-compliance" + commonQuery)
+                    .build());
+        }
+        return links;
+    }
+
+    private String linkQuery(String agentName, Periods periods) {
+        Map<String, String> params = new LinkedHashMap<>();
+        putString(params, "agentName", agentName);
+        putString(params, "start", periods.start() == null ? null : periods.start().toString());
+        putString(params, "end", periods.end() == null ? null : periods.end().toString());
+        putString(params, "compareStart", periods.compareStart() == null ? null : periods.compareStart().toString());
+        putString(params, "compareEnd", periods.compareEnd() == null ? null : periods.compareEnd().toString());
+        if (params.isEmpty()) {
+            return "";
+        }
+        return params.entrySet().stream()
+                .map(entry -> entry.getKey() + "=" + URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8))
+                .collect(Collectors.joining("&", "?", ""));
+    }
+
+    private String trimQuestionMark(String value) {
+        return value == null || !value.startsWith("?") ? nullSafe(value) : value.substring(1);
+    }
+
+    private String heatmapTooltip(
+            String metricName,
+            String agentName,
+            String currentValue,
+            String baselineValue,
+            String delta,
+            BigDecimal relativeDelta,
+            BigDecimal zScore,
+            int currentSampleCount,
+            int baselineSampleCount,
+            String severityReason
+    ) {
+        String formattedRelative = relativeDelta == null ? "-" : relativeDelta.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros() + "%";
+        String formattedZScore = zScore == null ? "-" : zScore.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return metricName + " / " + agentName
+                + ". Текущее: " + currentValue
+                + ". Базовое: " + baselineValue
+                + ". Изменение: " + delta
+                + ". Относительное изменение: " + formattedRelative
+                + ". z-score: " + formattedZScore
+                + ". n=" + currentSampleCount + "/" + baselineSampleCount
+                + ". " + nullSafe(severityReason);
     }
 
     private String explanation(TrendsDriftDashboardResponse.DriftHeatmapCellDto cell) {
@@ -1737,6 +2046,36 @@ public class TrendsDriftDashboardService {
             return "recent";
         }
         return "stale";
+    }
+
+    private String periodLabel(Instant start, Instant end) {
+        if (start == null || end == null) {
+            return null;
+        }
+        Instant displayEnd = end;
+        if (end.isAfter(start) && OffsetDateTime.ofInstant(end, ZoneOffset.UTC).toLocalTime().toSecondOfDay() == 0) {
+            displayEnd = end.minus(1, ChronoUnit.SECONDS);
+        }
+        String startLabel = PERIOD_DATE_FORMATTER.format(start);
+        String endLabel = PERIOD_DATE_FORMATTER.format(displayEnd);
+        if (startLabel.equals(endLabel)) {
+            return startLabel;
+        }
+        return startLabel + " - " + endLabel;
+    }
+
+    private String confidenceLabel(BigDecimal confidenceDeltaPct) {
+        if (confidenceDeltaPct == null) {
+            return null;
+        }
+        BigDecimal abs = confidenceDeltaPct.abs();
+        if (abs.compareTo(BigDecimal.valueOf(80)) >= 0) {
+            return "high";
+        }
+        if (abs.compareTo(BigDecimal.valueOf(50)) >= 0) {
+            return "medium";
+        }
+        return "low";
     }
 
     private String formatDuration(Instant start, Instant end) {
@@ -2059,7 +2398,7 @@ public class TrendsDriftDashboardService {
 
     private String titleCase(String code) {
         if (code == null || code.isBlank()) {
-            return "Metric";
+            return "Метрика";
         }
         return List.of(code.split("_")).stream()
                 .filter(part -> !part.isBlank())
@@ -2232,5 +2571,12 @@ public class TrendsDriftDashboardService {
                     .divide(baseline.stdDev(), 2, RoundingMode.HALF_UP)
                     .stripTrailingZeros();
         }
+    }
+
+    private record SeverityExplanation(
+            String severity,
+            String reason,
+            String thresholdContext
+    ) {
     }
 }

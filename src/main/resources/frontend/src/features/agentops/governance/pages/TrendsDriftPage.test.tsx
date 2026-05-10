@@ -283,8 +283,36 @@ const dashboard: TrendsDriftDashboardResponse = {
       metricRiskPath: '/agentops/metrics/success_rate/risk-dashboard',
       signalAnomaliesPath: '/agentops/signal-anomalies?signalCode=success_rate',
       runId: '10000000-0000-0000-0000-000000000001',
+      compareStart: '2026-04-24T00:00:00Z',
+      compareEnd: '2026-04-30T23:59:59Z',
       runInspectorPath: '/agentops/run-inspector?runId=10000000-0000-0000-0000-000000000001&selectedMetricCode=success_rate',
     },
+    relatedLinks: [
+      {
+        code: 'metric_risk',
+        title: 'Открыть risk dashboard метрики',
+        type: 'metric',
+        path: '/agentops/metrics/success_rate/risk-dashboard?agentName=%D0%90%D0%B3%D0%B5%D0%BD%D1%82+%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%BA%D0%B8&start=2026-05-07T00%3A00%3A00Z&end=2026-05-08T00%3A00%3A00Z&compareStart=2026-04-24T00%3A00%3A00Z&compareEnd=2026-04-30T23%3A59%3A59Z',
+      },
+    ],
+    recentChanges: [
+      {
+        entityType: 'metric_definition',
+        entityName: 'success_rate',
+        action: 'update',
+        actor: 'qa-owner',
+        changedAt: '2026-05-06T09:30:00Z',
+        details: { code: 'success_rate' },
+      },
+      {
+        entityType: 'evaluation_model_version',
+        entityName: '0.2.0',
+        action: 'update_rules',
+        actor: 'ml-owner',
+        changedAt: '2026-05-05T14:20:00Z',
+        details: { rulesCount: 3 },
+      },
+    ],
   },
   dataQuality: {
     status: 'full_data',
@@ -379,30 +407,28 @@ describe('Страница трендов и дрейфа', () => {
     expect(screen.getAllByText('Доля успешных запусков').length).toBeGreaterThan(0);
     expect(screen.getByText('96.1%')).toBeTruthy();
     expect(screen.getAllByText('Агент поддержки').length).toBeGreaterThan(0);
-    expect(screen.getByText('3 ч 12 мин')).toBeTruthy();
-    expect(screen.getByText('Дрейф: доля успешных запусков')).toBeTruthy();
+    expect(screen.getByText('Аномалия')).toBeTruthy();
+    expect(screen.getByText('Обнаружен дрейф')).toBeTruthy();
     expect(screen.getByText('Качество ответов')).toBeTruthy();
-    expect(screen.getByText('Распределение вердиктов')).toBeTruthy();
+    expect(screen.getByText('Изменение вердиктов')).toBeTruthy();
     expect(screen.getByText('Позитивный')).toBeTruthy();
-    expect(screen.getByText('Электронная почта, Slack')).toBeTruthy();
-    expect(screen.getByText('signal-anomaly-1')).toBeTruthy();
-    expect(screen.getByText('Запуск')).toBeTruthy();
+    expect(screen.getByText('Электронная почта')).toBeTruthy();
+    expect(screen.getByText('Slack')).toBeTruthy();
+    expect(screen.getByText('Последние изменения')).toBeTruthy();
+    expect(screen.getAllByText('success_rate').length).toBeGreaterThan(0);
+    expect(screen.getByText('0.2.0')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Открыть анализ дрейфа/i })).toBeTruthy();
     expect(screen.getByText('Проверить регрессию оценки')).toBeTruthy();
     expect(screen.queryByText(/export|экспорт/i)).toBeNull();
     expect(screen.queryByText(/import|импорт/i)).toBeNull();
+    expect(screen.queryByText(/download|скачать/i)).toBeNull();
   });
 
   it('использует drill-down параметры выбранного дрейфа для навигации', () => {
     const { navigate } = renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: /Метрика/i }));
-    expect(navigate).toHaveBeenLastCalledWith('/agentops/metrics/success_rate/risk-dashboard?agentName=%D0%90%D0%B3%D0%B5%D0%BD%D1%82+%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%BA%D0%B8&start=2026-05-07T00%3A00%3A00Z&end=2026-05-08T00%3A00%3A00Z');
-
-    fireEvent.click(screen.getByRole('button', { name: /Сигналы/i }));
-    expect(navigate).toHaveBeenLastCalledWith('/agentops/signal-anomalies?signalCode=success_rate&agentName=%D0%90%D0%B3%D0%B5%D0%BD%D1%82+%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%BA%D0%B8&start=2026-05-07T00%3A00%3A00Z&end=2026-05-08T00%3A00%3A00Z');
-
-    fireEvent.click(screen.getByRole('button', { name: /^Запуск$/i }));
-    expect(navigate).toHaveBeenLastCalledWith('/agentops/run-inspector?runId=10000000-0000-0000-0000-000000000001&selectedMetricCode=success_rate');
+    fireEvent.click(screen.getByRole('button', { name: /Открыть анализ дрейфа/i }));
+    expect(navigate).toHaveBeenLastCalledWith('/agentops/metrics/success_rate/risk-dashboard?agentName=%D0%90%D0%B3%D0%B5%D0%BD%D1%82+%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%BA%D0%B8&start=2026-05-07T00%3A00%3A00Z&end=2026-05-08T00%3A00%3A00Z&compareStart=2026-04-24T00%3A00%3A00Z&compareEnd=2026-04-30T23%3A59%3A59Z');
   });
 
   it('выбирает ячейку тепловой карты и передает выбранного агента и метрику в hook панели', () => {
@@ -441,6 +467,6 @@ describe('Страница трендов и дрейфа', () => {
     expect(screen.getAllByText('Доля успешных запусков').length).toBeGreaterThan(0);
     expect(screen.getByText('Нет базовой линии для выбранного периода.')).toBeTruthy();
     expect(screen.getAllByText(/тепловой карты/i).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Дрейф: доля успешных запусков')).toBeNull();
+    expect(screen.queryByText('Открыть анализ дрейфа')).toBeNull();
   });
 });

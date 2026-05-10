@@ -34,7 +34,9 @@ public interface TrendsDriftAnomalyReadRepository {
             OffsetDateTime lastDetectedAt,
             OffsetDateTime resolvedAt,
             String relatedRunIdsJson,
-            String channelsJson
+            String channelsJson,
+            String detectionModel,
+            BigDecimal confidenceDeltaPct
     ) {
     }
 }

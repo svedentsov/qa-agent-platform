@@ -27,7 +27,7 @@ interface UseKnowledgeEditorReturn {
     // Методы
     setTitle: (title: string) => void;
     setContent: (content: string) => void;
-    save: () => Promise<void>;
+    save: (contentOverride?: string) => Promise<void>;
     create: () => Promise<string | null>;
     reset: () => void;
 }
@@ -121,11 +121,12 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             }
             return api.saveKnowledgePage(data);
         },
-        onSuccess: () => {
+        onSuccess: (_savedPage, savedPage) => {
             setIsDirty(false);
             // Обновляем исходные значения после сохранения
             initialTitleRef.current = title;
-            initialContentRef.current = content;
+            initialContentRef.current = savedPage.content;
+            setContent(savedPage.content);
             queryClient.invalidateQueries({ queryKey: ['knowledgePages'] });
         },
         onError: (err: Error) => {
@@ -138,10 +139,11 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         mutationFn: async ({ fileId, content }: { fileId: string; content: string }) => {
             return api.updateFileContent(fileId, content);
         },
-        onSuccess: () => {
+        onSuccess: (_savedFile, savedFile) => {
             setIsDirty(false);
             // Обновляем исходные значения после сохранения
-            initialContentRef.current = content;
+            initialContentRef.current = savedFile.content;
+            setContent(savedFile.content);
             queryClient.invalidateQueries({ queryKey: ['knowledgeFileContent', fileId] });
             queryClient.invalidateQueries({ queryKey: ['files'] });
         },
@@ -179,16 +181,17 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     }, [content]);
     
     // Сохранение
-    const save = useCallback(async () => {
+    const save = useCallback(async (contentOverride?: string) => {
         setError(null);
+        const contentToSave = contentOverride ?? content;
         
         if (itemType === 'file' && fileId) {
-            await saveFileMutation.mutateAsync({ fileId, content });
+            await saveFileMutation.mutateAsync({ fileId, content: contentToSave });
         } else if (itemType === 'page' && pageId) {
             await savePageMutation.mutateAsync({
                 id: pageId,
                 title,
-                content,
+                content: contentToSave,
             });
         }
     }, [itemType, fileId, pageId, title, content, saveFileMutation, savePageMutation]);

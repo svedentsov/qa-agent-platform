@@ -59,6 +59,7 @@ public class SignalQualityRuleEngine {
             case "lte_signal" -> evaluateLteSignal(rule, signal, signals, config);
             case "matches_model_pricing" -> evaluateModelPricing(rule, signal, signals, config);
             case "conditional_present" -> evaluateConditionalPresent(rule, signal, context, config);
+            case "equals", "must_equal" -> evaluateEquals(rule, signal, config);
             default -> Optional.empty();
         };
     }
@@ -148,6 +149,27 @@ public class SignalQualityRuleEngine {
                 actual,
                 expected,
                 rule.getSignalCode() + " must match model pricing"
+        );
+    }
+
+    private Optional<ViolationDraft> evaluateEquals(
+            AgentOpsSignalQualityRule rule,
+            RunInspectorResponse.SignalValueDto signal,
+            Map<String, Object> config
+    ) {
+        Object expected = firstPresent(config, "expected", "equals", "value");
+        if (!config.containsKey("expected") && !config.containsKey("equals") && !config.containsKey("value")) {
+            expected = Boolean.TRUE;
+        }
+        Object actual = signalValue(signal);
+        if (valueMatches(actual, expected)) {
+            return Optional.empty();
+        }
+        return violation(
+                rule,
+                actual,
+                expected,
+                rule.getSignalCode() + " must equal " + expected
         );
     }
 
@@ -252,6 +274,16 @@ public class SignalQualityRuleEngine {
 
     private boolean hasValue(RunInspectorResponse.SignalValueDto signal) {
         return signal != null && (signal.numericValue() != null || signal.value() != null);
+    }
+
+    private Object signalValue(RunInspectorResponse.SignalValueDto signal) {
+        if (signal == null) {
+            return null;
+        }
+        if (signal.value() != null) {
+            return signal.value();
+        }
+        return signal.numericValue();
     }
 
     private BigDecimal numericValue(RunInspectorResponse.SignalValueDto signal) {

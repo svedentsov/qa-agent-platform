@@ -82,7 +82,14 @@ public record TrendsDriftDashboardResponse(
             String deltaDirection,
             String severity,
             String sourceMetricCode,
-            String sourceType
+            String sourceType,
+            Integer currentSampleCount,
+            Integer baselineSampleCount,
+            BigDecimal currentStdDev,
+            BigDecimal baselineStdDev,
+            String severityReason,
+            String periodLabel,
+            String comparePeriodLabel
     ) {
     }
 
@@ -103,7 +110,11 @@ public record TrendsDriftDashboardResponse(
             String formattedValue,
             BigDecimal baselineValue,
             String formattedBaselineValue,
-            String severity
+            String severity,
+            Integer sampleCount,
+            BigDecimal delta,
+            String formattedDelta,
+            String deltaDirection
     ) {
     }
 
@@ -159,7 +170,14 @@ public record TrendsDriftDashboardResponse(
             String groupCode,
             String groupName,
             String sourceType,
-            OffsetDateTime lastSeenAt
+            OffsetDateTime lastSeenAt,
+            Integer currentSampleCount,
+            Integer baselineSampleCount,
+            BigDecimal currentStdDev,
+            BigDecimal baselineStdDev,
+            String severityReason,
+            String thresholdContext,
+            String tooltip
     ) {
     }
 
@@ -186,7 +204,13 @@ public record TrendsDriftDashboardResponse(
             long linkedRunCount,
             String anomalyType,
             List<UUID> relatedRunIds,
-            Map<String, String> drillDownParams
+            Map<String, String> drillDownParams,
+            String detectionModel,
+            BigDecimal confidenceDeltaPct,
+            String confidenceLabel,
+            String baselineWindowLabel,
+            String currentWindowLabel,
+            String severityReason
     ) {
     }
 
@@ -216,7 +240,35 @@ public record TrendsDriftDashboardResponse(
             List<VerdictDistributionDto> verdictDistribution,
             AlertStatusDto alertStatus,
             List<RecommendedActionDto> recommendedActions,
-            Map<String, String> drillDownParams
+            Map<String, String> drillDownParams,
+            String currentWindowLabel,
+            String baselineWindowLabel,
+            String comparePeriodLabel,
+            String severityReason,
+            String detectionModel,
+            BigDecimal confidenceDeltaPct,
+            List<RelatedLinkDto> relatedLinks,
+            List<RecentChangeDto> recentChanges
+    ) {
+    }
+
+    @Builder
+    public record RelatedLinkDto(
+            String code,
+            String title,
+            String type,
+            String path
+    ) {
+    }
+
+    @Builder
+    public record RecentChangeDto(
+            String entityType,
+            String entityName,
+            String action,
+            String actor,
+            OffsetDateTime changedAt,
+            Map<String, Object> details
     ) {
     }
 

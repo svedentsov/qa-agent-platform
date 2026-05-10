@@ -2,13 +2,13 @@ import React, { useState, FC, memo } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { darcula, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import toast from 'react-hot-toast';
-import { Copy, Check, FileCode2 } from 'lucide-react';
+import { Copy, Check, CodeXml, FileCode2 } from 'lucide-react';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { useThemeStore } from '../../../state/useThemeStore';
 import styles from './CodeBlock.module.css';
 
 const LANGUAGE_LABELS: Record<string, string> = {
-  bash: 'Bash/Shell',
+  bash: 'Bash',
   css: 'CSS',
   dockerfile: 'Dockerfile',
   go: 'Go',
@@ -19,11 +19,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
   json: 'JSON',
   kotlin: 'Kotlin',
   markdown: 'Markdown',
+  mermaid: 'Mermaid',
   md: 'Markdown',
   plaintext: 'Plain Text',
   py: 'Python',
   python: 'Python',
   rust: 'Rust',
+  sh: 'Bash',
+  shell: 'Bash',
   sql: 'SQL',
   text: 'Plain Text',
   ts: 'TypeScript',
@@ -55,6 +58,7 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
   const colorMode = useThemeStore(state => state.colorMode);
   const normalizedLanguage = normalizeLanguageId(language);
   const languageLabel = getLanguageLabel(normalizedLanguage);
+  const highlightedLanguage = ['bash', 'sh', 'shell'].includes(normalizedLanguage) ? 'text' : normalizedLanguage;
 
   const codeStyle = colorMode === 'dark' ? darcula : oneLight;
 
@@ -86,7 +90,7 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
     >
       <div className={styles.codeHeader}>
         <div className={styles.headerLeft}>
-          <span className={styles.codeGlyph} aria-hidden="true">&lt;&gt;</span>
+          <CodeXml className={styles.codeGlyph} size={14} aria-hidden="true" />
           {filePath && (
             <div className={styles.filePath} title={filePath}>
                 <FileCode2 size={14} />
@@ -107,7 +111,7 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
       </div>
       <SyntaxHighlighter
         style={codeStyle}
-        language={normalizedLanguage}
+        language={highlightedLanguage}
         PreTag="div"
         className={styles.syntaxHighlighter}
         codeTagProps={{ component: CodeTag } as any}

@@ -223,6 +223,8 @@
 
 .markdown-surface blockquote,
 .markdown-surface .editor-quote {
+    margin-left: 0;
+    margin-right: 0;
     padding: 0.5rem 0 0.5rem 1.5rem;
     color: var(--chatgpt-fg-default);
     background: transparent;

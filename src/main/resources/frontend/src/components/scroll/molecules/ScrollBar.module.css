@@ -1,8 +1,17 @@
 .scrollBar {
+  --scroll-thumb-color: rgba(120, 120, 130, 0.4);
   cursor: default;
   z-index: 10;
   display: flex;
   align-items: center;
+}
+
+.scrollBar:hover {
+  --scroll-thumb-color: rgba(92, 92, 102, 0.72);
+}
+
+.scrollBar:active {
+  --scroll-thumb-color: rgba(64, 64, 74, 0.88);
 }
 
 .scrollBarVertical {

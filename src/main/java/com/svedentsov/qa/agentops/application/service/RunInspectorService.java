@@ -50,6 +50,9 @@ public class RunInspectorService {
     private final MissingSignalService missingSignalService;
     private final RunImpactService runImpactService;
     private final RunInspectorRecommendationService recommendationService;
+    private final RunExtractedSignalRowService extractedSignalRowService;
+    private final RunSuspiciousValueService suspiciousValueService;
+    private final RunTriggeredCheckService triggeredCheckService;
     private final AgentOpsJsonService jsonService;
     private final SignalQualityCheckService signalQualityCheckService;
 
@@ -168,7 +171,13 @@ public class RunInspectorService {
                     List<RunInspectorResponse.ToolCallDto> toolCalls = runTraceEventService.getToolCalls(traceEvents);
                     List<RunInspectorResponse.MetricImpactDto> metricImpact = mapMetricImpact(metricResults, mappings);
                     List<RunInspectorResponse.EvidenceDto> evidence = mapEvidence(evidenceArtifacts);
+                    List<RunInspectorResponse.ExtractedSignalRowDto> extractedSignals =
+                            extractedSignalRowService.buildRows(signals, metricImpact, traceEvents);
                     List<RunInspectorResponse.RunAnomalyDto> anomalies = runAnomalyService.detect(signals, metricImpact, toolCalls);
+                    List<RunInspectorResponse.SuspiciousValueDto> suspiciousValues =
+                            suspiciousValueService.detect(signals, toolCalls);
+                    List<RunInspectorResponse.TriggeredCheckDto> triggeredChecks =
+                            triggeredCheckService.buildTriggeredChecks(scorecard, signalQualityCheck, metricImpact);
 
                     return missingSignalService.detectMissingSignals(signals, metricImpact)
                             .map(missingSignals -> {
@@ -184,8 +193,28 @@ public class RunInspectorService {
                                         missingSignals
                                 );
                                 List<RunInspectorResponse.RunRecommendationDto> recommendations =
-                                        recommendationService.buildRecommendations(anomalies, missingSignals);
-                                RunInspectorResponse.RunHeaderDto header = buildHeader(runId, run, scorecard, scoreImpact, confidenceImpact);
+                                        recommendationService.buildRecommendations(
+                                                anomalies,
+                                                missingSignals,
+                                                suspiciousValues,
+                                                triggeredChecks
+                                        );
+                                String operationalStatus = operationalStatus(run, signalQualityCheck, triggeredChecks);
+                                RunInspectorResponse.RunHeaderDto header = buildHeader(
+                                        runId,
+                                        run,
+                                        scorecard,
+                                        scoreImpact,
+                                        confidenceImpact,
+                                        operationalStatus
+                                );
+                                RunInspectorResponse.ScoreSummaryDto scoreSummary = buildScoreSummary(
+                                        scorecard,
+                                        metricImpact,
+                                        scoreImpact,
+                                        confidenceImpact,
+                                        operationalStatus
+                                );
                                 return RunInspectorResponse.builder()
                                         .runHeader(header)
                                         .tabs(buildTabs(rawSignals, derivedSignals, traceEvents, toolCalls, evidence, metricImpact))
@@ -195,8 +224,12 @@ public class RunInspectorService {
                                         .toolCalls(toolCalls)
                                         .evidence(evidence)
                                         .metricsImpact(metricImpact)
+                                        .extractedSignals(extractedSignals)
+                                        .scoreSummary(scoreSummary)
                                         .anomalies(anomalies)
+                                        .suspiciousValues(suspiciousValues)
                                         .missingSignals(missingSignals)
+                                        .triggeredChecks(triggeredChecks)
                                         .scoreImpact(scoreImpact)
                                         .confidenceImpact(confidenceImpact)
                                         .recommendations(recommendations)
@@ -219,7 +252,8 @@ public class RunInspectorService {
             Optional<AgentRunReadModel> run,
             Optional<AgentOpsScorecard> scorecard,
             RunInspectorResponse.ScoreImpactDto scoreImpact,
-            RunInspectorResponse.ConfidenceImpactDto confidenceImpact
+            RunInspectorResponse.ConfidenceImpactDto confidenceImpact,
+            String operationalStatus
     ) {
         AgentRunReadModel runModel = run.orElse(null);
         AgentOpsScorecard scorecardModel = scorecard.orElse(null);
@@ -255,8 +289,81 @@ public class RunInspectorService {
                 .adjustedScore(scoreImpact == null ? null : scoreImpact.adjustedScore())
                 .confidence(confidenceImpact == null ? null : confidenceImpact.finalConfidence())
                 .verdict(scorecard.map(AgentOpsScorecard::getVerdict).orElse(runtimeVerdict(runModel)))
+                .operationalStatus(operationalStatus)
                 .calculatedAt(scorecard.map(AgentOpsScorecard::getCalculatedAt).orElse(null))
                 .build();
+    }
+
+    private RunInspectorResponse.ScoreSummaryDto buildScoreSummary(
+            Optional<AgentOpsScorecard> scorecard,
+            List<RunInspectorResponse.MetricImpactDto> metricImpact,
+            RunInspectorResponse.ScoreImpactDto scoreImpact,
+            RunInspectorResponse.ConfidenceImpactDto confidenceImpact,
+            String operationalStatus
+    ) {
+        return RunInspectorResponse.ScoreSummaryDto.builder()
+                .totalScore(scorecard.map(AgentOpsScorecard::getTotalScore).map(this::scoreRatio).orElse(null))
+                .adjustedScore(scoreImpact == null ? null : scoreImpact.adjustedScore())
+                .confidence(confidenceImpact == null ? null : confidenceImpact.finalConfidence())
+                .verdict(scorecard.map(AgentOpsScorecard::getVerdict).orElse(null))
+                .operationalStatus(operationalStatus)
+                .groups(buildScoreGroups(scorecard, metricImpact))
+                .build();
+    }
+
+    private List<RunInspectorResponse.ScoreGroupDto> buildScoreGroups(
+            Optional<AgentOpsScorecard> scorecard,
+            List<RunInspectorResponse.MetricImpactDto> metricImpact
+    ) {
+        Map<String, BigDecimal> persistedGroupScores = scorecard
+                .map(AgentOpsScorecard::getGroupScores)
+                .map(this::safeBigDecimalMap)
+                .orElse(Map.of());
+        Map<String, MutableGroupScore> groups = new LinkedHashMap<>();
+        for (RunInspectorResponse.MetricImpactDto metric : metricImpact == null ? List.<RunInspectorResponse.MetricImpactDto>of() : metricImpact) {
+            String code = firstNonBlank(metric.groupCode(), "unknown");
+            MutableGroupScore group = groups.computeIfAbsent(normalize(code), ignored -> new MutableGroupScore(code, firstNonBlank(metric.groupName(), code)));
+            group.value = group.value.add(metric.contribution() == null ? BigDecimal.ZERO : metric.contribution());
+            group.maxValue = group.maxValue.add(metric.weightPercent() == null ? BigDecimal.ZERO : metric.weightPercent());
+        }
+        for (Map.Entry<String, BigDecimal> entry : persistedGroupScores.entrySet()) {
+            MutableGroupScore group = groups.computeIfAbsent(normalize(entry.getKey()), ignored -> new MutableGroupScore(entry.getKey(), entry.getKey()));
+            group.value = scoreRatio(entry.getValue());
+        }
+        return groups.values().stream()
+                .map(group -> {
+                    BigDecimal normalizedScore = group.maxValue.compareTo(BigDecimal.ZERO) > 0
+                            ? group.value.divide(group.maxValue, 6, RoundingMode.HALF_UP)
+                            : group.value;
+                    return RunInspectorResponse.ScoreGroupDto.builder()
+                            .code(group.code)
+                            .label(group.label)
+                            .value(scale(group.value))
+                            .maxValue(scale(group.maxValue))
+                            .normalizedScore(scale(normalizedScore))
+                            .contribution(scale(group.value))
+                            .build();
+                })
+                .toList();
+    }
+
+    private String operationalStatus(
+            Optional<AgentRunReadModel> run,
+            SignalQualityCheckResponse signalQualityCheck,
+            List<RunInspectorResponse.TriggeredCheckDto> triggeredChecks
+    ) {
+        if (signalQualityCheck != null && "blocked".equalsIgnoreCase(signalQualityCheck.metricCalculationStatus())) {
+            return "blocked";
+        }
+        boolean blockingViolation = triggeredCheckService.hasBlockingViolation(triggeredChecks);
+        String status = run.map(AgentRunReadModel::status).map(this::normalize).orElse("");
+        if (blockingViolation && (status.contains("success") || status.contains("completed") || status.contains("pass"))) {
+            return "success_with_violations";
+        }
+        if (blockingViolation) {
+            return "violations";
+        }
+        return run.map(AgentRunReadModel::status).orElse(null);
     }
 
     private String runtimeVerdict(AgentRunReadModel runModel) {
@@ -410,10 +517,10 @@ public class RunInspectorService {
         List<RunInspectorResponse.EvidenceDto> relatedEvidence = relatedEvidence(evidence, effectiveSignalCode, effectiveMetricCode);
         List<String> notes = new ArrayList<>();
         if (selectedSignal == null && selectedSignalCode != null && !selectedSignalCode.isBlank()) {
-            notes.add("Selected signal was not found for this run.");
+            notes.add("Выбранный сигнал не найден для этого запуска.");
         }
         if (selectedMetric == null && selectedMetricCode != null && !selectedMetricCode.isBlank()) {
-            notes.add("Selected metric was not found for this run.");
+            notes.add("Выбранная метрика не найдена для этого запуска.");
         }
         return RunInspectorResponse.SelectedContextDto.builder()
                 .selectedSignalCode(effectiveSignalCode)
@@ -494,6 +601,18 @@ public class RunInspectorService {
         }
     }
 
+    private Map<String, BigDecimal> safeBigDecimalMap(io.r2dbc.postgresql.codec.Json json) {
+        Map<String, Object> raw = safeMap(json);
+        Map<String, BigDecimal> result = new LinkedHashMap<>();
+        raw.forEach((key, value) -> {
+            BigDecimal number = number(value);
+            if (key != null && number != null) {
+                result.put(key, number);
+            }
+        });
+        return result;
+    }
+
     private String firstText(
             Map<String, Object> values,
             String key1,
@@ -549,7 +668,40 @@ public class RunInspectorService {
         return scoreRatio(value);
     }
 
+    private BigDecimal number(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(value.toString().replace(",", "").trim());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private BigDecimal scale(BigDecimal value) {
+        return value == null ? null : value.setScale(6, RoundingMode.HALF_UP);
+    }
+
     private String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static final class MutableGroupScore {
+        private final String code;
+        private final String label;
+        private BigDecimal value = BigDecimal.ZERO;
+        private BigDecimal maxValue = BigDecimal.ZERO;
+
+        private MutableGroupScore(String code, String label) {
+            this.code = code;
+            this.label = label;
+        }
     }
 }

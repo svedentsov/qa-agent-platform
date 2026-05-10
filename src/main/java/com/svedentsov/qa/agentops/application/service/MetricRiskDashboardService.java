@@ -343,10 +343,7 @@ public class MetricRiskDashboardService {
                 filteredBaselineRelatedRows
         );
         MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation = buildTokenCorrelation(metric, safeCurrent);
-        List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(
-                recommendedActions,
-                generatedRecommendedActions(metric, currentValue, anomalies, agentBreakdown, modelBreakdown, tokenCorrelation)
-        );
+        List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(recommendedActions);
         MetricRiskDashboardResponse.AnalysisPanelDto analysisPanel = buildAnalysisPanel(
                 metric,
                 anomalies,
@@ -954,81 +951,13 @@ public class MetricRiskDashboardService {
     }
 
     private List<MetricRiskDashboardResponse.RecommendedActionDto> recommendedActions(
-            List<MetricRiskDashboardResponse.RecommendedActionDto> storedActions,
-            List<MetricRiskDashboardResponse.RecommendedActionDto> generatedActions
+            List<MetricRiskDashboardResponse.RecommendedActionDto> storedActions
     ) {
         Map<String, MetricRiskDashboardResponse.RecommendedActionDto> unique = new LinkedHashMap<>();
         for (MetricRiskDashboardResponse.RecommendedActionDto action : storedActions == null ? List.<MetricRiskDashboardResponse.RecommendedActionDto>of() : storedActions) {
             unique.put(recommendationKey(action), action);
         }
-        for (MetricRiskDashboardResponse.RecommendedActionDto action : generatedActions == null ? List.<MetricRiskDashboardResponse.RecommendedActionDto>of() : generatedActions) {
-            unique.putIfAbsent(recommendationKey(action), action);
-        }
         return new ArrayList<>(unique.values());
-    }
-
-    private List<MetricRiskDashboardResponse.RecommendedActionDto> generatedRecommendedActions(
-            AgentOpsMetricDefinition metric,
-            BigDecimal currentValue,
-            List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies,
-            List<MetricRiskDashboardResponse.BreakdownRowDto> agentBreakdown,
-            List<MetricRiskDashboardResponse.BreakdownRowDto> modelBreakdown,
-            MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation
-    ) {
-        if (!isLatencyMetric(metric) || currentValue == null || (!isWarning(metric, currentValue) && !isFail(metric, currentValue))) {
-            return List.of();
-        }
-        List<MetricRiskDashboardResponse.RecommendedActionDto> actions = new ArrayList<>();
-        Optional<MetricRiskDashboardResponse.BreakdownRowDto> hottestAgent = firstProblemBreakdown(agentBreakdown);
-        Optional<MetricRiskDashboardResponse.BreakdownRowDto> hottestModel = firstProblemBreakdown(modelBreakdown);
-        hottestAgent.ifPresent(row -> actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
-                .code("check_agent_changes_" + normalizedSegment(row.name()))
-                .title("Проверить последние изменения агента " + row.name())
-                .description("Сравните версию агента, промпт, контекст и входные данные для запусков с максимальной p95-задержкой.")
-                .priority(isFail(metric, row.currentValue()) ? "high" : "medium")
-                .metricCode(metric.getCode())
-                .segmentType("agent")
-                .segmentName(row.name())
-                .sourceAnomalyCode(anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().code())
-                .expectedImpact(Map.of("latency_reduction", "Снижение хвоста p95 после оптимизации контекста"))
-                .build()));
-        hottestModel.ifPresent(row -> actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
-                .code("review_model_limits_" + normalizedSegment(row.name()))
-                .title("Проверить квоты и задержку модели " + row.name())
-                .description("Проверьте задержку провайдера, лимиты и долю длинных запросов для модели с наибольшим вкладом в p95.")
-                .priority(isFail(metric, row.currentValue()) ? "high" : "medium")
-                .metricCode(metric.getCode())
-                .segmentType("model")
-                .segmentName(row.name())
-                .sourceAnomalyCode(anomalies == null || anomalies.isEmpty() ? null : anomalies.getFirst().code())
-                .expectedImpact(Map.of("latency_reduction", "Снижение критического хвоста запусков"))
-                .build()));
-        if (tokenCorrelation != null && tokenCorrelation.coefficient() != null
-                && tokenCorrelation.coefficient().compareTo(new BigDecimal("0.45")) >= 0) {
-            actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
-                    .code("optimize_prompt_context_tokens")
-                    .title("Оптимизировать промпт и объем контекста")
-                    .description("Корреляция токенов и задержки заметная; проверьте размер входных данных, контекст извлечения и кеширование результатов.")
-                    .priority("medium")
-                    .metricCode(metric.getCode())
-                    .segmentType("token_correlation")
-                    .segmentName("total_tokens")
-                    .expectedImpact(Map.of("token_reduction", "Меньше входных токенов и ниже задержка на длинных запросах"))
-                    .build());
-        }
-        if (actions.isEmpty()) {
-            actions.add(MetricRiskDashboardResponse.RecommendedActionDto.builder()
-                    .code("inspect_slowest_traces")
-                    .title("Открыть самые медленные трейсы")
-                    .description("Проверьте инспектор запусков для критического диапазона и найдите этап, который формирует хвост задержки.")
-                    .priority("medium")
-                    .metricCode(metric.getCode())
-                    .segmentType("bucket")
-                    .segmentName("critical_tail")
-                    .expectedImpact(Map.of("evidence", "Локализация узкого места"))
-                    .build());
-        }
-        return actions;
     }
 
     private Optional<MetricRiskDashboardResponse.BreakdownRowDto> firstProblemBreakdown(

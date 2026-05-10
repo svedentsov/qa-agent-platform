@@ -95,6 +95,9 @@ class RunInspectorServiceTest {
                 missingSignalService,
                 new RunImpactService(),
                 new RunInspectorRecommendationService(),
+                new RunExtractedSignalRowService(),
+                new RunSuspiciousValueService(),
+                new RunTriggeredCheckService(jsonService),
                 jsonService,
                 signalQualityCheckService
         );
@@ -203,6 +206,8 @@ class RunInspectorServiceTest {
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
         assertTrue(response.derivedSignals().stream().anyMatch(signal -> "responsiveness_score".equals(signal.code())));
         assertEquals(1, response.metricsImpact().size());
+        assertTrue(response.extractedSignals().stream().anyMatch(signal -> "response_time".equals(signal.signalCode())));
+        assertNotNull(response.scoreSummary());
         assertTrue(response.anomalies().stream().anyMatch(anomaly -> "metric_responsiveness_risk".equals(anomaly.code())));
         assertTrue(response.missingSignals().stream().anyMatch(signal -> "user_satisfaction".equals(signal.signalCode())));
         assertEquals("response_time", response.selectedContext().selectedSignalCode());
@@ -261,6 +266,9 @@ class RunInspectorServiceTest {
         assertEquals("test-detail", response.runHeader().agentName());
         assertEquals("pass", response.runHeader().verdict());
         assertEquals("detail-generation", response.runHeader().scenario());
+        assertNotNull(response.scoreSummary());
+        assertTrue(response.extractedSignals().stream().anyMatch(signal -> "prompt".equals(signal.signalCode())));
+        assertTrue(response.extractedSignals().stream().anyMatch(signal -> "response".equals(signal.signalCode())));
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "resolution_status".equals(signal.code())));
         assertTrue(response.traceEvents().isEmpty());

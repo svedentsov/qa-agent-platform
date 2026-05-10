@@ -6,3 +6,4 @@ export {
   MarkdownSurface,
   getMarkdownSurfaceClassName,
 } from './MarkdownSurface';
+export { MermaidDiagram } from './MermaidDiagram';

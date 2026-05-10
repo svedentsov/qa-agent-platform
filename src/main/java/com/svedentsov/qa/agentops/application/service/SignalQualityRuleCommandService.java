@@ -28,7 +28,9 @@ public class SignalQualityRuleCommandService {
             "gte",
             "lte_signal",
             "matches_model_pricing",
-            "conditional_present"
+            "conditional_present",
+            "equals",
+            "must_equal"
     );
     private static final Set<String> SEVERITIES = Set.of("critical", "medium", "low");
     private static final Set<String> ACTIONS = Set.of("block_metric_calculation", "reduce_confidence");
