@@ -17,6 +17,8 @@ public record EvaluationModelGroupRulesBulkUpdateRequest(
         BigDecimal impactWeightFactor,
         Boolean normalizationEnabled,
         String normalizationOverride,
+        String hardGateAction,
+        String severity,
         BigDecimal weightPercent,
         String updatedBy
 ) {

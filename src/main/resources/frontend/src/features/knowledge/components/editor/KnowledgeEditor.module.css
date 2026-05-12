@@ -147,14 +147,13 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: #ffffff;
-    border: 1px solid #ececf1;
-    border-top: none;
-    border-radius: 0 0 12px 12px;
+    background: hsl(var(--background));
+    border: 0;
+    border-radius: 0;
     min-height: 0;
     overflow: hidden;
     height: 100%;
-    margin: 0 16px 16px;
+    margin: 0;
 }
 
 .editorInner {
@@ -162,7 +161,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: #ffffff;
+    background: hsl(var(--background));
     overflow-x: hidden;
     overflow-y: auto;
     min-height: 0;
@@ -181,7 +180,7 @@
     font-size: 16px;
     line-height: 1.625;
     color: #0d0d0d;
-    background: #ffffff;
+    background: transparent;
     position: relative;
     overflow-wrap: break-word;
     letter-spacing: 0;
@@ -234,6 +233,8 @@
     }
 
     .contentEditable {
+        width: 100%;
+        max-width: none;
         padding: 20px 16px 64px;
     }
 
@@ -273,10 +274,6 @@
 :global(:root[data-color-mode="dark"]) .markdownTextarea,
 :global(:root[data-color-mode="dark"]) .rawMarkdownTextarea {
     color: #ececec;
-}
-
-:global(:root[data-color-mode="dark"]) .editorContainer {
-    border-color: #3a3a3a;
 }
 
 :global(:root[data-color-mode="dark"]) .contentEditable {

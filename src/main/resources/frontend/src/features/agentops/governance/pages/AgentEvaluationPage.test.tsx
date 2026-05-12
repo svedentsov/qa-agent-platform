@@ -247,7 +247,7 @@ describe('Пользовательские сценарии страницы м�
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('language');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('temperature');
-      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
+      expect(mutateAsync.mock.calls[0][0]).toEqual(expect.objectContaining({ createdBy: expect.any(String) }));
     });
   });
 
@@ -292,7 +292,7 @@ describe('Пользовательские сценарии страницы м�
       );
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('agentName');
       expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('modelName');
-      expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('createdBy');
+      expect(mutateAsync.mock.calls[0][0]).toEqual(expect.objectContaining({ createdBy: expect.any(String) }));
     });
   });
 });

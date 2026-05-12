@@ -8,7 +8,6 @@ import com.svedentsov.qa.agentops.application.mapper.ScoringSimulationResponseMa
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
-import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.runinspector.entity.AgentOpsRunSignalValue;
@@ -62,6 +61,7 @@ public class WhatIfSimulationService {
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final ScoringSettingsResolver scoringSettingsResolver;
     private final SignalValueDerivationService derivationService;
+    private final SourceDataCollectionService sourceDataCollectionService;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
     private final AgentOpsActorResolver actorResolver;
@@ -272,7 +272,7 @@ public class WhatIfSimulationService {
                 ? List.of()
                 : scoring.hardGateResults().stream()
                 .filter(gate -> !gate.passed())
-                .filter(gate -> isBlockingGate(gate.gateMode()))
+                .filter(this::isBlockingGate)
                 .map(gate -> gate.metricCode() == null ? gate.groupCode() : gate.metricCode())
                 .filter(code -> code != null && !code.isBlank())
                 .toList();
@@ -590,6 +590,12 @@ public class WhatIfSimulationService {
         return "blocking".equalsIgnoreCase(gateMode(gateMode));
     }
 
+    private boolean isBlockingGate(ScoringSimulationResponse.HardGateResultDto gate) {
+        return gate != null
+                && isBlockingGate(gate.gateMode())
+                && !"fail".equalsIgnoreCase(gateAction(gate.hardGateAction(), gate.gateMode()));
+    }
+
     private boolean isConditionalGate(String gateMode) {
         return "conditional".equalsIgnoreCase(gateMode(gateMode));
     }
@@ -603,6 +609,23 @@ public class WhatIfSimulationService {
             return normalized;
         }
         return "blocking";
+    }
+
+    private String gateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalized = action.trim().toLowerCase(Locale.ROOT);
+            if ("review".equals(normalized) || "escalate".equals(normalized) || "fail".equals(normalized) || "block".equals(normalized)) {
+                return normalized;
+            }
+        }
+        String mode = gateMode(gateMode);
+        if ("conditional".equals(mode)) {
+            return "review";
+        }
+        if ("warning".equals(mode)) {
+            return "escalate";
+        }
+        return "block";
     }
 
     private BigDecimal expectedDelta(List<WhatIfSimulationResponse.SensitivityDto> sensitivity, String signalCode) {
@@ -674,7 +697,7 @@ public class WhatIfSimulationService {
         }
         Mono<AgentOpsScorecard> scorecardMono = scorecardRepository.findLatestByRunId(request.runId());
         Mono<Map<String, BigDecimal>> readModelSignalsMono = runReadModelRepository.findRunById(request.runId(), request.projectId())
-                .map(this::signalsFromRunReadModel)
+                .flatMap(sourceDataCollectionService::collectNumericSignalValues)
                 .defaultIfEmpty(Map.of());
         Mono<Map<String, BigDecimal>> signalsMono = runSignalValueRepository.findByRunIdOrderByObservedAtAsc(request.runId())
                 .filter(signal -> signal.getSignalCode() != null && signal.getNumericValue() != null)
@@ -704,30 +727,6 @@ public class WhatIfSimulationService {
         return result;
     }
 
-    private Map<String, BigDecimal> signalsFromRunReadModel(AgentRunReadModel run) {
-        Map<String, BigDecimal> signals = new LinkedHashMap<>();
-        if (run == null) {
-            return signals;
-        }
-        putValue(signals, "latency_ms", number(run.durationMs()));
-        putValue(signals, "prompt_tokens", number(run.inputTokens()));
-        putValue(signals, "completion_tokens", number(run.outputTokens()));
-        putValue(signals, "total_tokens", number(run.totalTokens()));
-        putValue(signals, "retry_count", number(run.retryCount()));
-        Map<String, Object> merged = new LinkedHashMap<>(jsonService.toMap(run.inputPayload()));
-        merged.putAll(jsonService.toMap(run.outputResult()));
-        List.of(
-                "tool_error_count",
-                "unsupported_claim_count",
-                "citation_count",
-                "requirement_link_count",
-                "policy_violation_flag",
-                "baseline_diff_score",
-                "rerun_variance"
-        ).forEach(code -> putValue(signals, code, number(firstPayloadValue(merged, code))));
-        return signals;
-    }
-
     private Map<String, BigDecimal> metricValuesFromMetricResults(List<AgentOpsMetricResult> results, AgentOpsScorecard scorecard) {
         Map<String, BigDecimal> values = new LinkedHashMap<>();
         if (results != null) {
@@ -750,52 +749,6 @@ public class WhatIfSimulationService {
         }
         target.put(key, value);
         target.putIfAbsent(normalize(key), value);
-    }
-
-    private Object firstPayloadValue(Map<String, Object> payload, String signalCode) {
-        if (payload == null || signalCode == null) {
-            return null;
-        }
-        Object direct = payload.get(signalCode);
-        if (direct != null) {
-            return direct;
-        }
-        return payload.get(snakeToCamel(signalCode));
-    }
-
-    private BigDecimal number(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof BigDecimal decimal) {
-            return decimal;
-        }
-        if (value instanceof Number number) {
-            return BigDecimal.valueOf(number.doubleValue());
-        }
-        try {
-            return new BigDecimal(value.toString().replace(",", "").trim());
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private String snakeToCamel(String value) {
-        if (value == null) {
-            return "";
-        }
-        String[] parts = value.toLowerCase(Locale.ROOT).split("[_-]+");
-        if (parts.length == 0) {
-            return value;
-        }
-        StringBuilder builder = new StringBuilder(parts[0]);
-        for (int i = 1; i < parts.length; i++) {
-            if (!parts[i].isBlank()) {
-                builder.append(parts[i].substring(0, 1).toUpperCase(Locale.ROOT));
-                builder.append(parts[i].substring(1));
-            }
-        }
-        return builder.toString();
     }
 
     private Map<String, BigDecimal> withoutNullValues(Map<String, BigDecimal> values) {

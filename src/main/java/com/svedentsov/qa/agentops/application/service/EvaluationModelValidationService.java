@@ -111,6 +111,7 @@ public class EvaluationModelValidationService {
             if (rule.isHardGate() && rule.getFailThreshold() == null) {
                 errors.add("Для жесткого правила метрики " + rule.getMetricId() + " должен быть задан критический порог");
             }
+            validateHardGateMetadata("метрики " + rule.getMetricId(), rule.getHardGateAction(), rule.getSeverity(), errors);
             if (rule.getWeightPercent() == null || rule.getWeightPercent().compareTo(BigDecimal.ZERO) < 0) {
                 errors.add("У метрики " + rule.getMetricId() + " некорректный вес");
             }
@@ -161,6 +162,7 @@ public class EvaluationModelValidationService {
             if (group.isHardGate() && group.getFailThreshold() == null) {
                 errors.add("Для жесткого правила группы " + group.getGroupId() + " должен быть задан критический порог");
             }
+            validateHardGateMetadata("группы " + group.getGroupId(), group.getHardGateAction(), group.getSeverity(), errors);
             if (group.getWeightPercent() == null || group.getWeightPercent().compareTo(BigDecimal.ZERO) < 0) {
                 errors.add("У группы " + group.getGroupId() + " некорректный вес");
             }
@@ -234,6 +236,23 @@ public class EvaluationModelValidationService {
                     && !(target.compareTo(warn) < 0 && warn.compareTo(fail) < 0)) {
                 errors.add("Пороги метрики " + metric.getCode() + " должны соблюдать порядок: цель < предупреждение < критический");
             }
+        }
+    }
+
+    private void validateHardGateMetadata(String entity, String action, String severity, List<String> errors) {
+        String normalizedAction = action == null ? "" : action.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!("block".equals(normalizedAction)
+                || "review".equals(normalizedAction)
+                || "fail".equals(normalizedAction)
+                || "escalate".equals(normalizedAction))) {
+            errors.add("У " + entity + " неподдерживаемое действие hard gate: " + action);
+        }
+        String normalizedSeverity = severity == null ? "" : severity.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!("critical".equals(normalizedSeverity)
+                || "high".equals(normalizedSeverity)
+                || "medium".equals(normalizedSeverity)
+                || "low".equals(normalizedSeverity))) {
+            errors.add("У " + entity + " неподдерживаемая критичность hard gate: " + severity);
         }
     }
 

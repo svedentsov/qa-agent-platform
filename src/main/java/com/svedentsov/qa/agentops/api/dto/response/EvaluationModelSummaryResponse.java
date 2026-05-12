@@ -12,9 +12,22 @@ public record EvaluationModelSummaryResponse(
         String name,
         String description,
         String status,
+        String applicabilityScope,
+        String responseLanguage,
+        String profileKind,
+        String profileCode,
+        String domainCode,
+        UUID inheritsFromModelId,
+        boolean baseProfile,
+        boolean starred,
+        int overrideCount,
+        int conflictCount,
         UUID draftVersionId,
         UUID publishedVersionId,
+        String createdBy,
+        String lastChangedBy,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        OffsetDateTime archivedAt
 ) {
 }

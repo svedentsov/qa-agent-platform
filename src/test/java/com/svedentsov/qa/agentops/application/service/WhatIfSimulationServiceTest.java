@@ -71,6 +71,9 @@ class WhatIfSimulationServiceTest {
     private SignalValueDerivationService derivationService;
 
     @Mock
+    private SourceDataCollectionService sourceDataCollectionService;
+
+    @Mock
     private AgentOpsAuditService auditService;
 
     private WhatIfSimulationService service;
@@ -91,6 +94,7 @@ class WhatIfSimulationServiceTest {
                 new ScoreVerdictThresholdService(jsonService, BigDecimal.valueOf(70), BigDecimal.valueOf(50), BigDecimal.valueOf(30)),
                 new ScoringSettingsResolver(jsonService),
                 derivationService,
+                sourceDataCollectionService,
                 jsonService,
                 auditService,
                 new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test"))

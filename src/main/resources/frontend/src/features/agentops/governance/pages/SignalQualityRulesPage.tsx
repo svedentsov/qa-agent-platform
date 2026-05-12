@@ -176,7 +176,7 @@ const buildPayload = (form: RuleFormState): SignalQualityRulePayload => {
   try {
     conditionConfig = JSON.parse(form.conditionConfig || '{}') as Record<string, unknown>;
   } catch {
-    throw new Error('Condition config должен быть валидным JSON');
+    throw new Error('Конфигурация условия должна быть валидным JSON');
   }
   return {
     code: form.code.trim(),
@@ -255,7 +255,7 @@ export const SignalQualityRulesPage: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-quality-history'] });
     },
     onError: (error) => {
-      const message = error instanceof Error ? error.message : 'Failed to save rule';
+      const message = error instanceof Error ? error.message : 'Не удалось сохранить правило';
       setFormError(message);
       toast.error(message);
     },
@@ -314,7 +314,7 @@ export const SignalQualityRulesPage: React.FC = () => {
     try {
       payload = buildPayload(form);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Rule form is invalid';
+      const message = error instanceof Error ? error.message : 'Форма правила невалидна';
       setFormError(message);
       toast.error(message);
       return;
@@ -900,7 +900,7 @@ const RuleModal: React.FC<RuleModalProps> = ({ mode, form, groups, isSaving, err
           />
         </label>
         <label className={styles.formWide}>
-          Condition config JSON
+          JSON конфигурации условия
           <textarea
             className={styles.input}
             rows={5}

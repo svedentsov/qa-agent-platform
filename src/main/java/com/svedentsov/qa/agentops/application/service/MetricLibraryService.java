@@ -130,8 +130,9 @@ public class MetricLibraryService {
                     return modelRepository.save(model)
                             .flatMap(savedModel -> {
                                 ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
-                                AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
+                AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
                                         .modelId(savedModel.getId())
+                                        .sourceVersionId(sourceVersionId)
                                         .version(template.getVersion())
                                         .status(request.publish() ? "published" : "draft")
                                         .formula(defaultScoringFormula)
@@ -196,6 +197,9 @@ public class MetricLibraryService {
                 .normalizationEnabled(source.isNormalizationEnabled())
                 .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
+                .gateMode(source.getGateMode())
+                .hardGateAction(source.getHardGateAction())
+                .severity(source.getSeverity())
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
                 .build();
@@ -224,10 +228,15 @@ public class MetricLibraryService {
                 .name(model.getName())
                 .description(model.getDescription())
                 .status(model.getStatus())
+                .applicabilityScope(model.getApplicabilityScope())
+                .responseLanguage(model.getResponseLanguage())
+                .profileKind(model.getProfileKind())
+                .starred(model.isStarred())
                 .draftVersionId(model.getDraftVersionId())
                 .publishedVersionId(model.getPublishedVersionId())
                 .createdAt(model.getCreatedAt())
                 .updatedAt(model.getUpdatedAt())
+                .archivedAt(model.getArchivedAt())
                 .build();
     }
 

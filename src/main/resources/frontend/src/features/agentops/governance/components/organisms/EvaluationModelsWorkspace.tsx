@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   ChevronRight,
   FlaskConical,
+  GitCompareArrows,
   Plus,
+  RefreshCw,
   RotateCcw,
   Rocket,
   Save,
@@ -19,11 +21,13 @@ import {
   EvaluationModelSummaryResponse,
   EvaluationModelHistoryResponse,
   EvaluationModelValidationResponse,
+  EvaluationModelVersionCompareResponse,
   EvaluationModelVersionParametersDraft,
   EvaluationModelVersionResponse,
   MetricDefinitionResponse,
   MetricGroupRuleRequest,
   MetricRuleRequest,
+  PolicyPreviewResponse,
   RawSignalSummaryDto,
   ScoringSimulationResponse,
   WhatIfSimulationResponse,
@@ -43,6 +47,9 @@ interface EvaluationModelsWorkspaceProps {
   selectedModel?: EvaluationModelSummaryResponse | null;
   selectedVersion?: EvaluationModelVersionResponse | null;
   validation?: EvaluationModelValidationResponse | null;
+  policyPreview?: PolicyPreviewResponse | null;
+  versionCompare?: EvaluationModelVersionCompareResponse | null;
+  isPolicyPreviewLoading?: boolean;
   simulation?: ScoringSimulationResponse | null;
   whatIfSimulation?: WhatIfSimulationResponse | null;
   whatIfSignalCatalog?: RawSignalSummaryDto[];
@@ -52,6 +59,7 @@ interface EvaluationModelsWorkspaceProps {
   errorMessage?: string | null;
   isMutating?: boolean;
   onSelectModel: (modelId: string) => void;
+  onToggleModelStarred?: (model: EvaluationModelSummaryResponse) => void;
   onSelectVersion: (versionId: string) => void;
   onRuleChange: (index: number, patch: Partial<MetricRuleRequest>) => void;
   onGroupRuleChange?: (index: number, patch: Partial<MetricGroupRuleRequest>) => void;
@@ -72,6 +80,10 @@ interface EvaluationModelsWorkspaceProps {
   onSaveRules: () => void;
   onValidate: () => void;
   onPublish: () => void;
+  onRebalanceWeights?: () => void;
+  onCompareVersions?: () => void;
+  onRevertDraft?: () => void;
+  onRefreshPolicyPreview?: () => void;
   onSimulate: () => void;
   onRunWhatIf?: () => void;
   onBulkRuleUpdate?: (
@@ -138,6 +150,18 @@ const IMPACT_MODE_OPTIONS = [
   { value: 'PARTIAL', label: 'Частичное' },
   { value: 'OBSERVABILITY_ONLY', label: 'Только наблюдение' },
 ];
+const HARD_GATE_ACTION_OPTIONS = [
+  { value: 'block', label: 'Блокировать' },
+  { value: 'review', label: 'Ручная проверка' },
+  { value: 'fail', label: 'Провалить' },
+  { value: 'escalate', label: 'Эскалировать' },
+];
+const SEVERITY_OPTIONS = [
+  { value: 'critical', label: 'Критическая' },
+  { value: 'high', label: 'Высокая' },
+  { value: 'medium', label: 'Средняя' },
+  { value: 'low', label: 'Низкая' },
+];
 const MISSING_DATA_POLICY_LABELS: Record<string, string> = {
   zero_score: 'Нет данных = 0',
   exclude_and_reweight: 'Исключить и перераспределить веса',
@@ -168,6 +192,14 @@ const STATUS_LABELS: Record<string, string> = {
   blocked: 'Заблокировано',
   no_data: 'Нет данных',
 };
+const FORECAST_LABELS: Record<string, string> = {
+  excellent: 'Отлично',
+  good: 'Хорошо',
+  review: 'Требует внимания',
+  risk: 'Риск',
+  no_data: 'Нет данных',
+};
+const POLICY_GAUGE_DANGER_BAND_PERCENT = 20;
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   create: 'Создание модели',
   create_version: 'Создание версии',
@@ -214,6 +246,10 @@ const WHAT_IF_BASELINE_STATUS_LABELS: Record<string, string> = {
 const MODEL_NAME_LABELS: Record<string, string> = {
   'Prod · Customer Support': 'Прод · Поддержка клиентов',
   'Prod · Customer Support v2': 'Прод · Поддержка клиентов v2',
+  'Corporate standard v2.3': 'Корпоративный стандарт v2.3',
+  'Financial consulting v1.8': 'Финансовый консалтинг v1.8',
+  'Support template v1.0': 'Шаблон поддержки v1.0',
+  'Corporate policy': 'Корпоративная политика',
 };
 const PRIORITY_LABELS: Record<string, string> = {
   critical: 'Критично',
@@ -275,6 +311,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   selectedModel,
   selectedVersion,
   validation,
+  policyPreview,
+  versionCompare,
+  isPolicyPreviewLoading = false,
   simulation,
   whatIfSimulation,
   whatIfSignalCatalog = [],
@@ -284,6 +323,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   errorMessage,
   isMutating = false,
   onSelectModel,
+  onToggleModelStarred = () => undefined,
   onSelectVersion,
   onRuleChange,
   onGroupRuleChange = () => undefined,
@@ -304,6 +344,10 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   onSaveRules,
   onValidate,
   onPublish,
+  onRebalanceWeights = () => undefined,
+  onCompareVersions = () => undefined,
+  onRevertDraft = () => undefined,
+  onRefreshPolicyPreview = () => undefined,
   onSimulate,
   onRunWhatIf = () => undefined,
   onBulkRuleUpdate = () => undefined,
@@ -327,6 +371,8 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   canRunWhatIf = false,
 }) => {
   const [activeTab, setActiveTab] = useState<ModelTab>('metrics');
+  const [policySearch, setPolicySearch] = useState('');
+  const [profileFilter, setProfileFilter] = useState<'profile' | 'template'>('profile');
   const [metricSearch, setMetricSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
   const [groupToAddId, setGroupToAddId] = useState('');
@@ -517,6 +563,20 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
         .some((value) => String(value).toLowerCase().includes(normalizedSearch));
     });
 
+  const normalizedPolicySearch = policySearch.trim().toLowerCase();
+  const filteredPolicyModels = models
+    .filter((model) => (profileFilter === 'template' ? model.profileKind === 'template' : model.profileKind !== 'template'))
+    .filter((model) => {
+      if (!normalizedPolicySearch) {
+        return true;
+      }
+      return [model.name, model.description, model.status, model.applicabilityScope, model.responseLanguage]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(normalizedPolicySearch));
+    });
+  const activePolicyModels = filteredPolicyModels.filter((model) => !model.archivedAt);
+  const archivedPolicyModels = filteredPolicyModels.filter((model) => model.archivedAt);
+
   const handleGroupRowClick = (event: React.MouseEvent<HTMLTableRowElement>, groupId: string) => {
     const target = event.target as HTMLElement;
     if (target.closest('button, input, select, textarea, label, a')) {
@@ -683,6 +743,27 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
       : `Взвешенная сумма по ${rules.filter((rule) => rule.included).length} включенным метрикам. Серверная часть возвращает балл 0..100, интерфейс показывает долю от 100.`;
   const simulationScore = simulation?.totalScoreRatio ?? (simulation?.totalScore == null ? latestSimulation?.totalScoreRatio : simulation.totalScore / 100);
   const simulationVerdict = simulation?.verdict ?? latestSimulation?.verdict ?? latestSimulation?.status ?? null;
+  const forecastScore = policyPreview?.forecastScore ?? null;
+  const forecastPercent = forecastScore == null ? 0 : Math.max(0, Math.min(100, forecastScore));
+  const policyGaugeDangerPercent = Math.min(forecastPercent, POLICY_GAUGE_DANGER_BAND_PERCENT);
+  const forecastTone = policyPreview?.forecastLabel ?? 'no_data';
+  const forecastLabel = FORECAST_LABELS[forecastTone] ?? forecastTone ?? 'Нет данных';
+  const forecastToneClass = forecastTone === 'excellent' || forecastTone === 'good'
+    ? styles.policyForecastMetaPositive
+    : forecastTone === 'review'
+      ? styles.policyForecastMetaWarning
+      : forecastTone === 'risk'
+        ? styles.policyForecastMetaDanger
+        : styles.policyForecastMetaNeutral;
+  const scoreRangeText = policyPreview?.scoreRange?.min != null && policyPreview.scoreRange.max != null
+    ? `${formatScore(policyPreview.scoreRange.min, 0)} - ${formatScore(policyPreview.scoreRange.max, 0)}`
+    : '-';
+  const impactRows = [
+    { label: 'Общий балл', value: policyPreview?.impact?.scoreDelta, suffix: '' },
+    { label: 'Проходной порог', value: policyPreview?.impact?.passThresholdDelta, suffix: '' },
+    { label: 'Доля проходов', value: policyPreview?.impact?.passRateDelta, suffix: '%' },
+  ];
+  const histogramMax = Math.max(1, ...(policyPreview?.histogram ?? []).map((bucket) => bucket.count));
   const whatIfEditableSignals = whatIfSimulation?.signals?.filter((signal) => signal.editable) ?? [];
   const whatIfCatalogRows = [...whatIfSignalCatalog]
     .filter((signal) => signal.code && (signal.signalType ?? 'raw').toLowerCase() === 'raw')
@@ -764,11 +845,11 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
   const canEditParameters = canEditRules;
 
   if (isLoading && models.length === 0) {
-    return <div className={styles.loadingState}>Загружаем модели оценки...</div>;
+    return <div className={styles.loadingState}>Загружаем политики...</div>;
   }
 
   if (errorMessage) {
-    return <div className={styles.errorState}>Не удалось загрузить модели оценки: {errorMessage}</div>;
+    return <div className={styles.errorState}>Не удалось загрузить политики: {errorMessage}</div>;
   }
 
   return (
@@ -776,9 +857,9 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
       <section className={styles.modelConfigHeader}>
         <div className={styles.modelConfigTitleBlock}>
           <div className={styles.breadcrumbs} aria-label="Навигация">
-            <span>Оценка агентов</span>
+            <span>Оценка и качество</span>
             <ChevronRight size={14} />
-            <span>Модели оценивания</span>
+            <span>Политики</span>
             {modelForPreview ? (
               <>
                 <ChevronRight size={14} />
@@ -787,7 +868,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
             ) : null}
           </div>
           <div className={styles.modelConfigTitleRow}>
-            <h2 className={styles.modelConfigTitle}>Конфигурация модели</h2>
+            <h2 className={styles.modelConfigTitle}>Политика: {localizedModelName(modelForPreview?.name) || 'не выбрана'}</h2>
             {versionForPreview ? <StatusPill value={versionForPreview.status} /> : null}
           </div>
           <p className={styles.pageSubtitle}>
@@ -802,7 +883,15 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           </span>
           <button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
             <ShieldCheck size={16} />
-            Валидация модели
+            Валидация
+          </button>
+          <button type="button" className={styles.secondaryButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
+            <GitCompareArrows size={16} />
+            Сравнить версии
+          </button>
+          <button type="button" className={styles.secondaryButton} onClick={onRevertDraft} disabled={!canEditParameters || !versionForPreview?.sourceVersionId}>
+            <RotateCcw size={16} />
+            Отменить изменения
           </button>
           <button type="button" className={styles.secondaryButton} onClick={onSaveRules} disabled={!canEditParameters}>
             <Save size={16} />
@@ -810,14 +899,14 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
           </button>
           <button type="button" className={styles.primaryButton} onClick={onPublish} disabled={!canEditParameters}>
             <Rocket size={16} />
-            Опубликовать модель
+            Сохранить и опубликовать
           </button>
         </div>
       </section>
 
       <section className={styles.modelSelectorBar}>
         <label className={styles.compactSelect}>
-          Модель
+          Политика
           <select value={selectedModel?.id ?? ''} onChange={(event) => onSelectModel(event.target.value)}>
             {models.map((model) => (
               <option key={model.id} value={model.id}>
@@ -844,7 +933,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
         <div className={styles.modelSelectorActions}>
           <button type="button" className={styles.secondaryButton} onClick={onCreateModel} disabled={isMutating}>
             <Plus size={16} />
-            Новая модель
+            Новая политика
           </button>
           <button type="button" className={styles.secondaryButton} onClick={onCreateVersion} disabled={!selectedModel || isMutating}>
             <Plus size={16} />
@@ -867,6 +956,84 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
       </nav>
 
       <div className={styles.modelConfigLayout}>
+        <aside className={styles.policyProfilesRail}>
+          <div className={styles.policyRailHeader}>
+            <h3>Профили и шаблоны</h3>
+            <button type="button" className={styles.iconButton} onClick={onCreateModel} disabled={isMutating} title="Добавить политику" aria-label="Добавить политику">
+              <Plus size={16} />
+            </button>
+          </div>
+          <label className={styles.policySearchBox}>
+            <Search size={15} />
+            <input
+              type="search"
+              value={policySearch}
+              placeholder="Поиск профилей..."
+              onChange={(event) => setPolicySearch(event.target.value)}
+            />
+          </label>
+          <div className={styles.policySegmented} role="tablist" aria-label="Тип профилей">
+            <button
+              type="button"
+              className={profileFilter === 'profile' ? styles.policySegmentedActive : ''}
+              onClick={() => setProfileFilter('profile')}
+            >
+              Профили
+            </button>
+            <button
+              type="button"
+              className={profileFilter === 'template' ? styles.policySegmentedActive : ''}
+              onClick={() => setProfileFilter('template')}
+            >
+              Шаблоны
+            </button>
+          </div>
+          <div className={styles.policyRailList}>
+            {activePolicyModels.map((model) => (
+              <div
+                key={model.id}
+                className={`${styles.policyRailItem} ${model.id === selectedModel?.id ? styles.policyRailItemActive : ''}`}
+              >
+                <button type="button" className={styles.policyRailSelect} onClick={() => onSelectModel(model.id)}>
+                  <span>
+                    <strong>{localizedModelName(model.name)}</strong>
+                    <small>
+                      <i className={styles.statusDot} />
+                      {localizedValue(model.status)}{model.responseLanguage ? ` · ${model.responseLanguage}` : ''}
+                    </small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.policyStarButton}
+                  aria-label={model.starred ? 'Убрать из избранного' : 'Добавить в избранное'}
+                  aria-pressed={Boolean(model.starred)}
+                  title={model.starred ? 'Убрать из избранного' : 'Добавить в избранное'}
+                  disabled={isMutating}
+                  onClick={() => onToggleModelStarred(model)}
+                >
+                  {model.starred ? '★' : '☆'}
+                </button>
+              </div>
+            ))}
+            {archivedPolicyModels.length ? <div className={styles.policyRailDivider}>Устаревшие</div> : null}
+            {archivedPolicyModels.map((model) => (
+              <button
+                type="button"
+                key={model.id}
+                className={styles.policyRailItem}
+                onClick={() => onSelectModel(model.id)}
+              >
+                <span>
+                  <strong>{localizedModelName(model.name)}</strong>
+                  <small>Архив</small>
+                </span>
+              </button>
+            ))}
+            {!filteredPolicyModels.length ? <div className={styles.emptyInline}>Политики не найдены.</div> : null}
+          </div>
+        </aside>
+
         <main className={`${styles.modelRulesSurface} ${activeTab === 'metrics' ? styles.modelRulesSurfaceCompact : ''}`}>
           {activeTab === 'parameters' ? (
             <form
@@ -1019,7 +1186,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
               <div className={styles.parameterActions}>
                 <button type="button" className={styles.secondaryButton} onClick={onValidate} disabled={!versionForPreview || isMutating}>
                   <ShieldCheck size={16} />
-                  Валидация модели
+                  Валидация
                 </button>
                 <button type="submit" className={styles.primaryButton} disabled={!canEditParameters || versionParameterErrors.length > 0}>
                   <Save size={16} />
@@ -1406,15 +1573,41 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                                 />
                               </td>
                               <td>
-                                <label className={styles.toggleLabel}>
-                                  <input
-                                    type="checkbox"
-                                    checked={rule.hardGate}
-                                    onChange={(event) => onGroupRuleChange(index, { hardGate: event.target.checked })}
+                                <div className={styles.hardGateControls}>
+                                  <label className={styles.toggleLabel}>
+                                    <input
+                                      type="checkbox"
+                                      checked={rule.hardGate}
+                                      onChange={(event) => onGroupRuleChange(index, { hardGate: event.target.checked })}
+                                      disabled={!canEditRules}
+                                    />
+                                    <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
+                                  </label>
+                                  <select
+                                    className={styles.tableSelect}
+                                    value={rule.hardGateAction ?? 'block'}
+                                    onChange={(event) => onGroupRuleChange(index, { hardGateAction: event.target.value })}
+                                    disabled={!canEditRules || !rule.hardGate}
+                                  >
+                                    {HARD_GATE_ACTION_OPTIONS.map((action) => (
+                                      <option key={action.value} value={action.value}>
+                                        {action.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    className={styles.tableSelect}
+                                    value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
+                                    onChange={(event) => onGroupRuleChange(index, { severity: event.target.value })}
                                     disabled={!canEditRules}
-                                  />
-                                  <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
-                                </label>
+                                  >
+                                    {SEVERITY_OPTIONS.map((severity) => (
+                                      <option key={severity.value} value={severity.value}>
+                                        {severity.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
                               </td>
                               <td>
                                 <div className={styles.rowActionGroup}>
@@ -1862,15 +2055,41 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                             />
                           </td>
                           <td>
-                            <label className={styles.toggleLabel}>
-                              <input
-                                type="checkbox"
-                                checked={rule.hardGate}
-                                onChange={(event) => onRuleChange(index, { hardGate: event.target.checked })}
+                            <div className={styles.hardGateControls}>
+                              <label className={styles.toggleLabel}>
+                                <input
+                                  type="checkbox"
+                                  checked={rule.hardGate}
+                                  onChange={(event) => onRuleChange(index, { hardGate: event.target.checked })}
+                                  disabled={!canEditRules}
+                                />
+                                <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
+                              </label>
+                              <select
+                                className={styles.tableSelect}
+                                value={rule.hardGateAction ?? 'block'}
+                                onChange={(event) => onRuleChange(index, { hardGateAction: event.target.value })}
+                                disabled={!canEditRules || !rule.hardGate}
+                              >
+                                {HARD_GATE_ACTION_OPTIONS.map((action) => (
+                                  <option key={action.value} value={action.value}>
+                                    {action.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                className={styles.tableSelect}
+                                value={rule.severity ?? (rule.hardGate ? 'critical' : 'medium')}
+                                onChange={(event) => onRuleChange(index, { severity: event.target.value })}
                                 disabled={!canEditRules}
-                              />
-                              <span className={styles.toggleText}>{rule.hardGate ? 'Да' : 'Нет'}</span>
-                            </label>
+                              >
+                                {SEVERITY_OPTIONS.map((severity) => (
+                                  <option key={severity.value} value={severity.value}>
+                                    {severity.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
                           </td>
                           <td>
                             <label className={styles.toggleLabel}>
@@ -1937,6 +2156,132 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
         <aside className={styles.modelPreviewPanel}>
           <section className={styles.previewBlock}>
             <div className={styles.previewTitleRow}>
+              <h3>Прогноз по текущей конфигурации</h3>
+              <button
+                type="button"
+                className={styles.iconButton}
+                onClick={onRefreshPolicyPreview}
+                disabled={!versionForPreview || isPolicyPreviewLoading}
+                title="Обновить прогноз"
+                aria-label="Обновить прогноз"
+              >
+                <RefreshCw size={15} />
+              </button>
+            </div>
+            <div className={styles.policyGauge}>
+              <svg className={styles.policyGaugeSvg} viewBox="0 0 220 112" aria-hidden="true" focusable="false">
+                <path className={styles.policyGaugeTrack} d="M 28 92 A 82 82 0 0 1 192 92" pathLength={100} />
+                {forecastScore != null && forecastPercent > 0 ? (
+                  <>
+                    <path
+                      className={styles.policyGaugeProgress}
+                      d="M 28 92 A 82 82 0 0 1 192 92"
+                      pathLength={100}
+                      style={{ strokeDasharray: `${forecastPercent} 100` }}
+                    />
+                    <path
+                      className={styles.policyGaugeDangerBand}
+                      d="M 28 92 A 82 82 0 0 1 192 92"
+                      pathLength={100}
+                      style={{ strokeDasharray: `${policyGaugeDangerPercent} 100` }}
+                    />
+                  </>
+                ) : null}
+              </svg>
+              <div className={styles.policyGaugeValue}>
+                <strong>{forecastScore == null ? '-' : formatScore(forecastScore, 0)}</strong>
+                <span>/ 100</span>
+              </div>
+            </div>
+            <div className={`${styles.policyForecastMeta} ${forecastToneClass}`}>
+              <strong>{isPolicyPreviewLoading ? 'Обновляем...' : forecastLabel}</strong>
+              <span>Диапазон: {scoreRangeText} · запусков: {policyPreview?.sampleSize ?? 0}</span>
+            </div>
+            {policyPreview?.warnings?.length ? (
+              <div className={styles.previewWarning}>{policyPreview.warnings[0]}</div>
+            ) : null}
+          </section>
+
+          <section className={styles.previewBlock}>
+            <div className={styles.previewTitleRow}>
+              <h3>Влияние изменений</h3>
+              <button type="button" className={styles.ghostButton} onClick={onCompareVersions} disabled={!versionForPreview || isMutating}>
+                <GitCompareArrows size={15} />
+                Сравнить
+              </button>
+            </div>
+            <div className={styles.policyImpactList}>
+              {impactRows.map((row) => {
+                const tone = row.value == null || row.value === 0 ? styles.deltaNeutral : row.value > 0 ? styles.deltaPositive : styles.deltaNegative;
+                return (
+                  <div className={styles.policyImpactRow} key={row.label}>
+                    <span>{row.label}</span>
+                    <strong className={tone}>{row.value == null ? '-' : `${row.value > 0 ? '+' : ''}${formatScore(row.value, 1)}${row.suffix}`}</strong>
+                  </div>
+                );
+              })}
+            </div>
+            {versionCompare ? (
+              <div className={styles.compareSummary}>
+                <span>Изменений: {versionCompare.summary.changed}</span>
+                <span>Добавлено: {versionCompare.summary.added}</span>
+                <span>Удалено: {versionCompare.summary.removed}</span>
+                {versionCompare.diffs.slice(0, 3).map((diff) => (
+                  <small key={`${diff.scope}-${diff.entityId}-${diff.field}`}>
+                    {diff.entityName ?? diff.entityCode ?? diff.scope}: {diff.field}
+                  </small>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className={styles.previewBlock}>
+            <div className={styles.previewTitleRow}>
+              <h3>Симуляция вердиктов</h3>
+            </div>
+            <div className={styles.verdictBars}>
+              {(policyPreview?.verdictDistribution ?? []).map((item) => (
+                <div className={styles.verdictBarRow} key={item.verdict}>
+                  <span>{localizedValue(item.verdict, { pass: 'Проход', review: 'Ручная проверка', fail: 'Провал', blocked: 'Заблокировано' })}</span>
+                  <div className={styles.verdictBarTrack}>
+                    <i
+                      className={`${styles.verdictBarFill} ${styles[`verdictTone_${item.verdict}`] ?? ''}`}
+                      style={{ width: `${Math.max(0, Math.min(100, item.percent))}%` }}
+                    />
+                  </div>
+                  <strong>{formatPercent(item.percent, 1)}</strong>
+                </div>
+              ))}
+              {!policyPreview?.verdictDistribution?.length ? <div className={styles.emptyInline}>Недостаточно запусков для прогноза.</div> : null}
+            </div>
+          </section>
+
+          <section className={styles.previewBlock}>
+            <div className={styles.previewTitleRow}>
+              <h3>Распределение баллов</h3>
+            </div>
+            <div className={styles.policyHistogram}>
+              {(policyPreview?.histogram ?? []).map((bucket) => (
+                <span
+                  key={`${bucket.bucketStart}-${bucket.bucketEnd}`}
+                  style={{ height: `${Math.max(4, (bucket.count / histogramMax) * 100)}%` }}
+                  title={`${bucket.bucketStart}-${bucket.bucketEnd}: ${bucket.count}`}
+                />
+              ))}
+            </div>
+            <div className={styles.previewFooterRow}>
+              <span>Обновлено: {formatDateTime(policyPreview?.generatedAt)}</span>
+              <button type="button" className={styles.ghostButton} onClick={onRebalanceWeights} disabled={!canEditRules}>
+                Сбалансировать
+              </button>
+              <button type="button" className={styles.ghostButton} onClick={onRevertDraft} disabled={!canEditRules || !versionForPreview?.sourceVersionId}>
+                Отменить
+              </button>
+            </div>
+          </section>
+
+          <section className={styles.previewBlock}>
+            <div className={styles.previewTitleRow}>
               <h3>Формула итогового балла</h3>
               {validationForPreview ? <ScoreBadge value={validationForPreview.status} /> : null}
             </div>
@@ -1993,7 +2338,7 @@ export const EvaluationModelsWorkspace: React.FC<EvaluationModelsWorkspaceProps>
                 <span>{range.rule}</span>
               </div>
             ))}
-            {!configuration?.verdictRanges?.length ? <div className={styles.emptyInline}>Диапазоны придут из `verdict_thresholds` версии.</div> : null}
+            {!configuration?.verdictRanges?.length ? <div className={styles.emptyInline}>Диапазоны появятся после настройки порогов версии.</div> : null}
           </section>
 
           <section className={styles.previewBlock}>

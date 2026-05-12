@@ -301,7 +301,7 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
                       </td>
                       <td>{agent.agentLevel ?? '-'}</td>
                       <td><strong>{formatScore(agent.score, 1)}</strong></td>
-                      <td><ScoreBadge value={agent.verdict ?? '-'} /></td>
+                      <td><ScoreBadge value={agent.verdict ?? 'no_data'} /></td>
                       <td><span className={styles.inlineSparkline} aria-hidden="true">{sparkline(agent.scoreTrend ?? [])}</span></td>
                       <td>{formatCurrency(agent.costUsd)}</td>
                       <td>{formatSeconds(agent.p95LatencySec)}</td>

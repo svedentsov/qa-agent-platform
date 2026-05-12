@@ -27,6 +27,7 @@ public record ScoringGroupRule(
         String normalizationOverride,
         boolean hardGate,
         String gateMode,
+        String hardGateAction,
         int sortOrder
 ) {
 }

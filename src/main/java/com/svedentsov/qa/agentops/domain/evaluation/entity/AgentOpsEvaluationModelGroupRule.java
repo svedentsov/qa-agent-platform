@@ -78,6 +78,23 @@ public class AgentOpsEvaluationModelGroupRule {
     private String gateMode = "blocking";
 
     @Builder.Default
+    @Column("hard_gate_action")
+    private String hardGateAction = "block";
+
+    @Builder.Default
+    @Column("severity")
+    private String severity = "medium";
+
+    @Column("escalation_target")
+    private String escalationTarget;
+
+    @Column("escalation_policy")
+    private String escalationPolicy;
+
+    @Column("escalation_sla_minutes")
+    private Integer escalationSlaMinutes;
+
+    @Builder.Default
     @Column("is_included")
     private boolean included = true;
 

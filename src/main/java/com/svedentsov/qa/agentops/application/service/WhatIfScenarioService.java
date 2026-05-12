@@ -13,6 +13,7 @@ import reactor.core.publisher.Mono;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -153,9 +154,27 @@ public class WhatIfScenarioService {
                 : response.hardGateResults().stream()
                 .filter(gate -> !gate.passed())
                 .filter(gate -> mode.equalsIgnoreCase(gate.gateMode() == null ? "blocking" : gate.gateMode()))
+                .filter(gate -> !"blocking".equalsIgnoreCase(mode) || !"fail".equalsIgnoreCase(gateAction(gate.hardGateAction(), gate.gateMode())))
                 .map(gate -> firstNonBlank(gate.metricCode(), gate.groupCode()))
                 .filter(code -> code != null && !code.isBlank())
                 .toList();
+    }
+
+    private String gateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalized = action.trim().toLowerCase(Locale.ROOT);
+            if ("review".equals(normalized) || "escalate".equals(normalized) || "fail".equals(normalized) || "block".equals(normalized)) {
+                return normalized;
+            }
+        }
+        String mode = gateMode == null ? "blocking" : gateMode.trim().toLowerCase(Locale.ROOT);
+        if ("conditional".equals(mode)) {
+            return "review";
+        }
+        if ("warning".equals(mode)) {
+            return "escalate";
+        }
+        return "block";
     }
 
     private WhatIfScenarioResponse map(AgentOpsWhatIfScenario scenario) {

@@ -118,10 +118,23 @@ public class EvaluationModelQueryService {
                 .name(model.getName())
                 .description(model.getDescription())
                 .status(model.getStatus())
+                .applicabilityScope(model.getApplicabilityScope())
+                .responseLanguage(model.getResponseLanguage())
+                .profileKind(model.getProfileKind())
+                .profileCode(model.getProfileCode())
+                .domainCode(model.getDomainCode())
+                .inheritsFromModelId(model.getInheritsFromModelId())
+                .baseProfile(model.isBaseProfile())
+                .starred(model.isStarred())
+                .overrideCount(model.getOverrideCountCache())
+                .conflictCount(model.getConflictCountCache())
                 .draftVersionId(model.getDraftVersionId())
                 .publishedVersionId(model.getPublishedVersionId())
+                .createdBy(model.getCreatedBy())
+                .lastChangedBy(model.getLastChangedBy())
                 .createdAt(model.getCreatedAt())
                 .updatedAt(model.getUpdatedAt())
+                .archivedAt(model.getArchivedAt())
                 .build();
     }
 
@@ -131,6 +144,7 @@ public class EvaluationModelQueryService {
         return EvaluationModelVersionResponse.builder()
                 .id(version.getId())
                 .modelId(version.getModelId())
+                .sourceVersionId(version.getSourceVersionId())
                 .version(version.getVersion())
                 .status(version.getStatus())
                 .formula(version.getFormula())
@@ -185,6 +199,8 @@ public class EvaluationModelQueryService {
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
                 .gateMode(gateMode(rule.getGateMode()))
+                .hardGateAction(hardGateAction(rule.getHardGateAction(), rule.getGateMode()))
+                .severity(severity(rule.getSeverity(), rule.isHardGate()))
                 .included(rule.isIncluded())
                 .sortOrder(rule.getSortOrder())
                 .build();
@@ -217,6 +233,8 @@ public class EvaluationModelQueryService {
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
                 .gateMode(gateMode(rule.getGateMode()))
+                .hardGateAction(hardGateAction(rule.getHardGateAction(), rule.getGateMode()))
+                .severity(severity(rule.getSeverity(), rule.isHardGate()))
                 .included(rule.isIncluded())
                 .sortOrder(rule.getSortOrder())
                 .build();
@@ -241,5 +259,35 @@ public class EvaluationModelQueryService {
             return normalized;
         }
         return "blocking";
+    }
+
+    private String hardGateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalizedAction = action.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("block".equals(normalizedAction)
+                    || "review".equals(normalizedAction)
+                    || "fail".equals(normalizedAction)
+                    || "escalate".equals(normalizedAction)) {
+                return normalizedAction;
+            }
+        }
+        String normalizedGate = gateMode(gateMode);
+        if ("conditional".equals(normalizedGate)) {
+            return "review";
+        }
+        if ("warning".equals(normalizedGate)) {
+            return "escalate";
+        }
+        return "block";
+    }
+
+    private String severity(String severity, boolean hardGate) {
+        if (severity != null && !severity.isBlank()) {
+            String normalized = severity.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("critical".equals(normalized) || "high".equals(normalized) || "medium".equals(normalized) || "low".equals(normalized)) {
+                return normalized;
+            }
+        }
+        return hardGate ? "critical" : "medium";
     }
 }

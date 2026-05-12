@@ -22,7 +22,10 @@ import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
 import {
     AgentEvaluationPage,
+    AgentEvaluationPanelPage,
+    DomainProfilesPage,
     EvaluationModelsPage,
+    FormulaLabPage,
     MetricCatalogPage,
     MetricLibraryPage,
     MetricRelationsPage,
@@ -91,9 +94,12 @@ const routes = [
     { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
     { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
     { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage, ToolbarComponent: null },
+    { path: '/agentops/domains-profiles', PageComponent: DomainProfilesPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
+    { path: '/agentops/formula-lab', PageComponent: FormulaLabPage, ToolbarComponent: null },
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
     { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
+    { path: '/agentops/evaluation-panel', PageComponent: AgentEvaluationPanelPage, ToolbarComponent: null },
     { path: '/agentops/source-health', PageComponent: SourceHealthPage, ToolbarComponent: null },
     { path: '/agentops/security-compliance', PageComponent: SecurityCompliancePage, ToolbarComponent: null },
     { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },

@@ -2,6 +2,8 @@ package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelConfigurationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelGroupRuleResponse;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionCompareResponse;
+import com.svedentsov.qa.agentops.api.dto.response.PolicyPreviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
@@ -13,8 +15,11 @@ import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandServ
 import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
+import com.svedentsov.qa.agentops.application.service.EvaluationModelVersionCompareService;
+import com.svedentsov.qa.agentops.application.service.PolicyPreviewService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
 import com.svedentsov.qa.agentops.application.service.ScoringSimulationService;
+import com.svedentsov.qa.agentops.application.service.WeightRebalanceService;
 import com.svedentsov.qa.agentops.application.service.WhatIfScenarioService;
 import com.svedentsov.qa.agentops.application.service.WhatIfSimulationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +73,15 @@ class EvaluationModelControllerTest {
     private EvaluationModelHistoryService historyService;
 
     @Mock
+    private PolicyPreviewService policyPreviewService;
+
+    @Mock
+    private EvaluationModelVersionCompareService compareService;
+
+    @Mock
+    private WeightRebalanceService weightRebalanceService;
+
+    @Mock
     private AgentOpsPermissionService permissionService;
 
     @BeforeEach
@@ -82,6 +96,9 @@ class EvaluationModelControllerTest {
                 whatIfScenarioService,
                 scorecardService,
                 historyService,
+                policyPreviewService,
+                compareService,
+                weightRebalanceService,
                 permissionService
         );
         this.webTestClient = WebTestClient.bindToController(controller).build();
@@ -440,6 +457,152 @@ class EvaluationModelControllerTest {
                 .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/publish", versionId)
                 .exchange()
                 .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void shouldReturnPolicyPreview() {
+        UUID versionId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        when(policyPreviewService.preview(eq(versionId), eq(projectId), eq("support-agent"), eq(64), isNull(), isNull(), isNull()))
+                .thenReturn(Mono.just(PolicyPreviewResponse.builder()
+                        .modelVersionId(versionId)
+                        .sampleSize(2)
+                        .forecastScore(BigDecimal.valueOf(82.50))
+                        .forecastLabel("good")
+                        .scoreRange(PolicyPreviewResponse.ScoreRangeDto.builder()
+                                .min(BigDecimal.valueOf(75))
+                                .max(BigDecimal.valueOf(90))
+                                .build())
+                        .impact(PolicyPreviewResponse.ImpactDto.builder()
+                                .scoreDelta(BigDecimal.valueOf(3.40))
+                                .passThresholdDelta(BigDecimal.ZERO)
+                                .passRateDelta(BigDecimal.valueOf(5))
+                                .build())
+                        .verdictDistribution(List.of(PolicyPreviewResponse.VerdictDistributionDto.builder()
+                                .verdict("pass")
+                                .count(1)
+                                .percent(BigDecimal.valueOf(50))
+                                .build()))
+                        .histogram(List.of())
+                        .warnings(List.of())
+                        .build()));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/policy-preview")
+                        .queryParam("projectId", projectId)
+                        .queryParam("agentName", "support-agent")
+                        .queryParam("sampleLimit", 64)
+                        .build(versionId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.sampleSize").isEqualTo(2)
+                .jsonPath("$.forecastScore").isEqualTo(82.5)
+                .jsonPath("$.verdictDistribution[0].verdict").isEqualTo("pass");
+    }
+
+    @Test
+    void shouldCompareEvaluationModelVersions() {
+        UUID leftVersionId = UUID.randomUUID();
+        UUID rightVersionId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        when(compareService.compare(leftVersionId, rightVersionId)).thenReturn(Mono.just(
+                EvaluationModelVersionCompareResponse.builder()
+                        .leftVersionId(leftVersionId)
+                        .rightVersionId(rightVersionId)
+                        .leftVersion("1.0.0")
+                        .rightVersion("1.1.0")
+                        .summary(EvaluationModelVersionCompareResponse.SummaryDto.builder()
+                                .added(0)
+                                .removed(0)
+                                .changed(1)
+                                .weightDelta(BigDecimal.valueOf(5))
+                                .thresholdsChanged(false)
+                                .scoringSettingsChanged(false)
+                                .build())
+                        .diffs(List.of(EvaluationModelVersionCompareResponse.DiffItemDto.builder()
+                                .scope("metric_rule")
+                                .entityId(metricId)
+                                .entityCode("accuracy")
+                                .field("weightPercent")
+                                .leftValue("20")
+                                .rightValue("25")
+                                .delta(BigDecimal.valueOf(5))
+                                .severity("high")
+                                .build()))
+                        .build()));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-models/versions/compare")
+                        .queryParam("leftVersionId", leftVersionId)
+                        .queryParam("rightVersionId", rightVersionId)
+                        .build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.leftVersionId").isEqualTo(leftVersionId.toString())
+                .jsonPath("$.summary.changed").isEqualTo(1)
+                .jsonPath("$.diffs[0].field").isEqualTo("weightPercent");
+    }
+
+    @Test
+    void shouldRebalanceWeights() {
+        UUID versionId = UUID.randomUUID();
+        when(weightRebalanceService.rebalance(eq(versionId), any())).thenReturn(Mono.just(EvaluationModelValidationResponse.builder()
+                .modelVersionId(versionId)
+                .status("valid")
+                .totalWeightPercent(BigDecimal.valueOf(100).setScale(3))
+                .errors(List.of())
+                .warnings(List.of())
+                .build()));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/evaluation-models/versions/{modelVersionId}/rebalance", versionId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {
+                          "scope": "metric_rules",
+                          "strategy": "equal",
+                          "updatedBy": "qa-owner"
+                        }
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.modelVersionId").isEqualTo(versionId.toString())
+                .jsonPath("$.status").isEqualTo("valid")
+                .jsonPath("$.totalWeightPercent").isEqualTo(100.0);
+
+        verify(weightRebalanceService).rebalance(eq(versionId), any());
+    }
+
+    @Test
+    void shouldRevertDraftToSource() {
+        UUID versionId = UUID.randomUUID();
+        UUID modelId = UUID.randomUUID();
+        when(commandService.revertToSource(eq(versionId), eq("qa-owner"))).thenReturn(Mono.just(EvaluationModelVersionResponse.builder()
+                .id(versionId)
+                .modelId(modelId)
+                .sourceVersionId(UUID.randomUUID())
+                .version("1.1.0")
+                .status("draft")
+                .build()));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/evaluation-models/versions/{draftVersionId}/revert-to-source")
+                        .queryParam("requestedBy", "qa-owner")
+                        .build(versionId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(versionId.toString())
+                .jsonPath("$.status").isEqualTo("draft");
+
+        verify(commandService).revertToSource(eq(versionId), eq("qa-owner"));
     }
 
     @Test

@@ -299,10 +299,10 @@ describe('EvaluationModelsWorkspace', () => {
     expect(screen.getAllByText('Точность')[0]).toBeTruthy();
     expect(screen.getAllByText('Итоговый балл = сумма(вес * балл)')[0]).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: /Сохранить/ }));
-    await user.click(screen.getByRole('button', { name: /Валидация модели/ }));
-    await user.click(screen.getByRole('button', { name: /Опубликовать/ }));
-    await user.click(screen.getByRole('button', { name: /Симуляция/ }));
+    await user.click(screen.getByRole('button', { name: /^Сохранить$/ }));
+    await user.click(screen.getByRole('button', { name: /^Валидация$/ }));
+    await user.click(screen.getByRole('button', { name: /^Сохранить и опубликовать$/ }));
+    await user.click(screen.getByRole('button', { name: /^Обновить$/ }));
 
     expect(onSaveRules).toHaveBeenCalledTimes(1);
     expect(onValidate).toHaveBeenCalledTimes(1);

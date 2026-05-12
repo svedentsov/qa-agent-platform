@@ -49,14 +49,17 @@ export const buildDefaultRules = (metrics: MetricDefinitionResponse[]): MetricRu
 
   return activeMetrics.map((metric, index) => {
     const lowerIsBetter = metric.direction?.toLowerCase() === 'lower_is_better';
+    const passThreshold = Number(metric.passThreshold ?? (lowerIsBetter ? 0 : 1));
+    const warnThreshold = Number(metric.warnThreshold ?? passThreshold);
+    const failThreshold = Number(metric.failThreshold ?? (lowerIsBetter ? warnThreshold : 0));
     return {
       metricId: metric.id,
       groupId: metric.groupId,
       weightPercent: defaultWeight,
-      minValue: lowerIsBetter ? 0 : 50,
-      targetValue: lowerIsBetter ? 0 : 90,
-      warnThreshold: lowerIsBetter ? 70 : 70,
-      failThreshold: lowerIsBetter ? 90 : 50,
+      minValue: lowerIsBetter ? passThreshold : failThreshold,
+      targetValue: passThreshold,
+      warnThreshold,
+      failThreshold,
       aggregation: metric.defaultAggregation ?? 'AVG',
       scenarioTypes: metric.profiles?.slice(0, 2) ?? [],
       impactMode: 'FULL',

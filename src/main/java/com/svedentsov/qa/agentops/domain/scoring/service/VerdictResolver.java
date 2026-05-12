@@ -31,8 +31,22 @@ public class VerdictResolver {
             boolean hasMetricData,
             ScoreVerdictThresholds thresholds
     ) {
+        return resolve(totalScore, hardGateFailed, false, conditionalGateFailed, hasMetricData, thresholds);
+    }
+
+    public ScoreVerdict resolve(
+            BigDecimal totalScore,
+            boolean hardGateFailed,
+            boolean failGateFailed,
+            boolean conditionalGateFailed,
+            boolean hasMetricData,
+            ScoreVerdictThresholds thresholds
+    ) {
         if (hardGateFailed) {
             return ScoreVerdict.BLOCKED;
+        }
+        if (failGateFailed) {
+            return ScoreVerdict.FAIL;
         }
         if (!hasMetricData) {
             return ScoreVerdict.NO_DATA;

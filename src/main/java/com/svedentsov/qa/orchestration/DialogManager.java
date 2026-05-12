@@ -11,9 +11,9 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.prompt.application.service.PromptUserResolver;
 import com.svedentsov.qa.prompt.application.service.UserPromptService;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
-import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +42,7 @@ public class DialogManager {
     private final FileMetadataRepository fileMetadataRepository;
     private final KnowledgePageRepository knowledgePageRepository;
     private final UserPromptService userPromptService;
-    private final SecurityContextAccessor securityContext;
+    private final PromptUserResolver promptUserResolver;
 
     @Transactional
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
@@ -133,7 +133,7 @@ public class DialogManager {
         if (promptIds.isEmpty()) {
             return Mono.empty();
         }
-        return securityContext.getCurrentUsername()
+        return promptUserResolver.resolve()
                 .flatMapMany(userId -> Flux.fromIterable(promptIds)
                         .flatMap(promptId -> userPromptService.incrementUsage(promptId, userId)))
                 .then();

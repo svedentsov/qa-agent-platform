@@ -81,7 +81,8 @@ class AgentMetricsDashboardServiceTest {
                 new AgentMetricsDriftRiskService(),
                 new AgentMetricsRecommendationGenerator(),
                 agentRegistryService,
-                observabilityDashboardService
+                observabilityDashboardService,
+                new ScoreVerdictThresholdService(null, BigDecimal.valueOf(80), BigDecimal.valueOf(60), BigDecimal.valueOf(40))
         );
         when(agentRegistryService.getAllAgents()).thenReturn(List.of());
         when(observabilityDashboardService.getCostPerformanceDashboard(org.mockito.ArgumentMatchers.any()))
@@ -307,6 +308,57 @@ class AgentMetricsDashboardServiceTest {
                     assertEquals("partial_data", response.headerMeta().dataQualityStatus());
                     assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_runtime_signals"));
                     assertTrue(response.headerMeta().dataQualityWarnings().contains("missing_baseline"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotSynthesizeScoreTrendFromCurrentScorecardWhenHistoryIsMissing() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        AgentOpsScorecard currentEntity = scorecardEntity();
+        ScorecardResponse scorecard = scorecardResponse(
+                currentEntity.getId(),
+                projectId,
+                "support-agent",
+                "L3",
+                "pass",
+                88,
+                List.of(metric("reliability", "reliability", null, 88)),
+                List.of()
+        );
+
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.just(currentEntity));
+        when(scorecardRepository.findForTrend(projectId, modelVersionId, offset(START), offset(END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardRepository.findLatestPerAgent(projectId, modelVersionId, offset(COMPARE_START), offset(COMPARE_END), 5000))
+                .thenReturn(Flux.empty());
+        when(scorecardService.mapScorecard(currentEntity)).thenReturn(scorecard);
+        when(runReadModelRepository.findRuns(START, END, projectId, 5000)).thenReturn(Flux.empty());
+        when(runReadModelRepository.findRuns(COMPARE_START, COMPARE_END, projectId, 5000)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, null, "open", 5)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        "lastRunAt",
+                        "desc",
+                        0,
+                        10
+                ))
+                .assertNext(response -> {
+                    AgentMetricsDashboardResponse.AgentMetricsRowDto row = response.agents().getFirst();
+                    assertEquals("support-agent", row.agentName());
+                    assertEquals(0, row.score().compareTo(BigDecimal.valueOf(88)));
+                    assertTrue(row.scoreTrend().isEmpty());
                 })
                 .verifyComplete();
     }

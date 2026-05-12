@@ -43,11 +43,12 @@ public class HardGateEvaluator {
                 .failThreshold(rule.failThreshold())
                 .passed(passed)
                 .gateMode(gateMode(rule.gateMode()))
+                .hardGateAction(gateAction(rule.hardGateAction(), rule.gateMode()))
                 .operator(operator(rule.direction()))
                 .thresholdLabel(thresholdLabel(operator(rule.direction()), rule.failThreshold()))
                 .actualValue(rawValue)
-                .status(status(passed, gateMode(rule.gateMode())))
-                .statusLabel(statusLabel(passed, gateMode(rule.gateMode())))
+                .status(status(passed, gateMode(rule.gateMode()), gateAction(rule.hardGateAction(), rule.gateMode())))
+                .statusLabel(statusLabel(passed, gateMode(rule.gateMode()), gateAction(rule.hardGateAction(), rule.gateMode())))
                 .reason(reason)
                 .build();
     }
@@ -61,6 +62,23 @@ public class HardGateEvaluator {
             return normalized;
         }
         return "blocking";
+    }
+
+    private String gateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalized = action.trim().toLowerCase(Locale.ROOT);
+            if ("review".equals(normalized) || "escalate".equals(normalized) || "fail".equals(normalized) || "block".equals(normalized)) {
+                return normalized;
+            }
+        }
+        String mode = gateMode(gateMode);
+        if ("conditional".equals(mode)) {
+            return "review";
+        }
+        if ("warning".equals(mode)) {
+            return "escalate";
+        }
+        return "block";
     }
 
     private String operator(MetricDirection direction) {
@@ -81,9 +99,12 @@ public class HardGateEvaluator {
         return (operator == null || operator.isBlank() ? "" : operator + " ") + threshold.stripTrailingZeros().toPlainString();
     }
 
-    private String status(boolean passed, String gateMode) {
+    private String status(boolean passed, String gateMode, String action) {
         if (passed) {
             return "passed";
+        }
+        if ("block".equalsIgnoreCase(action)) {
+            return "blocked";
         }
         if ("conditional".equalsIgnoreCase(gateMode)) {
             return "conditional";
@@ -94,9 +115,12 @@ public class HardGateEvaluator {
         return "failed";
     }
 
-    private String statusLabel(boolean passed, String gateMode) {
+    private String statusLabel(boolean passed, String gateMode, String action) {
         if (passed) {
             return "Пройдено";
+        }
+        if ("block".equalsIgnoreCase(action)) {
+            return "Заблокировано";
         }
         if ("conditional".equalsIgnoreCase(gateMode)) {
             return "Условно";
@@ -104,6 +128,6 @@ public class HardGateEvaluator {
         if ("warning".equalsIgnoreCase(gateMode)) {
             return "Предупреждение";
         }
-        return "Не пройдено";
+        return "Провал";
     }
 }

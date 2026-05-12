@@ -80,7 +80,9 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(request.normalizationOverride())
                 .hardGate(request.hardGate())
-                .gateMode(gateMode(request.gateMode()))
+                .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
+                .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
+                .severity(severity(request.severity(), request.hardGate()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -101,7 +103,9 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(request.normalizationOverride())
                 .hardGate(request.hardGate())
-                .gateMode(gateMode(request.gateMode()))
+                .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
+                .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
+                .severity(severity(request.severity(), request.hardGate()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -181,7 +185,8 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
-                .gateMode(gateMode(rule.getGateMode()))
+                .gateMode(gateMode(rule.getGateMode(), rule.getHardGateAction()))
+                .hardGateAction(hardGateAction(rule.getHardGateAction(), rule.getGateMode()))
                 .sortOrder(rule.getSortOrder())
                 .build();
     }
@@ -213,7 +218,8 @@ public class ScoringRuleResolver {
                 .normalizationEnabled(rule.isNormalizationEnabled())
                 .normalizationOverride(rule.getNormalizationOverride())
                 .hardGate(rule.isHardGate())
-                .gateMode(gateMode(rule.getGateMode()))
+                .gateMode(gateMode(rule.getGateMode(), rule.getHardGateAction()))
+                .hardGateAction(hardGateAction(rule.getHardGateAction(), rule.getGateMode()))
                 .sortOrder(rule.getSortOrder())
                 .build();
     }
@@ -234,5 +240,49 @@ public class ScoringRuleResolver {
             return normalized;
         }
         return "blocking";
+    }
+
+    private String gateMode(String gateMode, String action) {
+        if (action != null && !action.isBlank()) {
+            String normalizedAction = action.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("review".equals(normalizedAction)) {
+                return "conditional";
+            }
+            if ("escalate".equals(normalizedAction)) {
+                return "warning";
+            }
+            return "blocking";
+        }
+        return gateMode(gateMode);
+    }
+
+    private String hardGateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalizedAction = action.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("block".equals(normalizedAction)
+                    || "review".equals(normalizedAction)
+                    || "fail".equals(normalizedAction)
+                    || "escalate".equals(normalizedAction)) {
+                return normalizedAction;
+            }
+        }
+        String normalizedGate = gateMode(gateMode);
+        if ("conditional".equals(normalizedGate)) {
+            return "review";
+        }
+        if ("warning".equals(normalizedGate)) {
+            return "escalate";
+        }
+        return "block";
+    }
+
+    private String severity(String severity, boolean hardGate) {
+        if (severity != null && !severity.isBlank()) {
+            String normalized = severity.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("critical".equals(normalized) || "high".equals(normalized) || "medium".equals(normalized) || "low".equals(normalized)) {
+                return normalized;
+            }
+        }
+        return hardGate ? "critical" : "medium";
     }
 }

@@ -143,6 +143,38 @@ class ScoringEngineTest {
     }
 
     @Test
+    void shouldFailWithoutBlockingWhenFailActionGateFails() {
+        ScoringMetricRule factualityGate = ScoringMetricRule.builder()
+                .ruleId(UUID.randomUUID())
+                .metricId(UUID.randomUUID())
+                .metricCode("factuality")
+                .metricName("Фактическая точность")
+                .direction(MetricDirection.HIGHER_IS_BETTER)
+                .weightPercent(BigDecimal.valueOf(100))
+                .targetValue(BigDecimal.valueOf(0.90))
+                .warnThreshold(BigDecimal.valueOf(0.80))
+                .failThreshold(BigDecimal.valueOf(0.70))
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(false)
+                .hardGate(true)
+                .gateMode("blocking")
+                .hardGateAction("fail")
+                .sortOrder(1)
+                .build();
+
+        ScoringResult result = scoringEngine.calculate(
+                UUID.randomUUID(),
+                List.of(factualityGate),
+                Map.of("factuality", BigDecimal.valueOf(0.65))
+        );
+
+        assertEquals(ScoreVerdict.FAIL, result.verdict());
+        assertEquals("fail", result.hardGateResults().getFirst().hardGateAction());
+        assertEquals("failed", result.hardGateResults().getFirst().status());
+    }
+
+    @Test
     void shouldMarkMissingMetricAsNoDataAndZeroContribution() {
         ScoringResult result = scoringEngine.calculate(
                 UUID.randomUUID(),
@@ -423,6 +455,7 @@ class ScoringEngineTest {
                 .impactWeightFactor(impactWeightFactor)
                 .normalizationEnabled(normalizationEnabled)
                 .hardGate(hardGate)
+                .hardGateAction("block")
                 .sortOrder(sortOrder)
                 .build();
     }
@@ -452,6 +485,7 @@ class ScoringEngineTest {
                 .impactWeightFactor(impactWeightFactor)
                 .normalizationEnabled(false)
                 .hardGate(hardGate)
+                .hardGateAction("block")
                 .sortOrder(sortOrder)
                 .build();
     }

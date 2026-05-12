@@ -27,6 +27,9 @@ public class AgentOpsEvaluationModelVersion {
     @Column("model_id")
     private UUID modelId;
 
+    @Column("source_version_id")
+    private UUID sourceVersionId;
+
     @Column("version")
     private String version;
 

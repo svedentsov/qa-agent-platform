@@ -28,6 +28,8 @@ public record EvaluationModelGroupRulesUpdateRequest(
             String normalizationOverride,
             boolean hardGate,
             String gateMode,
+            String hardGateAction,
+            String severity,
             Boolean included,
             int sortOrder
     ) {

@@ -137,7 +137,9 @@ public class ScoringEngine {
         }
 
         boolean hardGateFailed = hardGateResults.stream()
-                .anyMatch(result -> !result.passed() && isBlockingGate(result.gateMode()));
+                .anyMatch(result -> !result.passed() && isBlockGate(result));
+        boolean failGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isFailGate(result));
         boolean conditionalGateFailed = hardGateResults.stream()
                 .anyMatch(result -> !result.passed() && isConditionalGate(result.gateMode()));
         boolean hasMetricData = metricScores.stream().anyMatch(score -> score.rawValue() != null);
@@ -146,7 +148,7 @@ public class ScoringEngine {
         return ScoringResult.builder()
                 .modelVersionId(modelVersionId)
                 .totalScore(finalScore)
-                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
+                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, failGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
                 .groupScores(List.of())
                 .metricScores(List.copyOf(metricScores))
                 .hardGateResults(List.copyOf(hardGateResults))
@@ -243,7 +245,9 @@ public class ScoringEngine {
         }
 
         boolean hardGateFailed = hardGateResults.stream()
-                .anyMatch(result -> !result.passed() && isBlockingGate(result.gateMode()));
+                .anyMatch(result -> !result.passed() && isBlockGate(result));
+        boolean failGateFailed = hardGateResults.stream()
+                .anyMatch(result -> !result.passed() && isFailGate(result));
         boolean conditionalGateFailed = hardGateResults.stream()
                 .anyMatch(result -> !result.passed() && isConditionalGate(result.gateMode()));
         boolean hasMetricData = metricScores.stream().anyMatch(score -> score.rawValue() != null);
@@ -252,7 +256,7 @@ public class ScoringEngine {
         return ScoringResult.builder()
                 .modelVersionId(modelVersionId)
                 .totalScore(finalScore)
-                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
+                .verdict(verdictResolver.resolve(finalScore, hardGateFailed, failGateFailed, conditionalGateFailed, hasMetricData, verdictThresholds))
                 .groupScores(List.copyOf(groupScores))
                 .metricScores(List.copyOf(metricScores))
                 .hardGateResults(List.copyOf(hardGateResults))
@@ -609,13 +613,22 @@ public class ScoringEngine {
                 .failThreshold(group.failThreshold())
                 .passed(passed)
                 .gateMode(gateMode(group.gateMode()))
+                .hardGateAction(gateAction(group.hardGateAction(), group.gateMode()))
                 .operator(">=")
                 .thresholdLabel(thresholdLabel(">=", group.failThreshold()))
                 .actualValue(rawValue)
-                .status(status(passed, gateMode(group.gateMode())))
-                .statusLabel(statusLabel(passed, gateMode(group.gateMode())))
+                .status(status(passed, gateMode(group.gateMode()), gateAction(group.hardGateAction(), group.gateMode())))
+                .statusLabel(statusLabel(passed, gateMode(group.gateMode()), gateAction(group.hardGateAction(), group.gateMode())))
                 .reason(reason)
                 .build();
+    }
+
+    private boolean isBlockGate(HardGateResult result) {
+        return isBlockingGate(result.gateMode()) && !"fail".equalsIgnoreCase(gateAction(result.hardGateAction(), result.gateMode()));
+    }
+
+    private boolean isFailGate(HardGateResult result) {
+        return isBlockingGate(result.gateMode()) && "fail".equalsIgnoreCase(gateAction(result.hardGateAction(), result.gateMode()));
     }
 
     private boolean isBlockingGate(String gateMode) {
@@ -637,6 +650,23 @@ public class ScoringEngine {
         return "blocking";
     }
 
+    private String gateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalized = action.trim().toLowerCase(Locale.ROOT);
+            if ("review".equals(normalized) || "escalate".equals(normalized) || "fail".equals(normalized) || "block".equals(normalized)) {
+                return normalized;
+            }
+        }
+        String mode = gateMode(gateMode);
+        if ("conditional".equals(mode)) {
+            return "review";
+        }
+        if ("warning".equals(mode)) {
+            return "escalate";
+        }
+        return "block";
+    }
+
     private String thresholdLabel(String operator, BigDecimal threshold) {
         if (threshold == null) {
             return null;
@@ -644,9 +674,12 @@ public class ScoringEngine {
         return operator + " " + threshold.stripTrailingZeros().toPlainString();
     }
 
-    private String status(boolean passed, String gateMode) {
+    private String status(boolean passed, String gateMode, String action) {
         if (passed) {
             return "passed";
+        }
+        if ("block".equalsIgnoreCase(action)) {
+            return "blocked";
         }
         if ("conditional".equalsIgnoreCase(gateMode)) {
             return "conditional";
@@ -657,9 +690,12 @@ public class ScoringEngine {
         return "failed";
     }
 
-    private String statusLabel(boolean passed, String gateMode) {
+    private String statusLabel(boolean passed, String gateMode, String action) {
         if (passed) {
             return "Пройдено";
+        }
+        if ("block".equalsIgnoreCase(action)) {
+            return "Заблокировано";
         }
         if ("conditional".equalsIgnoreCase(gateMode)) {
             return "Условно";
@@ -667,7 +703,7 @@ public class ScoringEngine {
         if ("warning".equalsIgnoreCase(gateMode)) {
             return "Предупреждение";
         }
-        return "Не пройдено";
+        return "Провал";
     }
 
     private MetricScoreStatus resolveGroupStatus(

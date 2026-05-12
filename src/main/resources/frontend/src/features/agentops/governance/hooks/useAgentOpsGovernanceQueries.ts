@@ -2,9 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   AgentEvaluationQuery,
+  AgentEvaluationPanelQuery,
   AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
   TrendsDriftDashboardQuery,
+  DomainProfileAgentTypesUpdateRequest,
+  DomainProfileCreateRequest,
+  DomainProfileEnvironmentOverrideRequest,
+  DomainProfilesWorkspaceQuery,
   MetricRiskDashboardQuery,
   MetricRiskDashboardRunsQuery,
   SignalAnomalyDashboardQuery,
@@ -12,11 +17,14 @@ import {
   MetricCatalogQuery,
   MetricRelationsQuery,
   MetricsHubQuery,
+  PolicyPreviewQuery,
   RecommendationQuery,
+  RecommendationRequest,
   RawSignalRegistryQuery,
   ReviewerInputRequest,
   RunInspectorQuery,
   RunLineageQuery,
+  ScoringSimulationRequest,
   SignalCoverageMatrixQuery,
   SecurityComplianceDashboardQuery,
   SignalDomainUsageMatrixQuery,
@@ -28,6 +36,7 @@ import {
   SupportQualityRunRequest,
   WhatIfScenarioRequest,
   WhatIfSimulationRequest,
+  WeightRebalanceRequest,
 } from '../types';
 
 export const useMetricCatalog = () =>
@@ -99,6 +108,45 @@ export const useEvaluationModels = (projectId?: string) =>
     queryFn: () => agentOpsGovernanceApi.getEvaluationModels(projectId),
   });
 
+export const useDomainProfilesWorkspace = (query: DomainProfilesWorkspaceQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'domain-profiles-workspace', query],
+    queryFn: () => agentOpsGovernanceApi.getDomainProfilesWorkspace(query),
+  });
+
+export const useCreateDomainProfile = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: DomainProfileCreateRequest) => agentOpsGovernanceApi.createDomainProfile(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-models'] });
+    },
+  });
+};
+
+export const useUpdateDomainProfileAgentTypes = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, payload }: { modelId: string; payload: DomainProfileAgentTypesUpdateRequest }) =>
+      agentOpsGovernanceApi.updateDomainProfileAgentTypes(modelId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+    },
+  });
+};
+
+export const useUpsertDomainProfileEnvironmentOverride = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: DomainProfileEnvironmentOverrideRequest }) =>
+      agentOpsGovernanceApi.upsertDomainProfileEnvironmentOverride(modelVersionId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+    },
+  });
+};
+
 export const useEvaluationModelVersions = (modelId?: string) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-model-versions', modelId],
@@ -130,6 +178,67 @@ export const useEvaluationModelHistory = (modelVersionId?: string) =>
     enabled: Boolean(modelVersionId),
     placeholderData: undefined,
   });
+
+export const usePolicyPreview = (modelVersionId?: string, query: PolicyPreviewQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'policy-preview', modelVersionId, query],
+    queryFn: () => agentOpsGovernanceApi.getPolicyPreview(modelVersionId as string, query),
+    enabled: Boolean(modelVersionId),
+    placeholderData: undefined,
+  });
+
+export const useUpdateEvaluationModelStarred = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, starred, updatedBy }: { modelId: string; starred: boolean; updatedBy?: string }) =>
+      agentOpsGovernanceApi.updateEvaluationModelStarred(modelId, { starred, updatedBy }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-models'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
+
+export const useCompareEvaluationModelVersions = () =>
+  useMutation({
+    mutationFn: ({ leftVersionId, rightVersionId }: { leftVersionId: string; rightVersionId: string }) =>
+      agentOpsGovernanceApi.compareEvaluationModelVersions(leftVersionId, rightVersionId),
+  });
+
+export const useRebalanceEvaluationModelWeights = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload?: WeightRebalanceRequest }) =>
+      agentOpsGovernanceApi.rebalanceEvaluationModelWeights(modelVersionId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'evaluation-model-configuration', variables.modelVersionId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'evaluation-model-history', variables.modelVersionId],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'policy-preview', variables.modelVersionId] });
+    },
+  });
+};
+
+export const useRevertEvaluationModelDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, requestedBy }: { modelVersionId: string; requestedBy?: string }) =>
+      agentOpsGovernanceApi.revertEvaluationModelDraft(modelVersionId, requestedBy),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-versions'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'evaluation-model-configuration', variables.modelVersionId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['agentops', 'governance', 'evaluation-model-history', variables.modelVersionId],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'policy-preview', variables.modelVersionId] });
+    },
+  });
+};
 
 export const useWhatIfScenarios = (
   modelVersionId?: string,
@@ -165,6 +274,12 @@ export const useRunWhatIfSimulation = () => {
     },
   });
 };
+
+export const useRunScoringSimulation = () =>
+  useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: ScoringSimulationRequest }) =>
+      agentOpsGovernanceApi.simulateScore(modelVersionId, payload),
+  });
 
 export const useSaveWhatIfScenario = () => {
   const queryClient = useQueryClient();
@@ -293,6 +408,13 @@ export const useRunInspector = (runId?: string, query: RunInspectorQuery = {}) =
     enabled: Boolean(runId),
   });
 
+export const useAgentEvaluationPanel = (runId?: string, query: AgentEvaluationPanelQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'agent-evaluation-panel', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getAgentEvaluationPanel(runId as string, query),
+    enabled: Boolean(runId),
+  });
+
 export const useMetricLibraryTemplates = () =>
   useQuery({
     queryKey: ['agentops', 'governance', 'metric-library-templates'],
@@ -385,3 +507,17 @@ export const useAgentOpsRecommendations = (query: RecommendationQuery) =>
     queryKey: ['agentops', 'governance', 'recommendations', query],
     queryFn: () => agentOpsGovernanceApi.getRecommendations(query),
   });
+
+export const useCreateAgentOpsRecommendation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: RecommendationRequest) => agentOpsGovernanceApi.createRecommendation(payload),
+    onSuccess: (recommendation) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'recommendations'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'agent-evaluation-panel'] });
+      if (recommendation.metricId) {
+        void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-risk-dashboard'] });
+      }
+    },
+  });
+};

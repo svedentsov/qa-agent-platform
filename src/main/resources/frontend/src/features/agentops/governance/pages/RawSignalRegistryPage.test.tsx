@@ -426,6 +426,7 @@ describe('RawSignalRegistryPage', () => {
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {
         status: 'archived',
+        changedBy: expect.any(String),
       });
     });
   });
@@ -481,6 +482,7 @@ describe('RawSignalRegistryPage', () => {
     await waitFor(() => {
       expect(agentOpsGovernanceApi.updateSignalStatus).toHaveBeenCalledWith('signal-prompt', {
         status: 'active',
+        changedBy: expect.any(String),
       });
     });
   });

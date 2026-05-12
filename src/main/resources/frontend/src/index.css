@@ -508,3 +508,39 @@ html.sidebar-collapsed [class*="userButton"] {
 html.sidebar-collapsed [class*="userButton"] [class*="userAvatar"] {
     margin-left: 0 !important;
 }
+
+@media (max-width: 640px) {
+    :root {
+        --sidebar-width: var(--_sidebar-collapsed-width);
+    }
+
+    [class*="infoBox"],
+    [class*="groupLabel"],
+    [class*="SidebarButton_label"],
+    [class*="userInfo"] {
+        width: 0 !important;
+        flex-grow: 0 !important;
+        min-width: 0 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        clip-path: inset(0 100% 0 0) !important;
+    }
+
+    [class*="groupChevron"],
+    [class*="subNavList"],
+    [class*="menuIcon"] {
+        display: none !important;
+    }
+
+    [class*="userAvatar"] {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+    }
+
+    [class*="userButton"],
+    [class*="groupButton"],
+    [class*="SidebarButton_button"] {
+        justify-content: flex-start !important;
+    }
+}

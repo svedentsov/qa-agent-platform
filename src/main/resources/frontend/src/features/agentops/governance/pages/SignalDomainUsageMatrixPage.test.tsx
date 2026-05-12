@@ -262,6 +262,7 @@ describe('Страница матрицы использования сигна�
         signalCode: 'answer_groundedness_score',
         domainCode: 'security',
         usageStatus: 'REQUIRED',
+        changedBy: expect.any(String),
         overrideReason: 'Повышено до релизного шлюза',
       },
       expect.objectContaining({

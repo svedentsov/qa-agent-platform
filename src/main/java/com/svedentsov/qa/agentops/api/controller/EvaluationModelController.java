@@ -8,9 +8,12 @@ import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkU
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelStarredRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.ScorecardCalculationRequest;
+import com.svedentsov.qa.agentops.api.dto.request.WeightRebalanceRequest;
+import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionCompareResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelSummaryResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelConfigurationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelGroupRuleResponse;
@@ -18,6 +21,7 @@ import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelHistoryRespons
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelRuleResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
+import com.svedentsov.qa.agentops.api.dto.response.PolicyPreviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.WhatIfScenarioResponse;
@@ -27,8 +31,11 @@ import com.svedentsov.qa.agentops.application.service.EvaluationModelCommandServ
 import com.svedentsov.qa.agentops.application.service.EvaluationModelConfigurationService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelHistoryService;
 import com.svedentsov.qa.agentops.application.service.EvaluationModelQueryService;
+import com.svedentsov.qa.agentops.application.service.EvaluationModelVersionCompareService;
+import com.svedentsov.qa.agentops.application.service.PolicyPreviewService;
 import com.svedentsov.qa.agentops.application.service.ScorecardService;
 import com.svedentsov.qa.agentops.application.service.ScoringSimulationService;
+import com.svedentsov.qa.agentops.application.service.WeightRebalanceService;
 import com.svedentsov.qa.agentops.application.service.WhatIfScenarioService;
 import com.svedentsov.qa.agentops.application.service.WhatIfSimulationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +56,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -67,6 +75,9 @@ public class EvaluationModelController {
     private final WhatIfScenarioService whatIfScenarioService;
     private final ScorecardService scorecardService;
     private final EvaluationModelHistoryService historyService;
+    private final PolicyPreviewService policyPreviewService;
+    private final EvaluationModelVersionCompareService compareService;
+    private final WeightRebalanceService weightRebalanceService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
@@ -84,6 +95,18 @@ public class EvaluationModelController {
     public Mono<ResponseEntity<EvaluationModelSummaryResponse>> createModel(@RequestBody EvaluationModelRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(commandService.createModel(request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PatchMapping("/{modelId}/starred")
+    @Operation(summary = "Update evaluation model favorite flag")
+    public Mono<ResponseEntity<EvaluationModelSummaryResponse>> updateModelStarred(
+            @PathVariable UUID modelId,
+            @RequestBody EvaluationModelStarredRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.updateModelStarred(modelId, request))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
@@ -133,6 +156,35 @@ public class EvaluationModelController {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(historyService.getHistory(modelVersionId, limit))
                 .map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/versions/{modelVersionId}/policy-preview")
+    @Operation(summary = "Preview policy impact on recent scorecards")
+    public Mono<ResponseEntity<PolicyPreviewResponse>> getPolicyPreview(
+            @PathVariable UUID modelVersionId,
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(required = false) String agentName,
+            @RequestParam(required = false) Integer sampleLimit,
+            @RequestParam(required = false) Instant periodStart,
+            @RequestParam(required = false) Instant periodEnd,
+            @RequestParam(required = false) UUID compareVersionId
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(policyPreviewService.preview(modelVersionId, projectId, agentName, sampleLimit, periodStart, periodEnd, compareVersionId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @GetMapping("/versions/compare")
+    @Operation(summary = "Compare two evaluation model versions")
+    public Mono<ResponseEntity<EvaluationModelVersionCompareResponse>> compareVersions(
+            @RequestParam UUID leftVersionId,
+            @RequestParam UUID rightVersionId
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(compareService.compare(leftVersionId, rightVersionId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/{modelId}/versions")
@@ -203,6 +255,30 @@ public class EvaluationModelController {
     ) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(commandService.bulkUpdateGroupRules(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PostMapping("/versions/{modelVersionId}/rebalance")
+    @Operation(summary = "Rebalance metric or group weights for a draft model version")
+    public Mono<ResponseEntity<EvaluationModelValidationResponse>> rebalanceWeights(
+            @PathVariable UUID modelVersionId,
+            @RequestBody(required = false) WeightRebalanceRequest request
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(weightRebalanceService.rebalance(modelVersionId, request))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
+    @PostMapping("/versions/{draftVersionId}/revert-to-source")
+    @Operation(summary = "Revert a draft evaluation model version to its source version")
+    public Mono<ResponseEntity<EvaluationModelVersionResponse>> revertToSource(
+            @PathVariable UUID draftVersionId,
+            @RequestParam(required = false) String requestedBy
+    ) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(commandService.revertToSource(draftVersionId, requestedBy))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }

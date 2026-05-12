@@ -96,6 +96,7 @@ public class ScoringSimulationResponseMapper {
                 .failThreshold(result.failThreshold())
                 .passed(result.passed())
                 .gateMode(result.gateMode())
+                .hardGateAction(result.hardGateAction())
                 .operator(result.operator())
                 .thresholdLabel(result.thresholdLabel())
                 .actualValue(result.actualValue())

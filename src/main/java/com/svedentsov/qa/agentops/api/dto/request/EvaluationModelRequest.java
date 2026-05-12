@@ -9,6 +9,14 @@ public record EvaluationModelRequest(
         UUID projectId,
         String name,
         String description,
+        String applicabilityScope,
+        String responseLanguage,
+        String profileKind,
+        String profileCode,
+        String domainCode,
+        UUID inheritsFromModelId,
+        Boolean baseProfile,
+        Boolean starred,
         String createdBy
 ) {
 }

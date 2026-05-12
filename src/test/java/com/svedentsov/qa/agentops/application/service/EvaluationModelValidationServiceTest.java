@@ -154,6 +154,27 @@ class EvaluationModelValidationServiceTest {
         assertTrue(response.errors().stream().anyMatch(error -> error.contains("должен быть в диапазоне 0..1")));
     }
 
+    @Test
+    void shouldRejectUnsupportedHardGateActionAndSeverity() {
+        UUID versionId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        AgentOpsEvaluationModelMetricRule rule = rule(metricId, 100);
+        rule.setHardGate(true);
+        rule.setHardGateAction("quarantine");
+        rule.setSeverity("urgent");
+
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder().id(versionId).build()));
+        when(groupRuleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.empty());
+        when(ruleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.just(rule));
+        when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.just(metric(metricId, "higher_is_better")));
+
+        var response = service.validate(versionId).block();
+
+        assertEquals("invalid", response.status());
+        assertTrue(response.errors().stream().anyMatch(error -> error.contains("неподдерживаемое действие hard gate")));
+        assertTrue(response.errors().stream().anyMatch(error -> error.contains("неподдерживаемая критичность hard gate")));
+    }
+
     private AgentOpsEvaluationModelMetricRule rule(UUID metricId, double weight) {
         return rule(metricId, UUID.randomUUID(), weight);
     }

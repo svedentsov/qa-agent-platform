@@ -293,13 +293,13 @@ describe('MetricCatalogPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Examples' }));
+    await user.click(screen.getByRole('button', { name: 'Примеры' }));
     expect(await screen.findByText('Capital example')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Thresholds' }));
+    await user.click(screen.getByRole('button', { name: 'Пороги' }));
     expect(await screen.findByText('default')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Usage' }));
+    await user.click(screen.getByRole('button', { name: 'Использование' }));
     expect(await screen.findByText('Support Agent')).toBeTruthy();
 
     expect(screen.queryByText(/Import/i)).toBeNull();
@@ -362,7 +362,7 @@ describe('MetricCatalogPage', () => {
     renderPage();
 
     expect((await screen.findAllByText('Accuracy')).length).toBeGreaterThan(0);
-    await user.click(screen.getByRole('button', { name: 'Edit metric' }));
+    await user.click(screen.getByRole('button', { name: 'Редактировать метрику' }));
     const nameInput = screen.getByLabelText('Название');
     await user.clear(nameInput);
     await user.type(nameInput, 'Accuracy Updated');
@@ -381,7 +381,7 @@ describe('MetricCatalogPage', () => {
           profiles: [],
         })
       );
-      expect(vi.mocked(agentOpsGovernanceApi.updateMetricDetail).mock.calls[0][1]).not.toHaveProperty('changedBy');
+      expect(vi.mocked(agentOpsGovernanceApi.updateMetricDetail).mock.calls[0][1]).toHaveProperty('changedBy', expect.any(String));
     });
     expect(agentOpsGovernanceApi.updateMetricDefinition).not.toHaveBeenCalled();
   });

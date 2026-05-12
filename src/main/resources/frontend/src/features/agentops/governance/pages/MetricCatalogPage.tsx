@@ -112,7 +112,11 @@ const csvToList = (value: string): string[] =>
     .filter(Boolean);
 
 const numberOrUndefined = (value: string): number | undefined => {
-  const parsed = Number(value);
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
@@ -128,9 +132,9 @@ const defaultMetricForm = (groupCode: string): MetricFormState => ({
   signalSource: 'manual',
   formula: '',
   normalization: 'min_max',
-  passThreshold: '0.8',
-  warnThreshold: '0.6',
-  failThreshold: '0.4',
+  passThreshold: '',
+  warnThreshold: '',
+  failThreshold: '',
   defaultHardGate: false,
   status: 'active',
   domains: '',
@@ -535,28 +539,28 @@ export const MetricCatalogPage: React.FC = () => {
                   >
                     <ArrowUpRight size={16} />
                   </button>
-                  <button type="button" className={styles.iconButton} onClick={openEditMetric} title="Редактировать" aria-label="Edit metric">
+                  <button type="button" className={styles.iconButton} onClick={openEditMetric} title="Редактировать" aria-label="Редактировать метрику">
                     <Edit3 size={16} />
                   </button>
                   {selectedMetric.status === 'archived' || !selectedMetric.active ? (
-                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('active')} title="Активировать" aria-label="Activate metric">
+                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('active')} title="Активировать" aria-label="Активировать метрику">
                       <CheckCircle2 size={16} />
                     </button>
                   ) : (
-                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('archived')} title="Архивировать" aria-label="Archive metric">
+                    <button type="button" className={styles.iconButton} onClick={() => handleMetricStatus('archived')} title="Архивировать" aria-label="Архивировать метрику">
                       <X size={16} />
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className={styles.metricDrawerTabs} role="tablist" aria-label="Metric detail tabs">
+              <div className={styles.metricDrawerTabs} role="tablist" aria-label="Вкладки деталей метрики">
                 {[
-                  ['overview', 'Overview'],
-                  ['thresholds', 'Thresholds'],
-                  ['examples', 'Examples'],
-                  ['history', 'History'],
-                  ['usage', 'Usage'],
+                  ['overview', 'Обзор'],
+                  ['thresholds', 'Пороги'],
+                  ['examples', 'Примеры'],
+                  ['history', 'История'],
+                  ['usage', 'Использование'],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -665,7 +669,7 @@ export const MetricCatalogPage: React.FC = () => {
                         <span>{profile.name || profile.code}</span>
                         <strong>
                           {profile.weightHint == null ? '' : `${threshold(profile.weightHint, 1)}%`}
-                          {profile.hardGateHint ? ' · Hard' : ''}
+                          {profile.hardGateHint ? ' · жесткое' : ''}
                         </strong>
                       </div>
                     ))}
@@ -747,7 +751,7 @@ export const MetricCatalogPage: React.FC = () => {
 
               <div hidden={drawerTab !== 'thresholds'}>
                 <section className={styles.drawerSection}>
-                  <h3>Effective thresholds</h3>
+                  <h3>Эффективные пороги</h3>
                   <div className={styles.detailList}>
                     {(selectedDetail?.effectiveThresholds ?? []).map((item) => (
                       <div className={styles.thresholdProfileRow} key={`${item.profileCode}-${item.source}`}>
@@ -755,17 +759,17 @@ export const MetricCatalogPage: React.FC = () => {
                         <strong className={styles.passValue}>{threshold(item.passThreshold)}</strong>
                         <strong className={styles.warnValue}>{threshold(item.warnThreshold)}</strong>
                         <strong className={styles.failValue}>{threshold(item.failThreshold)}</strong>
-                        <strong>{item.hardGate ? 'Hard' : item.source}</strong>
+                        <strong>{item.hardGate ? 'Жесткое' : item.source}</strong>
                       </div>
                     ))}
-                    {!selectedDetail?.effectiveThresholds?.length ? <div className={styles.emptyInline}>No effective thresholds yet</div> : null}
+                    {!selectedDetail?.effectiveThresholds?.length ? <div className={styles.emptyInline}>Эффективные пороги пока не рассчитаны</div> : null}
                   </div>
                 </section>
               </div>
 
               <div hidden={drawerTab !== 'examples'}>
                 <section className={styles.drawerSection}>
-                  <h3>Examples</h3>
+                  <h3>Примеры</h3>
                   <div className={styles.eventList}>
                     {(selectedDetail?.examples ?? []).map((example) => (
                       <article className={styles.formulaBox} key={example.id}>
@@ -775,11 +779,11 @@ export const MetricCatalogPage: React.FC = () => {
                         <small>{example.source} · {formatScore(example.score, 2)}</small>
                       </article>
                     ))}
-                    {!selectedDetail?.examples?.length ? <div className={styles.emptyInline}>No examples yet</div> : null}
+                    {!selectedDetail?.examples?.length ? <div className={styles.emptyInline}>Примеров пока нет</div> : null}
                   </div>
                 </section>
                 <section className={styles.drawerSection}>
-                  <h3>Scenarios</h3>
+                  <h3>Сценарии</h3>
                   <div className={styles.eventList}>
                     {(selectedDetail?.scenarios ?? []).map((scenario) => (
                       <article className={styles.formulaBox} key={scenario.id || scenario.code}>
@@ -788,14 +792,14 @@ export const MetricCatalogPage: React.FC = () => {
                         <small>{scenario.source} · {formatScore(scenario.observedScore ?? scenario.sampleScore, 2)}</small>
                       </article>
                     ))}
-                    {!selectedDetail?.scenarios?.length ? <div className={styles.emptyInline}>No scenarios yet</div> : null}
+                    {!selectedDetail?.scenarios?.length ? <div className={styles.emptyInline}>Сценариев пока нет</div> : null}
                   </div>
                 </section>
               </div>
 
               <div hidden={drawerTab !== 'history'}>
                 <section className={styles.drawerSection}>
-                  <h3>Change history</h3>
+                  <h3>История изменений</h3>
                   <div className={styles.eventList}>
                     {(selectedDetail?.changeHistory ?? selectedDetail?.auditHistory ?? []).map((event) => (
                       <article className={styles.formulaBox} key={event.id}>
@@ -804,37 +808,37 @@ export const MetricCatalogPage: React.FC = () => {
                         {'changedFields' in event ? <small>{event.changedFields.join(', ')}</small> : null}
                       </article>
                     ))}
-                    {!(selectedDetail?.changeHistory?.length || selectedDetail?.auditHistory?.length) ? <div className={styles.emptyInline}>No changes yet</div> : null}
+                    {!(selectedDetail?.changeHistory?.length || selectedDetail?.auditHistory?.length) ? <div className={styles.emptyInline}>Изменений пока нет</div> : null}
                   </div>
                 </section>
               </div>
 
               <div hidden={drawerTab !== 'usage'}>
                 <section className={styles.drawerSection}>
-                  <h3>Usage</h3>
+                  <h3>Использование</h3>
                   {selectedDetail?.usage ? (
                     <div className={styles.drawerThresholdGrid}>
-                      <div><span>Models</span><strong>{selectedDetail.usage.evaluationModelCount}</strong></div>
-                      <div><span>Versions</span><strong>{selectedDetail.usage.modelVersionCount}</strong></div>
-                      <div><span>Published</span><strong>{selectedDetail.usage.publishedModelVersionCount}</strong></div>
-                      <div><span>Scorecards</span><strong>{selectedDetail.usage.scorecardCount}</strong></div>
-                      <div><span>Results</span><strong>{selectedDetail.usage.metricResultCount}</strong></div>
-                      <div><span>Hard gate</span><strong>{selectedDetail.usage.hasHardGate ? 'Yes' : 'No'}</strong></div>
+                      <div><span>Модели</span><strong>{selectedDetail.usage.evaluationModelCount}</strong></div>
+                      <div><span>Версии</span><strong>{selectedDetail.usage.modelVersionCount}</strong></div>
+                      <div><span>Опубликовано</span><strong>{selectedDetail.usage.publishedModelVersionCount}</strong></div>
+                      <div><span>Скоркарды</span><strong>{selectedDetail.usage.scorecardCount}</strong></div>
+                      <div><span>Результаты</span><strong>{selectedDetail.usage.metricResultCount}</strong></div>
+                      <div><span>Жесткое правило</span><strong>{selectedDetail.usage.hasHardGate ? 'Да' : 'Нет'}</strong></div>
                     </div>
                   ) : (
-                    <div className={styles.emptyInline}>No usage data yet</div>
+                    <div className={styles.emptyInline}>Данных об использовании пока нет</div>
                   )}
                 </section>
                 <section className={styles.drawerSection}>
-                  <h3>Related runs</h3>
+                  <h3>Связанные запуски</h3>
                   <div className={styles.detailList}>
                     {(selectedDetail?.relatedRuns ?? []).map((run) => (
                       <div className={styles.detailRow} key={run.metricResultId || run.scorecardId || run.runId || run.calculatedAt}>
-                        <span>{run.agentName || run.modelName || run.runId || 'Run'}</span>
+                        <span>{run.agentName || run.modelName || run.runId || 'Запуск'}</span>
                         <strong>{run.status} · {formatScore(run.normalizedScore, 2)}</strong>
                       </div>
                     ))}
-                    {!selectedDetail?.relatedRuns?.length ? <div className={styles.emptyInline}>No related runs yet</div> : null}
+                    {!selectedDetail?.relatedRuns?.length ? <div className={styles.emptyInline}>Связанных запусков пока нет</div> : null}
                   </div>
                 </section>
               </div>

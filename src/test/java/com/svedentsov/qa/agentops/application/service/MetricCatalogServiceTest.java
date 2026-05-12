@@ -170,6 +170,7 @@ class MetricCatalogServiceTest {
         metric.setExamples(Json.of("""
                 [
                   {"request":"Sample evaluation request for accuracy","score":0.9},
+                  {"request":"Проверить показатель «Accuracy» для выбранного агента","score":0.9},
                   {"request":"Проверить ответ на реальном наборе","score":0.84}
                 ]
                 """));
@@ -181,6 +182,25 @@ class MetricCatalogServiceTest {
                     assertEquals(1, catalog.items().getFirst().examples().size());
                     assertEquals("Проверить ответ на реальном наборе", catalog.items().getFirst().examples().getFirst().get("request"));
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldFilterGeneratedExamplesFromKnownSeedMigrations() {
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(UUID.randomUUID(), groupId, "support_resolution_rate", true);
+        metric.setChangedBy("agentops-what-if-profile-seed");
+        metric.setExamples(Json.of("""
+                [
+                  {"name":"Support Resolution Rate","expectedSignal":"resolution_count / tickets"},
+                  {"name":"Support Resolution Rate","request":"Оценить диалог поддержки по метрике Support Resolution Rate","expectedSignal":"resolution_count / tickets","score":0.8}
+                ]
+                """));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(metric));
+
+        StepVerifier.create(service.searchMetrics(null, null, null, null, null, null, null, 0, 25, "name"))
+                .assertNext(catalog -> assertTrue(catalog.items().getFirst().examples().isEmpty()))
                 .verifyComplete();
     }
 

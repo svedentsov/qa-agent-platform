@@ -37,6 +37,8 @@ public record EvaluationModelRuleResponse(
         String normalizationOverride,
         boolean hardGate,
         String gateMode,
+        String hardGateAction,
+        String severity,
         boolean included,
         int sortOrder
 ) {

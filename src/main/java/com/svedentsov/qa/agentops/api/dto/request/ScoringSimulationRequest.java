@@ -21,6 +21,10 @@ public record ScoringSimulationRequest(
         BigDecimal verdictFailThreshold,
         Map<String, Object> normalizationConfig,
         Boolean collectMissingValues,
+        Boolean includeDecisionSummary,
+        Boolean includeMetricSensitivity,
+        BigDecimal metricSensitivityPercent,
+        Boolean includeFormulaExplanation,
         String createdBy
 ) {
 }

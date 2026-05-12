@@ -87,6 +87,14 @@ class SourceDataCollectionServiceTest {
                 "configured_latency_ms",
                 Map.of("operator", "run_field", "field", "durationMs", "valueType", "number")
         );
+        AgentOpsRawSignal promptCapture = signal(
+                "prompt_capture",
+                Map.of("operator", "capture", "source", "input_payload")
+        );
+        AgentOpsRawSignal tokenBundle = signal(
+                "token_usage_bundle",
+                Map.of("operator", "bundle", "inputs", List.of("prompt_tokens", "completion_tokens"))
+        );
         AgentOpsRawSignal cicdSuccessFromConfig = derivedSignal(
                 "cicd_success_from_config",
                 List.of(),
@@ -144,6 +152,8 @@ class SourceDataCollectionServiceTest {
                 promptVersionFromConfig,
                 promptResponsePairFromConfig,
                 latencyFromConfig,
+                promptCapture,
+                tokenBundle,
                 cicdSuccessFromConfig,
                 unsupported
         ));
@@ -155,7 +165,7 @@ class SourceDataCollectionServiceTest {
         });
 
         StepVerifier.create(service.refreshFromRunReadModel())
-                .expectNext(16)
+                .expectNext(18)
                 .verifyComplete();
 
         AgentOpsRawSignal savedPromptTokens = savedSignal(saved, "prompt_tokens");
@@ -248,6 +258,20 @@ class SourceDataCollectionServiceTest {
                 List.of()
         );
         assertTrue(configuredLatencySamples.stream().allMatch(sample -> new BigDecimal(sample.get("value").toString()).compareTo(new BigDecimal("1200")) == 0));
+
+        List<Map<String, Object>> promptCaptureSamples = jsonService.read(
+                savedSignal(saved, "prompt_capture").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(promptCaptureSamples.stream().allMatch(sample -> ((Map<?, ?>) sample.get("value")).containsKey("promptVersion")));
+
+        List<Map<String, Object>> tokenBundleSamples = jsonService.read(
+                savedSignal(saved, "token_usage_bundle").getSampleValues(),
+                SAMPLE_VALUES,
+                List.of()
+        );
+        assertTrue(tokenBundleSamples.stream().anyMatch(sample -> ((Map<?, ?>) sample.get("value")).containsKey("prompt_tokens")));
 
         List<Map<String, Object>> configuredStatusSamples = jsonService.read(
                 savedSignal(saved, "cicd_success_from_config").getSampleValues(),

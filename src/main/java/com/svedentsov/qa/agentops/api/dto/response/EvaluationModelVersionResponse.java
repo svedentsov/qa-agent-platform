@@ -11,6 +11,7 @@ import java.util.UUID;
 public record EvaluationModelVersionResponse(
         UUID id,
         UUID modelId,
+        UUID sourceVersionId,
         String version,
         String status,
         String formula,

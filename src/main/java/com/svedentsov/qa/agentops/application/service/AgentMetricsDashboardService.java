@@ -8,6 +8,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScorecardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
+import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import lombok.RequiredArgsConstructor;
@@ -61,6 +62,7 @@ public class AgentMetricsDashboardService {
     private final AgentMetricsRecommendationGenerator recommendationGenerator;
     private final AgentRegistryService agentRegistryService;
     private final ObservabilityDashboardService observabilityDashboardService;
+    private final ScoreVerdictThresholdService verdictThresholdService;
 
     public Mono<AgentMetricsDashboardResponse> getDashboard(
             UUID projectId,
@@ -557,8 +559,8 @@ public class AgentMetricsDashboardService {
         String level = scorecard != null ? normalizeLevel(scorecard.agentLevel()) : normalizeLevel(latestRun.agentLevel());
         BigDecimal runtimeScore = runtimeScore(runs);
         String runtimeVerdict = runtimeVerdict(runs, latestRun);
-        List<AgentMetricsDashboardResponse.TrendPointDto> resolvedScoreTrend = scoreTrend.isEmpty()
-                ? scorecard == null ? runtimeTrend(runs) : scoreTrend(scorecard)
+        List<AgentMetricsDashboardResponse.TrendPointDto> resolvedScoreTrend = scoreTrend.isEmpty() && scorecard == null
+                ? runtimeTrend(runs)
                 : scoreTrend;
         return AgentMetricsDashboardResponse.AgentMetricsRowDto.builder()
                 .scorecardId(scorecard == null ? null : scorecard.id())
@@ -926,16 +928,6 @@ public class AgentMetricsDashboardService {
                 .anyMatch(result -> !result.passed());
     }
 
-    private List<AgentMetricsDashboardResponse.TrendPointDto> scoreTrend(ScorecardResponse scorecard) {
-        if (scorecard == null || scorecard.totalScore() == null) {
-            return List.of();
-        }
-        return List.of(AgentMetricsDashboardResponse.TrendPointDto.builder()
-                .timestamp(scorecard.calculatedAt())
-                .value(scale(scorecard.totalScore(), 1))
-                .build());
-    }
-
     private BigDecimal runtimeScore(List<AgentRunReadModel> runs) {
         return successRate(runs, List.of());
     }
@@ -943,10 +935,11 @@ public class AgentMetricsDashboardService {
     private String runtimeVerdict(List<AgentRunReadModel> runs, AgentRunReadModel latestRun) {
         BigDecimal score = runtimeScore(runs);
         if (score != null) {
-            if (score.compareTo(BigDecimal.valueOf(90)) >= 0) {
+            ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
+            if (thresholds.passThreshold() != null && score.compareTo(thresholds.passThreshold()) >= 0) {
                 return "pass";
             }
-            if (score.compareTo(BigDecimal.valueOf(70)) >= 0) {
+            if (thresholds.warnThreshold() != null && score.compareTo(thresholds.warnThreshold()) >= 0) {
                 return "warn";
             }
             return "fail";

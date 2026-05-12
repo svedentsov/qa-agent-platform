@@ -5,6 +5,7 @@ import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkU
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelStarredRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelSummaryResponse;
@@ -74,7 +75,16 @@ public class EvaluationModelCommandService {
                             .name(request.name().trim())
                             .description(request.description())
                             .status("draft")
+                            .applicabilityScope(policyScope(request.applicabilityScope()))
+                            .responseLanguage(responseLanguage(request.responseLanguage()))
+                            .profileKind(profileKind(request.profileKind()))
+                            .profileCode(profileCode(request.profileCode(), request.name()))
+                            .domainCode(domainCode(request.domainCode()))
+                            .inheritsFromModelId(request.inheritsFromModelId())
+                            .baseProfile(Boolean.TRUE.equals(request.baseProfile()))
+                            .starred(Boolean.TRUE.equals(request.starred()))
                             .createdBy(actor)
+                            .lastChangedBy(actor)
                             .build();
 
                     return modelRepository.save(model)
@@ -99,6 +109,28 @@ public class EvaluationModelCommandService {
                 });
     }
 
+    public Mono<EvaluationModelSummaryResponse> updateModelStarred(UUID modelId, EvaluationModelStarredRequest request) {
+        boolean starred = request != null && Boolean.TRUE.equals(request.starred());
+        String updatedBy = request == null ? null : request.updatedBy();
+        return actorResolver.resolve(updatedBy)
+                .flatMap(actor -> modelRepository.findById(modelId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Модель оценки не найдена: " + modelId)))
+                        .flatMap(model -> {
+                            model.setStarred(starred);
+                            return modelRepository.save(model)
+                                    .flatMap(saved -> auditService.record(
+                                                    saved.getProjectId(),
+                                                    "evaluation_model",
+                                                    saved.getId(),
+                                                    starred ? "mark_starred" : "unmark_starred",
+                                                    actor,
+                                                    java.util.Map.of("starred", starred)
+                                            )
+                                            .thenReturn(saved));
+                        })
+                        .map(this::mapModel));
+    }
+
     public Mono<EvaluationModelVersionResponse> createVersion(UUID modelId, EvaluationModelVersionRequest request) {
         return actorResolver.resolve(request.createdBy())
                 .flatMap(actor -> modelRepository.findById(modelId)
@@ -108,6 +140,7 @@ public class EvaluationModelCommandService {
                                     ? nextDraftVersionName()
                                     : request.version().trim();
                             AgentOpsEvaluationModelVersion version = draftVersion(modelId, versionName, actor);
+                            version.setSourceVersionId(request.sourceVersionId());
                             return versionRepository.save(version)
                                     .flatMap(savedVersion -> copyRulesIfRequested(request.sourceVersionId(), savedVersion.getId())
                                             .then(Mono.defer(() -> {
@@ -361,6 +394,41 @@ public class EvaluationModelCommandService {
                 .map(this::mapVersion);
     }
 
+    public Mono<EvaluationModelVersionResponse> revertToSource(UUID draftVersionId, String requestedBy) {
+        return versionRepository.findById(draftVersionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + draftVersionId)))
+                .flatMap(draft -> {
+                    if ("published".equalsIgnoreCase(draft.getStatus())) {
+                        return Mono.error(new IllegalArgumentException("Опубликованные версии модели нельзя откатывать"));
+                    }
+                    if (draft.getSourceVersionId() == null) {
+                        return Mono.error(new IllegalArgumentException("Для черновика не задана исходная версия"));
+                    }
+                    return versionRepository.findById(draft.getSourceVersionId())
+                            .switchIfEmpty(Mono.error(new IllegalArgumentException("Исходная версия модели оценки не найдена: " + draft.getSourceVersionId())))
+                            .flatMap(source -> {
+                                draft.setFormula(source.getFormula());
+                                draft.setNormalizationConfig(source.getNormalizationConfig());
+                                draft.setVerdictThresholds(source.getVerdictThresholds());
+                                return ruleRepository.deleteByModelVersionId(draft.getId())
+                                        .then(groupRuleRepository.deleteByModelVersionId(draft.getId()))
+                                        .then(copyRulesIfRequested(source.getId(), draft.getId()))
+                                        .then(versionRepository.save(draft))
+                                        .flatMap(saved -> auditService.record(
+                                                        null,
+                                                        "evaluation_model_version",
+                                                        saved.getId(),
+                                                        "revert_to_source",
+                                                        requestedBy,
+                                                        Map.of("sourceVersionId", source.getId().toString())
+                                                )
+                                                .then(metricsHubSnapshotService.invalidateAll())
+                                                .thenReturn(saved));
+                            });
+                })
+                .map(this::mapVersion);
+    }
+
     private Mono<Void> copyRulesIfRequested(UUID sourceVersionId, UUID targetVersionId) {
         if (sourceVersionId == null) {
             return Mono.empty();
@@ -451,7 +519,9 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(blankToNull(request.normalizationOverride()))
                 .hardGate(request.hardGate())
-                .gateMode(gateMode(request.gateMode()))
+                .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
+                .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
+                .severity(severity(request.severity(), request.hardGate()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -476,7 +546,9 @@ public class EvaluationModelCommandService {
                 .normalizationEnabled(request.normalizationEnabled() == null || request.normalizationEnabled())
                 .normalizationOverride(blankToNull(request.normalizationOverride()))
                 .hardGate(request.hardGate())
-                .gateMode(gateMode(request.gateMode()))
+                .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
+                .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
+                .severity(severity(request.severity(), request.hardGate()))
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -500,6 +572,11 @@ public class EvaluationModelCommandService {
                 .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
                 .gateMode(gateMode(source.getGateMode()))
+                .hardGateAction(hardGateAction(source.getHardGateAction(), source.getGateMode()))
+                .severity(severity(source.getSeverity(), source.isHardGate()))
+                .escalationTarget(source.getEscalationTarget())
+                .escalationPolicy(source.getEscalationPolicy())
+                .escalationSlaMinutes(source.getEscalationSlaMinutes())
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
                 .build();
@@ -522,6 +599,11 @@ public class EvaluationModelCommandService {
                 .normalizationOverride(source.getNormalizationOverride())
                 .hardGate(source.isHardGate())
                 .gateMode(gateMode(source.getGateMode()))
+                .hardGateAction(hardGateAction(source.getHardGateAction(), source.getGateMode()))
+                .severity(severity(source.getSeverity(), source.isHardGate()))
+                .escalationTarget(source.getEscalationTarget())
+                .escalationPolicy(source.getEscalationPolicy())
+                .escalationSlaMinutes(source.getEscalationSlaMinutes())
                 .included(source.isIncluded())
                 .sortOrder(source.getSortOrder())
                 .build();
@@ -534,10 +616,23 @@ public class EvaluationModelCommandService {
                 .name(model.getName())
                 .description(model.getDescription())
                 .status(model.getStatus())
+                .applicabilityScope(model.getApplicabilityScope())
+                .responseLanguage(model.getResponseLanguage())
+                .profileKind(model.getProfileKind())
+                .profileCode(model.getProfileCode())
+                .domainCode(model.getDomainCode())
+                .inheritsFromModelId(model.getInheritsFromModelId())
+                .baseProfile(model.isBaseProfile())
+                .starred(model.isStarred())
+                .overrideCount(model.getOverrideCountCache())
+                .conflictCount(model.getConflictCountCache())
                 .draftVersionId(model.getDraftVersionId())
                 .publishedVersionId(model.getPublishedVersionId())
+                .createdBy(model.getCreatedBy())
+                .lastChangedBy(model.getLastChangedBy())
                 .createdAt(model.getCreatedAt())
                 .updatedAt(model.getUpdatedAt())
+                .archivedAt(model.getArchivedAt())
                 .build();
     }
 
@@ -546,6 +641,7 @@ public class EvaluationModelCommandService {
         return EvaluationModelVersionResponse.builder()
                 .id(version.getId())
                 .modelId(version.getModelId())
+                .sourceVersionId(version.getSourceVersionId())
                 .version(version.getVersion())
                 .status(version.getStatus())
                 .formula(version.getFormula())
@@ -611,6 +707,13 @@ public class EvaluationModelCommandService {
         if (request.normalizationOverride() != null) {
             rule.setNormalizationOverride(blankToNull(request.normalizationOverride()));
         }
+        if (request.hardGateAction() != null && !request.hardGateAction().isBlank()) {
+            rule.setHardGateAction(hardGateAction(request.hardGateAction(), rule.getGateMode()));
+            rule.setGateMode(gateMode(rule.getGateMode(), rule.getHardGateAction()));
+        }
+        if (request.severity() != null && !request.severity().isBlank()) {
+            rule.setSeverity(severity(request.severity(), rule.isHardGate()));
+        }
         if (request.weightPercent() != null) {
             rule.setWeightPercent(request.weightPercent());
         }
@@ -644,6 +747,13 @@ public class EvaluationModelCommandService {
         if (request.normalizationOverride() != null) {
             rule.setNormalizationOverride(blankToNull(request.normalizationOverride()));
         }
+        if (request.hardGateAction() != null && !request.hardGateAction().isBlank()) {
+            rule.setHardGateAction(hardGateAction(request.hardGateAction(), rule.getGateMode()));
+            rule.setGateMode(gateMode(rule.getGateMode(), rule.getHardGateAction()));
+        }
+        if (request.severity() != null && !request.severity().isBlank()) {
+            rule.setSeverity(severity(request.severity(), rule.isHardGate()));
+        }
         if (request.weightPercent() != null) {
             rule.setWeightPercent(request.weightPercent());
         }
@@ -662,6 +772,97 @@ public class EvaluationModelCommandService {
             return normalized;
         }
         return "blocking";
+    }
+
+    private String gateMode(String gateMode, String action) {
+        if (action != null && !action.isBlank()) {
+            String normalizedAction = action.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("review".equals(normalizedAction)) {
+                return "conditional";
+            }
+            if ("escalate".equals(normalizedAction)) {
+                return "warning";
+            }
+            return "blocking";
+        }
+        return gateMode(gateMode);
+    }
+
+    private String hardGateAction(String action, String gateMode) {
+        if (action != null && !action.isBlank()) {
+            String normalizedAction = action.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("block".equals(normalizedAction)
+                    || "review".equals(normalizedAction)
+                    || "fail".equals(normalizedAction)
+                    || "escalate".equals(normalizedAction)) {
+                return normalizedAction;
+            }
+        }
+        String normalizedGate = gateMode(gateMode);
+        if ("conditional".equals(normalizedGate)) {
+            return "review";
+        }
+        if ("warning".equals(normalizedGate)) {
+            return "escalate";
+        }
+        return "block";
+    }
+
+    private String severity(String value, boolean hardGate) {
+        if (value != null && !value.isBlank()) {
+            String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+            if ("critical".equals(normalized) || "high".equals(normalized) || "medium".equals(normalized) || "low".equals(normalized)) {
+                return normalized;
+            }
+        }
+        return hardGate ? "critical" : "medium";
+    }
+
+    private String policyScope(String value) {
+        if (value == null || value.isBlank()) {
+            return "all_projects";
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT).replace('-', '_');
+        if ("current_project".equals(normalized) || "selected_projects".equals(normalized) || "all_projects".equals(normalized)) {
+            return normalized;
+        }
+        return "all_projects";
+    }
+
+    private String responseLanguage(String value) {
+        return value == null || value.isBlank() ? "any" : value.trim();
+    }
+
+    private String profileKind(String value) {
+        if (value == null || value.isBlank()) {
+            return "profile";
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("template".equals(normalized) || "profile".equals(normalized)) {
+            return normalized;
+        }
+        return "profile";
+    }
+
+    private String profileCode(String value, String name) {
+        if (value != null && !value.isBlank()) {
+            return value.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
+        }
+        if (name == null || name.isBlank()) {
+            return "custom-profile";
+        }
+        String normalized = name.trim()
+                .toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        return normalized.isBlank() ? "custom-profile" : normalized;
+    }
+
+    private String domainCode(String value) {
+        if (value == null || value.isBlank()) {
+            return "universal";
+        }
+        return value.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private String blankToNull(String value) {

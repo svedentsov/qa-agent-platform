@@ -64,6 +64,25 @@ public class SourceDataCollectionService {
                 });
     }
 
+    public Mono<Map<String, BigDecimal>> collectNumericSignalValues(AgentRunReadModel run) {
+        if (run == null) {
+            return Mono.just(Map.of());
+        }
+        return rawSignalRepository.findAllByOrderByCodeAsc()
+                .collectList()
+                .map(signals -> {
+                    Map<String, BigDecimal> values = new LinkedHashMap<>();
+                    for (AgentOpsRawSignal signal : signals) {
+                        if (signal == null || signal.getCode() == null || signal.getCode().isBlank()) {
+                            continue;
+                        }
+                        numericValue(extractValue(signal, run))
+                                .ifPresent(value -> putVariable(values, signal.getCode(), value));
+                    }
+                    return values;
+                });
+    }
+
     private List<AgentOpsRawSignal> refreshSignals(
             List<AgentOpsRawSignal> signals,
             List<AgentRunReadModel> runs,
@@ -238,6 +257,9 @@ public class SourceDataCollectionService {
             case "presence" -> configuredPresenceValue(config, run);
             case "presence_pair" -> configuredPresencePairValue(config, run);
             case "status_flag" -> configuredStatusFlagValue(config, run);
+            case "capture", "extract", "classify", "derive" -> configuredSourceValue(config, run);
+            case "bundle" -> configuredBundleValue(config, run);
+            case "validate" -> configuredValidationValue(config, run);
             default -> Optional.empty();
         };
     }
@@ -319,6 +341,86 @@ public class SourceDataCollectionService {
         return Optional.empty();
     }
 
+    private Optional<Object> configuredSourceValue(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = explicitConfiguredKeys(config);
+        Optional<Object> byKey = keys.isEmpty()
+                ? Optional.empty()
+                : findPayloadValue(run, keys.toArray(String[]::new));
+        if (byKey.isPresent()) {
+            return byKey.map(value -> coerceConfiguredValue(value, config));
+        }
+        String source = configText(config, "source", "input", "signal");
+        return valueForConfiguredSource(source, run)
+                .map(value -> coerceConfiguredValue(value, config));
+    }
+
+    private Optional<Object> configuredBundleValue(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> inputs = configList(config.get("inputs"));
+        if (inputs.isEmpty()) {
+            inputs = configuredKeys(config);
+        }
+        if (inputs.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Object> bundle = new LinkedHashMap<>();
+        for (String input : inputs) {
+            valueForConfiguredSource(input, run)
+                    .ifPresent(value -> bundle.put(input, value));
+        }
+        return bundle.isEmpty() ? Optional.empty() : Optional.of(bundle);
+    }
+
+    private Optional<Object> configuredValidationValue(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> keys = explicitConfiguredKeys(config);
+        Optional<Object> explicit = keys.isEmpty()
+                ? Optional.empty()
+                : findPayloadValue(run, keys.toArray(String[]::new));
+        if (explicit.isPresent()) {
+            return explicit.flatMap(this::booleanValue).map(value -> (Object) booleanRatio(value));
+        }
+        return Optional.empty();
+    }
+
+    private Optional<Object> valueForConfiguredSource(String source, AgentRunReadModel run) {
+        String normalized = normalizeText(source);
+        if (normalized.isBlank()) {
+            return Optional.empty();
+        }
+        if (Set.of("input_payload", "inputpayload", "prompt_payload", "request_payload", "prompt", "request").contains(normalized)) {
+            return nonEmpty(safeMap(run.inputPayload()));
+        }
+        if (Set.of("output_result", "outputresult", "output_payload", "response_payload", "response", "answer").contains(normalized)) {
+            return nonEmpty(safeMap(run.outputResult()));
+        }
+        if (Set.of("payload", "all_payload", "input_output_payload").contains(normalized)) {
+            return nonEmpty(payload(run));
+        }
+        if (Set.of("tool_calls", "toolcalls").contains(normalized)) {
+            return findPayloadValue(run, "toolCalls", "tool_calls", "toolExecutions", "tool_executions");
+        }
+        if (Set.of("tool_results", "toolresults").contains(normalized)) {
+            return findPayloadValue(run, "toolResults", "tool_results", "toolOutputs", "tool_outputs");
+        }
+        if (Set.of("response_length", "answer_length", "output_length").contains(normalized)) {
+            return outputText(run).map(text -> (Object) BigDecimal.valueOf(text.length()));
+        }
+        Object directRunField = runFieldValue(run, source);
+        if (directRunField != null) {
+            return Optional.of(directRunField);
+        }
+        return findPayloadValue(run, source, camelToSnake(source));
+    }
+
+    private Optional<Object> nonEmpty(Map<String, Object> value) {
+        return value == null || value.isEmpty() ? Optional.empty() : Optional.of(value);
+    }
+
+    private Optional<String> outputText(AgentRunReadModel run) {
+        return findPayloadValue(run, "response", "answer", "content", "text", "message")
+                .map(Object::toString)
+                .filter(text -> !text.isBlank());
+    }
+
     private boolean configuredInputPresent(String input, AgentRunReadModel run) {
         String normalized = normalizeText(input);
         if (Set.of("input_payload", "inputpayload", "prompt_payload", "prompt").contains(normalized)) {
@@ -337,6 +439,15 @@ public class SourceDataCollectionService {
         }
         String singleKey = configText(config, "key", "input", "source", "signal");
         return singleKey == null || singleKey.isBlank() ? List.of() : List.of(singleKey);
+    }
+
+    private List<String> explicitConfiguredKeys(Map<String, Object> config) {
+        List<String> keys = new ArrayList<>(configList(config.get("keys")));
+        String singleKey = configText(config, "key");
+        if (singleKey != null && !singleKey.isBlank()) {
+            keys.add(singleKey);
+        }
+        return keys;
     }
 
     private Object coerceConfiguredValue(Object value, Map<String, Object> config) {

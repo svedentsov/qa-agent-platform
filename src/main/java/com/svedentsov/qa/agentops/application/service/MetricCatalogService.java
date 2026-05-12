@@ -66,7 +66,29 @@ public class MetricCatalogService {
     private static final TypeReference<List<Map<String, Object>>> EXAMPLES_TYPE = new TypeReference<>() {
     };
     private static final List<String> SEED_EXAMPLE_MARKERS = List.of(
-            "sample evaluation request for"
+            "sample evaluation request for",
+            "проверить показатель",
+            "оценить диалог поддержки по метрике"
+    );
+    private static final Set<String> SEED_EXAMPLE_CHANGED_BY = Set.of(
+            "agentops-russian-catalog-migration",
+            "agentops-support-quality-seed",
+            "agentops-reference-evaluation-metrics",
+            "agentops-what-if-profile-seed"
+    );
+    private static final Set<String> GENERATED_EXAMPLE_KEYS = Set.of(
+            "name",
+            "title",
+            "request",
+            "query",
+            "input",
+            "expectedsignal",
+            "expected",
+            "expectedanswer",
+            "expectedoutput",
+            "score",
+            "samplescore",
+            "evaluation"
     );
     private static final Set<String> ALLOWED_DIRECTIONS = Set.of("higher_is_better", "lower_is_better");
     private static final Set<String> ALLOWED_METRIC_STATUSES = Set.of("draft", "active", "deprecated", "archived");
@@ -921,18 +943,33 @@ public class MetricCatalogService {
 
     private List<Map<String, Object>> metricExamples(AgentOpsMetricDefinition metric) {
         return jsonService.read(metric.getExamples(), EXAMPLES_TYPE, List.<Map<String, Object>>of()).stream()
-                .filter(example -> !isSeedPlaceholderExample(example))
+                .filter(example -> !isSeedPlaceholderExample(metric, example))
                 .toList();
     }
 
-    private boolean isSeedPlaceholderExample(Map<String, Object> example) {
+    private boolean isSeedPlaceholderExample(AgentOpsMetricDefinition metric, Map<String, Object> example) {
         if (example == null || example.isEmpty()) {
             return false;
         }
-        return example.values().stream()
+        boolean markerMatch = example.values().stream()
                 .filter(Objects::nonNull)
                 .map(value -> value.toString().toLowerCase(Locale.ROOT))
                 .anyMatch(text -> SEED_EXAMPLE_MARKERS.stream().anyMatch(text::contains));
+        if (markerMatch) {
+            return true;
+        }
+        return isSeedChangedBy(metric == null ? null : metric.getChangedBy()) && looksGeneratedSeedExample(example);
+    }
+
+    private boolean isSeedChangedBy(String changedBy) {
+        return changedBy != null && SEED_EXAMPLE_CHANGED_BY.contains(changedBy.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean looksGeneratedSeedExample(Map<String, Object> example) {
+        return example.keySet().stream()
+                .filter(Objects::nonNull)
+                .map(key -> key.toString().replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT))
+                .allMatch(GENERATED_EXAMPLE_KEYS::contains);
     }
 
     private List<MetricDetailResponse.MetricScenarioDto> mapScenarios(
@@ -996,8 +1033,8 @@ public class MetricCatalogService {
                     return MetricDetailResponse.MetricScenarioDto.builder()
                             .id(result.getId())
                             .code("metric_result_" + result.getId())
-                            .name("Runtime calculation " + metricName)
-                            .description("Scenario built from a stored metric calculation result.")
+                            .name("Расчет по сохраненному результату: " + metricName)
+                            .description("Сценарий построен из сохраненного результата расчета метрики.")
                             .inputExample(input)
                             .expectedOutput(output)
                             .sampleScore(result.getNormalizedScore())
@@ -1033,7 +1070,7 @@ public class MetricCatalogService {
         Object score = firstPresent(example, "score", "sampleScore", "evaluation");
         return MetricDetailResponse.MetricExampleDto.builder()
                 .id(defaultString(stringValue(example.get("id")), "example_" + Math.abs(example.hashCode())))
-                .name(defaultString(stringValue(firstPresent(example, "name", "title")), "Curated example"))
+                .name(defaultString(stringValue(firstPresent(example, "name", "title")), "Пользовательский пример"))
                 .request(firstPresent(example, "request", "query", "input"))
                 .expectedAnswer(firstPresent(example, "expectedAnswer", "expected", "expectedOutput"))
                 .agentAnswer(firstPresent(example, "agentAnswer", "actual", "output"))

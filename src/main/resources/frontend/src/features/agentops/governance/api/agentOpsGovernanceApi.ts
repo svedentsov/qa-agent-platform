@@ -4,14 +4,22 @@ import {
   AgentMetricsDashboardResponse,
   AgentMetricsEvaluationRunRequest,
   AgentMetricsEvaluationRunResponse,
+  AgentEvaluationPanelQuery,
+  AgentEvaluationPanelResponse,
   TrendsDriftDashboardQuery,
   TrendsDriftDashboardResponse,
+  DomainProfileAgentTypesUpdateRequest,
+  DomainProfileCreateRequest,
+  DomainProfileEnvironmentOverrideRequest,
+  DomainProfilesWorkspaceQuery,
+  DomainProfilesWorkspaceResponse,
   AgentEvaluationOverviewResponse,
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
   EvaluationModelConfigurationResponse,
   EvaluationModelHistoryResponse,
   EvaluationModelSummaryResponse,
+  EvaluationModelVersionCompareResponse,
   EvaluationModelVersionParametersDraft,
   EvaluationModelValidationResponse,
   EvaluationModelVersionResponse,
@@ -36,7 +44,10 @@ import {
   MetricRuleRequest,
   MetricsHubQuery,
   MetricsHubResponse,
+  PolicyPreviewQuery,
+  PolicyPreviewResponse,
   RecommendationQuery,
+  RecommendationRequest,
   RecommendationResponse,
   ReviewerInputRequest,
   ReviewerInputResponse,
@@ -50,6 +61,7 @@ import {
   RunInspectorResponse,
   RunLineageQuery,
   RunLineageResponse,
+  ScoringSimulationRequest,
   ScoringSimulationResponse,
   SecurityComplianceDashboardQuery,
   SecurityComplianceDashboardResponse,
@@ -83,6 +95,7 @@ import {
   WhatIfScenarioResponse,
   WhatIfSimulationRequest,
   WhatIfSimulationResponse,
+  WeightRebalanceRequest,
 } from '../types';
 
 const stripEmpty = (params: object): Record<string, unknown> =>
@@ -272,6 +285,13 @@ export const agentOpsGovernanceApi = {
 
   async getRunInspector(runId: string, query: RunInspectorQuery = {}): Promise<RunInspectorResponse> {
     const response = await api.get<RunInspectorResponse>(`/agentops/runs/${runId}/inspector`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getAgentEvaluationPanel(runId: string, query: AgentEvaluationPanelQuery = {}): Promise<AgentEvaluationPanelResponse> {
+    const response = await api.get<AgentEvaluationPanelResponse>(`/agentops/runs/${runId}/evaluation-panel`, {
       params: stripEmpty(query),
     });
     return response.data;
@@ -482,13 +502,67 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getDomainProfilesWorkspace(
+    query: DomainProfilesWorkspaceQuery = {}
+  ): Promise<DomainProfilesWorkspaceResponse> {
+    const response = await api.get<DomainProfilesWorkspaceResponse>('/agentops/domain-profiles/workspace', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async createDomainProfile(payload: DomainProfileCreateRequest): Promise<DomainProfilesWorkspaceResponse> {
+    const response = await api.post<DomainProfilesWorkspaceResponse>('/agentops/domain-profiles', {
+      ...payload,
+      createdBy: payload.createdBy?.trim() || undefined,
+    });
+    return response.data;
+  },
+
+  async updateDomainProfileAgentTypes(
+    modelId: string,
+    payload: DomainProfileAgentTypesUpdateRequest
+  ): Promise<DomainProfilesWorkspaceResponse> {
+    const response = await api.put<DomainProfilesWorkspaceResponse>(
+      `/agentops/domain-profiles/${modelId}/agent-types`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async upsertDomainProfileEnvironmentOverride(
+    modelVersionId: string,
+    payload: DomainProfileEnvironmentOverrideRequest
+  ): Promise<DomainProfilesWorkspaceResponse> {
+    const response = await api.put<DomainProfilesWorkspaceResponse>(
+      `/agentops/domain-profiles/versions/${modelVersionId}/environment-overrides`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
   async createEvaluationModel(payload: {
     projectId?: string | null;
     name: string;
     description?: string;
+    applicabilityScope?: string;
+    responseLanguage?: string;
+    profileKind?: string;
+    starred?: boolean;
     createdBy?: string;
   }): Promise<EvaluationModelSummaryResponse> {
     const response = await api.post<EvaluationModelSummaryResponse>('/agentops/evaluation-models', payload);
+    return response.data;
+  },
+
+  async updateEvaluationModelStarred(
+    modelId: string,
+    payload: { starred: boolean; updatedBy?: string }
+  ): Promise<EvaluationModelSummaryResponse> {
+    const response = await api.patch<EvaluationModelSummaryResponse>(
+      `/agentops/evaluation-models/${modelId}/starred`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
     return response.data;
   },
 
@@ -514,6 +588,44 @@ export const agentOpsGovernanceApi = {
   async getEvaluationModelHistory(modelVersionId: string): Promise<EvaluationModelHistoryResponse> {
     const response = await api.get<EvaluationModelHistoryResponse>(
       `/agentops/evaluation-models/versions/${modelVersionId}/history`
+    );
+    return response.data;
+  },
+
+  async getPolicyPreview(modelVersionId: string, query: PolicyPreviewQuery = {}): Promise<PolicyPreviewResponse> {
+    const response = await api.get<PolicyPreviewResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/policy-preview`,
+      { params: stripEmpty(query) }
+    );
+    return response.data;
+  },
+
+  async compareEvaluationModelVersions(
+    leftVersionId: string,
+    rightVersionId: string
+  ): Promise<EvaluationModelVersionCompareResponse> {
+    const response = await api.get<EvaluationModelVersionCompareResponse>('/agentops/evaluation-models/versions/compare', {
+      params: { leftVersionId, rightVersionId },
+    });
+    return response.data;
+  },
+
+  async rebalanceEvaluationModelWeights(
+    modelVersionId: string,
+    payload: WeightRebalanceRequest = {}
+  ): Promise<EvaluationModelValidationResponse> {
+    const response = await api.post<EvaluationModelValidationResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/rebalance`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async revertEvaluationModelDraft(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelVersionResponse> {
+    const response = await api.post<EvaluationModelVersionResponse>(
+      `/agentops/evaluation-models/versions/${modelVersionId}/revert-to-source`,
+      undefined,
+      { params: stripEmpty({ requestedBy }) }
     );
     return response.data;
   },
@@ -566,6 +678,8 @@ export const agentOpsGovernanceApi = {
       normalizationEnabled?: boolean;
       normalizationOverride?: string | null;
       weightPercent?: number;
+      hardGateAction?: string;
+      severity?: string;
       updatedBy?: string;
     }
   ): Promise<EvaluationModelValidationResponse> {
@@ -613,6 +727,8 @@ export const agentOpsGovernanceApi = {
       normalizationEnabled?: boolean;
       normalizationOverride?: string | null;
       weightPercent?: number;
+      hardGateAction?: string;
+      severity?: string;
       updatedBy?: string;
     }
   ): Promise<EvaluationModelValidationResponse> {
@@ -643,21 +759,7 @@ export const agentOpsGovernanceApi = {
 
   async simulateScore(
     modelVersionId: string,
-    payload: {
-      projectId?: string | null;
-      agentName: string;
-      agentLevel?: string;
-      runId?: string;
-      metricValues: Record<string, number>;
-      groupRules?: MetricGroupRuleRequest[];
-      rules?: MetricRuleRequest[];
-      verdictPassThreshold?: number;
-      verdictWarnThreshold?: number;
-      verdictFailThreshold?: number;
-      normalizationConfig?: Record<string, unknown>;
-      collectMissingValues?: boolean;
-      createdBy?: string;
-    }
+    payload: ScoringSimulationRequest
   ): Promise<ScoringSimulationResponse> {
     const response = await api.post<ScoringSimulationResponse>(
       `/agentops/evaluation-models/versions/${modelVersionId}/simulate`,
@@ -810,6 +912,11 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<RecommendationResponse[]>('/agentops/recommendations', {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async createRecommendation(payload: RecommendationRequest): Promise<RecommendationResponse> {
+    const response = await api.post<RecommendationResponse>('/agentops/recommendations', payload);
     return response.data;
   },
 

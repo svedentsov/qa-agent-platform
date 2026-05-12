@@ -18,11 +18,15 @@ interface UserState {
 }
 
 const USER_PROFILE_STORAGE_KEY = 'user.profile';
+const DEFAULT_LOCAL_ADMIN_ROLES = ['ADMIN'];
+const DEFAULT_AGENTOPS_PERMISSIONS = ['AGENTOPS_MANAGE'];
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
   id: '1',
   name: 'Игорь Сведенцов',
   email: 'svedentsov@gmail.com',
+  roles: DEFAULT_LOCAL_ADMIN_ROLES,
+  permissions: DEFAULT_AGENTOPS_PERMISSIONS,
   initials: 'ИС',
 };
 
@@ -78,7 +82,23 @@ const normalizeUserProfile = (profile?: Partial<UserProfile> | null): UserProfil
   if (permissions) {
     normalized.permissions = permissions;
   }
-  return normalized;
+  return withDefaultLocalAuthorizations(normalized);
+};
+
+const hasValues = (values?: string[]): boolean => Boolean(values?.length);
+
+const isDefaultLocalProfile = (profile: UserProfile): boolean =>
+  profile.id === DEFAULT_USER_PROFILE.id || profile.email === DEFAULT_USER_PROFILE.email;
+
+const withDefaultLocalAuthorizations = (profile: UserProfile | null): UserProfile | null => {
+  if (!profile || !isDefaultLocalProfile(profile)) {
+    return profile;
+  }
+  return {
+    ...profile,
+    roles: hasValues(profile.roles) ? profile.roles : DEFAULT_USER_PROFILE.roles,
+    permissions: hasValues(profile.permissions) ? profile.permissions : DEFAULT_USER_PROFILE.permissions,
+  };
 };
 
 const readStoredUser = (): UserProfile | null => {

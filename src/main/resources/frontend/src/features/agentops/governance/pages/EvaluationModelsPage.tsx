@@ -9,10 +9,16 @@ import {
   useEvaluationModelConfiguration,
   useEvaluationModelVersions,
   useMetricCatalog,
+  usePolicyPreview,
   useRawSignalRegistry,
+  useRebalanceEvaluationModelWeights,
+  useCompareEvaluationModelVersions,
+  useRevertEvaluationModelDraft,
+  useUpdateEvaluationModelStarred,
   useRunWhatIfSimulation,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import {
+  EvaluationModelVersionCompareResponse,
   EvaluationModelGroupRuleResponse,
   EvaluationModelRuleResponse,
   EvaluationModelValidationResponse,
@@ -42,6 +48,8 @@ const toEditableRules = (serverRules: EvaluationModelRuleResponse[]): MetricRule
     normalizationOverride: rule.normalizationOverride ?? null,
     hardGate: rule.hardGate,
     gateMode: rule.gateMode ?? 'blocking',
+    hardGateAction: rule.hardGateAction ?? (rule.gateMode === 'conditional' ? 'review' : rule.gateMode === 'warning' ? 'escalate' : 'block'),
+    severity: rule.severity ?? (rule.hardGate ? 'critical' : 'medium'),
     included: rule.included,
     sortOrder: rule.sortOrder,
   }));
@@ -52,8 +60,8 @@ const toEditableGroupRules = (serverRules: EvaluationModelGroupRuleResponse[]): 
     weightPercent: rule.weightPercent,
     minValue: rule.minValue ?? 0,
     targetValue: rule.targetValue ?? 1,
-    warnThreshold: rule.warnThreshold ?? 0.8,
-    failThreshold: rule.failThreshold ?? 0.6,
+    warnThreshold: rule.warnThreshold ?? rule.targetValue ?? 1,
+    failThreshold: rule.failThreshold ?? rule.minValue ?? 0,
     aggregation: rule.aggregation ?? 'average',
     scenarioTypes: rule.scenarioTypes ?? [],
     impactMode: rule.impactMode ?? 'FULL',
@@ -62,6 +70,8 @@ const toEditableGroupRules = (serverRules: EvaluationModelGroupRuleResponse[]): 
     normalizationOverride: rule.normalizationOverride ?? null,
     hardGate: rule.hardGate,
     gateMode: rule.gateMode ?? 'blocking',
+    hardGateAction: rule.hardGateAction ?? (rule.gateMode === 'conditional' ? 'review' : rule.gateMode === 'warning' ? 'escalate' : 'block'),
+    severity: rule.severity ?? (rule.hardGate ? 'critical' : 'medium'),
     included: rule.included,
     sortOrder: rule.sortOrder,
   }));
@@ -85,32 +95,60 @@ const normalizeMetricWeightsWithinGroups = (rules: MetricRuleRequest[]): MetricR
   }));
 };
 
+const numericThreshold = (value?: number | null): number | null => {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const averageThreshold = (
+  metrics: MetricDefinitionResponse[],
+  selector: (metric: MetricDefinitionResponse) => number | null | undefined,
+  fallback: number
+): number => {
+  const values = metrics
+    .map((metric) => numericThreshold(selector(metric)))
+    .filter((value): value is number => value !== null);
+  if (!values.length) {
+    return fallback;
+  }
+  return Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6));
+};
+
 const buildDefaultGroupRules = (metrics: MetricDefinitionResponse[]): MetricGroupRuleRequest[] => {
-  const groups = new Map<string, MetricDefinitionResponse>();
+  const groups = new Map<string, MetricDefinitionResponse[]>();
   metrics.filter((metric) => metric.active).forEach((metric) => {
-    if (!groups.has(metric.groupId)) {
-      groups.set(metric.groupId, metric);
-    }
+    groups.set(metric.groupId, [...(groups.get(metric.groupId) ?? []), metric]);
   });
   const groupWeight = groups.size ? Number((100 / groups.size).toFixed(3)) : 0;
-  return Array.from(groups.values()).map((metric, index) => ({
-    groupId: metric.groupId,
-    weightPercent: groupWeight,
-    minValue: 0,
-    targetValue: 1,
-    warnThreshold: 0.8,
-    failThreshold: 0.6,
-    aggregation: metric.defaultAggregation ?? 'average',
-    scenarioTypes: metric.profiles?.slice(0, 2) ?? [],
-    impactMode: 'FULL',
-    impactWeightFactor: 1,
-    normalizationEnabled: true,
-    normalizationOverride: null,
-    hardGate: metric.groupCode === 'safety' || metric.groupCode === 'compliance',
-    gateMode: 'blocking',
-    included: true,
-    sortOrder: (index + 1) * 10,
-  }));
+  return Array.from(groups.values()).map((groupMetrics, index) => {
+    const metric = groupMetrics[0];
+    const targetValue = averageThreshold(groupMetrics, (item) => item.passThreshold, 1);
+    const warnThreshold = averageThreshold(groupMetrics, (item) => item.warnThreshold, targetValue);
+    const failThreshold = averageThreshold(groupMetrics, (item) => item.failThreshold, 0);
+    return {
+      groupId: metric.groupId,
+      weightPercent: groupWeight,
+      minValue: failThreshold,
+      targetValue,
+      warnThreshold,
+      failThreshold,
+      aggregation: metric.defaultAggregation ?? 'average',
+      scenarioTypes: Array.from(new Set(groupMetrics.flatMap((item) => item.profiles?.slice(0, 2) ?? []))).slice(0, 2),
+      impactMode: 'FULL',
+      impactWeightFactor: 1,
+      normalizationEnabled: true,
+      normalizationOverride: null,
+      hardGate: groupMetrics.some((item) => item.groupCode === 'safety' || item.groupCode === 'compliance' || item.defaultHardGate),
+      gateMode: 'blocking',
+      hardGateAction: 'block',
+      severity: groupMetrics.some((item) => item.groupCode === 'safety' || item.groupCode === 'compliance' || item.defaultHardGate) ? 'critical' : 'medium',
+      included: true,
+      sortOrder: (index + 1) * 10,
+    };
+  });
 };
 
 const buildGroupRuleFromMetric = (
@@ -125,9 +163,9 @@ const buildGroupRuleFromMetric = (
     groupId: metric.groupId,
     weightPercent: remainingWeight,
     minValue: 0,
-    targetValue: 1,
-    warnThreshold: 0.8,
-    failThreshold: 0.6,
+    targetValue: Number(metric.passThreshold ?? 1),
+    warnThreshold: Number(metric.warnThreshold ?? metric.passThreshold ?? 1),
+    failThreshold: Number(metric.failThreshold ?? 0),
     aggregation: metric.defaultAggregation ?? 'average',
     scenarioTypes: metric.profiles?.slice(0, 2) ?? [],
     impactMode: 'FULL',
@@ -136,6 +174,8 @@ const buildGroupRuleFromMetric = (
     normalizationOverride: null,
     hardGate: metric.groupCode === 'safety' || metric.groupCode === 'compliance',
     gateMode: 'blocking',
+    hardGateAction: 'block',
+    severity: metric.groupCode === 'safety' || metric.groupCode === 'compliance' ? 'critical' : 'medium',
     included: true,
     sortOrder: (currentGroupRules.length + 1) * 10,
   };
@@ -229,9 +269,9 @@ const buildRuleFromMetric = (
     groupId: metric.groupId,
     weightPercent: remainingWeight,
     minValue: lowerIsBetter ? 0 : Number(metric.failThreshold ?? 0),
-    targetValue: Number(metric.passThreshold ?? (lowerIsBetter ? 0.1 : 0.9)),
-    warnThreshold: Number(metric.warnThreshold ?? (lowerIsBetter ? 0.2 : 0.7)),
-    failThreshold: Number(metric.failThreshold ?? (lowerIsBetter ? 0.4 : 0.5)),
+    targetValue: Number(metric.passThreshold ?? (lowerIsBetter ? 0 : 1)),
+    warnThreshold: Number(metric.warnThreshold ?? metric.passThreshold ?? (lowerIsBetter ? 0 : 1)),
+    failThreshold: Number(metric.failThreshold ?? (lowerIsBetter ? metric.warnThreshold ?? metric.passThreshold ?? 0 : 0)),
     aggregation: metric.defaultAggregation ?? 'average',
     scenarioTypes: metric.profiles?.slice(0, 2) ?? [],
     impactMode: 'FULL',
@@ -240,6 +280,8 @@ const buildRuleFromMetric = (
     normalizationOverride: null,
     hardGate: Boolean(metric.defaultHardGate),
     gateMode: 'blocking',
+    hardGateAction: 'block',
+    severity: metric.defaultHardGate ? 'critical' : 'medium',
     included: true,
     sortOrder: (currentRules.length + 1) * 10,
   };
@@ -257,6 +299,7 @@ export const EvaluationModelsPage: React.FC = () => {
   const [validation, setValidation] = useState<EvaluationModelValidationResponse | null>(null);
   const [simulation, setSimulation] = useState<ScoringSimulationResponse | null>(null);
   const [whatIfSimulation, setWhatIfSimulation] = useState<WhatIfSimulationResponse | null>(null);
+  const [versionCompare, setVersionCompare] = useState<EvaluationModelVersionCompareResponse | null>(null);
   const [simulationInputs, setSimulationInputs] = useState<Record<string, string>>({});
   const [whatIfSignalInputs, setWhatIfSignalInputs] = useState<Record<string, string>>({});
   const [simulationRunId, setSimulationRunId] = useState('');
@@ -273,6 +316,10 @@ export const EvaluationModelsPage: React.FC = () => {
   const versions = versionsQuery.data ?? [];
   const selectedVersion = versions.find((version) => version.id === selectedVersionId) ?? null;
   const configurationQuery = useEvaluationModelConfiguration(selectedVersionId);
+  const previewQuery = usePolicyPreview(selectedVersionId, {
+    projectId: selectedModel?.projectId ?? undefined,
+    compareVersionId: selectedVersion?.sourceVersionId ?? selectedModel?.publishedVersionId ?? undefined,
+  });
   const whatIfSignalCatalogQuery = useRawSignalRegistry({
     signalType: 'raw',
     status: 'active',
@@ -281,6 +328,10 @@ export const EvaluationModelsPage: React.FC = () => {
     sort: 'code',
   });
   const whatIfMutation = useRunWhatIfSimulation();
+  const rebalanceMutation = useRebalanceEvaluationModelWeights();
+  const compareMutation = useCompareEvaluationModelVersions();
+  const revertMutation = useRevertEvaluationModelDraft();
+  const updateStarredMutation = useUpdateEvaluationModelStarred();
   const metrics = catalogQuery.data?.metrics ?? [];
   const versionParameterErrors = useMemo(() => validateVersionParameters(versionParameters), [versionParameters]);
   const actionActor = versionParameters.updatedBy.trim() || undefined;
@@ -367,11 +418,16 @@ export const EvaluationModelsPage: React.FC = () => {
       queryKey: ['agentops', 'governance', 'evaluation-model-configuration', selectedVersionId],
     });
 
+  const invalidateSelectedPolicyPreview = () =>
+    queryClient.invalidateQueries({
+      queryKey: ['agentops', 'governance', 'policy-preview', selectedVersionId],
+    });
+
   const createModelMutation = useMutation({
     mutationFn: (payload: { name: string; description?: string }) =>
       agentOpsGovernanceApi.createEvaluationModel(payload),
     onSuccess: async (model) => {
-      toast.success('Модель оценки создана');
+      toast.success('Политика создана');
       setSelectedModelId(model.id);
       setSelectedVersionId(model.draftVersionId ?? '');
       setRulesLoadedVersionId('');
@@ -402,6 +458,7 @@ export const EvaluationModelsPage: React.FC = () => {
       setValidation(result);
       setRulesLoadedVersionId('');
       await invalidateSelectedConfiguration();
+      await invalidateSelectedPolicyPreview();
       toast.success('Правила сохранены');
     },
   });
@@ -415,6 +472,7 @@ export const EvaluationModelsPage: React.FC = () => {
       setSimulation(null);
       setWhatIfSimulation(null);
       await invalidateSelectedConfiguration();
+      await invalidateSelectedPolicyPreview();
       await invalidateModels();
     },
   });
@@ -424,7 +482,8 @@ export const EvaluationModelsPage: React.FC = () => {
     onSuccess: (result) => {
       setValidation(result);
       void invalidateSelectedConfiguration();
-      toast.success(result.errors.length ? 'Валидация завершена с ошибками' : 'Модель валидна');
+      void invalidateSelectedPolicyPreview();
+      toast.success(result.errors.length ? 'Валидация завершена с ошибками' : 'Политика валидна');
     },
   });
 
@@ -433,9 +492,81 @@ export const EvaluationModelsPage: React.FC = () => {
     onSuccess: async () => {
       toast.success('Версия опубликована');
       await invalidateSelectedConfiguration();
+      await invalidateSelectedPolicyPreview();
       await invalidateModels();
     },
   });
+
+  const rebalanceWeights = (scope: 'group_rules' | 'metric_rules' | 'metric_rules_in_group', groupId?: string | null) => {
+    if (!selectedVersionId) {
+      return;
+    }
+    rebalanceMutation.mutate(
+      {
+        modelVersionId: selectedVersionId,
+        payload: { scope, groupId: groupId ?? null, strategy: 'proportional', updatedBy: actionActor },
+      },
+      {
+        onSuccess: async (result) => {
+          setValidation(result);
+          setRulesLoadedVersionId('');
+          setSimulation(null);
+          setWhatIfSimulation(null);
+          await invalidateSelectedConfiguration();
+          await invalidateSelectedPolicyPreview();
+          toast.success('Веса сбалансированы');
+        },
+        onError: (error) => {
+          toast.error(error instanceof Error ? error.message : 'Не удалось сбалансировать веса.');
+        },
+      }
+    );
+  };
+
+  const compareVersions = () => {
+    const baselineVersionId = selectedVersion?.sourceVersionId ?? selectedModel?.publishedVersionId ?? versions.find((version) => version.id !== selectedVersionId)?.id;
+    if (!selectedVersionId || !baselineVersionId) {
+      toast.error('Для сравнения нужна вторая версия политики.');
+      return;
+    }
+    compareMutation.mutate(
+      { leftVersionId: baselineVersionId, rightVersionId: selectedVersionId },
+      {
+        onSuccess: (result) => {
+          setVersionCompare(result);
+          toast.success('Сравнение версий готово');
+        },
+        onError: (error) => {
+          toast.error(error instanceof Error ? error.message : 'Не удалось сравнить версии.');
+        },
+      }
+    );
+  };
+
+  const revertDraft = () => {
+    if (!selectedVersionId) {
+      return;
+    }
+    revertMutation.mutate(
+      { modelVersionId: selectedVersionId, requestedBy: actionActor },
+      {
+        onSuccess: async () => {
+          setRulesLoadedVersionId('');
+          setValidation(null);
+          setSimulation(null);
+          setWhatIfSimulation(null);
+          setVersionCompare(null);
+          await invalidateSelectedConfiguration();
+          await invalidateSelectedPolicyPreview();
+          await invalidateModels();
+          toast.success('Черновик возвращен к исходной версии');
+        },
+        onError: (error) => {
+          toast.error(error instanceof Error ? error.message : 'Не удалось отменить изменения.');
+        },
+      }
+    );
+  };
 
   const simulateMutation = useMutation({
     mutationFn: () =>
@@ -453,6 +584,7 @@ export const EvaluationModelsPage: React.FC = () => {
     onSuccess: setSimulation,
     onSettled: () => {
       void invalidateSelectedConfiguration();
+      void invalidateSelectedPolicyPreview();
     },
   });
 
@@ -473,6 +605,7 @@ export const EvaluationModelsPage: React.FC = () => {
       setValidation(result);
       setRulesLoadedVersionId('');
       await invalidateSelectedConfiguration();
+      await invalidateSelectedPolicyPreview();
       toast.success('Массовое действие выполнено');
     },
   });
@@ -494,6 +627,7 @@ export const EvaluationModelsPage: React.FC = () => {
       setValidation(result);
       setRulesLoadedVersionId('');
       await invalidateSelectedConfiguration();
+      await invalidateSelectedPolicyPreview();
       toast.success('Массовое действие над группами выполнено');
     },
   });
@@ -506,6 +640,10 @@ export const EvaluationModelsPage: React.FC = () => {
       saveVersionParametersMutation.isPending ||
       validateMutation.isPending ||
       publishMutation.isPending ||
+      rebalanceMutation.isPending ||
+      compareMutation.isPending ||
+      revertMutation.isPending ||
+      updateStarredMutation.isPending ||
       simulateMutation.isPending ||
       whatIfMutation.isPending ||
       bulkUpdateRulesMutation.isPending ||
@@ -514,6 +652,10 @@ export const EvaluationModelsPage: React.FC = () => {
       createModelMutation.isPending,
       createVersionMutation.isPending,
       publishMutation.isPending,
+      rebalanceMutation.isPending,
+      compareMutation.isPending,
+      revertMutation.isPending,
+      updateStarredMutation.isPending,
       saveRulesMutation.isPending,
       saveVersionParametersMutation.isPending,
       simulateMutation.isPending,
@@ -528,12 +670,13 @@ export const EvaluationModelsPage: React.FC = () => {
     setValidation(null);
     setSimulation(null);
     setWhatIfSimulation(null);
+    setVersionCompare(null);
   };
 
   return (
     <AgentOpsGovernanceTemplate
-      title="Модели оценки"
-      subtitle="Конфигурация весов, порогов, жестких правил и публикация моделей оценки."
+      title="Политики"
+      subtitle="Конфигурация весов, порогов, жестких правил и публикация политик качества AI-агентов."
     >
       <EvaluationModelsWorkspace
         models={models}
@@ -545,6 +688,9 @@ export const EvaluationModelsPage: React.FC = () => {
         selectedModel={selectedModel}
         selectedVersion={selectedVersion}
         validation={validation ?? configurationQuery.data?.validation ?? null}
+        policyPreview={previewQuery.data ?? null}
+        versionCompare={versionCompare}
+        isPolicyPreviewLoading={previewQuery.isLoading || previewQuery.isFetching}
         simulation={simulation}
         whatIfSimulation={whatIfSimulation}
         whatIfSignalCatalog={whatIfSignalCatalogQuery.data?.items ?? []}
@@ -570,8 +716,23 @@ export const EvaluationModelsPage: React.FC = () => {
           setValidation(null);
           setSimulation(null);
           setWhatIfSimulation(null);
+          setVersionCompare(null);
           setWhatIfSignalInputs({});
           setWhatIfScenarioName('');
+        }}
+        onToggleModelStarred={(model) => {
+          updateStarredMutation.mutate(
+            { modelId: model.id, starred: !model.starred, updatedBy: actionActor },
+            {
+              onSuccess: async () => {
+                await invalidateModels();
+                toast.success(!model.starred ? 'Политика добавлена в избранное' : 'Политика удалена из избранного');
+              },
+              onError: (error) => {
+                toast.error(error instanceof Error ? error.message : 'Не удалось обновить избранное.');
+              },
+            }
+          );
         }}
         onSelectVersion={(versionId) => {
           setSelectedVersionId(versionId);
@@ -581,6 +742,7 @@ export const EvaluationModelsPage: React.FC = () => {
           setValidation(null);
           setSimulation(null);
           setWhatIfSimulation(null);
+          setVersionCompare(null);
           setSimulationInputs({});
           setWhatIfSignalInputs({});
           setSimulationRunId('');
@@ -722,7 +884,7 @@ export const EvaluationModelsPage: React.FC = () => {
           saveVersionParametersMutation.mutate();
         }}
         onCreateModel={() => {
-          const name = window.prompt('Название модели оценки', '');
+          const name = window.prompt('Название политики', '');
           if (name?.trim()) {
             createModelMutation.mutate({ name: name.trim() });
           }
@@ -736,6 +898,12 @@ export const EvaluationModelsPage: React.FC = () => {
         onSaveRules={() => saveRulesMutation.mutate()}
         onValidate={() => validateMutation.mutate()}
         onPublish={() => publishMutation.mutate()}
+        onRebalanceWeights={() => rebalanceWeights(groupRules.length ? 'group_rules' : 'metric_rules')}
+        onCompareVersions={compareVersions}
+        onRevertDraft={revertDraft}
+        onRefreshPolicyPreview={() => {
+          void previewQuery.refetch();
+        }}
         onSimulate={() => {
           if (versionParameterErrors.length) {
             toast.error(versionParameterErrors[0]);
