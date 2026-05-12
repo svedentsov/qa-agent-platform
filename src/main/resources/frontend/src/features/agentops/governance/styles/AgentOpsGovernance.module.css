@@ -8291,7 +8291,7 @@ button.kpiTile {
 
 .formulaLabMetricRow {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 120px;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(82px, 96px);
   gap: 10px;
   align-items: center;
   min-height: 64px;
@@ -8329,15 +8329,15 @@ button.kpiTile {
 }
 
 .formulaLabMetricControls {
-  display: grid;
-  grid-template-rows: 34px auto;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
-.formulaLabMetricControls span {
-  color: #64748b;
-  font-size: 11px;
-  text-align: right;
+.formulaLabMetricControls .input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .formulaLabSlider {

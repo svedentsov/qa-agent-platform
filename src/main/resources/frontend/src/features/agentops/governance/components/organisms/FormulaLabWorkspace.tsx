@@ -79,17 +79,14 @@ const scoreToneClass = (verdict?: string | null): string => {
   return styles.formulaLabScoreBad;
 };
 
-const ruleBounds = (rule: EvaluationModelRuleResponse, value: string): { min: number; max: number; step: number } => {
+const ruleBounds = (): { min: number; max: number; step: number } => ({ min: 0, max: 1, step: 0.01 });
+
+const clampSliderValue = (value: string, min: number, max: number): number => {
   const numeric = Number(value);
-  const candidates = [rule.minValue, rule.targetValue, rule.warnThreshold, rule.failThreshold, numeric]
-    .filter((item): item is number => Number.isFinite(item));
-  const minRaw = Math.min(0, ...candidates);
-  const maxRaw = Math.max(1, ...candidates);
-  const spread = Math.max(maxRaw - minRaw, 1);
-  const min = Math.max(0, minRaw - spread * 0.05);
-  const max = maxRaw + spread * 0.05;
-  const step = max <= 2 ? 0.01 : max <= 20 ? 0.1 : 1;
-  return { min, max, step };
+  if (!Number.isFinite(numeric)) {
+    return min;
+  }
+  return Math.min(max, Math.max(min, numeric));
 };
 
 const directionLabel = (direction?: string | null): string => {
@@ -294,7 +291,9 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
             {rules.map((rule, index) => {
               const metricCode = rule.metricCode ?? rule.metricId;
               const value = metricInputs[metricCode] ?? '';
-              const bounds = ruleBounds(rule, value);
+              const bounds = ruleBounds();
+              const sliderValue = clampSliderValue(value, bounds.min, bounds.max);
+              const fieldValue = value.trim() === '' ? '' : String(sliderValue);
               return (
                 <div key={rule.id ?? metricCode} className={styles.formulaLabMetricRow}>
                   <span className={styles.formulaLabMetricIndex}>{index + 1}</span>
@@ -307,7 +306,7 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                       min={bounds.min}
                       max={bounds.max}
                       step={bounds.step}
-                      value={Number(value) || 0}
+                      value={sliderValue}
                       onChange={(event) => onMetricInputChange(metricCode, event.target.value)}
                     />
                   </div>
@@ -315,11 +314,12 @@ export const FormulaLabWorkspace: React.FC<FormulaLabWorkspaceProps> = ({
                     <input
                       className={styles.input}
                       type="number"
+                      min={bounds.min}
+                      max={bounds.max}
                       step={bounds.step}
-                      value={value}
+                      value={fieldValue}
                       onChange={(event) => onMetricInputChange(metricCode, event.target.value)}
                     />
-                    <span>{formatNumber(bounds.min, 2)}–{formatNumber(bounds.max, 2)}</span>
                   </div>
                 </div>
               );

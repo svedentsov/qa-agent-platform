@@ -239,4 +239,17 @@ describe('FormulaLabWorkspace', () => {
     expect(onOpenRunInspector).toHaveBeenCalledWith('run-42');
     expect(onOpenRunLineage).toHaveBeenCalledWith('run-42');
   });
+
+  it('keeps slider bounds stable when current value is above configured range', () => {
+    renderWorkspace();
+
+    const accuracySlider = screen.getAllByRole('slider')[0] as HTMLInputElement;
+    const latencySlider = screen.getAllByRole('slider')[1] as HTMLInputElement;
+    const latencyInput = screen.getAllByRole('spinbutton')[1] as HTMLInputElement;
+
+    expect(accuracySlider.max).toBe('1');
+    expect(latencySlider.max).toBe('1');
+    expect(latencySlider.value).toBe('1');
+    expect(latencyInput.value).toBe('1');
+  });
 });

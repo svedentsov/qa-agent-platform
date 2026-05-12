@@ -1,4 +1,5 @@
 const normalizeKey = (value?: string | null): string => (value ?? '').trim().toLowerCase();
+const EMPTY_LABEL = 'Нет данных';
 
 const SOURCE_LABELS_BY_CODE: Record<string, string> = {
   llm_telemetry: 'Телеметрия языковой модели',
@@ -167,33 +168,33 @@ export const translateKnownText = (value?: string | null): string => {
   return TEXT_REPLACEMENTS.reduce((text, [from, to]) => text.split(from).join(to), value);
 };
 
-export const formatEnvironmentLabel = (value?: string | null): string => fromDictionary(ENVIRONMENT_LABELS, value) ?? value ?? 'Окружение';
+export const formatEnvironmentLabel = (value?: string | null): string => fromDictionary(ENVIRONMENT_LABELS, value) ?? value ?? EMPTY_LABEL;
 
-export const formatRiskLabel = (value?: string | null): string => fromDictionary(RISK_LABELS, value) ?? value ?? 'Риск';
+export const formatRiskLabel = (value?: string | null): string => fromDictionary(RISK_LABELS, value) ?? value ?? EMPTY_LABEL;
 
-export const formatDomainLabel = (value?: string | null): string => fromDictionary(DOMAIN_LABELS, value) ?? (translateKnownText(value) || 'Домен');
+export const formatDomainLabel = (value?: string | null): string => fromDictionary(DOMAIN_LABELS, value) ?? (translateKnownText(value) || EMPTY_LABEL);
 
-export const formatSourceTypeLabel = (value?: string | null): string => fromDictionary(SOURCE_TYPE_LABELS, value) ?? (translateKnownText(value) || '-');
+export const formatSourceTypeLabel = (value?: string | null): string => fromDictionary(SOURCE_TYPE_LABELS, value) ?? (translateKnownText(value) || EMPTY_LABEL);
 
 export const formatSourceLabel = (code?: string | null, name?: string | null): string => {
   const label = fromDictionary(SOURCE_LABELS_BY_CODE, code)
     ?? fromDictionary(SOURCE_LABELS_BY_NAME, name)
     ?? (translateKnownText(name) || undefined);
-  return label || code || 'Источник без названия';
+  return label || code || EMPTY_LABEL;
 };
 
 export const formatMetricText = (value?: string | null): string => {
   const label = fromDictionary(METRIC_LABELS_BY_CODE, value)
     ?? fromDictionary(METRIC_LABELS_BY_NAME, value)
     ?? (translateKnownText(value) || undefined);
-  return label || 'Метрика';
+  return label || EMPTY_LABEL;
 };
 
 export const formatMetricLabel = (code?: string | null, name?: string | null): string => {
   const label = fromDictionary(METRIC_LABELS_BY_CODE, code)
     ?? fromDictionary(METRIC_LABELS_BY_NAME, name)
     ?? (translateKnownText(name) || undefined);
-  return label || code || 'Метрика';
+  return label || code || EMPTY_LABEL;
 };
 
 export const formatMetricGroupLabel = (code?: string | null, name?: string | null): string => {

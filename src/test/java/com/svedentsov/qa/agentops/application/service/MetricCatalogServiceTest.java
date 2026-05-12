@@ -205,6 +205,29 @@ class MetricCatalogServiceTest {
     }
 
     @Test
+    void shouldFilterFutureSeedAndDemoMetricExamples() {
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = metric(UUID.randomUUID(), groupId, "latency_quality", true);
+        metric.setChangedBy("agentops-new-profile-seed");
+        metric.setExamples(Json.of("""
+                [
+                  {"name":"Demo latency quality","request":"Demo placeholder example for latency_quality","score":0.7},
+                  {"name":"Latency Quality","request":"Example metric request for migration smoke","expected":"ok"},
+                  {"request":"Реальный прогон run-42 с p95 latency из production trace","score":0.82}
+                ]
+                """));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(metric));
+
+        StepVerifier.create(service.searchMetrics(null, null, null, null, null, null, null, 0, 25, "name"))
+                .assertNext(catalog -> {
+                    assertEquals(1, catalog.items().getFirst().examples().size());
+                    assertEquals("Реальный прогон run-42 с p95 latency из production trace", catalog.items().getFirst().examples().getFirst().get("request"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldSortMetricsByGroupSortOrderWhenGroupSortIsRequested() {
         UUID qualityId = UUID.randomUUID();
         UUID businessId = UUID.randomUUID();

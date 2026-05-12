@@ -68,7 +68,11 @@ public class MetricCatalogService {
     private static final List<String> SEED_EXAMPLE_MARKERS = List.of(
             "sample evaluation request for",
             "проверить показатель",
-            "оценить диалог поддержки по метрике"
+            "оценить диалог поддержки по метрике",
+            "demo",
+            "placeholder",
+            "заглуш",
+            "демонстрац"
     );
     private static final Set<String> SEED_EXAMPLE_CHANGED_BY = Set.of(
             "agentops-russian-catalog-migration",
@@ -958,11 +962,25 @@ public class MetricCatalogService {
         if (markerMatch) {
             return true;
         }
-        return isSeedChangedBy(metric == null ? null : metric.getChangedBy()) && looksGeneratedSeedExample(example);
+        boolean generatedSeedMatch = isSeedChangedBy(metric == null ? null : metric.getChangedBy())
+                && looksGeneratedSeedExample(example)
+                && !looksCuratedRuntimeExample(example);
+        if (generatedSeedMatch) {
+            return true;
+        }
+        return looksGeneratedSeedExample(example) && example.values().stream()
+                .filter(Objects::nonNull)
+                .map(value -> value.toString().toLowerCase(Locale.ROOT))
+                .anyMatch(text -> text.contains("sample") || text.contains("example") || text.contains("пример"));
     }
 
     private boolean isSeedChangedBy(String changedBy) {
-        return changedBy != null && SEED_EXAMPLE_CHANGED_BY.contains(changedBy.trim().toLowerCase(Locale.ROOT));
+        if (changedBy == null) {
+            return false;
+        }
+        String normalized = changedBy.trim().toLowerCase(Locale.ROOT);
+        return SEED_EXAMPLE_CHANGED_BY.contains(normalized)
+                || (normalized.startsWith("agentops-") && normalized.contains("seed"));
     }
 
     private boolean looksGeneratedSeedExample(Map<String, Object> example) {
@@ -970,6 +988,17 @@ public class MetricCatalogService {
                 .filter(Objects::nonNull)
                 .map(key -> key.toString().replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT))
                 .allMatch(GENERATED_EXAMPLE_KEYS::contains);
+    }
+
+    private boolean looksCuratedRuntimeExample(Map<String, Object> example) {
+        return example.values().stream()
+                .filter(Objects::nonNull)
+                .map(value -> value.toString().toLowerCase(Locale.ROOT))
+                .anyMatch(text -> text.contains("run-")
+                        || text.contains("trace")
+                        || text.contains("production")
+                        || text.contains("реальный прогон")
+                        || text.contains("фактический запуск"));
     }
 
     private List<MetricDetailResponse.MetricScenarioDto> mapScenarios(
