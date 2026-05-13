@@ -148,6 +148,8 @@ public class EvaluationModelConfigurationService {
                 .verdictPassThreshold(thresholds.passThreshold())
                 .verdictWarnThreshold(thresholds.warnThreshold())
                 .verdictFailThreshold(thresholds.failThreshold())
+                .verdictTargetThreshold(thresholds.targetThreshold())
+                .verdictExcellentThreshold(thresholds.excellentThreshold())
                 .scoringSettings(scoringSettingsResolver.toDto(scoringSettingsResolver.resolve(version.getNormalizationConfig())))
                 .publishedAt(version.getPublishedAt())
                 .createdAt(version.getCreatedAt())
@@ -240,9 +242,21 @@ public class EvaluationModelConfigurationService {
     private List<EvaluationModelConfigurationResponse.VerdictRangeDto> buildVerdictRanges(ScoreVerdictThresholds thresholds) {
         return List.of(
                 EvaluationModelConfigurationResponse.VerdictRangeDto.builder()
+                        .verdict("excellent")
+                        .minInclusive(thresholds.excellentThreshold())
+                        .maxExclusive(null)
+                        .rule("балл >= отличный порог")
+                        .build(),
+                EvaluationModelConfigurationResponse.VerdictRangeDto.builder()
+                        .verdict("target")
+                        .minInclusive(thresholds.targetThreshold())
+                        .maxExclusive(thresholds.excellentThreshold())
+                        .rule("целевой порог <= балл < отличный порог")
+                        .build(),
+                EvaluationModelConfigurationResponse.VerdictRangeDto.builder()
                         .verdict("pass")
                         .minInclusive(thresholds.passThreshold())
-                        .maxExclusive(null)
+                        .maxExclusive(thresholds.targetThreshold())
                         .rule("балл >= порог прохождения")
                         .build(),
                 EvaluationModelConfigurationResponse.VerdictRangeDto.builder()

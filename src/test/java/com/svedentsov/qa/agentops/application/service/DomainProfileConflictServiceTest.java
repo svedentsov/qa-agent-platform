@@ -36,6 +36,14 @@ class DomainProfileConflictServiceTest {
                 .filteredOn(conflict -> "THRESHOLD_ORDER".equals(conflict.code()))
                 .extracting(DomainProfilesWorkspaceResponse.ConflictDto::ruleId)
                 .containsExactly(metricRuleId);
+        assertThat(conflicts)
+                .filteredOn(conflict -> "ESCALATION_TARGET_MISSING".equals(conflict.code()))
+                .first()
+                .satisfies(conflict -> {
+                    assertThat(conflict.title()).isEqualTo("Не задана цель эскалации");
+                    assertThat(conflict.affectedEntityName()).isEqualTo("accuracy");
+                    assertThat(conflict.suggestedFix()).contains("цель эскалации");
+                });
     }
 
     @Test
@@ -70,7 +78,28 @@ class DomainProfileConflictServiceTest {
                 .containsExactly("METRIC_DOMAIN_MISMATCH");
         assertThat(conflicts.get(0).message()).contains("домена rag").contains("Безопасность");
         assertThat(conflicts.get(0).ruleId()).isEqualTo(metricRuleId);
+        assertThat(conflicts.get(0).title()).isEqualTo("Несовпадение домена метрики");
+        assertThat(conflicts.get(0).affectedEntityName()).isEqualTo("latency");
+        assertThat(conflicts.get(0).suggestedFix()).contains("каталоге");
     }
+
+    @Test
+    void shouldReportMissingHardGateThresholdForGroupAndMetricRules() {
+        UUID groupRuleId = UUID.randomUUID();
+        UUID metricRuleId = UUID.randomUUID();
+
+        List<DomainProfilesWorkspaceResponse.ConflictDto> conflicts = service.detect(
+                List.of(hardGateGroup(groupRuleId, List.of(hardGateMetricWithoutThreshold(metricRuleId)))),
+                List.of("rag-test-data-generator"),
+                "rag"
+        );
+
+        assertThat(conflicts)
+                .filteredOn(conflict -> "HARD_GATE_THRESHOLD_MISSING".equals(conflict.code()))
+                .extracting(DomainProfilesWorkspaceResponse.ConflictDto::ruleId)
+                .containsExactlyInAnyOrder(groupRuleId, metricRuleId);
+    }
+
 
     @Test
     void shouldNotReportDomainMismatchForUniversalProfile() {
@@ -111,6 +140,39 @@ class DomainProfileConflictServiceTest {
                         .hardGate(true)
                         .hardGateAction("escalate")
                         .build())
+                .build();
+    }
+
+    private DomainProfilesWorkspaceResponse.GroupRowDto hardGateGroup(
+            UUID ruleId,
+            List<DomainProfilesWorkspaceResponse.MetricRowDto> metrics
+    ) {
+        return DomainProfilesWorkspaceResponse.GroupRowDto.builder()
+                .rule(EvaluationModelGroupRuleResponse.builder()
+                        .id(ruleId)
+                        .groupCode("quality")
+                        .weightPercent(BigDecimal.valueOf(100))
+                        .included(true)
+                        .hardGate(true)
+                        .build())
+                .metrics(metrics)
+                .build();
+    }
+
+    private DomainProfilesWorkspaceResponse.MetricRowDto hardGateMetricWithoutThreshold(UUID ruleId) {
+        return DomainProfilesWorkspaceResponse.MetricRowDto.builder()
+                .rule(EvaluationModelRuleResponse.builder()
+                        .id(ruleId)
+                        .metricCode("groundedness")
+                        .metricDirection("higher_is_better")
+                        .warnThreshold(BigDecimal.valueOf(0.8))
+                        .hardGate(true)
+                        .included(true)
+                        .build())
+                .catalogDomains(List.of(DomainProfilesWorkspaceResponse.MetricDomainDto.builder()
+                        .code("rag")
+                        .name("RAG")
+                        .build()))
                 .build();
     }
 

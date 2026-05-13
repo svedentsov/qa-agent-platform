@@ -136,9 +136,12 @@ public record DomainProfilesWorkspaceResponse(
     public record ConflictDto(
             String code,
             String severity,
+            String title,
             String message,
             String ruleKind,
-            UUID ruleId
+            UUID ruleId,
+            String affectedEntityName,
+            String suggestedFix
     ) {
     }
 

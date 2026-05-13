@@ -34,10 +34,15 @@ public class ScoreVerdictThresholdService {
         }
         try {
             Map<String, Object> payload = jsonService.toMap(verdictThresholds);
+            BigDecimal pass = numberOrDefault(payload.get("pass"), defaultThresholds.passThreshold());
+            BigDecimal warn = numberOrDefault(payload.get("warn"), defaultThresholds.warnThreshold());
+            BigDecimal fail = numberOrDefault(payload.get("fail"), defaultThresholds.failThreshold());
             return new ScoreVerdictThresholds(
-                    numberOrDefault(payload.get("pass"), defaultThresholds.passThreshold()),
-                    numberOrDefault(payload.get("warn"), defaultThresholds.warnThreshold()),
-                    numberOrDefault(payload.get("fail"), defaultThresholds.failThreshold())
+                    pass,
+                    warn,
+                    fail,
+                    numberOrDefault(payload.get("target"), pass),
+                    numberOrDefault(payload.get("excellent"), pass)
             );
         } catch (RuntimeException ignored) {
             return defaultThresholds;

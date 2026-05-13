@@ -32,9 +32,12 @@ public class DomainProfileConflictService {
             conflicts.add(conflict(
                     "GROUP_WEIGHT_SUM",
                     "high",
+                    "Сумма весов групп",
                     "Сумма весов включенных групп должна быть 100%, сейчас " + groupWeight.stripTrailingZeros().toPlainString() + "%.",
                     "group",
-                    null
+                    null,
+                    null,
+                    "Скорректируйте веса включенных групп так, чтобы сумма была 100%."
             ));
         }
 
@@ -42,17 +45,44 @@ public class DomainProfileConflictService {
             conflicts.add(conflict(
                     "NO_SUPPORTED_AGENT_TYPES",
                     "medium",
+                    "Нет поддерживаемых типов агентов",
                     "У профиля не выбраны поддерживаемые типы агентов.",
                     "profile",
-                    null
+                    null,
+                    "Профиль",
+                    "Выберите хотя бы один поддерживаемый тип агента для профиля."
             ));
         }
 
+        groups.forEach(group -> validateGroup(group, conflicts));
         groups.stream()
                 .flatMap(group -> group.metrics().stream())
                 .forEach(metric -> validateMetric(metric, profileDomainCode, conflicts));
 
         return conflicts;
+    }
+
+    private void validateGroup(
+            DomainProfilesWorkspaceResponse.GroupRowDto group,
+            List<DomainProfilesWorkspaceResponse.ConflictDto> conflicts
+    ) {
+        EvaluationModelGroupRuleResponse rule = group.rule();
+        if (rule == null) {
+            return;
+        }
+        if (rule.hardGate() && rule.failThreshold() == null) {
+            String affectedEntityName = displayGroup(rule);
+            conflicts.add(conflict(
+                    "HARD_GATE_THRESHOLD_MISSING",
+                    "high",
+                    "Порог жесткого условия не задан",
+                    "Группа " + affectedEntityName + " настроена как жесткое условие, но порог отказа не задан.",
+                    "group",
+                    rule.id(),
+                    affectedEntityName,
+                    "Задайте порог отказа для группового жесткого условия или отключите жесткое условие."
+            ));
+        }
     }
 
     private void validateMetric(
@@ -67,16 +97,33 @@ public class DomainProfileConflictService {
         String direction = rule.metricDirection() == null ? "" : rule.metricDirection().toLowerCase(java.util.Locale.ROOT);
         BigDecimal warn = rule.warnThreshold();
         BigDecimal fail = rule.failThreshold();
+        if (rule.hardGate() && fail == null) {
+            String affectedEntityName = displayMetric(rule);
+            conflicts.add(conflict(
+                    "HARD_GATE_THRESHOLD_MISSING",
+                    "high",
+                    "Порог жесткого условия не задан",
+                    "Метрика " + affectedEntityName + " настроена как жесткое условие, но порог отказа не задан.",
+                    "metric",
+                    rule.id(),
+                    affectedEntityName,
+                    "Задайте порог отказа для метрики с жестким условием или отключите жесткое условие."
+            ));
+        }
         if (warn != null && fail != null) {
             boolean lowerIsBetter = direction.contains("lower");
             boolean invalid = lowerIsBetter ? warn.compareTo(fail) > 0 : warn.compareTo(fail) < 0;
             if (invalid) {
+                String affectedEntityName = displayMetric(rule);
                 conflicts.add(conflict(
                         "THRESHOLD_ORDER",
                         "high",
-                        "У метрики " + displayMetric(rule) + " нарушен порядок порогов предупреждения и провала.",
+                        "Порядок порогов",
+                        "У метрики " + affectedEntityName + " нарушен порядок порогов предупреждения и отказа.",
                         "metric",
-                        rule.id()
+                        rule.id(),
+                        affectedEntityName,
+                        "Проверьте, что пороги предупреждения и отказа соответствуют направлению метрики."
                 ));
             }
         }
@@ -84,24 +131,32 @@ public class DomainProfileConflictService {
         boolean escalates = "escalate".equalsIgnoreCase(rule.hardGateAction())
                 || "warning".equalsIgnoreCase(rule.gateMode());
         if (rule.hardGate() && escalates && isBlank(metric.escalationTarget())) {
+            String affectedEntityName = displayMetric(rule);
             conflicts.add(conflict(
                     "ESCALATION_TARGET_MISSING",
                     "medium",
-                    "Метрика " + displayMetric(rule) + " эскалируется по жесткому порогу, но цель эскалации не задана.",
+                    "Не задана цель эскалации",
+                    "Метрика " + affectedEntityName + " эскалируется по жесткому порогу, но цель эскалации не задана.",
                     "metric",
-                    rule.id()
+                    rule.id(),
+                    affectedEntityName,
+                    "Укажите цель эскалации для правила или смените действие жесткого условия."
             ));
         }
 
         if (metricDomainMismatch(metric, profileDomainCode)) {
+            String affectedEntityName = displayMetric(rule);
             conflicts.add(conflict(
                     "METRIC_DOMAIN_MISMATCH",
                     "medium",
-                    "Метрика " + displayMetric(rule) + " включена в профиль домена "
+                    "Несовпадение домена метрики",
+                    "Метрика " + affectedEntityName + " включена в профиль домена "
                             + profileDomainCode + ", но в каталоге метрик не отмечена для этого домена"
                             + catalogDomainSuffix(metric.catalogDomains()) + ".",
                     "metric",
-                    rule.id()
+                    rule.id(),
+                    affectedEntityName,
+                    "Свяжите метрику с доменом в каталоге или исключите ее из профиля."
             ));
         }
     }
@@ -154,16 +209,22 @@ public class DomainProfileConflictService {
     private DomainProfilesWorkspaceResponse.ConflictDto conflict(
             String code,
             String severity,
+            String title,
             String message,
             String ruleKind,
-            java.util.UUID ruleId
+            java.util.UUID ruleId,
+            String affectedEntityName,
+            String suggestedFix
     ) {
         return DomainProfilesWorkspaceResponse.ConflictDto.builder()
                 .code(code)
                 .severity(severity)
+                .title(title)
                 .message(message)
                 .ruleKind(ruleKind)
                 .ruleId(ruleId)
+                .affectedEntityName(affectedEntityName)
+                .suggestedFix(suggestedFix)
                 .build();
     }
 
@@ -172,6 +233,13 @@ public class DomainProfileConflictService {
             return rule.metricCode();
         }
         return String.valueOf(rule.metricId());
+    }
+
+    private String displayGroup(EvaluationModelGroupRuleResponse rule) {
+        if (rule.groupCode() != null && !rule.groupCode().isBlank()) {
+            return rule.groupCode();
+        }
+        return String.valueOf(rule.groupId());
     }
 
     private BigDecimal valueOrZero(BigDecimal value) {

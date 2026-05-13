@@ -168,8 +168,33 @@ class EvaluationModelCommandServiceTest {
                     assertEquals(0, BigDecimal.valueOf(85).compareTo(response.verdictPassThreshold()));
                     assertEquals(0, BigDecimal.valueOf(65).compareTo(response.verdictWarnThreshold()));
                     assertEquals(0, BigDecimal.valueOf(45).compareTo(response.verdictFailThreshold()));
+                    assertEquals(0, BigDecimal.valueOf(85).compareTo(response.verdictTargetThreshold()));
+                    assertEquals(0, BigDecimal.valueOf(85).compareTo(response.verdictExcellentThreshold()));
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldRejectTargetThresholdBelowPassThreshold() {
+        UUID versionId = UUID.randomUUID();
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .modelId(UUID.randomUUID())
+                .version("1.1.0")
+                .status("draft")
+                .formula("weighted_sum")
+                .verdictThresholds(Json.of("{\"pass\":80,\"warn\":60,\"fail\":40,\"target\":90,\"excellent\":95}"))
+                .build()));
+
+        StepVerifier.create(service.updateVersion(versionId, EvaluationModelVersionUpdateRequest.builder()
+                        .verdictTargetThreshold(BigDecimal.valueOf(75))
+                        .build()))
+                .expectErrorMatches(error ->
+                        error instanceof IllegalArgumentException
+                                && error.getMessage().contains("Целевой порог должен быть не ниже проходного"))
+                .verify();
+
+        verify(versionRepository, never()).save(any(AgentOpsEvaluationModelVersion.class));
     }
 
     @Test

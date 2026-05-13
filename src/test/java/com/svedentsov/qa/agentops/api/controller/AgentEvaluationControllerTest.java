@@ -41,6 +41,7 @@ class AgentEvaluationControllerTest {
     void shouldReturnAgentEvaluationOverview() {
         UUID projectId = UUID.randomUUID();
         UUID versionId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
         when(overviewService.getOverview(eq(projectId), eq(versionId), any(), any(), any(), any(), eq(0), eq(10)))
                 .thenReturn(Mono.just(AgentEvaluationOverviewResponse.builder()
                         .summary(AgentEvaluationOverviewResponse.SummaryDto.builder()
@@ -49,6 +50,7 @@ class AgentEvaluationControllerTest {
                                 .build())
                         .agents(List.of(AgentEvaluationOverviewResponse.AgentRowDto.builder()
                                 .scorecardId(UUID.randomUUID())
+                                .runId(runId)
                                 .projectId(projectId)
                                 .agentName("support-agent")
                                 .agentLevel("L3")
@@ -71,6 +73,7 @@ class AgentEvaluationControllerTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.summary.totalAgents").isEqualTo(1)
+                .jsonPath("$.agents[0].runId").isEqualTo(runId.toString())
                 .jsonPath("$.agents[0].agentName").isEqualTo("support-agent")
                 .jsonPath("$.agents[0].score").isEqualTo(91.2);
     }

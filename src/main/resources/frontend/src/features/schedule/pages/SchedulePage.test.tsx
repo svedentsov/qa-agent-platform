@@ -1,10 +1,11 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as scheduleApi from '../api/scheduleApi';
 import {
   ScheduleFailureDashboardResponse,
   ScheduleReliabilityLoadDashboardResponse,
+  ScheduleTimelineResponse,
 } from '../types/schedule.types';
 import { SchedulePage } from './SchedulePage';
 
@@ -15,8 +16,12 @@ vi.mock('../api/scheduleApi', () => ({
   getReliabilityLoadDashboard: vi.fn(),
   getFailureDashboard: vi.fn(),
   getFailureDetail: vi.fn(),
+  getScheduleTimeline: vi.fn(),
   deleteJob: vi.fn(),
   executeJob: vi.fn(),
+  cancelJob: vi.fn(),
+  enableJob: vi.fn(),
+  disableJob: vi.fn(),
   retryFailureNow: vi.fn(),
   cancelFailure: vi.fn(),
   escalateFailure: vi.fn(),
@@ -47,6 +52,34 @@ const reliabilityDashboard: ScheduleReliabilityLoadDashboardResponse = {
   scheduleConflicts: [],
   recommendations: [],
   scheduleRows: [],
+};
+
+const timelineDashboard: ScheduleTimelineResponse = {
+  windowStart: '2026-05-13T00:00:00Z',
+  windowEnd: '2026-05-14T00:00:00Z',
+  generatedAt: '2026-05-13T07:30:00Z',
+  now: '2026-05-13T07:30:00Z',
+  timeZone: 'Europe/Moscow',
+  bucketMinutes: 60,
+  groups: [],
+  intervals: [],
+  conflicts: [],
+  resourceUtilization: [],
+  filters: {
+    statuses: [],
+    handlers: [],
+    triggerTypes: [],
+    targetTypes: [],
+    projects: [],
+  },
+  summary: {
+    totalJobs: 0,
+    enabledJobs: 0,
+    totalItems: 0,
+    conflictCount: 0,
+    warningCount: 0,
+    criticalCount: 0,
+  },
 };
 
 const failureDashboard: ScheduleFailureDashboardResponse = {
@@ -189,10 +222,14 @@ describe('Дашборд сбоев расписаний', () => {
       completedToday: 0,
       failedToday: 0,
     });
+    vi.mocked(scheduleApi.getScheduleTimeline).mockResolvedValue(timelineDashboard);
     vi.mocked(scheduleApi.getReliabilityLoadDashboard).mockResolvedValue(reliabilityDashboard);
     vi.mocked(scheduleApi.getFailureDashboard).mockResolvedValue(failureDashboard);
 
     renderPage();
+
+    await waitFor(() => expect(scheduleApi.getScheduleTimeline).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: /Сбои/i }));
 
     await waitFor(() => expect(scheduleApi.getFailureDashboard).toHaveBeenCalled());
 

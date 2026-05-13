@@ -21,9 +21,11 @@ import {
   ScheduleMappingLevel,
   ScheduleMappingRow,
   ScheduleMappingValidationResponse,
+  ScheduleTimelineResponse,
   ScheduleTargetType,
   ScheduleValidationStatus,
-  JobStatus
+  JobStatus,
+  JobTriggerType
 } from '../types/schedule.types';
 
 const BASE_URL = '/schedule';
@@ -78,6 +80,20 @@ export interface ScheduleMappingsParams {
   page?: number;
   size?: number;
   sort?: string;
+}
+
+export interface ScheduleTimelineParams {
+  from: string;
+  to: string;
+  timeZone?: string;
+  bucketMinutes?: number;
+  status?: JobStatus[];
+  handler?: string;
+  triggerType?: JobTriggerType[];
+  enabled?: boolean;
+  projectId?: string;
+  targetType?: ScheduleTargetType[];
+  query?: string;
 }
 
 export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse[]> => {
@@ -248,6 +264,23 @@ export const disableScheduleMapping = async (jobId: number): Promise<ScheduleMap
   return response.data;
 };
 
+export const getScheduleTimeline = async (params: ScheduleTimelineParams): Promise<ScheduleTimelineResponse> => {
+  const queryParams = new URLSearchParams();
+  queryParams.set('from', params.from);
+  queryParams.set('to', params.to);
+  if (params.timeZone) queryParams.set('timeZone', params.timeZone);
+  if (params.bucketMinutes !== undefined) queryParams.set('bucketMinutes', String(params.bucketMinutes));
+  appendAll(queryParams, 'status', params.status);
+  if (params.handler) queryParams.set('handler', params.handler);
+  appendAll(queryParams, 'triggerType', params.triggerType);
+  if (params.enabled !== undefined) queryParams.set('enabled', String(params.enabled));
+  if (params.projectId) queryParams.set('projectId', params.projectId);
+  appendAll(queryParams, 'targetType', params.targetType);
+  if (params.query) queryParams.set('query', params.query);
+  const response = await api.get(`${BASE_URL}/timeline?${queryParams.toString()}`);
+  return response.data;
+};
+
 export const getReliabilityLoadDashboard = async (
   params?: ReliabilityLoadParams
 ): Promise<ScheduleReliabilityLoadDashboardResponse> => {
@@ -319,4 +352,12 @@ const failureQueryParams = (params?: FailureDashboardParams | Pick<FailureDashbo
   if ('limit' in params && params.limit !== undefined) queryParams.set('limit', String(params.limit));
   if ('offset' in params && params.offset !== undefined) queryParams.set('offset', String(params.offset));
   return queryParams;
+};
+
+const appendAll = (queryParams: URLSearchParams, key: string, values?: string[]) => {
+  values?.forEach(value => {
+    if (value) {
+      queryParams.append(key, value);
+    }
+  });
 };

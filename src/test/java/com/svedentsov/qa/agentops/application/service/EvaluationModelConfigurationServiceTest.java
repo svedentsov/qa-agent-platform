@@ -165,8 +165,10 @@ class EvaluationModelConfigurationServiceTest {
                     assertEquals(2, response.weightTree().groups().size());
                     assertEquals("quality", response.weightTree().groups().getFirst().groupCode());
                     assertEquals("percent_and_ratio", response.formulaPreview().scoreScale());
-                    assertEquals(5, response.verdictRanges().size());
+                    assertEquals(7, response.verdictRanges().size());
                     assertEquals(0, BigDecimal.valueOf(80).compareTo(response.version().verdictPassThreshold()));
+                    assertEquals(0, BigDecimal.valueOf(80).compareTo(response.version().verdictTargetThreshold()));
+                    assertEquals(0, BigDecimal.valueOf(80).compareTo(response.version().verdictExcellentThreshold()));
                     assertNotNull(response.latestSimulation());
                     assertEquals(0, BigDecimal.valueOf(0.7250).compareTo(response.latestSimulation().totalScoreRatio()));
                     assertEquals(1, response.historySummary().auditEvents().size());

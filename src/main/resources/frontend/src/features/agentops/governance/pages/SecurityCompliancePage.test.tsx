@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRouter } from '../../../../hooks/useRouter';
 import { useSecurityComplianceDashboard } from '../hooks/useAgentOpsGovernanceQueries';
@@ -12,6 +13,14 @@ vi.mock('../../../../hooks/useRouter', () => ({
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
   useSecurityComplianceDashboard: vi.fn(),
 }));
+
+vi.mock('recharts', async () => {
+  const actual = await vi.importActual<typeof import('recharts')>('recharts');
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => children,
+  };
+});
 
 class ResizeObserverMock {
   observe = vi.fn();

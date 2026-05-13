@@ -9,6 +9,7 @@ import com.svedentsov.qa.agentops.api.dto.response.AgentEvaluationPanelResponse;
 import com.svedentsov.qa.agentops.api.dto.response.AgentMetricsDashboardResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RunInspectorResponse;
 import com.svedentsov.qa.agentops.api.dto.response.RunLineageResponse;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
@@ -189,6 +190,21 @@ class AgentEvaluationPanelServiceTest {
                 eq(0),
                 eq(50)
         )).thenReturn(Mono.just(emptyDashboard(projectId, modelVersionId)));
+        when(metricsDashboardService.getDashboard(
+                eq(null),
+                eq(null),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(null),
+                eq(null),
+                eq(null),
+                eq("lastRunAt"),
+                eq("desc"),
+                eq(0),
+                eq(500)
+        )).thenReturn(Mono.just(emptyDashboard(projectId, modelVersionId)));
         when(metricResultRepository.findByScorecardId(scorecardId)).thenReturn(Flux.empty());
         when(scorecardRepository.findLatestForAgentLevel(
                 eq(modelVersionId),
@@ -200,6 +216,8 @@ class AgentEvaluationPanelServiceTest {
         )).thenReturn(Mono.just(baseline));
         when(runReadModelRepository.findRuns(any(Instant.class), any(Instant.class), eq(projectId), eq(200)))
                 .thenReturn(Flux.just(run));
+        when(scorecardRepository.findForTrend(eq(projectId), eq(modelVersionId), any(), any(), eq(500)))
+                .thenReturn(Flux.just(current, baseline));
         when(scenarioRepository.findByRunId(runId)).thenReturn(Flux.just(scenario));
         when(recommendationService.getRecommendations(projectId, "workflow-orchestrator", null, 10))
                 .thenReturn(Flux.empty());
@@ -254,7 +272,141 @@ class AgentEvaluationPanelServiceTest {
                             .extracting(AgentEvaluationPanelResponse.FailedAssertionDto::code)
                             .contains("hard_gate_reliability", "quality_timeout", "missing_response_time", "scenario_SC-03");
                     assertThat(panel.failedAssertions().get(0).severity()).isEqualTo("critical");
+                    assertThat(panel.runHistory())
+                            .singleElement()
+                            .satisfies(row -> {
+                                assertThat(row.totalScore()).isEqualByComparingTo("76");
+                                assertThat(row.verdict()).isEqualTo("WARN");
+                            });
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldUsePersistedMetricResultsAsMetricsImpactWhenInspectorHasNoImpactRows() {
+        UUID runId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID metricResultId = UUID.randomUUID();
+
+        AgentRunReadModel run = AgentRunReadModel.builder()
+                .id(runId)
+                .agentName("workflow-orchestrator")
+                .agentLevel("L4")
+                .status("completed")
+                .verdict("WARN")
+                .startedAt(CURRENT_START.plusHours(10))
+                .inputPayload(json(Map.of("scenario_id", "SC-03")))
+                .outputResult(json(Map.of("answer_status", "missing")))
+                .build();
+        AgentOpsScorecard current = scorecard(
+                scorecardId,
+                runId,
+                modelVersionId,
+                projectId,
+                BigDecimal.valueOf(76),
+                "WARN",
+                Map.of("reliability", 60),
+                List.of(Map.of(
+                        "metricCode", "reliability",
+                        "metricName", "РќР°РґРµР¶РЅРѕСЃС‚СЊ",
+                        "groupCode", "reliability",
+                        "normalizedScore", 60,
+                        "weightPercent", 20,
+                        "contribution", 12,
+                        "status", "fail"
+                )),
+                List.of()
+        );
+        AgentOpsMetricResult metricResult = AgentOpsMetricResult.builder()
+                .id(metricResultId)
+                .scorecardId(scorecardId)
+                .metricCode("reliability")
+                .metricName("РќР°РґРµР¶РЅРѕСЃС‚СЊ")
+                .groupCode("reliability")
+                .groupName("РќР°РґРµР¶РЅРѕСЃС‚СЊ")
+                .rawValue(BigDecimal.valueOf(60))
+                .normalizedScore(BigDecimal.valueOf(60))
+                .weightPercent(BigDecimal.valueOf(20))
+                .contribution(BigDecimal.valueOf(12))
+                .status("fail")
+                .provenance(json(Map.of("signalCodes", List.of("response_time"))))
+                .build();
+
+        when(runReadModelRepository.findRunById(runId, projectId)).thenReturn(Mono.just(run));
+        when(scorecardRepository.findLatestByRunId(runId)).thenReturn(Mono.just(current));
+        when(runInspectorService.getRunInspector(eq(runId), eq(modelVersionId), eq(projectId), eq(null), eq(null), eq(false)))
+                .thenReturn(Mono.just(inspector(runId, scorecardId, modelVersionId, projectId, false)));
+        when(runLineageService.getRunLineage(eq(runId), eq(modelVersionId), eq(projectId), eq(null), eq(null)))
+                .thenReturn(Mono.just(emptyLineage(runId, scorecardId, modelVersionId, projectId)));
+        when(metricsDashboardService.getDashboard(
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq("L4"),
+                eq(null),
+                eq("workflow-orchestrator"),
+                eq("lastRunAt"),
+                eq("desc"),
+                eq(0),
+                eq(50)
+        )).thenReturn(Mono.just(emptyDashboard(projectId, modelVersionId)));
+        when(metricsDashboardService.getDashboard(
+                eq(null),
+                eq(null),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(null),
+                eq(null),
+                eq(null),
+                eq("lastRunAt"),
+                eq("desc"),
+                eq(0),
+                eq(500)
+        )).thenReturn(Mono.just(emptyDashboard(projectId, modelVersionId)));
+        when(metricResultRepository.findByScorecardId(scorecardId)).thenReturn(Flux.just(metricResult));
+        when(scorecardRepository.findLatestForAgentLevel(
+                eq(modelVersionId),
+                eq(projectId),
+                eq("workflow-orchestrator"),
+                eq("L4"),
+                eq(BASELINE_START),
+                eq(BASELINE_END)
+        )).thenReturn(Mono.empty());
+        when(runReadModelRepository.findRuns(any(Instant.class), any(Instant.class), eq(projectId), eq(200)))
+                .thenReturn(Flux.just(run));
+        when(scorecardRepository.findForTrend(eq(projectId), eq(modelVersionId), any(), any(), eq(500)))
+                .thenReturn(Flux.just(current));
+        when(scenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, "workflow-orchestrator", null, 10))
+                .thenReturn(Flux.empty());
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of());
+
+        StepVerifier.create(service.getPanel(
+                        runId,
+                        modelVersionId,
+                        projectId,
+                        CURRENT_START.toInstant(),
+                        CURRENT_END.toInstant(),
+                        BASELINE_START.toInstant(),
+                        BASELINE_END.toInstant(),
+                        null,
+                        null,
+                        false
+                ))
+                .assertNext(panel -> assertThat(panel.dataTabs().metricsImpact())
+                        .singleElement()
+                        .satisfies(metric -> {
+                            assertThat(metric.metricResultId()).isEqualTo(metricResultId);
+                            assertThat(metric.metricCode()).isEqualTo("reliability");
+                            assertThat(metric.signalCodes()).containsExactly("response_time");
+                        }))
                 .verifyComplete();
     }
 
@@ -288,6 +440,10 @@ class AgentEvaluationPanelServiceTest {
     }
 
     private RunInspectorResponse inspector(UUID runId, UUID scorecardId, UUID modelVersionId, UUID projectId) {
+        return inspector(runId, scorecardId, modelVersionId, projectId, true);
+    }
+
+    private RunInspectorResponse inspector(UUID runId, UUID scorecardId, UUID modelVersionId, UUID projectId, boolean includeMetricsImpact) {
         return RunInspectorResponse.builder()
                 .runHeader(RunInspectorResponse.RunHeaderDto.builder()
                         .runId(runId)
@@ -327,7 +483,7 @@ class AgentEvaluationPanelServiceTest {
                         .build()))
                 .toolCalls(List.of())
                 .evidence(List.of())
-                .metricsImpact(List.of(RunInspectorResponse.MetricImpactDto.builder()
+                .metricsImpact(includeMetricsImpact ? List.of(RunInspectorResponse.MetricImpactDto.builder()
                         .metricResultId(UUID.randomUUID())
                         .metricCode("reliability")
                         .metricName("Надежность")
@@ -338,7 +494,7 @@ class AgentEvaluationPanelServiceTest {
                         .contribution(BigDecimal.valueOf(12))
                         .status("fail")
                         .signalCodes(List.of("response_time"))
-                        .build()))
+                        .build()) : List.of())
                 .extractedSignals(List.of(RunInspectorResponse.ExtractedSignalRowDto.builder()
                         .id(UUID.randomUUID())
                         .signalCode("response_time")

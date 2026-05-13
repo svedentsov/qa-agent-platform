@@ -6,6 +6,11 @@ import {
   AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
   TrendsDriftDashboardQuery,
+  DomainManagementDomainRequest,
+  DomainManagementFormulaSettingsRequest,
+  DomainManagementGroupRulesUpdateRequest,
+  DomainManagementMatrixQuery,
+  DomainManagementMetricRulesUpdateRequest,
   DomainProfileAgentTypesUpdateRequest,
   DomainProfileCreateRequest,
   DomainProfileEnvironmentOverrideRequest,
@@ -113,6 +118,98 @@ export const useDomainProfilesWorkspace = (query: DomainProfilesWorkspaceQuery =
     queryKey: ['agentops', 'governance', 'domain-profiles-workspace', query],
     queryFn: () => agentOpsGovernanceApi.getDomainProfilesWorkspace(query),
   });
+
+export const useDomainManagementMatrix = (query: DomainManagementMatrixQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'domain-management-matrix', query],
+    queryFn: () => agentOpsGovernanceApi.getDomainManagementMatrix(query),
+  });
+
+export const useCreateDomainManagementDomain = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: DomainManagementDomainRequest) => agentOpsGovernanceApi.createDomainManagementDomain(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+    },
+  });
+};
+
+export const useUpdateDomainManagementDomain = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ domainCode, payload }: { domainCode: string; payload: DomainManagementDomainRequest }) =>
+      agentOpsGovernanceApi.updateDomainManagementDomain(domainCode, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+    },
+  });
+};
+
+export const useUpdateDomainManagementGroupRules = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ profileId, payload }: { profileId: string; payload: DomainManagementGroupRulesUpdateRequest }) =>
+      agentOpsGovernanceApi.updateDomainManagementGroupRules(profileId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
+
+export const useUpdateDomainManagementMetricRules = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ profileId, payload }: { profileId: string; payload: DomainManagementMetricRulesUpdateRequest }) =>
+      agentOpsGovernanceApi.updateDomainManagementMetricRules(profileId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
+
+export const useUpdateDomainManagementAgentTypes = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ profileId, payload }: { profileId: string; payload: DomainProfileAgentTypesUpdateRequest }) =>
+      agentOpsGovernanceApi.updateDomainManagementAgentTypes(profileId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+    },
+  });
+};
+
+export const useUpsertDomainManagementEnvironmentOverride = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: DomainProfileEnvironmentOverrideRequest }) =>
+      agentOpsGovernanceApi.upsertDomainManagementEnvironmentOverride(modelVersionId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
+
+export const useUpdateDomainManagementFormulaSettings = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: DomainManagementFormulaSettingsRequest }) =>
+      agentOpsGovernanceApi.updateDomainManagementFormulaSettings(modelVersionId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
 
 export const useCreateDomainProfile = () => {
   const queryClient = useQueryClient();

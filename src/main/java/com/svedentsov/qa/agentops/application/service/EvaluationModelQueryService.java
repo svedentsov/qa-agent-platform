@@ -151,6 +151,8 @@ public class EvaluationModelQueryService {
                 .verdictPassThreshold(thresholds.passThreshold())
                 .verdictWarnThreshold(thresholds.warnThreshold())
                 .verdictFailThreshold(thresholds.failThreshold())
+                .verdictTargetThreshold(thresholds.targetThreshold())
+                .verdictExcellentThreshold(thresholds.excellentThreshold())
                 .scoringSettings(scoringSettingsResolver.toMap(scoringSettings))
                 .publishedAt(version.getPublishedAt())
                 .createdAt(version.getCreatedAt())

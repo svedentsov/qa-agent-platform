@@ -178,11 +178,7 @@ public class EvaluationModelCommandService {
                     validateThresholds(thresholds);
 
                     version.setFormula(formula);
-                    version.setVerdictThresholds(jsonService.toJson(Map.of(
-                            "pass", thresholds.passThreshold(),
-                            "warn", thresholds.warnThreshold(),
-                            "fail", thresholds.failThreshold()
-                    )));
+                    version.setVerdictThresholds(jsonService.toJson(thresholdPayload(thresholds)));
                     if (updateRequest.normalizationConfig() != null) {
                         version.setNormalizationConfig(jsonService.toJson(updateRequest.normalizationConfig()));
                     }
@@ -196,12 +192,14 @@ public class EvaluationModelCommandService {
                                                     "update_parameters",
                                                     actor,
                                                     Map.of(
-                                                            "formula", savedVersion.getFormula(),
-                                                            "pass", thresholds.passThreshold(),
-                                                            "warn", thresholds.warnThreshold(),
-                                                            "fail", thresholds.failThreshold()
-                                                    )
+                                                    "formula", savedVersion.getFormula(),
+                                                    "pass", thresholds.passThreshold(),
+                                                    "warn", thresholds.warnThreshold(),
+                                                    "fail", thresholds.failThreshold(),
+                                                    "target", thresholds.targetThreshold(),
+                                                    "excellent", thresholds.excellentThreshold()
                                             )
+                                    )
                                             .then(metricsHubSnapshotService.invalidateAll())
                                             .thenReturn(savedVersion)));
                 })
@@ -477,10 +475,21 @@ public class EvaluationModelCommandService {
             EvaluationModelVersionUpdateRequest request,
             ScoreVerdictThresholds currentThresholds
     ) {
+        BigDecimal pass = request.verdictPassThreshold() == null ? currentThresholds.passThreshold() : request.verdictPassThreshold();
+        BigDecimal warn = request.verdictWarnThreshold() == null ? currentThresholds.warnThreshold() : request.verdictWarnThreshold();
+        BigDecimal fail = request.verdictFailThreshold() == null ? currentThresholds.failThreshold() : request.verdictFailThreshold();
+        BigDecimal target = request.verdictTargetThreshold() == null
+                ? max(currentThresholds.targetThreshold(), pass)
+                : request.verdictTargetThreshold();
+        BigDecimal excellent = request.verdictExcellentThreshold() == null
+                ? max(currentThresholds.excellentThreshold(), target)
+                : request.verdictExcellentThreshold();
         return new ScoreVerdictThresholds(
-                request.verdictPassThreshold() == null ? currentThresholds.passThreshold() : request.verdictPassThreshold(),
-                request.verdictWarnThreshold() == null ? currentThresholds.warnThreshold() : request.verdictWarnThreshold(),
-                request.verdictFailThreshold() == null ? currentThresholds.failThreshold() : request.verdictFailThreshold()
+                pass,
+                warn,
+                fail,
+                target,
+                excellent
         );
     }
 
@@ -497,6 +506,40 @@ public class EvaluationModelCommandService {
         if (pass.compareTo(warn) <= 0 || warn.compareTo(fail) <= 0) {
             throw new IllegalArgumentException("Пороги вердикта должны соблюдать порядок: прохождение > предупреждение > критический");
         }
+        BigDecimal target = thresholds.targetThreshold();
+        BigDecimal excellent = thresholds.excellentThreshold();
+        if (target != null && (target.compareTo(BigDecimal.ZERO) < 0 || target.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw new IllegalArgumentException("Целевой порог должен быть в шкале 0..100");
+        }
+        if (excellent != null && (excellent.compareTo(BigDecimal.ZERO) < 0 || excellent.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw new IllegalArgumentException("Отличный порог должен быть в шкале 0..100");
+        }
+        if (target != null && target.compareTo(pass) < 0) {
+            throw new IllegalArgumentException("Целевой порог должен быть не ниже проходного");
+        }
+        if (target != null && excellent != null && excellent.compareTo(target) < 0) {
+            throw new IllegalArgumentException("Отличный порог должен быть не ниже целевого");
+        }
+    }
+
+    private BigDecimal max(BigDecimal left, BigDecimal right) {
+        if (left == null) {
+            return right;
+        }
+        if (right == null) {
+            return left;
+        }
+        return left.compareTo(right) >= 0 ? left : right;
+    }
+
+    private Map<String, Object> thresholdPayload(ScoreVerdictThresholds thresholds) {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("pass", thresholds.passThreshold());
+        payload.put("warn", thresholds.warnThreshold());
+        payload.put("fail", thresholds.failThreshold());
+        payload.put("target", thresholds.targetThreshold());
+        payload.put("excellent", thresholds.excellentThreshold());
+        return payload;
     }
 
     private AgentOpsEvaluationModelMetricRule mapRule(
@@ -648,6 +691,8 @@ public class EvaluationModelCommandService {
                 .verdictPassThreshold(thresholds.passThreshold())
                 .verdictWarnThreshold(thresholds.warnThreshold())
                 .verdictFailThreshold(thresholds.failThreshold())
+                .verdictTargetThreshold(thresholds.targetThreshold())
+                .verdictExcellentThreshold(thresholds.excellentThreshold())
                 .scoringSettings(scoringSettingsResolver.toMap(scoringSettingsResolver.resolve(version.getNormalizationConfig())))
                 .publishedAt(version.getPublishedAt())
                 .createdAt(version.getCreatedAt())

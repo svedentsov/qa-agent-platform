@@ -87,6 +87,7 @@ public record AgentEvaluationPanelResponse(
             String categoryLabel,
             List<String> tags,
             String promptTemplateName,
+            UUID lastRunId,
             String lastRunAt,
             boolean selected
     ) {

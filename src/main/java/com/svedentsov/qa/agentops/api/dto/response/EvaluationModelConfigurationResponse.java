@@ -60,6 +60,8 @@ public record EvaluationModelConfigurationResponse(
             BigDecimal verdictPassThreshold,
             BigDecimal verdictWarnThreshold,
             BigDecimal verdictFailThreshold,
+            BigDecimal verdictTargetThreshold,
+            BigDecimal verdictExcellentThreshold,
             ScoringSettingsDto scoringSettings,
             OffsetDateTime publishedAt,
             OffsetDateTime createdAt,

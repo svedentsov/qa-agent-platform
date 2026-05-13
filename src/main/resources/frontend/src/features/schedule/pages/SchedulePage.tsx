@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { 
     Plus, Play, Trash2, 
-    Clock, Calendar, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus, Network
+    Clock, Calendar, CalendarDays, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus, Network
 } from 'lucide-react';
 import {
     Bar,
@@ -30,6 +30,7 @@ import {
 import { CreateJobModal } from '../components/CreateJobModal';
 import { JobDetailPanel } from '../components/JobDetailPanel';
 import { ScheduleMappingView } from '../components/ScheduleMappingView';
+import { ScheduleTimelineView } from '../components/timeline/ScheduleTimelineView';
 import {
     DashboardKpi,
     FailedScheduledJobRow,
@@ -114,7 +115,7 @@ const getTriggerBadge = (type: JobTriggerType) => {
 
 export const SchedulePage: React.FC = () => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [activeView, setActiveView] = useState<'failures' | 'reliability' | 'mappings' | 'list'>('failures');
+    const [activeView, setActiveView] = useState<'timeline' | 'failures' | 'reliability' | 'mappings' | 'list'>('timeline');
     const [dashboardWindow, setDashboardWindow] = useState('24h');
     const [failureQuery, setFailureQuery] = useState('');
     const [failureStatus, setFailureStatus] = useState('');
@@ -124,7 +125,15 @@ export const SchedulePage: React.FC = () => {
     const [timeoutDraft, setTimeoutDraft] = useState('');
     const { selectedJobId, setSelectedJobId, searchTerm, setSearchTerm, statusFilter, setStatusFilter } = useScheduleStore();
     
-    const { jobs, isLoading, stats, deleteMutation, executeMutation } = useScheduleJobs();
+    const {
+        jobs,
+        isLoading,
+        stats,
+        deleteMutation,
+        executeMutation,
+        cancelMutation: cancelJobMutation,
+        toggleMutation,
+    } = useScheduleJobs();
     const { data: executions = [] } = useJobExecutions(selectedJobId);
     const failureActions = useScheduleFailureActions();
     const {
@@ -165,6 +174,33 @@ export const SchedulePage: React.FC = () => {
                 toast.error(`Ошибка: ${error.message}`);
             },
         });
+    };
+
+    const handleTimelineCancel = (id: number) => {
+        cancelJobMutation.mutate(id, {
+            onSuccess: () => {
+                toast.success('Задача отменена');
+            },
+            onError: (error: Error) => {
+                toast.error(`Ошибка: ${error.message}`);
+            },
+        });
+    };
+
+    const handleTimelineToggle = (id: number, enabled: boolean) => {
+        toggleMutation.mutate({ id, enabled }, {
+            onSuccess: () => {
+                toast.success(enabled ? 'Задача выключена' : 'Задача включена');
+            },
+            onError: (error: Error) => {
+                toast.error(`Ошибка: ${error.message}`);
+            },
+        });
+    };
+
+    const handleTimelineDetails = (id: number) => {
+        setSelectedJobId(id);
+        setActiveView('list');
     };
 
     const handleFailureAction = (
@@ -269,6 +305,14 @@ export const SchedulePage: React.FC = () => {
                     <div className={styles.viewTabs}>
                         <button
                             type="button"
+                            className={`${styles.viewTab} ${activeView === 'timeline' ? styles.activeViewTab : ''}`}
+                            onClick={() => setActiveView('timeline')}
+                        >
+                            <CalendarDays size={15} />
+                            Лента
+                        </button>
+                        <button
+                            type="button"
                             className={`${styles.viewTab} ${activeView === 'failures' ? styles.activeViewTab : ''}`}
                             onClick={() => setActiveView('failures')}
                         >
@@ -300,29 +344,31 @@ export const SchedulePage: React.FC = () => {
                             Список
                         </button>
                     </div>
-                    <div className={styles.headerFilters}>
-                        <div className={styles.searchInput}>
-                            <input
-                                type="text"
-                                placeholder="Поиск..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
+                    {activeView === 'list' && (
+                        <div className={styles.headerFilters}>
+                            <div className={styles.searchInput}>
+                                <input
+                                    type="text"
+                                    placeholder="Поиск..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+                            <select
+                                className={styles.filterSelect}
+                                value={statusFilter || ''}
+                                onChange={(e) => setStatusFilter(e.target.value as JobStatus || null)}
+                            >
+                                <option value="">Все статусы</option>
+                                <option value="PENDING">Ожидание</option>
+                                <option value="RUNNING">Выполняется</option>
+                                <option value="COMPLETED">Завершено</option>
+                                <option value="WARNING">Предупреждение</option>
+                                <option value="FAILED">Ошибка</option>
+                                <option value="CANCELLED">Отменено</option>
+                            </select>
                         </div>
-                        <select 
-                            className={styles.filterSelect}
-                            value={statusFilter || ''}
-                            onChange={(e) => setStatusFilter(e.target.value as JobStatus || null)}
-                        >
-                            <option value="">Все статусы</option>
-                            <option value="PENDING">Ожидание</option>
-                            <option value="RUNNING">Выполняется</option>
-                            <option value="COMPLETED">Завершено</option>
-                            <option value="WARNING">Предупреждение</option>
-                            <option value="FAILED">Ошибка</option>
-                            <option value="CANCELLED">Отменено</option>
-                        </select>
-                    </div>
+                    )}
                 </div>
                 <div className={styles.actions}>
                     <button className={styles.primaryButton} onClick={() => setIsCreateModalOpen(true)}>
@@ -334,7 +380,15 @@ export const SchedulePage: React.FC = () => {
 
             <div className={styles.layout}>
                 <div className={styles.content}>
-                    {activeView === 'failures' ? (
+                    {activeView === 'timeline' ? (
+                        <ScheduleTimelineView
+                            onRunJob={handleExecute}
+                            onCancelJob={handleTimelineCancel}
+                            onToggleJob={handleTimelineToggle}
+                            onOpenDetails={handleTimelineDetails}
+                            actionPending={executeMutation.isPending || cancelJobMutation.isPending || toggleMutation.isPending}
+                        />
+                    ) : activeView === 'failures' ? (
                         <FailureDashboard
                             dashboard={failureDashboard}
                             selectedFailure={selectedFailure}

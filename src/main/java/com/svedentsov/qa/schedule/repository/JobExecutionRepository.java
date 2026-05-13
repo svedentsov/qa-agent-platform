@@ -72,6 +72,15 @@ public interface JobExecutionRepository extends ReactiveCrudRepository<JobExecut
 
     Flux<JobExecution> findAllByStartedAtGreaterThanEqualAndStartedAtLessThan(Instant startedAtFrom, Instant startedAtTo);
 
+    @Query("""
+            SELECT * FROM job_executions
+            WHERE (started_at >= :from AND started_at < :to)
+               OR (scheduled_at IS NOT NULL AND scheduled_at >= :from AND scheduled_at < :to)
+               OR (status = 'RUNNING' AND started_at < :to)
+            ORDER BY COALESCE(scheduled_at, started_at) ASC NULLS LAST, id ASC
+            """)
+    Flux<JobExecution> findTimelineExecutions(@Param("from") Instant from, @Param("to") Instant to);
+
     Flux<JobExecution> findAllByStatus(JobStatus status);
 
     Flux<JobExecution> findAllByScheduledJobIdAndStatus(Long scheduledJobId, JobStatus status);

@@ -83,6 +83,7 @@ class AgentEvaluationOverviewServiceTest {
     private AgentOpsScorecard scorecard(String agentName, String level, String verdict, BigDecimal score) {
         return AgentOpsScorecard.builder()
                 .id(UUID.randomUUID())
+                .runId(UUID.randomUUID())
                 .projectId(UUID.randomUUID())
                 .agentName(agentName)
                 .agentLevel(level)

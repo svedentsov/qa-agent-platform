@@ -774,6 +774,8 @@ export interface EvaluationModelVersionResponse {
   verdictPassThreshold?: number | null;
   verdictWarnThreshold?: number | null;
   verdictFailThreshold?: number | null;
+  verdictTargetThreshold?: number | null;
+  verdictExcellentThreshold?: number | null;
   scoringSettings?: EvaluationModelScoringSettings | null;
   publishedAt?: string | null;
   createdAt: string;
@@ -785,6 +787,8 @@ export interface EvaluationModelVersionParametersDraft {
   verdictPassThreshold: string;
   verdictWarnThreshold: string;
   verdictFailThreshold: string;
+  verdictTargetThreshold?: string;
+  verdictExcellentThreshold?: string;
   normalizationEnabled: boolean;
   weightingEnabled: boolean;
   missingDataPolicy: string;
@@ -877,6 +881,256 @@ export interface DomainProfilesWorkspaceQuery {
   domainCode?: string;
   profileId?: string;
   environment?: string;
+}
+
+export interface DomainManagementMatrixQuery {
+  projectId?: string;
+  domainCode?: string;
+  profileId?: string;
+  environment?: string;
+  query?: string;
+  status?: 'assigned' | 'partial' | 'not_assigned' | 'conflict' | string;
+  conflictsOnly?: boolean;
+}
+
+export interface DomainManagementMatrixResponse {
+  metricGroups: DomainManagementMetricGroupColumnDto[];
+  domains: DomainManagementDomainRowDto[];
+  selectedDomainCode?: string | null;
+  selectedProfileId?: string | null;
+  selectedEnvironment?: string | null;
+  selectedDomain?: DomainManagementSelectedDomainDto | null;
+  environments: string[];
+  inspector?: DomainManagementInspectorDto | null;
+  summary: DomainManagementSummaryDto;
+}
+
+export interface DomainManagementMetricGroupColumnDto {
+  groupId: string;
+  groupCode: string;
+  groupName: string;
+  color?: string | null;
+  icon?: string | null;
+  metricCount: number;
+}
+
+export interface DomainManagementSelectedDomainDto {
+  domainCode: string;
+  domainName?: string | null;
+  profileId?: string | null;
+  modelVersionId?: string | null;
+  environment?: string | null;
+  editable: boolean;
+}
+
+export interface DomainManagementDomainRowDto {
+  domainId: string;
+  domainCode: string;
+  domainName: string;
+  description?: string | null;
+  profileId?: string | null;
+  profileName?: string | null;
+  profileStatus?: string | null;
+  modelVersionId?: string | null;
+  agentCount: number;
+  conflictCount: number;
+  totalWeightPercent?: number | null;
+  cells: DomainManagementCellDto[];
+}
+
+export interface DomainManagementCellDto {
+  groupId: string;
+  groupCode: string;
+  status: 'assigned' | 'partial' | 'not_assigned' | 'conflict' | string;
+  statusLabel?: string | null;
+  statusReason?: string | null;
+  statusDetails?: string[];
+  partialReasons?: string[];
+  weightPercent?: number | null;
+  includedMetricCount: number;
+  totalMetricCount: number;
+  hardGate: boolean;
+  conflictCodes: string[];
+  tooltip?: string | null;
+}
+
+export interface DomainManagementInspectorDto {
+  domain?: DomainManagementDomainDto | null;
+  profile?: DomainManagementProfileDto | null;
+  formula?: DomainManagementFormulaDto | null;
+  thresholds?: DomainManagementThresholdsDto | null;
+  latestScore?: DomainManagementLatestScoreDto | null;
+  hardGates: DomainManagementHardGateDto[];
+  affectedAgents: DomainManagementAffectedAgentDto[];
+  supportedAgentTypes: DomainManagementSupportedAgentTypeDto[];
+  environmentOverrides: DomainManagementEnvironmentOverrideDto[];
+  conflicts: DomainManagementConflictDto[];
+  auditHighlights: string[];
+  editable: boolean;
+}
+
+export interface DomainManagementDomainDto {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  sortOrder: number;
+  status?: string | null;
+}
+
+export interface DomainManagementProfileDto {
+  id: string;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  profileCode?: string | null;
+  draftVersionId?: string | null;
+  publishedVersionId?: string | null;
+  selectedVersionId?: string | null;
+  overrideCount: number;
+  conflictCount: number;
+}
+
+export interface DomainManagementFormulaDto {
+  expression?: string | null;
+  sourceExpression?: string | null;
+  description?: string | null;
+  totalWeightPercent?: number | null;
+  balanced: boolean;
+}
+
+export interface DomainManagementThresholdsDto {
+  fail?: number | null;
+  warn?: number | null;
+  pass?: number | null;
+  target?: number | null;
+  excellent?: number | null;
+}
+
+export interface DomainManagementLatestScoreDto {
+  scorecardId?: string | null;
+  runId?: string | null;
+  score?: number | null;
+  verdict?: string | null;
+  calculatedAt?: string | null;
+}
+
+export interface DomainManagementHardGateDto {
+  scope: string;
+  ruleId?: string | null;
+  code?: string | null;
+  name?: string | null;
+  groupCode?: string | null;
+  failThreshold?: number | null;
+  gateMode?: string | null;
+  hardGateAction?: string | null;
+  severity?: string | null;
+  status?: string | null;
+  actualValue?: number | null;
+  thresholdLabel?: string | null;
+}
+
+export interface DomainManagementAffectedAgentDto {
+  name: string;
+  description?: string | null;
+  level?: string | null;
+  category?: string | null;
+  status: string;
+  lastRunId?: string | null;
+  lastScore?: number | null;
+  lastVerdict?: string | null;
+  lastCalculatedAt?: string | null;
+}
+
+export interface DomainManagementSupportedAgentTypeDto {
+  name: string;
+  description?: string | null;
+  level?: string | null;
+  category?: string | null;
+  tags?: string[];
+  supported: boolean;
+}
+
+export interface DomainManagementEnvironmentOverrideDto {
+  id: string;
+  environment: string;
+  ruleId?: string | null;
+  ruleKind?: 'metric' | 'group' | string | null;
+  weightPercent?: number | null;
+  warnThreshold?: number | null;
+  failThreshold?: number | null;
+  hardGate?: boolean | null;
+  gateMode?: string | null;
+  hardGateAction?: string | null;
+  severity?: string | null;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface DomainManagementConflictDto {
+  code: string;
+  severity: string;
+  title?: string | null;
+  message: string;
+  ruleKind?: string | null;
+  ruleId?: string | null;
+  affectedEntityName?: string | null;
+  suggestedFix?: string | null;
+}
+
+export interface DomainManagementSummaryDto {
+  domainCount: number;
+  groupCount: number;
+  assignedCount: number;
+  partialCount: number;
+  notAssignedCount: number;
+  conflictCount: number;
+  domainsWithConflictsCount: number;
+  partialDomainsCount: number;
+  domainsWithoutProfileCount: number;
+}
+
+export interface DomainManagementDomainRequest {
+  projectId?: string | null;
+  code?: string;
+  name: string;
+  description?: string | null;
+  parentCode?: string | null;
+  sortOrder?: number | null;
+  status?: string | null;
+  createProfile?: boolean;
+  profileCode?: string;
+  profileName?: string;
+  profileDescription?: string;
+  inheritsFromModelId?: string | null;
+  baseProfile?: boolean;
+  supportedAgentTypes?: string[];
+  updatedBy?: string;
+}
+
+export interface DomainManagementGroupRulesUpdateRequest {
+  projectId?: string | null;
+  environment?: string | null;
+  groupRules: MetricGroupRuleRequest[];
+  updatedBy?: string;
+}
+
+export interface DomainManagementMetricRulesUpdateRequest {
+  projectId?: string | null;
+  environment?: string | null;
+  rules: MetricRuleRequest[];
+  updatedBy?: string;
+}
+
+export interface DomainManagementFormulaSettingsRequest {
+  formula?: string | null;
+  verdictPassThreshold?: number | null;
+  verdictWarnThreshold?: number | null;
+  verdictFailThreshold?: number | null;
+  verdictTargetThreshold?: number | null;
+  verdictExcellentThreshold?: number | null;
+  normalizationConfig?: Record<string, unknown> | null;
+  updatedBy?: string;
 }
 
 export interface DomainProfileCreateRequest {
@@ -1023,9 +1277,12 @@ export interface DomainProfileTotalsDto {
 export interface DomainProfileConflictDto {
   code: string;
   severity: string;
+  title?: string | null;
   message: string;
   ruleKind?: string | null;
   ruleId?: string | null;
+  affectedEntityName?: string | null;
+  suggestedFix?: string | null;
 }
 
 export interface DomainProfileInspectorDto {
@@ -1499,6 +1756,8 @@ export interface EvaluationModelConfigurationResponse {
     verdictPassThreshold?: number | null;
     verdictWarnThreshold?: number | null;
     verdictFailThreshold?: number | null;
+    verdictTargetThreshold?: number | null;
+    verdictExcellentThreshold?: number | null;
     scoringSettings?: EvaluationModelScoringSettings | null;
   };
   groupRules: EvaluationModelGroupRuleResponse[];
@@ -1627,6 +1886,7 @@ export interface AgentEvaluationOverviewResponse {
   };
   agents: Array<{
     scorecardId: string;
+    runId?: string | null;
     projectId?: string | null;
     agentName: string;
     agentLevel?: string | null;
@@ -3869,6 +4129,7 @@ export interface AgentEvaluationPanelResponse {
       categoryLabel?: string | null;
       tags: string[];
       promptTemplateName?: string | null;
+      lastRunId?: string | null;
       lastRunAt?: string | null;
       selected: boolean;
     }>;

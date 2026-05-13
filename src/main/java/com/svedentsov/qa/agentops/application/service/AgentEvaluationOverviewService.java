@@ -43,6 +43,7 @@ public class AgentEvaluationOverviewService {
         return scorecardRepository.findLatestPerAgent(projectId, modelVersionId, toOffset(start), toOffset(end), resolvedLimit + resolvedOffset + 1)
                 .map(scorecard -> AgentEvaluationOverviewResponse.AgentRowDto.builder()
                         .scorecardId(scorecard.getId())
+                        .runId(scorecard.getRunId())
                         .projectId(scorecard.getProjectId())
                         .agentName(scorecard.getAgentName())
                         .agentLevel(scorecard.getAgentLevel())

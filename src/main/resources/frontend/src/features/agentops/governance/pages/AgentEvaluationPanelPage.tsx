@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -21,7 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useRouter } from '../../../../hooks/useRouter';
-import { useAgentEvaluationPanel, useCreateAgentOpsRecommendation } from '../hooks/useAgentOpsGovernanceQueries';
+import { useAgentEvaluationPanel, useAgentMetricsDashboard, useCreateAgentOpsRecommendation } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { AgentEvaluationPanelResponse } from '../types';
 import styles from '../styles/AgentOpsGovernance.module.css';
@@ -70,6 +70,7 @@ const tabLabels: Record<'input' | 'output' | 'signals' | 'metrics' | 'trace' | '
 
 type PanelData = AgentEvaluationPanelResponse;
 type FailedAssertion = PanelData['failedAssertions'][number];
+type AgentCatalogItem = PanelData['agentCatalog'][number]['agents'][number];
 
 const buildSearch = (params: Record<string, string | number | boolean | null | undefined>) => {
   const search = new URLSearchParams();
@@ -248,7 +249,7 @@ const SecondaryStrip: React.FC<{ data: PanelData }> = ({ data }) => (
   </section>
 );
 
-const AgentRail: React.FC<{ data: PanelData }> = ({ data }) => {
+const AgentRail: React.FC<{ data: PanelData; onSelectAgent: (agent: AgentCatalogItem) => void }> = ({ data, onSelectAgent }) => {
   const filters = [
     ['Тип агента', displayValue(data.header.agentLevel)],
     ['Проект', displayValue(data.header.projectId)],
@@ -279,8 +280,10 @@ const AgentRail: React.FC<{ data: PanelData }> = ({ data }) => {
                   type="button"
                   key={`${group.level}-${agent.name}`}
                   className={agent.selected ? styles.evaluationTreeItemActive : styles.evaluationTreeItem}
-                  title={agent.description ?? agent.categoryLabel ?? agent.name}
-                  disabled={!agent.selected}
+                  title={agent.lastRunId
+                    ? agent.description ?? agent.categoryLabel ?? agent.name
+                    : 'Открыть фильтр агента и найти последний run'}
+                  onClick={() => onSelectAgent(agent)}
                 >
                   <Bot size={13} />
                   <span>{agent.name}</span>
@@ -675,13 +678,13 @@ const VerdictRail: React.FC<{ data: PanelData }> = ({ data }) => (
       <strong>{compactNumber(data.verdictRail.score)} <small>/100</small></strong>
       <p>{data.verdictRail.message}</p>
     </div>
-    <div className={styles.evaluationRiskBox}>
+    {typeof data.verdictRail.regressionRisk.value === 'number' ? <div className={styles.evaluationRiskBox}>
       <div>
         <span>Риск регрессии</span>
         <strong>{compactNumber(data.verdictRail.regressionRisk.value)}%</strong>
       </div>
       <StatusPill value={data.verdictRail.regressionRisk.status} />
-    </div>
+    </div> : null}
     <div className={styles.evaluationWeightedList}>
       {data.verdictRail.weightedScores.slice(0, 7).map((score) => (
         <div key={score.key} className={styles.evaluationWeightedRow}>
@@ -707,6 +710,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
   const query = useMemo(() => ({
     projectId: params.get('projectId') ?? undefined,
     modelVersionId: params.get('modelVersionId') ?? undefined,
+    agentName: params.get('agentName') ?? undefined,
     selectedSignalCode: params.get('selectedSignalCode') ?? undefined,
     selectedMetricCode: params.get('selectedMetricCode') ?? undefined,
     start: params.get('start') ?? undefined,
@@ -715,14 +719,67 @@ export const AgentEvaluationPanelPage: React.FC = () => {
     compareEnd: params.get('compareEnd') ?? undefined,
     includeTracePayload: params.get('includeTracePayload') === 'true',
   }), [params]);
+  const latestRunQuery = useAgentMetricsDashboard({
+    projectId: query.projectId,
+    modelVersionId: query.modelVersionId,
+    start: query.start,
+    end: query.end,
+    compareStart: query.compareStart,
+    compareEnd: query.compareEnd,
+    agentName: query.agentName,
+    sortBy: 'lastRunAt',
+    sortDirection: 'desc',
+    limit: 1,
+  });
   const panel = useAgentEvaluationPanel(runId, query);
   const createRecommendation = useCreateAgentOpsRecommendation();
   const [selectedAssertionCode, setSelectedAssertionCode] = useState<string>();
+  const latestRun = latestRunQuery.data?.agents.find((agent) => agent.lastRunId);
+  const latestRunMatchesRequestedAgent = !query.agentName || normalize(latestRun?.agentName) === normalize(query.agentName);
+
+  useEffect(() => {
+    if (runId || !latestRun?.lastRunId || !latestRunMatchesRequestedAgent) {
+      return;
+    }
+    navigate(`/agentops/evaluation-panel${buildSearch({
+      ...Object.fromEntries(params.entries()),
+      runId: latestRun.lastRunId,
+      projectId: latestRun.projectId ?? query.projectId,
+    })}`);
+  }, [latestRun?.lastRunId, latestRun?.projectId, latestRunMatchesRequestedAgent, navigate, params, query.projectId, runId]);
 
   if (!runId) {
+    if (latestRunQuery.isLoading) {
+      return (
+        <AgentOpsGovernanceTemplate title="Универсальная панель оценки" subtitle="Ищем последний реальный прогон">
+          <div className={styles.loadingState}>Загружаем последний AgentOps run...</div>
+        </AgentOpsGovernanceTemplate>
+      );
+    }
+
+    if (latestRunQuery.isError) {
+      return (
+        <AgentOpsGovernanceTemplate title="Универсальная панель оценки" subtitle="Не удалось найти прогон">
+          <div className={styles.errorState}>Не удалось загрузить список реальных AgentOps прогонов.</div>
+        </AgentOpsGovernanceTemplate>
+      );
+    }
+
+    if (latestRun?.lastRunId && latestRunMatchesRequestedAgent) {
+      return (
+        <AgentOpsGovernanceTemplate title="Универсальная панель оценки" subtitle="Открываем последний прогон">
+          <div className={styles.loadingState}>Открываем run `{latestRun.lastRunId}`...</div>
+        </AgentOpsGovernanceTemplate>
+      );
+    }
+
     return (
-      <AgentOpsGovernanceTemplate title="Универсальная панель оценки" subtitle="Нужен runId в query string">
-        <div className={styles.emptyState}>Добавьте `?runId=...`, чтобы открыть панель оценки конкретного прогона.</div>
+      <AgentOpsGovernanceTemplate title="Универсальная панель оценки" subtitle="Нет реальных прогонов">
+        <div className={styles.emptyState}>
+          {query.agentName
+            ? `Для агента ${query.agentName} реальные AgentOps прогоны пока не найдены. Запустите оценку на странице метрик агентов или выберите агента с доступным run.`
+            : 'Реальные AgentOps прогоны пока не найдены. Запустите оценку на странице метрик агентов или откройте панель с конкретным `runId`.'}
+        </div>
       </AgentOpsGovernanceTemplate>
     );
   }
@@ -747,6 +804,32 @@ export const AgentEvaluationPanelPage: React.FC = () => {
   const selectedAssertion = data.failedAssertions.find((assertion) => assertion.code === selectedAssertionCode);
   const updatePanelSelection = (updates: Record<string, string | undefined>) => {
     navigate(`/agentops/evaluation-panel${buildSearch({ ...Object.fromEntries(params.entries()), ...updates })}`);
+  };
+  const selectAgent = (agent: AgentCatalogItem) => {
+    if (agent.selected) {
+      return;
+    }
+    if (!agent.lastRunId) {
+      navigate(`/agentops/evaluation-panel${buildSearch({
+        ...Object.fromEntries(params.entries()),
+        runId: undefined,
+        agentName: agent.name,
+        projectId: query.projectId,
+        modelVersionId: query.modelVersionId,
+        selectedSignalCode: undefined,
+        selectedMetricCode: undefined,
+      })}`);
+      return;
+    }
+    navigate(`/agentops/evaluation-panel${buildSearch({
+      ...Object.fromEntries(params.entries()),
+      runId: agent.lastRunId,
+      agentName: undefined,
+      projectId: query.projectId,
+      modelVersionId: query.modelVersionId,
+      selectedSignalCode: undefined,
+      selectedMetricCode: undefined,
+    })}`);
   };
   const createRecommendationFromAssertion = () => {
     if (!selectedAssertion) {
@@ -797,7 +880,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
         </header>
 
         <div className={styles.evaluationPanelLayout}>
-          <AgentRail data={data} />
+          <AgentRail data={data} onSelectAgent={selectAgent} />
           <main className={styles.evaluationMainColumn}>
             <KpiStrip data={data} />
             <SecondaryStrip data={data} />
@@ -840,7 +923,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
         <footer className={styles.evaluationFooterActions}>
           <button type="button" onClick={() => panel.refetch()}>
             <Activity size={15} />
-            <span>Повторить прогон</span>
+            <span>Обновить панель</span>
           </button>
           <button type="button" onClick={() => navigate(`/agentops/run-inspector${buildSearch({ runId })}`)}>
             <BarChart3 size={15} />

@@ -11,6 +11,8 @@ public record EvaluationModelVersionUpdateRequest(
         BigDecimal verdictPassThreshold,
         BigDecimal verdictWarnThreshold,
         BigDecimal verdictFailThreshold,
+        BigDecimal verdictTargetThreshold,
+        BigDecimal verdictExcellentThreshold,
         Map<String, Object> normalizationConfig,
         String updatedBy
 ) {

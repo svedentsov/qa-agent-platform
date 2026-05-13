@@ -31,8 +31,31 @@ export const useScheduleJobs = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
             queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
             queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
             queryClient.invalidateQueries({ queryKey: ['scheduleFailureDashboard'] });
+        },
+    });
+
+    const cancelMutation = useMutation({
+        mutationFn: (id: number) => api.cancelJob(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleFailureDashboard'] });
+        },
+    });
+
+    const toggleMutation = useMutation({
+        mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
+            enabled ? api.disableJob(id) : api.enableJob(id),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
+            queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
         },
     });
 
@@ -51,8 +74,18 @@ export const useScheduleJobs = () => {
         stats,
         deleteMutation,
         executeMutation,
+        cancelMutation,
+        toggleMutation,
         getStatusBadge,
     };
+};
+
+export const useScheduleTimeline = (params: api.ScheduleTimelineParams) => {
+    return useQuery({
+        queryKey: ['scheduleTimeline', params],
+        queryFn: () => api.getScheduleTimeline(params),
+        refetchInterval: 30_000,
+    });
 };
 
 export const useJobExecutions = (jobId: number | null) => {
@@ -150,6 +183,7 @@ export const useScheduleFailureActions = () => {
         await queryClient.invalidateQueries({ queryKey: ['scheduleFailureDetail'] });
         await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
         await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+        await queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
         await queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
     };
 
@@ -201,6 +235,7 @@ export const useScheduleMappingActions = () => {
         await queryClient.invalidateQueries({ queryKey: ['scheduleMappings'] });
         await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
         await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
+        await queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
         if (jobId) {
             await queryClient.invalidateQueries({ queryKey: ['scheduleMappingDetail', jobId] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleExecutions', jobId] });

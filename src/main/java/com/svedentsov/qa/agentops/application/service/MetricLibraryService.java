@@ -140,7 +140,9 @@ public class MetricLibraryService {
                                         .verdictThresholds(jsonService.toJson(Map.of(
                                                 "pass", thresholds.passThreshold(),
                                                 "warn", thresholds.warnThreshold(),
-                                                "fail", thresholds.failThreshold()
+                                                "fail", thresholds.failThreshold(),
+                                                "target", thresholds.targetThreshold(),
+                                                "excellent", thresholds.excellentThreshold()
                                         )))
                                         .createdBy(actor)
                                         .publishedAt(request.publish() ? OffsetDateTime.now(ZoneOffset.UTC) : null)

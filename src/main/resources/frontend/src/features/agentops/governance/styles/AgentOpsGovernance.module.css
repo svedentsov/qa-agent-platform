@@ -11,6 +11,855 @@
   background: var(--page-background-color);
 }
 
+.domainManagementLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px;
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.domainManagementMain,
+.domainManagementInspector {
+  min-width: 0;
+}
+
+.domainManagementToolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+}
+
+.domainManagementSearch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 220px;
+  min-height: 38px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
+  padding: 0 10px;
+}
+
+.domainManagementSearch input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.domainManagementCheck,
+.domainManagementInlineCheck,
+.domainManagementRuleToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #334155;
+  font-size: 12px;
+}
+
+.domainManagementCheck input,
+.domainManagementInlineCheck input,
+.domainManagementRuleToggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: #2563eb;
+}
+
+.domainManagementLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.domainManagementTableWrap {
+  overflow: auto;
+  max-height: calc(100vh - 268px);
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.domainManagementTable {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.domainManagementTable th,
+.domainManagementTable td {
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+.domainManagementTable th:last-child,
+.domainManagementTable td:last-child {
+  border-right: 0;
+}
+
+.domainManagementTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.domainManagementTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 760;
+  text-align: center;
+}
+
+.domainManagementTable th:first-child,
+.domainManagementTable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 220px;
+  background: inherit;
+  text-align: left;
+}
+
+.domainManagementTable th:first-child {
+  z-index: 3;
+  background: #f8fafc;
+}
+
+.domainManagementTable tbody tr {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.domainManagementTable tbody tr:hover,
+.domainManagementSelectedRow {
+  background: #f8fbff;
+}
+
+.domainManagementTable td:first-child strong,
+.domainManagementTable td:first-child span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domainManagementTable td:first-child strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+}
+
+.domainManagementTable td:first-child span {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.domainManagementStatusAssigned,
+.domainManagementStatusPartial,
+.domainManagementStatusConflict,
+.domainManagementStatusEmpty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 24px;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 720;
+  white-space: nowrap;
+}
+
+.domainManagementCellLabel {
+  max-width: 86px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.domainManagementStatusAssigned {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.domainManagementStatusPartial {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.domainManagementStatusConflict {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.domainManagementStatusEmpty {
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.domainManagementStatusAssigned b,
+.domainManagementStatusPartial b,
+.domainManagementStatusConflict b,
+.domainManagementStatusEmpty b {
+  color: inherit;
+  font-size: 10px;
+  font-weight: 760;
+}
+
+.domainManagementInspector {
+  position: sticky;
+  top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.domainManagementInspectorHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.domainManagementInspectorHeader h2,
+.domainManagementInspectorSection h3,
+.domainManagementSectionHeader h3 {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 760;
+}
+
+.domainManagementInspectorHeader h2 {
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.domainManagementInspectorHeader p,
+.domainManagementSectionHeader span,
+.domainManagementMuted {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.domainManagementProfileStatus {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 740;
+}
+
+.domainManagementScoreBox {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  padding: 10px;
+}
+
+.domainManagementScoreBox span {
+  color: #475569;
+  font-size: 12px;
+}
+
+.domainManagementScoreBox strong {
+  grid-row: span 2;
+  color: #1d4ed8;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.domainManagementScoreBox b {
+  color: #1e40af;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.domainManagementInspectorSection {
+  display: grid;
+  gap: 8px;
+}
+
+.domainManagementInspectorSection h3,
+.domainManagementSectionHeader h3 {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.domainManagementFormula {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px;
+}
+
+.domainManagementFormulaHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.domainManagementFormulaHeader small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.domainManagementFormulaStatus {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.domainManagementFormulaStatus_ok {
+  background: #dcfce7;
+  color: #047857;
+}
+
+.domainManagementFormulaStatus_draft {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.domainManagementFormulaStatus_warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.domainManagementFormulaStatus_danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.domainManagementFormulaStatus_muted {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.domainManagementFormula p,
+.domainManagementFormula small {
+  margin: 0;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.domainManagementFormulaBreakdown {
+  display: grid;
+  gap: 7px;
+}
+
+.domainManagementFormulaBreakdown div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.domainManagementFormulaBreakdown span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.domainManagementFormulaBreakdown strong {
+  min-width: 0;
+  color: #0f172a;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domainManagementFormulaBreakdown b {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 780;
+}
+
+.domainManagementFormulaBreakdown i {
+  grid-column: 1 / -1;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.domainManagementFormulaBreakdown em {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+.domainManagementThresholds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.domainManagementThresholds div {
+  display: grid;
+  gap: 3px;
+  padding: 9px;
+  border-right: 1px solid #e2e8f0;
+  text-align: center;
+}
+
+.domainManagementThresholds div:last-child {
+  border-right: 0;
+}
+
+.domainManagementThresholds span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.domainManagementThresholds strong {
+  color: #0f172a;
+  font-size: 16px;
+}
+
+.domainManagementThresholdScale {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px 10px 8px;
+}
+
+.domainManagementThresholdBar {
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444 0 45%, #f59e0b 45% 70%, #22c55e 70% 100%);
+}
+
+.domainManagementThresholdMarker {
+  position: absolute;
+  top: 7px;
+  width: 2px;
+  height: 13px;
+  border-radius: 999px;
+  background: #0f172a;
+  transform: translateX(-1px);
+}
+
+.domainManagementThresholdMarker[data-kind='fail'] {
+  left: var(--fail-threshold, 0%);
+  background: #ef4444;
+}
+
+.domainManagementThresholdMarker[data-kind='warn'] {
+  left: var(--warn-threshold, 0%);
+  background: #f59e0b;
+}
+
+.domainManagementThresholdMarker[data-kind='pass'] {
+  left: var(--pass-threshold, 0%);
+  background: #10b981;
+}
+
+.domainManagementThresholdMarker[data-kind='target'] {
+  left: var(--target-threshold, 0%);
+  background: #2563eb;
+}
+
+.domainManagementThresholdMarker[data-kind='excellent'] {
+  left: var(--excellent-threshold, 0%);
+  background: #7c3aed;
+}
+
+.domainManagementThresholdLabels {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.domainManagementGateList,
+.domainManagementConflictList,
+.domainManagementAgentList,
+.domainManagementRuleList {
+  display: grid;
+  gap: 8px;
+}
+
+.domainManagementGateList div,
+.domainManagementConflictList div,
+.domainManagementAgentList div,
+.domainManagementRuleRow {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 9px;
+}
+
+.domainManagementGateList div,
+.domainManagementConflictList div {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.domainManagementGateList svg {
+  color: #059669;
+}
+
+.domainManagementConflictList svg {
+  color: #dc2626;
+}
+
+.domainManagementGateList span,
+.domainManagementConflictList span {
+  min-width: 0;
+  overflow: hidden;
+  color: #334155;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domainManagementConflictList span {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+}
+
+.domainManagementConflictList strong {
+  color: #991b1b;
+  font-size: 12px;
+}
+
+.domainManagementConflictList small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.domainManagementConflictAction {
+  justify-self: end;
+  border: 1px solid #bfdbfe;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 760;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.domainManagementConflictAction:hover {
+  border-color: #2563eb;
+  background: #dbeafe;
+}
+
+.domainManagementGateList b {
+  color: #047857;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.domainManagementAgentList div {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.domainManagementAgentList span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.domainManagementAgentList strong,
+.domainManagementAgentList small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domainManagementAgentList strong {
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.domainManagementAgentList small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.domainManagementAgentList b {
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.domainManagementDrawerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.domainManagementDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(780px, 100%);
+  height: 100%;
+  overflow: auto;
+  border-left: 1px solid #dbe3f5;
+  background: #ffffff;
+  padding: 18px;
+  box-shadow: -16px 0 36px rgba(15, 23, 42, 0.16);
+}
+
+.domainManagementDrawerHeader,
+.domainManagementDrawerFooter,
+.domainManagementSectionHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.domainManagementDrawerHeader h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.domainManagementDrawerHeader p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.domainManagementFormGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.domainManagementFormGrid label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 680;
+}
+
+.domainManagementFormGrid textarea {
+  min-height: 96px;
+  resize: vertical;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 9px 10px;
+  font: inherit;
+  line-height: 1.4;
+}
+
+.domainManagementWideField {
+  grid-column: 1 / -1;
+}
+
+.domainManagementEditorSection {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 12px;
+}
+
+.domainManagementValidationBox {
+  display: grid;
+  gap: 3px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+  padding: 9px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.domainManagementValidationBox span {
+  color: #475569;
+}
+
+.domainManagementValidationError {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.domainManagementRuleRow {
+  grid-template-columns: minmax(150px, 1fr) repeat(6, minmax(72px, 86px)) auto;
+}
+
+.domainManagementRuleRow:focus,
+.domainManagementRuleRowFocused {
+  outline: none;
+  border-color: #2563eb;
+  background: #f8fbff;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.domainManagementRuleMain,
+.domainManagementRuleToggle span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.domainManagementRuleMain {
+  display: grid;
+  gap: 2px;
+}
+
+.domainManagementRuleMain strong {
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.domainManagementRuleMain small {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.domainManagementRuleField {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 740;
+}
+
+.domainManagementDrawerFooter {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  border-top: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding-top: 12px;
+}
+
+.domainManagementTextButton {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.domainManagementTextButton:hover {
+  color: #1e40af;
+}
+
+@media (max-width: 1120px) {
+  .domainManagementLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .domainManagementInspector {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .domainManagementToolbar,
+  .domainManagementLegend,
+  .domainManagementDrawerFooter {
+    align-items: stretch;
+  }
+
+  .domainManagementToolbar .select,
+  .domainManagementSearch,
+  .domainManagementCheck,
+  .domainManagementLegend,
+  .domainManagementDrawerFooter .secondaryButton,
+  .domainManagementDrawerFooter .primaryButton {
+    width: 100%;
+  }
+
+  .domainManagementFormGrid,
+  .domainManagementRuleRow,
+  .domainManagementThresholds {
+    grid-template-columns: 1fr;
+  }
+
+  .domainManagementDrawerFooter {
+    flex-direction: column-reverse;
+  }
+}
+
 .pageFlush {
   gap: 0;
   overflow: hidden;

@@ -18,6 +18,8 @@ public record EvaluationModelVersionResponse(
         BigDecimal verdictPassThreshold,
         BigDecimal verdictWarnThreshold,
         BigDecimal verdictFailThreshold,
+        BigDecimal verdictTargetThreshold,
+        BigDecimal verdictExcellentThreshold,
         Map<String, Object> scoringSettings,
         OffsetDateTime publishedAt,
         OffsetDateTime createdAt,

@@ -8,6 +8,12 @@ import {
   AgentEvaluationPanelResponse,
   TrendsDriftDashboardQuery,
   TrendsDriftDashboardResponse,
+  DomainManagementDomainRequest,
+  DomainManagementFormulaSettingsRequest,
+  DomainManagementGroupRulesUpdateRequest,
+  DomainManagementMatrixQuery,
+  DomainManagementMatrixResponse,
+  DomainManagementMetricRulesUpdateRequest,
   DomainProfileAgentTypesUpdateRequest,
   DomainProfileCreateRequest,
   DomainProfileEnvironmentOverrideRequest,
@@ -511,6 +517,91 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getDomainManagementMatrix(
+    query: DomainManagementMatrixQuery = {}
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.get<DomainManagementMatrixResponse>('/agentops/domain-management/matrix', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async createDomainManagementDomain(
+    payload: DomainManagementDomainRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.post<DomainManagementMatrixResponse>('/agentops/domain-management/domains', {
+      ...payload,
+      updatedBy: payload.updatedBy?.trim() || undefined,
+    });
+    return response.data;
+  },
+
+  async updateDomainManagementDomain(
+    domainCode: string,
+    payload: DomainManagementDomainRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.put<DomainManagementMatrixResponse>(
+      `/agentops/domain-management/domains/${domainCode}`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async updateDomainManagementGroupRules(
+    profileId: string,
+    payload: DomainManagementGroupRulesUpdateRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.put<DomainManagementMatrixResponse>(
+      `/agentops/domain-management/profiles/${profileId}/groups`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async updateDomainManagementMetricRules(
+    profileId: string,
+    payload: DomainManagementMetricRulesUpdateRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.put<DomainManagementMatrixResponse>(
+      `/agentops/domain-management/profiles/${profileId}/metrics`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async updateDomainManagementAgentTypes(
+    profileId: string,
+    payload: DomainProfileAgentTypesUpdateRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.put<DomainManagementMatrixResponse>(
+      `/agentops/domain-management/profiles/${profileId}/agent-types`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async upsertDomainManagementEnvironmentOverride(
+    modelVersionId: string,
+    payload: DomainProfileEnvironmentOverrideRequest
+  ): Promise<DomainManagementMatrixResponse> {
+    const response = await api.put<DomainManagementMatrixResponse>(
+      `/agentops/domain-management/versions/${modelVersionId}/environment-overrides`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async updateDomainManagementFormulaSettings(
+    modelVersionId: string,
+    payload: DomainManagementFormulaSettingsRequest
+  ): Promise<EvaluationModelVersionResponse> {
+    const response = await api.put<EvaluationModelVersionResponse>(
+      `/agentops/domain-management/versions/${modelVersionId}/formula-settings`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
   async createDomainProfile(payload: DomainProfileCreateRequest): Promise<DomainProfilesWorkspaceResponse> {
     const response = await api.post<DomainProfilesWorkspaceResponse>('/agentops/domain-profiles', {
       ...payload,
@@ -652,6 +743,12 @@ export const agentOpsGovernanceApi = {
         verdictPassThreshold: Number(payload.verdictPassThreshold),
         verdictWarnThreshold: Number(payload.verdictWarnThreshold),
         verdictFailThreshold: Number(payload.verdictFailThreshold),
+        verdictTargetThreshold: payload.verdictTargetThreshold?.trim()
+          ? Number(payload.verdictTargetThreshold)
+          : undefined,
+        verdictExcellentThreshold: payload.verdictExcellentThreshold?.trim()
+          ? Number(payload.verdictExcellentThreshold)
+          : undefined,
         normalizationConfig: {
           normalizationEnabled: payload.normalizationEnabled,
           weightingEnabled: payload.weightingEnabled,

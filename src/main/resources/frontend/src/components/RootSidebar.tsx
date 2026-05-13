@@ -164,6 +164,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/evaluation-models', label: 'Политики', icon: <ShieldCheck size={18} /> },
         { href: '/agentops/formula-lab', label: 'Лаборатория формул', icon: <FlaskConical size={18} /> },
         { href: '/agentops/domains-profiles', label: 'Домены и профили', icon: <Table2 size={18} /> },
+        { href: '/agentops/domain-management', label: 'Управление доменами', icon: <Table2 size={18} /> },
         { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
         { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },

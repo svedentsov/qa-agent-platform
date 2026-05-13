@@ -463,6 +463,118 @@ export interface ScheduleDashboardRow {
     trend: number[];
 }
 
+export interface ScheduleTimelineResponse {
+    windowStart: string;
+    windowEnd: string;
+    generatedAt: string;
+    now: string;
+    timeZone: string;
+    bucketMinutes: number;
+    groups: ScheduleTimelineGroup[];
+    intervals: ScheduleTimelineInterval[];
+    conflicts: ScheduleTimelineConflict[];
+    resourceUtilization: ScheduleTimelineResourceUtilization[];
+    filters: ScheduleTimelineFilterOptions;
+    summary: ScheduleTimelineSummary;
+}
+
+export interface ScheduleTimelineGroup {
+    id: string;
+    label: string;
+    targetType: string;
+    totalJobs: number;
+    totalItems: number;
+    items: ScheduleTimelineItem[];
+}
+
+export interface ScheduleTimelineItem {
+    itemId: string;
+    scheduledJobId: number;
+    executionId: number | null;
+    name: string;
+    description: string | null;
+    groupId: string;
+    targetType: ScheduleTargetType | null;
+    targetName: string | null;
+    handlerClass: string | null;
+    triggerType: JobTriggerType;
+    triggerLabel: string;
+    scheduledAt: string;
+    estimatedEndAt: string;
+    localStart: string;
+    localEnd: string;
+    estimatedDurationMs: number;
+    durationEstimated: boolean;
+    status: JobStatus;
+    enabled: boolean;
+    severity: 'success' | 'warning' | 'critical' | 'info' | 'neutral' | string;
+    warnings: ScheduleWarning[];
+    actions: ScheduleTimelineItemAction[];
+}
+
+export interface ScheduleTimelineItemAction {
+    id: 'run_now' | 'cancel' | 'toggle' | 'details' | string;
+    label: string;
+    enabled: boolean;
+    reason: string | null;
+}
+
+export interface ScheduleTimelineInterval {
+    intervalStart: string;
+    intervalEnd: string;
+    localStart: string;
+    localEnd: string;
+    totalItems: number;
+    conflictCount: number;
+    severity: 'success' | 'warning' | 'critical' | 'info' | 'neutral' | string;
+    itemIds: string[];
+}
+
+export interface ScheduleTimelineConflict {
+    id: string;
+    conflictAt: string;
+    startAt: string;
+    endAt: string;
+    reason: string;
+    severity: 'warning' | 'critical' | string;
+    handlerClass: string | null;
+    targetKey: string | null;
+    scheduledJobIds: number[];
+    scheduleNames: string[];
+    estimatedLoad: number | null;
+    recommendation: string | null;
+}
+
+export interface ScheduleTimelineResourceUtilization {
+    id: string;
+    name: string;
+    type: string;
+    bucketStart: string;
+    bucketEnd: string;
+    utilizationPercent: number | null;
+    activeItems: number;
+    capacity: number;
+    estimated: boolean;
+    severity: 'success' | 'warning' | 'critical' | 'neutral' | string;
+}
+
+export interface ScheduleTimelineFilterOptions {
+    statuses: string[];
+    handlers: string[];
+    triggerTypes: string[];
+    targetTypes: string[];
+    projects: string[];
+}
+
+export interface ScheduleTimelineSummary {
+    totalJobs: number;
+    enabledJobs: number;
+    totalItems: number;
+    conflictCount: number;
+    warningCount: number;
+    criticalCount: number;
+}
+
 export interface ScheduleFailureDashboardResponse {
     windowStart: string;
     windowEnd: string;

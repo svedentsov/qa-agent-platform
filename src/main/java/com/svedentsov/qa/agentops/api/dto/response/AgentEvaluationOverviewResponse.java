@@ -27,6 +27,7 @@ public record AgentEvaluationOverviewResponse(
     @Builder
     public record AgentRowDto(
             UUID scorecardId,
+            UUID runId,
             UUID projectId,
             String agentName,
             String agentLevel,

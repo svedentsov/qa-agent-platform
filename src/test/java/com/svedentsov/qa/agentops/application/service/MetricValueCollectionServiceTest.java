@@ -46,7 +46,7 @@ class MetricValueCollectionServiceTest {
                 List.of(
                         new FormulaMetricValueCollector(new MetricFormulaEvaluator(), jsonService),
                         new BillingMetricValueCollector(metricResultRepository),
-                        new ConfiguredMetricValueCollector()
+                        new ConfiguredMetricValueCollector(metricResultRepository)
                 )
         );
     }
@@ -125,7 +125,7 @@ class MetricValueCollectionServiceTest {
     }
 
     @Test
-    void shouldNotCollectHardcodedConfiguredValueFromFormulaConfig() {
+    void shouldCollectConfiguredValueFromPersistedMetricResultInsteadOfFormulaPlaceholder() {
         UUID metricId = UUID.randomUUID();
         AgentOpsMetricDefinition metric = AgentOpsMetricDefinition.builder()
                 .id(metricId)
@@ -135,6 +135,56 @@ class MetricValueCollectionServiceTest {
                 .sourceConfidence(BigDecimal.valueOf(0.70))
                 .build();
         when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.just(metric));
+        when(metricResultRepository.findLatestCollectable(
+                eq("manual_quality_score"),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+        )).thenReturn(Flux.just(AgentOpsMetricResult.builder()
+                .id(UUID.randomUUID())
+                .metricCode("manual_quality_score")
+                .rawValue(new BigDecimal("88"))
+                .collectorType("manual_review")
+                .sourceConfidence(BigDecimal.valueOf(0.92))
+                .build()));
+
+        MetricCollectionOutcome outcome = service.collect(
+                UUID.randomUUID(),
+                List.of(ScoringMetricRule.builder().metricId(metricId).metricCode("manual_quality_score").build()),
+                ScorecardCalculationRequest.builder()
+                        .periodStart(Instant.parse("2026-04-01T00:00:00Z"))
+                        .periodEnd(Instant.parse("2026-04-02T00:00:00Z"))
+                        .metricValues(Map.of())
+                        .build()
+        ).block();
+
+        CollectedMetricValue provenance = outcome.provenanceByMetric().get("manual_quality_score");
+        assertEquals(new BigDecimal("88"), outcome.metricValues().get("manual_quality_score"));
+        assertEquals("configured", provenance.collectorType());
+        assertEquals(BigDecimal.valueOf(0.92), provenance.sourceConfidence());
+        assertTrue(provenance.provenance().containsKey("sourceMetricResultId"));
+    }
+
+    @Test
+    void shouldReportMissingConfiguredValueWhenNoPersistedMetricResultExists() {
+        UUID metricId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = AgentOpsMetricDefinition.builder()
+                .id(metricId)
+                .code("manual_quality_score")
+                .sourceType("manual")
+                .sourceConfidence(BigDecimal.valueOf(0.70))
+                .build();
+        when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.just(metric));
+        when(metricResultRepository.findLatestCollectable(
+                eq("manual_quality_score"),
+                any(),
+                any(),
+                any(),
+                any(),
+                any()
+        )).thenReturn(Flux.empty());
 
         MetricCollectionOutcome outcome = service.collect(
                 UUID.randomUUID(),
@@ -149,7 +199,7 @@ class MetricValueCollectionServiceTest {
         CollectedMetricValue provenance = outcome.provenanceByMetric().get("manual_quality_score");
         assertFalse(outcome.metricValues().containsKey("manual_quality_score"));
         assertEquals("configured", provenance.collectorType());
-        assertTrue(provenance.missingDataReason().contains("request.metricValues"));
+        assertTrue(provenance.missingDataReason().contains("persisted runtime value"));
     }
 
     private Iterable<UUID> anyMetricIds() {

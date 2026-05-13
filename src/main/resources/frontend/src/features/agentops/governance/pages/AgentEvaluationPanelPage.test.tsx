@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRouter } from '../../../../hooks/useRouter';
-import { useAgentEvaluationPanel, useCreateAgentOpsRecommendation } from '../hooks/useAgentOpsGovernanceQueries';
+import { useAgentEvaluationPanel, useAgentMetricsDashboard, useCreateAgentOpsRecommendation } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentEvaluationPanelResponse } from '../types';
 import { AgentEvaluationPanelPage } from './AgentEvaluationPanelPage';
 
@@ -11,6 +11,7 @@ vi.mock('../../../../hooks/useRouter', () => ({
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
   useAgentEvaluationPanel: vi.fn(),
+  useAgentMetricsDashboard: vi.fn(),
   useCreateAgentOpsRecommendation: vi.fn(),
 }));
 
@@ -196,6 +197,21 @@ const mockReadyHooks = (navigate = vi.fn(), mutate = vi.fn(), data: AgentEvaluat
     isError: false,
     refetch: vi.fn(),
   } as unknown as ReturnType<typeof useAgentEvaluationPanel>);
+  vi.mocked(useAgentMetricsDashboard).mockReturnValue({
+    data: {
+      agents: [],
+      headerMeta: {},
+      kpis: [],
+      levelSummaries: [],
+      topRisks: [],
+      degradingMetrics: [],
+      recommendedActions: [],
+      hardGateSummary: { totalViolations: 0, items: [] },
+      pageMeta: { offset: 0, limit: 1, returned: 0, total: 0, hasMore: false },
+    },
+    isLoading: false,
+    isError: false,
+  } as unknown as ReturnType<typeof useAgentMetricsDashboard>);
   vi.mocked(useCreateAgentOpsRecommendation).mockReturnValue({
     mutate,
     isPending: false,
@@ -264,5 +280,155 @@ describe('AgentEvaluationPanelPage', () => {
     expect(screen.getAllByText(/уровень не указан/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/уровень не указан · Нет данных/i)).toBeTruthy();
     expect(screen.queryByText(/L4 · unknown/i)).toBeNull();
+  });
+
+  it('opens the latest real run when runId is not present in the URL', () => {
+    const navigate = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({
+      search: '',
+      pathname: '/agentops/evaluation-panel',
+      sessionId: null,
+      navigate,
+    });
+    vi.mocked(useAgentEvaluationPanel).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useAgentEvaluationPanel>);
+    vi.mocked(useAgentMetricsDashboard).mockReturnValue({
+      data: {
+        agents: [{ lastRunId: 'run-latest', projectId: 'project-1', agentName: 'support-agent' }],
+        headerMeta: {},
+        kpis: [],
+        levelSummaries: [],
+        topRisks: [],
+        degradingMetrics: [],
+        recommendedActions: [],
+        hardGateSummary: { totalViolations: 0, items: [] },
+        pageMeta: { offset: 0, limit: 1, returned: 1, total: 1, hasMore: false },
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useAgentMetricsDashboard>);
+    vi.mocked(useCreateAgentOpsRecommendation).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useCreateAgentOpsRecommendation>);
+
+    render(<AgentEvaluationPanelPage />);
+
+    expect(navigate).toHaveBeenCalledWith('/agentops/evaluation-panel?runId=run-latest&projectId=project-1');
+  });
+
+  it('opens another agent from the catalog when it has a real run', () => {
+    const navigate = vi.fn();
+    mockReadyHooks(navigate, vi.fn(), {
+      ...panelData,
+      agentCatalog: [
+        {
+          level: 'L4',
+          title: 'L4',
+          total: 2,
+          agents: [
+            {
+              name: 'workflow-orchestrator',
+              level: 'L4',
+              tags: [],
+              lastRunId: 'run-1',
+              selected: true,
+            },
+            {
+              name: 'research-agent',
+              level: 'L4',
+              tags: [],
+              lastRunId: 'run-2',
+              selected: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    render(<AgentEvaluationPanelPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /research-agent/i }));
+
+    expect(navigate).toHaveBeenCalledWith('/agentops/evaluation-panel?runId=run-2&projectId=project-1&modelVersionId=model-version-1');
+  });
+
+  it('opens an agent-scoped empty panel when catalog agent has no run yet', () => {
+    const navigate = vi.fn();
+    mockReadyHooks(navigate, vi.fn(), {
+      ...panelData,
+      agentCatalog: [
+        {
+          level: 'L4',
+          title: 'L4',
+          total: 2,
+          agents: [
+            {
+              name: 'workflow-orchestrator',
+              level: 'L4',
+              tags: [],
+              lastRunId: 'run-1',
+              selected: true,
+            },
+            {
+              name: 'analogy-engine',
+              level: 'L4',
+              tags: [],
+              selected: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    render(<AgentEvaluationPanelPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: /analogy-engine/i }));
+
+    expect(navigate).toHaveBeenCalledWith('/agentops/evaluation-panel?projectId=project-1&modelVersionId=model-version-1&agentName=analogy-engine');
+  });
+
+  it('does not reuse a stale latest run for another selected agent', () => {
+    const navigate = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({
+      search: '?agentName=analogy-engine',
+      pathname: '/agentops/evaluation-panel',
+      sessionId: null,
+      navigate,
+    });
+    vi.mocked(useAgentEvaluationPanel).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useAgentEvaluationPanel>);
+    vi.mocked(useAgentMetricsDashboard).mockReturnValue({
+      data: {
+        agents: [{ lastRunId: 'run-current', projectId: 'project-1', agentName: 'curation-action' }],
+        headerMeta: {},
+        kpis: [],
+        levelSummaries: [],
+        topRisks: [],
+        degradingMetrics: [],
+        recommendedActions: [],
+        hardGateSummary: { totalViolations: 0, items: [] },
+        pageMeta: { offset: 0, limit: 1, returned: 1, total: 1, hasMore: false },
+      },
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof useAgentMetricsDashboard>);
+    vi.mocked(useCreateAgentOpsRecommendation).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useCreateAgentOpsRecommendation>);
+
+    render(<AgentEvaluationPanelPage />);
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByText(/Для агента analogy-engine/i)).toBeTruthy();
   });
 });

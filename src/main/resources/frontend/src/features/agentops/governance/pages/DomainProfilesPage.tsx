@@ -98,6 +98,13 @@ const environmentLabel = (environment?: string): string => {
   return environment.toLowerCase() === 'unknown' ? 'Не задана' : environment;
 };
 
+const isConcreteEnvironment = (environment?: string | null): environment is string =>
+  Boolean(environment?.trim()) && environment!.trim().toLowerCase() !== 'unknown';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const isUuid = (value?: string | null): value is string => Boolean(value && UUID_PATTERN.test(value));
+
 const statusLabel = (status?: string | null): string => {
   if (!status) {
     return '—';
@@ -184,7 +191,7 @@ export const DomainProfilesPage: React.FC = () => {
 
   const workspaceQuery = useDomainProfilesWorkspace({
     domainCode: domainCode || undefined,
-    profileId: profileId || undefined,
+    profileId: isUuid(profileId) ? profileId : undefined,
     environment,
   });
   const createProfileMutation = useCreateDomainProfile();
@@ -198,14 +205,24 @@ export const DomainProfilesPage: React.FC = () => {
   const matrixColumnSpan = visibleColumnCount + 2;
 
   useEffect(() => {
+    if (profileId && !isUuid(profileId)) {
+      setProfileId('');
+    }
+  }, [profileId]);
+
+  useEffect(() => {
     if (!workspace) {
       return;
     }
     if (!domainCode && workspace.selectedDomainCode) {
       setDomainCode(workspace.selectedDomainCode);
     }
-    if (!profileId && workspace.selectedProfileId) {
+    if (!profileId && isUuid(workspace.selectedProfileId)) {
       setProfileId(workspace.selectedProfileId);
+    }
+    if (environment.toLowerCase() === 'unknown') {
+      setEnvironment('');
+      return;
     }
     if (workspace.selectedEnvironment && workspace.selectedEnvironment !== environment) {
       setEnvironment(workspace.selectedEnvironment);
@@ -349,7 +366,8 @@ export const DomainProfilesPage: React.FC = () => {
             onChange={(event) => setEnvironment(event.target.value)}
             aria-label="Среда"
           >
-            {(workspace?.environments ?? []).map((item) => (
+            <option value="">{environmentLabel()}</option>
+            {(workspace?.environments ?? []).filter(isConcreteEnvironment).map((item) => (
               <option key={item} value={item}>{environmentLabel(item)}</option>
             ))}
           </select>

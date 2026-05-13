@@ -1,0 +1,222 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useScheduleTimeline } from '../../hooks/useScheduleJobs';
+import { ScheduleTimelineResponse } from '../../types/schedule.types';
+import { ScheduleTimelineView } from './ScheduleTimelineView';
+
+vi.mock('../../hooks/useScheduleJobs', () => ({
+    useScheduleTimeline: vi.fn(),
+}));
+
+const timeline: ScheduleTimelineResponse = {
+    windowStart: '2026-05-13T00:00:00Z',
+    windowEnd: '2026-05-14T00:00:00Z',
+    generatedAt: '2026-05-13T07:30:00Z',
+    now: '2026-05-13T07:24:00Z',
+    timeZone: 'Europe/Moscow',
+    bucketMinutes: 60,
+    filters: {
+        statuses: ['PENDING', 'WARNING'],
+        handlers: ['com.company.SupplierRiskHandler'],
+        triggerTypes: ['CRON'],
+        targetTypes: ['AGENT'],
+        projects: [],
+    },
+    summary: {
+        totalJobs: 2,
+        enabledJobs: 2,
+        totalItems: 2,
+        conflictCount: 1,
+        warningCount: 1,
+        criticalCount: 1,
+    },
+    intervals: [
+        {
+            intervalStart: '2026-05-13T07:00:00Z',
+            intervalEnd: '2026-05-13T08:00:00Z',
+            localStart: '2026-05-13 10:00',
+            localEnd: '2026-05-13 11:00',
+            totalItems: 2,
+            conflictCount: 1,
+            severity: 'critical',
+            itemIds: ['job-1-1', 'job-2-1'],
+        },
+        {
+            intervalStart: '2026-05-13T08:00:00Z',
+            intervalEnd: '2026-05-13T09:00:00Z',
+            localStart: '2026-05-13 11:00',
+            localEnd: '2026-05-13 12:00',
+            totalItems: 0,
+            conflictCount: 0,
+            severity: 'neutral',
+            itemIds: [],
+        },
+    ],
+    groups: [
+        {
+            id: 'AGENT',
+            label: 'Агенты',
+            targetType: 'AGENT',
+            totalJobs: 2,
+            totalItems: 2,
+            items: [
+                {
+                    itemId: 'job-1-1',
+                    scheduledJobId: 1,
+                    executionId: null,
+                    name: 'Agent: Supplier Risk',
+                    description: null,
+                    groupId: 'AGENT',
+                    targetType: 'AGENT',
+                    targetName: 'supplier-risk',
+                    handlerClass: 'com.company.SupplierRiskHandler',
+                    triggerType: 'CRON',
+                    triggerLabel: 'CRON каждые 2 ч.',
+                    scheduledAt: '2026-05-13T07:00:00Z',
+                    estimatedEndAt: '2026-05-13T07:35:00Z',
+                    localStart: '2026-05-13 10:00',
+                    localEnd: '2026-05-13 10:35',
+                    estimatedDurationMs: 2_100_000,
+                    durationEstimated: false,
+                    status: 'WARNING',
+                    enabled: true,
+                    severity: 'critical',
+                    warnings: [],
+                    actions: [
+                        { id: 'run_now', label: 'Запустить', enabled: true, reason: null },
+                        { id: 'cancel', label: 'Отменить', enabled: false, reason: 'Нет running execution' },
+                        { id: 'toggle', label: 'Выключить', enabled: true, reason: null },
+                        { id: 'details', label: 'Детали', enabled: true, reason: null },
+                    ],
+                },
+                {
+                    itemId: 'job-2-1',
+                    scheduledJobId: 2,
+                    executionId: null,
+                    name: 'INT: S3 Export',
+                    description: null,
+                    groupId: 'AGENT',
+                    targetType: 'AGENT',
+                    targetName: 's3-export',
+                    handlerClass: 'com.company.SupplierRiskHandler',
+                    triggerType: 'CRON',
+                    triggerLabel: 'CRON ежедневно',
+                    scheduledAt: '2026-05-13T07:15:00Z',
+                    estimatedEndAt: '2026-05-13T07:50:00Z',
+                    localStart: '2026-05-13 10:15',
+                    localEnd: '2026-05-13 10:50',
+                    estimatedDurationMs: 2_100_000,
+                    durationEstimated: true,
+                    status: 'PENDING',
+                    enabled: true,
+                    severity: 'warning',
+                    warnings: [],
+                    actions: [],
+                },
+            ],
+        },
+    ],
+    conflicts: [
+        {
+            id: 'conflict-1',
+            conflictAt: '2026-05-13T07:15:00Z',
+            startAt: '2026-05-13T07:00:00Z',
+            endAt: '2026-05-13T07:50:00Z',
+            reason: 'Пересекаются обработчики',
+            severity: 'critical',
+            handlerClass: 'com.company.SupplierRiskHandler',
+            targetKey: 'supplier-risk',
+            scheduledJobIds: [1, 2],
+            scheduleNames: ['Agent: Supplier Risk', 'INT: S3 Export'],
+            estimatedLoad: 2,
+            recommendation: 'stagger_start_time',
+        },
+    ],
+    resourceUtilization: [
+        {
+            id: 'worker-2026-05-13T07:00:00Z',
+            name: 'Пул обработчиков',
+            type: 'ESTIMATED_HANDLER',
+            bucketStart: '2026-05-13T07:00:00Z',
+            bucketEnd: '2026-05-13T08:00:00Z',
+            utilizationPercent: 100,
+            activeItems: 2,
+            capacity: 2,
+            estimated: true,
+            severity: 'critical',
+        },
+    ],
+};
+
+const renderTimeline = () => {
+    const onRunJob = vi.fn();
+    const onCancelJob = vi.fn();
+    const onToggleJob = vi.fn();
+    const onOpenDetails = vi.fn();
+
+    render(
+        <ScheduleTimelineView
+            onRunJob={onRunJob}
+            onCancelJob={onCancelJob}
+            onToggleJob={onToggleJob}
+            onOpenDetails={onOpenDetails}
+        />
+    );
+
+    return { onRunJob, onCancelJob, onToggleJob, onOpenDetails };
+};
+
+describe('Лента расписания', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        vi.mocked(useScheduleTimeline).mockReturnValue({
+            data: timeline,
+            isLoading: false,
+            isError: false,
+            refetch: vi.fn(),
+        } as unknown as ReturnType<typeof useScheduleTimeline>);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+    });
+
+    it('renders grouped timeline cards, interval details, conflicts and resources', () => {
+        renderTimeline();
+
+        expect(screen.getAllByText('Агенты').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Agent: Supplier Risk').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('INT: S3 Export').length).toBeGreaterThan(0);
+        expect(screen.getByText('Пересекаются обработчики')).toBeTruthy();
+        expect(screen.getByText('Пул обработчиков')).toBeTruthy();
+    });
+
+    it('passes filters to the timeline hook and saves the view', () => {
+        renderTimeline();
+
+        fireEvent.change(screen.getByPlaceholderText('Поиск...'), {
+            target: { value: 'supplier' },
+        });
+        fireEvent.click(screen.getByText('Сохранить вид'));
+
+        expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
+            query: 'supplier',
+            timeZone: 'Europe/Moscow',
+            bucketMinutes: 60,
+        }));
+        expect(window.localStorage.getItem('schedule.timeline.view.v1')).toContain('supplier');
+    });
+
+    it('routes selected item actions to page handlers', () => {
+        const handlers = renderTimeline();
+
+        fireEvent.click(screen.getByText('Запустить'));
+        fireEvent.click(screen.getByText('Выключить'));
+        fireEvent.click(screen.getByText('Детали'));
+
+        expect(handlers.onRunJob).toHaveBeenCalledWith(1);
+        expect(handlers.onToggleJob).toHaveBeenCalledWith(1, true);
+        expect(handlers.onOpenDetails).toHaveBeenCalledWith(1);
+    });
+});

@@ -23,6 +23,7 @@ import { ObservabilityCostPerformancePage } from './features/agentops/observabil
 import {
     AgentEvaluationPage,
     AgentEvaluationPanelPage,
+    DomainManagementPage,
     DomainProfilesPage,
     EvaluationModelsPage,
     FormulaLabPage,
@@ -95,6 +96,7 @@ const routes = [
     { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
     { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage, ToolbarComponent: null },
     { path: '/agentops/domains-profiles', PageComponent: DomainProfilesPage, ToolbarComponent: null },
+    { path: '/agentops/domain-management', PageComponent: DomainManagementPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
     { path: '/agentops/formula-lab', PageComponent: FormulaLabPage, ToolbarComponent: null },
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },

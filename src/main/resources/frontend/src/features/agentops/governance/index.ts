@@ -9,6 +9,7 @@ export { SignalDomainUsageMatrixPage } from './pages/SignalDomainUsageMatrixPage
 export { EvaluationModelsPage } from './pages/EvaluationModelsPage';
 export { FormulaLabPage } from './pages/FormulaLabPage';
 export { DomainProfilesPage } from './pages/DomainProfilesPage';
+export { DomainManagementPage } from './pages/DomainManagementPage';
 export { MetricLibraryPage } from './pages/MetricLibraryPage';
 export { AgentEvaluationPage } from './pages/AgentEvaluationPage';
 export { AgentEvaluationPanelPage } from './pages/AgentEvaluationPanelPage';

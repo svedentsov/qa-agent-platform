@@ -673,24 +673,22 @@ public class DomainProfileQueryService {
             persistedEnvironments.stream()
                     .map(this::trimToNull)
                     .filter(Objects::nonNull)
+                    .filter(environment -> !UNKNOWN_ENVIRONMENT.equalsIgnoreCase(environment))
                     .forEach(values::add);
         }
         String requested = trimToNull(requestedEnvironment);
-        if (requested != null) {
+        if (requested != null && !UNKNOWN_ENVIRONMENT.equalsIgnoreCase(requested)) {
             values.add(requested);
-        }
-        if (values.isEmpty()) {
-            values.add(UNKNOWN_ENVIRONMENT);
         }
         return List.copyOf(values);
     }
 
     private String selectEnvironment(String requestedEnvironment, List<String> environments) {
         String requested = trimToNull(requestedEnvironment);
-        if (requested != null) {
+        if (requested != null && !UNKNOWN_ENVIRONMENT.equalsIgnoreCase(requested)) {
             return requested;
         }
-        return environments == null || environments.isEmpty() ? UNKNOWN_ENVIRONMENT : environments.getFirst();
+        return environments == null || environments.isEmpty() ? null : environments.getFirst();
     }
 
     private String trimToNull(String value) {
